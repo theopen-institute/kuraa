@@ -7,8 +7,9 @@
 // once it is there (decision 0045). And sent, as a PDF, to a device the person
 // has paired (decision 0181: a reMarkable), rendered first. A component (0089):
 // the rendering and the sending are the host's, asked through the core.
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { KURAA_RENDERS, KURAA_TOOLS, browserStorage, type PageContext, type RenderFormat, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { zipSync } from 'fflate';
+import { KURAA_RENDERS, KURAA_TOOLS, browserStorage, droppedFiles, type DroppedFile, type PageContext, type RenderFormat, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { megabytes, outputName, previewDocument, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
@@ -292,7 +293,7 @@ watch(writtenAt, (at, before) => {
 
 // ── Export styles (0471, step 3): the one the document takes, chosen here and written in its header, so its commit says
 // how it is rendered; a style edited here, or a new one, saved into the workspace and the page rendered again.
-type Styles = { styles: StyleView[]; starters: StyleView[]; default: string | null; named: string | null };
+type Styles = { styles: StyleView[]; starters: StyleView[]; brought: (StyleView & { from: string })[]; default: string | null; named: string | null };
 const styles = shallowRef<Styles | null>(null);
 /** R Markdown takes no style yet (0471). */
 const styled = computed(() => !!path.value && !/\.rmd$/i.test(path.value));
@@ -310,7 +311,7 @@ async function loadStyles() {
 }
 /** The select's value: '' the workspace's default, `none`, a style's id, or what the header names as it says it. */
 const chosen = computed(() => styles.value?.named ?? '');
-const named = (id: string | null) => (id ? [...(styles.value?.styles ?? []), ...(styles.value?.starters ?? [])].find((s) => s.id === id) ?? null : null);
+const named = (id: string | null) => (id ? [...(styles.value?.styles ?? []), ...(styles.value?.starters ?? []), ...(styles.value?.brought ?? [])].find((s) => s.id === id) ?? null : null);
 const defaultStyle = computed(() => named(styles.value?.default ?? null));
 /** The workspace's style the document takes, which Edit… changes: the one it names, or the default. */
 const current = computed(() => {
@@ -368,13 +369,41 @@ async function addStyleFile(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (!file) return;
+  if (file) await addStyle(file.name, new Uint8Array(await file.arrayBuffer()));
+}
+async function addStyle(name: string, bytes: Uint8Array) {
   try {
-    const r = await ctx.route(STYLE_FROM_FILE, { query: { name: file.name }, body: new Uint8Array(await file.arrayBuffer()) });
+    const r = await ctx.route(STYLE_FROM_FILE, { query: { name }, body: bytes });
     await choose(r.id);
   } catch (err) {
     error.value = err;
   }
+}
+
+// Dropped on the panel: a style file, or a style's folder (its style.yml and what it brings), zipped here as a style
+// file is, the folder's own name its file's. Anything else is the host's to refuse, saying why.
+const panelEl = useTemplateRef<HTMLElement>('panelEl');
+const dropOver = ref(false);
+let stopDrop = () => {};
+onMounted(() => {
+  stopDrop = ctx.drag.target(panelEl.value!, {
+    outside: true,
+    accepts: (d) => d.outside && !!styles.value && !editing.value,
+    effect: 'copy',
+    over: (where) => (dropOver.value = where !== null),
+    drop: (d) => void droppedFiles(d.items).then(addDropped),
+  });
+});
+onBeforeUnmount(() => stopDrop());
+async function addDropped(found: DroppedFile[]) {
+  dropOver.value = false;
+  const one = found.length === 1 && !found[0]!.path ? found[0]! : null;
+  if (one) return addStyle(one.file.name, new Uint8Array(await one.file.arrayBuffer()));
+  const folder = found[0]?.path.split('/')[0];
+  if (!folder || found.some((f) => !f.path.startsWith(`${folder}/`))) return void (error.value = new Error(S.dropOne));
+  const zip: { [name: string]: Uint8Array } = {};
+  for (const f of found) zip[f.path.slice(folder.length + 1)] = new Uint8Array(await f.file.arrayBuffer());
+  await addStyle(`${folder}.kuraa-style`, zipSync(zip));
 }
 
 /** A style saved: a new one is the document's from now on; the page rendered again where it takes it. */
@@ -405,7 +434,7 @@ const status = computed(() => {
 </script>
 
 <template>
-  <div class="preview-panel" data-testid="preview-panel">
+  <div ref="panelEl" :class="['preview-panel', { 'preview-drop-over': dropOver }]" data-testid="preview-panel">
     <p v-if="info?.unavailable" class="banner warn" data-testid="render-unavailable">{{ info.unavailable }}</p>
     <div v-if="explained" class="banner warn" role="alert" data-testid="error">
       <span>{{ explained.text }}</span>
@@ -450,6 +479,9 @@ const status = computed(() => {
           </optgroup>
           <optgroup v-if="styles.starters.length" :label="S.starters">
             <option v-for="s in styles.starters" :key="s.id" :value="s.id" :title="s.description ?? undefined">{{ s.name }}</option>
+          </optgroup>
+          <optgroup v-if="styles.brought.length" :label="S.brought">
+            <option v-for="s in styles.brought" :key="s.id" :value="s.id" :title="S.broughtTitle(s.from, s.description)">{{ S.broughtName(s.name, s.from) }}</option>
           </optgroup>
           <option value="none">{{ S.noStyle }}</option>
           <option v-if="!isKnown(chosen)" :value="chosen">{{ S.asNamed(chosen) }}</option>

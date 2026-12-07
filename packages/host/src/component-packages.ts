@@ -23,7 +23,7 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { publisherOf, type HostFeature } from '@kuraa-writer/host-kit';
+import { publisherOf, type BroughtExportStyle, type HostFeature } from '@kuraa-writer/host-kit';
 import { FONT_FILE_LIMITS, isFontFile, STYLE_LIMIT, themeProblem, type NamedStyle, type NamedTheme, type Theme } from '@kuraa-writer/theme-kit';
 import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLanguagePack } from '@kuraa-writer/language-kit';
 import { CODE_POINTS } from '@kuraa-writer/run-kit';
@@ -62,7 +62,7 @@ export interface ComponentInfo {
   /** Its folder. */
   path: string;
   /** What it brings, by kind, as its manifest says (loaded or not). */
-  brings: ('feature' | 'format' | 'theme' | 'style' | 'language' | 'block' | 'client')[];
+  brings: ('feature' | 'format' | 'theme' | 'style' | 'export-style' | 'language' | 'block' | 'client')[];
   /** Its manifest's points (0403), each `major.minor`: those it is nothing without, those it uses, its own. */
   requires: { [point: string]: string };
   uses: { [point: string]: string };
@@ -86,6 +86,8 @@ export interface LoadedComponents {
   styles: HostStyle[];
   /** Language packs (0269), each by its component's id. */
   languages: HostLanguage[];
+  /** Export styles (0471, step 4), each its component's and its folder's. */
+  exportStyles: BroughtExportStyle[];
   /** Client halves, for the page to load (0196, step 6). */
   clients: ComponentClient[];
   /** Formats' types (0196, step 7), for the host's types after its own. */
@@ -266,6 +268,43 @@ function inPackage(spec: string, dir: string, part: string, path: string): strin
   return file;
 }
 
+/** The most an export style's folder may hold (0471, step 4), as a style file may. */
+const EXPORT_STYLE_LIMITS = { files: 64, bytes: 32 * 1024 * 1024 };
+
+/**
+ * A package's export style (0471, step 4): a folder in it holding a style.yml, its files read (hidden ones left out, a
+ * link refused, at most 64 files and 32 MB). What they say is checked by whoever copies the style in, and as it renders.
+ */
+async function exportStyleFolder(spec: string, dir: string, path: string): Promise<{ id: string; files: { name: string; bytes: Uint8Array }[] }> {
+  const folder = inPackage(spec, dir, 'exportStyles', path);
+  const id = basename(folder);
+  if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) throw new Error(`The component ${spec}: its export style ${path} is not in a folder named as a style is (lowercase letters, digits, - and _).`);
+  const files: { name: string; bytes: Uint8Array }[] = [];
+  let total = 0;
+  const walk = async (at: string, prefix: string): Promise<void> => {
+    let entries;
+    try {
+      entries = await readdir(at, { withFileTypes: true });
+    } catch (e) {
+      throw new Error(`The component ${spec}: its export style ${path} is not a folder in its package.`, { cause: e });
+    }
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (e.name.startsWith('.')) continue;
+      const name = `${prefix}${e.name}`;
+      if (e.isDirectory()) await walk(join(at, e.name), `${name}/`);
+      else if (e.isFile()) {
+        const bytes = await readFile(join(at, e.name));
+        total += bytes.byteLength;
+        if (files.length >= EXPORT_STYLE_LIMITS.files || total > EXPORT_STYLE_LIMITS.bytes) throw new Error(`The component ${spec}: its export style ${path} holds more than a style may (${EXPORT_STYLE_LIMITS.files} files, 32 MB).`);
+        files.push({ name, bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) });
+      } else throw new Error(`The component ${spec}: its export style ${path} holds ${name}, which is not a file or a folder.`);
+    }
+  };
+  await walk(folder, '');
+  if (!files.some((f) => f.name === 'style.yml')) throw new Error(`The component ${spec}: its export style ${path} has no style.yml.`);
+  return { id, files };
+}
+
 /** A package's theme, by its manifest: read as JSON, checked, never run; the fonts it brings read beside it, checked to be fonts. */
 async function themeFile(spec: string, dir: string, path: string): Promise<{ theme: Theme; fontBytes?: Uint8Array[] }> {
   let v: unknown;
@@ -367,6 +406,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
   if (v.page) brings.add('client');
   if (v.theme) brings.add('theme');
   if (v.style) brings.add('style');
+  if (v.exportStyles) brings.add('export-style');
   if (v.languages) brings.add('language');
   return {
     id: typeof m.id === 'string' ? m.id : null,
@@ -388,7 +428,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
   };
 }
 
-const empty = (): LoadedComponents => ({ features: [], themes: [], styles: [], languages: [], clients: [], formats: [], formatServices: [], components: [], manifests: [] });
+const empty = (): LoadedComponents => ({ features: [], themes: [], styles: [], languages: [], exportStyles: [], clients: [], formats: [], formatServices: [], components: [], manifests: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
 async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
@@ -409,6 +449,11 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     claimNew(ids, mine, entry, 'style', m.id, `Two components are the style "${m.id}" (the second is ${entry}).`);
     const description = info.description && info.description.length <= 200 ? info.description : undefined;
     into.styles.push({ id: m.id, label: info.label, ...(description ? { description } : {}), css: await styleFile(entry, found.dir, m.style) });
+  }
+  for (const path of m.exportStyles ?? []) {
+    const style = await exportStyleFolder(entry, found.dir, path);
+    claimNew(ids, mine, entry, 'export-style', `${m.id} ${style.id}`, `The component ${entry} brings two export styles in folders named ${style.id}.`);
+    into.exportStyles.push({ component: m.id, label: info.label ?? m.id, ...style });
   }
   for (const path of m.languages ?? []) {
     const pack = await languageFile(entry, found.dir, path);
@@ -513,7 +558,7 @@ export async function loadComponents(entries: readonly (HostFeature | string)[] 
       continue;
     }
     for (const [kind, of] of mine) for (const [id, by] of of) claim(ids, kind, id, by);
-    for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'formatServices', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
+    for (const k of ['features', 'themes', 'styles', 'languages', 'exportStyles', 'clients', 'formats', 'formatServices', 'manifests'] as const) (out[k] as unknown[]).push(...one[k]);
     out.components.push(info);
   }
   return out;
@@ -555,6 +600,8 @@ export interface ComponentOptions {
   styles?: HostStyle[];
   /** Language packs (0269): Kuraa's own English (given by the program starting the host), then those components bring. */
   languages?: HostLanguage[];
+  /** Export styles components bring (0471, step 4). */
+  exportStyles?: BroughtExportStyle[];
   clients?: ComponentClient[];
   types?: FormatType[];
   /** Shown types' services (0428 §6), by the type each serves: the standard formats' (@kuraa-writer/formats/host) where not given. */
@@ -574,6 +621,7 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
     themes: [...(o.themes ?? []), ...loaded.themes],
     styles: [...(o.styles ?? []), ...loaded.styles],
     languages: [...(o.languages ?? []), ...loaded.languages],
+    exportStyles: [...(o.exportStyles ?? []), ...loaded.exportStyles],
     clients: [...(o.clients ?? []), ...loaded.clients],
     ...(loaded.formats.length ? { types: [...(o.types ?? standardTypes), ...loaded.formats] } : {}),
     ...(loaded.formatServices.length ? { formatServices: [...(o.formatServices ?? standardFormatServices), ...loaded.formatServices] } : {}),
@@ -598,7 +646,7 @@ export async function withComponents<T extends ComponentOptions>(o: T, from: { f
   const named = await loadComponents(given, { loaded: loadedIds(o) });
   const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named)) });
   const both = empty();
-  for (const k of ['features', 'themes', 'styles', 'languages', 'clients', 'formats', 'formatServices', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
+  for (const k of ['features', 'themes', 'styles', 'languages', 'exportStyles', 'clients', 'formats', 'formatServices', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
   return withLoaded(done, both);
 }
 

@@ -90,7 +90,8 @@
   "theme-kit": {
     "points": {
       "kuraa.theme": "1.8",
-      "kuraa.style": "1.0"
+      "kuraa.style": "1.0",
+      "kuraa.export-style": "1.0"
     },
     "served": {}
   },

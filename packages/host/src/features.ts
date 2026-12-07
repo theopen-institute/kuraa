@@ -29,7 +29,7 @@ import {
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, serviceName, servicesByName, type ServicePoint, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -106,6 +106,8 @@ export interface FeaturePort {
   typeFor(path: string): DocumentType | undefined;
   /** A document's text as its open room has it now (on the branch checked out), if it has one here (0124). */
   liveText(path: string): Promise<string | undefined>;
+  /** The export styles the host's components bring (0471, step 4); none where unsaid. */
+  exportStyles?(): BroughtExportStyle[];
   /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
   isShown(path: string): boolean;
   /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
@@ -1502,6 +1504,7 @@ export class HostFeatures {
         }
       },
       live: async (path) => (await this.port.liveText(path)) ?? null,
+      exportStyles: async () => this.port.exportStyles?.() ?? [],
       // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
       shownText: async (path) => {
         try {

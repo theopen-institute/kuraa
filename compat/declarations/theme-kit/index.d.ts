@@ -2,6 +2,7 @@
 declare const POINTS: Readonly<{
     readonly 'kuraa.theme': "1.8";
     readonly 'kuraa.style': "1.0";
+    readonly 'kuraa.export-style': "1.0";
 }>;
 /**
  * The older majors of theme-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each

@@ -17,6 +17,9 @@ export const POINTS = Object.freeze({
   'kuraa.theme': '1.8', // contribution point, partly passed on: the chosen theme by the theme editor's frame (ThemeEditorContext.start), its tokens to blocks drawn
   // A style's CSS (0212): folded into a theme's own CSS, unversioned, in a later step of 0403.
   'kuraa.style': '1.0', // contribution point
+  // Export styles a component brings (0471, step 4): folders in its package, each a style's style.yml and the files it
+  // brings, as a workspace keeps one in .kuraa/styles/; offered in the Export panel, copied into the workspace when used.
+  'kuraa.export-style': '1.0', // contribution point, passed on by the core to host parts (WorkspaceContext.exportStyles)
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

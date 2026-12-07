@@ -14,27 +14,54 @@
 import { routeError } from '@kuraa-writer/feature-kit';
 import { defineHost, route, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { CHOOSE, DEFAULT, SAVE, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES } from './routes.js';
-import { isTextFile, nameFromFile, packStyle, STYLE_FILE_EXTENSION, unpackStyle } from './style-file.js';
-import { freeId, headerStyle, NO_STYLE, readDefault, readStyleFile, STARTERS, starterFile, STYLES_DIR, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
+import { checkStyleFiles, isTextFile, nameFromFile, packStyle, STYLE_FILE_EXTENSION, unpackStyle } from './style-file.js';
+import { broughtComment, broughtKey, freeId, headerStyle, NO_STYLE, originOf, readDefault, readStyleFile, STARTERS, starterFile, STYLES_DIR, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
 
-/** The workspace's styles, by id, in their names' order. */
-async function workspaceStyles(ctx: WorkspaceContext): Promise<StyleSummary[]> {
-  const out: StyleSummary[] = [];
+/** The workspace's styles, by id, in their names' order; and, of those copied from a component's, the key each came from. */
+async function workspaceStyles(ctx: WorkspaceContext): Promise<{ styles: StyleSummary[]; copied: Map<string, string> }> {
+  const styles: StyleSummary[] = [];
+  const copied = new Map<string, string>();
   for (const p of await ctx.list()) {
     const id = styleIdOf(p);
     if (id === null) continue;
     const text = await ctx.read(p);
-    if (text !== null) out.push(readStyleFile(id, text));
+    if (text === null) continue;
+    styles.push(readStyleFile(id, text));
+    const from = originOf(text);
+    if (from && !copied.has(from)) copied.set(from, id);
   }
-  return out.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return { styles: styles.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), copied };
 }
 
-/** A style the workspace has, by id, copied in from Kuraa's starting styles where it is one of them and not yet there. */
-async function have(ctx: WorkspaceContext, id: string, by: Person | null | undefined): Promise<void> {
-  if ((await ctx.list()).includes(styleFile(id))) return;
-  const starter = STARTERS.find((s) => s.id === id);
-  if (!starter) throw routeError('not-found', `The workspace has no style ${id}`);
-  await ctx.edit(styleFile(id), (text) => text ?? starterFile(starter), { message: `Add Kuraa’s ${starter.name} style`, by });
+/**
+ * A style the workspace has, by id, or by a component's key (acme.house/manuscript), and its id there: copied in from
+ * Kuraa's starting styles, or a component's, where it is one and not yet there (a component's under an id from its
+ * folder's name, or its name, that no style has; its files checked as a style file's are).
+ */
+async function have(ctx: WorkspaceContext, key: string, by: Person | null | undefined): Promise<string> {
+  const files = await ctx.list();
+  if (!key.includes('/')) {
+    if (files.includes(styleFile(key))) return key;
+    const starter = STARTERS.find((s) => s.id === key);
+    if (!starter) throw routeError('not-found', `The workspace has no style ${key}`);
+    await ctx.edit(styleFile(key), (text) => text ?? starterFile(starter), { message: `Add Kuraa’s ${starter.name} style`, by });
+    return key;
+  }
+  const copied = (await workspaceStyles(ctx)).copied.get(key);
+  if (copied) return copied;
+  const brought = (await ctx.exportStyles()).find((s) => broughtKey(s.component, s.id) === key);
+  if (!brought) throw routeError('not-found', `No component on this host brings the style ${key}`);
+  const checked = checkStyleFiles(brought.files);
+  if ('problem' in checked) throw routeError('bad-request', `${brought.label}’s style ${brought.id} cannot be used: ${checked.problem}`);
+  const yml = new TextDecoder().decode(checked.files[0]!.bytes);
+  const name = readStyleFile(brought.id, yml).name;
+  const taken = [...files.map(styleIdOf).filter((id): id is string => id !== null), ...STARTERS.map((s) => s.id)];
+  const id = taken.includes(brought.id) ? freeId(name, taken) : brought.id;
+  await ctx.create(
+    checked.files.map((f, i) => ({ path: `${STYLES_DIR}/${id}/${f.name}`, ...(i === 0 ? { text: broughtComment(brought.label, key) + yml } : isTextFile(f.name) ? { text: new TextDecoder().decode(f.bytes) } : { bytes: f.bytes }) })),
+    { message: `Add ${brought.label}’s style ${name}`, by },
+  );
+  return id;
 }
 
 export const previewFeature = defineHost({
@@ -44,28 +71,34 @@ export const previewFeature = defineHost({
     const one = ctx.serial();
     const routes: PartRoute[] = [
       route(STYLES, async ({ query }) => {
-        const styles = await workspaceStyles(ctx);
+        const { styles, copied } = await workspaceStyles(ctx);
         const named = query.path ? headerStyle(await ctx.live(query.path) ?? await ctx.read(query.path)) : null;
+        const brought = (await ctx.exportStyles())
+          .map((s) => {
+            const key = broughtKey(s.component, s.id);
+            const yml = s.files.find((f) => f.name === 'style.yml');
+            return { ...readStyleFile(key, yml ? new TextDecoder().decode(yml.bytes) : ''), from: s.label };
+          })
+          .filter((s) => !copied.has(s.id));
         return {
           styles,
           starters: STARTERS.filter((s) => !styles.some((w) => w.id === s.id)),
+          brought,
           default: readDefault(await ctx.read(STYLES_FILE)),
           named,
         };
       }),
       // The document's header names the style (so its commit says how it was rendered); null: the workspace's default.
       route(CHOOSE, ({ body, person }) => one(async () => {
-        const id = body.style;
         if (!(await ctx.list()).includes(body.path)) throw routeError('not-found', `No ${body.path}`);
-        if (id && id !== NO_STYLE) await have(ctx, id, person);
+        const id = body.style && body.style !== NO_STYLE ? await have(ctx, body.style, person) : body.style;
         const what = id === null ? 'the workspace’s default style' : id === NO_STYLE ? 'no style' : `the style ${id}`;
         await ctx.setHeader(body.path, { style: id }, { message: `Export ${body.path} in ${what}`, by: person });
         return { style: id };
       })),
       route(DEFAULT, ({ body, person }) => one(async () => {
-        const id = body.style;
-        if (id === NO_STYLE) throw routeError('bad-request', 'The default is a style, or none named');
-        if (id) await have(ctx, id, person);
+        if (body.style === NO_STYLE) throw routeError('bad-request', 'The default is a style, or none named');
+        const id = body.style ? await have(ctx, body.style, person) : null;
         await ctx.edit(STYLES_FILE, (text) => writeDefault(text, id), { message: id ? `Export in the style ${id} by default` : 'No export style by default', by: person });
         return { default: id };
       })),

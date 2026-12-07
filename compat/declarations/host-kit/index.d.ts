@@ -1070,6 +1070,22 @@ type ConvertedFile = {
 };
 
 /** A new file (WorkspaceContext.create): a workspace path, and its text or its bytes. */
+/**
+ * An export style a component brings (WorkspaceContext.exportStyles): which component, its folder's name in the package
+ * (the style's id there), and the folder's files, style.yml among them, each by its place in the folder.
+ * @since kuraa.host 6.2
+ */
+interface BroughtExportStyle {
+    /** The component's id, and what people call it (its manifest's label, else its id). */
+    component: string;
+    label: string;
+    /** The folder's name: the style's id in the component. */
+    id: string;
+    files: {
+        name: string;
+        bytes: Uint8Array;
+    }[];
+}
 interface NewFile {
     path: string;
     text?: string;
@@ -1269,6 +1285,14 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      * @since kuraa.host 6.2
      */
     readBytes(path: string, o?: ReadOptions): Promise<Uint8Array | null>;
+    /**
+     * The export styles the components on this host bring (0471, step 4: a manifest's `exportStyles`, under
+     * `kuraa.export-style`), each a style's folder as its package has it, for a part to offer and copy into the workspace
+     * when one is used (Preview's). Bounded as they are loaded (a style.yml, at most 64 files and 32 MB); what they say is
+     * checked by whoever copies one in, and as it renders.
+     * @since kuraa.host 6.2
+     */
+    exportStyles(): Promise<BroughtExportStyle[]>;
     /**
      * A document's text as its room here has it now (0124), what was typed a
      * moment ago, before it is written to its file; null where it has no room
@@ -1994,4 +2018,4 @@ interface DocumentTypesService {
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
 export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };
+export type { BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };

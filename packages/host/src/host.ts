@@ -10,7 +10,7 @@ import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
 import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
-import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
 import { HostFeatures, keptAs } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
@@ -231,6 +231,8 @@ export interface HostOptions {
    * language in Settings › You.
    */
   languages?: HostLanguage[];
+  /** Export styles the components named bring (0471, step 4), offered to host parts (WorkspaceContext.exportStyles). */
+  exportStyles?: BroughtExportStyle[];
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
@@ -1926,6 +1928,7 @@ export class Host {
       edited: () => this.editedDocuments(),
       gitDir: () => this.git.gitDir(),
       liveText: (p) => this.liveTextOf(p),
+      exportStyles: () => this.options.exportStyles ?? [],
       shownText: (p) => this.shownText(p),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       // About a document: the pages with it open, through its rooms. About none: every page, through the change feed

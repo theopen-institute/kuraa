@@ -433,6 +433,16 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               throw words(e, 'when opening the document');
             }
           },
+          // What each document is, for a folder linked whole (0465).
+          async formats(ids) {
+            try {
+              return await (await folder()).formats(ids);
+            } catch (e) {
+              throw words(e, 'when reading what your documents are');
+            } finally {
+              void keep();
+            }
+          },
           // A folder made, and folders and documents moved to the trash, as the person asks in the Devices view (0390),
           // which the core lets happen only while the person allows changing the tablet from Kuraa.
           async makeFolder(name, parent) {

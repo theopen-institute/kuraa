@@ -377,6 +377,26 @@ describe('reMarkable, as a device (0181)', () => {
     expect(cloud.requests(written).filter((r) => r.method === 'PUT')).toEqual([]);
   });
 
+  it('says each entry’s version and what each document is (0465), reading no document’s file and nothing twice at one version', async () => {
+    const books = cloud.folder('Books');
+    const pdf = cloud.pdf('A book', PDF, books);
+    const binned = cloud.pdf('Thrown away', PDF, 'trash');
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), books);
+    const c = await open();
+    const { entries } = await c.library!.list();
+    const nb = entries.find((e) => e.name === 'Notebook 3')!;
+    for (const e of entries) expect(e.version).toMatch(/^[0-9a-f]{64}$/);
+    const from = cloud.requests().length;
+    expect(await c.library!.formats!([pdf, nb.id, books, binned, 'nothing'])).toEqual({ [pdf]: 'pdf', [nb.id]: 'notebook' });
+    const files = (n: number) => cloud.requests(n).map((r) => new URL(r.url).pathname);
+    // Their small files, not their own: no PDF, no page.
+    expect(cloud.requests(from).map((r) => r.headers.find(([k]) => k === 'rm-filename')?.[1] ?? '').filter((f) => /\.(pdf|epub|rm)$/.test(f))).toEqual([]);
+    // Asked again at the same versions: nothing more of the cloud's files read.
+    const again = cloud.requests().length;
+    expect(await c.library!.formats!([pdf, nb.id])).toEqual({ [pdf]: 'pdf', [nb.id]: 'notebook' });
+    expect(files(again).filter((f) => f.startsWith('/sync/v3/files/') && !f.endsWith('/root'))).toEqual([]);
+  });
+
   it('makes a folder anywhere and moves folders and documents to the trash as the person asks (0390): never deleted for good, nothing else written', async () => {
     const books = cloud.folder('Books');
     const inBooks = cloud.pdf('A book', PDF, books);

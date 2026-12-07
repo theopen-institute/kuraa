@@ -3,7 +3,7 @@
 // settings panel) asks them, each typed from the same object. What each does is said where it is served.
 import { defineRoute, BYTES } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import type { CaptureView, DeviceLibraryEntry, DeviceMark, DeviceOverview, DevicePage, PdfLinkMatch, PdfLinkView } from './contract.js';
+import type { CaptureView, DeviceLibraryEntry, DeviceMark, DeviceOverview, DevicePage, FolderLinkView, PdfLinkMatch, PdfLinkView } from './contract.js';
 
 /** A flag in a query: `1`, or absent. */
 const flag = z.literal('1').optional();
@@ -89,8 +89,37 @@ export const LIBRARY = defineRoute({
   method: 'GET',
   path: 'library',
   query: z.object({ device: z.string() }),
-  reply: z.object({ entries: z.array(Entry), own: z.string().nullable(), changes: z.boolean(), linked: z.array(z.string()) }),
+  reply: z.object({ entries: z.array(Entry), own: z.string().nullable(), changes: z.boolean(), linked: z.array(z.string()), folders: z.array(z.object({ id: z.string(), path: z.string() })).optional() }),
 });
+
+/** A folder link as it stands (0465: FolderLinkView). */
+const FolderLink = z.object({
+  path: z.string(),
+  device: z.object({ id: z.string(), label: z.string() }),
+  folder: z.string(),
+  name: z.string(),
+  by: z.object({ name: z.string(), you: z.boolean() }).nullable(),
+  state: z.enum(['in-step', 'filling', 'gone', 'problem', 'elsewhere', 'waiting']),
+  why: z.array(z.string()),
+  at: z.string().nullable(),
+  documents: z.number(),
+  waiting: z.number(),
+}) satisfies z.ZodType<FolderLinkView>;
+
+/** The folders linked whole in this workspace (0465). */
+export const FOLDER_LINKS = defineRoute({ method: 'GET', path: 'folder-links', reply: z.object({ links: z.array(FolderLink) }) });
+
+const NOT_A_LINK = 'That is not a folder to link.';
+/** A device's folder (`''` its whole library) linked whole to a folder of the workspace (0465): where. */
+export const FOLDER_LINK = defineRoute({
+  method: 'POST',
+  path: 'folder-link',
+  body: z.object({ device: z.string(NOT_A_LINK), folder: z.string(NOT_A_LINK).max(200, NOT_A_LINK), path: z.string(NOT_A_LINK).min(1, NOT_A_LINK).max(1000, NOT_A_LINK) }),
+  reply: z.object({ path: z.string() }),
+});
+
+/** A folder link undone (0465): its documents copies from then. */
+export const FOLDER_UNLINK = defineRoute({ method: 'POST', path: 'folder-unlink', body: z.object({ path: z.string(NOT_A_LINK).min(1, NOT_A_LINK).max(1000, NOT_A_LINK) }), reply: z.object({ ok: z.literal(true) }) });
 
 const NOT_A_FOLDER = 'That is not a folder to make.';
 /** A folder made there (0390): it, as listed. */

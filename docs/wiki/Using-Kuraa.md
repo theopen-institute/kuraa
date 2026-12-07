@@ -71,7 +71,12 @@ panel's **Send to reMarkable with comments** sends the document with its comment
 the menu of the sidebar's header beside the Library, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
-([decision 0181](../decisions/0181-devices.md)). Changing the tablet from Kuraa (writing on its pages, making
+([decision 0181](../decisions/0181-devices.md)). **↔** beside the tablet's name links all of it to a folder of the
+workspace (*My reMarkable*), and **↔** on a folder's row links that folder: what is in it comes in, and is renamed,
+moved and taken away as it is on the tablet, notebooks as linked documents, PDFs and EPUBs as small documents naming
+them (open them from Devices); a document renamed, moved or deleted in that folder is put back as the tablet has it.
+The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
+only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). Changing the tablet from Kuraa (writing on its pages, making
 folders, moving things to its trash) is off until you switch it on in Devices' panel under Settings › Components › You. In a browser signed in to a server, you pair it in
 your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
 off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,

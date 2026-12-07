@@ -138,6 +138,12 @@ export interface LibraryEntry {
   folder: boolean;
   /** When it last changed (ISO), where the device says. */
   modified: string | null;
+  /**
+   * Its version there, where the device says: another once anything of it changed (its name, its folder, a document's
+   * pages), so that a folder linked whole (0465) reads again only what changed.
+   * @since devices.kinds 1.1
+   */
+  version?: string;
 }
 
 /**
@@ -176,6 +182,13 @@ export interface DeviceLibrary {
    * were moved. Absent where the device cannot; given as `makeFolder` is (0390).
    */
   trash?(ids: string[]): Promise<{ trashed: number }>;
+  /**
+   * What each of the library's documents named is (0465: a folder linked whole brings a notebook in as a document, a
+   * PDF or an EPUB as one naming it): by id, those gone or folders left out. Reads no more than it must: a document's
+   * small file saying what it is, kept by its version where the device can.
+   * @since devices.kinds 1.1
+   */
+  formats?(ids: string[]): Promise<Record<string, 'pdf' | 'epub' | 'notebook'>>;
 }
 
 /**

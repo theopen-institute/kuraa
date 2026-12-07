@@ -174,6 +174,43 @@ function setBusy(device: string, on: boolean) {
   busy.value = next;
 }
 
+/** Where the device's folder is linked whole in this workspace (0465), by its id (`''` the whole library); null where it is not. */
+function linkedAt(device: string, folder: string): string | null {
+  return libraries.value.get(device)?.folders?.find((f) => f.id === folder)?.path ?? null;
+}
+
+/** A device's folder linked whole to a folder of this workspace (0465), its name there asked for: `e`, or the whole library. */
+async function linkFolder(d: DeviceOverview, e: DeviceLibraryEntry | null) {
+  if (!devices?.linkFolder || busy.value.has(d.id)) return;
+  const path = (await props.ctx.window.ask(S.linkFolderAsk(S.linkFolderWhat(e?.name ?? null, d.label), d.label), e ? e.name : S.linkAllName(d.label), S.linkFolderOk))?.trim();
+  if (!path) return;
+  setBusy(d.id, true);
+  try {
+    const made = await devices.linkFolder(d.id, e?.id ?? '', path);
+    props.ctx.notify(S.linkedFolder(made.path));
+    await loadLibrary(d.id);
+  } catch (err) {
+    props.ctx.notify(err instanceof Error ? err.message : String(err), 'warn');
+  } finally {
+    setBusy(d.id, false);
+  }
+}
+
+/** A folder link undone (0465), asked first: its documents copies from then. */
+async function unlinkFolder(d: DeviceOverview, path: string) {
+  if (!devices?.unlinkFolder || busy.value.has(d.id)) return;
+  if (!(await props.ctx.window.confirm(S.unlinkFolderAsk(path), S.unlinkFolder, true))) return;
+  setBusy(d.id, true);
+  try {
+    await devices.unlinkFolder(path);
+    await loadLibrary(d.id);
+  } catch (err) {
+    props.ctx.notify(err instanceof Error ? err.message : String(err), 'warn');
+  } finally {
+    setBusy(d.id, false);
+  }
+}
+
 /** A folder made on the device (0390), its name asked for: at its top, or in `parent`. */
 async function newFolder(d: DeviceOverview, parent: DeviceLibraryEntry | null) {
   if (!devices || busy.value.has(d.id)) return;
@@ -261,10 +298,16 @@ const pairNote = computed(() => {
             <strong>{{ d.label }}</strong>
             <span class="devices-muted" data-testid="devices-account">{{ S.account(d.account!) }}</span>
           </div>
+          <button v-if="libraries.get(d.id) && !linkedAt(d.id, '')" type="button" class="devices-refresh" :disabled="busy.has(d.id)" :title="S.linkAllTitle(d.label)" :aria-label="S.linkAllTitle(d.label)" data-testid="devices-link-all" @click="linkFolder(d, null)">↔</button>
           <button v-if="libraries.get(d.id)?.changes" type="button" class="devices-refresh" :disabled="busy.has(d.id)" :title="S.newFolderTitle(d.label)" :aria-label="S.newFolderTitle(d.label)" data-testid="devices-new-folder" @click="newFolder(d, null)">＋</button>
           <button type="button" class="devices-refresh" :disabled="looking" :title="S.refresh" :aria-label="S.refresh" data-testid="devices-refresh" @click="look(true)">{{ looking ? '…' : '↻' }}</button>
         </div>
         <p v-for="p in d.problems" :key="p" class="devices-note warn" role="alert">{{ p }}</p>
+        <!-- The whole library linked (0465): where, and Unlink. -->
+        <p v-if="linkedAt(d.id, '')" class="devices-note" data-testid="devices-linked-all">
+          <span :title="S.linkedAtTitle(linkedAt(d.id, '')!, d.label)">{{ S.linkedAt(linkedAt(d.id, '')!) }}</span>
+          <button type="button" class="devices-link devices-inline" :disabled="busy.has(d.id)" :title="S.unlinkFolderTitle(linkedAt(d.id, '')!)" data-testid="devices-unlink-all" @click="unlinkFolder(d, linkedAt(d.id, '')!)">{{ S.unlinkFolder }}</button>
+        </p>
 
         <div v-if="d.browse" class="devices-library">
           <input v-model="filter" type="search" class="devices-filter" :placeholder="S.filter" :aria-label="S.filter" spellcheck="false" data-testid="devices-filter">
@@ -276,16 +319,20 @@ const pairNote = computed(() => {
                 <button v-if="r.e.folder" type="button" class="devices-tree-row" :style="{ paddingLeft: `${4 + r.depth * 12}px` }" :disabled="!r.more" @click="toggle(d.id, r.e.id)">
                   <span class="devices-caret" :class="{ 'devices-open': expanded.has(`${d.id}:${r.e.id}`), 'devices-none': !r.more }" aria-hidden="true">›</span>
                   <span class="devices-row-name">{{ r.e.name }}</span>
-                  <span v-if="r.e.id === libraries.get(d.id)?.own" class="devices-muted devices-own">{{ S.own }}</span>
+                  <span v-if="linkedAt(d.id, r.e.id)" class="devices-muted devices-own" :title="S.linkedAtTitle(linkedAt(d.id, r.e.id)!, d.label)" data-testid="devices-linked-at">{{ S.linkedAt(linkedAt(d.id, r.e.id)!) }}</span>
+                  <span v-else-if="r.e.id === libraries.get(d.id)?.own" class="devices-muted devices-own">{{ S.own }}</span>
                 </button>
                 <button v-else type="button" class="devices-tree-row devices-doc" :style="{ paddingLeft: `${16 + r.depth * 12}px` }" :title="r.path ? `${r.path} / ${r.e.name}` : r.e.name" @click="openDocument(d, r.e, $event)">
                   <span class="devices-row-name">{{ r.e.name }}</span>
                   <span v-if="r.path" class="devices-muted devices-path">{{ r.path }}</span>
                 </button>
-                <!-- A folder made in it, or it moved to the trash (0390): while changing the device from here is on. -->
-                <span v-if="libraries.get(d.id)?.changes" class="devices-row-actions">
-                  <button v-if="r.e.folder" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.newFolderIn(r.e.name)" :aria-label="S.newFolderIn(r.e.name)" data-testid="devices-new-folder-in" @click="newFolder(d, r.e)">＋</button>
-                  <button type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.trashTitle(d.label)" :aria-label="`${S.trash}: ${r.e.name}`" data-testid="devices-trash" @click="toTrash(d, r.e)">
+                <!-- A folder made in it, or it moved to the trash (0390): while changing the device from here is on. A folder
+                     linked whole, or its link undone (0465): always. -->
+                <span v-if="libraries.get(d.id)?.changes || (r.e.folder && !linkedAt(d.id, ''))" class="devices-row-actions">
+                  <button v-if="r.e.folder && !linkedAt(d.id, '') && !linkedAt(d.id, r.e.id)" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.linkFolderTitle(r.e.name)" :aria-label="S.linkFolderTitle(r.e.name)" data-testid="devices-link-folder" @click="linkFolder(d, r.e)">↔</button>
+                  <button v-if="r.e.folder && linkedAt(d.id, r.e.id)" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.unlinkFolderTitle(linkedAt(d.id, r.e.id)!)" :aria-label="S.unlinkFolderTitle(linkedAt(d.id, r.e.id)!)" data-testid="devices-unlink-folder" @click="unlinkFolder(d, linkedAt(d.id, r.e.id)!)">{{ S.unlinkFolder }}</button>
+                  <button v-if="r.e.folder && libraries.get(d.id)?.changes" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.newFolderIn(r.e.name)" :aria-label="S.newFolderIn(r.e.name)" data-testid="devices-new-folder-in" @click="newFolder(d, r.e)">＋</button>
+                  <button v-if="libraries.get(d.id)?.changes" type="button" class="devices-row-action" :disabled="busy.has(d.id)" :title="S.trashTitle(d.label)" :aria-label="`${S.trash}: ${r.e.name}`" data-testid="devices-trash" @click="toTrash(d, r.e)">
                     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5M6.8 7v4M9.2 7v4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </button>
                 </span>

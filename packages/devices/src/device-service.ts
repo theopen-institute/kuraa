@@ -4,7 +4,7 @@
 // (`{ type: 'changed' }`, PageContext.onMessage): what shows its marks asks again.
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { DeviceDocument, DevicePageEdit, DevicePages, DeviceService, DeviceView } from './contract.js';
-import { CAPTURES, DOCUMENT, EDIT, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, PAIRED, SEND, TAKE } from './routes.js';
+import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, PAIRED, SEND, TAKE } from './routes.js';
 
 /** Told when the person's settings kept with a credential change here (its settings panel): one set for the page. */
 const settingsListeners = new Set<() => void>();
@@ -47,6 +47,9 @@ export function deviceService(ctx: PageContext): DeviceService {
     library: (device) => ctx.route(LIBRARY, { query: { device } }),
     makeFolder: (device, parent, name) => ctx.route(LIBRARY_FOLDER, { body: { device, parent, name } }),
     trash: (device, ids) => ctx.route(LIBRARY_TRASH, { body: { device, ids } }),
+    folderLinks: async () => (await ctx.route(FOLDER_LINKS)).links,
+    linkFolder: (device, folder, path) => ctx.route(FOLDER_LINK, { body: { device, folder, path } }),
+    unlinkFolder: async (path) => void (await ctx.route(FOLDER_UNLINK, { body: { path } })),
     open: async (device, id, o) => {
       const res = await ctx.route(DOCUMENT, { query: { device, id }, ...signal(o) });
       const type = res.headers.get('content-type') ?? '';

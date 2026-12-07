@@ -333,9 +333,23 @@ export class KuraaFolder {
     const items = await this.list(true);
     const entries = items.filter(alive(items)).map((e): LibraryEntry => {
       const ms = Number(e.modified);
-      return { id: e.id, name: e.name, parent: e.parent, folder: e.folder, modified: e.modified && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null };
+      return { id: e.id, name: e.name, parent: e.parent, folder: e.folder, modified: e.modified && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null, version: e.hash };
     });
     return { entries, own: this.top(items, (await this.remembered()).top)?.id ?? null };
+  }
+
+  /**
+   * What each document named is, by its `.content` (0465: a folder linked whole), read several at once: the library's
+   * copy keeps each small file by its hash, so a document read once is not asked for again until it changes. Those
+   * gone, in the trash, or folders left out.
+   */
+  async formats(ids: string[]): Promise<Record<string, 'pdf' | 'epub' | 'notebook'>> {
+    const items = await this.list(true);
+    const live = alive(items);
+    const wanted = new Set(ids);
+    const docs = items.filter((e) => wanted.has(e.id) && !e.folder && live(e));
+    const read = await pool(docs, this.limits.concurrency, async (e) => [e.id, KuraaFolder.formatOf(await this.cloud.content(e))] as const);
+    return Object.fromEntries(read);
   }
 
   /** A document anywhere in the library, as it is now: the item, or an error in words where it is gone. */

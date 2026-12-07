@@ -2143,6 +2143,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

@@ -8,6 +8,7 @@ import { EditorState, type Plugin } from 'prosemirror-state';
 import type { Node as PMNode } from 'prosemirror-model';
 import { EditorView } from 'prosemirror-view';
 import { highlightPlugin } from './lines.js';
+import { blackClipboard } from './clipboard.js';
 import { editorContext, nodeViewsFor, type Questions } from './editing.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
 
@@ -41,7 +42,7 @@ function render() {
   const extra = props.extend?.(doc) ?? null;
   extended = extra;
   view = new EditorView(mount.value!, {
-    state: EditorState.create({ doc, plugins: [...(extra?.plugins ?? []), ...(layout ? [highlightPlugin(layout, path)] : (formatEditor?.plugins?.(ctx) ?? []))] }),
+    state: EditorState.create({ doc, plugins: [...(extra?.plugins ?? []), ...(layout ? [highlightPlugin(layout, path)] : (formatEditor?.plugins?.(ctx) ?? [])), blackClipboard(doc.type.schema)] }),
     editable: () => false,
     // A link clicked here is never the browser's to follow (0136): it would leave the app for the link's page, or for
     // an address of the host's that is no page. A web address opens beside the app; any other does nothing here.

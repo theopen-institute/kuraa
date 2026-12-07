@@ -64,6 +64,18 @@ test('a style chosen, edited and made in the Export panel, the page rendered in 
   await panel.getByTestId('style-editor-done').click();
   await expect(choice).toHaveValue('tide-book');
 
+  // Saved as one file (step 4), and added back from it: a style of its own, the document's.
+  const saving = page.waitForEvent('download');
+  await panel.getByTestId('style-save-file').click();
+  const download = await saving;
+  expect(download.suggestedFilename()).toBe('tide-book.kuraa-style');
+  const saved = readFileSync((await download.path())!);
+  expect(saved.toString('utf8')).toMatch(/^name: Tide book$/m);
+  await panel.getByTestId('style-file-input').setInputFiles({ name: 'tide-book.kuraa-style', mimeType: 'application/octet-stream', buffer: saved });
+  await expect.poll(file).toContain('style: tide-book-2');
+  await expect(choice).toHaveValue('tide-book-2');
+  await expect(choice.locator('option[value="tide-book-2"]')).toHaveText('Tide book');
+
   // None: pandoc's own look, whatever the default.
   await choice.selectOption('none');
   await expect.poll(file).toContain('style: none');

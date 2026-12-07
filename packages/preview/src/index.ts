@@ -6,12 +6,16 @@
 // settings in its .kuraa/styles/<id>/style.yml, and Kuraa's starting styles,
 // each copied into the workspace when it is first used or changed.
 //
-//   its routes   GET styles; POST choose, default, save: ./routes.ts
-//   it changes   documents' headers (`style:`), .kuraa/styles.yml, .kuraa/styles/*/style.yml
+// A style goes out and comes in as one file (`.kuraa-style`, step 4: ./style-file.ts), added under an id of its own.
+//
+//   its routes   GET styles, style-file; POST choose, default, save, add-style: ./routes.ts
+//   it changes   documents' headers (`style:`), .kuraa/styles.yml, .kuraa/styles/<id>/ (a style's folder, made whole
+//                from a style file)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { defineHost, route, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { CHOOSE, DEFAULT, SAVE, STYLES } from './routes.js';
-import { freeId, headerStyle, NO_STYLE, readDefault, readStyleFile, STARTERS, starterFile, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
+import { CHOOSE, DEFAULT, SAVE, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES } from './routes.js';
+import { isTextFile, nameFromFile, packStyle, STYLE_FILE_EXTENSION, unpackStyle } from './style-file.js';
+import { freeId, headerStyle, NO_STYLE, readDefault, readStyleFile, STARTERS, starterFile, STYLES_DIR, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
 
 /** The workspace's styles, by id, in their names' order. */
 async function workspaceStyles(ctx: WorkspaceContext): Promise<StyleSummary[]> {
@@ -74,6 +78,32 @@ export const previewFeature = defineHost({
         const style = { name: body.name, description: body.description, fields: body.fields };
         await ctx.edit(styleFile(id), (text) => writeStyleFile(text, style), { message: body.id ? `Change the style ${body.name}` : `Add the style ${body.name}`, by: person });
         return { id };
+      })),
+      // A style's folder, as one file to save.
+      route(STYLE_AS_FILE, async ({ query }) => {
+        const folder = `${STYLES_DIR}/${query.id}/`;
+        const paths = (await ctx.list()).filter((p) => p.startsWith(folder)).sort();
+        if (!paths.includes(styleFile(query.id))) throw routeError('not-found', `The workspace has no style ${query.id}`);
+        const files = [];
+        for (const p of paths) {
+          const bytes = await ctx.readBytes(p);
+          if (bytes) files.push({ name: p.slice(folder.length), bytes });
+        }
+        return { data: packStyle(files), type: 'application/octet-stream', name: `${query.id}${STYLE_FILE_EXTENSION}`, download: true };
+      }),
+      // A style file made a style of the workspace, whole, in one commit, under an id from its name none has.
+      route(STYLE_FROM_FILE, ({ query, body, person }) => one(async () => {
+        const read = unpackStyle(body);
+        if ('problem' in read) throw routeError('bad-request', read.problem);
+        const yml = new TextDecoder().decode(read.files[0]!.bytes);
+        const said = readStyleFile('', yml).name;
+        const name = said || nameFromFile(query.name) || 'Style';
+        const taken = (await ctx.list()).map(styleIdOf).filter((id): id is string => id !== null);
+        const id = freeId(name, [...taken, ...STARTERS.map((s) => s.id)]);
+        // Named, where it was not, so that it is called what it was added as.
+        const files = read.files.map((f) => ({ path: `${STYLES_DIR}/${id}/${f.name}`, ...(isTextFile(f.name) ? { text: f === read.files[0] && !said ? writeStyleFile(yml, { ...readStyleFile(id, yml), name }) : new TextDecoder().decode(f.bytes) } : { bytes: f.bytes }) }));
+        await ctx.create(files, { message: `Add the style ${name}`, by: person });
+        return { id, name };
       })),
     ];
     return { routes };

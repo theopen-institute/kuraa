@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, leavesDevicesBehind, markGood, runsAsService, untilNight, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, leavesDevicesBehind, markGood, runsAsService, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 
 const temps: string[] = [];
@@ -181,17 +181,6 @@ describe('a released server', () => {
     expect(runsAsService({ XPC_SERVICE_NAME: '0' })).toBe(false);
   });
 
-  it('restarts to update at night, between 3 and 5', () => {
-    const evening = new Date(2026, 10, 21, 22, 30);
-    for (let i = 0; i < 20; i++) {
-      const at = new Date(evening.getTime() + untilNight(evening));
-      expect(at.getDate()).toBe(22);
-      expect(at.getHours() >= 3 && at.getHours() < 5).toBe(true);
-    }
-    const early = new Date(2026, 10, 21, 1, 0);
-    expect(new Date(early.getTime() + untilNight(early)).getDate()).toBe(21);
-  });
-
   it('looks for an update at once when a device runs a newer release, at most once an hour; not for one older or the same (0099)', async () => {
     const root = installed();
     let looked = 0;
@@ -219,7 +208,7 @@ describe('a released server', () => {
     expect(looked).toBe(1);
   });
 
-  it('takes a release that changes how devices sync at once, as any other, and restarts to it at once when a device runs it (0284)', async () => {
+  it('takes a release that changes how devices sync at once, as any other, and restarts to it at once (0284, 0477)', async () => {
     const root = installed();
     // Left by a version that held such a release (0112, before 0284): let go of.
     writeFileSync(join(root, 'held'), JSON.stringify({ version: '0.1.5', protocol: PROTOCOL + 1 }));
@@ -238,10 +227,13 @@ describe('a released server', () => {
     release!('0.2.0');
     for (let i = 0; i < 50 && currentVersion(root) !== '0.2.0'; i++) await new Promise((r) => setTimeout(r, 20));
     expect(currentVersion(root)).toBe('0.2.0');
-    // In place, restarting at night (as any update), unless a device that does not sync with this one says so.
-    expect(said.some((m) => m.includes('restarting to use it in'))).toBe(true);
-    expect(restarted).toBe(0);
+    // In place, and restarted to at once, as any update: not kept for the night (0477).
+    for (let i = 0; i < 50 && !restarted; i++) await new Promise((r) => setTimeout(r, 20));
+    expect(restarted).toBe(1);
+    expect(said).toContain('kuraa 0.2.0 is in place: restarting to use it');
+    // Once in place, it looks no more, whatever a device says: the restart is under way.
     newer!();
+    release!('0.3.0');
     await new Promise((r) => setTimeout(r, 30));
     expect(restarted).toBe(1);
   });

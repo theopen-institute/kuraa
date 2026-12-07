@@ -26,8 +26,9 @@ kuraa.example.org --dht-port 5872`, with that port open in its firewall (TCP and
 own number, as a server's below; a service cannot listen on one below 1024, such as 443).
 Members learn them from it, and invite links made from then on carry them. With
 `--auto-update`, it looks for a newer release every six hours, takes it only if it is signed with
-the release key, puts it beside the one running, and restarts to use it at night (between 3 and 5),
-or at once when a device of a workspace runs a newer kuraa (the two do not sync until then). It
+the release key, puts it beside the one running, and restarts to use it at once, saving everything
+first: members' devices are out of touch with it for the few seconds it takes, and connect again on
+their own ([decision 0477](../decisions/0477-a-server-restarts-to-an-update-at-once.md)). It
 takes every release so, whatever protocol it speaks: devices still on an older one update themselves,
 and a server meant to stay on one version is run without `--auto-update`
 ([decisions 0112](../decisions/0112-server-hardening.md), [0284](../decisions/0284-a-server-takes-every-release.md)). Removed

@@ -684,7 +684,7 @@ export class Hub {
       // waits on, has them all open first: what it lists is then how each stands.
       // A server too (0099): it answers at once (`server list` says which are opening), so `server join` does not
       // wait on every workspace to open first. A server opens them a few at a time: every one at once (each its git,
-      // its policy, its connections) is a storm each night it restarts to update.
+      // its policy, its connections) is a storm each time it restarts to update.
       if (this.o.server) void this.openInTurn(this.entries, 3);
       else this.entries.map((e) => this.open(e));
       // A server taken out of a workspace, or blocked, lets its copy go (0112), as it holds every space; invited back, it

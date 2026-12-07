@@ -9,6 +9,16 @@ asks for: a personal access token from the site, kept by Kuraa for that site and
 other computers, unless you untick **Use on all my computers** beside it
 ([decision 0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)).
 
+**Made with the workspace, on GitHub** ([decision 0466](../decisions/0466-a-backup-made-with-the-workspace.md)).
+Once a token for github.com is kept, **Add a workspace** offers **Back up to GitHub** under the new
+workspace's name, ticked: Kuraa makes a private, empty repository in the token's account, named after
+the workspace (`My-novel`, or `My-novel-2` where that is taken), keeps it as the workspace's backup
+and pushes to it, with nothing to paste. Untick it for a workspace you do not want there. The token
+must be allowed to make repositories: a classic token with the `repo` scope, or a fine-grained one
+with access to all repositories and *Administration* and *Contents* set to read and write. Where it
+cannot be made, the workspace is made all the same, and the dialog says why before it opens. For a
+workspace you already have, make the repository on GitHub and paste its address as above.
+
 The address and the token are kept with your settings, so your other computers back the workspace up
 to it too as they open it, with nothing to add there: a workspace you copy onto another computer
 from your list of workspaces backs up from the start. Where a computer has no token for the site (you

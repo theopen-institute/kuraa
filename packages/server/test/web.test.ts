@@ -1,7 +1,7 @@
 // A server's web side (0170): signing in from a browser, to a seat of one's own. Passkeys from a software
 // authenticator (softAuthenticator.ts), as a browser would answer; the server's own page's origin on every request
 // that changes something, as a browser sends it.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -274,6 +274,17 @@ describe('a server’s web side (0170)', () => {
     expect(told.key).toBeUndefined();
     expect(told.code).toMatch(/^[0-9a-f]{64}$/);
     expect((await approveAs({ who: { person: cy.id, personKey: vouch.personKey, proof: '0'.repeat(128) } })).status).toBe(403);
+    // A code over two minutes old is approved by no one (0454): one someone was sent has aged by the time it is typed.
+    const realNow = Date.now.bind(Date);
+    const later = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 3 * 60_000);
+    try {
+      const old = await fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}`);
+      expect(old.status).toBe(410);
+      expect(((await old.json()) as { error: string }).error).toContain('more than two minutes old');
+      expect((await approveAs({ vouched: replayed })).status).toBe(410);
+    } finally {
+      later.mockRestore();
+    }
     // No owner's features in a seat; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);
@@ -371,6 +382,15 @@ describe('a server’s web side (0170)', () => {
     expect(fin.body.state).toBe('approved');
     expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
     expect(JSON.stringify(fin.body.keys)).not.toContain(libraryKey.secretKey);
+    // The library's computer signed out (0454): its present key, kept in that tab alone, revoked by its own word and
+    // off her seat, kept for her seat to say in each workspace. Another key's word for it is not taken.
+    const retiring = web.revokeKeyText(libraryKey.publicKey);
+    expect((await kiosk.call('/auth/api/signout', { present: { key: libraryKey.publicKey, proof: await web.sign(retiring, stranger) } })).status).toBe(200);
+    expect((await s.web!.seats.present(seat)).map((p) => p.key)).toContain(libraryKey.publicKey);
+    expect((await library.call('/auth/api/signout', { present: { key: libraryKey.publicKey, proof: await web.sign(retiring, libraryKey) } })).status).toBe(200);
+    expect((await library.call('/auth/api/me')).status).toBe(401);
+    expect((await s.web!.seats.present(seat)).map((p) => p.key)).not.toContain(libraryKey.publicKey);
+    expect(JSON.parse(readFileSync(join(s.data, 'seats', seat, 'revoked.json'), 'utf8'))).toEqual([{ key: libraryKey.publicKey, proof: expect.any(String), by: libraryKey.publicKey }]);
     // Signing out everywhere else: the first browser is out, and the WebSockets its page had open closed (a cookie
     // taken, with a document open, edited on); this browser's own stay open.
     const browserFeed = await feed(browser, wid);
@@ -565,7 +585,7 @@ describe('a server’s web side (0170)', () => {
     expect((await browser.call('/auth/api/recover/finish', { ask: r.body.ask, response: browser.passkeys.create(r.body.options, s.origin) })).status).toBe(200);
     expect((await browser.call('/auth/api/me')).body).toMatchObject({ name: 'Dee', kind: 'browser' });
     expect(existsSync(join(dir, 'person.json'))).toBe(false);
-    expect(filesWith(kept.secretKey.toString('hex').slice(0, 64), join(data, 'seats'))).toEqual([]);
+    expect(filesWith(kept.secretKey!.toString('hex').slice(0, 64), join(data, 'seats'))).toEqual([]);
     expect(s.web!.seats.get(seatId)?.kind).toBe('browser');
   }, 120_000);
 

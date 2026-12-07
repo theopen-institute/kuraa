@@ -226,8 +226,8 @@ describe('a hub', () => {
       const copied = await api('/api/person/import', { method: 'POST', body: JSON.stringify({ line: exportPerson(ada) }) });
       expect(copied.status).toBe(200);
       expect(((await copied.json()) as { person: { identity: { id: string; name: string } } }).person.identity).toMatchObject({ id: ada.id, name: 'Ada' });
-      // Shown as words for another device to take, and asked how it went.
-      const offered = await api('/api/pair', { method: 'POST', body: JSON.stringify({ kind: 'identity' }) });
+      // Its words shown, asking the device holding your identity to vouch for this one (0454), and asked how it went.
+      const offered = await api('/api/pair', { method: 'POST', body: JSON.stringify({ kind: 'device' }) });
       expect(offered.status).toBe(201);
       const { id } = (await offered.json()) as { id: string };
       expect(((await (await api(`/api/pair/${id}`)).json()) as { state: string }).state).toBe('waiting');

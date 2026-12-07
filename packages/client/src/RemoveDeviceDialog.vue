@@ -17,6 +17,7 @@ import { ago } from './labels.js';
 import type { PersonInfo, PersonShell } from './shell.js';
 import { S } from './strings.js';
 import ModalDialog from './ModalDialog.vue';
+import LostCredentials from './LostCredentials.vue';
 
 const props = defineProps<{
   /** What the device is called. */
@@ -137,6 +138,8 @@ function cancel() {
       <p v-if="copiedNote && !saved" class="menu-facts" role="status">{{ S.person.recoveryCopied }}</p>
       <p v-if="saved" class="menu-facts" role="status" data-testid="remove-device-recovery-removed">{{ S.person.recoveryRemoved }}</p>
       <p v-if="keptNames.length" class="menu-facts" data-testid="remove-device-others">{{ S.account.recoveredOthers(keptNames) }}</p>
+      <!-- The list to end with (0454): what the lost device had, to change where it was made. -->
+      <LostCredentials v-if="person" :person="person" />
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="remove-device-error">{{ error }}</p>
       <div class="modal-actions">
         <button type="button" class="primary" data-testid="remove-device-done" @click="cancel">{{ S.common.done }}</button>

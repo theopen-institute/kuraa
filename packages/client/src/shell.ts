@@ -120,6 +120,16 @@ export interface PersonInfo {
      * said ('saved'), or neither (0453, M4: 'missing').
      */
     recovery: 'here' | 'saved' | 'missing';
+    /**
+     * Where this device keeps the identity's key (0454): the system's key store, its file (development), memory until
+     * Kuraa closes (no key store: copy the line now), or null: nowhere here (asked for when needed). Absent: an older host.
+     */
+    keyHere?: 'store' | 'file' | 'memory' | null;
+    /**
+     * Kept here and nowhere else (0454): made, moved or recovered here, or kept only here when asked. False where it was
+     * copied to several devices before: asked to be kept only here. Absent: an older host.
+     */
+    only?: boolean;
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
@@ -132,29 +142,32 @@ export interface PersonInfo {
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */
-/** An identity a pairing code's words carried, not yet kept (0453, L2): its line, whose, and whom it replaces here. */
-export interface IdentityArrived {
-  line: string;
-  id: string;
-  name: string;
-  /** The name of the identity here it would replace; null where there is none, or it is the same. */
-  replaces: string | null;
-}
-
 export interface PersonShell {
   /** What happens once your identity is made or imported. */
   afterChange: string;
   get(): Promise<PersonInfo>;
   /** Make your identity; an error message, or null. */
   create(name: string): Promise<string | null>;
-  /** Keep your identity, copied from another computer (its line, as pasted or as `arrived` brought it); an error message, or null. */
+  /** Keep your identity here, its line pasted (held on this device from then on); an error message, or null. */
   import(line: string): Promise<string | null>;
-  /** The identity a pairing code's words carry, fetched to be shown before it is kept (0453, L2); or an error message. */
-  arrived(words: string): Promise<IdentityArrived | string>;
-  /** Put your identity on the clipboard, as one line to import on another computer. */
+  /** Put your identity on the clipboard, as one line: to keep in a password manager, pasted when asked for. */
   copy(): Promise<boolean>;
-  /** Your identity shown as a pairing code (0171), for another computer to type instead of pasting it. */
+  /**
+   * This device asking the one holding your identity to vouch for it (0454): three words shown here, typed there. Once
+   * paired, your identity's public half is here, and this device's key vouched for.
+   */
   pairing: import('./api.js').PairingSource;
+  /** Add a device by the words it shows, typed on the device holding your identity (0454): what it is called and its key, or an error message. */
+  addDevice(words: string): Promise<{ key: string; name: string } | string>;
+  /**
+   * This device asking to keep your identity (0454: Move…): three words shown here, typed on the device keeping it now,
+   * which moves it to a key made here. Once paired, it is kept here.
+   */
+  moving: import('./api.js').PairingSource;
+  /** Move your identity to the device showing these words (0454): what it is called and its signing key, or an error message. */
+  move(words: string): Promise<{ key: string; name: string } | string>;
+  /** Keep your identity on this device alone (0454: copied to several before), moved to a key made here. An error message, or null. */
+  keepHere(): Promise<string | null>;
   /**
    * Remove one of your devices by revoking its signing key (0433); `elsewhere`: it may be in someone else's hands, so
    * each workspace it is in gets a new secret. An error message, or null.
@@ -169,9 +182,11 @@ export interface PersonShell {
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */
   recoverySaved(): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */
-  previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[] } | string>;
+  previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[]; revoked?: { key: string; names: string[] }[] } | string>;
   /** Recover your identity with its recovery key, all its known keys staying yours but `drop`; an error message, or null. */
-  recover(line: string, drop: string[]): Promise<string | null>;
+  recover(line: string, drop: string[], undo?: string[]): Promise<string | null>;
+  /** The credentials kept here, which travel to your devices (0454: a recovery's list to end with). */
+  credentials(): Promise<{ name: string; account: string | null }[]>;
   /** A code a browser on a server shows (0170): which server, and the key to vouch for; or an error message. */
   askServer(address: string, code: string): Promise<import('./api.js').ServerAsk | string>;
   /** Approve it, vouching for that key; an error message, or null. */

@@ -131,7 +131,9 @@ on the server: a computer of theirs, with a key that signs as them and its own c
 workspaces, holding only what they may read. There is no open sign-up and no password:
 
 - someone with the Kuraa app chooses **I use the Kuraa app** on the sign-in page, and approves the code
-  it shows in the app, in **Settings › You › Add a device… › A browser, on a server**;
+  it shows in the app, in **Settings › You › Add a device… › A browser, on a server**, within two minutes (the page
+  shows a new code every two minutes; no one from Kuraa ever asks for it). The browser is then listed among their
+  devices by what it is and where (*Chrome on Windows, on Field server*);
 - someone with only a browser chooses **I have an invite link** (a link for a workspace the server
   holds), and keeps the recovery key their browser makes, which the server never has: with it, a lost
   passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the

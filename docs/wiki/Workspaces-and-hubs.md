@@ -12,21 +12,39 @@ ones: a new folder (made a git repository, inside `~/research`), or a workspace 
 joined with their invite link. **Invite people…** (there, and in the menu) makes an invite link
 for the open workspace, to send to whoever should join it, or to show as three words (**Show as
 words**) for someone with Kuraa open now to type in Add a workspace
-([0171](../decisions/0171-pairing-words.md)); your identity goes to another computer of yours the
-same way (Settings › You › Add a device…). The desktop app works this way by itself:
+([0171](../decisions/0171-pairing-words.md)); another computer of yours is added the other way round:
+it shows the words, typed in Settings › You › Add a device… on the device holding your identity
+([0454](../decisions/0454-one-place-holds-your-identity.md)). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take
 minutes to open), and **Move it…** moves it into that folder (0103).
 
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
-workspace you are in that another computer of yours holds, and this one does not, is offered as **Open “…”
-here…** in the workspaces' menu, and as **Copy here…** in Settings › You, in Add a workspace and on the page
-shown with no workspace here ([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is
-copied until you ask. One shows once this computer's settings have synced with a computer that holds it:
+workspace you are in that another computer of yours holds, and this one does not, is offered as **Copy “…”
+here from …** in the workspaces' menu, naming the devices it would come from, and as **Copy here…** in Settings ›
+You, in Add a workspace and on the page shown with no workspace here
+([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is copied until you ask. It comes from a
+device connected now if one is, else from the one heard from latest; a device removed in Settings › You is not
+named, and neither is one not heard from in two weeks while another has been, such as the old copy of the app on a
+phone where it was deleted and installed again ([0464](../decisions/0464-offered-from-devices-still-about.md)). One shows once this computer's settings have synced with a computer that holds it:
 under the list, a line says when your settings are still coming from another device, or which of your
 devices are connected, or when one last was. A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
+
+In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),
+the server cannot see that list: it is sealed with a key only your own devices hold. There,
+**Ask your other devices…** (under *Your workspaces* in Add a workspace, and on the page with no workspace;
+the menu's **Workspaces on your other devices…** leads there) asks your computers connected to it, once you
+confirm with your passkey, and lists what they answer, each with **Copy here…**; copying one is confirmed the
+same way. One of your computers must have Kuraa open. A computer of yours answers only an ask signed by the key
+your browser keeps with your passkey, so the server cannot ask in your name.
+
+**Settings › You › Workspace order and keys** arranges the menu: drag a workspace to its place (or move it by its ↑
+and ↓), and give it a number from 1 to 9 to open it by a key, ⌘ with the number in the app (Ctrl on Windows and
+Linux), ⌃⌘ in a browser on a Mac; none has one at first. The menu lists them as they were added until arranged, and
+one added since goes at the bottom. Both are your settings, the same on all your computers, unless **Set differently on
+this device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md)).
 
 **A workspace has one name, the same for everyone in it**
 ([0061](../decisions/0061-one-name-for-a-workspace.md)). Whoever makes it names it; it is kept in

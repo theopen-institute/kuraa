@@ -42,10 +42,12 @@ import { offersHere } from '../offers.js';
 import { runsCode } from '@kuraa-writer/kernel';
 import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
 import { WaitingRuns } from './waiting.js';
+import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/session/server';
 import type { Publications } from '@kuraa-writer/page-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../budget.js';
+import type { MemberRecord } from './records.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
@@ -119,6 +121,8 @@ export interface PeerOptions {
   heldByServer?: boolean;
   /** A seat's person's present key (0174, step 2): changes to the workspace signed by it in their browser, once they confirm. */
   present?: PresentOptions;
+  /** How this computer answers a seat of its person's asking for their workspaces (0467): given only your settings' peers, on a computer that keeps your identity. */
+  yoursAnswer?: YoursAnswerer;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a seat's own, beside its identity. */
@@ -437,6 +441,7 @@ export class Peers {
     },
     closed: (link) => {
       this.rooms.disconnected(link);
+      this.yours.closed(link);
       if (!this.node.links.get(link.key)?.accepted) this.work.gone(link.key);
       this.data?.disconnected(link.key);
       const remote = link.remote;
@@ -457,6 +462,11 @@ export class Peers {
     },
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => this.retryNow(),
+    // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
+    lost: (r) => {
+      const said = this.host.options.lostKey ? this.host.options.lostKey(r) : this.lostHere(r);
+      void said.catch((e: Error) => this.host.log(`a device lost: ${e.message}`));
+    },
     // Operations its commits name that it does not hold: not waited for (knownFrom). Not a server's word (0121): it could
     // so have work judged by less of the policy than there is, its makers' joins left out.
     unheld: (link, ids) => {
@@ -472,9 +482,14 @@ export class Peers {
     // A device said what it offers (a hello said again once its offers are made): runs waiting for one, sent (step 5).
     offers: () => void this.waitingRuns?.tryAll(),
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
+    yours: (link, m) => this.yours.received(link, m),
   };
 
+  /** A seat asking its person's computers for their workspaces, and answering such asking (0467, yoursAsk.ts). */
+  readonly yours: YoursAsking;
+
   constructor(private readonly host: Host, private readonly opts: PeerOptions, stateDir: string) {
+    this.yours = new YoursAsking(opts.yoursAnswer ?? null, (m) => this.host.log(m));
     this.node = opts.node ?? new PeerNode({
       dir: host.dir,
       stateDir,
@@ -1962,14 +1977,30 @@ export class Peers {
    * and their keys cut (revoked, or left behind).
    */
   async keysOf(person: string): Promise<KeysKnown> {
-    const { keys, cut } = await this.node.identity.keysOf(person);
+    const { keys, cut, revoked } = await this.node.identity.keysOf(person);
     return {
+      revoked,
       keys: keys.map((k) => {
         const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
         return { key: k.key, names: [...new Set(k.devices.map((d) => d.name).filter(Boolean))], held: k.held, seen: seen.length ? Math.max(...seen) : null };
       }),
       cut,
     };
+  }
+
+  /**
+   * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
+   * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
+   * made since the revocation (another device's, which every device takes alike: the latest).
+   */
+  async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'>): Promise<boolean> {
+    if (!r.person || !r.personKey || !r.proof) return false;
+    if ((await this.node.me())?.id === r.person) {
+      await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
+    }
+    const latest = Math.max(0, ...(await this.node.identity.records()).filter((x) => x.kind === 'secret').map((x) => x.at));
+    if (latest >= r.at) return false;
+    return this.secretAnewFor(r.subject);
   }
 
   /**
@@ -2042,6 +2073,7 @@ export class Peers {
   /** Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is done. */
   async close(judging?: Promise<unknown>): Promise<void> {
     this.closed = true;
+    this.yours.close();
     clearTimeout(this.announceTimer);
     this.holdingClock.stop();
     this.offersClock?.stop();

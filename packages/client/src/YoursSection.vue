@@ -10,12 +10,12 @@ import { useYoursNow, yoursShown } from './yoursNow.js';
 const props = defineProps<{ hub: HubApi; testid: string }>();
 const emit = defineEmits<{ copy: [w: YourWorkspace] }>();
 
-const { now } = useYoursNow(() => props.hub);
+const { now, asking, error, ask } = useYoursNow(() => props.hub);
 </script>
 
 <template>
   <section v-if="yoursShown(now)" class="yours-section" :data-testid="testid">
     <h3>{{ S.settings.yoursLegend }}</h3>
-    <YoursOffered :now="now" :testid="testid" @copy="(w) => emit('copy', w)" />
+    <YoursOffered :now="now" :testid="testid" :asking="asking" :ask-error="error" @copy="(w) => emit('copy', w)" @ask="ask" />
   </section>
 </template>

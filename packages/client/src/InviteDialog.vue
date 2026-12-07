@@ -130,7 +130,6 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
         <p class="naming-hint">
           <template v-if="forWhom === 'one'">{{ S.invite.oneAbout }}</template>
           <template v-else>{{ S.invite.anyoneAbout }}</template>
-          {{ S.invite.anyDevice }}
         </p>
       </template>
 

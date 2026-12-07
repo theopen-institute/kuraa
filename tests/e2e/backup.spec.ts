@@ -39,7 +39,7 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
     await page.getByTestId('open-feature-you-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
     const panel = page.getByTestId('feature-you-sync-git');
-    await expect(panel).toContainText('kept with your settings');
+    await expect(panel).toContainText('Each of your computers copies to them');
     const kind = panel.getByTestId('sync:sync-git.git');
     await kind.getByTestId('sync-address').fill(bare);
     await kind.getByTestId('sync-add').click();

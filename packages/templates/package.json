@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "templates",
     "label": "Templates",
-    "description": "Documents to start new ones from: a templates folder's documents, copied with the title you give. Make any folder a templates folder from its menu, or save a document as a template.",
+    "description": "Start new documents from templates. Make any folder a templates folder from its menu, or save a document as a template.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",

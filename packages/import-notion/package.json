@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "import-notion",
     "label": "Notion import",
-    "description": "A Notion export (HTML, or Markdown & CSV) made into a folder: its pages documents, its databases document sets, the links between pages kept. Import… on a folder’s menu.",
+    "description": "Brings in a Notion export (HTML, or Markdown & CSV): pages become documents and databases document sets, with their links kept. Import… on a folder’s menu.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",

@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "links",
     "label": "Links",
-    "description": "Links between documents that never break: a link names a document by an id kept in its header, and shows its title as it is now, wherever the document is moved.",
+    "description": "Links between documents that never break: they follow a document wherever it moves and show its current title.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",

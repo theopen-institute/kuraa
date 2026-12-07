@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "voice-kokoro",
     "label": "Kokoro",
-    "description": "Natural voices that read aloud on this computer, nothing sent away: Kokoro’s model, fetched when you first ask for it.",
+    "description": "Natural voices that read aloud on this computer: nothing is sent away. Downloaded when you first ask for them.",
     "scope": "person",
     "onByDefault": true,
     "host": "./src/index.ts",

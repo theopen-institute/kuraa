@@ -39,7 +39,7 @@ export const S = {
   heading: 'Heading',
   headingTitle: 'Its name is a heading. Untick for a folder that only organises: what is in it goes on at the level it is at.',
   titles: 'Titles',
-  titlesTitle: 'Its documents’ titles are headings. Untick for scenes that run on, with what goes between documents without titles between them.',
+  titlesTitle: 'Its documents’ titles are headings. Untick for scenes that run on, with the separator between them.',
   topTitles: 'Titles as headings for the documents directly in it',
   levelTitle: (n: number) => `A level-${n} heading`,
   noHeadingTitle: 'No heading',
@@ -53,5 +53,5 @@ export const S = {
   sent: (label: string, name: string, folder: string) => `Sent to your ${label}: ${name}, in ${folder}.`,
   saved: (name: string) => `Saved ${name}.`,
   details: 'Details',
-  about: 'In the file tree’s order (drag there to change it). Folders’ names and documents’ titles become headings, one level deeper for each folder down. What is left out shows faded in the file tree too.',
+  about: 'In the file tree’s order (drag there to change it). Folders’ names and documents’ titles become headings, a level deeper for each folder.',
 };

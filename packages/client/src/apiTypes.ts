@@ -51,6 +51,8 @@ export interface YouSettings {
   features?: Record<string, Record<string, Json> | null>;
   /** The workspaces you gave a key to (0394): by number, "1" to "9", each a workspace's ref (workspaceKeys.ts). */
   workspaceKeys?: Record<string, string>;
+  /** The workspaces as you arranged them (0463), the first first: each a workspace's ref (workspaceKeys.ts). */
+  workspaceOrder?: string[];
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {

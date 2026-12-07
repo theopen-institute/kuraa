@@ -310,11 +310,20 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .app.page-alone .format-bar-place:hover, .app.page-alone .format-bar-place:focus-within { opacity: 1; }
 /* Where the formatting bar is not over the text (a phone's, or turned off), the ⋯ menu, Back and Forward and the way
    back to a set float over the document's top: the first bar over it (who may write, an outside link, conflicts) starts
-   below them, not around them, as they are no part of it. On a touch screen they are a finger's size (0318). */
-.centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--sp-40); }
+   below them, not around them, as they are no part of it, and so do the buttons over a document's header art (0414).
+   How far they reach is `--page-top-clear`, read by what is drawn at the document's top. On a touch screen they are a
+   finger's size (0318). */
+.centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: var(--sp-40); }
 @media (pointer: coarse) {
-  .centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: 56px; }
+  .centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: 56px; }
 }
+/* The page alone (0120): its formatting bar floats over the document's top too, faded as the rest is, so the document
+   begins at the very top, its header art at the edge rather than under an empty band. */
+.app.page-alone .centre-stack { position: relative; }
+.app.page-alone .format-bar-place { position: absolute; top: 0; left: 0; right: 0; z-index: 14; }
+.app.page-alone .centre-stack:has(> .format-bar-place > *) { --page-top-clear: 44px; }
+.app.page-alone .centre-stack:has(> .document-crumbs):has(> .format-bar-place > *) { --page-top-clear: 82px; }
+.centre-stack > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--page-top-clear, 0px); }
 /* While a surface's bar is at the pane's foot (the editor's formatting bar on a touch screen, over the keyboard: at
    the foot of what the surface draws, or of its frame's `foot()` where it is part of a page of several), the drawer's
    button is not, over the text being written; the keyboard put away, it is back. */
@@ -534,6 +543,27 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 /* Settings › You › Workspace keys (0394): each workspace's name, and its key's chooser. */
 .workspace-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Settings › You › Workspaces (0394, 0463): each workspace a row in the order arranged, dragged by it (its grip shows
+   it can be) or moved by ↑ and ↓ (seen as the pointer is on it, always on a touch screen), with its key's chooser. */
+.workspace-order { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.workspace-key-row { display: flex; align-items: center; gap: var(--sp-6); min-height: 30px; padding: 0 var(--sp-2); border-radius: var(--r-6); cursor: grab; user-select: none; -webkit-user-select: none; }
+.workspace-key-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.workspace-key-row.workspace-dragging { opacity: 0.45; }
+.workspace-key-row.workspace-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.workspace-key-row.workspace-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+/* The key's chooser as wide as its words, the name taking the rest (a settings pane's choosers are its width). */
+.preferences .workspace-key-row > select { width: auto; flex: none; }
+.workspace-key-elsewhere { cursor: default; }
+.workspace-key-elsewhere:hover { background: none; }
+.workspace-grip { width: 14px; height: 14px; flex: none; fill: var(--muted); opacity: 0.7; }
+.workspace-key-row:hover .workspace-grip { opacity: 1; }
+.workspace-key-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
+.workspace-move { display: flex; opacity: 0; transition: opacity 0.12s; }
+.workspace-key-row:hover .workspace-move, .workspace-move:focus-within { opacity: 1; }
+@media (hover: none) { .workspace-move { opacity: 1; } }
+.workspace-move button { border: 0; background: none; padding: 2px 6px; font: inherit; color: var(--muted); cursor: pointer; border-radius: var(--r-6); }
+.workspace-move button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.workspace-move button:disabled { opacity: 0.3; cursor: default; }
 /* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */
 .your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .your-server-people { display: grid; gap: var(--sp-6); }

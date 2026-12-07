@@ -47,13 +47,11 @@
 //                                      workspace's members online, latest work brought in, size (0112)
 // server remove <id> [--data <folder>] let go of a workspace (its copy here taken away; still in it until its owner takes it out)
 // server key [--data <folder>]         its key: what workspaces know it by
-// server pair [--data <folder>]        pair it with a person (0442): three words to type in the app (Settings ›
-//                                      You › Your servers), who then hands it workspaces from any computer of theirs
-// server paired [--data <folder>]      its pairings: each by id, when made, when last used and by which computer
-// server unpair <id> [--data <folder>] end a pairing
-// server pair --owner | --admin        (0451) words that make whoever types them in the app the server's owner
-//                                      (the owner before stays an admin), or an admin: they hand it workspaces
-//                                      from the app, and the owner says there who the admins are
+// server pair [--data <folder>]        pair it with a person (0442, 0456): three words to type in the app (Settings ›
+//                                      You › Your servers), making whoever types them its owner where it has none,
+//                                      else an admin; they hand it workspaces from any computer of theirs, and the
+//                                      owner says there who the admins are. No one paired: run from here alone
+// server pair --owner                  (0451) words making whoever types them the owner (the owner before stays an admin)
 // server people [--data <folder>]      its owner and admins, by identity
 // server owner <id>                    an admin made the owner (the owner before stays an admin)
 // server unadmin <id>                  an admin, or the owner, taken off (ids as people says them, or their start)
@@ -68,7 +66,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { EMPTY_TOKEN, gitInUse, gitWarning, lastResort, onNewerRelease, onNewerVersion } from '@kuraa-writer/host';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
-import { LockHeld, defaultServerData, joinServer, listServer, ownerServer, pairServer, pairedServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, unpairServer, PEER_PORT, SERVER_PORT } from './index.js';
+import { LockHeld, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
   /** How it is called, in what it says: `kuraa-server` (default), or `kuraa-host server` released. */
@@ -152,37 +150,21 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       console.log((await serverKey(data)).publicKey.toString('hex'));
       process.exit(0);
     }
-    // Your servers (0442): paired with a person, who then hands it workspaces from the app; listed; ended.
+    // Your servers (0442, 0456): paired with a person, its owner where it has none, else an admin, who then hands it
+    // workspaces from the app.
     if (command === 'pair') {
-      // With --owner or --admin (0451): words for a role, not a pairing.
-      if (values.owner && values.admin) fail(`${name} pair --owner or --admin, not both`, 2);
-      const role = values.owner ? 'owner' : values.admin ? 'admin' : undefined;
-      const { code, until } = await pairServer(data, role);
+      const { code, until } = await pairServer(data, { owner: !!values.owner });
       say(`in the Kuraa app, choose Settings › You › Your servers › Pair a server…, and type: ${code}`);
-      say(`(the words last ten minutes, and allow three tries${role === 'owner' ? '; whoever types them becomes this server’s owner' : role === 'admin' ? '; whoever types them becomes one of its admins' : ''})`);
+      say(`(the words last ten minutes, and allow three tries; whoever types them becomes ${values.owner ? 'this server’s owner' : 'its owner if it has none, else one of its admins'})`);
       const end = await until;
-      if (end === 'paired' && role) say(`taken: the app now asks the server for the role (${name} people lists its owner and admins)`);
-      else if (end === 'paired') say(`paired: workspaces can now be handed to this server from the app (${name} paired lists its pairings)`);
+      if (end === 'paired') say(`paired: workspaces can now be handed to this server from the app (${name} people lists its owner and admins)`);
       else fail(end === 'expired' ? 'no one typed the words in time: run it again' : end === 'refused' ? 'the words were typed wrong too many times: run it again for new ones' : 'the pairing was called off');
-      process.exit(0);
-    }
-    if (command === 'paired') {
-      const list = await pairedServer(data);
-      if (!list.length) say(`not paired with anyone: ${name} pair`);
-      for (const p of list) console.log(`${p.id}  paired ${new Date(p.at).toISOString()}${p.used ? `; last used ${new Date(p.used).toISOString()}${p.by ? ` by ${p.by}` : ''}` : '; not used yet'}`);
-      process.exit(0);
-    }
-    if (command === 'unpair') {
-      const id = rest[0];
-      if (!id) fail(`${name} unpair <id>: the pairing's id, as ${name} paired says it`, 2);
-      await unpairServer(id, data);
-      say(`ended ${id}: workspaces can no longer be handed to this server with it`);
       process.exit(0);
     }
     // Its owner and admins (0451): listed; an admin made the owner; anyone taken off.
     if (command === 'people') {
       const { owner, admins } = await peopleServer(data);
-      if (!owner && !admins.length) say(`no owner or admins: ${name} pair --owner makes words for the owner`);
+      if (!owner && !admins.length) say(`no one paired: run from here alone (${name} pair makes words for its owner)`);
       if (owner) console.log(`${owner.id}  ${owner.name}  owner`);
       for (const a of admins) console.log(`${a.id}  ${a.name}  admin`);
       process.exit(0);
@@ -224,7 +206,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       if (held.length) say(`ask each workspace's owner for a new link for a server (People › Add a server…), then ${name} join it: ${held.join(', ')}`);
       process.exit(0);
     }
-    if (command !== undefined) fail(`No command ${command}: ${name}, ${name} join <link>, list, status, remove <id>, key, new-key, pair [--owner|--admin], paired, unpair <id>, people, owner <id>, unadmin <id>`, 2);
+    if (command !== undefined) fail(`No command ${command}: ${name}, ${name} join <link>, list, status, remove <id>, key, new-key, pair [--owner], people, owner <id>, unadmin <id>`, 2);
   } catch (e) {
     fail((e as Error).message);
   }
@@ -384,9 +366,8 @@ function parse(argv: string[]) {
       // The same, since 0284: a service written before it still starts.
       'auto-update-all': { type: 'boolean' },
       force: { type: 'boolean' },
-      // server pair --owner | --admin (0451).
+      // server pair --owner (0451).
       owner: { type: 'boolean' },
-      admin: { type: 'boolean' },
       'keep-removed-days': { type: 'string' },
       'web-domain': { type: 'string' },
       'tls-cert': { type: 'string' },

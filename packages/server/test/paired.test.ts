@@ -1,15 +1,16 @@
-// Your servers, a server's side (0442): paired by the words `server pair` shows, the server takes an invite link for a
-// server handed to it over the DHT with the pairing, and joins by it, with nothing typed on it; a wrong secret, a
-// pairing ended, or a link not for a server is refused; the pairing is kept across a restart, by its hash alone.
+// Your servers, a server's side (0442, 0456): paired by the words `server pair` shows, whoever takes them first is its
+// owner and later ones admins; it takes an invite link for a server handed to it over the DHT by one of them, and
+// joins by it, with nothing typed on it; one with no role, or a link not for a server, is refused; its people are kept
+// across a restart. And its owner and admins (0451): the owner's acts, the shell's, and leaving.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pairingWords, personKeys, serverAdds, startHost, type AddRequest, type Person, type RunningHost } from '@kuraa-writer/host';
-import { listServer, ownerServer, pairedServer, pairServer, peopleServer, startServer, unadminServer, unpairServer, type RunningServer } from '../src/index.js';
+import { listServer, ownerServer, pairServer, peopleServer, startServer, unadminServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -66,92 +67,87 @@ async function server(data = tmp('data')): Promise<RunningServer> {
   return s;
 }
 
-/** The server paired, as the app pairs it: the words typed, the line they carry read. */
-async function paired(s: RunningServer) {
-  const { readServerLine } = await serverAdds();
-  const { redeemPairing } = await pairingWords();
-  const offer = await pairServer(s.data);
-  const got = await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 });
-  expect(got.kind).toBe('server');
-  expect(await offer.until).toBe('paired');
-  const line = readServerLine(got.line);
-  expect(line).not.toBeNull();
-  return line!;
-}
-
-describe('your servers, a server’s side (0442)', () => {
-  it('paired by words, takes a link for a server handed over the DHT and joins by it; refuses a wrong secret or a pairing ended', async () => {
-    const { askServer } = await serverAdds();
-    const s = await server();
-    const line = await paired(s);
-    expect(line.key).toBe(s.key);
-    expect(await pairedServer(s.data)).toEqual([expect.objectContaining({ id: line.pair })]);
-    // Kept by its hash alone.
-    expect(readFileSync(join(s.data, 'paired.json'), 'utf8')).not.toContain(line.secret!);
-
-    const a = await owner();
-    // A wrong secret: refused, and nothing joined.
-    const wrong = { ...line, secret: line.secret!.replace(/^./, (ch) => (ch === 'A' ? 'B' : 'A')) };
-    await expect(askServer(line.at, { t: 'add', pair: wrong.pair, secret: wrong.secret, link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Laptop' }, { bootstrap: bootstrap() })).rejects.toThrow(/not paired/);
-    // Not a link: refused.
-    await expect(askServer(line.at, { t: 'add', pair: line.pair, secret: line.secret!, link: 'hello', by: 'Laptop' }, { bootstrap: bootstrap() })).rejects.toThrow(/not an invite link/);
-    // A link for a member, not a server: refused, as server join refuses it.
-    await expect(askServer(line.at, { t: 'add', pair: line.pair, secret: line.secret!, link: await a.host.peers!.inviteLink({ hours: 24, once: true }), by: 'Laptop' }, { bootstrap: bootstrap() })).rejects.toThrow(/link for a server/);
-
-    // The owner's link for a server: it joins, as server join would.
-    const link = await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
-    expect(await askServer(line.at, { t: 'add', pair: line.pair, secret: line.secret!, link, by: 'Laptop' }, { bootstrap: bootstrap() })).toEqual({ t: 'joining' });
-    await until(async () => (await listServer(s.data)).find((w) => w.in), 60_000, 'the server taken in');
-    expect((await listServer(s.data)).map((w) => w.id)).toHaveLength(1);
-    expect(await pairedServer(s.data)).toEqual([expect.objectContaining({ id: line.pair, by: 'Laptop', used: expect.any(Number) })]);
-
-    // Ended from the computer: refused after.
-    expect(await askServer(line.at, { t: 'unpair', pair: line.pair!, secret: line.secret! }, { bootstrap: bootstrap() })).toEqual({ t: 'unpaired' });
-    expect(await pairedServer(s.data)).toEqual([]);
-    await expect(askServer(line.at, { t: 'add', pair: line.pair, secret: line.secret!, link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Laptop' }, { bootstrap: bootstrap() })).rejects.toThrow(/not paired/);
-  }, 120_000);
-
-  it('keeps its pairings across a restart, listening under the same key; unpair ends one', async () => {
-    const { askServer } = await serverAdds();
-    const data = tmp('data');
-    const first = await server(data);
-    const line = await paired(first);
-    await first.close();
-    running.splice(running.indexOf(first), 1);
-    const again = await server(data);
-    // Same key pair: the line's `at` still reaches it. A link from no workspace still says the pairing is good (refused by the join, not the pairing).
-    const a = await owner();
-    expect(await askServer(line.at, { t: 'add', pair: line.pair, secret: line.secret!, link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Desk' }, { bootstrap: bootstrap() })).toEqual({ t: 'joining' });
-    await unpairServer(line.pair!, again.data);
-    expect(await pairedServer(again.data)).toEqual([]);
-  }, 120_000);
-});
-
-/** Words for a role (0451) taken, as the app takes them: the line read, its claim honoured as `who`. */
-async function claimed(s: RunningServer, role: 'owner' | 'admin', who: Person, code?: string) {
+/**
+ * Pairing words taken, as the app takes them: the line read, its claim honoured as `who`, given `role`. The words
+ * `server pair` shows (with `owner`, `--owner`'s), or `code`, words the owner passed on.
+ */
+async function claimed(s: RunningServer, who: Person, role: 'owner' | 'admin', o: { owner?: boolean; code?: string } = {}) {
   const { readServerLine, askServer } = await serverAdds();
   const { redeemPairing } = await pairingWords();
-  const offer = code ? null : await pairServer(s.data, role);
-  const got = await redeemPairing(code ?? offer!.code, { bootstrap: bootstrap(), ms: 20_000 });
+  const offer = o.code ? null : await pairServer(s.data, { owner: !!o.owner });
+  const got = await redeemPairing(o.code ?? offer!.code, { bootstrap: bootstrap(), ms: 20_000 });
+  expect(got.kind).toBe('server');
   const line = readServerLine(got.line)!;
+  expect(line.key).toBe(s.key);
   expect(line.claim).toBeTruthy();
-  expect(line.pair).toBeUndefined();
+  expect(Object.keys(line).sort()).toEqual(['at', 'claim', 'key', 'name']);
   if (offer) expect(await offer.until).toBe('paired');
   expect(await askServer(line.at, { t: 'claim', claim: line.claim! }, { bootstrap: bootstrap(), as: who })).toEqual({ t: 'claimed', role });
   return line;
 }
 
+const twoPeople = async () => {
+  const keys = await personKeys();
+  return { ada: await keys.createPerson('Ada', join(tmp('ada-id'), 'person.json')), bob: await keys.createPerson('Bob', join(tmp('bob-id'), 'person.json')) };
+};
+
+describe('your servers, a server’s side (0442, 0456)', () => {
+  it('paired by words, the first its owner and the next an admin; takes a link for a server from them over the DHT and joins by it; refuses anyone else', async () => {
+    const { askServer } = await serverAdds();
+    const { ada, bob } = await twoPeople();
+    const s = await server();
+    // No one paired: no one.
+    expect(await peopleServer(s.data)).toEqual({ owner: null, admins: [] });
+    // `server pair`, no owner yet: Ada the owner.
+    const line = await claimed(s, ada, 'owner');
+    expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
+    const ask = (r: AddRequest, as: Person) => askServer(line.at, r, { bootstrap: bootstrap(), as });
+
+    const a = await owner();
+    // Bob, with no role: refused, and nothing joined.
+    await expect(ask({ t: 'add', link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Laptop' }, bob)).rejects.toThrow(/not this server’s owner.*pair it again/);
+    // Not a link: refused.
+    await expect(ask({ t: 'add', link: 'hello', by: 'Laptop' }, ada)).rejects.toThrow(/not an invite link/);
+    // A link for a member, not a server: refused, as server join refuses it.
+    await expect(ask({ t: 'add', link: await a.host.peers!.inviteLink({ hours: 24, once: true }), by: 'Laptop' }, ada)).rejects.toThrow(/link for a server/);
+
+    // The workspace owner's link for a server: it joins, as server join would.
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
+    expect(await ask({ t: 'add', link, by: 'Laptop' }, ada)).toEqual({ t: 'joining' });
+    await until(async () => (await listServer(s.data)).find((w) => w.in), 60_000, 'the server taken in');
+    expect((await listServer(s.data)).map((w) => w.id)).toHaveLength(1);
+
+    // `server pair` again, an owner now: Bob an admin.
+    await claimed(s, bob, 'admin');
+    expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [{ id: bob.id, name: 'Bob' }] });
+  }, 120_000);
+
+  it('keeps its people across a restart, listening under the same key; 0442’s pairings file gone', async () => {
+    const { askServer } = await serverAdds();
+    const { ada } = await twoPeople();
+    const data = tmp('data');
+    const first = await server(data);
+    const line = await claimed(first, ada, 'owner');
+    await first.close();
+    running.splice(running.indexOf(first), 1);
+    writeFileSync(join(data, 'paired.json'), '{"pairings":[]}\n');
+    const again = await server(data);
+    expect(existsSync(join(data, 'paired.json'))).toBe(false);
+    // Same key pair: the line's `at` still reaches it, and Ada is still its owner.
+    const a = await owner();
+    expect(await askServer(line.at, { t: 'add', link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Desk' }, { bootstrap: bootstrap(), as: ada })).toEqual({ t: 'joining' });
+    expect(await peopleServer(again.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
+  }, 120_000);
+});
+
 describe('a server’s owner and admins (0451)', () => {
   // A server answers ten requests a minute from one address (0442): each test here asks at most that many.
   async function two() {
-    const keys = await personKeys();
-    const ada = await keys.createPerson('Ada', join(tmp('ada-id'), 'person.json'));
-    const bob = await keys.createPerson('Bob', join(tmp('bob-id'), 'person.json'));
-    return { ada, bob, s: await server() };
+    return { ...(await twoPeople()), s: await server() };
   }
   const asker = async (at: string) => {
     const { askServer } = await serverAdds();
-    return (r: AddRequest, as?: Person) => askServer(at, r, { bootstrap: bootstrap(), ...(as ? { as } : {}) });
+    return (r: AddRequest, as: Person) => askServer(at, r, { bootstrap: bootstrap(), as });
   };
 
   it('made by words, the owner and an admin hand it workspaces as themselves; the owner takes an admin off', async () => {
@@ -160,19 +156,18 @@ describe('a server’s owner and admins (0451)', () => {
     expect(await peopleServer(s.data)).toEqual({ owner: null, admins: [] });
 
     // `server pair --owner`: Ada the owner. Its claim is used once.
-    const line = await claimed(s, 'owner', ada);
+    const line = await claimed(s, ada, 'owner', { owner: true });
     const ask = await asker(line.at);
     expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
     await expect(ask({ t: 'claim', claim: line.claim! }, bob)).rejects.toThrow(/claim has ended, or was used/);
     expect(await ask({ t: 'people' }, ada)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner' });
-    // No role, no answer; no identity, no answer.
+    // No role, no answer.
     await expect(ask({ t: 'people' }, bob)).rejects.toThrow(/not this server’s owner/);
-    await expect(ask({ t: 'people' })).rejects.toThrow(/Not a request this server takes/);
 
     // The owner's words: Bob an admin.
     const words = await ask({ t: 'admin-words' }, ada);
     expect(words).toEqual({ t: 'words', code: expect.any(String), expires: expect.any(Number) });
-    await claimed(s, 'admin', bob, (words as { code: string }).code);
+    await claimed(s, bob, 'admin', { code: (words as { code: string }).code });
     expect(await ask({ t: 'people' }, bob)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [{ id: bob.id, name: 'Bob' }], you: 'admin' });
 
     // Bob hands it a workspace as himself, no pairing: it joins.
@@ -189,18 +184,16 @@ describe('a server’s owner and admins (0451)', () => {
     expect(kept).not.toContain(line.claim!);
   }, 180_000);
 
-  it('only the owner changes who is an admin, and hands the role on; the shell may change anything', async () => {
+  it('only the owner changes who is an admin, and hands the role on; the shell may change anything; the owner may leave', async () => {
     const { ada, bob, s } = await two();
-    const line = await claimed(s, 'owner', ada);
+    const line = await claimed(s, ada, 'owner');
     const ask = await asker(line.at);
-    await claimed(s, 'admin', bob, ((await ask({ t: 'admin-words' }, ada)) as { code: string }).code);
+    await claimed(s, bob, 'admin', { code: ((await ask({ t: 'admin-words' }, ada)) as { code: string }).code });
 
     // The owner's acts are not an admin's.
     await expect(ask({ t: 'admin-words' }, bob)).rejects.toThrow(/only the server’s owner/);
     await expect(ask({ t: 'remove-admin', id: ada.id }, bob)).rejects.toThrow(/only the server’s owner/);
     await expect(ask({ t: 'owner', id: bob.id }, bob)).rejects.toThrow(/only the server’s owner/);
-    // The owner stays.
-    await expect(ask({ t: 'remove-admin', id: ada.id }, ada)).rejects.toThrow(/owner stays/);
 
     // The role handed to Bob: Ada an admin.
     expect(await ask({ t: 'owner', id: bob.id }, ada)).toEqual({ t: 'done' });
@@ -211,5 +204,11 @@ describe('a server’s owner and admins (0451)', () => {
     expect(await unadminServer(bob.id.slice(0, 10), s.data)).toBe(bob.id);
     expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
     await expect(ask({ t: 'add', link: 'kuraa-invite:none', by: 'Laptop' }, bob)).rejects.toThrow(/not this server’s owner/);
+
+    // Ada leaves (0456): no owner, nothing made in her place.
+    expect(await ask({ t: 'remove-admin', id: ada.id }, ada)).toEqual({ t: 'done' });
+    expect(await peopleServer(s.data)).toEqual({ owner: null, admins: [] });
+    // `server pair` again, no owner: whoever pairs is the owner.
+    await claimed(s, bob, 'owner');
   }, 180_000);
 });

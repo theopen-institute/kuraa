@@ -28,9 +28,8 @@ import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
-import { Paired, type PairingShown } from './paired.js';
+import { Paired } from './paired.js';
 import type { PeopleShown } from './people.js';
-import type { ServerPeopleRole } from '@kuraa-writer/host';
 export type { PeopleShown } from './people.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
 export { Web } from './web.js';
@@ -256,9 +255,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     await unlock();
     throw e;
   }
-  // Its pairings (0442): people who hand it workspaces from their own computers. Not started (no DHT): said, and the
-  // server goes on, taking workspaces by `server join` as before; `server pair` tries again, and offers no words while
-  // it is not listening.
+  // Its people (0442, 0451, 0456): its owner and admins, who hand it workspaces from their own computers. Not started
+  // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
+  // and offers no words while it is not listening.
   const paired = new Paired({
     data,
     signing,
@@ -600,12 +599,13 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
 }
 
 /**
- * Pair the running server with a person (0442): three words to type in the app (Settings › You › Your servers), for
- * ten minutes. `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
+ * Pair the running server with a person (0442, 0456): three words to type in the app (Settings › You › Your servers),
+ * for ten minutes, making whoever types them its owner where it has none, else an admin; with `owner`, the owner.
+ * `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
  */
-export async function pairServer(data = defaultServerData(), role?: ServerPeopleRole): Promise<{ code: string; expires: number; until: Promise<string> }> {
+export async function pairServer(data = defaultServerData(), o: { owner?: boolean } = {}): Promise<{ code: string; expires: number; until: Promise<string> }> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: role ? { role } : {} });
+  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: o.owner ? { role: 'owner' } : {} });
   const until = (async () => {
     for (;;) {
       await new Promise((r) => setTimeout(r, 1000));
@@ -614,18 +614,6 @@ export async function pairServer(data = defaultServerData(), role?: ServerPeople
     }
   })();
   return { code, expires, until };
-}
-
-/** The running server's pairings (0442): each by id, when made, and when last used and by which computer. */
-export async function pairedServer(data = defaultServerData()): Promise<PairingShown[]> {
-  const a = await readAddress(data, { waitMs: STARTING_MS });
-  return (await ask<{ pairings: PairingShown[] }>(a, '/hub/api/server/paired')).pairings;
-}
-
-/** A pairing of the running server ended (0442): `id` as `paired` says it. */
-export async function unpairServer(id: string, data = defaultServerData()): Promise<void> {
-  const a = await readAddress(data, { waitMs: STARTING_MS });
-  await ask(a, `/hub/api/server/paired/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 /** The running server's owner and admins (0451). */

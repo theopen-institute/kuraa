@@ -24,14 +24,14 @@ export interface HubWorkspace {
 }
 
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
-/** A server paired with you (0442), as the hub shows it: never its pairing. */
+/** A server you are paired with (0442, 0456), as the hub shows it. */
 export interface YourServer {
   /** Its key (0099), as hex: how its workspaces' devices know it. */
   key: string;
   name: string;
   /** A new workspace is handed to it as it is made (ticked in Add workspace). */
   newWorkspaces: boolean;
-  /** Your role there (0451), as it last said: its owner, an admin; null where you only paired it. */
+  /** Your role there (0451), as it last said: its owner, an admin; null where it said you have none (pair it again). */
   role: 'owner' | 'admin' | null;
 }
 
@@ -356,12 +356,9 @@ export class HubApi extends HostApi {
     return (await this.json<{ server: YourServer }>(`/hub/api/servers/${key}`, { method: 'PATCH', body: JSON.stringify(change) })).server;
   }
 
-  /**
-   * Removed from your servers, its pairing ended on it where it was reached (`unpaired`); an admin's role left there
-   * (`left`, 0451); `owner`: you stay its owner.
-   */
-  removeYourServer(key: string): Promise<{ unpaired: boolean; left?: boolean; owner?: boolean }> {
-    return this.json<{ unpaired: boolean; left?: boolean; owner?: boolean }>(`/hub/api/servers/${key}`, { method: 'DELETE' });
+  /** Removed from your servers, and you taken off it there where it was reached (`left`; 0456: its owner too). */
+  removeYourServer(key: string): Promise<{ left: boolean }> {
+    return this.json<{ left: boolean }>(`/hub/api/servers/${key}`, { method: 'DELETE' });
   }
 
   /** A server's owner and admins (0451), asked of it: for its owner and admins. */
@@ -379,7 +376,7 @@ export class HubApi extends HostApi {
     await this.json(`/hub/api/servers/${key}/people/${id}/owner`, { method: 'POST' });
   }
 
-  /** An admin taken off the server (0451): its owner's; or yourself, leaving. */
+  /** An admin taken off the server (0451): its owner's; or yourself, leaving (0456: the owner too). */
   async yourServerRemoveAdmin(key: string, id: string): Promise<void> {
     await this.json(`/hub/api/servers/${key}/people/${id}`, { method: 'DELETE' });
   }

@@ -1,15 +1,15 @@
-// Your servers (decision 0442): each server paired with you, kept in your settings' store (0205) so every computer of
-// yours knows it, sealed with a key made from your identity's secret key (as 0376's workspaces are with theirs: each
-// computer of yours holds it, and no seat, server or backup does). Each holds the server's line (its name, where to
-// reach it, the pairing) and whether new workspaces go to it.
+// Your servers (decisions 0442, 0451, 0456): each server paired with you, kept in your settings' store (0205) so every
+// computer of yours knows it, sealed with a key made from your identity's secret key (as 0376's workspaces are with
+// theirs: each computer of yours holds it, and no seat, server or backup does). Each holds the server's line (its name,
+// where to reach it), your role there, and whether new workspaces go to it.
 //
-// - Paired by the words `kuraa-host server pair` shows, typed here: the line they carry kept in the store.
-// - A workspace added to one: an invite link for a server made there (the owner's, for one), handed to the server over
-//   the DHT with the pairing (serverAdd.ts); the server joins by it, as `server join` would.
-// - Removed: the pairing ended on the server where it is reached, and the entry removed from the store.
-// - Its owner and admins (0451): words with a claim (`server pair --owner|--admin`, or the owner's Add an admin…) make
-//   you one, as your identity; every request then says who you are (signed over its connection), so a role needs no
-//   pairing. The role is the server's to say: kept here as last heard, to show.
+// - Paired by the words `kuraa-host server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
+//   honoured, as your identity, making you its owner where it has none, else an admin (0456); the line kept.
+// - Every request says who you are (signed over its connection): a workspace added to one is an invite link for a
+//   server made there (the owner's, for one), handed to the server over the DHT (serverAdd.ts); the server joins by
+//   it, as `server join` would.
+// - Removed: you leave its people where it is reached (its owner too, leaving it with none), and the entry is removed.
+// - The role is the server's to say: kept here as last heard, to show.
 import { hkdf } from './crypto.js';
 import { HttpError } from './errors.js';
 import type { Person } from './peers/person.js';
@@ -32,16 +32,16 @@ export interface YourServer extends ServerLine {
   newWorkspaces: boolean;
   /** When it was paired, in ms since 1970. */
   paired: number;
-  /** Your role there (0451), as it last said. */
+  /** Your role there (0451), as it last said: none where it said you have none (or it was paired before 0456). */
   role?: ServerPeopleRole;
 }
 
-/** A server as a page is shown it: never its pairing. */
+/** A server as a page is shown it. */
 export interface ServerShown {
   key: string;
   name: string;
   newWorkspaces: boolean;
-  /** Your role there (0451), as it last said; null where you only paired it. */
+  /** Your role there (0451), as it last said; null where it said you have none: pair it again. */
   role: ServerPeopleRole | null;
 }
 
@@ -66,7 +66,7 @@ export function openServer(key: Buffer, serverKey: string, sealed: string): Your
   if (!v || typeof v !== 'object' || v.key !== serverKey) return null;
   const line = checkLine(v);
   if (!line) return null;
-  // A claim is used once, as it is paired: never kept.
+  // A claim is used once, as it is paired: never kept. (A pairing, 0442's, checkLine leaves out.)
   const { claim, ...kept } = line;
   void claim;
   return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}) };
@@ -148,27 +148,22 @@ export class YourServers {
   }
 
   /**
-   * Paired by the words the server shows: kept in your store, new workspaces going to it. Words with a claim (0451):
-   * the server asked to honour it, as your identity, and the role it gives kept; a pairing you had with it kept too.
+   * Paired by the words the server shows: the claim they carry honoured, as your identity (0456: its owner where it has
+   * none, else an admin), and kept in your store with the role it gives, new workspaces going to it.
    */
   async pair(typed: string): Promise<ServerShown> {
     const o = await this.opened();
     const line = readServerLine(await this.o.redeem(typed));
-    if (!line) throw new HttpError(400, 'Those words did not carry a server this app reads: update the server, or the app');
+    if (!line?.claim) throw new HttpError(400, 'Those words did not carry a server this app reads: update the server, or the app');
     const { claim, ...rest } = line;
     const before = o.servers.find((x) => x.key === line.key);
-    let role: ServerPeopleRole | undefined = before?.role;
-    if (claim) {
-      const a = await this.ask(line, o.person, { t: 'claim', claim });
-      if (a.t === 'claimed') role = a.role;
-    }
+    const a = await this.ask(line, o.person, { t: 'claim', claim });
+    if (a.t !== 'claimed') throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
     const s: YourServer = {
-      ...(before ?? {}),
       ...rest,
-      ...(rest.pair || !before?.pair ? {} : { pair: before.pair, secret: before.secret }),
       newWorkspaces: before?.newWorkspaces ?? true,
       paired: before?.paired ?? Date.now(),
-      ...(role ? { role } : {}),
+      role: a.role,
     };
     await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
     return shown(s);
@@ -183,33 +178,23 @@ export class YourServers {
   }
 
   /**
-   * Removed: its pairing ended on the server where it is reached (said whether), an admin's role left there (0451; the
-   * owner stays the owner), and off every computer of yours.
+   * Removed: you leave its people where it is reached (0456: its owner too, leaving it with none, run from its shell and
+   * its admins), said whether; and off every computer of yours.
    */
-  async remove(serverKey: string): Promise<{ unpaired: boolean; left?: boolean; owner?: boolean }> {
+  async remove(serverKey: string): Promise<{ left: boolean }> {
     const { store, s, person } = await this.one(serverKey);
     const { askServer } = await talk();
-    let unpaired = !s.pair;
-    if (s.pair && s.secret) {
-      try {
-        await askServer(s.at, { t: 'unpair', pair: s.pair, secret: s.secret }, { bootstrap: this.o.bootstrap(), ms: 10_000, name: s.name });
-        unpaired = true;
-      } catch (e) {
-        this.o.log(`your servers: ${s.name} not told its pairing ended: ${(e as Error).message}`);
-      }
-    }
-    let left: boolean | undefined;
-    if (s.role === 'admin') {
-      left = false;
+    let left = !s.role;
+    if (s.role) {
       try {
         await askServer(s.at, { t: 'remove-admin', id: person.id }, { bootstrap: this.o.bootstrap(), ms: 10_000, name: s.name, as: person });
         left = true;
       } catch (e) {
-        this.o.log(`your servers: ${s.name} not told you leave its admins: ${(e as Error).message}`);
+        this.o.log(`your servers: ${s.name} not told you leave it: ${(e as Error).message}`);
       }
     }
     await store.changeServers({ [s.key]: null });
-    return { unpaired, ...(left !== undefined ? { left } : {}), ...(s.role === 'owner' ? { owner: true } : {}) };
+    return { left };
   }
 
   /** A server of yours, by key, as a page is shown it (null where it is not one). */
@@ -219,13 +204,22 @@ export class YourServers {
   }
 
   /**
-   * An invite link for a server handed to one of yours, which joins by it (`by`: this computer's name, for its log):
-   * with the pairing where you have one, and as your identity (0451), which a role there lets in.
-   * Refused (400) where it refuses; 502 where it is not reached.
+   * An invite link for a server handed to one of yours, which joins by it (`by`: this computer's name, for its log), as
+   * your identity, which a role there lets in. Refused (400) where it refuses; 502 where it is not reached.
    */
   async give(serverKey: string, link: string, by: string): Promise<void> {
-    const { s, person } = await this.one(serverKey);
-    await this.ask(s, person, { t: 'add', ...(s.pair && s.secret ? { pair: s.pair, secret: s.secret } : {}), link, by });
+    const o = await this.one(serverKey);
+    try {
+      await this.ask(o.s, o.person, { t: 'add', link, by });
+    } catch (e) {
+      await this.noRole(o, e);
+      throw e;
+    }
+  }
+
+  /** Where the server said you have no role there (or no longer): kept so, to show (Pair again). */
+  private async noRole(o: { store: ServerStore; key: Buffer; s: YourServer }, e: unknown): Promise<void> {
+    if (e instanceof HttpError && e.status === 400 && /not this server’s owner/.test(e.message)) await this.keepRole(o, o.s, null);
   }
 
   /** A server's owner and admins (0451), as its owner or an admin may ask; your role there kept as it says. */
@@ -235,8 +229,7 @@ export class YourServers {
     try {
       a = await this.ask(o.s, o.person, { t: 'people' });
     } catch (e) {
-      // No role there (or no longer): not shown as one.
-      if (e instanceof HttpError && e.status === 400 && /not this server’s owner/.test(e.message)) await this.keepRole(o, o.s, null);
+      await this.noRole(o, e);
       throw e;
     }
     if (a.t !== 'people') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
@@ -252,7 +245,7 @@ export class YourServers {
     return { code: a.code, expires: a.expires };
   }
 
-  /** An admin of a server of yours taken off (0451): the owner's; or yourself, an admin, leaving. */
+  /** An admin of a server of yours taken off (0451): the owner's; or yourself leaving (0456: the owner too). */
   async removeAdmin(serverKey: string, id: string): Promise<void> {
     if (!ID.test(id)) throw new HttpError(400, 'Not an identity’s id');
     const o = await this.one(serverKey);

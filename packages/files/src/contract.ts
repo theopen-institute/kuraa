@@ -29,5 +29,5 @@ export interface RowExtension {
   drop?(dragged: string, onto: string): Promise<boolean>;
 }
 
-/** The tree's rows (0146): `contribute(ROWS, { canDrop, drop })`. */
+/** `files.rows` 1.x, a contribution point: the tree's rows (0146): `contribute(ROWS, { canDrop, drop })`. */
 export const ROWS = contributionPoint<RowExtension>('files.rows', 1);

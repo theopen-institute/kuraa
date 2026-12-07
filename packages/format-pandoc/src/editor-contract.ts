@@ -10,7 +10,7 @@ import { serviceToken, type DocumentType, type HeaderForm, type HeaderFormContex
 
 export { createPandocEditor, insertNode, pandocEditor, pandocViews, type PandocEditorExtension } from './editor/index.js';
 
-/** The name of format-pandoc's page service, which its page half offers (`FormatPage.services`). @since format-pandoc.page 1.0 */
+/** `format-pandoc.page` 1.x, a service point: format-pandoc's page service, which its page half offers (`FormatPage.services`). @since format-pandoc.page 1.0 */
 export const PANDOC_PAGE = serviceToken<PandocPage>('format-pandoc.page', 1);
 
 /**

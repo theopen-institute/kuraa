@@ -111,7 +111,7 @@ export interface ShellMenus {
   fileMenu?(path: string): FeatureMenuEntry[];
 }
 
-/** The shell's menus (0417 §1), version 2: `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
+/** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
 export const SHELL_MENUS_2 = contributionPoint<ShellMenus>('shell.menus', 2);
 
 /**
@@ -123,7 +123,7 @@ export const SHELL_MENUS_2 = contributionPoint<ShellMenus>('shell.menus', 2);
 export type ShellMenus1 = ShellMenus;
 
 /**
- * The shell's menus (0417 §1), version 1: `contribute(SHELL_MENUS, { commands, … })`. Served, through its translation
+ * `shell.menus` 1.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS, { commands, … })`. Served, through its translation
  * (0434 §4); new code contributes to `SHELL_MENUS_2`.
  * @since shell.menus 1.0
  */
@@ -159,7 +159,7 @@ export interface SettingsPanel {
   mount(element: HTMLElement, panel: SettingsPanelFrame): () => void;
 }
 
-/** The shell's settings (0417 §1), version 1: `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
+/** `shell.settings` 1.x, a contribution point: the shell's settings (0417 §1): `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
 export const SHELL_SETTINGS = contributionPoint<SettingsPanel>('shell.settings', 1);
 
 // ── shell.tabs: what opens in a tab of the main area beside documents, by what it shows (a folder's view, a page:
@@ -323,7 +323,7 @@ export interface PageTab {
 /** What opens in a tab beside documents (0417 §1, §2; 0423 §2): a folder's view, or a page. @since shell.tabs 2.0 */
 export type Tab2 = FolderTab | PageTab;
 
-/** The shell's tabs (0417 §1), version 2: `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
+/** `shell.tabs` 2.x, a contribution point and provider contract, passed on by the folder tab's frame and `kuraa.page.window`: the shell's tabs (0417 §1): `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
 export const SHELL_TABS_2 = contributionPoint<Tab2>('shell.tabs', 2);
 
 /**
@@ -340,7 +340,7 @@ export interface DocumentTab extends DocumentSurface {
 export type Tab = FolderTab | PageTab | DocumentTab;
 
 /**
- * The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. Served, through its
+ * `shell.tabs` 1.x, a contribution point and provider contract, passed on by the folder tab's frame and `kuraa.page.window`: the shell's tabs (0417 §1): `contribute(SHELL_TABS, { shows: 'folder', … })`. Served, through its
  * translation (0434 §4); new code contributes to `SHELL_TABS_2` and `SHELL_DOCUMENT_SURFACE`.
  * @since shell.tabs 1.0
  */
@@ -520,7 +520,7 @@ export interface DocumentVersionFrame {
 }
 
 /**
- * A document's surface (0434 §5: split out of `shell.tabs`), version 1: `contribute(SHELL_DOCUMENT_SURFACE, { id, label,
+ * `shell.document-surface` 1.x, a contribution point and provider contract, passed on by the surface's frame and the document's menu (`opened()`): a document's surface (0434 §5: split out of `shell.tabs`): `contribute(SHELL_DOCUMENT_SURFACE, { id, label,
  * mount })`. The page reads it only where its component's manifest names the point.
  * @since shell.document-surface 1.0
  */
@@ -569,7 +569,7 @@ export interface NavigationView {
   scope?: 'workspace' | 'person';
 }
 
-/** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
+/** `shell.views` 1.x, a contribution point and provider contract, passed on by the navigation frame (`NavigationRegion.views()`): the shell's views (0424): `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
 export const SHELL_VIEWS = contributionPoint<NavigationView>('shell.views', 1);
 
 // ── The page's providers (0417 §7): a point each (0434 §5), each a slot that one contribution fills at a time: the one
@@ -588,7 +588,7 @@ export interface PopupMenusProvider {
   draw(menu: PopupMenu): Promise<string | null> | null;
 }
 
-/** The page's pop-up menus (0369), version 1: `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
+/** `shell.popup-menus` 1.x, a contribution point: the page's pop-up menus (0369): `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
 export const SHELL_POPUP_MENUS = contributionPoint<PopupMenusProvider>('shell.popup-menus', 1);
 
 /**
@@ -601,7 +601,7 @@ export interface CitingProvider {
   citing(): object;
 }
 
-/** The editors' citing (0177), version 1: `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
+/** `shell.citing` 1.x, a contribution point and provider contract, passed on by `kuraa.page` (`provider('citing')`): the editors' citing (0177): `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
 export const SHELL_CITING = contributionPoint<CitingProvider>('shell.citing', 1);
 
 /**
@@ -623,7 +623,7 @@ export interface ShellSearch {
   mount(element: HTMLElement, field: SearchField): () => void;
 }
 
-/** The workspace's search (0156), version 1: `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
+/** `shell.search` 1.x, a contribution point and provider contract, passed on by the navigation frame (`NavigationRegion.search()`): the workspace's search (0156): `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
 export const SHELL_SEARCH = contributionPoint<ShellSearch>('shell.search', 1);
 
 /**
@@ -634,7 +634,7 @@ export interface LinkOpener {
   openLink(href: string, from: string | null): boolean;
 }
 
-/** Links followed in documents, version 1: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
+/** `shell.open-link` 1.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`openLink()`): links followed in documents: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
 export const SHELL_OPEN_LINK = contributionPoint<LinkOpener>('shell.open-link', 1);
 
 /**
@@ -646,11 +646,11 @@ export interface FolderTextProvider {
   folderText(folder: string, names: readonly string[]): string | null;
 }
 
-/** A folder's text on the page (0147), version 1: `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
+/** `shell.folder-text` 1.x, a contribution point and provider contract, passed on by `kuraa.page.files` (`folderText()`): a folder's text on the page (0147): `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
 export const SHELL_FOLDER_TEXT = contributionPoint<FolderTextProvider>('shell.folder-text', 1);
 
 /**
- * A theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
+ * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
  * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
  * @since shell.theme-editor 1.0
  */
@@ -682,7 +682,7 @@ export interface ShellProviders {
 export type ProviderSlot = keyof ShellProviders;
 
 /**
- * The shell's providers (0417 §1, §7), version 1, retired (0434 §5): name each provider's point instead
+ * `shell.providers` 1.x, a contribution point: the shell's providers (0417 §1, §7), retired (0434 §5): name each provider's point instead
  * (`contribute(SHELL_SEARCH, { … })`). @since shell.providers 1.0
  */
 export const SHELL_PROVIDERS = contributionPoint<ShellProviders>('shell.providers', 1);

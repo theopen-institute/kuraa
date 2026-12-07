@@ -133,7 +133,7 @@ export interface ImportPlanner {
   plan(input: PlanInput): Promise<PlanResult>;
 }
 
-/** The page's point: kinds of things to import, recognised among what is dropped or chosen. */
+/** `import.sources` 1.x, a contribution point: the page's point: kinds of things to import, recognised among what is dropped or chosen. */
 export const SOURCES = contributionPoint<ImportSource>('import.sources', 1);
-/** The host's point: the folder what was sent makes. */
+/** `import.plans` 1.x, a contribution point: the host's point: the folder what was sent makes. */
 export const PLANS = contributionPoint<ImportPlanner>('import.plans', 1);

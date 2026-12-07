@@ -43,5 +43,5 @@ export interface PropertySource {
   values(paths: readonly string[], keys: readonly string[]): Promise<PropertyValues> | PropertyValues;
 }
 
-/** Search's point, on the host: properties other components add (0218). */
+/** `search.properties` 1.x, a contribution point: Search's point, on the host: properties other components add (0218). */
 export const PROPERTIES = contributionPoint<PropertySource>('search.properties', 1);

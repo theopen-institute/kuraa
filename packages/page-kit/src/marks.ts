@@ -47,5 +47,5 @@ export interface FileMarks {
   mark(path: string): FileMark | null;
 }
 
-/** File marks, version 1: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
+/** `kuraa.file-marks` 1.x, a contribution point and provider contract, passed on by the tab's frame (`TabNavigation.marks()`): file marks: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
 export const KURAA_FILE_MARKS = contributionPoint<FileMarks>('kuraa.file-marks', 1);

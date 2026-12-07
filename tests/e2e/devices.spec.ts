@@ -151,7 +151,7 @@ test('people on two devices edit one document; a member made owner renames their
     const adas = bo.getByTestId('member-devices').locator('li[data-testid^="device:"]');
     await expect(adas).toHaveCount(1);
     await adas.getByRole('button', { name: 'Block…' }).click();
-    await expect(bo.getByTestId('ask')).toContainText('not even by a new invite link');
+    await expect(bo.getByTestId('ask')).toContainText('can never rejoin, even by a new invite link');
     await expect(bo.getByTestId('ask')).toContainText('keeps their copy');
     await bo.getByTestId('ask').getByRole('button', { name: 'Block it' }).click();
     await expect(adas).toHaveCount(0, { timeout: 20_000 });

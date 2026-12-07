@@ -405,17 +405,17 @@ interface HeaderField {
 type CoreServicePoint<T extends object> = ServicePoint<T> & {
     readonly always: true;
 };
-/** Documents, whether open or not (0096). @since kuraa.documents 1.0 */
+/** `kuraa.documents` 1.x, a service point of the core's, always given: documents, whether open or not (0096). @since kuraa.documents 1.0 */
 declare const KURAA_DOCUMENTS: CoreServicePoint<DocumentService>;
-/** A document's renders (0089). @since kuraa.renders 1.0 */
+/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089). @since kuraa.renders 1.0 */
 declare const KURAA_RENDERS: CoreServicePoint<RenderService>;
-/** The tools a render needs (0045). @since kuraa.tools 1.0 */
+/** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
 declare const KURAA_TOOLS: CoreServicePoint<ToolService>;
-/** A document's code (0092). @since kuraa.code 1.0 */
+/** `kuraa.code` 1.x, a service point of the core's, always given: a document's code (0092). @since kuraa.code 1.0 */
 declare const KURAA_CODE: CoreServicePoint<CodeService>;
-/** A document's pages published (0268, 0328). @since kuraa.publications 1.0 */
+/** `kuraa.publications` 1.x, a service point of the core's, always given: a document's pages published (0268, 0328). @since kuraa.publications 1.0 */
 declare const KURAA_PUBLICATIONS: CoreServicePoint<PublicationService>;
-/** Your personal backups of the open workspace (0422). @since kuraa.backups 1.0 */
+/** `kuraa.backups` 1.x, a service point of the core's, always given: your personal backups of the open workspace (0422). @since kuraa.backups 1.0 */
 declare const KURAA_BACKUPS: CoreServicePoint<BackupService>;
 
 /**
@@ -456,7 +456,7 @@ interface FileMark {
 interface FileMarks {
     mark(path: string): FileMark | null;
 }
-/** File marks, version 1: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
+/** `kuraa.file-marks` 1.x, a contribution point and provider contract, passed on by the tab's frame (`TabNavigation.marks()`): file marks: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
 declare const KURAA_FILE_MARKS: _kuraa_writer_feature_kit.ContributionPoint<FileMarks>;
 
 /**
@@ -546,7 +546,7 @@ interface ShellMenus {
     /** Entries for a file's right-click menu, or a folder's (its path ending in `/`). */
     fileMenu?(path: string): FeatureMenuEntry[];
 }
-/** The shell's menus (0417 §1), version 2: `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
+/** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
 declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;
 /**
  * What a feature puts in the shell's menus in shell.menus 1: the same shape as 2's, the ⋯ menu's editor view
@@ -556,7 +556,7 @@ declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ContributionPoint<ShellMe
  */
 type ShellMenus1 = ShellMenus;
 /**
- * The shell's menus (0417 §1), version 1: `contribute(SHELL_MENUS, { commands, … })`. Served, through its translation
+ * `shell.menus` 1.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS, { commands, … })`. Served, through its translation
  * (0434 §4); new code contributes to `SHELL_MENUS_2`.
  * @since shell.menus 1.0
  */
@@ -589,7 +589,7 @@ interface SettingsPanel {
     beside?: ComponentKind[];
     mount(element: HTMLElement, panel: SettingsPanelFrame): () => void;
 }
-/** The shell's settings (0417 §1), version 1: `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
+/** `shell.settings` 1.x, a contribution point: the shell's settings (0417 §1): `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
 declare const SHELL_SETTINGS: _kuraa_writer_feature_kit.ContributionPoint<SettingsPanel>;
 /**
  * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
@@ -756,7 +756,7 @@ interface PageTab {
 }
 /** What opens in a tab beside documents (0417 §1, §2; 0423 §2): a folder's view, or a page. @since shell.tabs 2.0 */
 type Tab2 = FolderTab | PageTab;
-/** The shell's tabs (0417 §1), version 2: `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
+/** `shell.tabs` 2.x, a contribution point and provider contract, passed on by the folder tab's frame and `kuraa.page.window`: the shell's tabs (0417 §1): `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
 declare const SHELL_TABS_2: _kuraa_writer_feature_kit.ContributionPoint<Tab2>;
 /**
  * shell.tabs 1's document tab: a document's surface, contributed to `shell.tabs` with `shows: 'document'`; since 2, a
@@ -770,7 +770,7 @@ interface DocumentTab extends DocumentSurface {
 /** What opens in a tab in shell.tabs 1: a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
 type Tab = FolderTab | PageTab | DocumentTab;
 /**
- * The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. Served, through its
+ * `shell.tabs` 1.x, a contribution point and provider contract, passed on by the folder tab's frame and `kuraa.page.window`: the shell's tabs (0417 §1): `contribute(SHELL_TABS, { shows: 'folder', … })`. Served, through its
  * translation (0434 §4); new code contributes to `SHELL_TABS_2` and `SHELL_DOCUMENT_SURFACE`.
  * @since shell.tabs 1.0
  */
@@ -957,7 +957,7 @@ interface DocumentVersionFrame {
     restore(): void;
 }
 /**
- * A document's surface (0434 §5: split out of `shell.tabs`), version 1: `contribute(SHELL_DOCUMENT_SURFACE, { id, label,
+ * `shell.document-surface` 1.x, a contribution point and provider contract, passed on by the surface's frame and the document's menu (`opened()`): a document's surface (0434 §5: split out of `shell.tabs`): `contribute(SHELL_DOCUMENT_SURFACE, { id, label,
  * mount })`. The page reads it only where its component's manifest names the point.
  * @since shell.document-surface 1.0
  */
@@ -1001,7 +1001,7 @@ interface NavigationView {
      */
     scope?: 'workspace' | 'person';
 }
-/** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
+/** `shell.views` 1.x, a contribution point and provider contract, passed on by the navigation frame (`NavigationRegion.views()`): the shell's views (0424): `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
 declare const SHELL_VIEWS: _kuraa_writer_feature_kit.ContributionPoint<NavigationView>;
 /**
  * The page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`: not this one (the
@@ -1011,7 +1011,7 @@ declare const SHELL_VIEWS: _kuraa_writer_feature_kit.ContributionPoint<Navigatio
 interface PopupMenusProvider {
     draw(menu: PopupMenu): Promise<string | null> | null;
 }
-/** The page's pop-up menus (0369), version 1: `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
+/** `shell.popup-menus` 1.x, a contribution point: the page's pop-up menus (0369): `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
 declare const SHELL_POPUP_MENUS: _kuraa_writer_feature_kit.ContributionPoint<PopupMenusProvider>;
 /**
  * What an editor's @ searches and puts in the bibliography (0177): `citing()` gives the Library's contract's
@@ -1022,7 +1022,7 @@ declare const SHELL_POPUP_MENUS: _kuraa_writer_feature_kit.ContributionPoint<Pop
 interface CitingProvider {
     citing(): object;
 }
-/** The editors' citing (0177), version 1: `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
+/** `shell.citing` 1.x, a contribution point and provider contract, passed on by `kuraa.page` (`provider('citing')`): the editors' citing (0177): `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
 declare const SHELL_CITING: _kuraa_writer_feature_kit.ContributionPoint<CitingProvider>;
 /**
  * The workspace's search (0156): navigation's field, and what it finds, drawn where navigation puts it.
@@ -1042,7 +1042,7 @@ interface ShellSearch {
     /** Draw what is found for the field's query into `element`, as it changes; returns how to take it down. */
     mount(element: HTMLElement, field: SearchField): () => void;
 }
-/** The workspace's search (0156), version 1: `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
+/** `shell.search` 1.x, a contribution point and provider contract, passed on by the navigation frame (`NavigationRegion.search()`): the workspace's search (0156): `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
 declare const SHELL_SEARCH: _kuraa_writer_feature_kit.ContributionPoint<ShellSearch>;
 /**
  * A link followed in a document, asked before the core opens it: true from `openLink`, taken.
@@ -1051,7 +1051,7 @@ declare const SHELL_SEARCH: _kuraa_writer_feature_kit.ContributionPoint<ShellSea
 interface LinkOpener {
     openLink(href: string, from: string | null): boolean;
 }
-/** Links followed in documents, version 1: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
+/** `shell.open-link` 1.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`openLink()`): links followed in documents: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
 declare const SHELL_OPEN_LINK: _kuraa_writer_feature_kit.ContributionPoint<LinkOpener>;
 /**
  * Which file in a folder is its text (0147), by its name among `names`; null: none. The same choice as the host's
@@ -1061,10 +1061,10 @@ declare const SHELL_OPEN_LINK: _kuraa_writer_feature_kit.ContributionPoint<LinkO
 interface FolderTextProvider {
     folderText(folder: string, names: readonly string[]): string | null;
 }
-/** A folder's text on the page (0147), version 1: `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
+/** `shell.folder-text` 1.x, a contribution point and provider contract, passed on by `kuraa.page.files` (`folderText()`): a folder's text on the page (0147): `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
 declare const SHELL_FOLDER_TEXT: _kuraa_writer_feature_kit.ContributionPoint<FolderTextProvider>;
 /**
- * A theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
+ * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
  * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
  * @since shell.theme-editor 1.0
  */
@@ -1087,12 +1087,12 @@ interface ShellProviders {
 /** The page's slots, by name. @since shell.providers 1.0 */
 type ProviderSlot = keyof ShellProviders;
 /**
- * The shell's providers (0417 §1, §7), version 1, retired (0434 §5): name each provider's point instead
+ * `shell.providers` 1.x, a contribution point: the shell's providers (0417 §1, §7), retired (0434 §5): name each provider's point instead
  * (`contribute(SHELL_SEARCH, { … })`). @since shell.providers 1.0
  */
 declare const SHELL_PROVIDERS: _kuraa_writer_feature_kit.ContributionPoint<ShellProviders>;
 
-/** The documents' rooms' service point (0468: a token, `ctx.service(KURAA_ROOMS)`), a point of the core's (POINTS). @since kuraa.rooms 2.0 */
+/** `kuraa.rooms` 2.x, a service point of the core's, always given: the documents' rooms: `ctx.service(KURAA_ROOMS)`. @since kuraa.rooms 2.0 */
 declare const KURAA_ROOMS: CoreServicePoint<RoomsService>;
 /** The documents' rooms (`kuraa.rooms` 2.0). @since kuraa.rooms 2.0 */
 interface RoomsService {
@@ -1214,7 +1214,7 @@ interface Room {
  */
 type RoomsService1 = RoomsService;
 
-/** The sync state's service point (0468: a token), a point of the core's (POINTS). @since kuraa.sync-state 1.0 */
+/** `kuraa.sync-state` 1.x, a service point of the core's, always given: the sync state's service, the core's. @since kuraa.sync-state 1.0 */
 declare const KURAA_SYNC_STATE: CoreServicePoint<SyncStateService>;
 /** How one stands, in a word. @since kuraa.sync-state 1.0 */
 type SyncLevel = 'up-to-date' | 'behind' | 'failing';
@@ -1518,7 +1518,7 @@ interface FeatureWindow {
     close(surfaceId: string): void;
 }
 
-/** The formats' service point (0468: a token), a point of the core's (POINTS). @since kuraa.formats 2.0 */
+/** `kuraa.formats` 2.x, a service point of the core's, always given: the formats' service, the core's. @since kuraa.formats 2.0 */
 declare const KURAA_FORMATS: CoreServicePoint<FormatsService>;
 /** What a document's format does in an editor (`kuraa.formats` 2.0). @since kuraa.formats 2.0 */
 interface FormatsService {
@@ -1570,7 +1570,7 @@ interface FormatsService {
  * @since kuraa.formats 1.1
  */
 type FormatsService1 = FormatsService;
-/** The block renderers' service point (0468: a token), a point of the core's (POINTS). @since kuraa.blocks 1.0 */
+/** `kuraa.blocks` 1.x, a service point of the core's, always given: the block renderers' service, the core's. @since kuraa.blocks 1.0 */
 declare const KURAA_BLOCKS: CoreServicePoint<BlocksService>;
 /** A block a renderer draws (`BlocksService.claims`): the renderer, and the language it draws the block as. @since kuraa.blocks 1.0 */
 interface BlockClaim {
@@ -2470,7 +2470,7 @@ interface Surface {
     /** Drawn into its frame's element, given the frame: its feature's context is in `definePage`'s closure. */
     mount: SurfaceMount;
 }
-/** The shell's surfaces (0417 §2), version 2: a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
+/** `shell.surfaces` 2.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
 declare const SHELL_SURFACES_2: ContributionPoint<Surface>;
 /**
  * A surface in shell.surfaces 1: the same shape as 2's, its frame's editor view (`SurfaceFrame.editor`) and the open
@@ -2480,7 +2480,7 @@ declare const SHELL_SURFACES_2: ContributionPoint<Surface>;
  */
 type Surface1 = Surface;
 /**
- * The shell's surfaces (0417 §2), version 1: `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
+ * `shell.surfaces` 1.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
  * §4); new code contributes to `SHELL_SURFACES_2`.
  * @since shell.surfaces 1.0
  */

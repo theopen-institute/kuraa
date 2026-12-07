@@ -7,11 +7,11 @@
 
 import { servicePoint } from '@kuraa-writer/feature-kit';
 
-/** The person's reference libraries, by their service point, as a feature asks for them (`ctx.service(REFERENCE_SERVICE)`). */
+/** `library.references` 1.x, a service point: the person's reference libraries, as a feature asks for them (`ctx.service(REFERENCE_SERVICE)`). */
 export const REFERENCE_SERVICE = servicePoint<ReferenceService>('library.references', 1);
 
 /**
- * Citing, by its service point, as an editor module that cites asks its editor for it (`ctx.service(CITING_SERVICE)`,
+ * `library.citing` 1.x, a service point: citing, as an editor module that cites asks its editor for it (`ctx.service(CITING_SERVICE)`,
  * format-kit's `EditorContext.service`, 0428 §1): what @ searches and puts in the bibliography, the provider of the
  * shell's `citing` slot the workspace has chosen (the Library's, 0177), handed on by the editor. Absent where nothing
  * cites. @since library.citing 1.0

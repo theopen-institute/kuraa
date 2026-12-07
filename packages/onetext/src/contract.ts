@@ -21,5 +21,5 @@ export interface SeamExtension {
   actions(before: string, after: string): SeamAction[];
 }
 
-/** The Text view's seams (0192): `contribute(SEAMS, { actions })`. */
+/** `onetext.seams` 1.x, a contribution point: the Text view's seams (0192): `contribute(SEAMS, { actions })`. */
 export const SEAMS = contributionPoint<SeamExtension>('onetext.seams', 1);

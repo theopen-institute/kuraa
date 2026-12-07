@@ -10,7 +10,7 @@ import { REFERENCE_LIBRARIES, type ReferenceLibraries } from '@kuraa-writer/refe
 import { createHash } from 'node:crypto';
 import { LIBRARIES_CHANGED } from './routes.js';
 
-/** The Library's drafts service's name (its own: its manifest provides it). */
+/** `library.drafts` 1.x, a service point: the Library's drafts service (its own: its manifest provides it). */
 export const DRAFTS_SERVICE = servicePoint<LibraryDrafts>('library.drafts', 1);
 
 /** What is typed into a note edited in place, kept by the note's address until its library has taken it. */

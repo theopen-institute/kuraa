@@ -14,15 +14,15 @@ export type CoreServicePoint<T extends object> = ServicePoint<T> & { readonly al
 /** A core service point's token (page-kit's own). */
 export const coreServicePoint = <T extends object>(id: string, version: number): CoreServicePoint<T> => Object.freeze({ ...servicePoint<T>(id, version), always: true as const });
 
-/** Documents, whether open or not (0096). @since kuraa.documents 1.0 */
+/** `kuraa.documents` 1.x, a service point of the core's, always given: documents, whether open or not (0096). @since kuraa.documents 1.0 */
 export const KURAA_DOCUMENTS = coreServicePoint<DocumentService>('kuraa.documents', 1);
-/** A document's renders (0089). @since kuraa.renders 1.0 */
+/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089). @since kuraa.renders 1.0 */
 export const KURAA_RENDERS = coreServicePoint<RenderService>('kuraa.renders', 1);
-/** The tools a render needs (0045). @since kuraa.tools 1.0 */
+/** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
 export const KURAA_TOOLS = coreServicePoint<ToolService>('kuraa.tools', 1);
-/** A document's code (0092). @since kuraa.code 1.0 */
+/** `kuraa.code` 1.x, a service point of the core's, always given: a document's code (0092). @since kuraa.code 1.0 */
 export const KURAA_CODE = coreServicePoint<CodeService>('kuraa.code', 1);
-/** A document's pages published (0268, 0328). @since kuraa.publications 1.0 */
+/** `kuraa.publications` 1.x, a service point of the core's, always given: a document's pages published (0268, 0328). @since kuraa.publications 1.0 */
 export const KURAA_PUBLICATIONS = coreServicePoint<PublicationService>('kuraa.publications', 1);
-/** Your personal backups of the open workspace (0422). @since kuraa.backups 1.0 */
+/** `kuraa.backups` 1.x, a service point of the core's, always given: your personal backups of the open workspace (0422). @since kuraa.backups 1.0 */
 export const KURAA_BACKUPS = coreServicePoint<BackupService>('kuraa.backups', 1);

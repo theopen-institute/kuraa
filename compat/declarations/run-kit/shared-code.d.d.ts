@@ -840,7 +840,7 @@ interface ToolParts {
     }): ToolCommand;
 }
 /**
- * The core's `runs` service (0319): this device's runs of code, for the component that shares them with the
+ * `kuraa.runs` 1.x, a service point: the core's `runs` service (0319): this device's runs of code, for the component that shares them with the
  * workspace's other devices (the code component, on its shelf of the device's data), given to a feature that `uses`
  * it (`ctx.service(RUNS_SERVICE)`). The core runs the code and keeps each chunk's latest run; what goes
  * to the other devices, and how, is the component's.

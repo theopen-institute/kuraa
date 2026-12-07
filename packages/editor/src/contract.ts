@@ -159,7 +159,7 @@ export interface EditorPlugins {
   open(document: EditorDocument): EditorParts;
 }
 
-/** The editor's plugins, version 1: `contribute(EDITOR_PLUGINS, { open(document) { … } })`. @since editor.plugins 1.0 */
+/** `editor.plugins` 1.x, a contribution point: the editor's plugins: `contribute(EDITOR_PLUGINS, { open(document) { … } })`. @since editor.plugins 1.0 */
 export const EDITOR_PLUGINS = contributionPoint<EditorPlugins>('editor.plugins', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -195,7 +195,7 @@ export interface UnderTitlePart {
   mount(element: HTMLElement, document: TitleDocument): () => void;
 }
 
-/** The line under the title, version 1: `contribute(EDITOR_UNDER_TITLE, { id, mount })`. @since editor.underTitle 1.0 */
+/** `editor.underTitle` 1.x, a contribution point: the line under the title: `contribute(EDITOR_UNDER_TITLE, { id, mount })`. @since editor.underTitle 1.0 */
 export const EDITOR_UNDER_TITLE = contributionPoint<UnderTitlePart>('editor.underTitle', 1);
 
 /**
@@ -227,7 +227,7 @@ export interface OverTitlePart {
   mount(element: HTMLElement, document: OverTitleDocument): () => void;
 }
 
-/** The band over the title, version 1: `contribute(EDITOR_OVER_TITLE, { id, mount })`. @since editor.overTitle 1.0 */
+/** `editor.overTitle` 1.x, a contribution point: the band over the title: `contribute(EDITOR_OVER_TITLE, { id, mount })`. @since editor.overTitle 1.0 */
 export const EDITOR_OVER_TITLE = contributionPoint<OverTitlePart>('editor.overTitle', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -261,7 +261,7 @@ export interface EditorFooter {
   line(document: FooterDocument): FooterLine | null;
 }
 
-/** The document's foot, version 1: `contribute(EDITOR_FOOTER, { line(document) { … } })`. @since editor.footer 1.0 */
+/** `editor.footer` 1.x, a contribution point: the document's foot: `contribute(EDITOR_FOOTER, { line(document) { … } })`. @since editor.footer 1.0 */
 export const EDITOR_FOOTER = contributionPoint<EditorFooter>('editor.footer', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -299,7 +299,7 @@ export interface ShownPlaces {
   open(file: ShownFile): ShownParts;
 }
 
-/** The places in shown files, version 1: `contribute(SHOWN_PLACES, { open(file) { … } })`. @since shown.places 1.0 */
+/** `shown.places` 1.x, a contribution point: the places in shown files: `contribute(SHOWN_PLACES, { open(file) { … } })`. @since shown.places 1.0 */
 export const SHOWN_PLACES = contributionPoint<ShownPlaces>('shown.places', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -370,7 +370,7 @@ export interface EmbeddedEditor {
   destroy(): void;
 }
 
-/** The editor inside a contribution, by its service's name: `ctx.service(EDITOR_EMBED)`. @since editor.embed 1.0 */
+/** `editor.embed` 1.x, a service point: the editor inside a contribution, asked for by its token: `ctx.service(EDITOR_EMBED)`. @since editor.embed 1.0 */
 export const EDITOR_EMBED = servicePoint<EditorEmbed>('editor.embed', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -416,5 +416,5 @@ export interface ShownViewOptions {
 /** A page of a file shown, as its layer is given it (`ShownViewOptions.layer`): format-kit's `PageLayer`. @since shown.view 1.1 */
 export type ShownPageLayer = PageLayer;
 
-/** A file shown by its format, by its service's name: `ctx.service(SHOWN_VIEW)`. @since shown.view 1.0 */
+/** `shown.view` 1.x, a service point: a file shown by its format, asked for by its token: `ctx.service(SHOWN_VIEW)`. @since shown.view 1.0 */
 export const SHOWN_VIEW = servicePoint<ShownView>('shown.view', 1);

@@ -20,7 +20,7 @@ export interface MarkNotes {
 }
 
 /**
- * Notes on marks (host side): each mark that `GET all` lists carries the notes
+ * `marks.notes` 1.x, a contribution point: notes on marks (host side): each mark that `GET all` lists carries the notes
  * the components on contribute (`notes`, where any is). An example of a point
  * a component offers for others to build on.
  */

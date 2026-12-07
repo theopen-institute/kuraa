@@ -928,6 +928,7 @@ export interface WorkspacePart {
 export interface CompileFolder {
   compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
 }
+/** `kuraa.compile-folder` 1.x, a contribution point: a folder compiled (0126), by the one that fills the slot (`compileFolder`). */
 export const COMPILE_FOLDER = contributionPoint<CompileFolder>('kuraa.compile-folder', 1);
 
 /**
@@ -941,6 +942,7 @@ export const COMPILE_FOLDER = contributionPoint<CompileFolder>('kuraa.compile-fo
 export interface NewDocument {
   fields(path: string, text: string): { [field: string]: Json } | null;
 }
+/** `kuraa.new-document` 1.x, a contribution point: fields for a new document's header, the first feature to give one having it. */
 export const NEW_DOCUMENT = contributionPoint<NewDocument>('kuraa.new-document', 1);
 
 /**
@@ -952,6 +954,7 @@ export const NEW_DOCUMENT = contributionPoint<NewDocument>('kuraa.new-document',
 export interface SendBackTo {
   send(o: SendBack): string | null | undefined;
 }
+/** `kuraa.send-back` 1.x, a contribution point: what goes back to a document from its companion elsewhere (the slot, `sendBack`). */
 export const SEND_BACK = contributionPoint<SendBackTo>('kuraa.send-back', 1);
 
 /**
@@ -964,6 +967,7 @@ export const SEND_BACK = contributionPoint<SendBackTo>('kuraa.send-back', 1);
 export interface DraftText {
   text(path: string): Promise<string | null> | string | null;
 }
+/** `kuraa.draft-text` 1.x, a contribution point: the text a new draft begins with. */
 export const DRAFT_TEXT = contributionPoint<DraftText>('kuraa.draft-text', 1);
 
 /**
@@ -974,10 +978,11 @@ export const DRAFT_TEXT = contributionPoint<DraftText>('kuraa.draft-text', 1);
 export interface RenderLinks {
   resolve(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
 }
+/** `kuraa.render-links` 1.x, a contribution point: links of its own in what is rendered, resolved (0182; the slot, `renderLinks`). */
 export const RENDER_LINKS = contributionPoint<RenderLinks>('kuraa.render-links', 1);
 
 /**
- * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
+ * `kuraa.outside-links` 1.x, a contribution point: its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
  * a linked document (`OutsideLinks`). Asked of every feature in use.
  */
 export const OUTSIDE_LINKS = contributionPoint<OutsideLinks>('kuraa.outside-links', 1);
@@ -991,6 +996,7 @@ export const OUTSIDE_LINKS = contributionPoint<OutsideLinks>('kuraa.outside-link
 export interface FolderText {
   of(folder: string, names: readonly string[]): string | null;
 }
+/** `kuraa.folder-text` 1.x, a contribution point and provider contract, passed on by `kuraa.host` (`folderText()`): which file in a folder is its text (0147; the slot, `folderText`). */
 export const FOLDER_TEXT = contributionPoint<FolderText>('kuraa.folder-text', 1);
 
 /**
@@ -1001,6 +1007,7 @@ export const FOLDER_TEXT = contributionPoint<FolderText>('kuraa.folder-text', 1)
 export interface CommitLine {
   line(change: { path: string; before: string | null; after: string | null }): string | null;
 }
+/** `kuraa.commit-line` 1.x, a contribution point: a line for an automatic commit that changed one of its files. */
 export const COMMIT_LINE = contributionPoint<CommitLine>('kuraa.commit-line', 1);
 
 /**
@@ -1076,6 +1083,7 @@ export interface BackupMakeContext {
   fetch(input: string | URL, init?: RequestInit): Promise<Response>;
   log(message: string): void;
 }
+/** `kuraa.backup-kinds` 1.x, a contribution point and provider contract, passed on by `kuraa.backups` (`now().kinds`): a kind of personal backup (0422), contributed from its feature's definition. */
 export const BACKUPS = contributionPoint<BackupKind>('kuraa.backup-kinds', 1);
 
 /** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
@@ -1142,7 +1150,7 @@ export interface OutsideLinkView {
 }
 
 /**
- * The core's `linked-documents` service (0191, 0196 step 10): the workspace's Markdown documents whose header names a
+ * `kuraa.linked-documents` 1.x, a service point: the core's `linked-documents` service (0191, 0196 step 10): the workspace's Markdown documents whose header names a
  * link of one of `fields` (each by its name now or before 0207, `kuraa-` before it or not): each one's path, the field,
  * what it names, and its header's fields; each header read again only when its file changes.
  */
@@ -1153,7 +1161,7 @@ export interface LinkedDocumentsService {
 }
 
 /**
- * The core's `workspace-index` service (0196 §7, step 14): the shared index of the workspace, each document's title,
+ * `kuraa.workspace-index` 1.x, a service point: the core's `workspace-index` service (0196 §7, step 14): the shared index of the workspace, each document's title,
  * id, header fields, headings and links (out, each resolved to a workspace path or a document's id; and in), kept as
  * its text changes (its file's, or its room's where it is open), so that no component parses every document for
  * itself. Every document of a type with a title that this device holds, parsed by its own type.
@@ -1186,7 +1194,7 @@ export interface WorkspaceIndexService {
 }
 
 /**
- * The core's `rendered` service (0427 §5, `kuraa.rendered` 1.0): what the core renders, as a feature sends it on (to a
+ * `kuraa.rendered` 1.x, a service point: the core's `rendered` service (0427 §5): what the core renders, as a feature sends it on (to a
  * tablet: the Devices feature), and the workspace as such a file says where it came from. A workspace part's alone: a
  * person part has none (null).
  */
@@ -1231,7 +1239,7 @@ export interface RenderedService {
 }
 
 /**
- * The core's service of document types on the host (0426 H6; `kuraa.document-types` 1.0 since 0434 §5, apart from the
+ * `kuraa.document-types` 1.x, a service point: the core's service of document types on the host (0426 H6; `kuraa.document-types` 1.0 since 0434 §5, apart from the
  * page's `kuraa.formats`): a document type by its id, as this host has it among its formats (the same copy the core
  * reads and writes documents with), for a part that reads or writes text in that type without importing the format
  * (references-zotero's notes, as Pandoc Markdown). Given to every part, a person part's too.

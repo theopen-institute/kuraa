@@ -13,7 +13,7 @@ export interface HostKind {
   takes?(item: Item): string | null | undefined;
 }
 
-/** The base's point, on the host. */
+/** `annotations.kinds` 1.x, a contribution point: the base's point, on the host. */
 export const HOST_KINDS = contributionPoint<HostKind>('annotations.kinds', 1);
 
 /** The document a file of the base's is beside (one person's annotations), or null: for a type reading them on the host. */

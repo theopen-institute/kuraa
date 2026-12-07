@@ -112,10 +112,10 @@ export function passageOf(r: SaidPassage | NotSaid): SaidPassage {
   return r;
 }
 
-/** Read aloud's provider contract (`read-aloud.voices` 1.0), passed on by its service point `read-aloud.speech`: a provider's manifest requires it, so it is off while read aloud is. */
+/** `read-aloud.voices` 1.x, a contribution point and provider contract, passed on by the service point `read-aloud.speech`: read aloud's sources of voices; a provider's manifest requires it, so it is off while read aloud is. */
 export const VOICES = contributionPoint<VoiceSource>('read-aloud.voices', 1);
 
-/** Read aloud's service point (`read-aloud.speech` 1.0): `ctx.service(SPEECH)`. */
+/** `read-aloud.speech` 1.x, a service point: read aloud's speech, every source's voices: `ctx.service(SPEECH)`. */
 export const SPEECH = servicePoint<Speech>('read-aloud.speech', 1);
 
 /** A voice source as the player shows it: whether it can speak, and what it would fetch first. */

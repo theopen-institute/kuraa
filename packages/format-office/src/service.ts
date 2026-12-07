@@ -427,7 +427,7 @@ export async function copyPath(path: string, date: string, free: (p: string) => 
 export const officeService: FormatService = {
   label: 'LibreOffice',
   downloads: [libreofficeDownload],
-  acknowledges: [{ name: 'LibreOffice', licence: 'MPL-2.0', url: 'https://www.libreoffice.org', about: 'Opening and saving Office documents: Word, Excel and PowerPoint files, and their open formats.', group: 'programs' }],
+  acknowledges: [{ name: 'LibreOffice', licence: 'MPL-2.0', url: 'https://www.libreoffice.org', about: 'Opening and saving Word, Excel, PowerPoint and OpenDocument files.', group: 'programs' }],
   open: (ctx) => new OfficeSession(ctx),
 };
 

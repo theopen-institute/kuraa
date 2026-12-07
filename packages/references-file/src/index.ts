@@ -105,7 +105,7 @@ export function fileSource(ctx: PersonContext): ReferenceSource {
   return {
     id: 'csl-file',
     label: 'CSL JSON file',
-    description: 'A CSL JSON file on this computer: what a reference manager exports (Zotero with Better BibTeX, EndNote, Mendeley), cited from as a library is.',
+    description: 'Cite from a CSL JSON file exported by a reference manager (Zotero with Better BibTeX, EndNote, Mendeley).',
     account: async () => {
       const p = await path();
       if (!p) return null;
@@ -127,7 +127,7 @@ export const fileFeature = defineHost({
       name: 'file',
       label: 'File',
       placeholder: '/Users/you/Documents/library.json',
-      help: 'The whole path of a CSL JSON file on this computer. It is read again when you update it, and never changed.',
+      help: 'The full path of the file on this computer. Changes to it are picked up; Kuraa never writes to it.',
       async check({ secret }) {
         const p = secret.trim();
         await entriesOf(p);

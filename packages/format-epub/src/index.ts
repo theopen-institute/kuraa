@@ -14,7 +14,7 @@ export const epubFile: ShownType = {
   id: 'epub',
   version: 1,
   label: 'EPUB',
-  description: 'E-books in the workspace (.epub), shown as they are and never changed: read a page at a time or scrolled, by their contents, in a size of type you choose',
+  description: 'Read a page at a time or scrolled, by their contents; never changed',
   // A name before the extension: `.epub` alone is a hidden file, not a book.
   match: (path) => /[^/]\.epub$/i.test(path),
   mediaType: 'application/epub+zip',

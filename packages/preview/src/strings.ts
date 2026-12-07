@@ -25,7 +25,7 @@ export const S = {
   downloadFailed: (label: string, why: string) => `${label} could not be downloaded: ${why}`,
   formats: { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' } as Record<string, string>,
   madeFrom: 'Files it was made from…',
-  madeFromTitle: 'Save the workspace’s files as they were when this was rendered (a zip), to make it again or keep with it',
+  madeFromTitle: 'Save the workspace’s files as they were when this was rendered, as a zip',
   madeFromUnsaved: (n: number) => `${count(n, 'file', 'files')} had changes not yet saved in the history when it was rendered: those are in the zip as last saved.`,
   details: 'Details',
   /** Devices (0181): a paired device the document is sent to, as a PDF. */

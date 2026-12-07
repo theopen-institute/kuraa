@@ -49,7 +49,7 @@ export const textFiles: FileRule[] = [
 export const textFile = createTextType({
   id: 'text',
   label: 'Text file',
-  description: 'Scripts, data and settings files (.R, .py, .csv, .yml, .bib, .tex, …), highlighted by name',
+  description: 'Scripts, data and settings files, highlighted',
   files: textFiles,
   newFileExtensions: ['.txt'],
   priority: -10,

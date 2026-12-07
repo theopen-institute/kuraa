@@ -43,7 +43,7 @@ export const S = messages('editor', {
   typing: {
     label: 'Typing',
     smart: 'Smart punctuation',
-    about: 'Quotation marks as the document’s language has them (“…” in English, „…“ in German, « … » in French), apostrophes, -- as an en dash, --- as an em dash, and ... as an ellipsis, written into the file as those characters. Undo or Backspace straight after one gives back what you typed. Never in code. For you, on each of your devices.',
+    about: 'Quotation marks as the document’s language writes them (“…”, „…“, « … »), apostrophes, -- as –, --- as — and ... as …. Undo or Backspace straight after gives back what you typed. Not in code.',
   },
   /** Beside a selection. */
   selection: 'What to do with the selection',
@@ -67,7 +67,7 @@ export const S = messages('editor', {
     onlyThen: 'Only in this version',
     onlyNow: 'Only now',
     folded: message('{n, plural, one {# unchanged part} other {# unchanged parts}}', 'n'),
-    notKept: 'Not kept: whoever made these changes could not change this document. They are kept here, in its history, to read, and for someone who can change it to take up.',
+    notKept: 'Not applied: whoever made these changes may not change this document. They stay in its history, for someone who can to take up.',
     outside: message('The outside edit, kept as {name}', 'name'),
     date: dateTime,
   },

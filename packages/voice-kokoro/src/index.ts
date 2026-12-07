@@ -94,7 +94,7 @@ export const kokoroVoices: VoiceSource = {
 export const kokoroLanguages: VoiceSource = {
   id: 'kokoro-languages',
   label: 'Kokoro',
-  description: 'Kokoro’s voices in French, Spanish, Italian, Brazilian Portuguese and Hindi, on this computer, pronounced by espeak-ng (GPL-3.0, fetched on its own).',
+  description: 'Kokoro’s French, Spanish, Italian, Brazilian Portuguese and Hindi voices, on this computer, with espeak-ng (GPL-3.0) for pronunciation.',
   version: LANGUAGES_VERSION,
   unusable,
   voices: () => OTHERS,

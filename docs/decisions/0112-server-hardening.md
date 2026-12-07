@@ -100,7 +100,7 @@ member could use them too.
 - **Whether a server is doing its job:** each member's device sees whether a server's branch holds its
   latest work, and since when it has not; one that has not for ten minutes is **no longer relied on**
   to pass work on (members fetch from each other directly again), and is marked *behind* in People;
-  its view says *Holds your latest work*, or since when it has not. **`server status`** says the
+  its view says *Holds your latest work*, *Taking in your latest work…* for its first two minutes without it ([0459](0459-a-server-never-said-to-hold-what-it-lacks.md)), or since when it has not. **`server status`** says the
   release, since when it runs, how it updates, and each workspace's state, members online, latest work
   brought in and size.
 - **`server new-key`**: run while it runs, the server blocks its own key in every workspace it holds;

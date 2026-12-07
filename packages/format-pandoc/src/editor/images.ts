@@ -96,8 +96,13 @@ const ALIGN_LABEL: Record<ImageAlign, string> = { left: 'Left', center: 'Centre'
 
 /** The width of what an element's percentages are of: its content box. */
 function contentWidth(el: HTMLElement): number {
+  return el.clientWidth - sideRoom(el);
+}
+
+/** The room an element has inside its box on either side, together: an image's beside the picture, so the caret shows there. */
+function sideRoom(el: HTMLElement): number {
   const s = getComputedStyle(el);
-  return el.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0);
+  return (parseFloat(s.paddingLeft) || 0) + (parseFloat(s.paddingRight) || 0);
 }
 
 /** A crop's sides that a handle moves: an edge, a corner, or the whole of it (moved, its size kept). */
@@ -384,7 +389,10 @@ class ImageView implements NodeView {
         left: '', top: '',
         transform: turned ? `translate(-50%, -50%) rotate(${turned}deg)` : 'translate(-50%, -50%)',
       });
-      if (!this.cropping) this.dom.style.width = width ?? (height ? `calc(${height} * ${ratio})` : `${pw * across}px`);
+      if (!this.cropping) {
+        const room = sideRoom(this.dom);
+        this.dom.style.width = width ?? (height ? `calc(${height} * ${ratio} + ${room}px)` : `${pw * across + room}px`);
+      }
     } else {
       this.frame.classList.remove('format-pandoc-image-shaped');
       this.frame.style.paddingTop = '';
@@ -441,7 +449,7 @@ class ImageView implements NodeView {
     this.frame.append(shade, box);
     this.dom.append(size);
     window.addEventListener('keydown', this.cropKeys, true);
-    this.dom.style.width = `${Math.min(shown, this.turnedSize().width)}px`;
+    this.dom.style.width = `${Math.min(shown, this.turnedSize().width + sideRoom(this.dom))}px`;
     this.layout();
     this.placeCropBox();
   }

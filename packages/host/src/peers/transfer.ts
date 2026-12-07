@@ -110,7 +110,7 @@ export class GitTransfer {
 
   /**
    * How this server stands, said to a member (0121), or to all it is connected
-   * to; and every five minutes after, once begun.
+   * to; after each fetch that goes through (0459); and every five minutes after, once begun.
    */
   async sayHealth(to?: PeerLink): Promise<void> {
     if (!this.healthTimer) {
@@ -210,7 +210,11 @@ export class GitTransfer {
         throw e;
       });
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
-    if (r.ok) this.lastFetch = Date.now();
+    if (r.ok) {
+      this.lastFetch = Date.now();
+      // A server says so at once (0459), not at its next five-minute word: members show when it last took in work.
+      if (!this.ctx.closing() && this.ctx.can(this.ctx.myKey(), 'exposed')) void this.sayHealth().catch(() => undefined);
+    }
     return r.ok;
   }
 

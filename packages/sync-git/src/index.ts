@@ -3,8 +3,10 @@
 // there fetched and merged every few minutes and on Sync, never forced, and what comes from it counted as the person's
 // own work. This feature describes the kind (`kuraa.backup-kinds`): what people call it, how to get an address, and the
 // token it signs in to a site with. Which backups there are is the person's settings, by workspace, kept on each of
-// their computers; it is a person's feature (`"scope": "person"`), on for them everywhere unless they turn it off.
+// their computers; it is a person's feature (`"scope": "person"`), on for them everywhere unless they turn it off. On
+// GitHub it makes the repository for a new workspace too, where the person ticks it (0464, github.ts).
 import { BACKUPS, contribute, defineHost } from '@kuraa-writer/host-kit';
+import { githubMaker } from './github.js';
 
 /**
  * The user name a site takes with a token where none is given: most hosts take any name with a token, and some (GitLab)
@@ -23,7 +25,7 @@ export const gitBackup = contribute(BACKUPS, {
   credential: {
     label: 'Token',
     placeholder: 'ghp_…',
-    help: 'A personal access token that can read and write repositories. GitHub: Settings › Developer settings › Personal access tokens. GitLab: Preferences › Access tokens, with read_repository and write_repository.',
+    help: 'A personal access token that can read and write repositories. GitHub: Settings › Developer settings › Personal access tokens; for Kuraa to make a repository for each new workspace, a classic token with the repo scope, or a fine-grained one for all repositories with Administration and Contents: read and write. GitLab: Preferences › Access tokens, with read_repository and write_repository.',
     user: { label: 'User name', placeholder: TOKEN_USER },
     travels: true,
     perSite: true,
@@ -33,6 +35,8 @@ export const gitBackup = contribute(BACKUPS, {
       return { credential: token, account: { name: user?.trim() || TOKEN_USER } };
     },
   },
+  // A repository made on GitHub as a workspace is made, where a token for github.com is kept (0464).
+  make: githubMaker,
 });
 
 export default defineHost({ id: 'sync-git', contributes: [gitBackup] });

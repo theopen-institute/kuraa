@@ -1,0 +1,112 @@
+// A repository made for a new workspace's backup, through the hub (0464): offered once a token for its site is kept,
+// made as the workspace is (by a stand-in for GitHub's, on a site that never answers), and kept as its backup; one
+// not made said, and the workspace made all the same.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { BACKUPS, contribute, defineHost, type BackupMakeRequest } from '@kuraa-writer/host-kit';
+import { createPerson } from '../src/peers/person.js';
+import { startHub, type RunningHub } from '../src/index.js';
+import { plainAt } from '../src/credentialed.js';
+import type { YouKeeper } from '../src/youStore.js';
+import type { Host } from '../src/host.js';
+
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+const dirs: string[] = [];
+const temp = (prefix: string) => {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(d);
+  return d;
+};
+
+async function until(cond: () => boolean | Promise<boolean>, ms: number, what: string): Promise<void> {
+  const end = Date.now() + ms * SLOW;
+  while (Date.now() < end) {
+    if (await cond()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+const SITE = 'example.invalid';
+const asked: BackupMakeRequest[] = [];
+const maker = defineHost({
+  id: 'maker',
+  contributes: [contribute(BACKUPS, {
+    id: 'git',
+    label: 'Personal backup',
+    credential: { label: 'Token', perSite: true, travels: true, check: async ({ secret }) => ({ credential: secret, account: { name: 'oauth2' } }) },
+    make: {
+      sites: [SITE],
+      hosts: [`api.${SITE}`],
+      label: 'Back up to Example',
+      make: async (r) => {
+        asked.push(r);
+        return { url: `https://${SITE}/ada/${r.name}.git` };
+      },
+    },
+  })],
+});
+const manifest = { id: 'maker', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['maker'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.credentials': '1.0' }, uses: { 'kuraa.backup-kinds': '1.1' } };
+
+describe('a repository made for a new workspace’s backup (0464)', () => {
+  let testnet: Testnet;
+  let hub: RunningHub | undefined;
+  const was = process.env.KURAA_PERSON;
+  beforeAll(async () => {
+    testnet = await createTestnet(3);
+    // The person's folder, where a site's token is kept: this test's own.
+    process.env.KURAA_PERSON = join(temp('kuraa-made-person-'), 'person.json');
+  });
+  afterAll(async () => {
+    await testnet.destroy();
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
+  });
+  afterEach(async () => {
+    await hub?.close().catch(() => undefined);
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('is offered once a token for its site is kept, made as the workspace is, and kept as its backup', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-made-ada-'), 'person.json'));
+    const home = temp('kuraa-made-');
+    hub = await startHub({
+      defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: 'Laptop',
+      hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 }, features: [maker], manifests: [manifest] },
+      peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: 'Laptop' },
+      log: process.env.PEER_LOG ? (m) => console.log(m) : () => undefined,
+    });
+    const h = hub;
+    const call = async <T>(path: string, init: RequestInit = {}): Promise<{ status: number; body: T }> => {
+      const r = await fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      return { status: r.status, body: (await r.json()) as T };
+    };
+    const you = (h.hub as unknown as { you: YouKeeper }).you;
+    await until(() => !!you.host, 20_000, 'the hub to keep Ada’s settings');
+    const host = (id: string) => (h.hub as unknown as { hosts: Map<string, { host: Host }> }).hosts.get(id)?.host;
+
+    // No token for the site: nothing offered.
+    expect((await call<{ offers: unknown[] }>('/hub/api/backup-offers')).body.offers).toEqual([]);
+    await plainAt('online').keep(SITE, { credential: 't0k', account: { name: 'oauth2' } });
+    const key = `maker.git@${SITE}`;
+    expect((await call<{ offers: unknown[] }>('/hub/api/backup-offers')).body.offers).toEqual([{ key, kind: 'maker.git', feature: 'maker', site: SITE, label: 'Back up to Example' }]);
+
+    const made = await call<{ workspace: { id: string }; backups?: unknown[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant', backups: [key] }) });
+    expect(made.status).toBe(201);
+    const url = `https://${SITE}/ada/Grant.git`;
+    expect(made.body.backups).toEqual([{ key, label: 'Back up to Example', url }]);
+    expect(asked).toEqual([{ name: 'Grant', site: SITE, token: 't0k', user: 'oauth2' }]);
+    // Kept as its backup, in Ada's settings, so that each of her computers copies to it.
+    expect((await host(made.body.workspace.id)!.backups!.list()).map((b) => [b.kind, b.url])).toEqual([['maker.git', url]]);
+
+    // One that cannot be made: said, and the workspace made all the same, with no backup.
+    const other = await call<{ workspace: { id: string }; backups?: { key: string; error?: string }[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes', backups: ['maker.git@nowhere.invalid'] }) });
+    expect(other.status).toBe(201);
+    expect(other.body.backups).toEqual([expect.objectContaining({ key: 'maker.git@nowhere.invalid', error: expect.stringMatching(/No repository can be made/) })]);
+    expect(await host(other.body.workspace.id)!.backups!.list()).toEqual([]);
+  });
+});

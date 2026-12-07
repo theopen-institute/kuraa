@@ -35,6 +35,23 @@ export interface YourServer {
   role: 'owner' | 'admin' | null;
 }
 
+/** A repository that could be made for a new workspace's backup (0464): a box in Add a workspace. */
+export interface BackupOffer {
+  /** What it is asked for by (`sync-git.git@github.com`). */
+  key: string;
+  site: string;
+  /** What the box says (`Back up to GitHub`). */
+  label: string;
+}
+
+/** How a repository asked for went (0464): its address where it was made, why not where it was not. */
+export interface BackupMade {
+  key: string;
+  label: string;
+  url?: string;
+  error?: string;
+}
+
 /** Someone with a role on a server (0451). */
 export interface ServerPerson {
   id: string;
@@ -267,10 +284,21 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not. */
-  async create(name: string, servers: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[] }> {
-    const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}) }) });
-    return r.servers ? { ...r.workspace, servers: r.servers } : r.workspace;
+  /**
+   * A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not;
+   * backed up to a repository made by each of `backups` (0464), each said made or why not.
+   */
+  async create(name: string, servers: string[] = [], backups: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+    const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>('/hub/api/workspaces', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}) }),
+    });
+    return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
+  }
+
+  /** The repositories that could be made for a new workspace's backups (0464); none where this hub makes none. */
+  async backupOffers(): Promise<BackupOffer[]> {
+    return (await this.json<{ offers: BackupOffer[] }>('/hub/api/backup-offers')).offers;
   }
 
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */

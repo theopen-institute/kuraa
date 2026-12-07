@@ -88,6 +88,7 @@ import { YourServers, type ServerShown } from './yourServers.js';
 import { importPerson, keepRevoked, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
+import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { readEveryKept } from './credentialed.js';
 import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
 import { FIRST } from './devicePeople.js';
@@ -1301,8 +1302,11 @@ export class Hub {
     if (this.entries.includes(e)) void this.save().catch((err: Error) => this.log(`could not save the list of workspaces: ${err.message}`));
   }
 
-  /** A new workspace: a new folder in the hub's folder, made a git repository, named by whoever makes it (0061). */
-  async create(name: string, servers: readonly string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[] }> {
+  /**
+   * A new workspace: a new folder in the hub's folder, made a git repository, named by whoever makes it (0061). Handed
+   * to `servers` of yours (0442), and backed up to a repository made for it by each of `backups` (0464, `backupOffers`).
+   */
+  async create(name: string, servers: readonly string[] = [], backups: readonly string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
     const made = await this.createNow(name);
     // Where your settings are kept (0376): it syncs from the start, so that your other computers can copy it.
     const h = this.yours && this.hosts.get(made.id)?.host;
@@ -1325,8 +1329,43 @@ export class Hub {
         given.push({ key, name: s.name, error: (e as Error).message });
       }
     }
+    // Repositories made for it (0464), each kept as its backup and pushed to; one not made stops none, nor the workspace.
+    const backed: BackupMade[] = [];
+    if (backups.length && h.backups) {
+      const makers = await this.backupMakersHere();
+      for (const key of new Set(backups)) {
+        const label = makers.find((m) => m.key === key)?.label ?? key;
+        try {
+          const r = await makeBackup({ makers, key, name: made.name, signIn: (site) => this.backupToken(site), log: (m) => this.log(`[${made.id}] ${m}`) });
+          await h.backups.add(r.kind, r.url);
+          backed.push({ key, label, url: r.url });
+        } catch (e) {
+          this.log(`[${made.id}] no backup made by ${key}: ${(e as Error).message}`);
+          backed.push({ key, label, error: (e as Error).message });
+        }
+      }
+    }
     const now = this.list().find((w) => w.id === made.id) ?? made;
-    return given.length ? { ...now, servers: given } : now;
+    return { ...now, ...(given.length ? { servers: given } : {}), ...(backed.length ? { backups: backed } : {}) };
+  }
+
+  /**
+   * The repositories a backup's kind could make for a new workspace here (0464): for the owner, where new workspaces are
+   * made and your settings kept, of the features on for you, on each site whose token is kept (here or shared, 0440).
+   */
+  async backupOffers(): Promise<BackupOffer[]> {
+    if (!this.owner || this.o.server || this.o.create === false || !this.yours) return [];
+    return backupOffers(await this.backupMakersHere(), (site) => this.backupToken(site));
+  }
+
+  private async backupMakersHere() {
+    const chosen = (await this.you?.read().catch(() => null))?.personFeatures ?? {};
+    return backupMakers(this.o.hosts?.features, this.o.hosts?.manifests, chosen);
+  }
+
+  /** The token kept for a site (`github.com`), here or among those your computers share (0440). */
+  private backupToken(site: string): Promise<{ username: string; password: string } | null> {
+    return backupSignIn(this.you ?? null, `https://${site.replace(/_(\d+)$/, ':$1')}/`);
   }
 
   /** Your servers (0442), as a page is shown them; null where your settings are not kept here. */
@@ -2390,6 +2429,11 @@ export class Hub {
       const { added, backup } = await this.openYours(yours[1]!);
       return send(res, 201, { workspace: this.shown(added), ...(backup ? { backup } : {}) });
     }
+    // The repositories that could be made for a new workspace's backups (0464), as Add a workspace offers them; the owner's.
+    if (route === 'GET /hub/api/backup-offers') {
+      this.mayOwn();
+      return send(res, 200, { offers: await this.backupOffers() });
+    }
     // Your servers (0442): listed, paired by the words a server shows, changed, removed, and handed a workspace; the owner's.
     if (url.pathname === '/hub/api/servers' || url.pathname.startsWith('/hub/api/servers/')) {
       this.mayOwn();
@@ -2443,13 +2487,14 @@ export class Hub {
     }
     if (route === 'POST /hub/api/workspaces') {
       const b = await readChecked(req, z.discriminatedUnion('kind', [
-        // With the servers of yours to hand it to as it is made (0442), by key.
-        body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional() }),
+        // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
+        // backups (0464), by their offers' keys.
+        body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional() }),
         joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join') }),
       ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
       if (b.kind === 'new') {
-        const { servers, ...made } = await this.create(String(b.name ?? ''), this.owner ? (b.servers ?? []) : []);
-        return send(res, 201, { workspace: this.shown(made), ...(servers ? { servers } : {}) });
+        const { servers, backups, ...made } = await this.create(String(b.name ?? ''), this.owner ? (b.servers ?? []) : [], this.owner ? (b.backups ?? []) : []);
+        return send(res, 201, { workspace: this.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
       }
       return send(res, 201, { workspace: this.shown(await this.join(b.invitation, b.progress)) });
     }

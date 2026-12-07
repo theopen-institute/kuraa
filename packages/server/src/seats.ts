@@ -142,6 +142,9 @@ const hashOf = (token: string) => createHash('sha256').update(token).digest('hex
 const LIST = 'list';
 const SEAT_ID = /^[0-9a-f]{16}$/;
 
+/** A recovery that cannot be taken here: said alike whether or not the server has a place for that identity (0473 L6). */
+const NOT_THIS_RECOVERY = 'This recovery cannot be taken here: use your latest recovery key, or recover in the Kuraa app and sign in from there';
+
 export class Seats {
   private entries: SeatEntry[] = [];
   private readonly running = new Map<string, { hub: RunningHub; seen: number; sockets: number; looked: number }>();
@@ -321,12 +324,14 @@ export class Seats {
     const state = keys.resolveLog(events);
     if (!state || state.disputed || state.events.length < 2) throw new Error('This recovery cannot be read: start again');
     const found = await this.seatOfIdentity(state.id);
-    if (!found) throw new Error('This server does not keep a place for that identity: recover it in the Kuraa app, and sign in from there');
+    // Whether it has a place for that identity is not said before the recovery is shown to be of it as it is here (0473
+    // L6): a log with a recovery in it may be in any workspace's records.
+    if (!found) throw new Error(NOT_THIS_RECOVERY);
     const { seat, key } = found;
     const dir = this.dir(seat.id);
     // The log as this seat has it, which the recovery must go on from.
     const before = seat.kind === 'held' ? (await keys.readPerson(join(dir, 'person.json')))?.events : (JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')) as Vouched).events;
-    if (!before || JSON.stringify(state.events.slice(0, before.length)) !== JSON.stringify(before) || state.events.length <= before.length) throw new Error('This recovery is not of this identity as it is here: use your latest recovery key');
+    if (!before || JSON.stringify(state.events.slice(0, before.length)) !== JSON.stringify(before) || state.events.length <= before.length) throw new Error(NOT_THIS_RECOVERY);
     const last = state.events[state.events.length - 1]!;
     if (last.t !== 'rot' || !last.keep.includes(key)) throw new Error('This recovery does not keep your place here: start again');
     const v = keys.readVouched({ ...(o.seatVouch as object), events: state.events }, key);

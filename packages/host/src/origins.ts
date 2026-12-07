@@ -80,7 +80,8 @@ export function corsHeaders(req: IncomingMessage, res: ServerResponse, gate: Req
   if (other === null || !gate.origins.includes(other)) return;
   res.setHeader('access-control-allow-origin', other);
   res.setHeader('vary', 'origin');
-  res.setHeader('access-control-allow-headers', 'authorization, content-type');
+  // The identity's line pasted for one request (0454) too (0473 L11).
+  res.setHeader('access-control-allow-headers', 'authorization, content-type, x-kuraa-identity');
   res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
 }
 

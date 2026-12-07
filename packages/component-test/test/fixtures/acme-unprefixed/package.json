@@ -12,7 +12,7 @@
     },
     "requires": {
       "kuraa.page": "6.0",
-      "shell.surfaces": "1.0"
+      "shell.surfaces": "2.0"
     }
   },
   "peerDependencies": {

@@ -6,13 +6,16 @@ import type { AnyTranslation } from '@kuraa-writer/feature-kit';
 import { KURAA_FORMATS_1 } from './kuraa-formats-1.js';
 import { KURAA_PAGE_5 } from './kuraa-page-5.js';
 import { KURAA_ROOMS_1 } from './kuraa-rooms-1.js';
+import { SHELL_MENUS_1 } from './shell-menus-1.js';
 import { SHELL_PROVIDERS_1 } from './shell-providers-1.js';
+import { SHELL_SURFACES_1 } from './shell-surfaces-1.js';
 import { SHELL_TABS_1 } from './shell-tabs-1.js';
 
 /**
  * Every step of page-kit's translations: `kuraa.page` 5 → 6 (0434 §5: `kuraa.drag`, `kuraa.page.files` and
  * `kuraa.page.window` split out), `kuraa.rooms` 1 → 2 and `kuraa.formats` 1 → 2 (0434 §6: their ProseMirror members
- * now `kuraa.prosemirror`'s), `shell.providers` 1 retired (0434 §5, a point per provider), and `shell.tabs` 1 → 2
- * (0434 §5: a document's surface split out, `shell.document-surface`).
+ * now `kuraa.prosemirror`'s), `shell.providers` 1 retired (0434 §5, a point per provider), `shell.tabs` 1 → 2
+ * (0434 §5: a document's surface split out, `shell.document-surface`), and `shell.surfaces` 1 → 2 and `shell.menus`
+ * 1 → 2 (0434 §5: their editor views now `kuraa.prosemirror`'s).
  */
-export const TRANSLATIONS: readonly AnyTranslation[] = [KURAA_PAGE_5, KURAA_ROOMS_1, KURAA_FORMATS_1, SHELL_PROVIDERS_1, SHELL_TABS_1];
+export const TRANSLATIONS: readonly AnyTranslation[] = [KURAA_PAGE_5, KURAA_ROOMS_1, KURAA_FORMATS_1, SHELL_PROVIDERS_1, SHELL_TABS_1, SHELL_SURFACES_1, SHELL_MENUS_1];

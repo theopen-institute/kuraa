@@ -1,12 +1,12 @@
 // Its page part: a surface beside the document (Panel.vue), which clears the device's notifications (platform.notify
 // 1.1).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import Panel from './Panel.vue';
 
 export default definePage('acme.versions', (ctx) => ({
   contributes: [
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: 'acme.versions',
       label: 'Versions',
       place: { region: 'side' },

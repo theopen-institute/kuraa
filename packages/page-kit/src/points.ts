@@ -29,10 +29,13 @@ export const POINTS = Object.freeze({
   // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
   'kuraa.drag': '1.0',
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
-  // marked `@since shell.surfaces 1.n`.
+  // marked `@since shell.surfaces 2.n`.
   // shell.surfaces 1.1: navigation told of a workspace chosen from the core's menu of them (`workspaceMenu`'s
   // `o.chosen`), and each view's `scope` in `views()` (0429). 1.2: that menu with the workspaces alone (`o.workspacesOnly`).
-  'shell.surfaces': '1.2',
+  // 2.0 (0434 §5): without the editor's views (`SurfaceFrame.editor`, `SurfaceDocument.view()`), now
+  // `kuraa.prosemirror`'s; 1.2 served (SERVED), a component naming it given them as before
+  // (src/translate/shell-surfaces-1.ts).
+  'shell.surfaces': '2.0',
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,
@@ -47,7 +50,9 @@ export const POINTS = Object.freeze({
   // `@since shell.<point> 1.n`. The providers a point each (0434 §5), each a slot (0417 §7): the page's pop-up menus,
   // the editors' citing, the workspace's search, links followed, a folder's text, and the theme editor (no slot: each
   // offered), split from `shell.providers` 1 (retired: SERVED, below).
-  'shell.menus': '1.0',
+  // shell.menus 2.0 (0434 §5): without the ⋯ menu's editor view (`DocumentMenuContext.view()`), now
+  // `kuraa.prosemirror`'s; 1.0 served (SERVED), a component naming it given it as before (src/translate/shell-menus-1.ts).
+  'shell.menus': '2.0',
   'shell.settings': '1.0',
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts).
@@ -102,6 +107,10 @@ export const POINTS = Object.freeze({
  * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
  * (src/translate/shell-tabs-1.ts).
  *
+ * `shell.surfaces` 1.2 and `shell.menus` 1.0: before the editor's views (a surface's frame's, the open document's beside
+ * it, the ⋯ menu's) left them for `kuraa.prosemirror` (0434 §5); a contribution to either read as before, its manifest
+ * taken to name `kuraa.prosemirror` 1.2 (src/translate/shell-surfaces-1.ts, shell-menus-1.ts).
+ *
  * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
  * served for a component built against it, whose contribution is read as one to each point it gives to (its
  * retirement, src/translate/shell-providers-1.ts).
@@ -112,4 +121,6 @@ export const SERVED = Object.freeze({
   'kuraa.formats': ['1.1'],
   'shell.providers': ['1.0'],
   'shell.tabs': ['1.0'],
+  'shell.surfaces': ['1.2'],
+  'shell.menus': ['1.0'],
 } as const satisfies { readonly [id: string]: readonly PointVersion[] });

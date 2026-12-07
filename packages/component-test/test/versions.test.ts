@@ -28,7 +28,7 @@ describe('the versions its sources use', () => {
   });
 
   it('is content with a manifest that says what its code uses', () => {
-    const m = { requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'shell.surfaces': '1.0', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
+    const m = { requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'shell.surfaces': '2.0', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
     expect(checkSources(FIXTURE, m)).toEqual([]);
   });
 

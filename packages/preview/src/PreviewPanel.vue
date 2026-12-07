@@ -14,7 +14,7 @@ import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
 import type { DeviceView } from '@kuraa-writer/devices/contract';
 import { DEVICE_SERVICE } from '@kuraa-writer/devices/contract';
-import { CHOOSE, DEFAULT, STYLES, type StyleView } from './routes.js';
+import { CHOOSE, DEFAULT, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, type StyleView } from './routes.js';
 import StyleEditor from './StyleEditor.vue';
 
 const NO_FIELDS: StyleView['fields'] = { mainfont: null, monofont: null, fontsize: null, linestretch: null, papersize: null, margin: null, sides: false, columns: null, pageNumbering: null, toc: null, numbered: null };
@@ -354,6 +354,29 @@ function newStyle() {
   editing.value = { id: null, name: S.newName(from?.name ?? null), description: null, fields: from?.fields ?? { ...NO_FIELDS } };
 }
 
+// ── A style as one file (step 4): saved where the person says; one added from a file is the document's from now on.
+const styleFileInput = useTemplateRef<HTMLInputElement>('styleFileInput');
+async function saveStyleFile(s: StyleView) {
+  try {
+    const r = await ctx.route(STYLE_AS_FILE, { query: { id: s.id } });
+    await ctx.platform('save')?.save({ name: `${s.id}.kuraa-style`, data: await r.blob() });
+  } catch (e) {
+    error.value = e;
+  }
+}
+async function addStyleFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const r = await ctx.route(STYLE_FROM_FILE, { query: { name: file.name }, body: new Uint8Array(await file.arrayBuffer()) });
+    await choose(r.id);
+  } catch (err) {
+    error.value = err;
+  }
+}
+
 /** A style saved: a new one is the document's from now on; the page rendered again where it takes it. */
 async function styleSaved(id: string, made: boolean) {
   if (made) return choose(id);
@@ -436,6 +459,9 @@ const status = computed(() => {
         <button v-if="current" type="button" :title="S.editTitle(current.name)" data-testid="style-edit" @click="editStyle(current)">{{ S.edit }}</button>
         <button type="button" :title="S.newStyleTitle" data-testid="style-new" @click="newStyle">{{ S.newStyle }}</button>
         <button v-if="current && current.id !== styles.default" type="button" :title="S.makeDefaultTitle(current.name)" data-testid="style-make-default" @click="makeDefault(current.id)">{{ S.makeDefault }}</button>
+        <button v-if="current" type="button" :title="S.saveAsFileTitle(current.name)" data-testid="style-save-file" @click="saveStyleFile(current)">{{ S.saveAsFile }}</button>
+        <button type="button" :title="S.addFromFileTitle" data-testid="style-add-file" @click="styleFileInput?.click()">{{ S.addFromFile }}</button>
+        <input ref="styleFileInput" type="file" accept=".kuraa-style,.yml,.yaml" hidden data-testid="style-file-input" @change="addStyleFile">
       </template>
     </div>
     <StyleEditor v-if="editing" :key="editKey" :ctx="ctx" :initial="editing" @saved="styleSaved" @close="editing = null" />

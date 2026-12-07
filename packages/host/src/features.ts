@@ -375,6 +375,12 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
 async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
+  const bytes = await readPlainBytes(abs, maxBytes);
+  return bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
+}
+
+/** A file's bytes, if it is a plain file (never through a link) no larger than `maxBytes`; else null. */
+async function readPlainBytes(abs: string, maxBytes = Infinity): Promise<Buffer | null> {
   let fh;
   try {
     fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
@@ -384,8 +390,7 @@ async function readPlain(abs: string, maxBytes = Infinity): Promise<string | nul
   try {
     const st = await fh.stat();
     if (!st.isFile() || st.size > maxBytes) return null;
-    const bytes = await fh.readFile();
-    return isUtf8(bytes) ? bytes.toString('utf8') : null;
+    return await fh.readFile();
   } finally {
     await fh.close();
   }
@@ -1483,6 +1488,15 @@ export class HostFeatures {
         if (this.port.isShown(path)) return null;
         try {
           return await readPlain(this.port.resolvePath(path), o?.maxBytes);
+        } catch {
+          return null;
+        }
+      },
+      // Null for whatever is not a file here (a link, a folder), as read's.
+      readBytes: async (path, o) => {
+        try {
+          const bytes = await readPlainBytes(this.port.resolvePath(path), o?.maxBytes);
+          return bytes ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
         } catch {
           return null;
         }

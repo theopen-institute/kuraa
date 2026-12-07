@@ -2,7 +2,7 @@
 // (./PreviewPanel.vue, ./StyleEditor.vue), each typed from the same object. Export styles: those a document may take,
 // the one it takes, the workspace's default, and a style's settings as the panel edits them. The settings are checked
 // here as render-pandoc reads them (packages/render-pandoc/src/style.ts), so what the panel saves is what renders.
-import { defineRoute } from '@kuraa-writer/feature-kit';
+import { BYTES, defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 
 /** A style's id: its folder's name in .kuraa/styles/ (as render-pandoc reads it). */
@@ -89,4 +89,21 @@ export const SAVE = defineRoute({
     fields: FIELDS,
   }),
   reply: z.object({ id: z.string() }),
+});
+
+/** A style of the workspace as one file to save (`.kuraa-style`): its style.yml alone, or a zip of its folder. */
+export const STYLE_AS_FILE = defineRoute({
+  method: 'GET',
+  path: 'style-file',
+  query: z.object({ id: z.string('id: the style').regex(STYLE_ID, 'id: the style') }),
+  reply: BYTES,
+});
+
+/** A style file (`.kuraa-style`, or a style's YAML) added to the workspace's styles, under an id of its own. */
+export const STYLE_FROM_FILE = defineRoute({
+  method: 'POST',
+  path: 'add-style',
+  query: z.object({ name: z.string('name: the file’s name').min(1, 'name: the file’s name').max(255, 'name: the file’s name') }),
+  body: BYTES,
+  reply: z.object({ id: z.string(), name: z.string() }),
 });

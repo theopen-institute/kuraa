@@ -33,6 +33,16 @@ export interface YouSettings {
    */
   workspaceKeys?: Record<string, string>;
   /**
+   * Names for keys of yours no device names (0454: a browser's present key, 0174, as the app that approved it saw it:
+   * "Chrome on Windows, on field-server"), by key; shown among your devices. One setting, the later change winning whole.
+   */
+  keyNames?: Record<string, string>;
+  /**
+   * The device keeping your identity (0454), by its signing key: said where your devices are listed, *this device* or
+   * *Ada's MacBook*. Written by the app as the identity is made, moved or kept only on one; a word, not a proof.
+   */
+  identityHolder?: string;
+  /**
    * The workspaces as you arranged them (0463), the first first: each named as `workspaceKeys` names one. Absent, or
    * empty: as each computer's list has them.
    */
@@ -120,6 +130,10 @@ const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
   return out;
 };
 
+/** Names for keys: each a key (64 hex digits) and a name of at most 200 characters; the rest passed over. */
+const keyNames = (v: unknown): Record<string, string> | undefined =>
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
+
 /** The workspaces' order (0463): ids, each once, at most 500; the rest passed over. */
 const workspaceOrder = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 200))].slice(0, 500) : undefined;
@@ -136,6 +150,8 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   featuresHidden: strings,
   personFeatures: switched,
   workspaceKeys,
+  keyNames,
+  identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),
   workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
@@ -393,6 +409,74 @@ export function changeServers(textOf: string, change: Record<string, string | nu
     if (v === null && !e[k]) continue;
     e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }
+  return stable(e);
+}
+
+// ---------------------------------------------------------------------------
+// The settings key (0454)
+
+/**
+ * What is sealed in your store is sealed with the settings key (sealing.ts), which reaches each computer of yours sealed
+ * to that computer's box key. Three kinds of setting, each merged as every setting is, the later winning:
+ * - `settings-key`: which key is sealed with now (its id, `keyId`) and which signing key made it so;
+ * - `box:<signing key>`: a computer's box key (X25519, its public half), and that signing key's signature over it, so
+ *   that no one but that computer names where the key is sealed to it;
+ * - `settings-key-for:<signing key>`: the settings key sealed to that computer's box key, and its id.
+ * Never given to a page; a seat neither reads nor writes them.
+ */
+const KEY_NOW = 'settings-key';
+const KEY_FOR_PREFIX = 'settings-key-for:';
+const BOX_PREFIX = 'box:';
+const HEX32 = /^[0-9a-f]{64}$/;
+const KEY_ID = /^[0-9a-f]{16}$/;
+
+/** The settings key's entries, as kept. */
+export interface StoredKeys {
+  /** Which key is sealed with now (null: none said yet), which signing key said so, and when. */
+  current: { id: string; by: string; at: number } | null;
+  /** The key sealed to each computer's box key, by its signing key. */
+  sealedFor: Record<string, { id: string; sealed: string }>;
+  /** Each computer's box key, by its signing key, with that key's signature over it. */
+  boxes: Record<string, { box: string; proof: string }>;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** The settings key's entries your store holds. */
+export function readKeys(textOf: string): StoredKeys {
+  const out: StoredKeys = { current: null, sealedFor: {}, boxes: {} };
+  for (const [k, x] of Object.entries(entries(textOf))) {
+    const v = x.value;
+    if (k === KEY_NOW) {
+      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.by === 'string' && HEX32.test(v.by)) out.current = { id: v.id, by: v.by, at: x.at };
+    } else if (k.startsWith(KEY_FOR_PREFIX)) {
+      const sig = k.slice(KEY_FOR_PREFIX.length);
+      if (HEX32.test(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) out.sealedFor[sig] = { id: v.id, sealed: v.sealed };
+    } else if (k.startsWith(BOX_PREFIX)) {
+      const sig = k.slice(BOX_PREFIX.length);
+      if (HEX32.test(sig) && isObj(v) && typeof v.box === 'string' && HEX32.test(v.box) && typeof v.proof === 'string' && /^[0-9a-f]{128}$/.test(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
+    }
+  }
+  return out;
+}
+
+/** A change to the settings key's entries: each given set (or, as null, taken away), the rest as they are. */
+export interface KeysChange {
+  current?: { id: string; by: string };
+  sealedFor?: Record<string, { id: string; sealed: string } | null>;
+  boxes?: Record<string, { box: string; proof: string } | null>;
+}
+
+/** The file with the settings key's entries changed, at `at`. */
+export function changeKeys(textOf: string, change: KeysChange, at: number): string {
+  const e = entries(textOf);
+  const set = (k: string, value: unknown) => {
+    if (value === null && !e[k]) return;
+    e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  };
+  if (change.current && KEY_ID.test(change.current.id) && HEX32.test(change.current.by)) set(KEY_NOW, { id: change.current.id, by: change.current.by });
+  for (const [sig, v] of Object.entries(change.sealedFor ?? {})) if (HEX32.test(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) ? { id: v.id, sealed: v.sealed } : null);
+  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (HEX32.test(sig)) set(`${BOX_PREFIX}${sig}`, v && HEX32.test(v.box) ? { box: v.box, proof: v.proof } : null);
   return stable(e);
 }
 

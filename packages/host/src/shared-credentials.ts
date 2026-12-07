@@ -24,7 +24,7 @@
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
-import { ensureSealKey, readSealKey, seal, sealedBefore, unseal } from './sealing.js';
+import { ensureSealKey, readSealKey, seal, sealedBefore, sealKeys, unsealAny } from './sealing.js';
 
 /** What your settings' store holds of credentials. */
 interface Held {
@@ -161,7 +161,9 @@ export async function takeShared(host: Host): Promise<void> {
   const store = await storeAt?.sealed().catch(() => null);
   if (!storeAt || !store) return;
   await sealGivenHere(host, storeAt, store);
-  const key = await readSealKey();
+  // Your settings key, and those it replaced (0454): one opened by a key before it is sealed again with it.
+  const keys = await sealKeys();
+  const key = keys[0] ?? null;
   for (const n of await everyNamed(host, Object.keys(store.sealed))) {
     const label = labelOf(n);
     const may = onAllOf(n, store);
@@ -185,10 +187,15 @@ export async function takeShared(host: Host): Promise<void> {
         }
         continue;
       }
-      const v = unseal(key, sealed, n.name);
+      const o = unsealAny(keys, sealed, n.name);
+      const v = o?.value;
       if (!isTravelled(v)) {
         host.log(`${label}: what your store holds of it could not be opened here`);
         continue;
+      }
+      if (o!.by > 0) {
+        await storeAt.changeSealed({ sealed: { [n.name]: seal(key, { credential: v.credential, account: v.account }, n.name) } });
+        host.log(`${label}: sealed again with your settings key`);
       }
       if (local && local.credential === v.credential) continue;
       await n.asker.keeper.keep(n.id, v, { fromStore: true });
@@ -243,7 +250,6 @@ export async function backupSignIn(store: CredentialStore | null, url: string): 
   if (kept) return { username: kept.account.name, password: kept.credential };
   const name = `${BACKUP_TOKENS}/${site}`;
   const sealed = (await store?.sealed().catch(() => null))?.sealed[name];
-  const key = sealed && !sealedBefore(sealed) ? await readSealKey() : null;
-  const v = key ? unseal(key, sealed!, name) : null;
+  const v = sealed && !sealedBefore(sealed) ? unsealAny(await sealKeys(), sealed, name)?.value : null;
   return isTravelled(v) ? { username: v.account.name, password: v.credential } : null;
 }

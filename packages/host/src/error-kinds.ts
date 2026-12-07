@@ -65,7 +65,9 @@ export function errorKind(error: unknown): ErrorKind | null {
 }
 
 /** An error's answer: its message, and its kind where it has one (`{ error, kind }`). */
-export function errorBody(error: unknown): { error: string; kind?: ErrorKind } {
+export function errorBody(error: unknown): { error: string; kind?: ErrorKind; needIdentity?: true } {
   const kind = errorKind(error);
-  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}) };
+  // An act needing the identity's key, not kept here (0454): the page asks for the identity line and tries again.
+  const needIdentity = (error as { needIdentity?: unknown } | null)?.needIdentity === true;
+  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}) };
 }

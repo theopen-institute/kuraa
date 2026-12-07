@@ -7,10 +7,10 @@
 // - Written by each computer for what it holds: as a workspace opens here, as the store opens or changes, and every
 //   few minutes (a new secret, a new name, you taken out). Removed from this computer: this one taken off the entry,
 //   which stays. You out of a workspace (left, or taken out): its entry marked out.
-// - Sealed, with a key made from your identity's secret key, which each computer of yours holds and no seat or server
-//   does: a copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces
-//   you are in, nor find their devices. Your identity's key replaced (kel.ts): the entries sealed with the old one are
-//   sealed again by each computer that holds them, as they no longer open.
+// - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no seat or server does: a
+//   copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces you are
+//   in, nor find their devices. The key made anew: what opens only with a key before it (or, from before 0454, the key
+//   made from your identity's) is sealed again with it by each computer that holds the workspace.
 // - Nothing is copied on its own: the workspace menu offers each workspace this computer does not hold, and copies
 //   one when asked (Hub.copyFrom), from the computers of yours that hold it: one connected now first, else the one
 //   heard from latest.
@@ -21,11 +21,15 @@
 import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
 import type { Person } from './peers/person.js';
-import { seal, unseal } from './sealing.js';
+import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
 
-/** The key the entries are sealed with: made from your identity's secret key, the same on each computer of yours. */
-export function workspacesKey(person: Pick<Person, 'secretKey'>): Buffer {
+/** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
+type Keys = Buffer | readonly Buffer[];
+const ring = (k: Keys): readonly Buffer[] => (Buffer.isBuffer(k) ? [k] : k);
+
+/** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
+export function workspacesKey(person: { secretKey: Buffer }): Buffer {
   return hkdf('sha256', person.secretKey, 'kuraa-your-workspaces', 'seal/1', 32);
 }
 
@@ -105,12 +109,13 @@ function isYourWorkspace(v: unknown): v is YourWorkspace {
   return isString(name) && !!w && isString(w.id) && isString(w.secret) && isString(w.branch) && (w.forkedFrom === null || isString(w.forkedFrom)) && (w.genesis === null || isString(w.genesis)) && Array.isArray(w.records);
 }
 
-/** An entry opened, or null where it is marked out or does not open with this key (another identity's key, changed). */
-function opened(key: Buffer, id: string, s: StoredWorkspace | undefined): YourWorkspace | null {
+/** An entry opened, and whether by the key sealed with now; null where it is marked out or opens with none of the keys. */
+function openedBy(keys: Keys, id: string, s: StoredWorkspace | undefined): { entry: YourWorkspace; now: boolean } | null {
   if (!s?.sealed) return null;
-  const v = unseal(key, s.sealed, workspaceSetting(id));
-  return isYourWorkspace(v) && v.workspace.id === id ? v : null;
+  const o = unsealAny(ring(keys), s.sealed, workspaceSetting(id));
+  return o && isYourWorkspace(o.value) && o.value.workspace.id === id ? { entry: o.value, now: o.by === 0 } : null;
 }
+const opened = (keys: Keys, id: string, s: StoredWorkspace | undefined): YourWorkspace | null => openedBy(keys, id, s)?.entry ?? null;
 
 /** What a holder says of itself: its name, and its computer's signing key (0464; none from an earlier release). */
 interface HolderSays {
@@ -118,11 +123,12 @@ interface HolderSays {
   signer?: string;
 }
 
-/** A holder opened, or null where it was taken off, or does not open. */
-function holderOpened(key: Buffer, id: string, h: StoredWorkspace['holders'][number]): HolderSays | null {
+/** What a holder says, and whether it opened by the key sealed with now; null where it was taken off, or does not open. */
+function holderBy(keys: Keys, id: string, h: StoredWorkspace['holders'][number]): (HolderSays & { now: boolean }) | null {
   if (!h.sealed) return null;
-  const v = unseal(key, h.sealed, holderSetting(id, h.key)) as { name?: unknown; signer?: unknown } | null;
-  return v && isString(v.name) ? { name: v.name, ...(isString(v.signer) ? { signer: v.signer } : {}) } : null;
+  const o = unsealAny(ring(keys), h.sealed, holderSetting(id, h.key));
+  const v = o?.value as { name?: unknown; signer?: unknown } | null | undefined;
+  return v && isString(v.name) ? { name: v.name, ...(isString(v.signer) ? { signer: v.signer } : {}), now: o!.by === 0 } : null;
 }
 
 /** The same workspace, as far as a copy goes: its records are taken again only as the rest changes. */
@@ -130,17 +136,19 @@ const sameEntry = (a: YourWorkspace, b: YourWorkspace) =>
   a.name === b.name && a.workspace.secret === b.workspace.secret && a.workspace.branch === b.workspace.branch && a.workspace.genesis === b.workspace.genesis && a.workspace.forkedFrom === b.workspace.forkedFrom;
 
 /**
+/**
  * What to change in the store for it to say what this computer holds (each holder said again once a day: 0464), and
- * the holders that are computers your identity removed (`cut`, by signing key) taken off; null where it says so already.
+ * the holders that are computers your identity removed (`cut`, by signing key) taken off; null where it says so
+ * already. Sealed with the first of `keys`: what opens only with another is sealed again.
  */
-export function noting(key: Buffer, stored: Record<string, StoredWorkspace>, held: HeldHere[], o: { now?: number; cut?: ReadonlySet<string> } = {}): WorkspacesChange | null {
-  const now = o.now ?? Date.now();
+export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held: HeldHere[], o: { now?: number; cut?: ReadonlySet<string> } = {}): WorkspacesChange | null {
+  const at = o.now ?? Date.now();
   const workspaces: Record<string, string | null> = {};
   const holders: NonNullable<WorkspacesChange['holders']> = [];
   if (o.cut?.size) {
     for (const [id, s] of Object.entries(stored)) {
       for (const h of s.holders) {
-        const says = holderOpened(key, id, h);
+        const says = holderBy(keys, id, h);
         if (says?.signer && o.cut.has(says.signer)) holders.push({ id, key: h.key, sealed: null });
       }
     }
@@ -155,10 +163,11 @@ export function noting(key: Buffer, stored: Record<string, StoredWorkspace>, hel
       if (mine?.sealed) holders.push({ id, key: h.key, sealed: null });
       continue;
     }
-    const entry = opened(key, id, s);
-    if (!entry || !sameEntry(entry, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name } satisfies YourWorkspace, workspaceSetting(id));
-    const says = mine && holderOpened(key, id, mine);
-    if (!mine || !says || says.name !== h.device || says.signer !== h.signer || now - mine.at >= HOLDER_REFRESH_MS) {
+    const key = ring(keys)[0]!;
+    const now = openedBy(keys, id, s);
+    if (!now || !now.now || !sameEntry(now.entry, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name } satisfies YourWorkspace, workspaceSetting(id));
+    const says = mine ? holderBy(keys, id, mine) : null;
+    if (!mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= HOLDER_REFRESH_MS) {
       holders.push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });
     }
   }
@@ -171,10 +180,10 @@ export function noting(key: Buffer, stored: Record<string, StoredWorkspace>, hel
  * where another has been; one connected now first, then the one heard from latest (its own word in the store, or
  * seen by your workspaces here). Without `known`, all that open, the latest to write itself there first.
  */
-function holdersOf(key: Buffer, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string }[] {
+function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string }[] {
   let all = s.holders
-    .map((h) => ({ key: h.key, says: holderOpened(key, id, h), at: h.at }))
-    .filter((h): h is { key: string; says: HolderSays; at: number } => h.says !== null)
+    .map((h) => ({ key: h.key, says: holderBy(keys, id, h), at: h.at }))
+    .filter((h): h is { key: string; says: HolderSays & { now: boolean }; at: number } => h.says !== null)
     .map((h) => {
       const signer = h.says.signer;
       const seen = signer ? (known?.seen.get(signer) ?? null) : null;
@@ -194,7 +203,7 @@ function holdersOf(key: Buffer, id: string, s: StoredWorkspace, known?: Computer
  * The workspaces your store lists that this computer does not hold (by workspace id) and a computer of yours does, or
  * that a backup of yours keeps (`backups`, by workspace id: 0445).
  */
-export function offered(key: Buffer, stored: Record<string, StoredWorkspace>, heldHere: Set<string>, backups: ReadonlyMap<string, string[]> = new Map(), known?: ComputersKnown): Offered[] {
+export function offered(key: Keys, stored: Record<string, StoredWorkspace>, heldHere: Set<string>, backups: ReadonlyMap<string, string[]> = new Map(), known?: ComputersKnown): Offered[] {
   const out: Offered[] = [];
   for (const [id, s] of Object.entries(stored)) {
     if (heldHere.has(id)) continue;
@@ -207,12 +216,12 @@ export function offered(key: Buffer, stored: Record<string, StoredWorkspace>, he
 }
 
 /** A workspace's entry in your store, where it opens and is not marked out. */
-export function entryOf(key: Buffer, stored: Record<string, StoredWorkspace>, id: string): YourWorkspace | null {
+export function entryOf(key: Keys, stored: Record<string, StoredWorkspace>, id: string): YourWorkspace | null {
   return opened(key, id, stored[id]);
 }
 
 /** What a workspace in your store is copied by: its entry, and the computers of yours to copy it from, the latest first. */
-export function copySource(key: Buffer, stored: Record<string, StoredWorkspace>, id: string, known?: ComputersKnown): { src: DeviceSource; also: { key: string; name: string }[] } | null {
+export function copySource(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known?: ComputersKnown): { src: DeviceSource; also: { key: string; name: string }[] } | null {
   const s = stored[id];
   const entry = s && opened(key, id, s);
   const on = entry ? holdersOf(key, id, s, known) : [];
@@ -248,9 +257,15 @@ export class YourWorkspaces {
 
   constructor(private readonly o: YourWorkspacesOptions) {}
 
-  private async key(): Promise<Buffer | null> {
+  /**
+   * The keys entries open with: your settings key first (made where this computer has none: the first of yours to seal
+   * anything), then those it replaced, then the one made from your identity's key before 0454. Null without your identity.
+   */
+  private async key(): Promise<Buffer[] | null> {
     const person = await this.o.person();
-    return person ? workspacesKey(person) : null;
+    if (!person) return null;
+    const now = await ensureSealKey();
+    return [now, ...(await sealKeys()).filter((k) => !k.equals(now)), ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
   }
 
   /** The store made to say what this computer holds: once at a time, one more after if asked meanwhile. */

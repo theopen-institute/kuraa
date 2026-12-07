@@ -170,6 +170,9 @@ async function keepForTab(keys: Unsealed): Promise<void> {
   makeBrowserStorage({ scope: seat, shared: false }).tab.set(TAB_KEYS, JSON.stringify(keys));
 }
 
+/** How long a code is shown before a new one: short of the two minutes the server approves one for, to be typed. */
+const CODE_SHOWN_MS = 100_000;
+
 function pair(): void {
   const err = errorLine();
   show(el('h1', { textContent: 'Approve this browser' }), el('p', { className: 'muted', textContent: 'Getting a code…' }), err);
@@ -184,13 +187,15 @@ function pair(): void {
       el('p', { className: 'key', textContent: location.origin }),
       el('div', { className: 'code', textContent: code, dataset: { testid: 'auth-code' } }),
       el('p', { className: 'muted', textContent: 'Signed in here in another browser already? Approve this one from there: your name › Approve a browser.' }),
-      el('p', { className: 'muted', textContent: 'Waiting for your approval… The code lasts ten minutes.' }),
+      el('p', { className: 'muted', textContent: 'Waiting for your approval… A new code shows every two minutes. No one from Kuraa will ever ask you for this code: type it only in your own Kuraa app, now.' }),
       err,
       button('Back', start, { link: true }),
     );
     // Asked after every second and a half; less often while the server says too often, or cannot be reached, rather
     // than the code given up.
     let wait = 1500;
+    // A code is approved only while it is young (0454: approvals said plainly); a new one shown before it is too old.
+    const shown = Date.now();
     for (;;) {
       await new Promise((r) => setTimeout(r, wait));
       if (!document.body.contains(err)) return;
@@ -204,6 +209,7 @@ function pair(): void {
         return;
       }
       wait = 1500;
+      if (s.state === 'waiting' && Date.now() - shown > CODE_SHOWN_MS) return pair();
       if (s.state !== 'signed-in' && !(s.state === 'approved' && s.options)) continue;
       const given = await keysGiven(s, present, box);
       // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.

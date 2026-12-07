@@ -4,18 +4,38 @@
 // notes whose storage to forget, for this tab, and the sign-in page it goes to forgets it there,
 // with nothing open.
 import { forgetBrowserStorage } from '@kuraa-writer/feature-kit/storage';
+import { keyFromSecret, revokeKeyText, sign } from './identity.js';
+import { tabKeys } from './present.js';
 
 const FORGET_KEY = 'kuraa:forget';
 
 /** How long a shared computer's page waits with no typing, clicking or scrolling before it signs out. */
 export const SHARED_IDLE_MS = 30 * 60_000;
 
-/** Sign out: the session ended on the server, then to the sign-in page, which forgets what was kept for `scope`. */
+/**
+ * Sign out: the session ended on the server, then to the sign-in page, which forgets what was kept for `scope`. A
+ * present key kept in this tab alone (a shared computer, a passkey that cannot seal) is revoked by its own word as it
+ * goes (0454): the copy forgotten here could not be unsent. One sealed by a passkey stays, for the next sign-in with it.
+ */
 export function signOut(scope: string): void {
   try {
     if (scope) sessionStorage.setItem(FORGET_KEY, scope);
   } catch { /* unavailable: nothing was kept for this tab either */ }
-  void fetch('/auth/api/signout', { method: 'POST', credentials: 'same-origin' }).finally(() => location.replace('/auth/'));
+  void retired()
+    .then((present) => fetch('/auth/api/signout', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(present ? { present } : {}) }))
+    .finally(() => location.replace('/auth/'));
+}
+
+/** This tab's present key's revocation, by the key (records.ts, revokeKeyMessage); null where none is kept for the tab. */
+async function retired(): Promise<{ key: string; proof: string } | null> {
+  try {
+    const kept = tabKeys();
+    if (!kept) return null;
+    const key = await keyFromSecret(kept.present);
+    return { key: key.publicKey, proof: await sign(revokeKeyText(key.publicKey), key) };
+  } catch {
+    return null;
+  }
 }
 
 /** On the sign-in page: forget what signing out asked to (or `scope`, signing out from there). */

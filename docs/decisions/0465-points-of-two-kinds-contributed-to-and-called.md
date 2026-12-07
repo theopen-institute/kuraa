@@ -1,4 +1,4 @@
-# 0465 · Points of two kinds: contributed to, and called
+# 0465 · Points of two kinds: contribution points and service points
 
 > Asked by the owner (2026-12-07), after an explanation of points in the words of 0418 §9: *"is it worth splitting the
 > idea of "points" into provider contracts and services, either technically or in terms of our descriptive language and
@@ -6,7 +6,7 @@
 
 **Status: proposed (2026-12-07), for the owner to decide; builds nothing.** It applies
 [0418](0418-the-core-the-shell-and-surfaces.md) §9's words (provider, broker, consumer, provider contract, service) to
-every point, not only to the run components' old kinds, and gives a service the typed, versioned token a point that is
+every point, not only to the run components' old kinds, and gives a service point the typed, versioned token a point that is
 contributed to already has. It keeps [0434](0434-feature-kit-split-by-part-old-majors-served.md)'s machinery (versions,
 `requires` and `uses`, old majors served, translations, the release check) as it is, for both kinds.
 
@@ -52,42 +52,48 @@ caught until it misbehaves.
 
 ## The proposal
 
-### 1. The words: a point is a contribution point or a service
+### 1. The words: a point is a contribution point or a service point
 
 **Point** stays the word for both: what is versioned, required, served and checked. Each point is one of two kinds:
 
 | Kind | Which way | Who is on each side | Examples |
 |---|---|---|---|
 | **Contribution point** | contributed to | components contribute; the owner gathers | `shell.menus`, `shell.surfaces`, `kuraa.format`, `references.sources`, `read-aloud.voices`, `kuraa.backup-kinds` |
-| **Service** | called | the owner offers; consumers call | `kuraa.rooms`, `kuraa.page.files`, `kuraa.host.credentials`, `references.libraries`, `read-aloud.speech` |
+| **Service point** | called | the owner offers; consumers call | `kuraa.rooms`, `kuraa.page.files`, `kuraa.host.credentials`, `references.libraries`, `read-aloud.speech` |
+
+The two names are parallel on purpose, each naming the point after what fills it: a **contribution** is what is given at
+a contribution point (`contribute(POINT, value)`), a **service** what is offered at a service point (`offer(POINT,
+value)`, below). The point is the versioned contract; the contribution or the service is the value. So "a service" stays
+the word for what a consumer is given (`ctx.service(…)` returns one), as "a contribution" is for what `contribute(…)`
+gives, and "service point" for the contract it keeps to.
 
 A **provider contract** stays what 0418 §9 made it: a contribution point whose contributions **do one job
-interchangeably**, which a broker owns and puts behind one service (`references.sources`, `read-aloud.voices`,
+interchangeably**, which a broker owns and puts behind one service point (`references.sources`, `read-aloud.voices`,
 `devices.kinds`, `kuraa.backup-kinds`, a shell slot such as `shell.citing`). A **provider** is what contributes to one.
 Most contribution points are not provider contracts: commands in `shell.menus`, panels in `shell.surfaces`, a section in
 `shell.settings` add up rather than stand in for each other, and a feature adding a command is not a "provider" of
 commands. This keeps "provider" for the one relation 0418 §9 kept it for (question 1).
 
-So a broker is **a component that owns a provider contract and a service**, and the core is a broker wherever it owns
+So a broker is **a component that owns a provider contract and a service point**, and the core is a broker wherever it owns
 both (`kuraa.backup-kinds` in, `kuraa.backups` out). The roles stay relations, as 0418 §9 says.
 
-**The contexts** (`kuraa.page`, `kuraa.host`) are services the core gives every part without being asked by name:
+**The contexts** (`kuraa.page`, `kuraa.host`) are service points whose services the core gives every part unasked:
 described so, not made a third kind. **Events** (a file changed, a room gone, a drag) stay members of a service or a
 context, not a kind of point.
 
 Where the words go:
 
 - **The wiki's *Making components***: its section *Contributions to points* becomes *Points*, opening with the two kinds
-  and the broker's shape (provider contract in, service out); its table gains a *Kind* column and lists the core's
-  services beside its contribution points.
+  and the broker's shape (provider contract in, service point out); its table gains a *Kind* column and lists the
+  core's service points beside its contribution points.
 - **Each contract's and kit's doc comment** on a point says its kind in its first line ("`references.libraries` 1.0, a
-  service: …"), as References' and read aloud's contracts already nearly do.
+  service point: …"), as References' and read aloud's contracts already nearly do.
 - **The records** say "contribution point" where they now say "extension point" or "a point contributed to"; old records
   are left as written.
 
-### 2. The code: a service gets a token, as a contribution point has
+### 2. The code: a service point gets a token, as a contribution point has
 
-feature-kit gains `servicePoint`, beside `extensionPoint`:
+feature-kit gains `servicePoint`, and `extensionPoint` becomes `contributionPoint`, so the code says the docs' words:
 
 ```ts
 export const REFERENCE_LIBRARIES = servicePoint<ReferenceLibraries>('references.libraries', 1);
@@ -102,7 +108,7 @@ services: [offer(REFERENCE_LIBRARIES, service)],        // service checked again
   (question 3).
 - **Offering**: a part's `services` takes `offer(TOKEN, value)` entries, as `contributes` takes `contribute(POINT,
   value)` ones; the map of names is still taken until the same planned majors (question 4).
-- **The core's page services** (`kuraa.renders`, `.documents`, `.code`, `.tools`, `.publications`, `.backups`, `.rooms`,
+- **The core's page service points** (`kuraa.renders`, `.documents`, `.code`, `.tools`, `.publications`, `.backups`, `.rooms`,
   `.formats`, `.blocks`, `.sync-state`) and the host's (`kuraa.runs`, `.rendered`, `.linked-documents`,
   `.workspace-index`, `.document-types`) become tokens exported from page-kit and host-kit. The `CoreHost` table and
   the four overloads go when the string form does.
@@ -112,6 +118,10 @@ services: [offer(REFERENCE_LIBRARIES, service)],        // service checked again
 - **Kuraa's own components** move to tokens in the same work: 93 places asking and 9 offering, mechanical, the
   typechecker covering it. A lint rule then refuses the string form in Kuraa's own packages, so nothing new is written
   with it.
+- **`extensionPoint` renamed `contributionPoint`** (and its type `ExtensionPoint<T>`, `ContributionPoint<T>`), in every
+  contract and kit: about 50 points, mechanical, the typechecker covering it. feature-kit 6.0 is released (in 0.24.0),
+  so the old names stay as aliases, marked for removal at its next planned major (0434 §2), and the lint refuses them in
+  Kuraa's own packages (question 2).
 - **What a token is at run time**: `{ id, version }`, frozen, as `extensionPoint`'s; `ctx.service` reads its `id`, so the
   host, the served majors and the translations (`givenAs`) are unchanged.
 
@@ -119,16 +129,14 @@ services: [offer(REFERENCE_LIBRARIES, service)],        // service checked again
 
 - **No second machinery.** Versions, `POINTS`, `SERVED`, translations, `requires` and `uses`, `pnpm compat`: one of each,
   for both kinds.
-- **No rename of `extensionPoint`.** It is the established word for what it makes, and 50 points use it; the docs call
-  what it makes a contribution point (question 2).
 - **No kind in the `POINTS` tables or the manifest.** A point's kind is its token's (which function made it), so the
   tools read it there; a manifest names points, not kinds.
 
 ## Steps
 
 1. **The words**: *Making components* rewritten as §1 says; the contracts' and kits' doc comments. One merge, docs only.
-2. **The tokens**: `servicePoint`, `offer`, the overloads, the core's services as tokens, the check and the host's
-   refusal. One merge; minors of the points whose contexts gain an overload (below).
+2. **The tokens**: `servicePoint`, `offer`, `contributionPoint` (with the old name as an alias), the overloads, the
+   core's service points as tokens, the check and the host's refusal. One merge; minors of the points whose contexts gain an overload (below).
 3. **Kuraa's own components moved**, and the lint rule. One merge, or a few by package.
 
 Steps 2 and 3 are best done **before the kits' first publish to npm**: after it, every outside component written with the
@@ -153,13 +161,14 @@ string form is one more to carry to the next major.
 
 ## Questions for the owner
 
-1. **"Contribution point" for the kind, "provider contract" kept for the interchangeable ones**, or every point
-   contributed to called a provider contract. *Recommended: the first. 0418 §9 kept "provider" for doing one job
+1. **"Contribution point" and "service point" for the two kinds, "provider contract" kept for the interchangeable
+   contribution points**, or every point contributed to called a provider contract. The owner chose "contribution
+   point", and parallel names for the two kinds (7 December). *Recommended: the first. 0418 §9 kept "provider" for doing one job
    interchangeably, and a feature adding a command to `shell.menus` is not one of several doing the same job; calling it
    a provider would empty the word the broker model rests on.*
-2. **`extensionPoint` kept**, or renamed `contributionPoint` to match the docs. *Recommended: kept. It is the usual
-   word for it, 50 points use it, and the docs can say what it makes; a rename before publishing is cheap but buys
-   nothing a reader needs.*
+2. **`extensionPoint` renamed `contributionPoint`**, beside `servicePoint`, the old name an alias until feature-kit's
+   next planned major; or kept. *Recommended: renamed (the owner asked for parallel terms, 7 December). The two kinds
+   then read alike in the code as in the docs, and Kuraa's own uses are a rename the typechecker covers.*
 3. **The string form of `ctx.service` kept beside the token until each kit's next planned major**, or removed now while
    the kits are unpublished. *Recommended: kept, with the lint refusing it in Kuraa's own code. `kuraa.format` 4.0 is
    released, and removing a member from it would major it; one rule for every context is simpler than one per kit.*

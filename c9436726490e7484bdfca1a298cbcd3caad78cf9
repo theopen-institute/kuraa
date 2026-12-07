@@ -1,0 +1,30 @@
+Kuraa-Release: v0.25.2
+
+## New
+
+- **Several people signed in at once** (0479). Two or more people can now use Kuraa on one computer or phone without taking turns. Each person signed in has their own workspaces and their own window, and everyone's workspaces keep syncing while the app runs, not only the one in front. On a computer, the new **People** menu in the menu bar lists everyone signed in, opens a **New Window As** someone else (or **Someone New…**), and signs out the person whose window is in front. Your name's menu in the page's header does the same on every device, with **Sign in someone else…**. Each window shows its person's name in its title and has their colour. On a phone, choosing someone from that menu switches to their page at once. The system's search, notifications and `kuraa:` links each open in the right person's window. Signing out signs out one person; the others carry on.
+- **Paste files and folders** (0482). Files and folders copied in the Finder (or File Explorer) and pasted with ⌘V are added to the workspace, as if you had dropped them. Pasted on a folder in the sidebar, they go into that folder; pasted anywhere else outside the text, they go where ＋ would put a new document.
+- **Empty folders dropped are kept** (0297, 0301). An empty folder dropped or pasted on the sidebar is added as a folder, and so are the empty folders inside a folder you drop.
+- **Your name chosen where you export** (0484). The name written into exported files is now chosen in the Export panel, and remembered.
+- **Choose Default or This device for each kind of component** (0486). In Settings › Components › You, a menu beside each heading says whether those choices are the ones that follow you to all your computers (**Default**) or apply to this device only (**This device**).
+
+## Changed
+
+- **Settings opens at You**, however you open it (0483).
+- **This host** (0485). In Settings, *This device* and *Host* are now one section, **This host**. *Document* and *Workspace* are renamed **This document** and **This workspace**.
+- **Settings › You tidied** (0484). Your workspaces and their order are one section. **Sign out…** sits with your devices. A card at the bottom says who you are. When the owner can't leave a workspace, **Leave** now says why.
+- **Offline shown by an icon** (0480). In the workspaces' menu, a workspace on devices that are all offline has a small offline icon after its name, in place of a long line of text.
+- **A numbered list's number follows its item** (0481). Where an item's whole first line is bold or italic, so is its number.
+- **Servers restart to an update at once** (0477). A server that updates itself now restarts as soon as the update arrives, rather than in the night.
+- On computers and phones, your identity's key moves into the system's key store (the Keychain on a Mac and an iPhone) the first time this version reads it.
+
+## Fixed
+
+- Clicking a DAGitty drawing near the end of a short document no longer makes the page jump to the top.
+- In the workspaces' menu, the "settings arriving" line wraps, instead of widening the menu.
+
+## Updating
+
+- **This is a whole-app update.**
+- **Servers** that update themselves (`--auto-update`) take 0.25.2 as usual. From then on they restart to each update as soon as it arrives.
+- Devices on 0.25.1 and 0.25.2 still sync.

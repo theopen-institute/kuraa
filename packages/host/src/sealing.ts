@@ -14,9 +14,12 @@ import sodium from 'sodium-universal';
 import { writePrivate } from './keys.js';
 import { personFile } from './peers/person.js';
 
+// Each function takes the person whose keys these are, by their identity's file (`person`, person.ts's personFile): on a
+// device several people use, each hub's own (0479).
+
 /** Where the settings keys are kept, beside your identity's (`you-seal.key` before 0454, read once and taken in). */
-export const sealKeyFile = () => join(dirname(personFile()), 'settings-key.json');
-const oldSealKeyFile = () => join(dirname(personFile()), 'you-seal.key');
+export const sealKeyFile = (person = personFile()) => join(dirname(person), 'settings-key.json');
+const oldSealKeyFile = (person: string) => join(dirname(person), 'you-seal.key');
 
 /** A key as it is written and carried: 64 hex digits. */
 const KEY_TEXT = /^[0-9a-f]{64}$/;
@@ -32,10 +35,11 @@ interface Ring {
 /** A key's short name, to say which is meant without saying it: in your store's entries and the logs. */
 export const keyId = (key: Buffer): string => hashing('sha256').update('kuraa-settings-key\0').update(key).digest('hex').slice(0, 16);
 
-let ringWrites: Promise<unknown> = Promise.resolve();
+/** Each person's ring written in turn, by their file. */
+const ringWrites = new Map<string, Promise<unknown>>();
 
-async function readRing(): Promise<Ring> {
-  const text = await readFile(sealKeyFile(), 'utf8').catch(() => null);
+async function readRing(person: string): Promise<Ring> {
+  const text = await readFile(sealKeyFile(person), 'utf8').catch(() => null);
   if (text !== null) {
     try {
       const v = JSON.parse(text) as Partial<Ring>;
@@ -47,46 +51,46 @@ async function readRing(): Promise<Ring> {
     }
   }
   // Before 0454: one key, in a file of its own; taken in as the settings key.
-  const old = (await readFile(oldSealKeyFile(), 'utf8').catch(() => '')).trim();
+  const old = (await readFile(oldSealKeyFile(person), 'utf8').catch(() => '')).trim();
   return { current: KEY_TEXT.test(old) ? old : null, before: [] };
 }
 
 /** The ring changed, in turn: written, and the file from before 0454 let go once it is. Null from `change`: as it is. */
-function changeRing(change: (r: Ring) => Ring | null): Promise<Ring> {
-  const run = ringWrites.then(async () => {
-    const now = await readRing();
+function changeRing(person: string, change: (r: Ring) => Ring | null): Promise<Ring> {
+  const run = (ringWrites.get(person) ?? Promise.resolve()).then(async () => {
+    const now = await readRing(person);
     const next = change(now);
     if (!next) return now;
     const kept: Ring = { current: next.current, before: [...new Set(next.before)].filter((k) => k !== next.current).slice(0, KEPT_BEFORE) };
-    await writePrivate(sealKeyFile(), `${JSON.stringify(kept)}\n`);
-    await rm(oldSealKeyFile(), { force: true });
+    await writePrivate(sealKeyFile(person), `${JSON.stringify(kept)}\n`);
+    await rm(oldSealKeyFile(person), { force: true });
     return kept;
   });
-  ringWrites = run.catch(() => undefined);
+  ringWrites.set(person, run.catch(() => undefined));
   return run;
 }
 
 /** The settings key this computer seals with, or null where it has none yet (none sealed here or carried to it). */
-export async function readSealKey(): Promise<Buffer | null> {
-  const r = await readRing();
+export async function readSealKey(person = personFile()): Promise<Buffer | null> {
+  const r = await readRing(person);
   return r.current ? Buffer.from(r.current, 'hex') : null;
 }
 
 /** Every settings key this computer has: the one it seals with first, then those it replaced, the latest first. */
-export async function sealKeys(): Promise<Buffer[]> {
-  const r = await readRing();
+export async function sealKeys(person = personFile()): Promise<Buffer[]> {
+  const r = await readRing(person);
   return [...(r.current ? [r.current] : []), ...r.before].map((k) => Buffer.from(k, 'hex'));
 }
 
 /** The key this computer seals with, made where it has none. */
-export async function ensureSealKey(): Promise<Buffer> {
-  const r = await changeRing((now) => (now.current ? null : { current: randomBytes(32).toString('hex'), before: now.before }));
+export async function ensureSealKey(person = personFile()): Promise<Buffer> {
+  const r = await changeRing(person, (now) => (now.current ? null : { current: randomBytes(32).toString('hex'), before: now.before }));
   return Buffer.from(r.current!, 'hex');
 }
 
 /** A new settings key, sealed with from now on; the one before kept, to open what is not yet sealed again (0454). */
-export async function newSealKey(): Promise<Buffer> {
-  const r = await changeRing((now) => ({ current: randomBytes(32).toString('hex'), before: [...(now.current ? [now.current] : []), ...now.before] }));
+export async function newSealKey(person = personFile()): Promise<Buffer> {
+  const r = await changeRing(person, (now) => ({ current: randomBytes(32).toString('hex'), before: [...(now.current ? [now.current] : []), ...now.before] }));
   return Buffer.from(r.current!, 'hex');
 }
 
@@ -94,9 +98,9 @@ export async function newSealKey(): Promise<Buffer> {
  * A settings key given this computer (carried in the `kuraa-id:` line, or sealed to it in your store), sealed with from
  * now on; the one it replaces kept. False where it is not one.
  */
-export async function keepSealKey(text: string): Promise<boolean> {
+export async function keepSealKey(text: string, person = personFile()): Promise<boolean> {
   if (!KEY_TEXT.test(text)) return false;
-  await changeRing((now) => (now.current === text ? null : { current: text, before: [...(now.current ? [now.current] : []), ...now.before.filter((k) => k !== text)] }));
+  await changeRing(person, (now) => (now.current === text ? null : { current: text, before: [...(now.current ? [now.current] : []), ...now.before.filter((k) => k !== text)] }));
   return true;
 }
 
@@ -109,14 +113,17 @@ export interface BoxKeys {
 }
 
 /** Where it is kept, beside your identity's. */
-export const boxFile = () => join(dirname(personFile()), 'box.json');
+export const boxFile = (person = personFile()) => join(dirname(person), 'box.json');
 
-let boxMaking: Promise<BoxKeys> | null = null;
+/** Each person's box key while it is read or made, by their file: asked again meanwhile, the same one. */
+const boxMaking = new Map<string, Promise<BoxKeys>>();
 
 /** This computer's box key, made the first time it is asked for. */
-export function boxKeys(): Promise<BoxKeys> {
-  boxMaking ??= (async () => {
-    const text = await readFile(boxFile(), 'utf8').catch(() => null);
+export function boxKeys(person = personFile()): Promise<BoxKeys> {
+  const making = boxMaking.get(person);
+  if (making) return making;
+  const made = (async () => {
+    const text = await readFile(boxFile(person), 'utf8').catch(() => null);
     if (text) {
       try {
         const v = JSON.parse(text) as { publicKey?: unknown; secretKey?: unknown };
@@ -130,12 +137,13 @@ export function boxKeys(): Promise<BoxKeys> {
     const publicKey = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
     const secretKey = Buffer.alloc(sodium.crypto_box_SECRETKEYBYTES);
     sodium.crypto_box_keypair(publicKey, secretKey);
-    await writePrivate(boxFile(), `${JSON.stringify({ publicKey: publicKey.toString('hex'), secretKey: secretKey.toString('hex') })}\n`);
+    await writePrivate(boxFile(person), `${JSON.stringify({ publicKey: publicKey.toString('hex'), secretKey: secretKey.toString('hex') })}\n`);
     return { publicKey, secretKey };
   })().finally(() => {
-    boxMaking = null;
+    boxMaking.delete(person);
   });
-  return boxMaking;
+  boxMaking.set(person, made);
+  return made;
 }
 
 /** Sealed to a box key's public half (libsodium's sealed box): only its secret half opens it. Base64url. */

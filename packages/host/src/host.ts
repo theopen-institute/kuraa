@@ -35,6 +35,7 @@ import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
+import { personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
@@ -262,6 +263,11 @@ export interface HostOptions {
    */
   managePerson?: boolean;
   /**
+   * Whose this host is, by their identity's file (person.ts): its hub's person (0479), on a device several people use
+   * each one's. Default: the one this computer keeps (personFile), a host of one person.
+   */
+  personFile?: string;
+  /**
    * A workspace file may be opened in this computer's own app for its kind, from the app (0301: open-files.ts). A hub
    * turns it on while it listens only on this computer (0047), and is not a server: whoever uses it is at this computer.
    */
@@ -342,6 +348,9 @@ export interface HostOptions {
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }
+
+/** Whose a host is (HostOptions.personFile): its person's identity file. */
+export const personFileOf = (host: { options: Pick<HostOptions, 'personFile'> }): string => host.options.personFile ?? personFile();
 
 export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, outsideCommitMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
 
@@ -1732,7 +1741,7 @@ export class Host {
 
   /** This host's person: their identity's ID, read now; null where there is none. */
   async personId(): Promise<string | null> {
-    return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson())?.id ?? null;
+    return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson(personFileOf(this)))?.id ?? null;
   }
 
   /** Close a file's room and forget its cache (before a rename or delete): saved first, its people told where it went (room-closing.ts). */

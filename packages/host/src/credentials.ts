@@ -11,41 +11,41 @@
 // so (`inKeyStore`): another program the person runs reads files, not the store. One kept in its file before is moved
 // over as it is first read. Where the store cannot take it, the file keeps it, as it did. Where there is no app (a
 // server, the command line's host), files alone: a credential in the store is not read there.
-import { dirname, isAbsolute, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { writePrivate } from './keys.js';
-import { personFile } from './peers/person.js';
+import { keyStorePlace } from './peers/person.js';
 
 /** The system's key store, where this device's app offers it (0391): set once by the hub that keeps the person. */
 let keyStore: KeyStoreService | null = null;
 /** Said where the store fails: the hub's log. */
 let storeLog: (m: string) => void = () => undefined;
-/** What the names of the person signed in begin with (0402): nothing for a device's first person, as before. */
-let storePrefix = '';
 
 /** What a person's credentials are named by in the key store, on a device several people use (0402): by their folder. */
 export const keyStorePrefix = (folder: string): string => (folder ? `people/${folder}/` : '');
 
-/** Keep credentials in the system's key store from now on (null: in files), named for the person signed in (`prefix`). */
-export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void, prefix = ''): void {
+/**
+ * Keep credentials in the system's key store from now on (null: in files): the device's, for everyone on it. Whose a
+ * name is, is said by where the credential is kept (person.ts, personHere: each person's folder and prefix, 0479).
+ */
+export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => void): void {
   keyStore = store;
   if (log) storeLog = log;
-  storePrefix = prefix;
 }
 
-/** The system's key store as useKeyStore was given it, and what the names of the person signed in begin with; null where there is none. */
-export const systemKeyStore = (): { store: KeyStoreService; prefix: string; log: (m: string) => void } | null =>
-  keyStore ? { store: keyStore, prefix: storePrefix, log: storeLog } : null;
+/** The system's key store as useKeyStore was given it, and where it fails, said; null where there is none. */
+export const systemKeyStore = (): { store: KeyStoreService; log: (m: string) => void } | null => (keyStore ? { store: keyStore, log: storeLog } : null);
 
 /**
  * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
- * on a device several people use, after their folder's (`people/<folder>/`), so that no one's is another's.
+ * on a device several people use, after their folder's (`people/<folder>/`), so that no one's is another's. A file of
+ * no person's here (a seat's) by its whole path.
  */
 export function keyStoreName(file: string): string {
   const base = file.replace(/\.json$/, '');
-  const rel = relative(dirname(personFile()), base);
-  return storePrefix + (rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : base).split(/[\\/]/).join('/');
+  const place = keyStorePlace(base);
+  return place ? place.prefix + place.rel.split(/[\\/]/).join('/') : base.split(/[\\/]/).join('/');
 }
 
 /** What is kept for a credential: it, whose account it reaches, and whether it came from the person's other computers. */

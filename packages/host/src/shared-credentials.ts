@@ -22,7 +22,7 @@
 //
 // Seats and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
-import type { Host } from './host.js';
+import { personFileOf, type Host } from './host.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
 import { ensureSealKey, readSealKey, seal, sealedBefore, sealKeys, unsealAny } from './sealing.js';
 
@@ -73,15 +73,18 @@ const onAllOf = (n: Named, held: Held): boolean => {
  * The key to seal with here: this computer's; where it has none, one made, unless the store holds what another of
  * yours sealed (a new key here could not open theirs, nor they its). Made once, however many workspaces open at once.
  */
-let making: Promise<Buffer> | null = null;
-async function sealKeyFor(held: Held): Promise<Buffer | null> {
-  const key = await readSealKey();
+const making = new Map<string, Promise<Buffer>>();
+async function sealKeyFor(host: Host, held: Held): Promise<Buffer | null> {
+  const person = personFileOf(host);
+  const key = await readSealKey(person);
   if (key) return key;
   if (Object.keys(held.sealed).length > 0) return null;
-  making ??= ensureSealKey().finally(() => {
-    making = null;
-  });
-  return making;
+  let made = making.get(person);
+  if (!made) {
+    made = ensureSealKey(person).finally(() => making.delete(person));
+    making.set(person, made);
+  }
+  return made;
 }
 
 /** A credential by its name, refused where no component here asks for it. */
@@ -96,7 +99,7 @@ export async function sharingOf(host: Host, n: Named): Promise<Sharing> {
   const travels = travelsOf(n);
   const held = host.options.managePerson ? await storeOf(host)?.sealed() : null;
   if (!held) return { travels, allowed: false, shared: false, why: 'Your settings are not kept on this computer, so nothing can be shared from it.' };
-  const key = await readSealKey();
+  const key = await readSealKey(personFileOf(host));
   const elsewhere = Object.keys(held.sealed).length > 0;
   const why = !key && elsewhere ? 'Another of your computers shares credentials with a key this one does not have: take your identity from it again (Settings › You › Add a device… there) to share them here.' : null;
   return { travels, allowed: onAllOf(n, held), shared: n.name in held.sealed, why };
@@ -118,7 +121,7 @@ export async function setShared(host: Host, n: Named, on: boolean): Promise<void
   if (s.travels === false) throw new HttpError(409, 'This one stays on the computer it was given to.');
   const local = await keptOf(n);
   const held = (await store.sealed()) ?? { sealed: {}, travel: {} };
-  const key = local ? await sealKeyFor(held) : null;
+  const key = local ? await sealKeyFor(host, held) : null;
   await store.changeSealed({ travel: { [n.name]: true }, ...(local && key ? { sealed: { [n.name]: sealedOf(key, n, local) } } : {}) });
 }
 
@@ -143,7 +146,7 @@ export async function keptChanged(host: Host, n: Named): Promise<void> {
     return;
   }
   if (!(n.name in held.sealed) && !onAllOf(n, held)) return;
-  const key = await sealKeyFor(held);
+  const key = await sealKeyFor(host, held);
   if (key) await store.changeSealed({ sealed: { [n.name]: sealedOf(key, n, local) } });
 }
 
@@ -162,7 +165,7 @@ export async function takeShared(host: Host): Promise<void> {
   if (!storeAt || !store) return;
   await sealGivenHere(host, storeAt, store);
   // Your settings key, and those it replaced (0454): one opened by a key before it is sealed again with it.
-  const keys = await sealKeys();
+  const keys = await sealKeys(personFileOf(host));
   const key = keys[0] ?? null;
   for (const n of await everyNamed(host, Object.keys(store.sealed))) {
     const label = labelOf(n);
@@ -226,7 +229,7 @@ function sealGivenHere(host: Host, store: CredentialStore, held: Held): Promise<
         held.sealed[n.name] = now.sealed[n.name]!;
         continue;
       }
-      const key = await sealKeyFor(now);
+      const key = await sealKeyFor(host, now);
       if (!key) return;
       const sealed = sealedOf(key, n, local);
       await store.changeSealed({ sealed: { [n.name]: sealed } });
@@ -241,15 +244,15 @@ function sealGivenHere(host: Host, store: CredentialStore, held: Held): Promise<
 /**
  * The sign-in for a personal backup's site (0285) where no workspace is open yet to take it (0445: a workspace copied
  * from its backup): the token kept on this computer, else the one your other computers share in your settings (0440),
- * opened with this computer's sealing key. Null where neither is there: git's own sign-in, on a computer of yours.
+ * opened with this computer's sealing key; `person`, whose (their identity's file). Null where neither is there: git's own sign-in, on a computer of yours.
  */
-export async function backupSignIn(store: CredentialStore | null, url: string): Promise<{ username: string; password: string } | null> {
+export async function backupSignIn(person: string, store: CredentialStore | null, url: string): Promise<{ username: string; password: string } | null> {
   const site = siteOf(url);
   if (!site) return null;
-  const kept = await plainAt(BACKUP_TOKENS).read(site).catch(() => null);
+  const kept = await plainAt(person, BACKUP_TOKENS).read(site).catch(() => null);
   if (kept) return { username: kept.account.name, password: kept.credential };
   const name = `${BACKUP_TOKENS}/${site}`;
   const sealed = (await store?.sealed().catch(() => null))?.sealed[name];
-  const v = sealed && !sealedBefore(sealed) ? unsealAny(await sealKeys(), sealed, name)?.value : null;
+  const v = sealed && !sealedBefore(sealed) ? unsealAny(await sealKeys(person), sealed, name)?.value : null;
   return isTravelled(v) ? { username: v.account.name, password: v.credential } : null;
 }

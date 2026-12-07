@@ -96,6 +96,11 @@ export interface NodeOptions {
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
   revokedFile?: string;
+  /**
+   * Whose device this is, by their identity's file (person.ts): what is read of them where nothing else is given (their
+   * identity, signing key, vouch, revoked keys). Undefined: personFile(), the one person this computer keeps (0479).
+   */
+  personFile?: string;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
   dialMs?: number;
   /** When to look the workspace up again while a member is missing, in ms after it went (lookAgain). */
@@ -132,7 +137,7 @@ export interface NodeOptions {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile' | 'personFile'>;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -380,6 +385,7 @@ export class PeerNode {
       vouched: () => this.o.vouched,
       signing: () => this.o.signing,
       revokedFile: () => this.o.revokedFile,
+      personFile: () => this.o.personFile,
       heldByServer: () => this.o.heldByServer,
       present: () => this.o.present,
       branchTips: () => this.branchTips(),

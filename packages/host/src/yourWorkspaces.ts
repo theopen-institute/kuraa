@@ -278,6 +278,8 @@ export interface YourWorkspacesOptions {
   store: () => WorkspaceStore | null;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
+  /** Whose these are, by their identity's file (person.ts; 0479: each hub's own): their settings keys beside it. Default: personFile(). */
+  personFile?: string;
   /** The workspaces this computer holds that sync (shared), each as the hub knows it. */
   held: () => Promise<HeldHere[]>;
   /** The ids of the workspaces this computer holds, shared or not. */
@@ -307,8 +309,8 @@ export class YourWorkspaces {
   private async key(): Promise<Buffer[] | null> {
     const person = await this.o.person();
     if (!person) return null;
-    const now = await ensureSealKey();
-    return [now, ...(await sealKeys()).filter((k) => !k.equals(now)), ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
+    const now = await ensureSealKey(this.o.personFile);
+    return [now, ...(await sealKeys(this.o.personFile)).filter((k) => !k.equals(now)), ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
   }
 
   /** The store made to say what this computer holds: once at a time, one more after if asked meanwhile. */

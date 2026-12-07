@@ -13,8 +13,7 @@ import { dirname, join } from 'node:path';
 import type { CredentialDeclaration } from '@kuraa-writer/host-kit';
 import type { FeatureCredential } from '@kuraa-writer/host-kit';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
-import type { Host } from './host.js';
-import { personFile } from './peers/person.js';
+import { personFileOf, type Host } from './host.js';
 import { checkedFetch } from './network.js';
 
 /** A component asking for a credential. */
@@ -43,13 +42,12 @@ export interface Named {
   name: string;
 }
 
-const personDir = () => dirname(personFile());
 /** The folder personal backups' tokens are kept in, by site (`online/github.com`): its name since the online copy's (0285). */
 export const BACKUP_TOKENS = 'online';
 const plain = new Map<string, CredentialKeeper>();
-/** The keeper of a folder that keeps nothing more: one for each, so that what one reads, all do. */
-export function plainAt(folder: string): CredentialKeeper {
-  const dir = join(personDir(), folder);
+/** The keeper of a folder beside a person's key (their identity's file) that keeps nothing more: one for each, so that what one reads, all do. */
+export function plainAt(person: string, folder: string): CredentialKeeper {
+  const dir = join(dirname(person), folder);
   let k = plain.get(dir);
   if (!k) plain.set(dir, (k = plainKeeper(dir)));
   return k;
@@ -94,7 +92,7 @@ function featureAskers(host: Host, seat?: string): Asker[] {
     for (const c of f.credentials ?? []) {
       if (seat !== undefined && c.seat !== true) continue;
       const folder = featureFolder(f.id);
-      const keeper = seat !== undefined ? seatKeeper(join(seat, folder)) : plainAt(folder);
+      const keeper = seat !== undefined ? seatKeeper(join(seat, folder)) : plainAt(personFileOf(host), folder);
       out.push({ kind: 'features', folder, id: c.name, feature: f.id, label: f.label, description: f.description ?? '', declared: c, keeper, fetch: checkedFetch(host.features.networkRule(f.id)) });
     }
   }
@@ -115,7 +113,7 @@ export function askers(host: Host): Asker[] {
     const { seatBackups: kept, seatCredentials: paired } = host.options;
     return [...(kept ? backups(seatKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
   }
-  const out: Asker[] = [...backups(plainAt(BACKUP_TOKENS))];
+  const out: Asker[] = [...backups(plainAt(personFileOf(host), BACKUP_TOKENS))];
   out.push(...featureAskers(host));
   return out;
 }

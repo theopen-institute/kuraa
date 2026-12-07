@@ -639,4 +639,9 @@ export interface ServerAsk {
   asked?: number;
   /** The browser's own key (0174), which the app vouches for too: named among your devices once approved (0454). */
   present?: string | null;
+  /**
+   * Approved by this device's own key, your identity's key being elsewhere (0473 W3): into the place your identity
+   * approved there before, the browser with no key for changes to a workspace.
+   */
+  byDevice?: boolean;
 }

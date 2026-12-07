@@ -1234,6 +1234,7 @@ export const S = {
     browserKeyName: (browser: string, server: string) => `${browser}, on ${server}`,
     aBrowser: 'A browser',
     serverTrust: 'Approve only a server you trust: whoever runs it could make changes in your name. You can block it any time.',
+    serverByDevice: 'Your identity is kept on another of your devices, so this one approves the browser into your place on this server. It can sign in and write as you there; to change who reads what from it, approve it from the device keeping your identity.',
     serverApprove: 'Approve',
     serverApproved: 'Approved. Finish in your browser: make a passkey there, and you are signed in.',
     serverCancel: 'Cancel',

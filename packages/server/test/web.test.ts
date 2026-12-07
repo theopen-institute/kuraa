@@ -239,6 +239,31 @@ describe('a server’s web side (0170)', () => {
     const again = await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code });
     expect(again.status).toBe(404);
 
+    // A device of Cy's without her identity's key (0473 W3) approves another browser into her place here, by its own
+    // key, vouched for: said so, and the place's key the same.
+    const personKeysNow = await personKeys();
+    const deviceOf = async (who: Person, name: string) => {
+      const file = join(tmp('person'), 'person.json');
+      const key = crypto.keyPair();
+      await personKeysNow.keepVouched(personKeysNow.vouchFor(who, key.publicKey.toString('hex'), name), { key, pending: true }, file);
+      return file;
+    };
+    process.env.KURAA_PERSON = await deviceOf(cy, 'Laptop');
+    const second = new Browser(s.origin);
+    const pair2 = await second.call<{ id: string; code: string }>('/auth/api/pair', {});
+    const ask2 = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pair2.body.code })).json()) as { key: string; byDevice?: boolean };
+    expect(ask2).toMatchObject({ key: ask.key, byDevice: true });
+    const byDevice = await api(c, '/api/person/server/approve', { address: s.origin, code: pair2.body.code, key: ask2.key });
+    expect(await byDevice.json()).toEqual({ ok: true, byDevice: true });
+    expect((await second.call<{ state: string; name: string }>(`/auth/api/pair/${pair2.body.id}`)).body).toMatchObject({ state: 'approved', name: 'Cy' });
+    // Ada has no place here: her device is asked for her identity's line (428), the first sign-in being her identity's.
+    process.env.KURAA_PERSON = await deviceOf(ada, 'Phone');
+    const pair3 = await new Browser(s.origin).call<{ id: string; code: string }>('/auth/api/pair', {});
+    const first = await api(c, '/api/person/server/ask', { address: s.origin, code: pair3.body.code });
+    expect(first.status).toBe(428);
+    expect(await first.json()).toMatchObject({ needIdentity: true, error: expect.stringContaining('first sign-in') });
+    process.env.KURAA_PERSON = cyFile;
+
     // Signed in: the app, its page saying who; her seat holds the workspace, copied from the server's, with the plan.
     const app = await browser.call<string>('/');
     expect(app.status).toBe(200);

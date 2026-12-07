@@ -1,7 +1,7 @@
 // Your name as the author of the files you export (decision 0458): given in each file's own details (a PDF's, Word's,
 // an HTML page's, an EPUB's), where the document names no author, unless you turned it off. One of your settings, kept
-// in step among your computers (0205), and in this browser for a page whose host does not keep them.
-import type { InjectionKey, Ref } from 'vue';
+// in step among your computers (0205), and in this browser for a page whose host does not keep them. Shown and changed
+// where you export (0484: the renders' service's `nameInFiles`).
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 
 const KEY = 'kuraa:name-in-files';
@@ -15,10 +15,3 @@ export function saveNameInFiles(on: boolean): void {
   browserStorage().local.set(KEY, on ? 'on' : 'off');
 }
 
-/** The setting, for Settings › You to show and change. */
-export interface NameInFilesState {
-  on: Readonly<Ref<boolean>>;
-  set(on: boolean): void;
-}
-
-export const NAME_IN_FILES: InjectionKey<NameInFilesState> = Symbol('name-in-files');

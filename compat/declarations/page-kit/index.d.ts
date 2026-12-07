@@ -407,7 +407,7 @@ type CoreServicePoint<T extends object> = ServicePoint<T> & {
 };
 /** `kuraa.documents` 1.x, a service point of the core's, always given: documents, whether open or not (0096). @since kuraa.documents 1.0 */
 declare const KURAA_DOCUMENTS: CoreServicePoint<DocumentService>;
-/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089). @since kuraa.renders 1.0 */
+/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089); 1.1 your name in them (0484). @since kuraa.renders 1.0 */
 declare const KURAA_RENDERS: CoreServicePoint<RenderService>;
 /** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
 declare const KURAA_TOOLS: CoreServicePoint<ToolService>;
@@ -1296,7 +1296,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.0";
     readonly 'kuraa.documents': "1.0";
-    readonly 'kuraa.renders': "1.0";
+    readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "1.1";
     readonly 'kuraa.publications': "1.0";
@@ -2939,6 +2939,24 @@ interface RenderService {
     output(path: string, format: RenderFormat): Promise<Blob>;
     /** The files a document's latest output was made from, as they were, in a zip (0081). */
     madeFrom(path: string, format: RenderFormat): Promise<Blob>;
+    /**
+     * Your name as the author of the files you export (0458), which a panel that exports shows and changes (0484): the
+     * core puts it in each render it asks for while it is on.
+     * @since kuraa.renders 1.1
+     */
+    nameInFiles: NameInFiles;
+}
+/**
+ * Whether your name is put in the files you export as their author, where the document names none (0458): one of your
+ * settings, kept in step among your computers, on unless you turned it off. @since kuraa.renders 1.1
+ */
+interface NameInFiles {
+    /** Whether it is put in now. */
+    on(): boolean;
+    /** Put it in, or not, from now on (on your other computers too). */
+    set(on: boolean): void;
+    /** Be told when it changes, here or from another of your computers. Returns how to stop. */
+    onChange(fn: () => void): () => void;
 }
 /**
  * The open document's code session (0011, 0092), where its type runs code: the
@@ -3394,4 +3412,4 @@ declare function droppedTree(items: readonly DroppedItem[]): Promise<{
 }>;
 
 export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

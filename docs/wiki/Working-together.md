@@ -107,7 +107,8 @@ an admin, **Block…** beside someone else's (blocking its key, for good), and
 **Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
 lists invite links, to revoke; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace
-settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the line beside the greyed-out button says),
+settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the button's dialog says to them,
+[0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
 blocked from here, as it signs with the same key. A computer removed from its workspace with no way

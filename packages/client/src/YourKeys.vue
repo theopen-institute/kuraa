@@ -2,16 +2,17 @@
 // Your keys, in Settings › You (decision 0433): who you are here and on which devices, and the acts that change that,
 // kept apart from the rest of You. In the order people come to them:
 //
-// - the line at the top: whom you are signed in as, on which device, and your recovery key's state, saved from here;
 // - on a device removed from another of yours: that it was, and Sign in again (the words, your identity or your
 //   recovery key), which gives it a new key and brings its workspaces back;
 // - your devices, by name, this one first, each other with when it was last seen and Remove… (RemoveDeviceDialog: one
 //   act, asked, named; no key shown outside Keys); Add a device…, a subpanel with a way back, the rest of You hidden
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
 //   0171), or a browser on a server (its sign-in approved here, 0170);
-// - Sign out of this device… (0402), where the device keeps people;
-// - folded: recovering your identity (what it costs said first), signing in here as you from another device (asked
-//   once more where it would replace an identity here), and the keys themselves.
+//   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
+//   devices are listed);
+// - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
+//   saved from here; then folded, recovering your identity (what it costs said first), signing in here as you from
+//   another device (only where this device has no identity yet), and the keys themselves.
 //
 // A browser seat on a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
 // the host where it listens only on this computer (0047); where it does not, only a seat's part is shown.
@@ -433,8 +434,56 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </section>
 
       <template v-if="person && me">
+
+        <!-- Removed from another device of yours (0433): signing in again brings this one back. -->
+        <form v-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
+          <p role="alert">{{ S.account.removedHere }}</p>
+          <p class="menu-facts">{{ S.account.againAbout }}</p>
+          <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+          <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
+          <div class="person-row">
+            <input v-model="againLine" :placeholder="S.account.againPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.account.againLabel" data-testid="again-line">
+            <button type="submit" class="primary" :disabled="!againLine.trim() || againBusy" data-testid="again">{{ S.account.again }}</button>
+          </div>
+        </form>
+
+        <!-- Your devices, by name: this one first, renamed in its row; each other removed by one asked act. -->
+        <section v-if="me.identity" class="settings-part" data-testid="your-devices">
+          <h4 class="account-head">{{ S.account.devices }}</h4>
+          <ul class="account-devices">
+            <li v-for="d in devices" :key="d.key" :class="{ here: d.here }" :data-testid="`device-row:${d.name}`">
+              <div class="account-device-line">
+                <span class="account-device-name" :title="d.names.length > 1 ? d.names.join(', ') : undefined">{{ d.name }}</span>
+                <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
+                <span v-if="d.key === holderKey" class="device-tag" data-testid="device-keeps">{{ S.account.keeps }}</span>
+                <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
+                <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
+              </div>
+            </li>
+          </ul>
+          <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
+          <SubpanelLink v-if="me.identity.keyHere !== 'memory'" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
+          <!-- Several people on this device (0402): signing out, so someone else can use it; with your devices (0484). -->
+          <div v-if="people && hub" class="menu-actions account-sign-out" data-testid="settings-sign-out">
+            <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+          </div>
+        </section>
+      </template>
+
+      <!-- Signing out where your devices are not listed (no identity yet): a section of its own. -->
+      <section v-if="people && hub && !(person && me?.identity)" class="settings-part" data-testid="settings-sign-out">
+        <div class="menu-actions">
+          <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+        </div>
+      </section>
+      <SignOutDialog v-if="signingOut && people && hub" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
+
+      <!-- Your identity (0484): who you are here, your recovery key, where the key is kept, then folded what is rarely
+           needed. Under your devices, as it is read and acted on less often than they are. -->
+      <section v-if="person && me" class="settings-part account-folded" data-testid="your-identity">
+        <h4 class="account-head">{{ S.account.identityHead }}</h4>
         <!-- Who you are here, and your recovery key's state. -->
-        <section class="settings-part account-top" data-testid="person-key">
+        <div class="account-top" data-testid="person-key">
           <p class="menu-facts" data-testid="you-here">
             <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName ?? null) }}<HelpTip :text="S.person.markedHelp" /></template>
             <template v-else>{{ S.account.noIdentity }}</template>
@@ -467,48 +516,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <div class="menu-actions"><button type="button" :disabled="keepingOnly" data-testid="keep-only-here" @click="keepOnlyHere">{{ S.account.keepOnly }}</button></div>
             </div>
           </template>
-        </section>
-
-        <!-- Removed from another device of yours (0433): signing in again brings this one back. -->
-        <form v-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
-          <p role="alert">{{ S.account.removedHere }}</p>
-          <p class="menu-facts">{{ S.account.againAbout }}</p>
-          <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
-          <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
-          <div class="person-row">
-            <input v-model="againLine" :placeholder="S.account.againPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.account.againLabel" data-testid="again-line">
-            <button type="submit" class="primary" :disabled="!againLine.trim() || againBusy" data-testid="again">{{ S.account.again }}</button>
-          </div>
-        </form>
-
-        <!-- Your devices, by name: this one first, renamed in its row; each other removed by one asked act. -->
-        <section v-if="me.identity" class="settings-part" data-testid="your-devices">
-          <h4 class="account-head">{{ S.account.devices }}</h4>
-          <ul class="account-devices">
-            <li v-for="d in devices" :key="d.key" :class="{ here: d.here }" :data-testid="`device-row:${d.name}`">
-              <div class="account-device-line">
-                <span class="account-device-name" :title="d.names.length > 1 ? d.names.join(', ') : undefined">{{ d.name }}</span>
-                <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
-                <span v-if="d.key === holderKey" class="device-tag" data-testid="device-keeps">{{ S.account.keeps }}</span>
-                <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
-                <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
-              </div>
-            </li>
-          </ul>
-          <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
-          <SubpanelLink v-if="me.identity.keyHere !== 'memory'" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
-        </section>
-      </template>
-
-      <!-- Several people on this device (0402): signing out, so someone else can use it. -->
-      <section v-if="people && hub" class="settings-part" data-testid="settings-sign-out">
-        <div class="menu-actions">
-          <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
         </div>
-        <SignOutDialog v-if="signingOut" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
-      </section>
-
-      <section v-if="person && me" class="settings-part account-folded">
         <!-- An emergency: what recovering costs said before the key is asked for. -->
         <details data-testid="account-lost">
           <summary>{{ S.account.lost }}</summary>
@@ -539,8 +547,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             </div>
           </form>
         </details>
-        <!-- Being you from another device: the usual way is the welcome's (0386); here, asked where it replaces you. -->
-        <details data-testid="account-sign-in-here">
+        <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
+             identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->
+        <details v-if="!me.identity" data-testid="account-sign-in-here">
           <summary>{{ S.account.signInHere }}</summary>
           <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
@@ -585,6 +594,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
 <style scoped>
 .account-head { margin-top: 0; }
+.account-sign-out { margin-top: 0.75rem; }
+.account-top { margin-bottom: var(--sp-8); }
+.account-top .menu-facts { margin: 0 0 var(--sp-6); }
 .add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-8); }
 .add-kind legend { padding: 0; margin-bottom: 4px; }
 .add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); align-items: baseline; }

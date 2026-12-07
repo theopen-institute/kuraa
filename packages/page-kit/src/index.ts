@@ -423,6 +423,25 @@ export interface RenderService {
   output(path: string, format: RenderFormat): Promise<Blob>;
   /** The files a document's latest output was made from, as they were, in a zip (0081). */
   madeFrom(path: string, format: RenderFormat): Promise<Blob>;
+  /**
+   * Your name as the author of the files you export (0458), which a panel that exports shows and changes (0484): the
+   * core puts it in each render it asks for while it is on.
+   * @since kuraa.renders 1.1
+   */
+  nameInFiles: NameInFiles;
+}
+
+/**
+ * Whether your name is put in the files you export as their author, where the document names none (0458): one of your
+ * settings, kept in step among your computers, on unless you turned it off. @since kuraa.renders 1.1
+ */
+export interface NameInFiles {
+  /** Whether it is put in now. */
+  on(): boolean;
+  /** Put it in, or not, from now on (on your other computers too). */
+  set(on: boolean): void;
+  /** Be told when it changes, here or from another of your computers. Returns how to stop. */
+  onChange(fn: () => void): () => void;
 }
 
 /**

@@ -76,9 +76,10 @@ export const POINTS = Object.freeze({
   'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
   'shell.theme-editor': '1.0', // contribution point
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
-  // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2).
+  // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2). kuraa.renders 1.1: your name in the files
+  // you export, shown and changed where you export (`nameInFiles`, 0484).
   'kuraa.documents': '1.0', // service point
-  'kuraa.renders': '1.0', // service point
+  'kuraa.renders': '1.1', // service point
   'kuraa.tools': '1.0', // service point
   'kuraa.code': '1.1', // service point
   'kuraa.publications': '1.0', // service point

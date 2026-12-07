@@ -18,7 +18,7 @@ import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
-import { loadNameInFiles, NAME_IN_FILES, saveNameInFiles } from './nameInFiles.js';
+import { loadNameInFiles, saveNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -300,6 +300,12 @@ const fh = useFeatureHost({
   person,
   // Your name as the author of the files you export (0458), unless you turned it off.
   author: () => (nameInFiles.value ? settings.value.name.trim() || null : null),
+  // Whether it is put in, shown and changed where you export (0484).
+  nameInFiles: {
+    on: () => nameInFiles.value,
+    set: (on) => setNameInFiles(on),
+    onChange: (fn) => watch(nameInFiles, () => fn()),
+  },
   notify,
   window: windowPrimitives,
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
@@ -743,7 +749,6 @@ function setNameInFiles(on: boolean) {
   saveNameInFiles(on);
   you.change({ nameInFiles: on });
 }
-provide(NAME_IN_FILES, { on: nameInFiles, set: setNameInFiles });
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);

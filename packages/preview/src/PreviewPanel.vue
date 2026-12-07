@@ -5,7 +5,8 @@
 // time the document is written to its file. A render that needs a tool this
 // computer lacks (LaTeX, for a PDF) offers to download it, and renders again
 // once it is there (decision 0045). And sent, as a PDF, to a device the person
-// has paired (decision 0181: a reMarkable), rendered first. A component (0089):
+// has paired (decision 0181: a reMarkable), rendered first. Whether your name goes in the files as their author is
+// chosen here too (0484), one of your settings, kept by the core (0458). A component (0089):
 // the rendering and the sending are the host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { zipSync } from 'fflate';
@@ -55,6 +56,13 @@ const toSave = new Set<RenderFormat>();
 const onSave = ref(false);
 onSave.value = browserStorage().local.get(ON_SAVE_KEY) === '1';
 watch(onSave, (v) => browserStorage().local.set(ON_SAVE_KEY, v ? '1' : '0'));
+/** Your name as the author of the files exported (0458), chosen here (0484): one of your settings, the core's to keep. */
+const nameInFiles = ref(renders.nameInFiles.on());
+const stopNameInFiles = renders.nameInFiles.onChange(() => (nameInFiles.value = renders.nameInFiles.on()));
+function setNameInFiles(on: boolean) {
+  nameInFiles.value = on;
+  renders.nameInFiles.set(on);
+}
 
 let asked = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -68,6 +76,7 @@ onBeforeUnmount(() => {
   stopDocument();
   stopTools();
   stopAsk();
+  stopNameInFiles();
   stopDevices?.();
   clearTimeout(exportTimer);
 });
@@ -498,6 +507,7 @@ const status = computed(() => {
         @click="sendTo(d)"
       >{{ S.sendTo(d.label) }}</button>
       <label class="preview-on-save"><input v-model="onSave" type="checkbox" :disabled="!!info.unavailable" data-testid="render-on-save"> {{ S.onSave }}</label>
+      <label class="preview-name-in-files" :title="S.nameInFilesTitle"><input :checked="nameInFiles" type="checkbox" data-testid="name-in-files" @change="setNameInFiles(($event.target as HTMLInputElement).checked)"> {{ S.nameInFiles }}</label>
     </div>
     <p v-else-if="info" class="muted pad">{{ S.cannot }}</p>
     <div v-if="styles && info?.formats.length" class="preview-style" data-testid="style-bar">

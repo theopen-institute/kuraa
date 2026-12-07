@@ -15,6 +15,8 @@ interface AskOptions {
   danger?: boolean;
   /** A box to tick under a yes/no question ("Don't ask again"): its label. Answered yes, `'checked'` where ticked. */
   check?: string;
+  /** Only told, nothing asked: OK alone, no Cancel. */
+  tell?: boolean;
 }
 
 function open(message: string, opts: AskOptions): Promise<string | null> {
@@ -62,7 +64,8 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
     ok.type = 'submit';
     ok.className = opts.danger ? 'primary danger' : 'primary';
     ok.textContent = opts.ok ?? S.common.ok;
-    actions.append(cancel, ok);
+    if (opts.tell) actions.append(ok);
+    else actions.append(cancel, ok);
     form.append(label, ...(check ? [checkRow] : []), actions);
     dialog.append(form);
 
@@ -102,6 +105,11 @@ export function askText(message: string, value = '', ok?: string): Promise<strin
 export async function askConfirmChecked(message: string, ok: string, check: string): Promise<{ yes: boolean; checked: boolean }> {
   const said = await open(message, { ok, check });
   return { yes: said !== null, checked: said === 'checked' };
+}
+
+/** Say why something cannot be done (0484): OK alone. Resolves once it is closed. */
+export async function askTell(message: string): Promise<void> {
+  await open(message, { tell: true });
 }
 
 /** Ask a yes/no question. */

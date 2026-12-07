@@ -19,7 +19,6 @@ import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 import SettingsForm from './SettingsForm.vue';
 import DeviceNameField from './DeviceNameField.vue';
-import NameInFilesSetting from './NameInFilesSetting.vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
 import YourKeys from './YourKeys.vue';
 import StyleChooser from './StyleChooser.vue';
@@ -91,8 +90,6 @@ defineExpose({ pending });
     <div v-show="!editing" class="settings-you-rest">
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
-      <!-- Your name as the author of the files you export (0458), where a document names none. -->
-      <NameInFilesSetting />
       <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
       <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" @named="(n) => (deviceName = n)" />
     </section>
@@ -107,13 +104,14 @@ defineExpose({ pending });
       <!-- A style the host's owner added (0212, step 4), where it offers one: CSS, full access. -->
       <StyleChooser :api="api" />
     </section>
-    <!-- Workspace keys (0394): none until given here. -->
+    <!-- Your workspaces (0484): their order and keys (0394, 0463), and, beneath, those on your other devices and not here
+         (0376), as the workspaces' menu offers them. -->
     <section v-show="!sub" class="settings-part">
-      <WorkspaceKeysSetting :here="here ?? null" />
-    </section>
-    <!-- Your workspaces on your other devices and not here (0376), as the workspaces' menu offers them. -->
-    <section v-if="hub && canAdd" v-show="!sub" class="settings-part">
-      <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
+      <WorkspaceKeysSetting :here="here ?? null">
+        <template v-if="hub && canAdd" #default>
+          <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
+        </template>
+      </WorkspaceKeysSetting>
     </section>
     <!-- Your servers (0442): paired once, handed your new workspaces; shown where your settings are kept here. -->
     <section v-if="hub" v-show="!sub" class="settings-part">

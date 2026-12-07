@@ -4,8 +4,9 @@
 // dragged to its place, or moved by its ↑ and ↓. Giving a number that is taken moves it. Numbers given to workspaces
 // not on this computer are listed apart, each to be freed. Where workspaces have no keys (a browser off a Mac, whose
 // tabs have them), it says so, and they are still arranged here. Settings of yours, kept in step among your computers
-// (0205); set differently on this device, the order and the keys together, where they are (0241).
-import { inject, onBeforeUnmount, ref, type Directive } from 'vue';
+// (0205); set differently on this device, the order and the keys together, where they are (0241). One section with your
+// workspaces on your other devices and not here (0484), given beneath the order as its slot (YourWorkspacesSetting).
+import { computed, inject, onBeforeUnmount, ref, type Directive } from 'vue';
 import type { HubWorkspace } from './api.js';
 import DeviceOverride from './DeviceOverride.vue';
 import HelpTip from './HelpTip.vue';
@@ -18,6 +19,8 @@ import type { DeviceOverrides } from './you.js';
 defineProps<{ here?: DeviceOverrides | null }>();
 
 const wk = inject(WORKSPACE_KEYS, null);
+/** Workspaces on this device's list, to arrange. */
+const listed = computed(() => !!wk && wk.workspaces.value.length > 0);
 const label = (n: number) => keyLabel(wk!.spec(n)!);
 const numberOf = (w: HubWorkspace) => wk!.numberOf(w) ?? 0;
 function choose(w: HubWorkspace, value: string) {
@@ -102,13 +105,14 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
 </script>
 
 <template>
-  <fieldset v-if="wk && wk.workspaces.value.length" class="pref-group you-setting" data-testid="settings-workspace-keys">
+  <fieldset v-if="listed || $slots.default" class="pref-group you-setting" data-testid="settings-workspace-keys">
     <legend>
       {{ S.workspaceKeys.legend }}<HelpTip :text="S.workspaceKeys.about" :about="S.workspaceKeys.legend" />
-      <DeviceOverride v-if="here" setting="workspaceKeys" :also="['workspaceOrder']" :overrides="here" part="offer" offered />
+      <DeviceOverride v-if="here && listed" setting="workspaceKeys" :also="['workspaceOrder']" :overrides="here" part="offer" offered />
     </legend>
+    <template v-if="wk && listed">
     <p class="muted">{{ S.workspaceKeys.intro }}</p>
-    <ul v-rows class="workspace-order" :aria-label="S.workspaceKeys.legend">
+    <ul v-rows class="workspace-order" :aria-label="S.workspaceKeys.order">
       <li
         v-for="(w, i) in wk.workspaces.value"
         :key="w.id"
@@ -136,5 +140,8 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
     </ul>
     <p v-if="!wk.available" class="muted" data-testid="workspace-keys-none">{{ S.workspaceKeys.notHere }}</p>
     <DeviceOverride v-if="here" setting="workspaceKeys" :also="['workspaceOrder']" :overrides="here" part="note" kind="choices" />
+    </template>
+    <!-- Your workspaces on your other devices and not here (0376), beneath. -->
+    <slot />
   </fieldset>
 </template>

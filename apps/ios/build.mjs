@@ -172,6 +172,12 @@ const rustOut = join(OUT, 'Rust');
 rmSync(rustOut, { recursive: true, force: true });
 mkdirSync(rustOut, { recursive: true });
 cpSync(join(crate, 'target', rust.triple, rust.profile, 'libkuraa_lib.a'), join(rustOut, 'libkuraa_lib.a'));
+/**
+ * curl's options for a download from GitHub: tried again where the network fails (a CI runner once waited 75 s for
+ * github.com and the iOS job failed, 0.25.1's candidate), a connection given up after 30 s.
+ */
+const CURL_PATIENT = ['-fsSL', '--retry', '5', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '30'];
+
 const bareKit = fetchBareKit();
 
 /** BareKit's framework, its release's, fetched once into build/ and checked. */
@@ -183,7 +189,7 @@ function fetchBareKit() {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const zip = join(dir, 'BareKit.xcframework.zip');
-  run('curl', ['-fsSL', '-o', zip, `https://github.com/holepunchto/bare-kit-swift/releases/download/v${BAREKIT.version}/BareKit.xcframework.zip`]);
+  run('curl', [...CURL_PATIENT, '-o', zip, `https://github.com/holepunchto/bare-kit-swift/releases/download/v${BAREKIT.version}/BareKit.xcframework.zip`]);
   const got = createHash('sha256').update(readFileSync(zip)).digest('hex');
   if (got !== BAREKIT.sha256) throw new Error(`BareKit's download is not the one pinned (sha256 ${got})`);
   run('unzip', ['-q', '-o', zip, '-d', dir]);
@@ -199,7 +205,7 @@ function xcodegen() {
   say(`fetching XcodeGen ${XCODEGEN.version}`);
   mkdirSync(dir, { recursive: true });
   const zip = join(dir, 'xcodegen.zip');
-  run('curl', ['-fsSL', '-o', zip, `https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN.version}/xcodegen.zip`]);
+  run('curl', [...CURL_PATIENT, '-o', zip, `https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN.version}/xcodegen.zip`]);
   const got = createHash('sha256').update(readFileSync(zip)).digest('hex');
   if (got !== XCODEGEN.sha256) throw new Error(`XcodeGen's download is not the one pinned (sha256 ${got})`);
   run('unzip', ['-q', '-o', zip, '-d', dir]);

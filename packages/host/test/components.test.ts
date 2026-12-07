@@ -234,9 +234,9 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual(expect.objectContaining({ path: 'doc.Rmd', type: 'rmarkdown' }));
     const ws = (await (await api('/api/workspace')).json()) as { types: { id: string }[] };
-    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'office']);
+    expect(ws.types.map((t) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'office']);
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[]; environments: unknown[]; allows: unknown };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'office']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'office']);
     expect(p.formats[0]).not.toHaveProperty('on');
     expect(p.environments).toEqual([]); // no feature that runs code loaded
     // Nothing runs here, and nothing is allowed it.
@@ -252,7 +252,7 @@ describe('formats', () => {
     const tree = (await (await api('/api/tree')).json()) as { files: { path: string; type: string }[] };
     expect(tree.files).toContainEqual({ path: 'doc.Rmd', type: 'text' });
     const p = (await (await api('/api/components')).json()) as { formats: { id: string }[] };
-    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf', 'image', 'office']);
+    expect(p.formats.map((f) => f.id)).toEqual(['pandoc-markdown', 'text', 'pdf', 'image', 'epub', 'office']);
   });
 
   /** A workspace with a PDF in it: bytes that are not UTF-8, as a PDF's second line usually is. */

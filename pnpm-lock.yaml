@@ -1203,6 +1203,22 @@ importers:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
 
+  packages/format-epub:
+    dependencies:
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
+      foliate-js:
+        specifier: github:johnfactotum/foliate-js#78914aef4466eb960965702401634c2cb348e9b1
+        version: https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
+
   packages/format-image:
     dependencies:
       '@kuraa-writer/format-kit':
@@ -1440,6 +1456,9 @@ importers:
 
   packages/formats:
     dependencies:
+      '@kuraa-writer/format-epub':
+        specifier: workspace:*
+        version: link:../format-epub
       '@kuraa-writer/format-image':
         specifier: workspace:*
         version: link:../format-image
@@ -5398,6 +5417,10 @@ packages:
 
   flatted@3.4.4:
     resolution: {integrity: sha512-5+ybhBZANEJxaH3X5evAFatUxLfEHSr7n6kYJ+1Qd0mUqr4eu9gIf6GDbWHf8RJijHrjjO8G+la14SlL2SeS1Q==}
+
+  foliate-js@https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1:
+    resolution: {gitHosted: true, integrity: sha512-YmnYMiOUgcsd+5deF7DKOUvkBBhONGKor4JP7JFCZ9QiMs10ap4xg7XbIGHkCiZNLsASlpNGgavHuYePQH1Gzg==, tarball: https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1}
+    version: 0.0.0
 
   follow-redirects@1.16.3:
     resolution: {integrity: sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A==}
@@ -9851,6 +9874,8 @@ snapshots:
       hookified: 1.15.1
 
   flatted@3.4.4: {}
+
+  foliate-js@https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1: {}
 
   follow-redirects@1.16.3(debug@4.4.3(supports-color@7.2.0)):
     optionalDependencies:

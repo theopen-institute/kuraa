@@ -2,7 +2,8 @@
 // use, one of them signed in at a time, each with a folder of their own for their identity, its keys, their settings'
 // store and their credentials (everything kept beside their identity's file, their hub's personFile: 0479).
 //
-//   <root>/people.json          the people kept here, and who is signed in; none yet: the first person alone
+//   <root>/people.json          the people kept here, who is signed in in the window, and who beside them (0479);
+//                               none yet: the first person alone
 //   <root>/person.json, …       the first person's, where one person always was (~/.kuraa on a computer, the app's own
 //                               folder on a phone), so that the command line and `pnpm dev` find them as before
 //   <root>/people/<folder>/     each person added since, by a folder name of its own (16 hex digits), never their
@@ -45,8 +46,13 @@ export interface Away {
 /** What `people.json` keeps. */
 interface PeopleRecord {
   v: 1;
-  /** The folder of whoever is signed in. */
+  /** The folder of whoever is signed in in the app's window (0402): signed out, a folder of no one's, as on a first run. */
   signedIn: string;
+  /**
+   * Others signed in beside them, each with a hub of their own (0479), in the order they signed in: their keys here,
+   * never the window's person nor someone away. None on a device written before.
+   */
+  also?: string[];
   /** Each person kept here, by their folder, in the order they were added; `away` where their keys were deleted. */
   people: { folder: string; added: number; away?: Away }[];
 }
@@ -97,6 +103,8 @@ function recordOf(text: string | null): PeopleRecord {
     out.people.push({ folder: p.folder, added: typeof p.added === 'number' ? p.added : 0, ...(away ? { away } : {}) });
   }
   if (isPersonFolder(r.signedIn) && out.people.some((p) => p.folder === r.signedIn)) out.signedIn = r.signedIn;
+  const also = (Array.isArray(r.also) ? r.also : []).filter((f, i, all): f is string => isPersonFolder(f) && f !== out.signedIn && all.indexOf(f) === i && out.people.some((p) => p.folder === f && !p.away));
+  if (also.length) out.also = also;
   return out;
 }
 
@@ -141,9 +149,38 @@ export class DevicePeople {
     return recordOf(text);
   }
 
-  /** The folder of whoever is signed in. */
+  /** The folder of whoever is signed in in the app's window. */
   signedIn(): string {
     return this.read().signedIn;
+  }
+
+  /** Those signed in beside the window's person (0479), each with a hub of their own. */
+  alsoSignedIn(): string[] {
+    return this.read().also ?? [];
+  }
+
+  /**
+   * Sign someone kept here in beside whoever is in the window (0479): only someone whose keys are here, and not signed
+   * in already. Their hub is the app's to start.
+   */
+  async signInAlso(folder: string): Promise<void> {
+    const r = this.read();
+    const p = r.people.find((x) => x.folder === folder);
+    if (!p) throw new Error('No one by that folder is kept on this device');
+    if (folder === r.signedIn || r.also?.includes(folder)) throw new Error('They are signed in already');
+    if (p.away || !existsSync(this.personFileOf(folder))) throw new Error('Only someone whose keys are on this device signs in beside others: they sign in again first');
+    r.also = [...(r.also ?? []), folder];
+    await this.write(r);
+  }
+
+  /** Sign out someone signed in beside the window's person (0479); nothing of theirs is touched. Whether they were. */
+  async signOutAlso(folder: string): Promise<boolean> {
+    const r = this.read();
+    if (!r.also?.includes(folder)) return false;
+    r.also = r.also.filter((f) => f !== folder);
+    if (!r.also.length) delete r.also;
+    await this.write(r);
+    return true;
   }
 
   /** Everyone kept here, with their names where their folder has an identity. */
@@ -152,7 +189,7 @@ export class DevicePeople {
     return Promise.all(
       r.people.map(async ({ folder, away }) => {
         const p = await readPerson(this.personFileOf(folder)).catch(() => null);
-        return { folder, name: p?.name ?? away?.name ?? null, id: p?.id ?? away?.id ?? null, signedIn: folder === r.signedIn, keys: !!p };
+        return { folder, name: p?.name ?? away?.name ?? null, id: p?.id ?? away?.id ?? null, signedIn: folder === r.signedIn || !!r.also?.includes(folder), keys: !!p };
       }),
     );
   }
@@ -202,7 +239,7 @@ export class DevicePeople {
     const r = this.read();
     const p = r.people.find((x) => x.folder === folder);
     if (!p?.away) throw new Error('Only someone whose keys were deleted from this device is forgotten');
-    if (r.signedIn === folder) throw new Error('Someone signed in is not forgotten');
+    if (r.signedIn === folder || r.also?.includes(folder)) throw new Error('Someone signed in is not forgotten');
     if (folder === FIRST) {
       delete p.away;
       await this.write(r);
@@ -220,6 +257,11 @@ export class DevicePeople {
     if (!r.people.some((p) => p.folder === folder)) throw new Error('No one by that folder is kept on this device');
     const left = r.signedIn;
     r.signedIn = folder;
+    // Signed in beside before: in the window now, their hub there the only one of theirs (DeviceHub stops the other first).
+    if (r.also?.includes(folder)) {
+      r.also = r.also.filter((f) => f !== folder);
+      if (!r.also.length) delete r.also;
+    }
     if (left !== folder && left !== FIRST && !this.holds(left, r)) r.people = r.people.filter((p) => p.folder !== left);
     await this.write(r);
     if (left !== folder && !r.people.some((p) => p.folder === left)) await this.letGo(left);

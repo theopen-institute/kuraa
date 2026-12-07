@@ -4,6 +4,12 @@
 // started again for another as they switch. The one
 // running is closed as quitting closes it (every edit written and committed, 0131), then the other's is started, on the
 // same address and access code where the app keeps them, so that its page need only load again.
+//
+// Several people signed in at once (docs/decisions/0479-several-people-signed-in-at-once.md): beside the window's
+// person, others signed in each have a hub of their own, in the same process, on an address of their own kept in their
+// data, syncing in the background. Signing one of them out closes theirs alone. Where memory runs short, theirs are
+// closed first (every edit written and committed), they stay signed in, and theirs start again a while later or when
+// asked (wake).
 import { existsSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename } from 'node:path';
@@ -11,6 +17,7 @@ import { DevicePeople, FIRST, type Away, type PersonHere } from './devicePeople.
 import { deleteKeys, personFile, severalPeople } from './peers/person.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import type { CloseOptions } from './host.js';
+import type { DeviceMemory } from './memory.js';
 import type { RunningHub } from './hub.js';
 
 /** What a hub is told of the people on its device (HubOptions.people). */
@@ -31,6 +38,13 @@ export interface PeopleOnHub {
    * `deleteKeys`: their keys too (Hub.leave), their name kept for them to sign in again.
    */
   switchTo(folder: string | null, o?: SwitchOptions): Promise<void>;
+  /**
+   * Sign someone kept here in beside the others (0479): their hub started on an address of its own, which is said. Only
+   * someone whose keys are here.
+   */
+  signInAlso?(folder: string): Promise<{ url: string; token: string }>;
+  /** This hub is one beside the window's person's (0479): signing out closes it alone, and nothing takes its place. */
+  alongside?: boolean;
   /**
    * Forget someone whose keys were deleted, with the workspaces kept for them: refused, naming them, where one has work
    * no other device is known to hold, unless `force`.
@@ -64,6 +78,11 @@ export interface PersonStart {
   label(): string;
   /** To give the hub (HubOptions.people); none where the device keeps one person alone. */
   people?: PeopleOnHub;
+  /**
+   * Signed in beside the window's person (0479): an address and access code of their own, kept in their data, for the
+   * app to give it. Else the window's, the same for whoever is signed in there, so its page need only load again.
+   */
+  alongside?: boolean;
 }
 
 export interface DeviceHubOptions {
@@ -77,6 +96,10 @@ export interface DeviceHubOptions {
   start(person: PersonStart): Promise<RunningHub>;
   /** A person's list of workspaces, in their own data (`PersonStart.data`): to remove theirs as they are forgotten. */
   registryOf?(data: string): string;
+  /** What the device says of its memory (0401): short, the hubs of those beside the window's person close first (0479). */
+  memory?: DeviceMemory;
+  /** How long after memory was last short the hubs closed for it start again, in ms (tests). Default ten minutes. */
+  wakeMs?: number;
   log(m: string): void;
 }
 
@@ -107,67 +130,95 @@ function nameIn(file: string): string | null {
   }
 }
 
+/** How long after memory was last short the hubs closed for it start again (0479). */
+const WAKE_MS = 10 * 60_000;
+
 export class DeviceHub {
   private running: RunningHub | null = null;
   /** The hub while it starts: anything asking for it meanwhile waits for this one, never starting another. */
   private starting: Promise<RunningHub> | null = null;
   /** One switch at a time: another asked meanwhile waits for it. */
   private switching: Promise<unknown> = Promise.resolve();
+  /** The hubs of those signed in beside the window's person (0479), by their folder. */
+  private readonly others = new Map<string, RunningHub>();
+  /** Theirs closed while memory was short (0479): still signed in, started again by `wake`. */
+  private readonly asleep = new Set<string>();
+  private wakeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Theirs starting as the window's hub has (ensure): `settled` waits for it. */
+  private othersStarting: Promise<void> = Promise.resolve();
+  /** Stopped: nothing starts again. */
+  private stopped = false;
 
   constructor(private readonly o: DeviceHubOptions) {
     // Several people's (0479): no default person in this process from now on, each hub given whose it is.
     if (o.people) severalPeople();
+    o.memory?.onShort(() => void this.sleepOthers());
   }
 
-  /** The hub running, if one is. */
+  /** The window's hub, if one is running. */
   get current(): RunningHub | null {
     return this.running;
   }
 
-  /** The hub, started for whoever is signed in if none is running (or the one starting). */
+  /** The hubs of those signed in beside the window's person, running now, by their folder (0479). */
+  get alongside(): ReadonlyMap<string, RunningHub> {
+    return this.others;
+  }
+
+  /** Every hub running: the window's first. */
+  all(): RunningHub[] {
+    return [...(this.running ? [this.running] : []), ...this.others.values()];
+  }
+
+  /** The window's hub, started for whoever is signed in if none is running (or the one starting); then theirs beside it. */
   ensure(): Promise<RunningHub> {
+    this.stopped = false;
     if (this.running) return Promise.resolve(this.running);
     this.starting ??= this.startSignedIn().finally(() => (this.starting = null));
     return this.starting;
   }
 
-  /** The hub running, or the one starting once it has; null where none is (none is started). */
+  /** Once the hubs of those signed in beside the window's person have started (or could not), as ensure began them. */
+  async settled(): Promise<void> {
+    await this.starting?.catch(() => undefined);
+    await this.othersStarting;
+  }
+
+  /** The window's hub running, or the one starting once it has; null where none is (none is started). */
   async whenRunning(): Promise<RunningHub | null> {
     return this.running ?? (await this.starting?.catch(() => null)) ?? null;
   }
 
-  /** Stop the hub (writing and committing what is pending). */
+  /** Stop every hub (writing and committing what is pending): `saved` said once all have saved. */
   async stop(o: CloseOptions = {}): Promise<void> {
+    this.stopped = true;
+    clearTimeout(this.wakeTimer);
     const h = this.running ?? (await this.starting?.catch(() => null)) ?? null;
+    await this.othersStarting;
     this.running = null;
-    if (h) await h.close(o);
-    else o.saved?.();
+    const others = [...this.others.values()];
+    this.others.clear();
+    const { saved, ...rest } = o;
+    await Promise.all([...(h ? [h] : []), ...others].map((x) => x.close(rest).catch((e: Error) => this.o.log(`stopping a hub: ${e.message}`))));
+    saved?.();
   }
 
   /**
-   * Switch to someone kept here, or sign out (null): the person leaving let go of (Hub.leave: their devices told not to
-   * wake this one, the system's notifications and search cleared; their workspaces removed, with `remove`), the hub
-   * closed, theirs started.
+   * Switch the window to someone kept here, or sign out (null): the person leaving let go of (Hub.leave: their devices
+   * told not to wake this one, the system's notifications and search cleared; their workspaces removed, with `remove`),
+   * the hub closed, theirs started. Someone signed in beside before has their hub closed first, theirs the window's now.
    */
   switchTo(folder: string | null, o: SwitchOptions = {}): Promise<RunningHub> {
-    const run = this.switching.then(async () => {
+    return this.inTurn(async () => {
       const people = this.o.people;
       if (!people) throw new Error('This device keeps one person alone');
       if (folder !== null && !people.read().people.some((p) => p.folder === folder)) throw new Error('No one by that folder is kept on this device');
       if (folder !== null && folder === people.signedIn() && this.running) return this.running;
-      const leaving = this.running;
       const from = people.signedIn();
-      const left: Left = leaving ? await leaving.hub.leave(o).catch((e: Error) => (this.o.log(`letting go of the person leaving: ${e.message}`), { dirs: [] })) : { dirs: [] };
-      await this.stop().catch((e: Error) => this.o.log(`stopping the hub to switch: ${e.message}`));
-      for (const dir of left.dirs) {
-        await rm(dir, { recursive: true, force: true, maxRetries: 3 }).then(() => this.o.log(`removed ${dir} from this device`), (e: Error) => this.o.log(`could not remove ${dir}: ${e.message}`));
-      }
-      // Their keys, once nothing of theirs runs to use them: their name kept, for them to sign in again.
-      if (o.deleteKeys && left.away) {
-        await people.keysDeleted(from, left.away);
-        const gone = await deleteKeys(people.personFileOf(from));
-        this.o.log(`deleted ${left.away.name}’s keys from this device (${gone.join(', ') || 'none'})`);
-      }
+      const leaving = this.running;
+      this.running = null;
+      if (leaving) await this.letGo(leaving, from, o);
+      if (folder !== null) await this.closeOther(folder);
       if (folder === null) this.o.log(`signed out: ${await people.signOut()} as on a first run`);
       else {
         await people.signIn(folder);
@@ -175,13 +226,52 @@ export class DeviceHub {
       }
       return this.ensure();
     });
-    this.switching = run.catch(() => undefined);
-    return run;
+  }
+
+  /**
+   * Sign someone kept here in beside the others (0479): their hub started on an address of its own. Only someone whose
+   * keys are here; the window's person, or someone signed in already, is refused.
+   */
+  signInAlso(folder: string): Promise<RunningHub> {
+    return this.inTurn(async () => {
+      const people = this.o.people;
+      if (!people) throw new Error('This device keeps one person alone');
+      await people.signInAlso(folder);
+      this.o.log(`signed in beside the others: ${folder || 'the first person'}`);
+      return this.startOther(folder);
+    });
+  }
+
+  /** Sign out someone signed in beside the window's person (0479): their hub alone closed, as the window's is in a switch. */
+  signOutAlso(folder: string, o: SwitchOptions = {}): Promise<void> {
+    return this.inTurn(async () => {
+      const people = this.o.people;
+      if (!people?.alsoSignedIn().includes(folder)) throw new Error('They are not signed in beside the others');
+      const h = this.others.get(folder);
+      this.others.delete(folder);
+      this.asleep.delete(folder);
+      // Asleep (closed while memory was short): started for its leaving alone, where it has something to let go of.
+      const leaving = h ?? (o.remove || o.deleteKeys ? await this.o.start(this.startOf(folder, true)).catch(() => null) : null);
+      if (leaving) await this.letGo(leaving, folder, o);
+      await people.signOutAlso(folder);
+      this.o.log(`signed out: ${folder || 'the first person'}, beside the others`);
+    });
+  }
+
+  /** Start again the hubs closed while memory was short (0479): one person's, or everyone's. */
+  wake(folder?: string): Promise<void> {
+    return this.inTurn(async () => {
+      for (const f of [...this.asleep]) {
+        if (folder !== undefined && f !== folder) continue;
+        this.asleep.delete(f);
+        if (!this.stopped && this.o.people?.alsoSignedIn().includes(f)) await this.startOther(f).catch((e: Error) => this.o.log(`could not start ${f || 'the first person'}’s hub again: ${e.message}`));
+      }
+    });
   }
 
   /** Forget someone whose keys were deleted (PeopleOnHub.forget), between switches. */
   forget(folder: string, o: { force?: boolean } = {}): Promise<{ onlyHere: { id: string; name: string }[] } | null> {
-    const run = this.switching.then(async () => {
+    return this.inTurn(async () => {
       const people = this.o.people;
       if (!people?.awayOf(folder)) throw new Error('Only someone whose keys were deleted from this device is forgotten');
       const registry = this.o.registryOf?.(DevicePeople.dataOf(this.o.data, folder));
@@ -203,17 +293,36 @@ export class DeviceHub {
       this.o.log(`forgot someone whose keys were deleted (${folder || 'the first person'})`);
       return null;
     });
+  }
+
+  /** One switch, sign-in or sign-out at a time: another asked meanwhile waits for it. */
+  private inTurn<T>(act: () => Promise<T>): Promise<T> {
+    const run = this.switching.then(act);
     this.switching = run.catch(() => undefined);
     return run;
   }
 
-  private async startSignedIn(): Promise<RunningHub> {
-    const people = this.o.people;
-    if (!people) {
-      this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, label: () => '' });
-      return this.running;
+  /**
+   * A person leaving (Hub.leave), their hub closed, then what they took off the device deleted, and, `deleteKeys`, their
+   * keys once nothing of theirs runs to use them: their name kept, for them to sign in again.
+   */
+  private async letGo(leaving: RunningHub, from: string, o: SwitchOptions): Promise<void> {
+    const people = this.o.people!;
+    const left: Left = await leaving.hub.leave(o).catch((e: Error) => (this.o.log(`letting go of the person leaving: ${e.message}`), { dirs: [] }));
+    await leaving.close().catch((e: Error) => this.o.log(`stopping the hub to switch: ${e.message}`));
+    for (const dir of left.dirs) {
+      await rm(dir, { recursive: true, force: true, maxRetries: 3 }).then(() => this.o.log(`removed ${dir} from this device`), (e: Error) => this.o.log(`could not remove ${dir}: ${e.message}`));
     }
-    const folder = people.signedIn();
+    if (o.deleteKeys && left.away) {
+      await people.keysDeleted(from, left.away);
+      const gone = await deleteKeys(people.personFileOf(from));
+      this.o.log(`deleted ${left.away.name}’s keys from this device (${gone.join(', ') || 'none'})`);
+    }
+  }
+
+  /** What the app is given to start someone's hub: the window's, or one beside it. */
+  private startOf(folder: string, alongside: boolean): PersonStart {
+    const people = this.o.people!;
     const file = people.personFileOf(folder);
     const control: PeopleOnHub = {
       folder,
@@ -223,11 +332,79 @@ export class DeviceHub {
         return people.awayOf(folder);
       },
       arrived: () => people.arrived(folder),
-      switchTo: async (to, o) => void (await this.switchTo(to, o)),
+      // From a hub beside the window's: signing out is theirs alone; another chosen there is signed in beside the others.
+      switchTo: alongside
+        ? async (to, o) => {
+            await this.signOutAlso(folder, o);
+            if (to !== null && to !== folder) await this.signInAlso(to);
+          }
+        : async (to, o) => void (await this.switchTo(to, o)),
+      signInAlso: async (to) => {
+        const h = await this.signInAlso(to);
+        return { url: h.url, token: h.token };
+      },
+      ...(alongside ? { alongside: true } : {}),
       forget: (f, o) => this.forget(f, o),
     };
-    const started = await this.o.start({ folder, file, data: DevicePeople.dataOf(this.o.data, folder), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control });
+    return { folder, file, data: DevicePeople.dataOf(this.o.data, folder), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control, ...(alongside ? { alongside: true } : {}) };
+  }
+
+  private async startSignedIn(): Promise<RunningHub> {
+    const people = this.o.people;
+    if (!people) {
+      this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, label: () => '' });
+      return this.running;
+    }
+    const started = await this.o.start(this.startOf(people.signedIn(), false));
     this.running = started;
+    // Then theirs beside it, each in turn, not keeping the window waiting.
+    this.othersStarting = (async () => {
+      for (const f of people.alsoSignedIn()) {
+        if (this.stopped || this.others.has(f) || this.asleep.has(f)) continue;
+        await this.startOther(f).catch((e: Error) => this.o.log(`could not start ${f || 'the first person'}’s hub: ${e.message}`));
+      }
+    })();
     return started;
+  }
+
+  /** The hub of someone signed in beside the window's person, started on its own address. */
+  private async startOther(folder: string): Promise<RunningHub> {
+    const had = this.others.get(folder);
+    if (had) return had;
+    const h = await this.o.start(this.startOf(folder, true));
+    if (this.stopped) {
+      await h.close().catch(() => undefined);
+      throw new Error('The app is stopping');
+    }
+    this.others.set(folder, h);
+    return h;
+  }
+
+  /** Someone's hub beside the window's closed, as they come to the window (switchTo): one hub of theirs at a time. */
+  private async closeOther(folder: string): Promise<void> {
+    this.asleep.delete(folder);
+    const h = this.others.get(folder);
+    if (!h) return;
+    this.others.delete(folder);
+    await h.close().catch((e: Error) => this.o.log(`stopping ${folder || 'the first person'}’s hub beside the others: ${e.message}`));
+  }
+
+  /**
+   * Memory short (0401, 0479): the hubs of those beside the window's person closed (every edit written and committed),
+   * still signed in, and started again once memory has not been short for a while (or by `wake`).
+   */
+  private async sleepOthers(): Promise<void> {
+    clearTimeout(this.wakeTimer);
+    if (this.stopped) return;
+    this.wakeTimer = setTimeout(() => void this.wake(), this.o.wakeMs ?? WAKE_MS);
+    this.wakeTimer.unref?.();
+    await this.inTurn(async () => {
+      for (const [folder, h] of [...this.others]) {
+        this.others.delete(folder);
+        this.asleep.add(folder);
+        await h.close().catch((e: Error) => this.o.log(`closing ${folder || 'the first person'}’s hub for memory: ${e.message}`));
+        this.o.log(`memory short: ${folder || 'the first person'}’s hub closed until later, still signed in`);
+      }
+    });
   }
 }

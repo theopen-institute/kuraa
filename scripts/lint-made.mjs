@@ -9,6 +9,8 @@
 //   node scripts/shared-lists.mjs               the lists made from the table of what is shared (shared-modules.test)
 //   tsx scripts/json-schemas.ts --check         the JSON Schemas published for authors          (json-schemas.test)
 //   tsx scripts/may-lists.ts --check            Kuraa's own manifests' "may"                    (versions.test)
+//   node scripts/stale-specs.mjs                the browser specs' test ids, classes and wording, as the app has them
+//                                               (0472; the browser specs, on CI)
 import { execFile } from 'node:child_process';
 import console from 'node:console';
 import { resolve } from 'node:path';
@@ -22,6 +24,7 @@ const CHECKS = [
   { what: 'the lists made from the table of what is shared', run: node('scripts/shared-lists.mjs'), fix: 'node scripts/shared-lists.mjs --write' },
   { what: 'the JSON Schemas published for authors', run: tsx('scripts/json-schemas.ts', '--check'), fix: 'pnpm schemas' },
   { what: 'Kuraa’s own manifests’ "may"', run: tsx('scripts/may-lists.ts', '--check'), fix: 'pnpm exec tsx scripts/may-lists.ts' },
+  { what: 'the browser specs', run: node('scripts/stale-specs.mjs'), say: 'look for names the app no longer has (bring them to its own; node scripts/stale-specs.mjs says them)' },
 ];
 
 const results = await Promise.all(
@@ -36,7 +39,7 @@ const results = await Promise.all(
 );
 const failed = results.filter((r) => !r.ok);
 for (const r of failed) {
-  console.error(`lint-made: ${r.what} — not as made (${r.fix} makes them so):`);
+  console.error(`lint-made: ${r.what} — ${r.say ?? `not as made (${r.fix} makes them so)`}:`);
   if (r.said) console.error(r.said.replace(/^/gm, '  '));
 }
 process.exit(failed.length ? 1 : 0);

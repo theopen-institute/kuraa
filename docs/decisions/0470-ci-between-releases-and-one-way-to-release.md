@@ -60,5 +60,5 @@ last passed.
 
 - Who mends `ci/main` when it is red between releases: still the chat making the release (0238), or one the owner asks.
   It now knows where to look.
-- Static checks for wording and test ids a spec reads (`pnpm e2e-for` knows which specs read an id): the other half of
-  the stale specs, not yet a check of its own.
+- Static checks for wording and test ids a spec reads: the other half of the stale specs, built since as
+  [0472](0472-stale-specs-checked-by-lint.md).

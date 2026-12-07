@@ -1132,6 +1132,10 @@ export const S = {
     linePlaceholder: 'kuraa-id:…  or the three words shown on your other computer',
     lineLabel: 'Your identity, from another computer',
     import: 'Sign in',
+    /** Whose identity a pairing code's words carried, asked before it is kept (0453, L2). */
+    arrived: (name: string, id: string) => `Those words carried the identity of ${name} (${id.slice(0, 8)}…). Sign in as ${name} only if it is yours: words typed wrongly can reach someone else’s offer.`,
+    arrivedKeep: (name: string) => `Sign in as ${name}`,
+    arrivedNot: 'Not mine',
     imported: (after: string) => `Your identity is here now. ${after}`,
     copied: 'Copied. Paste it on your other computer, in Settings › You › Sign in here as you from another device. Anyone with it can act as you: send it privately.',
     nothing: 'Nothing to copy.',

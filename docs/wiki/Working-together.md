@@ -142,10 +142,14 @@ it still holds your identity, the same dialog recovers your identity at once
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
 stable ID whose key can change: You shows that its **recovery key** is on this device only, with
-**Save it…**, until you say it is saved somewhere safe (then it is removed from the computer), and with it
+**Save it…**, until you say it is saved somewhere safe (then it is removed from the computer); where it
+was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
+saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). **Sign in here
-as you from another device**, folded beside it, asks once more before it replaces an identity already here. From the command line, `pnpm host
+as you from another device**, folded beside it, asks once more before it replaces an identity already here;
+three words typed there, or in the welcome, first say whose identity they carried, kept only once you say it is
+yours. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 

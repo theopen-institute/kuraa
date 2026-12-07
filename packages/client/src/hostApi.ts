@@ -1,6 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
-import type { PersonInfo } from './shell.js';
+import type { IdentityArrived, PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
@@ -228,6 +228,8 @@ export class HostApi {
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
+  /** The identity a pairing code's words carry, fetched and not kept (0453, L2): whose, and whom it would replace here. */
+  identityArrived(words: string) { return this.json<IdentityArrived>('/api/person/arrived', { method: 'POST', body: JSON.stringify({ line: words }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }
   recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }

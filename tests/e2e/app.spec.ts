@@ -160,10 +160,16 @@ test('the first run signs you in from another device of yours instead, with no i
     }
     await route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys: [{ key: 'f'.repeat(64), thisComputer: true }] } } });
   });
+  // The words read first, whose identity they carried shown before it is kept (0453, L2).
+  await page.route('**/api/person/arrived', async (route) => {
+    const { line } = route.request().postDataJSON() as { line: string };
+    if (line !== 'maple guitar sunset') return route.fulfill({ status: 400, json: { error: 'No offer answered those words.' } });
+    await route.fulfill({ json: { line: 'kuraa-id:ada', id: 'a'.repeat(64), name: 'Ada Lovelace', replaces: null } });
+  });
   await page.route('**/api/person/import', async (route) => {
     const { line } = route.request().postDataJSON() as { line: string };
     imported.push(line);
-    if (line !== 'maple guitar sunset') return route.fulfill({ status: 400, json: { error: 'No offer answered those words.' } });
+    if (line !== 'kuraa-id:ada') return route.fulfill({ status: 400, json: { error: 'Not an identity.' } });
     identity = { name: 'Ada Lovelace', id: 'a'.repeat(64), key: 'b'.repeat(64), recovery: 'saved' };
     await route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys: [] } } });
   });
@@ -209,6 +215,9 @@ test('the first run signs you in from another device of yours instead, with no i
   await expect(welcome.getByTestId('welcome-sign-in-error')).toHaveText('No offer answered those words.');
   await line.fill('maple guitar sunset');
   await welcome.getByTestId('welcome-sign-in-button').click();
+  await expect(welcome.getByTestId('welcome-arrived')).toContainText('Those words carried the identity of Ada Lovelace (aaaaaaaa…)');
+  expect(imported).toEqual([]);
+  await welcome.getByTestId('welcome-arrived-keep').click();
 
   // Signed in: the identity's name, and this device's name suggested from it.
   await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');
@@ -229,7 +238,7 @@ test('the first run signs you in from another device of yours instead, with no i
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; email?: string; color?: string });
   expect(kept).toMatchObject(yours);
   expect(created).toEqual([]);
-  expect(imported).toEqual(['maple guitar sunrise', 'maple guitar sunset']);
+  expect(imported).toEqual(['kuraa-id:ada']);
   await expect.poll(() => named).toEqual([{ name: mac ? 'Ada’s Mac' : expect.stringMatching(/^Ada’s (PC|computer)$/) }]);
 });
 

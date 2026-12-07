@@ -6,7 +6,8 @@ Interprets [0035](0035-identities-and-signing-keys.md), [0066](0066-permissions-
 [0435](0435-one-add-a-device.md) and [0442](0442-your-servers-take-your-new-workspaces.md). The model it leads to is
 [0454](0454-one-place-holds-your-identity.md); the server vault, [0455](0455-your-identity-in-a-server-vault.md).
 
-**Status: reviewed with the owner (2026-12-07); the fixes below are being made, in the order given.** The owner asked
+**Status: reviewed with the owner (2026-12-07); the fixes below made, in the order given (C1, H1, H3, M1, M4, M5,
+L1–L6), but for H2, M2, M3 and M6, which come with 0454.** The owner asked
 for a review of identity management, "first for conceptual overview and then low level security for bugs", and, once
 it was given: *"We'll fix the bugs right after this high level review is done."*
 

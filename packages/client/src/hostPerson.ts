@@ -34,6 +34,13 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     get: () => api.person(),
     create: (name) => attempt(() => api.createPerson(name)),
     import: (line) => attempt(() => api.importPerson(line)),
+    arrived: async (words) => {
+      try {
+        return await api.identityArrived(words);
+      } catch (e) {
+        return (e as Error).message;
+      }
+    },
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     again: (line) => attempt(() => api.personAgain(line)),
     copy: () => copied(() => api.exportPerson()),

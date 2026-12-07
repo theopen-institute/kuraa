@@ -132,14 +132,25 @@ export interface PersonInfo {
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */
+/** An identity a pairing code's words carried, not yet kept (0453, L2): its line, whose, and whom it replaces here. */
+export interface IdentityArrived {
+  line: string;
+  id: string;
+  name: string;
+  /** The name of the identity here it would replace; null where there is none, or it is the same. */
+  replaces: string | null;
+}
+
 export interface PersonShell {
   /** What happens once your identity is made or imported. */
   afterChange: string;
   get(): Promise<PersonInfo>;
   /** Make your identity; an error message, or null. */
   create(name: string): Promise<string | null>;
-  /** Keep your identity, copied from another computer (its line, or a pairing code's words); an error message, or null. */
+  /** Keep your identity, copied from another computer (its line, as pasted or as `arrived` brought it); an error message, or null. */
   import(line: string): Promise<string | null>;
+  /** The identity a pairing code's words carry, fetched to be shown before it is kept (0453, L2); or an error message. */
+  arrived(words: string): Promise<IdentityArrived | string>;
   /** Put your identity on the clipboard, as one line to import on another computer. */
   copy(): Promise<boolean>;
   /** Your identity shown as a pairing code (0171), for another computer to type instead of pasting it. */

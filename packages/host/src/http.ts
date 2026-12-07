@@ -857,11 +857,28 @@ const personRoutes: Route[] = [
     await personChanged(host);
     send(res, 201, { person: await hostPerson(host) });
   }),
-  route('POST', '/api/person/import', async ({ host, req, res }) => {
+  // An identity arriving by a pairing code's words (0171), fetched and said, not kept (0453, L2): words can come from
+  // an offer someone else put up, so whose it is, and whether it replaces the one here, is shown before it is kept.
+  route('POST', '/api/person/arrived', async ({ host, req, res }) => {
     await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
-    // The line, or a pairing code's words (0171): the line fetched from the computer showing them.
-    const line = isPairCode(typed) ? await redeemed(host, typed, 'identity') : typed;
+    if (!isPairCode(typed)) throw new HttpError(400, 'The words your other device shows (a line is kept as it is)');
+    const line = await redeemed(host, typed, 'identity');
+    const keys = await personKeys();
+    let who: { id: string; name: string };
+    try {
+      who = keys.readIdentityLine(line);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    const here = await keys.readPerson();
+    send(res, 200, { line, ...who, replaces: here && here.id !== who.id ? here.name : null });
+  }),
+  route('POST', '/api/person/import', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { line } = await readChecked(req, LineIn);
+    // A line, pasted or as its words brought it once shown (/api/person/arrived): words are never kept unseen (0453, L2).
+    if (isPairCode(line)) throw new HttpError(400, 'Words are read first, to show whose identity they carry: type them again');
     await keysDo(async () => (await personKeys()).importPerson(line));
     // Your settings' workspace, where the line carries it (0205): taken from the other computer, in the background,
     // before the identity's change could found another here.

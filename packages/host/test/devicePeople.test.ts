@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DeviceHub, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from '../src/index.js';
+import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from '../src/index.js';
 import { createPerson, exportPerson, importPerson, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 
@@ -391,4 +391,118 @@ describe('one hub on a device', () => {
       await device.stop();
     }
   });
+});
+
+describe('several people signed in at once (0479, step 2)', () => {
+  it('keeps who is signed in beside the window’s person: only those whose keys are here, read back as kept', async () => {
+    const root = join(temp(), 'kuraa');
+    const people = new DevicePeople(join(root, 'people.json'));
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    const empty = await people.signOut();
+    await people.signIn(FIRST);
+    expect(people.alsoSignedIn()).toEqual([]);
+    // Ada in the window, Grace beside her.
+    await people.signInAlso(grace);
+    expect(people.alsoSignedIn()).toEqual([grace]);
+    expect((await people.list()).map((p) => [p.name, p.signedIn])).toEqual([['Ada', true], ['Grace', true]]);
+    await expect(people.signInAlso(grace)).rejects.toThrow(/signed in already/);
+    await expect(people.signInAlso(FIRST)).rejects.toThrow(/signed in already/);
+    await expect(people.signInAlso(empty)).rejects.toThrow(/No one/);
+    const r = people.read();
+    // Read again as kept; a record naming someone not kept, the window's person, or one twice, read without them.
+    expect(new DevicePeople(people.file).alsoSignedIn()).toEqual([grace]);
+    writeFileSync(people.file, JSON.stringify({ ...r, also: [grace, grace, FIRST, 'fedcba9876543210', 3] }));
+    expect(people.alsoSignedIn()).toEqual([grace]);
+    // Grace to the window: no longer beside.
+    await people.signIn(grace);
+    expect([people.signedIn(), people.alsoSignedIn()]).toEqual([grace, []]);
+    await people.signInAlso(FIRST);
+    expect(await people.signOutAlso(FIRST)).toBe(true);
+    expect(await people.signOutAlso(FIRST)).toBe(false);
+    expect(people.read()).not.toHaveProperty('also');
+  });
+
+  it('runs a hub for each on addresses of their own, one hub to a folder, theirs closed first where memory is short', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signIn(FIRST);
+    const memory = new DeviceMemory();
+    let port = 0;
+    const started: PersonStart[] = [];
+    const device = new DeviceHub({
+      people,
+      data,
+      memory,
+      wakeMs: 1500,
+      start: async (p) => {
+        started.push(p);
+        // The window's on its address and code; one beside it on its own (the app keeps them in their data).
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: p.alongside ? `tok-${p.folder}` : 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
+        if (!p.alongside) port = Number(new URL(h.url).port);
+        return h;
+      },
+      log: () => undefined,
+    });
+    const api = (url: string, token: string, path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
+    try {
+      const ada = await device.ensure();
+      // Grace signed in beside Ada from Ada's page: a hub of her own, on its own address and code.
+      const also = await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) });
+      expect(also.status).toBe(201);
+      const g = (await also.json()) as { url: string; token: string };
+      expect(g.url).not.toBe(ada.url);
+      expect(g.token).toBe(`tok-${grace}`);
+      expect(started.at(-1)).toMatchObject({ folder: grace, alongside: true, file: people.personFileOf(grace) });
+      expect([...device.alongside.keys()]).toEqual([grace]);
+      const graceSays = (await (await api(g.url, g.token, '/hub/api/people')).json()) as { signedIn: string; alongside?: boolean; people: { name: string; signedIn: boolean }[] };
+      expect(graceSays).toMatchObject({ signedIn: grace, alongside: true });
+      expect(graceSays.people.map((p) => [p.name, p.signedIn])).toEqual([['Ada', true], ['Grace', true]]);
+      expect(((await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { alongside?: boolean }).alongside).toBeUndefined();
+      expect((await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(400);
+
+      // One hub to a folder: Ada's workspace refused in Grace's hub, saying whose.
+      expect((await api(ada.url, 'tok', '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).status).toBe(201);
+      const [notes] = JSON.parse(readFileSync(join(data, 'workspaces.json'), 'utf8')) as { dir: string }[];
+      const refused = await api(g.url, g.token, '/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path: notes!.dir }) });
+      expect(refused.status).toBe(409);
+      expect(((await refused.json()) as { error: string }).error).toMatch(/open in Ada’s Kuraa/);
+
+      // Memory short: Grace's hub closed, she still signed in; started again a while later.
+      memory.short('critical');
+      await vi.waitFor(() => expect(device.alongside.size).toBe(0), { timeout: 10_000 });
+      expect(people.alsoSignedIn()).toEqual([grace]);
+      expect(device.current).toBe(ada);
+      await vi.waitFor(() => expect(device.alongside.has(grace)).toBe(true), { timeout: 10_000 });
+
+      // Started again with the app: Ada in the window on its address, Grace beside her.
+      await device.stop();
+      const again = await device.ensure();
+      await device.settled();
+      expect(again.url).toBe(ada.url);
+      expect([...device.alongside.keys()]).toEqual([grace]);
+
+      // Grace to the window: her hub beside it closed first, the window's hers now; Ada signed out of it.
+      await device.switchTo(grace);
+      expect(device.current!.url).toBe(ada.url);
+      expect(device.alongside.size).toBe(0);
+      expect([people.signedIn(), people.alsoSignedIn()]).toEqual([grace, []]);
+
+      // Ada beside her again, then signed out from her own hub: hers alone closed, the window's left as it was.
+      const window = device.current;
+      const adaBeside = await device.signInAlso(FIRST);
+      expect((await api(adaBeside.url, adaBeside.token, '/hub/api/people/switch', { method: 'POST', body: JSON.stringify({ folder: null }) })).status).toBe(202);
+      await vi.waitFor(() => expect(people.alsoSignedIn()).toEqual([]), { timeout: 10_000 });
+      expect(device.alongside.size).toBe(0);
+      expect([people.signedIn(), device.current]).toEqual([grace, window]);
+    } finally {
+      await device.stop();
+    }
+  }, 60_000);
 });

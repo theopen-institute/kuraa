@@ -49,6 +49,11 @@
 .format-pandoc-doc li.format-pandoc-task > .format-pandoc-task-box:disabled { cursor: default; }
 .format-pandoc-doc li.format-pandoc-task[data-checked="true"] > p:first-of-type { color: var(--muted, inherit); }
 
+/* A list item's number or bullet bold or italic where all its first line's words are (editor/markers.ts), as in a word
+   processor. */
+.format-pandoc-doc li[data-marker-strong]::marker { font-weight: bolder; }
+.format-pandoc-doc li[data-marker-em]::marker { font-style: italic; }
+
 /* Images (0130): an image alone on its line placed as it says, centred unless it says left or right; an image sized,
    resized by its handles, its bar above it while it is selected. */
 .format-pandoc-doc p.format-pandoc-image-alone { text-align: center; }

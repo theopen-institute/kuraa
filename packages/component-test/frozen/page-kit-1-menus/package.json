@@ -1,0 +1,24 @@
+{
+  "name": "@frozen/page-kit-1-menus",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a page half built against page-kit 1 whose ⋯ menu entry reads the editor's view (kuraa.page 6.0, shell.menus 1.0, before the view moved into kuraa.prosemirror 1.2), its build committed, run against today's page.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.menus",
+    "label": "Frozen: the document's menu",
+    "description": "Built against page-kit 1, and never built again.",
+    "onByDefault": true,
+    "page": "./built/client.js",
+    "brings": {
+      "features": ["frozen.menus"]
+    },
+    "requires": {
+      "kuraa.page": "6.0",
+      "shell.menus": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/page-kit": ">=1.0.0"
+  }
+}

@@ -27,7 +27,7 @@ A component's manifest says what it is before anything of it runs:
   "page": "./dist/client.js",
   "runtimes": ["node", "bare"],
   "brings": { "features": ["acme.wordcount"] },
-  "requires": { "kuraa.host": "6.0", "kuraa.page": "6.0", "shell.menus": "1.0" }
+  "requires": { "kuraa.host": "6.0", "kuraa.page": "6.0", "shell.menus": "2.0" }
 }
 ```
 
@@ -114,7 +114,7 @@ And `@kuraa-writer/component-test/fakes`, each context your code is given, in me
 host and no page (nothing of Node's in them: they run in a test with a page too):
 
 - `fakePageContext(o)`: a page part's. Start your part with it (`ctx.start(page)`) and read what it contributes to a
-  point with `contributionsOf(part, SHELL_MENUS)`. Its files are a list in memory, its settings too; what it says
+  point with `contributionsOf(part, SHELL_MENUS_2)`. Its files are a list in memory, its settings too; what it says
   (`ctx.notified`), opens (`opened`), asks of its routes (`asked`) and of the window (`menus`, `transients`,
   `questions`, `surfaces`) is recorded. Its routes are answered by the handlers you give
   (`routes: [route(HELLO, () => …)]`, or your host part's own `routes`), what is sent and what comes back checked by

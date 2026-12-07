@@ -121,7 +121,10 @@ workspace (`/api/person/server/approve`). A phished approval gives that, and it 
 - **L4** · Signing in asks no user verification but counts as having confirmed lately (`verified`), which adding a
   passkey or approving a browser asks for. **Fix:** `verified` only where the sign-in verified the user.
 - **L5** · `server new-key` leaves `seats/` and `paired.json` as they were; `paired.ts`'s `save` keeps its errors to
-  itself. **Fix:** new-key ends every seat's sessions and pairing; a pairing not written is not said to be made.
+  itself. **Fix:** new-key ends every seat; a pairing not written is not said to be made. With 0456, which took
+  `paired.json`'s pairings into the server's owner and admins (`people.json`), the second holds there: a claim or a role
+  not written is refused and undone. Its owner and admins stay through new-key (their identities are no secret, and the
+  first to pair again must not take it).
 - **L6** · A link from before 0121 takes whatever secret it is given (`Identity.secretMatches`). **Fix:** refused, as
   merit counts over compatibility here (no one uses links that old).
 

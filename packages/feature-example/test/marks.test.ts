@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TextSelection } from 'prosemirror-state';
 import { callRoute } from '@kuraa-writer/host-kit';
-import { SHELL_MENUS, SHELL_VIEWS, type FeatureMenuItem } from '@kuraa-writer/page-kit';
+import { SHELL_MENUS_2, SHELL_VIEWS, type FeatureMenuItem } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { contributionsOf, fakeEditorDocument, fakeHostContext, fakeNavigation, fakePageContext, fakeRoomState, FAKE_ME } from '@kuraa-writer/component-fakes';
 import { markLengthsFeature, marksFeature, writeMarks } from '../src/index.js';
@@ -39,7 +39,7 @@ describe('the marks example’s page part', () => {
   it('clears your marks in a file from its menu, once you say so, through its host part', async () => {
     const host = fakeHostContext({ feature: marksFeature, files });
     const ctx = fakePageContext({ id: 'marks', routes: marksFeature.workspace!(host).routes, answers: { confirm: () => true } });
-    const [menus] = contributionsOf(ctx.start(marksClient), SHELL_MENUS);
+    const [menus] = contributionsOf(ctx.start(marksClient), SHELL_MENUS_2);
     const [clear] = menus!.fileMenu!('a.md') as FeatureMenuItem[];
     clear!.run();
     await vi.waitFor(() => expect(ctx.notified).toEqual([{ text: 'Your marks in a.md are cleared.', kind: 'info', document: false }]));
@@ -65,7 +65,7 @@ describe('the marks example’s page part', () => {
     const part = ctx.start(marksClient);
     const [view] = contributionsOf(part, SHELL_VIEWS);
     expect(view!.newItems!(fakeNavigation())).toEqual([{ command: 'hello', testid: 'context:example-hello' }]);
-    contributionsOf(part, SHELL_MENUS)[0]!.commands!.find((c) => c.id === 'hello')!.run!();
+    contributionsOf(part, SHELL_MENUS_2)[0]!.commands!.find((c) => c.id === 'hello')!.run!();
     expect(ctx.notified.map((n) => n.text)).toEqual(['Hello from marks.']);
   });
 });

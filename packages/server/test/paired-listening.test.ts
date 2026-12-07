@@ -12,7 +12,7 @@ vi.mock('@kuraa-writer/host', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kuraa-writer/host')>()),
   serverAdds: async () => ({
     addKeyPair: () => ({ publicKey: Buffer.alloc(32, 1), secretKey: Buffer.alloc(64, 1) }),
-    newPairing: () => ({ pair: 'pairing-1', secret: 'secret' }),
+    newClaim: () => 'claim',
     serverLine: () => 'line',
     listenForAdds: async () => {
       dht.listens++;

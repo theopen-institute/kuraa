@@ -33,8 +33,8 @@ A contribution to a point the manifest does not name is refused.
 
 | Point | Its kit | What a contribution is |
 |---|---|---|
-| `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) |
-| `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
+| `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) (2.0, `SHELL_SURFACES_2`; 1.x still served) |
+| `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's (2.0, `SHELL_MENUS_2`; 1.0 still served) |
 | `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | page-kit | A folder's tab or a page of its own (2.0, `SHELL_TABS_2`; 1.0, which took a document's surface too, still served) |
 | `shell.document-surface` | page-kit | A document's surface: what draws a document in its tab, as Kuraa's editor does (`SHELL_DOCUMENT_SURFACE`; split out of `shell.tabs` 1) |
@@ -302,7 +302,12 @@ over the text (`top()`) and the pane's foot (`foot()`). Once the document is ope
 to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's:
 `kuraa.prosemirror` 1.2's, so a surface giving it and a reader asking it name that point), and the shell, the surfaces
 about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`, `DocumentMenuContext.opened()`; a
-component naming the `OpenDocument` type, or any of the frame's, names `shell.document-surface`); what the person may do is the room's (`mayChange()`). A past version of the document
+component naming the `OpenDocument` type, or any of the frame's, names `shell.document-surface`). ProseMirror's view
+reaches a surface and the ⋯ menu as it reaches the shell, `kuraa.prosemirror` 1.2's wherever it is read: a surface's
+frame over an editor (`frame.editor`, that editor's), the open document's beside it (`frame.document.view()`) and the
+⋯ menu's (`view()`), the last two as `opened()?.view()` gives it; a component reading any of them names `kuraa.prosemirror` 1.2 and
+depends on `@kuraa-writer/prosemirror-kit`, and `check` says where one does not. A surface or a menu that does without
+the view names `shell.surfaces` or `shell.menus` alone, and a ProseMirror major leaves it as it is. What the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
 the shell's. Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
@@ -525,11 +530,13 @@ Once the kits are published, a point's new major is an addition, not a replaceme
   no change, and no rebuild.
 - **A point split keeps what it moved.** Where a new major moves members to a point of their own (`kuraa.page` 6 left
   `ctx.drag` to `kuraa.drag` 1.0, `ctx.files` to `kuraa.page.files` 1.0 and `ctx.window` to `kuraa.page.window` 1.0;
-  `kuraa.rooms` 2 and `kuraa.formats` 2 left their ProseMirror members to `kuraa.prosemirror` 1.2; `kuraa.host` 6 left
+  `kuraa.rooms` 2 and `kuraa.formats` 2 left their ProseMirror members to `kuraa.prosemirror` 1.2, and `shell.surfaces` 2
+  and `shell.menus` 2 the editor's views (`frame.editor`, `frame.document.view()`, the ⋯ menu's `view()`); `kuraa.host` 6 left
   person parts, credentials and downloads to `kuraa.host.person`, `.credentials` and `.downloads` 1.0), a component
   naming the old major is given them as if its manifest named the new point too: a component built against
-  `kuraa.page` 5 drags, lists files and opens dialogs as it did, and one built against `kuraa.host` 5 has its person
-  part, its credentials and its downloads.
+  `kuraa.page` 5 drags, lists files and opens dialogs as it did, one built against `kuraa.host` 5 has its person
+  part, its credentials and its downloads, and a surface or a menu built against `shell.surfaces` 1 or `shell.menus` 1
+  (`contribute(SHELL_SURFACES, …)`, `contribute(SHELL_MENUS, …)`) is read as 2's and given the view as before.
 - **Your manifest decides.** Name the major you built against (`"shell.tabs": "1.2"`): a Kuraa serving it, newest or
   older, runs your component; one serving neither refuses it, saying what it offers. `check` reads your code against the
   major you name: it says where you use a member of a major your manifest does not name (an old `SHELL_TABS` while you

@@ -537,3 +537,145 @@ describe('pnpm release, its notes (0261)', () => {
     expect((await run(dir, ['0.3.0', '--notes', join(dir, 'none.md')])).said).toContain('there is no such file');
   });
 });
+
+/** A run of a CI workflow as GitHub's API lists it: named as the workflow is now, found by its file. */
+const ciRun = (sha: string, name: string, conclusion: string | null, status = 'completed') => ({ name: `CI: ${name}`, path: `.github/workflows/${name.toLowerCase()}.yml`, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
+/** fn run against a GitHub made up here, whose API lists `runs` as they are when asked (head_sha=… asks for one commit's). */
+async function withGitHub<T>(runs: ReturnType<typeof ciRun>[], fn: () => Promise<T>): Promise<T> {
+  const github = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    const sha = new URL(req.url ?? '', 'http://x').searchParams.get('head_sha');
+    res.end(JSON.stringify({ workflow_runs: sha ? runs.filter((r) => r.head_sha === sha) : runs }));
+  });
+  await new Promise<void>((ok) => github.listen(0, '127.0.0.1', ok));
+  const prior = ENV.GITHUB_API_URL;
+  ENV.GITHUB_API_URL = `http://127.0.0.1:${(github.address() as AddressInfo).port}`;
+  ENV.KURAA_RELEASE_REPO = 'someone/kuraa';
+  try {
+    return await fn();
+  } finally {
+    if (prior === undefined) delete ENV.GITHUB_API_URL;
+    else ENV.GITHUB_API_URL = prior;
+    delete ENV.KURAA_RELEASE_REPO;
+    github.close();
+  }
+}
+/** The note left on commit c of origin for a release on green, or '' where none is. */
+const intentOn = (origin: string, c: string) => {
+  try {
+    return git(origin, 'notes', '--ref=refs/notes/release', 'show', c);
+  } catch {
+    return '';
+  }
+};
+/** The three on a commit, each as given: a conclusion, or null for still running. */
+const three = (sha: string, check: string | null, tauri: string | null, browsers: string | null) =>
+  ([['Check', check], ['Tauri', tauri], ['Browsers', browsers]] as const).map(([n, c]) => ciRun(sha, n, c, c ? 'completed' : 'in_progress'));
+/** A second checkout of origin able to run the release script (what the workflow's is). */
+const withPackages = (other: string) => symlinkSync(resolve(import.meta.dirname, '../../../node_modules'), join(other, 'node_modules'), 'junction');
+
+describe('pnpm release on green (0452)', () => {
+  it('asked for: checked now, the notes left on the candidate while CI runs; refused where it failed; released at once where it passed', async () => {
+    const { dir, origin } = repository();
+    expect((await release(dir, '--candidate', '0.2.0')).status).toBe(0);
+    const tip = git(origin, 'rev-parse', 'candidate/v0.2.0');
+    const runs = three(tip, 'success', null, null);
+    await withGitHub(runs, async () => {
+      const asked = await run(dir, ['0.2.0', '--when-green', '--notes', NOTES]);
+      expect(asked.said).toContain('release: v0.2.0 will be released by GitHub once CI passes on candidate/v0.2.0');
+      expect(asked.said).toContain('Tauri is still running on it');
+      expect(asked.status).toBe(0);
+      expect(intentOn(origin, tip)).toBe('Kuraa-Release: v0.2.0\n\n## New\n\n- Things.');
+      expect(git(origin, 'tag', '--list')).toBe('');
+      // Asked again with the notes rewritten: the note on the commit is the new one.
+      const rewritten = join(mkdtempSync(join(tmpdir(), 'kuraa-release-notes-')), 'notes.md');
+      writeFileSync(rewritten, '## New\n\n- Better things.\n');
+      expect((await run(dir, ['0.2.0', '--when-green', '--notes', rewritten])).status).toBe(0);
+      expect(intentOn(origin, tip)).toBe('Kuraa-Release: v0.2.0\n\n## New\n\n- Better things.');
+
+      runs.splice(0, runs.length, ...three(tip, 'success', 'failure', null));
+      const refused = await run(dir, ['0.2.0', '--when-green', '--notes', NOTES]);
+      expect(refused.status).toBe(1);
+      expect(refused.said).toContain('Tauri failed on it');
+
+      runs.splice(0, runs.length, ...three(tip, 'success', 'success', 'success'));
+      const now = await run(dir, ['0.2.0', '--when-green', '--notes', NOTES]);
+      expect(now.said).toContain('release: pushed v0.2.0');
+      expect(now.status).toBe(0);
+      expect(git(origin, 'rev-parse', 'v0.2.0^{commit}^')).toBe(tip);
+    });
+  });
+
+  it('released by the workflow (--on-green) once all three pass, with the notes left, a fix pushed since included; nothing where not asked, waiting or failed', async () => {
+    const { dir, origin, other } = repository();
+    withPackages(other);
+    const onGreen = () => run(other, ['0.2.0', '--on-green']);
+    expect((await release(dir, '--candidate', '0.2.0')).status).toBe(0);
+    const tip = git(origin, 'rev-parse', 'candidate/v0.2.0');
+    const runs = three(tip, 'success', null, null);
+    await withGitHub(runs, async () => {
+      const unasked = await onGreen();
+      expect(unasked.said).toContain('v0.2.0 was not asked to be released on green');
+      expect(unasked.status).toBe(0);
+      expect((await run(dir, ['0.2.0', '--when-green', '--notes', NOTES])).status).toBe(0);
+
+      // A fix pushed to the candidate after the asking: released with the notes left before it.
+      const tree = join(dir, '.claude/worktrees/candidate-v0.2.0');
+      const fixed = commit(tree, 'Fix');
+      git(tree, 'push', '-q', 'origin', 'candidate/v0.2.0');
+      runs.splice(0, runs.length, ...three(fixed, 'success', 'success', null));
+      const waiting = await onGreen();
+      expect(waiting.said).toContain('release: v0.2.0 waits for CI on');
+      expect(waiting.said).toContain('Browsers is still running on it');
+      expect(waiting.status).toBe(0);
+      runs.splice(0, runs.length, ...three(fixed, 'success', 'success', 'failure'));
+      const failed = await onGreen();
+      expect(failed.said).toContain('v0.2.0 not released on green');
+      expect(failed.said).toContain('Browsers failed on it');
+      expect(failed.status).toBe(0);
+      expect(git(origin, 'tag', '--list')).toBe('');
+
+      runs.splice(0, runs.length, ...three(fixed, 'success', 'success', 'success'));
+      const released = await onGreen();
+      expect(released.said).toMatch(/release: the notes were left on \w+; pushed to the candidate since \(1\):\n\s+\w+ Fix/);
+      expect(released.said).toContain('release: pushed v0.2.0');
+      expect(released.said).toContain('release: released on green');
+      expect(released.status).toBe(0);
+      const at = git(origin, 'rev-parse', 'v0.2.0^{commit}');
+      expect(git(origin, 'rev-parse', `${at}^`)).toBe(fixed);
+      expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(at);
+      expect(git(origin, 'tag', '--list', '--format=%(contents)', 'v0.2.0')).toBe('Kuraa 0.2.0\n\n## New\n\n- Things.');
+      expect(version(origin, at)).toBe('0.2.0');
+      // The workflow's checkout made no candidate of its own.
+      expect(existsSync(join(other, '.claude/worktrees'))).toBe(false);
+      // Once more (the release commit's own runs finishing): released already.
+      const again = await onGreen();
+      expect(again.said).toContain('release: v0.2.0 is released already');
+      expect(again.status).toBe(0);
+
+      // Here, afterwards: the candidate brought to the release, for merge-to-main.
+      const here = await run(dir, ['0.2.0']);
+      expect(here.said).toContain('release: v0.2.0 is out (released on green, or from another checkout), and candidate/v0.2.0 is at it here');
+      expect(here.status).toBe(0);
+      expect(git(tree, 'rev-parse', 'HEAD')).toBe(at);
+      expect(git(tree, 'status', '--porcelain')).toBe('');
+      expect(version(tree)).toBe('0.2.0');
+    });
+  });
+
+  it('brings the candidate here once origin has deleted its own (the release published)', async () => {
+    const { dir, origin, other } = repository();
+    withPackages(other);
+    expect((await release(dir, '--candidate', '0.2.0')).status).toBe(0);
+    const tip = git(origin, 'rev-parse', 'candidate/v0.2.0');
+    // Released elsewhere (as on GitHub), then the Release workflow's publish deletes origin's candidate.
+    expect((await run(other, ['0.2.0', '--notes', NOTES])).status).toBe(0);
+    const at = git(origin, 'rev-parse', 'v0.2.0^{commit}');
+    expect(git(origin, 'rev-parse', `${at}^`)).toBe(tip);
+    git(origin, 'branch', '-D', 'candidate/v0.2.0');
+    const here = await run(dir, ['0.2.0']);
+    expect(here.said).toContain('release: v0.2.0 is out (released on green, or from another checkout)');
+    expect(here.status).toBe(0);
+    expect(git(join(dir, '.claude/worktrees/candidate-v0.2.0'), 'rev-parse', 'HEAD')).toBe(at);
+  });
+});

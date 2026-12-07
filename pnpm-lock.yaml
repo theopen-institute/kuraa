@@ -573,6 +573,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
@@ -978,6 +981,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../text-type
@@ -1879,6 +1885,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2043,6 +2052,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -2170,6 +2182,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

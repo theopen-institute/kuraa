@@ -17,9 +17,9 @@
       "kuraa.page.window": "1.0",
       "kuraa.prosemirror": "1.2",
       "editor.plugins": "1.0",
-      "shell.menus": "1.0",
+      "shell.menus": "2.0",
       "shell.settings": "1.0",
-      "shell.surfaces": "1.0",
+      "shell.surfaces": "2.0",
       "shell.document-surface": "1.0"
     }
   },

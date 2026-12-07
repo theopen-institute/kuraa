@@ -4,9 +4,15 @@
 // and the frame's role and label. Everything inside the frame is the surface's own, drawn into the element `mount` is
 // given, as every contribution is drawn.
 //
-// A surface is a contribution to the shell's point, `shell.surfaces` (`contribute(SHELL_SURFACES, { … })`), and the
-// manifest of the feature contributing it requires the point (`"requires": { "shell.surfaces": "1.0" }`). It is opened by its
-// keys (`opens`), or by any page half with `ctx.window.open(id, arg)`.
+// A surface is a contribution to the shell's point, `shell.surfaces` (`contribute(SHELL_SURFACES_2, { … })`), and the
+// manifest of the feature contributing it requires the point (`"requires": { "shell.surfaces": "2.0" }`). It is opened by
+// its keys (`opens`), or by any page half with `ctx.window.open(id, arg)`.
+//
+// shell.surfaces 2.0 (0434 §5): the same members as 1's, but the editor's views (`SurfaceFrame.editor`,
+// `SurfaceDocument.view()`), ProseMirror's, are `kuraa.prosemirror`'s, so that a ProseMirror major majors that point
+// alone; a surface reading them names it too. Its members are marked `@since shell.surfaces 2.n`; 1's token and type stay
+// beside them (`SHELL_SURFACES`, `Surface1`), marked `@since shell.surfaces 1.0`, until a planned major of page-kit
+// (0434 §2), and 1.2 is served (src/translate/shell-surfaces-1.ts).
 import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import { extensionPoint, type ExtensionPoint } from '@kuraa-writer/feature-kit';
@@ -19,18 +25,18 @@ import type { WindowClosing } from './window.js';
  * A region of the window (0417 §2): `navigation`, the column at the left (the sidebar), one surface at a time;
  * `side`, the right-hand column (the inspector's); `beside`, next to the open document (today's side panels); `foot`,
  * a low strip at the page's foot, for a count or a status (0120), each beside the others, shown while the page is alone
- * too. A surface in a region stays until it is closed. @since shell.surfaces 1.0
+ * too. A surface in a region stays until it is closed. @since shell.surfaces 2.0
  */
 export type SurfaceRegion = 'navigation' | 'side' | 'beside' | 'foot';
 
 /**
  * A place in the window's layer, for what comes and goes (0417 §2): `dialog`, over the whole page, modal (quick open);
  * `over`, over the open document's top left (the Outline's); `over-editor`, over an editor's top right, each editor
- * its own (find's bar). One surface at a time in each: one opened closes the one before. @since shell.surfaces 1.0
+ * its own (find's bar). One surface at a time in each: one opened closes the one before. @since shell.surfaces 2.0
  */
 export type SurfaceLayer = 'dialog' | 'over' | 'over-editor';
 
-/** Where the shell places a surface: in a region, or in the layer. @since shell.surfaces 1.0 */
+/** Where the shell places a surface: in a region, or in the layer. @since shell.surfaces 2.0 */
 export type SurfacePlace = { region: SurfaceRegion; layer?: never } | { layer: SurfaceLayer; region?: never };
 
 /**
@@ -42,11 +48,11 @@ export type SurfacePlace = { region: SurfaceRegion; layer?: never } | { layer: S
  * - `hidden`: not shown at a phone's width (navigation's own menu stands in for one in `navigation`).
  *
  * Where not said: a drawer in `navigation`, a sheet in `side` and `beside`, and in the layer as on a computer.
- * @since shell.surfaces 1.0
+ * @since shell.surfaces 2.0
  */
 export type SurfaceNarrow = 'drawer' | 'sheet' | 'full' | 'hidden';
 
-/** How a surface is opened by its keys: a command the shell makes for it. @since shell.surfaces 1.0 */
+/** How a surface is opened by its keys: a command the shell makes for it. @since shell.surfaces 2.0 */
 export interface SurfaceOpens {
   /**
    * The command's id among its feature's commands (a menu names it as `{ command }`): the surface's id after its
@@ -69,7 +75,7 @@ export interface SurfaceOpens {
 /**
  * The frame the shell keeps around a surface, as the surface is given it. What a frame in a region or a layer has of
  * its own: the navigation region's, the core's navigation (`navigation`); the over-editor layer's, its editor
- * (`editor`). @since shell.surfaces 1.0
+ * (`editor`). @since shell.surfaces 2.0
  */
 export interface SurfaceFrame {
   /** The surface's id. */
@@ -86,7 +92,11 @@ export interface SurfaceFrame {
   close(): void;
   /** Whether its narrow form is in use now (the window is as narrow as its form is for). */
   narrow(): boolean;
-  /** The editor it is over, in the over-editor layer; null elsewhere. */
+  /**
+   * The editor it is over, in the over-editor layer; null elsewhere. ProseMirror's view, so `kuraa.prosemirror`'s (0434
+   * §5): a surface reading it names that point.
+   * @since kuraa.prosemirror 1.2
+   */
   readonly editor: EditorView | null;
   /**
    * The open document, beside which it is drawn (in `beside`, `side`, `foot`, and the `over` and `dialog` layers);
@@ -105,11 +115,16 @@ export interface SurfaceFrame {
   readonly navigation: NavigationRegion | null;
 }
 
-/** The open document, as a surface beside it is given it (`SurfaceFrame.document`). @since shell.surfaces 1.0 */
+/** The open document, as a surface beside it is given it (`SurfaceFrame.document`). @since shell.surfaces 2.0 */
 export interface SurfaceDocument {
   /** Its path, if one is open (it changes: `onChange` says when); the document's while a version is shown in its place. */
   path(): string | null;
-  /** Its live view, while it is open and ready; null while a version is shown in its place. */
+  /**
+   * Its live view, while it is open and ready; null while a version is shown in its place. ProseMirror's view, so
+   * `kuraa.prosemirror`'s (0434 §5): a surface reading it names that point. As `opened()?.view()` gives it, where the
+   * open document's surface is ProseMirror's.
+   * @since kuraa.prosemirror 1.2
+   */
   view(): EditorView | null;
   /** Its state for the surface's feature, while it is open. */
   state(): FeatureState | null;
@@ -133,7 +148,7 @@ export interface SurfaceDocument {
 /**
  * What the core gives a surface in the navigation region (`SurfaceFrame.navigation`): the workspace, its connection, the
  * core's menus, the search, the views, and putting navigation away. Everything here is the core's: navigation only
- * places it. @since shell.surfaces 1.0
+ * places it. @since shell.surfaces 2.0
  */
 export interface NavigationRegion {
   /**
@@ -160,13 +175,13 @@ export interface NavigationRegion {
     /**
      * `chosen`: told of a workspace chosen from this menu, the open one too, before it is opened (0429: navigation
      * then shows it, leaving a person's view).
-     * @since shell.surfaces 1.1
+     * @since shell.surfaces 2.0
      */
     o?: {
       chosen?(id: string): void;
       /**
        * The workspaces alone, to choose among: none to add, no Settings, not `more` (0429: *Into ▾* above a view of yours).
-       * @since shell.surfaces 1.2
+       * @since shell.surfaces 2.0
        */
       workspacesOnly?: boolean;
     },
@@ -209,7 +224,7 @@ export interface NavigationRegion {
   /**
    * The navigation views that are on, from every feature (their contributions to `shell.views`, 0424), each to draw
    * where navigation chooses; `keys`: those that show it, where it has any it was given (0176); `scope`, whose it is
-   * (0429, `NavigationView.scope`; `@since shell.surfaces 1.1`), `'workspace'` where the view does not say.
+   * (0429, `NavigationView.scope`; shell.surfaces 1.1), `'workspace'` where the view does not say.
    */
   views(): { key: string; label: string; icon?: FileIcon; keys?: string; scope?: 'workspace' | 'person'; mount(element: HTMLElement): () => void }[];
   /**
@@ -233,11 +248,11 @@ export interface NavigationRegion {
  * What a surface draws, into the element of its frame, and how to stop: told how it closed (`escape`, `away`: the
  * shell closed it, its editor gone, another opened in the layer as `replaced`; `done`: its own `close`), once it is off
  * the page and focus is back where the shell gives it. A transient surface is drawn each time it opens; one in a
- * region, while it is in place. @since shell.surfaces 1.0
+ * region, while it is in place. @since shell.surfaces 2.0
  */
 export type SurfaceMount = (element: HTMLElement, surface: SurfaceFrame) => ((how: WindowClosing) => void) | void;
 
-/** A surface (0417 §2): a contribution to `shell.surfaces`. @since shell.surfaces 1.0 */
+/** A surface (0417 §2): a contribution to `shell.surfaces`. @since shell.surfaces 2.0 */
 export interface Surface {
   /**
    * Its id, as `ctx.window.open` names it: its feature's id (`quickopen`, `sidebar`), or that, a dot, and a name of its
@@ -281,8 +296,23 @@ export interface Surface {
   mount: SurfaceMount;
 }
 
-/** The shell's surfaces (0417 §2), version 1: a feature contributes one with `contribute(SHELL_SURFACES, …)`. @since shell.surfaces 1.0 */
-export const SHELL_SURFACES = extensionPoint<Surface>('shell.surfaces', 1);
+/** The shell's surfaces (0417 §2), version 2: a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
+export const SHELL_SURFACES_2 = extensionPoint<Surface>('shell.surfaces', 2);
+
+/**
+ * A surface in shell.surfaces 1: the same shape as 2's, its frame's editor view (`SurfaceFrame.editor`) and the open
+ * document's (`SurfaceDocument.view()`) given whatever its manifest names, where 2 has them `kuraa.prosemirror`'s
+ * (0434 §5). Served: a component naming `shell.surfaces` 1 is taken to name `kuraa.prosemirror` 1.2 too.
+ * @since shell.surfaces 1.0
+ */
+export type Surface1 = Surface;
+
+/**
+ * The shell's surfaces (0417 §2), version 1: `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
+ * §4); new code contributes to `SHELL_SURFACES_2`.
+ * @since shell.surfaces 1.0
+ */
+export const SHELL_SURFACES = extensionPoint<Surface1>('shell.surfaces', 1);
 
 /** Whether an id is one a feature may give a surface: its own, or its own, a dot, and a name. */
 export const surfaceIdOf = (feature: string, id: string): boolean =>

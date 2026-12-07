@@ -2396,6 +2396,20 @@ export class Hub {
         return send(res, 200, { server: await this.servers.set(one[1]!, b) });
       }
       if (one && req.method === 'DELETE') return send(res, 200, await this.servers.remove(one[1]!));
+      // Its owner and admins (0451): listed; words for an admin; an admin taken off, or made the owner.
+      const people = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people$/.exec(url.pathname);
+      if (people && req.method === 'GET') return send(res, 200, await this.servers.people(people[1]!));
+      const words = /^\/hub\/api\/servers\/([0-9a-f]{64})\/admin-words$/.exec(url.pathname);
+      if (words && req.method === 'POST') return send(res, 201, await this.servers.adminWords(words[1]!));
+      const person = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people\/([0-9a-f]{64})(\/owner)?$/.exec(url.pathname);
+      if (person && req.method === 'DELETE' && !person[3]) {
+        await this.servers.removeAdmin(person[1]!, person[2]!);
+        return send(res, 200, { ok: true });
+      }
+      if (person && req.method === 'POST' && person[3]) {
+        await this.servers.makeOwner(person[1]!, person[2]!);
+        return send(res, 200, { ok: true });
+      }
       return send(res, 404, { error: 'No such route' });
     }
     // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.

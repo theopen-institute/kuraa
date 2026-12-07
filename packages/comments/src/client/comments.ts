@@ -25,7 +25,7 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa-writer/devices/contract';
 import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
@@ -1278,7 +1278,7 @@ export const commentsPage = definePage('comments', (ctx) => {
       contribute(KINDS, commentsKind),
       // Done in the open document, by its editor (commands, in ownEditor()), with the focus there.
       contribute(EDITOR_PLUGINS, { open: () => ownEditor() }),
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         group: 'Comments',
         commands: [
           { id: 'comment', label: 'Comment', keys: COMMENT_KEYS, about: 'editor', help: 'Comment on the selected text, in a box beside it (↵ saves)' },
@@ -1289,7 +1289,7 @@ export const commentsPage = definePage('comments', (ctx) => {
         documentMenu: () => [{ command: COMMENTS, testid: 'menu-comments' }],
       }),
       // Beside the document, and beside a PDF too (0214), listing its comments and highlights.
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: COMMENTS,
         label: 'Comments',
         place: { region: 'beside' },
@@ -1298,7 +1298,7 @@ export const commentsPage = definePage('comments', (ctx) => {
         opens: { keys: PANEL_KEYS, help: 'Show the document’s comments' },
         mount: (element, surface) => mountCommentsPanel(element, ctx, surface),
       }),
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: RECENT_SURFACE,
         label: 'Recent comments',
         place: { region: 'beside' },

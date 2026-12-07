@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BYTES, defineRoute, RouteError } from '@kuraa-writer/feature-kit';
 import { defineHost, route } from '@kuraa-writer/host-kit';
-import { definePage, SHELL_MENUS, type DocumentVersion, type PageContext } from '@kuraa-writer/page-kit';
+import { definePage, SHELL_MENUS_2, type DocumentVersion, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
 import { contributionsOf, fakeBlocks, fakeCode, fakeDocumentTabFrame, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakeOpenDocument, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
@@ -193,7 +193,7 @@ describe('a page part’s fake context', () => {
     ctx.setSettings({ size: 3 });
     expect(sizes).toEqual([2, 0]);
     expect(ctx.listening()).toBe(0);
-    expect(contributionsOf(ctx.start(definePage('test', () => ({ contributes: [] }))), SHELL_MENUS)).toEqual([]);
+    expect(contributionsOf(ctx.start(definePage('test', () => ({ contributes: [] }))), SHELL_MENUS_2)).toEqual([]);
   });
 
   it('gives the services given, none where given none, and throws for one its manifest does not name', () => {

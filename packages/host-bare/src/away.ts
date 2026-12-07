@@ -4,8 +4,11 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
-/** A workspace folder under `from` moved to the same place under `to`; null where it is not under `from`. */
-function under(dir: string, from: string, to: string): string | null {
+/**
+ * A workspace folder under `from` moved to the same place under `to`; null where it is not under `from`. By the
+ * platform's own paths (`relative`), not by a `/`: on Windows a folder's path goes by `\`.
+ */
+export function under(dir: string, from: string, to: string): string | null {
   const rel = relative(from, dir);
   if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
   return join(to, rel);

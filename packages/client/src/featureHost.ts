@@ -10,7 +10,7 @@ import { addBlockRenderer } from './blockDrawings.js';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, SHELL_MENUS, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
 import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
@@ -820,13 +820,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
     .map(({ active, surface: x }) => ({ feature: active.feature.id, id: `${SURFACE}${x.id}`, label: x.label, keys: commands.value.find((c) => c.surface === x.id)?.keys, icon: x.icon! })));
 
   /** A feature's group, as its contributions to `shell.menus` say it (the first that does): its sheet's heading, its menus'. */
-  const groupOf = (f: ActiveFeature): string | undefined => ownTo(f, SHELL_MENUS).find((m) => m.group !== undefined)?.group;
+  const groupOf = (f: ActiveFeature): string | undefined => ownTo(f, SHELL_MENUS_2).find((m) => m.group !== undefined)?.group;
   // Commands (0091): each feature's, and one for each of its surfaces with keys and its views, with their keys bound
   // once (the first to claim keys has them; keys the app or a format has are never taken), filling menu items that name
   // them, and on the sheet. Each feature's from the shell's points (0417 §1: `shell.menus`, its search from
   // `shell.search`).
   const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, groupOf(f) ?? f.status.label, {
-    menus: ownTo(f, SHELL_MENUS),
+    menus: ownTo(f, SHELL_MENUS_2),
     // Only the slot's search has its keys (0417 §7).
     search: search.value?.active === f ? search.value.spec : null,
     surfaces: surfaces.value.filter((x) => x.active === f).map((x) => x.surface),
@@ -968,7 +968,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       try {
         // Its entries from `shell.menus` (0417 §1), each given the document.
         const document: DocumentMenuContext = { path, type, source, view: () => doc?.view() ?? null, header: () => doc?.header() ?? null, opened: () => doc };
-        entries = ownTo(f, SHELL_MENUS).flatMap((m) => m.documentMenu?.(document) ?? []);
+        entries = ownTo(f, SHELL_MENUS_2).flatMap((m) => m.documentMenu?.(document) ?? []);
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);
         continue;
@@ -1026,7 +1026,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function fileMenu(path: string): ContextItem[] {
     return features.value.flatMap((f) => {
       try {
-        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS).flatMap((m) => m.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid }));
+        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS_2).flatMap((m) => m.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid }));
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to a file's menu`, e);
         return [];
@@ -1047,7 +1047,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   /** Their lines on the Markdown and shortcuts sheet, as editor modules' are given: their commands' keys, then their own lines. */
   const help = computed(() => Object.fromEntries(features.value.flatMap((f) => {
-    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id)), ...ownTo(f, SHELL_MENUS).flatMap((m) => m.help ?? [])];
+    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id)), ...ownTo(f, SHELL_MENUS_2).flatMap((m) => m.help ?? [])];
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
 

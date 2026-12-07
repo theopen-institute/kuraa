@@ -7,7 +7,8 @@
 > for a workspace you have; it changes 0376's "servers do not follow you"): *"Yes, write the decision record and build
 > it."*
 
-**Status: decided by the owner; built.** It changes [0376](0376-your-workspaces-on-all-your-computers.md) (*Not
+**Status: decided by the owner; built.** *Changed by [0456](0456-pairing-makes-a-servers-people.md): its anonymous
+pairings are gone; pairing makes you the server's owner where it has none, else an admin (0451's roles).* It changes [0376](0376-your-workspaces-on-all-your-computers.md) (*Not
 servers*) and adds to [0099](0099-servers.md) (a server comes in by an invite link for a server, which its operator
 runs `server join` with) and [0171](0171-pairing-words.md) (pairing words, now carrying a server too). `PROTOCOL` is
 unchanged: what a workspace's devices say to each other is the same.

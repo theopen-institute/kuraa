@@ -2,13 +2,14 @@
 // (`shell.menus`, `shell.settings`, `shell.tabs`, `shell.document-surface`, a provider's point each: `shell.citing`, …),
 // the shell's views, the editor's and file marks, where its manifest names the point; one not named, or of another
 // major, refused and said. A component built against `shell.providers` 1 (retired, 0434 §5) gives to each provider's
-// point through it; one built against `shell.tabs` 1 gives its document tabs as surfaces (0434 §5).
+// point through it; one built against `shell.tabs` 1 gives its document tabs as surfaces (0434 §5); one built against
+// `shell.menus` 1 gives its menus as 2's, its manifest naming `kuraa.prosemirror` through it (0434 §5).
 import { describe, expect, it } from 'vitest';
-import { contribute, contributionsAsNewest, definePage, extensionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_DOCUMENT_SURFACE, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_TABS_2, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
+import { contribute, contributionsAsNewest, definePage, extensionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_DOCUMENT_SURFACE, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_TABS_2, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
 import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, tabsOf } from '../src/pointsInUse.js';
 import { PAGE_SERVED, pageAsServed } from '../src/pointsServed.js';
-import type { ActiveFeature } from '../src/features.js';
+import { namesPoint, type ActiveFeature } from '../src/features.js';
 
 const points = (p: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: {}, uses: {}, provides: {}, may: [], ...p });
 const status = (id: string, p?: FeaturePoints): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: true, companions: [], me: null, ...(p ? { points: p } : {}) });
@@ -19,9 +20,9 @@ const active = (id: string, contributions: readonly Contribution[], p?: FeatureP
 describe('the points the core reads', () => {
   it('take a feature’s own contributions where its manifest names the point', () => {
     const labels = active('labels', [contribute(KURAA_FILE_MARKS, { mark: (p) => (p === 'a.md' ? { label: 'Draft' } : null) })], points({ uses: { 'kuraa.file-marks': '1.0' } }));
-    const notes = active('notes', [contribute(SHELL_MENUS, { group: 'Notes', commands: [{ id: 'note', label: 'Note' }] })], points({ requires: { 'shell.menus': '1.0' } }));
+    const notes = active('notes', [contribute(SHELL_MENUS_2, { group: 'Notes', commands: [{ id: 'note', label: 'Note' }] })], points({ requires: { 'shell.menus': '2.0' } }));
     expect(contributedTo([labels, notes], KURAA_FILE_MARKS).map(({ active: a, value }) => [a.feature.id, value.mark('a.md')?.label ?? null])).toEqual([['labels', 'Draft']]);
-    expect(ownTo(notes, SHELL_MENUS).map((m) => m.group)).toEqual(['Notes']);
+    expect(ownTo(notes, SHELL_MENUS_2).map((m) => m.group)).toEqual(['Notes']);
     expect(contributes(labels, KURAA_FILE_MARKS)).toBe(true);
     expect(contributes(labels, EDITOR_FOOTER)).toBe(false);
   });
@@ -29,17 +30,17 @@ describe('the points the core reads', () => {
   it('refuse a feature’s own contributions its manifest does not name, or of another major, and say so', () => {
     const unnamed = active('quiet', [contribute(KURAA_FILE_MARKS, { mark: () => ({ label: 'x' }) })], points());
     const other = active('later', [contribute(extensionPoint<FileMarks>('kuraa.file-marks', 2), { mark: () => ({ label: 'x' }) })], points({ uses: { 'kuraa.file-marks': '2.0' } }));
-    const hushed = active('hush', [contribute(SHELL_MENUS, { commands: [{ id: 'hush', label: 'Hush' }] })], points());
-    const shellLater = active('menus', [contribute(extensionPoint<ShellMenus>('shell.menus', 2), { group: 'Later' })], points({ requires: { 'shell.menus': '2.0' } }));
+    const hushed = active('hush', [contribute(SHELL_MENUS_2, { commands: [{ id: 'hush', label: 'Hush' }] })], points());
+    const shellLater = active('menus', [contribute(extensionPoint<ShellMenus>('shell.menus', 3), { group: 'Later' })], points({ requires: { 'shell.menus': '3.0' } }));
     expect(contributedTo([unnamed, other], KURAA_FILE_MARKS)).toEqual([]);
-    expect(ownTo(hushed, SHELL_MENUS)).toEqual([]);
-    expect(ownTo(shellLater, SHELL_MENUS)).toEqual([]);
+    expect(ownTo(hushed, SHELL_MENUS_2)).toEqual([]);
+    expect(ownTo(shellLater, SHELL_MENUS_2)).toEqual([]);
     expect(pointRefusals([unnamed, other, hushed, shellLater]).map((r) => [r.feature, r.text])).toEqual([
       ['quiet', expect.stringContaining('its manifest does not name it ("uses": { "kuraa.file-marks": "1.0" })')],
       ['later', expect.stringContaining('written for kuraa.file-marks@2')],
       // A shell's point is named in "requires".
-      ['hush', expect.stringContaining('its manifest does not name it ("requires": { "shell.menus": "1.0" })')],
-      ['menus', expect.stringContaining('written for shell.menus@2')],
+      ['hush', expect.stringContaining('its manifest does not name it ("requires": { "shell.menus": "2.0" })')],
+      ['menus', expect.stringContaining('written for shell.menus@3')],
     ]);
     // Before the host has said a manifest (navigation as the page starts), a feature's own are taken.
     expect(contributedTo([active('quiet', unnamed.feature.contributes)], KURAA_FILE_MARKS)).toHaveLength(1);
@@ -119,5 +120,21 @@ describe('the points the core reads', () => {
     expect(providersFor([old], 'citing')).toEqual([]);
     // As the page reads any half's contributions: the same through the kits' tables.
     expect(contributionsAsNewest(PAGE_SERVED, [contribute(SHELL_PROVIDERS, { openLink: () => false })]).map((c) => c.point.id)).toEqual(['shell.open-link']);
+  });
+
+  it('read a component built against shell.menus 1 as giving to 2, its manifest naming kuraa.prosemirror through it (0434 §5)', () => {
+    const named = { requires: { 'kuraa.page': '6.0', 'shell.menus': '1.0' } };
+    const menus: ShellMenus = { group: 'Old', commands: [{ id: 'old', label: 'Old' }], documentMenu: (doc) => [{ note: doc.view() ? 'a view' : 'no view' }] };
+    const page = pageAsServed(definePage('old', () => ({ contributes: [contribute(SHELL_MENUS, menus)] })), named);
+    const contributes = page.page({} as never)!.contributes!;
+    expect(contributes.map((c) => c.point)).toEqual([SHELL_MENUS_2]);
+    const old = active('old', contributes, points(named));
+    expect(pointRefusals([old])).toEqual([]);
+    // The same contribution, read as 2's: its ⋯ menu given the view as before.
+    expect(ownTo(old, SHELL_MENUS_2)).toEqual([menus]);
+    expect(namesPoint(points(named), 'kuraa.prosemirror')).toBe(true);
+    expect(namesPoint(points({ requires: { 'shell.menus': '2.0' } }), 'kuraa.prosemirror')).toBe(false);
+    // Not through the harness: an old contribution is of a major the page no longer reads.
+    expect(pointRefusals([active('raw', [contribute(SHELL_MENUS, menus)], points(named))]).map((r) => r.text)).toEqual([expect.stringContaining('written for shell.menus@1')]);
   });
 });

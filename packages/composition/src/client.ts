@@ -9,7 +9,7 @@
 // elsewhere. It reads the open document's common reads (`OpenDocument`: its header, its type and text); ProseMirror's
 // view only where it is ProseMirror's (its plugins, and the words counted from the view's document as it is typed,
 // without writing the text out at every change).
-import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type OpenDocument, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type OpenDocument, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { liveWords, proseWords, targetOf } from '@kuraa-writer/feature-kit/workspace';
 import { fade, refresh, typewriter } from './plugins.js';
@@ -101,7 +101,7 @@ export const compositionPage = definePage('composition', (ctx) => {
   const stopPrefs = onPrefs(() => composing && show());
   return {
     contributes: [
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         group: S.label,
         commands: [{ id: 'compose', label: S.label, keys: KEYS, about: 'document', run: () => toggle(ctx), help: S.help }],
         documentMenu: () => [{ label: S.menu, keys: KEYS, testid: 'menu-composition', run: () => toggle(ctx) }],
@@ -109,7 +109,7 @@ export const compositionPage = definePage('composition', (ctx) => {
       contribute(EDITOR_PLUGINS, {
         open: () => ({ plugins: () => [typewriter(() => composing && prefs().typewriter), fade(() => composing && prefs().fade)] }),
       }),
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: COUNT,
         label: S.countLabel,
         place: { region: 'foot' },

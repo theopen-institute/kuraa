@@ -28,7 +28,9 @@ import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
-import { Paired, type PairingShown } from './paired.js';
+import { Paired } from './paired.js';
+import type { PeopleShown } from './people.js';
+export type { PeopleShown } from './people.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
 export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
@@ -253,9 +255,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     await unlock();
     throw e;
   }
-  // Its pairings (0442): people who hand it workspaces from their own computers. Not started (no DHT): said, and the
-  // server goes on, taking workspaces by `server join` as before; `server pair` tries again, and offers no words while
-  // it is not listening.
+  // Its people (0442, 0451, 0456): its owner and admins, who hand it workspaces from their own computers. Not started
+  // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
+  // and offers no words while it is not listening.
   const paired = new Paired({
     data,
     signing,
@@ -560,7 +562,7 @@ export async function retireServerKey(data = defaultServerData()): Promise<{ id:
 /**
  * Its second step, the server stopped (0112): the old key put aside
  * (keys-retired/), and every workspace's copy and device key deleted, with its
- * seats and pairings (0453, L5), so the next start makes a new key and holds nothing; each workspace's owner then
+ * seats (0453, L5), so the next start makes a new key and holds nothing; each workspace's owner then
  * invites it again. `force`: though its key was not given up first (the old
  * key is then blocked only where an owner blocks it). Returns the workspaces it
  * held, by name.
@@ -584,10 +586,10 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
     // The copies first, the key last (0121): stopped halfway, the next start is still the old server, which holds less.
     await rm(join(dir, 'workspaces'), { recursive: true, force: true });
     await rm(join(dir, 'devices'), { recursive: true, force: true });
-    // Its seats too, their keys, sessions and passkeys with them, and its pairings (0453, L5): a server given a new key
-    // because its computer may be in other hands starts with no one signed in; the pairings' lines name the old key.
+    // Its seats too, their keys, sessions and passkeys with them (0453, L5): a server given a new key because its
+    // computer may be in other hands starts with no one signed in. Its owner and admins (people.json, 0456) stay: their
+    // identities are no secret, and the first to pair again must not take it.
     await rm(join(dir, 'seats'), { recursive: true, force: true });
-    await rm(join(dir, 'paired.json'), { force: true });
     if (key) {
       const aside = join(dir, 'keys-retired');
       await mkdir(aside, { recursive: true, mode: 0o700 });
@@ -601,12 +603,13 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
 }
 
 /**
- * Pair the running server with a person (0442): three words to type in the app (Settings › You › Your servers), for
- * ten minutes. `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
+ * Pair the running server with a person (0442, 0456): three words to type in the app (Settings › You › Your servers),
+ * for ten minutes, making whoever types them its owner where it has none, else an admin; with `owner`, the owner.
+ * `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
  */
-export async function pairServer(data = defaultServerData()): Promise<{ code: string; expires: number; until: Promise<string> }> {
+export async function pairServer(data = defaultServerData(), o: { owner?: boolean } = {}): Promise<{ code: string; expires: number; until: Promise<string> }> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: {} });
+  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: o.owner ? { role: 'owner' } : {} });
   const until = (async () => {
     for (;;) {
       await new Promise((r) => setTimeout(r, 1000));
@@ -617,16 +620,22 @@ export async function pairServer(data = defaultServerData()): Promise<{ code: st
   return { code, expires, until };
 }
 
-/** The running server's pairings (0442): each by id, when made, and when last used and by which computer. */
-export async function pairedServer(data = defaultServerData()): Promise<PairingShown[]> {
+/** The running server's owner and admins (0451). */
+export async function peopleServer(data = defaultServerData()): Promise<PeopleShown> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  return (await ask<{ pairings: PairingShown[] }>(a, '/hub/api/server/paired')).pairings;
+  return ask<PeopleShown>(a, '/hub/api/server/people');
 }
 
-/** A pairing of the running server ended (0442): `id` as `paired` says it. */
-export async function unpairServer(id: string, data = defaultServerData()): Promise<void> {
+/** An admin of the running server made its owner (0451), by id or a part of it; the owner before stays an admin. Its full id. */
+export async function ownerServer(id: string, data = defaultServerData()): Promise<string> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  await ask(a, `/hub/api/server/paired/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  return (await ask<{ id: string }>(a, `/hub/api/server/people/${encodeURIComponent(id)}/owner`, { method: 'POST', body: {} })).id;
+}
+
+/** Someone with a role on the running server taken off (0451): an admin, or the owner. Its full id. */
+export async function unadminServer(id: string, data = defaultServerData()): Promise<string> {
+  const a = await readAddress(data, { waitMs: STARTING_MS });
+  return (await ask<{ id: string }>(a, `/hub/api/server/people/${encodeURIComponent(id)}`, { method: 'DELETE' })).id;
 }
 
 /** The workspaces the running server holds. */

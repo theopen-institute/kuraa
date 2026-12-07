@@ -36,12 +36,12 @@
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "kuraa.drag": "1.0",
-      "shell.surfaces": "1.2",
+      "shell.surfaces": "2.0",
       "editor.footer": "1.0",
       "shown.places": "1.0",
       "shown.view": "1.1",
       "kuraa.file-marks": "1.0",
-      "shell.menus": "1.0",
+      "shell.menus": "2.0",
       "shell.settings": "1.0",
       "shell.tabs": "2.0",
       "shell.document-surface": "1.0",
@@ -77,6 +77,12 @@
         "1.0"
       ],
       "shell.tabs": [
+        "1.0"
+      ],
+      "shell.surfaces": [
+        "1.2"
+      ],
+      "shell.menus": [
         "1.0"
       ]
     }

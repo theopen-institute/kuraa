@@ -278,12 +278,15 @@ class CodeView implements NodeView {
     // A press in it is the renderer's alone: one whose target it draws anew as it handles it (two variables joined)
     // would otherwise reach the page as a press beside the text, which takes the focus to the text, and so closes it.
     for (const type of ['mousedown', 'pointerdown', 'touchstart'] as const) holder.addEventListener(type, (e) => e.stopPropagation());
+    // Its width read while the drawing is still there (reading it lays the page out).
+    const width = this.dom.clientWidth || 680;
+    this.holdHeight();
     // In the page, at its width, before the renderer lays its editor out in it.
     box.replaceChildren(holder);
     this.dom.classList.add('editor-visual', 'editor-editing');
     let opened: BlockEditor | null = null;
     try {
-      opened = await blocks.edit(claim, holder, this.node.textContent, this.dom.clientWidth || 680, (text) => this.changeFromDrawing(text));
+      opened = await blocks.edit(claim, holder, this.node.textContent, width, (text) => this.changeFromDrawing(text));
     } catch (e) {
       console.error('[kuraa] a block could not be changed from its drawing', e);
     }
@@ -342,6 +345,7 @@ class CodeView implements NodeView {
     const v = this.visual;
     if (!v) return;
     this.visual = null;
+    this.holdHeight();
     this.dom.classList.remove('editor-visual');
     try {
       v.destroy();
@@ -430,6 +434,7 @@ class CodeView implements NodeView {
       this.dom.classList.remove('editor-drawn', 'editor-draw-failed');
       box.hidden = true;
       box.replaceChildren();
+      this.letGoHeight();
       box.title = S.code.drawingTitle;
       return;
     }
@@ -444,6 +449,7 @@ class CodeView implements NodeView {
       if (ticket !== this.drawTicket || !this.drawing) return null;
       if (!missing.length) return blocks.draw(claim, text, this.dom.clientWidth || 680);
       this.offerNeeds(claim, missing, box);
+      this.letGoHeight();
       this.dom.classList.add('editor-draw-failed');
       this.showSwitch();
       return null;
@@ -458,8 +464,24 @@ class CodeView implements NodeView {
         box.replaceChildren(Object.assign(document.createElement('pre'), { className: 'editor-drawing-error', textContent: 'error' in d ? d.error : S.code.drawingUnreadable }));
         this.dom.classList.add('editor-draw-failed');
       }
+      this.letGoHeight();
       this.showSwitch();
     });
+  }
+
+  /**
+   * The drawing's height kept while what is in its place changes (the drawing to the renderer's editor, and back):
+   * emptied between, if only for a moment, the document is shorter, and one scrolled to its foot is scrolled up to fit
+   * (a short document, its drawing last, jumped to its top as the drawing was clicked). Let go once the drawing is drawn.
+   */
+  private holdHeight(): void {
+    const box = this.drawing;
+    const h = box?.getBoundingClientRect().height;
+    if (box && h) box.style.minHeight = `${h}px`;
+  }
+
+  private letGoHeight(): void {
+    this.drawing?.style.removeProperty('min-height');
   }
 
   /** What is drawn, once typing has paused, drawn for renders and sent to be kept. */

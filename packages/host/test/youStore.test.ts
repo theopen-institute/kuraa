@@ -135,6 +135,36 @@ describe('your settings’ workspace (0205)', () => {
     expect((await laptop.read())?.editorsOff).toEqual(['text']);
   });
 
+  it('keeps your themes with their fonts, and takes them to your other computer (0471, step 5)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    const font = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 1, 2, 3]);
+    const theme = { label: 'Night', dark: { bg: '#101010' }, fonts: { serif: 'Lit' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
+    await laptop.saveTheme('own-ab12', theme, [font]);
+    expect(await laptop.themes()).toEqual([{ id: 'own-ab12', theme }]);
+    expect(await laptop.themeFont('own-ab12', 'fonts/Lit.woff2')).toEqual(font);
+    // Saved again with no fonts given: those it has kept; one it no longer names taken away.
+    await laptop.saveTheme('own-ab12', { ...theme, label: 'Night 2' }, null);
+    expect((await laptop.themes())![0]!.theme.label).toBe('Night 2');
+    expect(await laptop.themeFont('own-ab12', 'fonts/Lit.woff2')).toEqual(font);
+    await laptop.saveTheme('own-ab12', { label: 'Night 3', dark: { bg: '#101010' } }, null);
+    expect(existsSync(join(laptop.host!.host.dir, 'themes/own-ab12/fonts/Lit.woff2'))).toBe(false);
+    // What is not a theme, or fonts that are not fonts: refused, nothing changed.
+    await expect(laptop.saveTheme('own-ab12', { label: 3 }, null)).rejects.toThrow(/not a theme/);
+    await expect(laptop.saveTheme('own-cd34', theme, [new Uint8Array([1, 2, 3, 4])])).rejects.toThrow(/not a font/);
+    await expect(laptop.saveTheme('../x', theme, [font])).rejects.toThrow(/not a name/);
+    await laptop.saveTheme('own-cd34', theme, [font]);
+
+    // The desktop takes them from the laptop's line, fonts and all; one taken away there goes here too.
+    const desktop = computer(ada, 'desktop');
+    await desktop.join(youOfLine(exportPerson(ada, await laptop.source()))!);
+    await until(async () => (await desktop.themes())?.length === 2, 30_000, 'the desktop to take the themes');
+    expect(await desktop.themeFont('own-cd34', 'fonts/Lit.woff2')).toEqual(font);
+    await laptop.removeTheme('own-ab12');
+    await until(async () => (await desktop.themes())?.map((t) => t.id).join() === 'own-cd34', 30_000, 'the desktop to take the removal');
+  });
+
   it('is kept by a hub that is given its folder, and answered at /hub/api/you; not on its list; its name your identity’s', async () => {
     const home = temp('kuraa-you-hub-');
     const before = process.env.KURAA_PERSON;
@@ -152,6 +182,18 @@ describe('your settings’ workspace (0205)', () => {
       expect(await filled.json()).toEqual({ settings: { name: 'Ada', color: '#30a46c', featuresHidden: ['search'] } });
       expect((await call('/hub/api/you', { method: 'PATCH', body: '{}' })).status).toBe(400);
       expect(((await (await call('/hub/api/workspaces')).json()) as { workspaces: unknown[] }).workspaces).toEqual([]);
+      // The theme you chose, a setting of yours (0471, step 5); your own themes, at their routes.
+      const chose = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { theme: { from: 'own', id: 'own-1', theme: { label: 'Mine', dark: { bg: '#101010' } } } } }) });
+      expect(((await chose.json()) as { settings: { theme: unknown } }).settings.theme).toEqual({ from: 'own', id: 'own-1', theme: { label: 'Mine', dark: { bg: '#101010' } } });
+      const font = Buffer.from([0x77, 0x4f, 0x46, 0x32, 9]);
+      const theme = { label: 'Mine', fonts: { serif: 'Lit' }, fontFiles: [{ family: 'Lit', file: 'Lit.woff2' }] };
+      const put = await call('/hub/api/you/themes/own-1', { method: 'PUT', body: JSON.stringify({ theme, fonts: [font.toString('base64')] }) });
+      expect(await put.json()).toEqual({ themes: [{ id: 'own-1', theme }] });
+      const got = await call('/hub/api/you/themes/own-1/font?file=Lit.woff2');
+      expect(Buffer.from(await got.arrayBuffer())).toEqual(font);
+      expect((await call('/hub/api/you/themes/own-1/font?file=Other.woff2')).status).toBe(404);
+      expect((await call('/hub/api/you/themes/own-1', { method: 'PUT', body: JSON.stringify({ theme: { label: 1 } }) })).status).toBe(400);
+      expect(await (await call('/hub/api/you/themes/own-1', { method: 'DELETE' })).json()).toEqual({ themes: [] });
       expect(existsSync(join(youDir, 'settings.json'))).toBe(true);
       // Your name changed: your identity's too (0292), its keys as they were.
       expect((await readPerson(process.env.KURAA_PERSON))?.name).toBe('Ada');

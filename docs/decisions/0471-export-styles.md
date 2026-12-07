@@ -12,7 +12,8 @@
 > [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
 > as they are, but for step 5.
 
-**Status: decided by the owner (2026-12-07); steps 1 to 4 built, but for your own styles, which come with step 5.**
+**Status: decided by the owner (2026-12-07); steps 1 to 4 built; of step 5, your themes on all your devices built; your
+own export styles to come.**
 
 ## What was there
 
@@ -249,6 +250,27 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
   (`kuraa.host` 6.2, `may` *workspace.delete*): a folder's files made these, those there not among them taken away,
   all or none (never the repository's, a folder holding the core's own files, or one fewer people read). A workspace no longer
   on this computer leaves its copies as they are, with nothing to update from.
+
+## Step 5, as built so far: your themes on all your devices
+
+- **0205's `themes/`**, in your settings' store (`~/.kuraa/you/`): each theme of yours a folder,
+  `themes/<id>/theme.json` with the fonts it brings beside it under the names its `fontFiles` give them (as a theme's
+  .zip holds them), checked as written and as read (theme-kit's `themeProblem`, each font a font, a theme's limits).
+  Written in one commit each (`replaceFolder`), so it reaches your other computers as the rest of your settings do,
+  and a page there is told (0204's feed) and takes it.
+- **The hub's routes**: `GET /hub/api/you/themes`, `PUT /hub/api/you/themes/<id>` (the theme, and its fonts as base64
+  in its `fontFiles`' order; none given, those it has: the theme editor saves as it changes, 0405),
+  `DELETE …/<id>`, and `GET …/<id>/font?file=`. The owner's, or a seat's person's (0384), as `/hub/api/you` is.
+- **The theme you chose is a setting of yours** (`theme`: a host's or one of yours, with the theme then, or
+  `{ from: 'app' }`), so it follows you, and may be set differently on a device as any setting of yours may (0239).
+  **Light or dark stays each device's** (0302: a laptop in the dark, a phone in the sun).
+- **The page** (`theme.ts`): where the hub keeps your settings, your themes are kept there; the browser keeps a copy
+  of the list, shown at once as a page opens, and has their fonts from the store. The first time, the themes this
+  browser kept are added (one whose id the store has for another theme under an id of its own; one whose fonts this
+  browser could not keep, as on a shared computer, as it was shown here, without them), and the theme chosen here
+  fills in yours where you have none. A theme made on a computer has a random id (`own-<8>`), so two made apart never
+  meet. Elsewhere (a host that is not yours), this browser keeps them, as before.
+- Your own export styles, kept beside them (`styles/`) and offered in every workspace, come next.
 
 ## Not decided here
 

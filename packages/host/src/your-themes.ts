@@ -1,0 +1,97 @@
+// Your own themes kept with your settings (0471, step 5; 0205's `themes/`): in your settings' store, each a folder of its
+// own, `themes/<id>/theme.json` and the fonts it brings beside it under the names its `fontFiles` give them, as a theme's
+// .zip holds them; so they follow you to each of your computers as the rest of your settings do. Checked as they are
+// written and as they are read: a theme as theme-kit checks one, its fonts each a font, within a theme's limits.
+
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { FONT_FILE_LIMITS, isFontFile, themeProblem, type NamedTheme, type Theme } from '@kuraa-writer/theme-kit';
+import { HttpError } from './errors.js';
+import type { Host } from './host.js';
+
+/** Where your themes are in the store. */
+export const THEMES_DIR = 'themes';
+/** A theme's id in the store: a folder's name. */
+export const THEME_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** The most a theme.json may be. */
+const MOST_JSON = 200_000;
+
+/** What is wrong with the fonts given for a theme, or null: one for each of its font files, each a font, within the limits. */
+export function fontsProblem(theme: Theme, fonts: Uint8Array[]): string | null {
+  const files = theme.fontFiles ?? [];
+  if (fonts.length !== files.length) return `it names ${files.length} font files, and ${fonts.length} came with it`;
+  let total = 0;
+  for (const [n, bytes] of fonts.entries()) {
+    if (!isFontFile(bytes)) return `${files[n]!.file} is not a font (WOFF2, TrueType or OpenType)`;
+    if (bytes.length > FONT_FILE_LIMITS.bytes) return `${files[n]!.file} is larger than a theme's font may be (${FONT_FILE_LIMITS.bytes / 1e6} MB)`;
+    total += bytes.length;
+  }
+  return total > FONT_FILE_LIMITS.total ? `its fonts are larger together than a theme's may be (${FONT_FILE_LIMITS.total / 1e6} MB)` : null;
+}
+
+/** Your themes as the store has them, in their ids' order; one that is not a theme now passed over. */
+export async function readThemes(dir: string): Promise<NamedTheme[]> {
+  const out: NamedTheme[] = [];
+  const ids = (await readdir(join(dir, THEMES_DIR), { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory() && THEME_ID.test(e.name)).map((e) => e.name).sort();
+  for (const id of ids) {
+    const theme = await readTheme(dir, id);
+    if (theme) out.push({ id, theme });
+  }
+  return out;
+}
+
+/** One of your themes, or null where there is none by that id (or it is not one). */
+export async function readTheme(dir: string, id: string): Promise<Theme | null> {
+  if (!THEME_ID.test(id)) return null;
+  const text = await readFile(join(dir, THEMES_DIR, id, 'theme.json'), 'utf8').catch(() => null);
+  if (text === null || text.length > MOST_JSON) return null;
+  try {
+    const v = JSON.parse(text) as unknown;
+    return themeProblem(v) === null ? (v as Theme) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A font one of your themes brings, by its file as its `fontFiles` names it; null where it names none such or it is not there. */
+export async function readThemeFont(dir: string, id: string, file: string): Promise<Uint8Array | null> {
+  const theme = await readTheme(dir, id);
+  if (!theme?.fontFiles?.some((f) => f.file === file)) return null;
+  const bytes = await readFile(join(dir, THEMES_DIR, id, file)).catch(() => null);
+  return bytes && isFontFile(bytes) ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
+}
+
+/**
+ * One of your themes kept, in one commit: its theme.json and the fonts it brings (in its `fontFiles`' order), or, with
+ * none given, the fonts the one there has under the names it gives (the theme editor saves as it changes, 0405, mostly
+ * what is not its fonts). Whatever else was in its folder taken away. Refused, in words, where it is not a theme or its
+ * fonts are not its fonts.
+ */
+export async function saveTheme(host: Host, id: string, theme: unknown, fonts: Uint8Array[] | null, message: string): Promise<void> {
+  if (!THEME_ID.test(id)) throw new HttpError(400, `${id} is not a name for a theme of yours`);
+  const problem = themeProblem(theme);
+  if (problem) throw new HttpError(400, `It is not a theme: ${problem}`);
+  const t = theme as Theme;
+  const folder = `${THEMES_DIR}/${id}`;
+  let bytes = fonts;
+  if (!bytes) {
+    bytes = [];
+    for (const f of t.fontFiles ?? []) {
+      const there = await readFile(join(host.dir, folder, f.file)).catch(() => null);
+      if (!there) throw new HttpError(400, `Its font ${f.file} is not kept with it: add the theme again with its fonts`);
+      bytes.push(new Uint8Array(there.buffer, there.byteOffset, there.byteLength));
+    }
+  }
+  const wrong = fontsProblem(t, bytes);
+  if (wrong) throw new HttpError(400, `Its fonts cannot be kept: ${wrong}`);
+  await host.replaceFolder(folder, [{ path: `${folder}/theme.json`, text: `${JSON.stringify(t, null, 2)}\n` }, ...(t.fontFiles ?? []).map((f, n) => ({ path: `${folder}/${f.file}`, bytes: bytes[n]! }))], { message, by: null });
+}
+
+/** One of your themes taken away, with its fonts, in one commit; nothing where there is none. Whether it was there. */
+export async function removeTheme(host: Host, id: string): Promise<boolean> {
+  if (!THEME_ID.test(id)) return false;
+  const there = await readdir(join(host.dir, THEMES_DIR, id)).catch(() => null);
+  if (!there) return false;
+  await host.replaceFolder(`${THEMES_DIR}/${id}`, [], { message: 'Remove a theme of yours', by: null });
+  return true;
+}

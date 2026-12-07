@@ -22,6 +22,15 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(t).keyNames).toEqual({ [key]: 'Chrome on Windows, on Field server' });
   });
 
+  it('keeps the theme you chose, a theme as theme-kit checks one, or the app’s own (0471, step 5)', () => {
+    const t = changeYou('', { theme: { from: 'own', id: 'own-ab12', theme: { label: 'Night', dark: { bg: '#101010' } }, extra: 1 } }, 1000);
+    expect(readYou(t).theme).toEqual({ from: 'own', id: 'own-ab12', theme: { label: 'Night', dark: { bg: '#101010' } } });
+    expect(readYou(changeYou(t, { theme: { from: 'app' } }, 2000)).theme).toEqual({ from: 'app' });
+    for (const wrong of [{ from: 'own', id: 'x', theme: { label: 3 } }, { from: 'elsewhere', id: 'x', theme: { label: 'A' } }, { from: 'host', id: '', theme: { label: 'A' } }, 'night']) {
+      expect(readYou(changeYou(t, { theme: wrong }, 3000)).theme).toEqual(readYou(t).theme);
+    }
+  });
+
   it('keeps the workspaces’ order as ids, each once, and passes over what is not one (0463)', () => {
     const t = changeYou('', { workspaceOrder: ['b2', 'a1', 7, '', 'b2', 'notes'] }, 1000);
     expect(readYou(t).workspaceOrder).toEqual(['b2', 'a1', 'notes']);

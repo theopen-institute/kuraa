@@ -5,6 +5,8 @@
 //
 // One process on a computer holds it (a lock beside it): the desktop app and `pnpm host` both keep it, so whichever
 // starts first does, and the other keeps your settings in its pages, as before, until it can take it.
+import type { NamedTheme } from '@kuraa-writer/theme-kit';
+import { readThemeFont, readThemes, removeTheme, saveTheme } from './your-themes.js';
 import { existsSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -431,6 +433,33 @@ export class YouKeeper {
   }
 
   /** Your personal backups (0422), every workspace's; null where this host does not keep your settings. */
+  /** Your own themes (0471, step 5), or null where this host does not keep your settings. */
+  async themes(): Promise<NamedTheme[] | null> {
+    if (!this.running) return null;
+    return readThemes(this.o.dir);
+  }
+
+  /** A font one of your themes brings, by its file; null where there is none such, or your settings are not kept here. */
+  async themeFont(id: string, file: string): Promise<Uint8Array | null> {
+    if (!this.running) return null;
+    return readThemeFont(this.o.dir, id, file);
+  }
+
+  /** One of your themes kept (its fonts, or with none given those it has), committed at once; your pages told. */
+  async saveTheme(id: string, theme: unknown, fonts: Uint8Array[] | null): Promise<void> {
+    const r = this.running;
+    if (!r) throw new HttpError(404, NOT_KEPT);
+    await saveTheme(r.host, id, theme, fonts, 'Change a theme of yours');
+    this.o.changed?.();
+  }
+
+  /** One of your themes taken away, with its fonts; your pages told. */
+  async removeTheme(id: string): Promise<void> {
+    const r = this.running;
+    if (!r) throw new HttpError(404, NOT_KEPT);
+    if (await removeTheme(r.host, id)) this.o.changed?.();
+  }
+
   async backups(): Promise<StoredBackup[] | null> {
     if (!this.running) return null;
     return readBackups(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));

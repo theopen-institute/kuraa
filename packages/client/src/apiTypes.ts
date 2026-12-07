@@ -1,6 +1,7 @@
 // The host's HTTP API's answers and requests, as the client reads and sends them (api.ts's).
 import type { ChunkRef, MadeFrom } from '@kuraa-writer/session/model';
 import type { Json } from '@kuraa-writer/feature-kit';
+import type { Theme } from '@kuraa-writer/theme-kit';
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */
@@ -57,6 +58,8 @@ export interface YouSettings {
   identityHolder?: string;
   /** The workspaces as you arranged them (0463), the first first: each a workspace's ref (workspaceKeys.ts). */
   workspaceOrder?: string[];
+  /** The theme you chose (0471, step 5): a host's or one of yours, with the theme then; or the app's own. */
+  theme?: { from: 'host' | 'own'; id: string; theme: Theme } | { from: 'app' };
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {

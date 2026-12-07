@@ -13,9 +13,9 @@
 //                from a style file)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { defineHost, route, type OtherWorkspaceStyle, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { CHOOSE, DEFAULT, SAVE, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, UPDATE_STYLE } from './routes.js';
+import { CHOOSE, DEFAULT, REMOVE_YOURS, SAVE, SAVE_TO_YOURS, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, UPDATE_STYLE } from './routes.js';
 import { checkStyleFiles, isTextFile, nameFromFile, packStyle, STYLE_FILE_EXTENSION, unpackStyle, type StyleFileEntry } from './style-file.js';
-import { broughtComment, broughtKey, freeId, headerStyle, importedComment, importedFrom, NO_STYLE, originOf, withFirstLine, workspaceStyleKey, type ImportedFrom, readDefault, readStyleFile, STARTERS, starterFile, STYLES_DIR, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
+import { broughtComment, broughtKey, freeId, headerStyle, importedComment, importedFrom, YOUR_STYLES, NO_STYLE, originOf, withFirstLine, workspaceStyleKey, type ImportedFrom, readDefault, readStyleFile, STARTERS, starterFile, STYLES_DIR, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
 
 /**
  * The workspace's styles, by id, in their names' order (each imported one with where it is from); of those copied from a
@@ -77,7 +77,7 @@ async function have(ctx: WorkspaceContext, key: string, by: Person | null | unde
     const other = (await otherStyles(ctx)).find((s) => s.workspace === workspace && s.id === id);
     const got = other ? await ctx.otherWorkspaces.styleFiles(workspace, id) : null;
     if (!other || !got) throw routeError('not-found', `No workspace on this computer has the style ${key}`);
-    return copyIn(ctx, { id, files: got.files, firstLine: importedComment(other.name, workspace, id, got.version), what: `${other.name}’s style` }, by);
+    return copyIn(ctx, { id, files: got.files, firstLine: importedComment(other.name, workspace, id, got.version, !!other.yours), what: other.yours ? 'your style' : `${other.name}’s style` }, by);
   }
   const brought = (await ctx.exportStyles()).find((s) => broughtKey(s.component, s.id) === key);
   if (!brought) throw routeError('not-found', `No component on this host brings the style ${key}`);
@@ -101,7 +101,8 @@ export const previewFeature = defineHost({
           })
           .filter((s) => !copied.has(s.id));
         const theirs = await otherStyles(ctx);
-        const others = theirs
+        const offered = (yours: boolean) => theirs
+          .filter((s) => !!s.yours === yours)
           .map((s) => ({ ...readStyleFile(workspaceStyleKey(s.workspace, s.id), s.yml), from: s.name }))
           .filter((s) => !copied.has(s.id));
         return {
@@ -109,11 +110,13 @@ export const previewFeature = defineHost({
           styles: styles.map(({ from, ...s }) => {
             if (!from) return s;
             const there = theirs.find((t) => t.workspace === from.workspace && t.id === from.id);
-            return { ...s, imported: { from: there?.name ?? from.name, here: !!there, behind: !!there && there.version !== from.version } };
+            return { ...s, imported: { from: there?.name ?? from.name, yours: from.yours, here: !!there, behind: !!there && there.version !== from.version } };
           }),
           starters: STARTERS.filter((s) => !styles.some((w) => w.id === s.id)),
           brought,
-          others,
+          others: offered(false),
+          yours: offered(true),
+          keepsYours: await ctx.otherWorkspaces.keepsYours().catch(() => false),
           default: readDefault(await ctx.read(STYLES_FILE)),
           named,
         };
@@ -158,10 +161,39 @@ export const previewFeature = defineHost({
         const folder = `${STYLES_DIR}/${body.id}`;
         await ctx.replaceFolder(
           folder,
-          checked.files.map((f, i) => ({ path: `${folder}/${f.name}`, ...(i === 0 ? { text: withFirstLine(importedComment(from.name, from.workspace, from.id, got.version), yml) } : isTextFile(f.name) ? { text: new TextDecoder().decode(f.bytes) } : { bytes: f.bytes }) })),
+          checked.files.map((f, i) => ({ path: `${folder}/${f.name}`, ...(i === 0 ? { text: withFirstLine(importedComment(from.name, from.workspace, from.id, got.version, from.yours), yml) } : isTextFile(f.name) ? { text: new TextDecoder().decode(f.bytes) } : { bytes: f.bytes }) })),
           { message: `Update the style ${name} from ${from.name}`, by: person },
         );
         return { id: body.id, changed: true };
+      })),
+      // A style of the workspace kept as one of yours (0471, step 5), offered in every workspace of yours: in place of the
+      // one of yours it came from, where it did; its copy here then saying it is one of yours, at the version kept.
+      route(SAVE_TO_YOURS, ({ body, person }) => one(async () => {
+        const folder = `${STYLES_DIR}/${body.id}/`;
+        const paths = (await ctx.list()).filter((p) => p.startsWith(folder)).sort();
+        const text = paths.includes(styleFile(body.id)) ? await ctx.read(styleFile(body.id)) : null;
+        if (text === null) throw routeError('not-found', `The workspace has no style ${body.id}`);
+        const from = importedFrom(text);
+        const files = [];
+        for (const p of paths) {
+          // Its style.yml without the line saying where this copy came from.
+          const bytes = p === styleFile(body.id) ? new TextEncoder().encode(withFirstLine('', text)) : await ctx.readBytes(p);
+          if (bytes) files.push({ name: p.slice(folder.length), bytes });
+        }
+        const checked = checkStyleFiles(files);
+        if ('problem' in checked) throw routeError('bad-request', `The style ${body.id} cannot be kept: ${checked.problem}`);
+        const kept = await ctx.otherWorkspaces.keepYours({ id: from?.yours ? from.id : body.id, files: checked.files, replacing: !!from?.yours });
+        const name = readStyleFile(body.id, text).name;
+        await ctx.edit(styleFile(body.id), (t) => (t === null ? null : withFirstLine(importedComment(YOUR_STYLES, kept.workspace, kept.id, kept.version, true), t)), { message: `Keep the style ${name} as one of yours`, by: person });
+        return { key: workspaceStyleKey(kept.workspace, kept.id) };
+      })),
+      // The style of yours a workspace's came from taken away from yours (the copies stay as they are).
+      route(REMOVE_YOURS, ({ body }) => one(async () => {
+        const text = await ctx.read(styleFile(body.id));
+        const from = text === null ? null : importedFrom(text);
+        if (!from?.yours) throw routeError('bad-request', `The style ${body.id} is not one of yours`);
+        await ctx.otherWorkspaces.removeYours(from.id);
+        return {};
       })),
       // A style's folder, as one file to save.
       route(STYLE_AS_FILE, async ({ query }) => {

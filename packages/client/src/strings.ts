@@ -1280,6 +1280,7 @@ export const S = {
       'workspace.delete': 'delete the workspace’s files',
       'workspace.live': 'open documents live, with every component’s part in them',
       'workspaces.styles': 'read the export styles of your other workspaces on this computer',
+  'you.styles': 'keep export styles as your own, offered in every workspace of yours',
       notify: 'tell you things',
       network: 'reach the internet',
     } as Record<string, string>,

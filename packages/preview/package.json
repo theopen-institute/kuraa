@@ -39,7 +39,8 @@
       "workspace.header",
       "workspace.create",
       "workspace.delete",
-      "workspaces.styles"
+      "workspaces.styles",
+      "you.styles"
     ]
   },
   "exports": {

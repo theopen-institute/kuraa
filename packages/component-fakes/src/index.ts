@@ -29,7 +29,7 @@
 //   fakeBlocks            the blocks drawn by renderers (`kuraa.blocks`): what was drawn and kept recorded
 //   fakeCode              code chunks' runners and drawers (`kuraa.code` 1.1): a runner for each room, runs recorded
 export { EVERY_MAY, FAKE_ME, FAKE_PERSON } from './base.js';
-export { fakeHostContext, fakePersonContext, fakeRendered, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions, type FakeRendered, type FakeRenderedOptions } from './host.js';
+export { fakeHostContext, fakePersonContext, fakeRendered, YOURS_KEY, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions, type FakeRendered, type FakeRenderedOptions } from './host.js';
 export { contributionsOf, fakePageContext, fakeSyncState, type FakePageContext, type FakePageOptions, type FakeTransient } from './page.js';
 export type { FakeDragFrom, FakeDragOptions, FakeDrags } from './drags.js';
 export { fakeDocumentTabFrame, fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeOpenDocument, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeDocumentTabFrame, type FakeDocumentTabFrameOptions, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeOpenDocument, type FakeOpenDocumentOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';

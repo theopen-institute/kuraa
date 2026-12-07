@@ -12,8 +12,7 @@
 > [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
 > as they are, but for step 5.
 
-**Status: decided by the owner (2026-12-07); steps 1 to 4 built; of step 5, your themes on all your devices built; your
-own export styles to come.**
+**Status: decided by the owner (2026-12-07); all five steps built.**
 
 ## What was there
 
@@ -251,7 +250,7 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
   all or none (never the repository's, a folder holding the core's own files, or one fewer people read). A workspace no longer
   on this computer leaves its copies as they are, with nothing to update from.
 
-## Step 5, as built so far: your themes on all your devices
+## Step 5, as built: your themes and your styles on all your devices
 
 - **0205's `themes/`**, in your settings' store (`~/.kuraa/you/`): each theme of yours a folder,
   `themes/<id>/theme.json` with the fonts it brings beside it under the names its `fontFiles` give them (as a theme's
@@ -270,7 +269,18 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
   browser could not keep, as on a shared computer, as it was shown here, without them), and the theme chosen here
   fills in yours where you have none. A theme made on a computer has a random id (`own-<8>`), so two made apart never
   meet. Elsewhere (a host that is not yours), this browser keeps them, as before.
-- Your own export styles, kept beside them (`styles/`) and offered in every workspace, come next.
+- **Your own export styles**, kept beside them in the store's `styles/`, as a workspace keeps its own. The core lists
+  them with your other workspaces' (step 4), marked `yours`, read the same way (as the store last committed them, a
+  style's version its folder's tree); so Preview offers them under *Your styles* in every workspace of yours, copies
+  one in when it is used (its first line `# Your style (@<store's key>/memo, version …), one of yours: …`), and shows
+  **Update from your styles** where yours has changed since.
+- **Kept as yours by hand**: **Save to your styles** beside the Style menu keeps the workspace's style shown as one
+  of yours (its files, its first line left out), in place of the one of yours it came from where it did, else under
+  its id, or one like it, that none of yours has; its copy here then says it is one of yours, at the version kept.
+  **Remove from your styles**, on a copy of one of yours, takes that one away from yours; copies stay as they are.
+  Written by `WorkspaceContext.otherWorkspaces.keepYours` and `removeYours` (`kuraa.host` 6.2), behind a `may` of
+  their own, `you.styles` (*keep export styles as your own, offered in every workspace of yours*), which Preview takes:
+  writing your settings is more than reading your workspaces.
 
 ## Not decided here
 

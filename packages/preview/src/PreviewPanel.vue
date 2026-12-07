@@ -15,7 +15,7 @@ import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
 import type { DeviceView } from '@kuraa-writer/devices/contract';
 import { DEVICE_SERVICE } from '@kuraa-writer/devices/contract';
-import { CHOOSE, DEFAULT, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, UPDATE_STYLE, type StyleView } from './routes.js';
+import { CHOOSE, DEFAULT, REMOVE_YOURS, SAVE_TO_YOURS, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, UPDATE_STYLE, type StyleView } from './routes.js';
 import StyleEditor from './StyleEditor.vue';
 
 const NO_FIELDS: StyleView['fields'] = { mainfont: null, monofont: null, fontsize: null, linestretch: null, papersize: null, margin: null, sides: false, columns: null, pageNumbering: null, toc: null, numbered: null };
@@ -293,7 +293,7 @@ watch(writtenAt, (at, before) => {
 
 // ── Export styles (0471, step 3): the one the document takes, chosen here and written in its header, so its commit says
 // how it is rendered; a style edited here, or a new one, saved into the workspace and the page rendered again.
-type Styles = { styles: StyleView[]; starters: StyleView[]; brought: (StyleView & { from: string })[]; others: (StyleView & { from: string })[]; default: string | null; named: string | null };
+type Styles = { styles: StyleView[]; starters: StyleView[]; brought: (StyleView & { from: string })[]; others: (StyleView & { from: string })[]; yours: (StyleView & { from: string })[]; keepsYours: boolean; default: string | null; named: string | null };
 const styles = shallowRef<Styles | null>(null);
 /** R Markdown takes no style yet (0471). */
 const styled = computed(() => !!path.value && !/\.rmd$/i.test(path.value));
@@ -311,7 +311,7 @@ async function loadStyles() {
 }
 /** The select's value: '' the workspace's default, `none`, a style's id, or what the header names as it says it. */
 const chosen = computed(() => styles.value?.named ?? '');
-const named = (id: string | null) => (id ? [...(styles.value?.styles ?? []), ...(styles.value?.starters ?? []), ...(styles.value?.brought ?? []), ...(styles.value?.others ?? [])].find((s) => s.id === id) ?? null : null);
+const named = (id: string | null) => (id ? [...(styles.value?.styles ?? []), ...(styles.value?.starters ?? []), ...(styles.value?.brought ?? []), ...(styles.value?.others ?? []), ...(styles.value?.yours ?? [])].find((s) => s.id === id) ?? null : null);
 const defaultStyle = computed(() => named(styles.value?.default ?? null));
 /** The workspace's style the document takes, which Edit… changes: the one it names, or the default. */
 const current = computed(() => {
@@ -350,6 +350,26 @@ async function updateStyle(s: StyleView) {
     const r = await ctx.route(UPDATE_STYLE, { body: { id: s.id } });
     await loadStyles();
     if (r.changed) void render('html');
+  } catch (e) {
+    error.value = e;
+  }
+}
+
+/** A style of the workspace kept as one of yours, offered in every workspace of yours (0471, step 5). */
+async function saveToYours(s: StyleView) {
+  try {
+    await ctx.route(SAVE_TO_YOURS, { body: { id: s.id } });
+    await loadStyles();
+  } catch (e) {
+    error.value = e;
+  }
+}
+
+/** The style of yours this one came from taken away from yours; this copy stays. */
+async function removeFromYours(s: StyleView) {
+  try {
+    await ctx.route(REMOVE_YOURS, { body: { id: s.id } });
+    await loadStyles();
   } catch (e) {
     error.value = e;
   }
@@ -494,6 +514,9 @@ const status = computed(() => {
           <optgroup v-if="styles.brought.length" :label="S.brought">
             <option v-for="s in styles.brought" :key="s.id" :value="s.id" :title="S.broughtTitle(s.from, s.description)">{{ S.broughtName(s.name, s.from) }}</option>
           </optgroup>
+          <optgroup v-if="styles.yours.length" :label="S.yours">
+            <option v-for="s in styles.yours" :key="s.id" :value="s.id" :title="s.description ?? undefined">{{ s.name }}</option>
+          </optgroup>
           <optgroup v-if="styles.others.length" :label="S.others">
             <option v-for="s in styles.others" :key="s.id" :value="s.id" :title="S.otherTitle(s.from, s.description)">{{ S.broughtName(s.name, s.from) }}</option>
           </optgroup>
@@ -507,6 +530,8 @@ const status = computed(() => {
         <button type="button" :title="S.newStyleTitle" data-testid="style-new" @click="newStyle">{{ S.newStyle }}</button>
         <button v-if="current && current.id !== styles.default" type="button" :title="S.makeDefaultTitle(current.name)" data-testid="style-make-default" @click="makeDefault(current.id)">{{ S.makeDefault }}</button>
         <button v-if="current" type="button" :title="S.saveAsFileTitle(current.name)" data-testid="style-save-file" @click="saveStyleFile(current)">{{ S.saveAsFile }}</button>
+        <button v-if="current && styles.keepsYours" type="button" :title="current.imported?.yours ? S.saveToYoursAgainTitle(current.name) : S.saveToYoursTitle(current.name)" data-testid="style-save-yours" @click="saveToYours(current)">{{ S.saveToYours }}</button>
+        <button v-if="styles.keepsYours && current?.imported?.yours && current.imported.here" type="button" :title="S.removeFromYoursTitle(current.name)" data-testid="style-remove-yours" @click="removeFromYours(current)">{{ S.removeFromYours }}</button>
         <button type="button" :title="S.addFromFileTitle" data-testid="style-add-file" @click="styleFileInput?.click()">{{ S.addFromFile }}</button>
         <input ref="styleFileInput" type="file" accept=".kuraa-style,.yml,.yaml" hidden data-testid="style-file-input" @change="addStyleFile">
       </template>

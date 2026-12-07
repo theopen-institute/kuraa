@@ -1506,6 +1506,20 @@ export class HostFeatures {
           may('workspaces.styles', 'reads the export styles of your other workspaces');
           return (await this.port.otherStyles?.styleFiles(workspace, id)) ?? null;
         },
+        keepsYours: async () => {
+          may('workspaces.styles', 'reads the export styles of your other workspaces');
+          return (await this.port.otherStyles?.keepsYours()) ?? false;
+        },
+        keepYours: async (style) => {
+          may('you.styles', 'keeps an export style as one of yours');
+          if (!this.port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
+          return this.port.otherStyles.keepYours(style);
+        },
+        removeYours: async (id) => {
+          may('you.styles', 'takes away an export style of yours');
+          if (!this.port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
+          return this.port.otherStyles.removeYours(id);
+        },
       },
       // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
       shownText: async (path) => {

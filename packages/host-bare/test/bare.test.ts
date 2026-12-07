@@ -3,7 +3,7 @@
 // host's own tests ask of it under Node, these ask of it under Bare, where a difference of the runtime's would show.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -249,10 +249,10 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) })).status).toBe(201);
     const [ws] = ((await (await api(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; path: string }[] }).workspaces;
     const w = { url: `${h.url}/w/${ws!.id}`, token: h.token };
+    // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
+    const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
     // What the phone's host said, where it fails: a crash under Bare says nothing else.
     try {
-      // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
-      const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
       execFileSync('git', ['init', '-q', '--bare', '-b', 'main', backup]);
       // Kept in your settings (0422), whose store opens once the workspace's peers have made the phone an identity.
       const backups = await until(async () => (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] }, (b) => b.canManage, 30_000, 'backups to be kept in your settings');
@@ -276,7 +276,9 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       const said = (f: () => string | Promise<string>) => Promise.resolve().then(f).catch((x: Error) => `(${x.message.split('\n')[0]})`);
       const standing = await said(async () => JSON.stringify(await (await api(w, '/api/backups')).json()));
       const remotes = await said(() => git(ws!.path, 'config', '--get-regexp', '^remote\\.'));
-      throw new Error(`${(e as Error).message}\nbackups: ${standing}\nremotes: ${remotes}\n${h.output()}`, { cause: e });
+      const tracking = await said(() => git(ws!.path, 'for-each-ref', 'refs/remotes', 'refs/heads'));
+      const there = await said(() => `refs: ${git(backup, 'for-each-ref')} | files: ${readdirSync(join(backup, 'refs', 'heads'), { recursive: true }).join(', ')} | packed-refs: ${existsSync(join(backup, 'packed-refs')) ? readFileSync(join(backup, 'packed-refs'), 'utf8') : 'none'} | ${git(backup, 'count-objects', '-v').replace(/\n/g, ' ')}`);
+      throw new Error(`${(e as Error).message}\nbackups: ${standing}\nremotes: ${remotes}\nhere: ${tracking}\nthe backup: ${there}\n${h.output()}`, { cause: e });
     }
     await h.stop();
     // Longer than any one of its waits (30 s each, twice that with KURAA_TEST_SLOW=2) with time for the rest, so a wait

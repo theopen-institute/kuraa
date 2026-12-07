@@ -24,6 +24,8 @@
     "allow-device-facts",
     "allow-notify-show",
     "allow-notify-allow",
-    "allow-links-take"
+    "allow-links-take",
+    "allow-drag-out",
+    "allow-drag-out-end"
   ]
 }

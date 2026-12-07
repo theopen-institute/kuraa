@@ -1,5 +1,5 @@
-# The desktop app (apps/tauri, decisions 0127 and 0140), on every push to main, to
-# a release candidate (candidate/**, 0237, 0272; not its release commit, the version
+# The desktop app (apps/tauri, decisions 0127 and 0140), on every push to ci/main
+# (main as merged here, pushed after each merge: 0470), to a release candidate (candidate/**, 0237, 0272; not its release commit, the version
 # alone: the changes job) and every pull request, on each platform it ships on (macOS, Windows, Linux: the
 # system's webview each, WKWebView, WebView2, WebKitGTK; and Linux on Arm): built
 # for its desktop tests (tauri.spec.ts) and tested; then built as the Release
@@ -12,7 +12,7 @@ name: "CI: Tauri"
 
 on:
   push:
-    branches: [main, 'candidate/**']
+    branches: ['ci/**', 'candidate/**']
   pull_request:
 
 permissions:
@@ -20,7 +20,9 @@ permissions:
 
 concurrency:
   group: tauri-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to ci/main (0470) waits for the run before it to end, not cancels it: the newest push waits, the ones between are
+  # skipped. A candidate, a pull request: the newest push cancels the run before it.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/heads/ci/') }}
 
 jobs:
   # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these

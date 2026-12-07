@@ -133,10 +133,10 @@ if (isAppPage || config) {
 
 // What the app offers of the platform's services (0369), as the shell reports them, and how each is asked: the
 // device's, in every page the window shows (a joined host's too), but a folder by its path, which is for the host on
-// this computer, and the system's notifications, which speak for its workspaces: only its own pages (the shell's
-// `choose_folder` and `notify_show` answer no other).
+// this computer, the system's notifications, which speak for its workspaces, and files dragged out, which are this
+// computer's: only its own pages (the shell's `choose_folder`, `notify_show` and `drag_out` answer no other).
 const ownPage = isAppPage || config?.managesHost === true;
-const OWN_ONLY = new Set(['pick', 'notify', 'links']);
+const OWN_ONLY = new Set(['pick', 'notify', 'links', 'dragOut']);
 const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || !OWN_ONLY.has(service)));
 definePlatform(report);
 

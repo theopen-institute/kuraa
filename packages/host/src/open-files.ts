@@ -8,7 +8,11 @@
 //
 //   GET  /api/open-file?path=   how it would be opened: { how: 'app' | 'folder' }; 404 where the host opens no files
 //   POST /api/open-file?path=   opened so
-import { statSync } from 'node:fs';
+//   POST /api/drag-out?path=    a file or folder dragged out of the page into another app (0469): where it is on this
+//                               computer, { path }, its open texts written first; 404 where the host opens no files
+//
+// A file dragged out is copied by the app it is let go in (the system makes it a copy): nothing is run.
+import { lstatSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
@@ -78,6 +82,26 @@ export const openFileRoutes: Route[] = [
       });
       c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       c.res.end(JSON.stringify({ how }));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/drag-out',
+    handle: async (c) => {
+      if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
+      const path = query(z.object({ path: given('path') }), c.q).path.replace(/\/+$/, '');
+      if (!path) throw new HttpError(400, 'The whole workspace is not dragged out.');
+      const abs = c.host.resolvePath(path);
+      let st;
+      try {
+        st = lstatSync(abs);
+      } catch {
+        throw new HttpError(404, 'No such file');
+      }
+      if (!st.isFile() && !st.isDirectory()) throw new HttpError(st.isSymbolicLink() ? 403 : 404, 'No such file');
+      await c.host.writeOpen(path);
+      c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      c.res.end(JSON.stringify({ path: abs }));
     },
   },
 ];

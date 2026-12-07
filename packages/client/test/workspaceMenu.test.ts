@@ -12,7 +12,7 @@ const workspaces = [
   { id: 'd', name: 'Broken', path: '/d', peers: true, error: 'its folder is gone' },
 ];
 
-function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; canAdd?: boolean; opened?: string[] } = {}) {
+function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewhereNote?: string; canAdd?: boolean; opened?: string[] } = {}) {
   const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: (id) => pressed.push(id), openHere: (w) => o.opened?.push(w.id) };
   return workspaceMenuItems({
     workspaces,
@@ -20,6 +20,7 @@ function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; canAdd?:
     name: 'Thesis',
     canAdd: o.canAdd ?? true,
     ...(o.elsewhere ? { elsewhere: o.elsewhere } : {}),
+    ...(o.elsewhereNote ? { elsewhereNote: o.elsewhereNote } : {}),
     trouble: {
       a: ['Personal backup: the last sync did not go through (no network). It is tried again by itself.'],
       b: ['Ada’s phone runs an older Kuraa: the two do not sync until it is updated.'],
@@ -58,11 +59,23 @@ describe('the workspaces menu', () => {
     const items = menu([], { elsewhere, opened });
     const offered = items.find((i) => i.testid === 'workspace-yours:f00dfeedf00dfeed')!;
     expect(items.indexOf(offered)).toBe(workspaces.length);
-    expect(offered.label).toBe('Open “Grant” here… (on MacBook and iPhone)');
+    expect(offered.label).toBe('Copy “Grant” here from MacBook or iPhone…');
     expect(offered.divided).toBe(true);
     offered.run();
     expect(opened).toEqual(['f00dfeedf00dfeed']);
     expect(menu([], { elsewhere, canAdd: false }).some((i) => i.testid?.startsWith('workspace-yours:'))).toBe(false);
+  });
+
+  it('says under them, as a line not to be chosen, why one may be missing (0461); none where nothing may be added', () => {
+    const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }];
+    const note = 'Not connected to MacBook (last connected 2 hours ago). A workspace added there since shows here once it is on.';
+    const items = menu([], { elsewhere, elsewhereNote: note });
+    const line = items.find((i) => i.testid === 'workspace-yours-note')!;
+    expect(items.indexOf(line)).toBe(workspaces.length + 1);
+    expect(line).toMatchObject({ label: note, disabled: true, divided: false });
+    // With none offered, the line starts the group itself.
+    expect(menu([], { elsewhereNote: note }).find((i) => i.testid === 'workspace-yours-note')!.divided).toBe(true);
+    expect(menu([], { elsewhere, elsewhereNote: note, canAdd: false }).some((i) => i.testid === 'workspace-yours-note')).toBe(false);
   });
 
   it('shows the keys of the workspaces given them (0394), and none beside the rest', () => {

@@ -4,6 +4,7 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { movedBy, rewriteReferences } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
+import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { present, readText, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';
@@ -94,7 +95,7 @@ export class FileEdits {
     if (why) throw new HttpError(400, why);
     if (this.host.peers && !(await this.host.peers.access(rel)).canWrite) throw new NotAllowed(`You may not change ${rel}`);
     const abs = this.host.resolvePath(rel);
-    const coAuthors = o.by && o.by.email ? [o.by] : [];
+    const coAuthors = creditFor(o.by);
     if (existsSync(abs)) {
       return this.host.serial(async () => {
         await this.host.requireWritable();

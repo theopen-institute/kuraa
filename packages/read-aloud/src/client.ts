@@ -6,7 +6,7 @@
 // Sealed (0426): it imports only the page's kit, the editor's contract and ProseMirror, and its own files; its look is
 // its own (`styles`, from styles.css, every class it draws starting "read-aloud-").
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type DocumentHeader } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type DocumentHeader } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import Player from './Player.vue';
@@ -49,7 +49,7 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
     // Its look (0426 §3): the sentence and the word being said, and the player.
     styles: STYLES,
     contributes: [
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         group: S.label,
         commands: [{ id: 'read', label: S.menu, keys: KEYS, about: 'editor', help: S.help }],
         documentMenu: (document) => (document.source ? [] : [{ label: S.menu, keys: KEYS, testid: 'menu-read-aloud', run: () => void read(document.view()) }]),
@@ -72,7 +72,7 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
           };
         },
       }),
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: PLAYER,
         label: S.player,
         place: { region: 'foot' },

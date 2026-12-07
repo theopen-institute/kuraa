@@ -157,7 +157,7 @@ export const LANGUAGES_VERSION = `${K.revision.slice(0, 8)}+espeak-${L.espeak}`;
 const kokoro = pinnedFolder({
   id: 'kokoro',
   label: 'Kokoro',
-  description: 'Natural voices that read aloud on this computer, nothing sent away: Kokoro’s model, its English voices, and misaki’s pronunciation.',
+  description: 'Kokoro’s model and English voices, which read aloud on this computer: nothing is sent away.',
   version: KOKORO_VERSION,
   folder: `kokoro-${K.revision.slice(0, 8)}-misaki-${K.misaki}`,
   files: K.files as Pinned,
@@ -167,7 +167,7 @@ const kokoro = pinnedFolder({
 const languages = pinnedFolder({
   id: 'kokoro-languages',
   label: 'Kokoro’s other languages',
-  description: 'Kokoro’s voices in French, Spanish, Italian, Brazilian Portuguese and Hindi, pronounced by espeak-ng (GPL-3.0, fetched on its own).',
+  description: 'Kokoro’s French, Spanish, Italian, Brazilian Portuguese and Hindi voices, with espeak-ng (GPL-3.0) for pronunciation.',
   version: LANGUAGES_VERSION,
   folder: `kokoro-languages-${K.revision.slice(0, 8)}-espeak-${L.espeak}`,
   files: L.files as Pinned,
@@ -179,7 +179,7 @@ const runtime = runtimePinned
   ? pinnedFolder({
       id: 'onnxruntime',
       label: 'ONNX Runtime',
-      description: 'What runs Kokoro’s model on this computer’s processor (Microsoft’s, MIT-licensed), for this platform.',
+      description: 'Runs Kokoro’s model on this computer (Microsoft, MIT licence).',
       version: R.version,
       folder: `onnxruntime-${R.version}-${RUNTIME_PLATFORM}`,
       files: runtimePinned,

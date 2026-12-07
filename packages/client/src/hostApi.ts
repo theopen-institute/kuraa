@@ -2,6 +2,7 @@
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
 import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
+import { IDENTITY_LINE_HEADER, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
@@ -56,6 +57,12 @@ export class HostApi {
         const b = body as { error?: string | { message?: string }; message?: string };
         msg = (typeof b.error === 'object' ? b.error?.message : b.error) ?? b.message ?? msg;
       } catch { /* not JSON */ }
+      // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
+      const headers = (init.headers ?? {}) as Record<string, string>;
+      if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER]) {
+        const line = await identityLineFor(msg);
+        if (line) return this.req(path, { ...init, headers: { ...headers, [IDENTITY_LINE_HEADER]: line } });
+      }
       throw new ApiError(res.status, msg, body);
     }
     return res;
@@ -180,8 +187,11 @@ export class HostApi {
   removePerson(id: string) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server' }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
   revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
-  /** Show an invite link made here, or your identity, as a pairing code (0171): its id, its words, and when it ends. */
-  offerPairing(kind: 'invite' | 'identity', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
+  /**
+   * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
+   * keep your identity (`move`). Its id, its words, and when it ends.
+   */
+  offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
   /** How a pairing code shown here is going. */
   pairingState(id: string) { return this.json<{ state: PairingState }>(`/api/pair/${encodeURIComponent(id)}`).then((r) => r.state); }
   /** Stop showing a pairing code. */
@@ -230,12 +240,20 @@ export class HostApi {
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
+  /** Add a device by the words it shows (0454): what it is called, and its signing key. */
+  addDevice(words: string) { return this.json<{ key: string; name: string }>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** Move your identity to the device showing these words (0454): what it is called, and its signing key. */
+  moveIdentity(words: string) { return this.json<{ key: string; name: string }>('/api/person/move', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** Keep your identity on this device alone (0454), moved to a key made here. */
+  keepIdentityHere() { return this.json('/api/person/keep-here', { method: 'POST' }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }
   recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
-  previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
-  recover(line: string, drop: string[]) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, drop }) }); }
+  previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
+  recover(line: string, drop: string[], undo: string[] = []) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, drop, undo }) }); }
+  /** The credentials kept here, by component and account (0454): never the credential itself. */
+  personCredentials() { return this.json<{ credentials: { name: string; account: string | null }[] }>('/api/person/credentials').then((r) => r.credentials); }
   /** A code a browser on a server shows (0170): which server, and the key its seat for you would sign with. */
   askServer(address: string, code: string) { return this.json<ServerAsk>('/api/person/server/ask', { method: 'POST', body: JSON.stringify({ address, code }) }); }
   /** Approve it: your identity vouches for that key, there. */
@@ -251,10 +269,13 @@ export class HostApi {
   removePackages(engine: string, names: string[], by: { name: string; email: string; color: string }) { return this.json<PackageResult>('/api/packages/remove', { method: 'POST', body: JSON.stringify({ engine, names, by }) }); }
   /** What a document can be rendered to here, and its latest renders. */
   renders(path: string) { return this.json<RenderInfo>(`/api/renders?path=${encodeURIComponent(path)}`); }
-  /** Render a document (or join its render under way); a failure to start comes back as a failed state. */
-  async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[]): Promise<RenderState> {
+  /**
+   * Render a document (or join its render under way); a failure to start comes back as a failed state. `author`: the
+   * name its file gives as its author where the document names none (0458); none, none given.
+   */
+  async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[], author?: string | null): Promise<RenderState> {
     try {
-      return await this.json<RenderState>('/api/renders', { method: 'POST', body: JSON.stringify({ path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}) }) });
+      return await this.json<RenderState>('/api/renders', { method: 'POST', body: JSON.stringify({ path, format, by, ...(compile !== undefined ? { compile } : {}), ...(comments?.length ? { comments } : {}), ...(author ? { author } : {}) }) });
     } catch (e) {
       if (e instanceof ApiError && e.status === 422) return { path, format, state: 'failed', message: e.message, progress: null, log: '', by: by.name, startedAt: '', finishedAt: null, output: null };
       throw e;

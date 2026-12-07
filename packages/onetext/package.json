@@ -6,15 +6,16 @@
   "kuraa": {
     "id": "onetext",
     "label": "One text",
-    "description": "A folder’s documents, all through it, as one text to write in: each document where the file tree has it, edited in place.",
+    "description": "A folder’s documents, subfolders included, as one text to write in, in the file tree’s order.",
     "onByDefault": true,
     "page": "./src/client.ts",
     "brings": {
       "features": ["onetext"]
     },
     "requires": {
-      "kuraa.page": "5.0",
-      "shell.tabs": "1.0"
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "shell.tabs": "2.0"
     },
     "uses": {
       "editor.embed": "1.0"

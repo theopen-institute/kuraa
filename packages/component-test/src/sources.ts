@@ -22,9 +22,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
-import { serves, versionParts, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
+import { namedAs, retiredInto, serves, versionParts, type AnyTranslation, type PointVersion, type ServedPoints } from '@kuraa-writer/feature-kit';
 import { POINTS as EDITOR_OWN_POINTS } from '@kuraa-writer/editor/contract';
-import { KITS, KITS_POINTS, KITS_SERVED } from './kits.js';
+import { KITS, KITS_POINTS, KITS_SERVED, KITS_TRANSLATIONS } from './kits.js';
 
 /**
  * Every point the kits describe, at the version this Kuraa has; and the editor component's own (0423 step 4:
@@ -42,8 +42,10 @@ const SERVED: ServedPoints = KITS_SERVED;
 export interface PointTables {
   points: { readonly [point: string]: PointVersion };
   served: ServedPoints;
+  /** The translations, for the points an older major named left members to (0434 §5): none where unsaid. */
+  translations?: readonly AnyTranslation[];
 }
-const TABLES: PointTables = { points: POINTS, served: SERVED };
+const TABLES: PointTables = { points: POINTS, served: SERVED, translations: KITS_TRANSLATIONS };
 
 /**
  * The point a kit's bare `@since` is of, by the kit's package; null where its bare tags are of no point. Every kit's
@@ -201,12 +203,13 @@ function sinceOf(decl: ts.Declaration, kit: string | null, points: { readonly [p
     const text = typeof tag.comment === 'string' ? tag.comment : ts.getTextOfJSDocComment(tag.comment) ?? '';
     const said = /^\s*(?:([A-Za-z][\w.-]*)\s+)?(\d+)\.(\d+)/.exec(text);
     if (!said) continue;
-    const point = said[1] ? pointNamed(said[1], points) : kit ? BARE_SINCE[kit] ?? null : null;
+    // A retired point (0434 §5), served alone, its members those of its last major's declarations.
+    const point = said[1] ? pointNamed(said[1], points) ?? (served[said[1]] ? said[1] : null) : kit ? BARE_SINCE[kit] ?? null : null;
     if (!point) continue;
-    const now = versionParts(points[point]!);
+    const newest = points[point];
     // An older major still served (0434 §2): a member of its declarations, beside the newest's. Any other older major's
     // members are all in the point's .0.
-    const older = Number(said[2]) !== now.major;
+    const older = newest === undefined || Number(said[2]) !== versionParts(newest).major;
     if (older && !(served[point] ?? []).some((v) => versionParts(v).major === Number(said[2]))) continue;
     const version = `${said[2]}.${said[3]}` as PointVersion;
     if (!found || (found.older && !older) || (found.older === older && versionParts(version).minor > versionParts(found.version).minor)) found = { point, version, older };
@@ -219,8 +222,9 @@ function contextualMember(checker: ts.TypeChecker, node: ts.Identifier): ts.Symb
   const parent = node.parent;
   const named = (ts.isPropertyAssignment(parent) || ts.isShorthandPropertyAssignment(parent) || ts.isMethodDeclaration(parent)) && parent.name === node;
   if (!named || !ts.isObjectLiteralExpression(parent.parent)) return undefined;
+  // An optional parameter's (`o?: { editor?: EditorView }`): its type without the undefined.
   const type = checker.getContextualType(parent.parent);
-  return type ? checker.getPropertyOfType(type, node.text) : undefined;
+  return type ? checker.getPropertyOfType(checker.getNonNullableType(type), node.text) : undefined;
 }
 
 /** A service's point by the name it is asked for by: a feature's (`library.references`), else the core's. */
@@ -278,6 +282,40 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
       }
     }
   };
+  /**
+   * A member, and the types its declared type names (`BackupKind.credential?: CredentialDeclaration`): what is written
+   * or read through it is of those types too, so a point a type is tagged with is used where the member is, though its
+   * code writes no name of it (sync-git's `credential: { label, check }` is a `CredentialDeclaration`).
+   */
+  const noteMember = (symbol: ts.Symbol | undefined, node: ts.Node) => {
+    note(symbol, node);
+    if (!symbol) return;
+    if (symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+    for (const decl of symbol.declarations ?? []) {
+      if (!(ts.isPropertySignature(decl) || ts.isPropertyDeclaration(decl)) || !decl.type || !(kitOf(decl) || ownPoints(decl))) continue;
+      const types = (t: ts.Node): void => {
+        if (ts.isTypeReferenceNode(t)) note(checker.getSymbolAtLocation(t.typeName), node);
+        ts.forEachChild(t, types);
+      };
+      types(decl.type);
+    }
+  };
+  /**
+   * The point a service point's token names (0468), read from its declaration (`servicePoint<T>('kuraa.runs', 1)`, or
+   * the page's `coreServicePoint`), where its source is at hand; null where it is not (a kit's built declarations alone).
+   */
+  const tokenPoint = (arg: ts.Expression): string | null => {
+    const at = ts.isPropertyAccessExpression(arg) ? arg.name : arg;
+    let symbol = checker.getSymbolAtLocation(at);
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+    const decl = symbol?.valueDeclaration;
+    const made = decl && ts.isVariableDeclaration(decl) ? decl.initializer : undefined;
+    if (!made || !ts.isCallExpression(made)) return null;
+    const callee = made.expression;
+    const fn = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
+    const id = made.arguments[0];
+    return (fn === 'servicePoint' || fn === 'coreServicePoint' || fn === 'serviceToken') && id && ts.isStringLiteralLike(id) ? id.text : null;
+  };
   /** A call of a context's `service` or `platform` (a kit's, CONTEXT_KITS): the point asked for, where its name is known. */
   const asks = (call: ts.CallExpression) => {
     const callee = call.expression;
@@ -289,11 +327,13 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
     const arg = call.arguments[0];
     if (!arg) return;
     const type = checker.getTypeAtLocation(arg);
-    if (!type.isStringLiteral()) {
+    // By its point's token (0468): the point its declaration makes (`servicePoint<T>('references.libraries', 1)`).
+    const token = method === 'service' && !type.isStringLiteral() ? tokenPoint(arg) : null;
+    if (!type.isStringLiteral() && token === null) {
       used.askedUnknown = true;
       return;
     }
-    const point = method === 'platform' ? `platform.${type.value}` : servicePoint(type.value);
+    const point = token ?? (method === 'platform' ? `platform.${(type as ts.StringLiteralType).value}` : servicePoint((type as ts.StringLiteralType).value));
     used.asked[point] ??= where(call);
   };
   /** The platform's way to the network named (0417 §9): `network`, which the host cannot check there. */
@@ -309,8 +349,8 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
   };
   const visit = (node: ts.Node) => {
     if (ts.isIdentifier(node)) {
-      note(checker.getSymbolAtLocation(node), node);
-      note(contextualMember(checker, node), node);
+      noteMember(checker.getSymbolAtLocation(node), node);
+      noteMember(contextualMember(checker, node), node);
       platformNetwork(node);
     } else if (ts.isCallExpression(node)) {
       asks(node);
@@ -342,7 +382,11 @@ export interface NamedPoints {
  */
 export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointTables = TABLES): string[] {
   const problems: string[] = [];
-  const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point];
+  // As the page reads it: an older major named names the points its members left for (0434 §5, `kuraa.page` 5 names
+  // `kuraa.drag`), as the page gives them.
+  const served = { offered: tables.points, served: tables.served, translations: tables.translations ?? [] };
+  const implied = namedAs(served, { ...m.uses, ...m.requires });
+  const named = (point: string) => m.requires?.[point] ?? m.uses?.[point] ?? m.provides?.[point] ?? implied[point];
   const majorOf = (version: string) => Number(/^(\d+)\./.exec(version)?.[1] ?? NaN);
   // What its code uses of each major: a member of a major its manifest does not name is no member of what the host
   // gives it (0434 §2: the old declarations beside the new, each served in its own major).
@@ -366,6 +410,11 @@ export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointT
     const newest = tables.points[point];
     if (newest && /^\d+\.\d+$/.test(said) && majorOf(said) < versionParts(newest).major && (tables.served[point] ?? []).some((v) => serves(v, said))) {
       problems.push(`its manifest names ${point} ${said}, a major this Kuraa serves only through a translation: build it against ${point} ${newest}, the newest`);
+    }
+    // A retired point (0434 §5): it runs, its contributions read as given to the points it went into.
+    const into = newest === undefined ? retiredInto(served, point) : null;
+    if (into && /^\d+\.\d+$/.test(said) && (tables.served[point] ?? []).some((v) => serves(v, said))) {
+      problems.push(`its manifest names ${point} ${said}, a point this Kuraa serves only through a translation, split into ${into.join(', ')}: build it against those it gives to`);
     }
   }
   for (const [point, at] of Object.entries(used.asked).sort(([a], [b]) => a.localeCompare(b))) {

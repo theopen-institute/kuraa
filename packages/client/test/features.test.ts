@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contribute, definePage, extensionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
-import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { contribute, definePage, contributionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
+import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
 
@@ -119,6 +119,48 @@ describe('features in the client', () => {
     expect(() => theirs!.ctx.service('library.references')).toThrow(/other uses the service library\.references without its manifest saying so/);
   });
 
+  it('are given drags only where their manifests name kuraa.drag, or kuraa.page 5, which gave them (0434 §5)', () => {
+    const all = [
+      named('rows', true, { requires: { 'kuraa.page': '6.0', 'kuraa.drag': '1.0' } }),
+      named('old', true, { requires: { 'kuraa.page': '5.0' } }),
+      named('plain', true, { requires: { 'kuraa.page': '6.0' } }),
+    ];
+    const list = activeFeatures({ rows: page('rows'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], [], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
+    const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
+    expect(list.map((f) => f.feature.id)).toEqual(['rows', 'old', 'plain', 'unsaid']);
+    // Refused, saying so, as each is used: the rest of its context is as it was.
+    expect(() => ctx('plain').drag.onDrag(() => undefined)).toThrow('The feature plain drags without its manifest saying so ("requires": { "kuraa.drag": "1.0" }).');
+    expect(() => ctx('plain').drag.item({} as HTMLElement, { data: 1 })).toThrow(/plain drags without its manifest saying so/);
+    // Named, or named by kuraa.page 5's step (its translation's `names`), or a manifest the host has not said yet: given.
+    expect(namesPoint(all[0]!.points, 'kuraa.drag')).toBe(true);
+    expect(namesPoint(all[1]!.points, 'kuraa.drag')).toBe(true);
+    expect(namesPoint(all[2]!.points, 'kuraa.drag')).toBe(false);
+    for (const id of ['rows', 'old', 'unsaid']) expect(() => ctx(id).drag.onDrag(() => undefined), id).not.toThrow();
+  });
+
+  it('are given the files and the window only where their manifests name them, or kuraa.page 5, which gave them (0434 §5)', () => {
+    const all = [
+      named('both', true, { requires: { 'kuraa.page': '6.0', 'kuraa.page.files': '1.0', 'kuraa.page.window': '1.0' } }),
+      named('old', true, { requires: { 'kuraa.page': '5.0' } }),
+      named('plain', true, { requires: { 'kuraa.page': '6.0' } }),
+    ];
+    const list = activeFeatures({ both: page('both'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], [], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
+    const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
+    // Refused, saying so, as each is used (its file drags with its files), the rest of its context as it was.
+    expect(() => ctx('plain').files.list()).toThrow('The feature plain uses the workspace’s files without its manifest saying so ("requires": { "kuraa.page.files": "1.0" }).');
+    expect(() => ctx('plain').files.dragFile({} as HTMLElement, 'a.md')).toThrow(/plain uses the workspace’s files without/);
+    expect(() => ctx('plain').window.pageAlone()).toThrow('The feature plain uses the window without its manifest saying so ("requires": { "kuraa.page.window": "1.0" }).');
+    expect(() => ctx('plain').window.showFolder('')).toThrow(/plain uses the window without/);
+    expect(ctx('plain').keyLabel('Mod-b')).toBeTypeOf('string');
+    // Named, or named by kuraa.page 5's step (with the window's ProseMirror view, kuraa.prosemirror's), or unsaid: given.
+    for (const point of ['kuraa.page.files', 'kuraa.page.window', 'kuraa.prosemirror']) expect(namesPoint(all[1]!.points, point), point).toBe(true);
+    expect(namesPoint(all[2]!.points, 'kuraa.page.files')).toBe(false);
+    for (const id of ['both', 'old', 'unsaid']) {
+      expect(() => ctx(id).files.list(), id).not.toThrow();
+      expect(() => ctx(id).window.pageAlone(), id).not.toThrow();
+    }
+  });
+
   it('hear what their host parts tell them, each its own', () => {
     const bus = new FeatureMessages();
     const heard: unknown[] = [];
@@ -144,7 +186,7 @@ describe('features in the client', () => {
   });
 
   it('read what the features in use contribute to their own points through their context (0146)', () => {
-    const ROWS = extensionPoint<{ badge(path: string): string }>('rows.badges', 1);
+    const ROWS = contributionPoint<{ badge(path: string): string }>('rows.badges', 1);
     const rows = page('rows');
     const stars = page('stars', { contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
     const broken = page('broken', { contributes: [contribute(ROWS, { badge: () => { throw new Error('no'); } })] });
@@ -166,11 +208,11 @@ describe('features in the client', () => {
   });
 
   it('say how each stands with the others: what it needs, adds to, and what builds on it (0146)', () => {
-    const ROWS = extensionPoint<object>('files.rows', 2);
-    const OLD = extensionPoint<object>('files.rows', 1);
+    const ROWS = contributionPoint<object>('files.rows', 2);
+    const OLD = contributionPoint<object>('files.rows', 1);
     const files = page('files');
     const nest = page('nest', { contributes: [contribute(ROWS, {})] });
-    const old = page('old', { contributes: [contribute(OLD, {}), contribute(extensionPoint<object>('nowhere.x', 1), {})] });
+    const old = page('old', { contributes: [contribute(OLD, {}), contribute(contributionPoint<object>('nowhere.x', 1), {})] });
     const all: FeatureStatus[] = [
       { ...named('files', false, { provides: { 'files.rows': '2.0' } }), label: 'Files' },
       { ...named('nest', true, { requires: { 'files.rows': '2.0' }, provides: { 'nest.split': '1.0' } }), label: 'Nesting', requires: ['files'] },

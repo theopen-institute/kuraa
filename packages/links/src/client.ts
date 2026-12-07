@@ -10,7 +10,7 @@
 // (`GET ids`), again whenever it says they changed. The header fields it owns, and those a past version restored
 // keeps, are its manifest's (`header`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, contribute, definePage, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_SETTINGS, SHELL_SURFACES_2, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
 import { documentHref, documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
@@ -75,7 +75,7 @@ const knownId = (path: string): string | null => {
 };
 
 /** A document's header fields set by the core, as a change of its own (an id given it). */
-const setHeader = (ctx: PageContext) => (path: string, fields: { [key: string]: unknown }) => ctx.service('kuraa.documents').setHeader(path, fields);
+const setHeader = (ctx: PageContext) => (path: string, fields: { [key: string]: unknown }) => ctx.service(KURAA_DOCUMENTS).setHeader(path, fields);
 
 /** The id to bookmark a document by: the one it carries, else one given it now; null where it may not be (by its path). */
 function bookmarkId(ctx: PageContext, file: NavigationFile): Promise<string | null> {
@@ -322,17 +322,17 @@ export const linksClient = definePage('links', (ctx) => {
       ...bookmarkSections(ctx).map((b) => contribute(SECTIONS, b)),
       // A document given an id when first linked to (its header set by the core, as a change of its own).
       contribute(EDITOR_PLUGINS, { open: (document) => editorParts(ctx, document) }),
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         group: S.label,
         commands: [{ id: LINK_DOCUMENT, label: S.linkDocument, keys: 'Mod-Shift-l', about: 'editor', help: S.linkDocumentHelp }],
         // The documents that link to the open one: its surface's command.
         documentMenu: () => [{ command: 'linked-from', testid: 'menu-linked-from' }],
       }),
       // The documents that link to the open one (0182), beside it.
-      contribute(SHELL_SURFACES, linkedFromSurface(ctx)),
+      contribute(SHELL_SURFACES_2, linkedFromSurface(ctx)),
       // For rendering the workspace's documents outside Kuraa: the filter that makes its links links there too.
       contribute(SHELL_SETTINGS, { place: 'workspace', label: S.outside, inline: true, mount: (root) => mountOutside(root, ctx) }),
-      contribute(SHELL_PROVIDERS, { openLink: (href, from) => followed(ctx, href, from) }),
+      contribute(SHELL_OPEN_LINK, { openLink: (href, from) => followed(ctx, href, from) }),
     ],
     styles: STYLES,
     close() {

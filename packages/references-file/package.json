@@ -4,8 +4,31 @@
   "description": "A reference library that is a CSL JSON file on this computer (an export from any reference manager): cited from as a library is (0196, step 10).",
   "private": true,
   "type": "module",
+  "kuraa": {
+    "id": "references-file",
+    "label": "CSL JSON file",
+    "description": "A CSL JSON file on this computer, exported by any reference manager (Zotero with Better BibTeX, EndNote, Mendeley), to cite from and browse: read only, read again when the library is brought up to date.",
+    "scope": "person",
+    "onByDefault": true,
+    "host": "./src/index.ts",
+    "runtimes": [
+      "node"
+    ],
+    "brings": {
+      "features": [
+        "references-file"
+      ]
+    },
+    "requires": {
+      "kuraa.host": "6.0",
+      "kuraa.host.person": "1.0",
+      "kuraa.host.credentials": "1.0",
+      "references.sources": "1.0"
+    }
+  },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@kuraa-writer/host-kit": "workspace:*",

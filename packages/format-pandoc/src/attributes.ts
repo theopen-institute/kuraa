@@ -105,6 +105,74 @@ export function withImageAlign(raw: string, align: ImageAlign): string {
   return withAttr(raw, 'fig-align', align === 'center' ? null : align);
 }
 
+/** What is cut from each side of an image, as shares (0–1) of its own width or height. */
+export interface ImageCrop {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** The least of an image left showing by a crop, as a share of its width or height. */
+export const MIN_CROP_LEFT = 0.03;
+
+/**
+ * An image's crop (`crop="10% 0% 25% 5%"`: top, right, bottom, left, in percentages of
+ * its size as shown, turned if it is (0449); as CSS writes an inset; one to four values, as CSS repeats them), or
+ * null when it says none, none it can read, or one that would leave nothing showing.
+ */
+export function imageCrop(raw: string): ImageCrop | null {
+  const v = attrValue(raw, 'crop');
+  if (!v) return null;
+  const parts = v.trim().split(/\s+/);
+  if (parts.length > 4) return null;
+  const shares: number[] = [];
+  for (const p of parts) {
+    const m = /^(\d+(?:\.\d+)?|\.\d+)(%?)$/.exec(p);
+    if (!m || (!m[2] && Number(m[1]) !== 0)) return null;
+    shares.push(Number(m[1]) / 100);
+  }
+  const [top, right = top, bottom = top, left = right] = shares as [number, ...number[]];
+  const crop = { top, right, bottom, left };
+  if (top + bottom > 0.99 || left + right > 0.99) return null;
+  return top || right || bottom || left ? crop : null;
+}
+
+/** A crop as the attribute's value (tenths of a percent at most), or null for none. */
+export function formatCrop(crop: ImageCrop | null): string | null {
+  if (!crop) return null;
+  const pct = (share: number) => `${Math.round(Math.max(0, share) * 1000) / 10}%`;
+  const sides = [crop.top, crop.right, crop.bottom, crop.left].map(pct);
+  return sides.every((s) => s === '0%') ? null : sides.join(' ');
+}
+
+/** The attribute text with the image cropped so, or its crop taken away (null, or nothing cut). */
+export function withImageCrop(raw: string, crop: ImageCrop | null): string {
+  return withAttr(raw, 'crop', formatCrop(crop));
+}
+
+/** How far an image is turned clockwise, in degrees: a quarter turn at a time. */
+export type ImageRotation = 0 | 90 | 180 | 270;
+
+/** An image's turn (`rotate=90`: degrees clockwise, in quarter turns; negative ones anticlockwise), or 0 for none it can read. */
+export function imageRotation(raw: string): ImageRotation {
+  const v = attrValue(raw, 'rotate');
+  if (!v || !/^-?\d+$/.test(v.trim())) return 0;
+  const deg = Number(v.trim());
+  if (deg % 90 !== 0) return 0;
+  return (((deg % 360) + 360) % 360) as ImageRotation;
+}
+
+/** The attribute text with the image turned so: none, unturned, is no attribute at all. */
+export function withImageRotation(raw: string, turn: ImageRotation): string {
+  return withAttr(raw, 'rotate', turn === 0 ? null : String(turn));
+}
+
+/** A crop of an image as shown, made the same crop of it turned a quarter clockwise: what was cut from its left now from its top. */
+export function turnedCrop(crop: ImageCrop | null): ImageCrop | null {
+  return crop && { top: crop.left, right: crop.top, bottom: crop.right, left: crop.bottom };
+}
+
 /**
  * An image's attributes with its description changed (its dialog): the words given are its
  * description, as text, and what the file had there (`altSource`, where a caption's citations,

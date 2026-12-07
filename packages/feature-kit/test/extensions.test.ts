@@ -1,17 +1,17 @@
 // Components' own extension points (docs/decisions/0146-components-own-extension-points.md):
 // the tokens, the checks, and how contributions are found and guarded.
 import { describe, expect, it } from 'vitest';
-import { FEATURE_ID, contribute, contributeOpened, contributionsTo, extendingProblem, extensionPoint, guarded, inUseWith, passedOver, pointKey, pointOwner, publisherOf, requiresLoop, type Extending } from '../src/index.js';
+import { FEATURE_ID, contribute, contributeOpened, contributionsTo, extendingProblem, contributionPoint, guarded, inUseWith, passedOver, pointKey, pointOwner, publisherOf, requiresLoop, type Extending } from '../src/index.js';
 
 describe('extension points', () => {
   it('are named under their component, with a version from 1', () => {
-    const p = extensionPoint<{ n: number }>('files.rows', 1);
+    const p = contributionPoint<{ n: number }>('files.rows', 1);
     expect(pointKey(p)).toBe('files.rows@1');
     expect(Object.isFrozen(p)).toBe(true);
-    expect(() => extensionPoint('rows', 1)).toThrow(/its component's id, a dot/);
-    expect(() => extensionPoint('Files.rows', 1)).toThrow(/not an extension point's id/);
-    expect(() => extensionPoint('files.rows', 0)).toThrow(/a whole number from 1/);
-    expect(() => extensionPoint('files.rows', 1.5)).toThrow(/a whole number from 1/);
+    expect(() => contributionPoint('rows', 1)).toThrow(/its component's id, a dot/);
+    expect(() => contributionPoint('Files.rows', 1)).toThrow(/not a point's id/);
+    expect(() => contributionPoint('files.rows', 0)).toThrow(/a whole number from 1/);
+    expect(() => contributionPoint('files.rows', 1.5)).toThrow(/a whole number from 1/);
   });
 
   it('are named under a component from elsewhere too, its id with a publisher (0196)', () => {
@@ -19,21 +19,21 @@ describe('extension points', () => {
     for (const id of ['acme.word.cloud', 'Acme.cloud', '.cloud', 'acme.', 'acme..cloud', 'acme.1cloud']) expect(FEATURE_ID.test(id), id).toBe(false);
     expect(publisherOf('acme.wordcloud')).toBe('acme');
     expect(publisherOf('annotations')).toBeNull();
-    const shapes = extensionPoint('acme.wordcloud.shapes', 1);
+    const shapes = contributionPoint('acme.wordcloud.shapes', 1);
     expect(pointOwner(shapes.id)).toBe('acme.wordcloud');
     expect(pointOwner('files.rows')).toBe('files');
     expect(extendingProblem({ id: 'acme.wordcloud', provides: [shapes] })).toBeNull();
     // Under another component of the same publisher, or the publisher alone: not its own.
     expect(extendingProblem({ id: 'acme.other', provides: [shapes] })).toMatch(/not under its own id/);
     expect(extendingProblem({ id: 'acme', provides: [shapes] })).toMatch(/not under its own id/);
-    expect(() => extensionPoint('acme.word.cloud.shapes', 1)).toThrow(/not an extension point's id/);
+    expect(() => contributionPoint('acme.word.cloud.shapes', 1)).toThrow(/not a point's id/);
   });
 
   it('are offered by a component only under its own id, once each', () => {
-    const rows = extensionPoint('files.rows', 1);
-    expect(extendingProblem({ id: 'files', provides: [rows, extensionPoint('files.rows', 2)] })).toBeNull();
+    const rows = contributionPoint('files.rows', 1);
+    expect(extendingProblem({ id: 'files', provides: [rows, contributionPoint('files.rows', 2)] })).toBeNull();
     expect(extendingProblem({ id: 'nest', provides: [rows] })).toMatch(/not under its own id \(nest\.…\)/);
-    expect(extendingProblem({ id: 'files', provides: [rows, extensionPoint('files.rows', 1)] })).toMatch(/files\.rows@1 twice/);
+    expect(extendingProblem({ id: 'files', provides: [rows, contributionPoint('files.rows', 1)] })).toMatch(/files\.rows@1 twice/);
     expect(extendingProblem({ id: 'files', provides: [{ id: 'files.rows' } as never] })).toMatch(/not an extension point/);
     expect(extendingProblem({ id: 'nest', contributes: [{ point: 'files.rows', contribution: {} } as never] })).toMatch(/not an extension point/);
   });
@@ -57,12 +57,12 @@ describe('extension points', () => {
 });
 
 describe('contributions', () => {
-  const ROWS = extensionPoint<{ badge(path: string): string | null; drop?(a: string): Promise<boolean> }>('files.rows', 1);
+  const ROWS = contributionPoint<{ badge(path: string): string | null; drop?(a: string): Promise<boolean> }>('files.rows', 1);
 
   it('are given in the order components are listed, only for the point and version asked', () => {
     const files: Extending = { id: 'files', provides: [ROWS] };
     const a: Extending = { id: 'a', contributes: [contribute(ROWS, { badge: () => 'A' })] };
-    const b: Extending = { id: 'b', contributes: [contribute(extensionPoint<object>('files.rows', 2), {}), contribute(ROWS, { badge: () => 'B' })] };
+    const b: Extending = { id: 'b', contributes: [contribute(contributionPoint<object>('files.rows', 2), {}), contribute(ROWS, { badge: () => 'B' })] };
     const got = contributionsTo(files, ROWS, [files, b, a], () => undefined);
     expect(got.map((c) => [c.from, c.value.badge('x')])).toEqual([['b', 'B'], ['a', 'A']]);
   });
@@ -116,8 +116,8 @@ describe('contributions', () => {
 
   it('that no component here can use are said: a point offered by none, or not in its version', () => {
     const halves: Extending[] = [
-      { id: 'files', provides: [extensionPoint('files.rows', 2)] },
-      { id: 'old', contributes: [contribute(ROWS, { badge: () => null }), contribute(extensionPoint<object>('gone.x', 1), {})] },
+      { id: 'files', provides: [contributionPoint('files.rows', 2)] },
+      { id: 'old', contributes: [contribute(ROWS, { badge: () => null }), contribute(contributionPoint<object>('gone.x', 1), {})] },
     ];
     expect(passedOver(halves)).toEqual([
       { from: 'old', point: 'files.rows', version: 1, offered: [2] },

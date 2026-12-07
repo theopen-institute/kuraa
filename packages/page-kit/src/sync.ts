@@ -1,12 +1,13 @@
 // Sync state as a fact (0417 §6, 0418 §6): how each of the workspace's other devices and online copies stands, up to
 // date, behind, or failing and why, read by whatever shows it (the warning triangle beside the workspace's name, 0377,
-// or a surface of a component's) without the core's words. A page part has it by name, `ctx.service('kuraa.sync-state')`,
-// its manifest naming it (`"uses": { "kuraa.sync-state": "1.0" }`).
+// or a surface of a component's) without the core's words. A page part has it by its token,
+// `ctx.service(KURAA_SYNC_STATE)`, its manifest naming it (`"uses": { "kuraa.sync-state": "1.0" }`).
 //
 // Plain data: no Node, no DOM.
+import { coreServicePoint } from './services.js';
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.sync-state 1.0 */
-export const KURAA_SYNC_STATE = 'kuraa.sync-state';
+/** `kuraa.sync-state` 1.x, a service point of the core's, always given: the sync state's service, the core's. @since kuraa.sync-state 1.0 */
+export const KURAA_SYNC_STATE = coreServicePoint<SyncStateService>('kuraa.sync-state', 1);
 
 /** How one stands, in a word. @since kuraa.sync-state 1.0 */
 export type SyncLevel = 'up-to-date' | 'behind' | 'failing';

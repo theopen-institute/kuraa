@@ -27,7 +27,7 @@ A component's manifest says what it is before anything of it runs:
   "page": "./dist/client.js",
   "runtimes": ["node", "bare"],
   "brings": { "features": ["acme.wordcount"] },
-  "requires": { "kuraa.host": "5.0", "kuraa.page": "5.0", "shell.menus": "1.0" }
+  "requires": { "kuraa.host": "6.0", "kuraa.page": "6.0", "shell.menus": "2.0" }
 }
 ```
 
@@ -40,7 +40,8 @@ brings (`features`, `formats`, `blocks`, and `devices` until devices are feature
 where its host half gives all of that and nothing more. A language code runs in, an environment, a tool or a renderer
 is a feature's, contributed to the core's point for it (`kuraa.run.engines`, `kuraa.run.environments`,
 `kuraa.run.tools`, `kuraa.run.renderers`). `requires` names each point it is nothing without, `major.minor`
-(`kuraa.host` for a feature's host part, `kuraa.page` for its page part, each shell's or editor's point it contributes
+(`kuraa.host` for a feature's host part, `kuraa.page` for its page part, and `kuraa.page.files`, `kuraa.page.window`,
+`kuraa.drag` where it uses `ctx.files`, `ctx.window`, `ctx.drag`; each shell's or editor's point it contributes
 to (`shell.menus`), `kuraa.format` for a format, `kuraa.run.engines` for a feature giving a language, …): the minor is
 the newest whose additions (`@since`) it
 uses, and a host older than that refuses it. `uses` names points it uses where they are there (another component's
@@ -113,7 +114,7 @@ And `@kuraa-writer/component-test/fakes`, each context your code is given, in me
 host and no page (nothing of Node's in them: they run in a test with a page too):
 
 - `fakePageContext(o)`: a page part's. Start your part with it (`ctx.start(page)`) and read what it contributes to a
-  point with `contributionsOf(part, SHELL_MENUS)`. Its files are a list in memory, its settings too; what it says
+  point with `contributionsOf(part, SHELL_MENUS_2)`. Its files are a list in memory, its settings too; what it says
   (`ctx.notified`), opens (`opened`), asks of its routes (`asked`) and of the window (`menus`, `transients`,
   `questions`, `surfaces`) is recorded. Its routes are answered by the handlers you give
   (`routes: [route(HELLO, () => …)]`, or your host part's own `routes`), what is sent and what comes back checked by

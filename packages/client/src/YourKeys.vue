@@ -16,13 +16,16 @@
 // A browser seat on a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
 // the host where it listens only on this computer (0047); where it does not, only a seat's part is shown.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
 import type { PersonInfo, PersonShell, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
+import { vFocus } from './vue.js';
 import HelpTip from './HelpTip.vue';
+import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
 import PairingCode from './PairingCode.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
@@ -51,9 +54,48 @@ const signingOut = ref(false);
 /** What was said last, and whether it went well. */
 const message = ref<{ ok: boolean; text: string } | null>(null);
 
+/**
+ * Names for keys no device names (0454: a browser's present key), from your settings; where the host keeps none
+ * (0205: the page keeps your settings then), this page's own.
+ */
+const keyNames = shallowRef<Record<string, string>>({});
+const LOCAL_KEY_NAMES = 'key-names';
+const localKeyNames = (): Record<string, string> => {
+  try {
+    const v = JSON.parse(browserStorage().local.get(LOCAL_KEY_NAMES) ?? '{}') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+};
+const keptNames = async () => (props.hub ? await props.hub.you().catch(() => null) : null)?.keyNames ?? null;
+/** The device keeping your identity, by its signing key, as your settings say (0454); null: not said. */
+const holder = ref<string | null>(null);
 const load = async () => {
   if (person.value) me.value = await person.value.get();
+  const you = props.hub ? await props.hub.you().catch(() => null) : null;
+  keyNames.value = { ...localKeyNames(), ...(you?.keyNames ?? {}) };
+  holder.value = you?.identityHolder ?? null;
+  // Kept here alone (made, moved or recovered here): said in your settings, for your other devices to name it.
+  const m = me.value;
+  if (m?.identity?.keyHere && m.identity.only && holder.value !== m.signing && props.hub) {
+    if (await props.hub.changeYou({ identityHolder: m.signing }).then(() => true, () => false)) holder.value = m.signing;
+  }
 };
+
+/** A browser approved here (0454): its present key named among your devices, as it said what it is and where. */
+async function approvedBrowser(key: string, name: string) {
+  const kept = await keptNames();
+  const stored = kept && props.hub ? await props.hub.changeYou({ keyNames: { ...kept, [key]: name } }).then(() => true, () => false) : false;
+  if (!stored) {
+    try {
+      browserStorage().local.set(LOCAL_KEY_NAMES, JSON.stringify({ ...localKeyNames(), [key]: name }));
+    } catch {
+      // Not kept: the key is still listed, by its number.
+    }
+  }
+  await load();
+}
 onMounted(async () => {
   person.value = await personShellFor(props.api);
   if (person.value) {
@@ -63,9 +105,9 @@ onMounted(async () => {
   if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 });
 
-/** A subpanel of your keys, if one is open: Add a device…. */
-const sub = ref<'add' | null>(null);
-const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : ''));
+/** A subpanel of your keys, if one is open: Add a device…, or moving your identity (0454). */
+const sub = ref<'add' | 'move' | null>(null);
+const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : sub.value === 'move' ? S.account.moveTitle : ''));
 /** In Add a device…, where (0435): another computer or phone, the usual, or a browser on a server. */
 const addKind = ref<'device' | 'browser'>('device');
 watch(addKind, () => {
@@ -91,6 +133,50 @@ async function done(error: string | null, what: string) {
 
 const short = (k: string) => `${k.slice(0, 8)}…`;
 
+// Where your identity is kept (0454) --------------------------------------------
+
+/** The device keeping your identity, by its signing key: this one where it has the key, else as your settings say. */
+const holderKey = computed(() => (me.value?.identity?.keyHere ? me.value.signing : holder.value));
+/** The device keeping it, by name, where it is another of yours known here. */
+const holderName = computed(() => {
+  const k = holderKey.value;
+  return k && k !== me.value?.signing ? devices.value.find((d) => d.key === k)?.name ?? null : null;
+});
+
+/** Move…, on the device keeping it: the words the device to keep it shows, typed here. */
+const moveWords = ref('');
+const moving = ref(false);
+async function moveIt() {
+  if (!person.value || !moveWords.value.trim() || moving.value) return;
+  moving.value = true;
+  try {
+    const got = await person.value.move(moveWords.value.trim());
+    if (typeof got === 'string') return void (await done(got, ''));
+    moveWords.value = '';
+    if (props.hub) await props.hub.changeYou({ identityHolder: got.key }).catch(() => undefined);
+    sub.value = null;
+    await done(null, S.account.moved(got.name));
+  } finally {
+    moving.value = false;
+  }
+}
+/** Kept here now, moved by the device that had it. */
+async function movedHere() {
+  sub.value = null;
+  await done(null, S.account.keptHereNow);
+}
+/** Kept here alone (copied to several before): moved to a key made here. */
+const keepingOnly = ref(false);
+async function keepOnlyHere() {
+  if (!person.value || keepingOnly.value) return;
+  keepingOnly.value = true;
+  try {
+    await done(await person.value.keepHere(), S.account.keptOnly);
+  } finally {
+    keepingOnly.value = false;
+  }
+}
+
 // Your devices ---------------------------------------------------------------
 
 type Row = { key: string; name: string; names: string[]; here: boolean; seat: boolean; seen: number | null };
@@ -101,7 +187,7 @@ const devices = computed<Row[]>(() => {
   const rows = m.keys.map((k): Row => ({
     key: k.key,
     names: k.names ?? [],
-    name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? S.account.unnamed(short(k.key)),
+    name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? keyNames.value[k.key] ?? S.account.unnamed(short(k.key)),
     here: k.thisComputer,
     seat: !!k.held,
     seen: k.seen ?? null,
@@ -121,10 +207,33 @@ async function removed(elsewhere: boolean, recovered: boolean) {
   await done(null, recovered ? S.account.removedRecovered(name) : elsewhere ? S.account.removedElsewhere(name) : S.account.removed(name));
 }
 
-// Add a device: your identity, copied or shown as words (0171) ------------------
+// Add a device: the words it shows, typed here (0454) ---------------------------
 
-/** Your identity shown as a pairing code's words, for your other device to type. */
+const addWords = ref('');
+const adding = ref(false);
+async function addDevice() {
+  if (!person.value || !addWords.value.trim() || adding.value) return;
+  adding.value = true;
+  try {
+    const got = await person.value.addDevice(addWords.value.trim());
+    if (typeof got === 'string') return void (await done(got, ''));
+    addWords.value = '';
+    // Its name among your devices at once, before it says it in a workspace (as a browser's is: step 1).
+    await approvedBrowser(got.key, got.name);
+    await done(null, S.account.added(got.name));
+  } finally {
+    adding.value = false;
+  }
+}
+
+/** This device's words shown (0454), for the device holding your identity to type: signing in here, or again. */
 const words = ref(false);
+async function paired() {
+  words.value = false;
+  await done(null, S.person.imported(person.value?.afterChange ?? ''));
+}
+
+/** Your identity's line, to keep in a password manager. */
 async function copy() {
   message.value = person.value && (await person.value.copy()) ? { ok: true, text: S.person.copied } : { ok: false, text: S.person.nothing };
 }
@@ -160,16 +269,23 @@ const line = ref('');
 const importing = ref(false);
 /** Asked: it would replace the identity here. */
 const replacing = ref(false);
+/** Whom a line pasted replaces here: the identity here. */
+const replaces = computed(() => me.value?.identity?.name ?? null);
+function notAsked() {
+  replacing.value = false;
+}
 async function importIdentity(asked = false) {
   if (!person.value || !line.value.trim() || importing.value) return;
+  const typed = line.value.trim();
   if (me.value?.identity && !asked) {
     replacing.value = true;
     return;
   }
-  replacing.value = false;
+  const identity = typed;
+  notAsked();
   importing.value = true;
   try {
-    const error = await person.value.import(line.value.trim());
+    const error = await person.value.import(identity);
     if (!error) line.value = '';
     await done(error, S.person.imported(person.value.afterChange));
   } finally {
@@ -181,8 +297,12 @@ async function importIdentity(asked = false) {
 
 const recoveryLine = ref('');
 /** The recovery key pasted, checked: whose, and which of their keys stay theirs (ticked). */
-const recovering = shallowRef<{ name: string; keys: string[] } | null>(null);
+const recovering = shallowRef<{ name: string; keys: string[]; revoked?: { key: string; names: string[] }[] } | null>(null);
 const keepKeys = ref<string[]>([]);
+/** Keys the identity's key revoked, kept as yours again by the recovery (0454): none ticked at first. */
+const undoKeys = ref<string[]>([]);
+/** Recovered here: the credentials the lost device had, listed (0454). */
+const recoveredNow = ref(false);
 async function checkRecovery() {
   if (!person.value) return;
   const r = await person.value.previewRecovery(recoveryLine.value.trim());
@@ -193,14 +313,16 @@ async function checkRecovery() {
   message.value = null;
   recovering.value = r;
   keepKeys.value = [...r.keys];
+  undoKeys.value = [];
 }
 async function recover() {
   if (!person.value || !recovering.value) return;
   const drop = recovering.value.keys.filter((k) => !keepKeys.value.includes(k));
-  const error = await person.value.recover(recoveryLine.value.trim(), drop);
+  const error = await person.value.recover(recoveryLine.value.trim(), drop, undoKeys.value);
   if (!error) {
     recovering.value = null;
     recoveryLine.value = '';
+    recoveredNow.value = true;
   }
   await done(error, S.person.recovered);
 }
@@ -230,16 +352,28 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         </label>
       </fieldset>
     </section>
-    <section v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add">
-      <p class="menu-facts">{{ S.person.toUseAnother }}</p>
-      <div class="menu-actions">
-        <button type="button" class="primary" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button>
-        <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWords }}</button>
+    <!-- A computer or phone (0454): it shows three words, typed here, and this device vouches for it. -->
+    <form v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
+      <p class="menu-facts">{{ S.account.addDeviceWords }}</p>
+      <div class="person-row">
+        <input v-model="addWords" :placeholder="S.account.addDevicePlaceholder" :aria-label="S.account.addDeviceLabel" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="add-device-words">
+        <button type="submit" class="primary" :disabled="!addWords.trim() || adding" data-testid="add-device">{{ S.account.addDeviceGo }}</button>
       </div>
-      <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" />
-    </section>
+    </form>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
-      <SignInOnServer :person="person" />
+      <SignInOnServer :person="person" @approved="approvedBrowser" />
+    </section>
+
+    <!-- Moving your identity (0454): the device to keep it shows three words, typed on the one keeping it now. -->
+    <form v-if="sub === 'move' && person && me?.identity?.keyHere" class="settings-part" data-testid="subpanel-move" @submit.prevent="moveIt">
+      <p class="menu-facts">{{ S.account.moveAbout }}</p>
+      <div class="person-row">
+        <input v-model="moveWords" v-focus :placeholder="S.account.movePlaceholder" :aria-label="S.account.moveLabel" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="move-words">
+        <button type="submit" class="primary" :disabled="!moveWords.trim() || moving" data-testid="move">{{ S.account.moveGo }}</button>
+      </div>
+    </form>
+    <section v-if="sub === 'move' && person && me?.identity && !me.identity.keyHere" class="settings-part" data-testid="subpanel-move-here">
+      <PairingCode :source="person.moving" :about="S.account.keepHereAbout" @close="sub = null" @paired="movedHere" />
     </section>
 
     <template v-if="!sub">
@@ -275,7 +409,19 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                 </div>
               </template>
             </div>
+            <p v-else-if="me.identity.recovery === 'missing'" class="menu-facts" data-testid="recovery-missing">
+              {{ S.account.recoveryMissing }}
+              <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
+            </p>
             <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
+            <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
+            <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
+            <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
+            <!-- Copied to several devices before (0454): kept only here, once asked. -->
+            <div v-if="me.identity.keyHere && me.identity.only === false" class="account-warning" data-testid="keep-only-ask">
+              <p class="menu-facts">{{ S.account.onlyAsk }}</p>
+              <div class="menu-actions"><button type="button" :disabled="keepingOnly" data-testid="keep-only-here" @click="keepOnlyHere">{{ S.account.keepOnly }}</button></div>
+            </div>
           </template>
         </section>
 
@@ -283,6 +429,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <form v-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
           <p role="alert">{{ S.account.removedHere }}</p>
           <p class="menu-facts">{{ S.account.againAbout }}</p>
+          <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+          <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
           <div class="person-row">
             <input v-model="againLine" :placeholder="S.account.againPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.account.againLabel" data-testid="again-line">
             <button type="submit" class="primary" :disabled="!againLine.trim() || againBusy" data-testid="again">{{ S.account.again }}</button>
@@ -292,18 +440,19 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <!-- Your devices, by name: this one first, renamed in its row; each other removed by one asked act. -->
         <section v-if="me.identity" class="settings-part" data-testid="your-devices">
           <h4 class="account-head">{{ S.account.devices }}</h4>
-          <p class="menu-facts">{{ S.account.devicesAbout }}</p>
           <ul class="account-devices">
             <li v-for="d in devices" :key="d.key" :class="{ here: d.here }" :data-testid="`device-row:${d.name}`">
               <div class="account-device-line">
                 <span class="account-device-name" :title="d.names.length > 1 ? d.names.join(', ') : undefined">{{ d.name }}</span>
                 <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
+                <span v-if="d.key === holderKey" class="device-tag" data-testid="device-keeps">{{ S.account.keeps }}</span>
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
                 <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
               </div>
             </li>
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
+          <SubpanelLink v-if="me.identity.keyHere !== 'memory'" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
         </section>
       </template>
 
@@ -333,6 +482,15 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                   <label><input v-model="keepKeys" type="checkbox" :value="k"> {{ keyName(k) ?? '' }} <code :title="k">{{ short(k) }}</code></label>
                 </li>
               </ul>
+              <!-- Removed by the key this recovery replaces (0454): taken back where ticked. -->
+              <template v-if="recovering.revoked?.length">
+                <p class="menu-facts">{{ S.person.recoverRevoked }}</p>
+                <ul class="person-keys" data-testid="recover-revoked">
+                  <li v-for="r in recovering.revoked" :key="r.key">
+                    <label><input v-model="undoKeys" type="checkbox" :value="r.key" :data-testid="`recover-undo:${r.key.slice(0, 8)}`"> {{ r.names.join(', ') }} <code :title="r.key">{{ short(r.key) }}</code></label>
+                  </li>
+                </ul>
+              </template>
               <div class="menu-actions"><button type="button" class="danger" data-testid="recover" @click="recover">{{ S.person.recover }}</button></div>
             </div>
           </form>
@@ -342,14 +500,16 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <summary>{{ S.account.signInHere }}</summary>
           <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
+            <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+            <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
             <div class="person-row">
-              <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line" @input="replacing = false">
+              <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line" @input="notAsked">
               <button type="submit" :disabled="!line.trim() || importing" data-testid="person-import">{{ S.person.import }}</button>
             </div>
-            <div v-if="replacing && me.identity" class="account-warning" role="alert" data-testid="person-replace-ask">
-              <p class="menu-facts">{{ S.account.replaceAsk(me.identity.name) }}</p>
+            <div v-if="replacing && replaces" class="account-warning" role="alert" data-testid="person-replace-ask">
+              <p class="menu-facts">{{ S.account.replaceAsk(replaces) }}</p>
               <div class="menu-actions">
-                <button type="button" @click="replacing = false">{{ S.common.cancel }}</button>
+                <button type="button" @click="notAsked">{{ S.common.cancel }}</button>
                 <button type="button" class="danger" :disabled="importing" data-testid="person-replace" @click="importIdentity(true)">{{ S.account.replace }}</button>
               </div>
             </div>
@@ -361,6 +521,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <p v-if="me.identity" class="menu-facts" data-testid="identity">
             {{ S.person.identity }}<code :title="me.identity.id">{{ short(me.identity.id) }}</code>{{ S.person.identityAbout }}
           </p>
+          <!-- Your identity's line, where it is held here (0454): to keep in a password manager, pasted when asked for. -->
+          <template v-if="me.identity?.keyHere">
+            <p class="menu-facts">{{ S.person.toUseAnother }}</p>
+            <div class="menu-actions"><button type="button" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button></div>
+          </template>
           <ul v-if="devices.length > 1" class="person-keys">
             <li v-for="d in devices" :key="d.key" :data-testid="`key:${d.key.slice(0, 8)}`">{{ d.name }} <code :title="d.key">{{ short(d.key) }}</code></li>
           </ul>
@@ -369,20 +534,21 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     </template>
 
     <p v-if="message" :class="['menu-facts', message.ok ? '' : 'person-error']" data-testid="person-status" role="status">{{ message.text }}</p>
+    <LostCredentials v-if="recoveredNow && person && !sub" :person="person" />
     <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" :device-key="removing.key" :person="person" @cancel="removing = null" @removed="removed" />
   </div>
 </template>
 
 <style scoped>
 .account-head { margin-top: 0; }
-.add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-8); }
 .add-kind legend { padding: 0; margin-bottom: 4px; }
-.add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
+.add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); align-items: baseline; }
 .add-kind-about { display: block; margin: 2px 0 0; }
 .account-devices { list-style: none; margin: 8px 0 12px; padding: 0; }
-.account-devices li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.account-devices li { padding: var(--sp-6) 0; border-bottom: 1px solid var(--border); }
 .account-devices li:last-child { border-bottom: none; }
-.account-device-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }
 .account-folded details { margin: 6px 0; }

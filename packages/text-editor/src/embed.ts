@@ -9,7 +9,7 @@
 import { createApp } from 'vue';
 import { Selection } from 'prosemirror-state';
 import type { EditorView as PMView } from 'prosemirror-view';
-import type { DocumentTabFrame, OpenDocument, PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_FORMATS, KURAA_ROOMS, type DocumentTabFrame, type OpenDocument, type PageContext } from '@kuraa-writer/page-kit';
 import type { EditorEmbed, EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { questionsOf } from './editing.js';
 import { mountTextEditor } from './textEditor.js';
@@ -23,7 +23,7 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
     document(element, path, o): EmbeddedEditor {
       // Refused until the workspace lists the file (one just made may not be yet), as its room would not open: the
       // caller tries again.
-      const type = ctx.service('kuraa.rooms').opens(path) ? ctx.files.typeOf(path) : undefined;
+      const type = ctx.service(KURAA_ROOMS).opens(path) ? ctx.files.typeOf(path) : undefined;
       if (!type) throw new Error(S.editor.cannotEmbed(path));
       let opened: OpenDocument | null = null;
       const frame: DocumentTabFrame = {
@@ -84,7 +84,7 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
       };
     },
     text(element, o) {
-      const formats = ctx.service('kuraa.formats');
+      const formats = ctx.service(KURAA_FORMATS);
       const type = formats.type(o.type);
       if (!type) throw new Error(S.editor.cannotEmbed(o.type));
       const spelling = ctx.platform('spelling');
@@ -93,7 +93,7 @@ export function editorEmbed(ctx: PageContext): EditorEmbed {
         notify: (text, kind) => ctx.notify(text, kind),
         typing: () => ({ smartPunctuation: smartPunctuationOn(ctx.you) }),
         spelling: spelling ? { suggest: (word: string) => spelling.suggest(word), learn: (word: string) => spelling.learn(word) } : undefined,
-        blocks: ctx.service('kuraa.blocks'),
+        blocks: ctx.service(KURAA_BLOCKS),
       });
     },
   };

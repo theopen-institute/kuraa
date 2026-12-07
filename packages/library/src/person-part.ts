@@ -4,13 +4,14 @@
 //   (`drafts/`), once for every workspace, as its service (`library.drafts`) that its workspace parts ask for;
 // - its pages told as the libraries switched on change (`references.libraries`' `onChoices`: a library switched in
 //   References' panel, a key added or removed), so that the Library's view looks again.
+import { offer, servicePoint } from '@kuraa-writer/feature-kit';
 import type { Kept, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { REFERENCE_LIBRARIES, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import { createHash } from 'node:crypto';
 import { LIBRARIES_CHANGED } from './routes.js';
 
-/** The Library's drafts service's name (its own: its manifest provides it). */
-export const DRAFTS_SERVICE = 'library.drafts';
+/** `library.drafts` 1.x, a service point: the Library's drafts service (its own: its manifest provides it). */
+export const DRAFTS_SERVICE = servicePoint<LibraryDrafts>('library.drafts', 1);
 
 /** What is typed into a note edited in place, kept by the note's address until its library has taken it. */
 export interface LibraryDrafts {
@@ -25,7 +26,7 @@ export function libraryPart(ctx: PersonContext): PersonPart {
   let heard: ReferenceLibraries | null = null;
   let stop: (() => void) | null = null;
   const listen = () => {
-    const refs = ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES);
+    const refs = ctx.service(REFERENCE_LIBRARIES);
     if (refs === heard) return;
     stop?.();
     heard = refs;
@@ -34,7 +35,7 @@ export function libraryPart(ctx: PersonContext): PersonPart {
   };
   ctx.onContributions(listen);
   return {
-    services: { [DRAFTS_SERVICE]: drafts },
+    services: [offer(DRAFTS_SERVICE, drafts)],
     close: () => stop?.(),
   };
 }

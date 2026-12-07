@@ -4,14 +4,15 @@
 // no Sync to press (0377, in place of 0101's and 0279's icon); a workspace with
 // something keeping it from syncing as it should has a warning at the right of
 // its row, saying what when pointed at. Workspace settings are not here but at the foot of ＋'s menu (0156).
-// Apart below them, where the host allows it, Add a workspace… (a new one, one
+// Right below them, where the host allows it, Add a workspace… in italics, as something new (a new one, one
 // joined from an invite link, or a folder opened). Where a layout opens it
 // (workspaceSync.ts), its own items (`more`: the person's views, 0429) below these,
-// apart, and Settings… at its foot (0429, in place of the sidebar's ⚙).
+// apart, and Settings… at their foot, with them (0429, in place of the sidebar's ⚙).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
 // Apart below the workspaces, those you are in that another computer of yours holds and this one does not (0376),
-// each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked.
+// each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked. Under them, where
+// this device is not in touch with your others, a line saying so (0461): one added there may not show yet.
 import type { HubWorkspace, YourWorkspace } from './api.js';
 import type { ContextIcon, ContextItem } from './ContextMenu.vue';
 import { S } from './strings.js';
@@ -27,6 +28,16 @@ export interface WorkspaceMenuState {
   trouble: Record<string, string[]>;
   /** The workspaces on your other computers and not here (0376), where the host keeps your settings and the menu has asked. */
   elsewhere?: YourWorkspace[];
+  /**
+   * Under them, why one may be missing (0461): your settings still arriving, or your other devices not connected; a
+   * line not to be chosen. None where this device is in touch with them.
+   */
+  elsewhereNote?: string | null;
+  /**
+   * In a browser signed in to a server (0467): your other devices not yet asked for your workspaces, as the server cannot
+   * see them; an item opening Add a workspace, where they are asked.
+   */
+  elsewhereAsk?: boolean;
   /** A workspace's key (0394), where it was given one. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The open workspace not checked: the layout shows a place of its own, checked among its items (0429). */
@@ -72,11 +83,24 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     }),
     // Yours, on your other computers (0376): only where workspaces may be added here.
     ...(s.canAdd ? (s.elsewhere ?? []).map((w, i) => ({
-      label: S.workspaceSwitcher.elsewhere(w.name, w.on),
+      label: S.workspaceSwitcher.elsewhere(w.name, w.on, w.backups),
       run: () => act.openHere(w),
       testid: `workspace-yours:${w.id}`,
       divided: i === 0 && s.workspaces.length > 0,
     })) : []),
-    ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', divided: s.workspaces.length > 0 }] : []),
+    ...(s.canAdd && s.elsewhereNote ? [{
+      label: s.elsewhereNote,
+      run: () => undefined,
+      disabled: true,
+      testid: 'workspace-yours-note',
+      divided: !s.elsewhere?.length && s.workspaces.length > 0,
+    }] : []),
+    ...(s.canAdd && s.elsewhereAsk ? [{
+      label: S.workspaceSwitcher.askYours,
+      run: () => act.add(),
+      testid: 'workspace-yours-ask',
+      divided: !s.elsewhere?.length && !s.elsewhereNote && s.workspaces.length > 0,
+    }] : []),
+    ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', emphasis: true }] : []),
   ];
 }

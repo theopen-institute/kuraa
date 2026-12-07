@@ -3,7 +3,7 @@
 // which a component contributes a section of the inspector to (its synopsis
 // and details, its words, its bookmarks); and where notes are kept. Types,
 // a token and pure functions: no framework and no state.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint } from '@kuraa-writer/feature-kit';
 import type { DocumentHeader, SurfaceDocument } from '@kuraa-writer/page-kit';
 import { filesFolderOf } from '@kuraa-writer/feature-kit/workspace';
 
@@ -47,8 +47,8 @@ export interface InspectorSection {
   mount(element: HTMLElement, here: InspectorHere): () => void;
 }
 
-/** The inspector's sections (0210), version 1: a component contributes one with `contribute(SECTIONS, …)`. */
-export const SECTIONS = extensionPoint<InspectorSection>('inspector.sections', 1);
+/** `inspector.sections` 1.x, a contribution point: the inspector's sections (0210): a component contributes one with `contribute(SECTIONS, …)`. */
+export const SECTIONS = contributionPoint<InspectorSection>('inspector.sections', 1);
 
 /** A document's notes (0210): a file of its own (0109), `chapter.md.files/notes.md`. */
 export const notesOf = (document: string): string => `${filesFolderOf(document)}/notes.md`;

@@ -291,7 +291,7 @@ describe('one hub on a device', () => {
 
       expect((await api('/hub/api/people/switch', { folder: null, deleteKeys: true })).status).toBe(202);
       await vi.waitFor(() => expect(device.current && device.current !== first).toBe(true), { timeout: 15_000 });
-      for (const f of ['person.json', 'recovery.json', 'signing.json', 'revoked.json', 'features.device-remarkable/pairing.json', 'features.device-remarkable/other.json']) expect(existsSync(join(root, f)), f).toBe(false);
+      for (const f of ['person.json', 'recovery.json', 'recovery-made.json', 'signing.json', 'revoked.json', 'settings-key.json', 'box.json', 'features.device-remarkable/pairing.json', 'features.device-remarkable/other.json']) expect(existsSync(join(root, f)), f).toBe(false);
       // Her workspace kept, her name too, with the revocation of this device's key for her return.
       expect(existsSync(made.workspace.path)).toBe(true);
       expect(people.awayOf(FIRST)).toMatchObject({ name: 'Ada', id: ada.id, revoked: [{ key: before }] });

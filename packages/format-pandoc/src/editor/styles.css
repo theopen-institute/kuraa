@@ -54,14 +54,40 @@
 .format-pandoc-doc p.format-pandoc-image-alone { text-align: center; }
 .format-pandoc-doc p.format-pandoc-image-alone[data-align="left"] { text-align: left; }
 .format-pandoc-doc p.format-pandoc-image-alone[data-align="right"] { text-align: right; }
-.format-pandoc-image { display: inline-block; max-width: 100%; position: relative; vertical-align: bottom; }
+/* A little room on each side, inside its box: the text's caret beside it is drawn at its box's edge, under the picture
+   (positioned, so painted over the line's text and caret), and would not show there. Its width takes the room in. */
+.format-pandoc-image { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 0 2px; position: relative; vertical-align: bottom; }
 .format-pandoc-image img { max-width: 100%; vertical-align: bottom; }
 .format-pandoc-image.format-pandoc-image-sized img { width: 100%; }
-.format-pandoc-image.ProseMirror-selectednode img { outline: 2px solid var(--accent); }
+.format-pandoc-image-frame { display: block; position: relative; line-height: 0; }
+.format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-frame { outline: 2px solid var(--accent); }
+/* Cropped or turned (0448, 0449): the frame as tall as what shows (its padding), the picture as shown inside it (the
+   turn), the rest hidden; the picture itself turned about the turn's middle. */
+.format-pandoc-image-turn { display: block; }
+.format-pandoc-image-frame.format-pandoc-image-shaped { overflow: hidden; }
+/* While it is cropped all of it shows, the turned image just filling its frame: the crop handles half outside it are seen, and taken. */
+.format-pandoc-image-cropping .format-pandoc-image-frame.format-pandoc-image-shaped { overflow: visible; }
+.format-pandoc-image-shaped .format-pandoc-image-turn { position: absolute; }
+.format-pandoc-image .format-pandoc-image-frame.format-pandoc-image-shaped img { position: absolute; left: 50%; top: 50%; max-width: none; }
+/* Being cropped: all of it, what is cut dimmed around the crop's box, its edges and corners dragged. */
+.format-pandoc-image-cropping .format-pandoc-image-handle { display: none !important; }
+.format-pandoc-image-crop-shade { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.format-pandoc-image-crop-hole { position: absolute; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.5); }
+.format-pandoc-image-crop-box { position: absolute; outline: 1px solid #fff; cursor: move; touch-action: none; z-index: 2; }
+.format-pandoc-image-crop-handle { position: absolute; width: 12px; height: 12px; margin: -6px; background: #fff; border: 1px solid var(--accent); border-radius: 2px; touch-action: none; }
+.format-pandoc-image-crop-handle.crop-n, .format-pandoc-image-crop-handle.crop-s { left: 50%; width: 24px; margin-left: -12px; cursor: ns-resize; }
+.format-pandoc-image-crop-handle.crop-e, .format-pandoc-image-crop-handle.crop-w { top: 50%; height: 24px; margin-top: -12px; cursor: ew-resize; }
+.format-pandoc-image-crop-handle.crop-n, .format-pandoc-image-crop-handle.crop-ne, .format-pandoc-image-crop-handle.crop-nw { top: 0; }
+.format-pandoc-image-crop-handle.crop-s, .format-pandoc-image-crop-handle.crop-se, .format-pandoc-image-crop-handle.crop-sw { top: 100%; }
+.format-pandoc-image-crop-handle.crop-w, .format-pandoc-image-crop-handle.crop-nw, .format-pandoc-image-crop-handle.crop-sw { left: 0; }
+.format-pandoc-image-crop-handle.crop-e, .format-pandoc-image-crop-handle.crop-ne, .format-pandoc-image-crop-handle.crop-se { left: 100%; }
+.format-pandoc-image-crop-handle.crop-nw, .format-pandoc-image-crop-handle.crop-se { cursor: nwse-resize; }
+.format-pandoc-image-crop-handle.crop-ne, .format-pandoc-image-crop-handle.crop-sw { cursor: nesw-resize; }
 /* Its handles, at the middle of each side, and its bar above it: while it is selected. */
 .format-pandoc-image-handle { display: none; position: absolute; top: 50%; width: 8px; height: 40px; max-height: 70%; transform: translateY(-50%); border-radius: var(--r-4); background: var(--accent); border: 1px solid var(--surface); cursor: ew-resize; touch-action: none; z-index: 2; }
-.format-pandoc-image-handle-left { left: -4px; }
-.format-pandoc-image-handle-right { right: -4px; }
+/* Over the picture's edges, past the room beside it. */
+.format-pandoc-image-handle-left { left: -2px; }
+.format-pandoc-image-handle-right { right: -2px; }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-handle, .format-pandoc-image.format-pandoc-image-resizing .format-pandoc-image-handle { display: block; }
 .format-pandoc-image-bar { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3; align-items: center; gap: var(--sp-2); padding: var(--sp-3); white-space: nowrap; text-indent: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-7); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); font: 12px var(--font); line-height: 1; }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode:not(.format-pandoc-image-resizing) .format-pandoc-image-bar { display: flex; }
@@ -72,8 +98,8 @@
 .format-pandoc-image-bar-gap { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
 .format-pandoc-image-badge { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
 .format-pandoc-image.format-pandoc-image-missing::after { content: attr(data-missing); font: 12px var(--mono); color: var(--warn); background: var(--warn-soft); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
-.format-pandoc-image.format-pandoc-image-missing img { display: none; }
-.format-pandoc-image.format-pandoc-image-remote img { display: none; }
+.format-pandoc-image.format-pandoc-image-missing .format-pandoc-image-frame { display: none; }
+.format-pandoc-image.format-pandoc-image-remote .format-pandoc-image-frame { display: none; }
 .format-pandoc-image .format-pandoc-image-load { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 .format-pandoc-image-uploading { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 
@@ -203,4 +229,73 @@
 @media (max-width: 560px) {
   .format-pandoc-header-row { grid-template-columns: minmax(0, 1fr) auto; }
   .format-pandoc-header-label { grid-column: 1 / -1; padding-top: 0; }
+}
+
+/* Text colour, background and alignment by named classes (0439): a span's or a div's classes (`data-classes`) drawn
+   from the theme's colours; Pandoc's `.mark` a yellow highlight. A background is drawn behind each line's piece. */
+.format-pandoc-bracketed-span[data-classes~="gray"], .format-pandoc-div[data-classes~="gray"] { color: var(--text-gray); }
+.format-pandoc-bracketed-span[data-classes~="brown"], .format-pandoc-div[data-classes~="brown"] { color: var(--text-brown); }
+.format-pandoc-bracketed-span[data-classes~="orange"], .format-pandoc-div[data-classes~="orange"] { color: var(--text-orange); }
+.format-pandoc-bracketed-span[data-classes~="yellow"], .format-pandoc-div[data-classes~="yellow"] { color: var(--text-yellow); }
+.format-pandoc-bracketed-span[data-classes~="green"], .format-pandoc-div[data-classes~="green"] { color: var(--text-green); }
+.format-pandoc-bracketed-span[data-classes~="blue"], .format-pandoc-div[data-classes~="blue"] { color: var(--text-blue); }
+.format-pandoc-bracketed-span[data-classes~="purple"], .format-pandoc-div[data-classes~="purple"] { color: var(--text-purple); }
+.format-pandoc-bracketed-span[data-classes~="pink"], .format-pandoc-div[data-classes~="pink"] { color: var(--text-pink); }
+.format-pandoc-bracketed-span[data-classes~="red"], .format-pandoc-div[data-classes~="red"] { color: var(--text-red); }
+.format-pandoc-bracketed-span[data-classes~="gray-background"], .format-pandoc-div[data-classes~="gray-background"] { background-color: var(--bg-gray); }
+.format-pandoc-bracketed-span[data-classes~="brown-background"], .format-pandoc-div[data-classes~="brown-background"] { background-color: var(--bg-brown); }
+.format-pandoc-bracketed-span[data-classes~="orange-background"], .format-pandoc-div[data-classes~="orange-background"] { background-color: var(--bg-orange); }
+.format-pandoc-bracketed-span[data-classes~="yellow-background"], .format-pandoc-div[data-classes~="yellow-background"] { background-color: var(--bg-yellow); }
+.format-pandoc-bracketed-span[data-classes~="green-background"], .format-pandoc-div[data-classes~="green-background"] { background-color: var(--bg-green); }
+.format-pandoc-bracketed-span[data-classes~="blue-background"], .format-pandoc-div[data-classes~="blue-background"] { background-color: var(--bg-blue); }
+.format-pandoc-bracketed-span[data-classes~="purple-background"], .format-pandoc-div[data-classes~="purple-background"] { background-color: var(--bg-purple); }
+.format-pandoc-bracketed-span[data-classes~="pink-background"], .format-pandoc-div[data-classes~="pink-background"] { background-color: var(--bg-pink); }
+.format-pandoc-bracketed-span[data-classes~="red-background"], .format-pandoc-div[data-classes~="red-background"] { background-color: var(--bg-red); }
+.format-pandoc-bracketed-span[data-classes~="mark"] { background-color: var(--bg-yellow); }
+.format-pandoc-bracketed-span[data-classes] { -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 2px; }
+.format-pandoc-div[data-classes*="-background"] { padding: 0.15em 0.4em; border-radius: var(--r-5); }
+.format-pandoc-div[data-classes~="text-left"], .format-pandoc-heading[data-classes~="text-left"] { text-align: left; }
+.format-pandoc-div[data-classes~="text-center"], .format-pandoc-heading[data-classes~="text-center"] { text-align: center; }
+.format-pandoc-div[data-classes~="text-right"], .format-pandoc-heading[data-classes~="text-right"] { text-align: right; }
+.format-pandoc-div[data-classes~="text-justify"], .format-pandoc-heading[data-classes~="text-justify"] { text-align: justify; hyphens: auto; }
+
+/* The colour and alignment menus (editor/looks.ts): at the selection, as a table's menu. */
+.format-pandoc-looks-menu {
+  position: fixed; z-index: 30; padding: var(--sp-4); display: grid; gap: 2px;
+  max-height: calc(100vh - 8px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+}
+.format-pandoc-looks-heading { padding: var(--sp-4) var(--sp-5) 0; font-size: var(--fs-12); color: var(--muted); }
+.format-pandoc-looks-swatches { display: grid; grid-template-columns: repeat(10, 28px); gap: 2px; padding: 2px var(--sp-4); }
+.format-pandoc-looks-menu button { border: 0; border-radius: var(--r-5); background: none; color: var(--text); cursor: pointer; }
+.format-pandoc-looks-menu button:disabled { opacity: 0.4; cursor: default; }
+.format-pandoc-looks-menu button:focus-visible, .format-pandoc-looks-menu button:hover:not(:disabled) { background-color: var(--selected); outline: none; }
+.format-pandoc-swatch { width: 28px; height: 28px; display: grid; place-items: center; font-family: var(--serif); font-size: var(--fs-15); font-weight: 600; box-shadow: inset 0 0 0 1px transparent; }
+.format-pandoc-swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.format-pandoc-swatch-background::before { content: ''; width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--border); background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--muted) calc(50% - 0.75px), var(--muted) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
+.format-pandoc-swatch-text[data-colour="gray"] { color: var(--text-gray); }
+.format-pandoc-swatch-text[data-colour="brown"] { color: var(--text-brown); }
+.format-pandoc-swatch-text[data-colour="orange"] { color: var(--text-orange); }
+.format-pandoc-swatch-text[data-colour="yellow"] { color: var(--text-yellow); }
+.format-pandoc-swatch-text[data-colour="green"] { color: var(--text-green); }
+.format-pandoc-swatch-text[data-colour="blue"] { color: var(--text-blue); }
+.format-pandoc-swatch-text[data-colour="purple"] { color: var(--text-purple); }
+.format-pandoc-swatch-text[data-colour="pink"] { color: var(--text-pink); }
+.format-pandoc-swatch-text[data-colour="red"] { color: var(--text-red); }
+.format-pandoc-swatch-background[data-colour="gray"]::before { background: var(--bg-gray); }
+.format-pandoc-swatch-background[data-colour="brown"]::before { background: var(--bg-brown); }
+.format-pandoc-swatch-background[data-colour="orange"]::before { background: var(--bg-orange); }
+.format-pandoc-swatch-background[data-colour="yellow"]::before { background: var(--bg-yellow); }
+.format-pandoc-swatch-background[data-colour="green"]::before { background: var(--bg-green); }
+.format-pandoc-swatch-background[data-colour="blue"]::before { background: var(--bg-blue); }
+.format-pandoc-swatch-background[data-colour="purple"]::before { background: var(--bg-purple); }
+.format-pandoc-swatch-background[data-colour="pink"]::before { background: var(--bg-pink); }
+.format-pandoc-swatch-background[data-colour="red"]::before { background: var(--bg-red); }
+.format-pandoc-looks-row { display: flex; align-items: center; gap: var(--sp-8); min-width: 150px; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); text-align: left; }
+.format-pandoc-looks-row svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.95; stroke-linecap: round; stroke-linejoin: round; }
+.format-pandoc-looks-row[aria-checked="true"] { color: var(--accent); }
+@media (pointer: coarse) {
+  .format-pandoc-looks-swatches { grid-template-columns: repeat(5, 44px); }
+  .format-pandoc-swatch { width: 44px; height: 44px; }
+  .format-pandoc-looks-row { min-height: 44px; font-size: var(--fs-15); }
 }

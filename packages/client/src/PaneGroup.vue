@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One of the main area's panes (0178, App.vue's): where the layout places it, its tabs along its top, and what its tab
-// shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.tabs`' `shows: 'document'`, Kuraa's
+// shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.document-surface`, Kuraa's
 // editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
 // page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
@@ -43,7 +43,7 @@ export interface PaneView {
   documentKey: string;
   /** No surface in use opens its document (0423 §2: the editor off), once the host has said which are. */
   noSurface: boolean;
-  /** A past version shown in its document's place, drawn by its surface (`DocumentTab.version`); null where none does. */
+  /** A past version shown in its document's place, drawn by its surface (`DocumentSurface.version`); null where none does. */
   versionMount: Mount | null;
   versionKey: string;
   pane: Pane;
@@ -92,7 +92,6 @@ export interface PaneGroupApp {
   /** A document chosen to open in a new tab of `group` (＋ held). */
   pickTab: (group: string) => void;
   /** The other pane shown, in this one's place (0343). */
-  otherPane: (group: string) => void;
   bodyRef: (group: string) => (el: unknown) => void;
   closePane: (group: string) => void;
   goTab: (dir: -1 | 1, group?: string) => void;
@@ -142,14 +141,12 @@ defineProps<{
       :drops="app.drops"
       :beside="count < 2"
       :narrow="app.narrow"
-      :others="count > 1"
       @show="(t) => app.showTab(v.id, t)"
       @close="(t) => app.closeTab(v.id, t)"
       @menu="(t, at) => app.tabMenu(v.id, t, at)"
       @beside="app.toggleBeside"
       @add="app.newTab(v.id)"
       @pick="app.pickTab(v.id)"
-      @other="app.otherPane(v.id)"
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">
       <!-- With two panes (0192): this one closed, at its top right, as it is pointed at (⌘' closes the one not worked in). -->

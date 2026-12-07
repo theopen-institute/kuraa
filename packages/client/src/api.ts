@@ -2,5 +2,5 @@
 // (apiTypes.ts), a workspace's host (hostApi.ts), and a hub of many (hubApi.ts); all of it imported from here.
 export type { WorkspaceInfo, RunInfo, YouSettings, ComponentsInfo, HostAllows, PackageInfo, ToolInfo, ToolsInfo, PackageResult, RunRequest, TreeFile, PeersInfo, FileAccess, ImportStanding, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialSharing, CredentialView, CredentialsInfo, SyncTargetInfo, BackupsInfo, BackupView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo } from './apiTypes.js';
 export { ApiError, HostApi } from './hostApi.js';
-export type { HubWorkspace, YourWorkspace, PairingState, PairingOffer, PairingSource, JoinStatus, HubList, HubSettings, SettingsView, ComponentInfo, FolderListing, NotRepository, SigningAsked, ServerAsk } from './hubApi.js';
+export type { HubWorkspace, YourWorkspace, YoursNow, YourServer, ServerGiven, BackupOffer, BackupMade, PairingState, PairingOffer, PairingSource, JoinStatus, HubList, HubSettings, SettingsView, ComponentInfo, FolderListing, NotRepository, SigningAsked, ServerAsk } from './hubApi.js';
 export { HubApi } from './hubApi.js';

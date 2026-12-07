@@ -1,4 +1,4 @@
-// A feature's page part (0417 §3, `kuraa.page` 5.0): a function of the base context, called as the feature comes into
+// A feature's page part (0417 §3, `kuraa.page` 6.0): a function of the base context, called as the feature comes into
 // use in the open workspace, which returns its contributions to the points it plugs into (the shell's, a surface's, the
 // core's), the styles it puts on the page while it is on, and how to stop. It replaced feature 4's page half, whose 25
 // members became contributions, and whose `activate` is the function itself.
@@ -18,13 +18,17 @@
 // its manifest's `may` where it writes (0417 §9). A contribution closes over the context: a point gives a drawn one only
 // what is that point's own (the folder a view shows, the foot's document), never the base again.
 //
-// Its manifest requires `kuraa.page` (`"requires": { "kuraa.page": "5.0" }`); members added within the major are marked
-// `@since page 5.n`.
+// Its manifest requires `kuraa.page` (`"requires": { "kuraa.page": "6.0" }`); members added within the major are marked
+// `@since page 6.n`. The workspace's files (`files`), the window (`window`) and the page's drags (`drag`) are points of
+// their own (0434 §5): `kuraa.page.files`, `kuraa.page.window` and `kuraa.drag`, each member marked with its point
+// (`@since kuraa.page.files 1.n`), given only to a part whose manifest names it; the window's ProseMirror view is
+// `kuraa.prosemirror`'s (0434 §6). `kuraa.page` 5, before they left it, is served, a part naming it given them as
+// before (translate/kuraa-page-5.ts).
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
-import type { EditorView } from 'prosemirror-view';
+import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { Budget } from '@kuraa-writer/feature-kit';
-import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Person } from '@kuraa-writer/feature-kit';
+import type { Contributed, Contribution, ContributionPoint, FeatureSettings, FeatureStatus, Json, Offer, Person, ServicePoint } from '@kuraa-writer/feature-kit';
 import type { PlatformServiceName, PlatformServices } from '@kuraa-writer/platform-kit';
 import type { InputOptional, RouteDef, RouteInput, RouteReply } from '@kuraa-writer/feature-kit';
 import type { FeatureWindow } from './window.js';
@@ -59,7 +63,10 @@ export interface PageYou {
 
 /**
  * The workspace's files (0417 §3), as the file tree has them: read, opened, and changed as navigation changes them.
- * What writes is gated by the manifest's `may`, and rejects, saying the entry it needs, where it is not there.
+ * What writes is gated by the manifest's `may`, and rejects, saying the entry it needs, where it is not there. The point
+ * `kuraa.page.files` (0434 §5): a manifest names it (`"requires": { "kuraa.page.files": "1.0" }`) for its part to be
+ * given `ctx.files`.
+ * @since kuraa.page.files 1.0
  */
 export interface PageFiles {
   /** The workspace's files, as the file tree has them (0157): documents with their titles. */
@@ -142,13 +149,19 @@ export interface PageFiles {
   of(path: string): DocumentFiles;
 }
 
-/** The workspace's files as a document reaches them (`PageFiles.of`), until closed. */
+/**
+ * The workspace's files as a document reaches them (`PageFiles.of`), until closed.
+ * @since kuraa.page.files 1.0
+ */
 export interface DocumentFiles extends WorkspaceFiles {
   /** Let go of the images' addresses made for it. */
   close(): void;
 }
 
-/** A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`). */
+/**
+ * A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`).
+ * @since kuraa.page.files 1.0
+ */
 export interface FileDrag {
   /** Its path; a folder's ends in `/`. */
   readonly path: string;
@@ -159,7 +172,10 @@ export interface FileDrag {
   readonly y: number;
 }
 
-/** What an element that takes files dragged within the page does with them (`PageFiles.dropTarget`). */
+/**
+ * What an element that takes files dragged within the page does with them (`PageFiles.dropTarget`).
+ * @since kuraa.page.files 1.0
+ */
 export interface FileDropTarget {
   /** Whether it takes this drag now (asked again as it moves, or ⌥ is pressed): every one, where not said. */
   accepts?(drag: FileDrag): boolean;
@@ -175,18 +191,27 @@ export interface FileDropTarget {
 // dragged and dropped, where they land by an edge or a tree's instruction (Pragmatic's own hitboxes), lists scrolled
 // while something is dragged near their edges, and files and folders from the computer. One copy, as a drag starts in
 // one component and ends in another (a set's row on a pane), and the phone's touch drags (0347) are made from the page's
-// own drag events.
+// own drag events. The point `kuraa.drag` (0434 §5): a manifest names it (`"requires": { "kuraa.drag": "1.0" }`) for
+// its part to be given `ctx.drag`. A file's drag (`files.dragFile`, `files.dropTarget`) is `kuraa.page.files`': the
+// core's own shape, made with these but showing none of Pragmatic's.
 
-/** A side of an element a drop lands by: a `vertical` hitbox's top or bottom, a `horizontal` one's left or right. */
+/**
+ * A side of an element a drop lands by: a `vertical` hitbox's top or bottom, a `horizontal` one's left or right.
+ * @since kuraa.drag 1.0
+ */
 export type DragEdge = 'top' | 'bottom' | 'left' | 'right';
 
-/** How a tree's row lies (Pragmatic's tree-item hitbox): an open folder's (`expanded`), the last in its folder's, or any other. */
+/**
+ * How a tree's row lies (Pragmatic's tree-item hitbox): an open folder's (`expanded`), the last in its folder's, or any other.
+ * @since kuraa.drag 1.0
+ */
 export type TreeItemMode = 'standard' | 'expanded' | 'last-in-group';
 
 /**
  * Where on a tree's row a drop lands (Pragmatic's tree-item hitbox, as its instructions are): above it, below it, into
  * it, out of its folder to `desiredLevel` (the last row in a folder, dragged left of its indent), or what was wanted
  * where it is blocked.
+ * @since kuraa.drag 1.0
  */
 export type TreeInstruction =
   | { type: 'reorder-above'; currentLevel: number; indentPerLevel: number }
@@ -199,16 +224,23 @@ export type TreeInstruction =
  * How a drop target says where on it a drop lands: by its nearer edge, top or bottom (`vertical`, a list's rows) or
  * left or right (`horizontal`, cards in a row), or by a tree's instruction, from the row's level, the indent per level
  * and how the row lies.
+ * @since kuraa.drag 1.0
  */
 export type DragHitbox = 'vertical' | 'horizontal' | { tree: { indent: number; level: number; mode: TreeItemMode } };
 
-/** Where on a drop target a drop lands, as its hitbox says: an edge, or a tree's instruction; neither, for one with no hitbox. */
+/**
+ * Where on a drop target a drop lands, as its hitbox says: an edge, or a tree's instruction; neither, for one with no hitbox.
+ * @since kuraa.drag 1.0
+ */
 export interface DropPlace {
   readonly edge: DragEdge | null;
   readonly instruction: TreeInstruction | null;
 }
 
-/** Something dragged, as a drop target and `onDrag` are told of it. */
+/**
+ * Something dragged, as a drop target and `onDrag` are told of it.
+ * @since kuraa.drag 1.0
+ */
 export interface Dragged {
   /**
    * What an item of this component's own carries (`item`'s `data`); undefined for any other's, whose data is kept
@@ -231,7 +263,10 @@ export interface Dragged {
   readonly y: number;
 }
 
-/** What an element made an item to drag carries (`PageDrag.item`). */
+/**
+ * What an element made an item to drag carries (`PageDrag.item`).
+ * @since kuraa.drag 1.0
+ */
 export interface DragItem {
   /**
    * Its component's own data, which only its own targets read (a function is asked as the drag starts). Kept in the
@@ -245,7 +280,10 @@ export interface DragItem {
   file?: string | (() => string | null);
 }
 
-/** What an element that takes drags does with them (`PageDrag.target`). */
+/**
+ * What an element that takes drags does with them (`PageDrag.target`).
+ * @since kuraa.drag 1.0
+ */
 export interface DragTarget {
   /**
    * Whether it takes this drag here now, asked again as it moves (and ⌥ is pressed): where not said, its own items, a
@@ -272,7 +310,10 @@ export interface DragTarget {
   drop(dragged: Dragged, where: DropPlace): void;
 }
 
-/** A drag of the page, as `onDrag` is told of it: begun, moved, ended (dropped on a target that took it, or not). */
+/**
+ * A drag of the page, as `onDrag` is told of it: begun, moved, ended (dropped on a target that took it, or not).
+ * @since kuraa.drag 1.0
+ */
 export interface DragProgress {
   readonly phase: 'start' | 'move' | 'end';
   readonly dragged: Dragged;
@@ -284,6 +325,7 @@ export interface DragProgress {
  * Drags (0426 H4), with the page's one copy of what drags: a component's rows dragged and dropped, by edges or a tree's
  * instructions, lists scrolled near their edges, and the computer's files. Each returns how to stop, and is undone as
  * the part stops.
+ * @since kuraa.drag 1.0
  */
 export interface PageDrag {
   /** An element made an item to drag: its own data, a workspace file's drag, or both. Not dragged while it carries neither. */
@@ -301,7 +343,9 @@ export interface PageDrag {
 
 /**
  * The window (0417 §3): its primitives (a menu, a popover, a dialog, a choice, the questions; surfaces opened and closed
- * by their id), and what the main area, Settings and the page alone show.
+ * by their id), and what the main area, Settings and the page alone show. The point `kuraa.page.window` (0434 §5): a
+ * manifest names it (`"requires": { "kuraa.page.window": "1.0" }`) for its part to be given `ctx.window`.
+ * @since kuraa.page.window 1.0
  */
 export interface PageWindow extends FeatureWindow {
   /** A folder ('' the top level) shown in the main area, in a folder view (0142): whether it was. */
@@ -330,6 +374,8 @@ export interface PageWindow extends FeatureWindow {
    * editor gives for it over its view, for as long as that view is shown: the shell keeps the frames in it (one open at a
    * time, Escape, focus given and taken back), and a surface opened by `open` goes over the editor named, the one with
    * the focus, else the open document's. An editor inside another (a composition's) has its own. Returns how to stop.
+   * ProseMirror's view, so `kuraa.prosemirror`'s (0434 §6).
+   * @since kuraa.prosemirror 1.2
    */
   overEditor(element: HTMLElement, view: EditorView): () => void;
   /**
@@ -353,7 +399,10 @@ export interface PageWindow extends FeatureWindow {
   modalOpen(): boolean;
 }
 
-/** A component's `editor` command (`PageWindow.editorCommands`). */
+/**
+ * A component's `editor` command (`PageWindow.editorCommands`).
+ * @since kuraa.page.window 1.0
+ */
 export interface EditorCommand {
   /** The feature whose it is, and its id within the feature. */
   readonly feature: string;
@@ -365,8 +414,9 @@ export interface EditorCommand {
 
 /**
  * What a page part is given (0417 §3): the base (who, how the feature stands, its settings, its routes, the device, the
- * services it names), the workspace's files, and the window. Every subscription made through it is undone as the part
- * stops, after its own `close`.
+ * services it names), the workspace's files, and the window; the files, the window and the drags each only where its
+ * manifest names their point (0434 §5). Every subscription made through it is undone as the part stops, after its own
+ * `close`.
  */
 export interface PageContext {
   /** You, as the app knows you. */
@@ -406,12 +456,25 @@ export interface PageContext {
    * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6); documents' rooms
    * (`kuraa.rooms`, 0423 §4: a document's live state, `workspace.live` in its `may`); what a document's format does in an
    * editor and the blocks drawn in it (`kuraa.formats`, `kuraa.blocks`, 0423 §4). Ask each time it is wanted.
+   *
+   * Asked by its point's token (0468): `ctx.service(KURAA_RENDERS)`, `ctx.service(REFERENCE_LIBRARIES)`, which gives
+   * the service's type; refused (it throws) for a token of another major than its manifest names. The core's
+   * (`always`) are always given; another feature's are null where it is not in use. Asked by name, as before 0468,
+   * until page-kit's next planned major (0434 §2).
    */
+  service<T extends object>(point: ServicePoint<T> & { readonly always: true }): T;
+  service<T extends object>(point: ServicePoint<T>): T | null;
+  /** @deprecated Since 0468: by its point's token (`ctx.service(KURAA_SYNC_STATE)`). */
   service(name: 'kuraa.sync-state'): SyncStateService;
+  /** @deprecated Since 0468: by its point's token. */
   service(name: 'kuraa.rooms'): RoomsService;
+  /** @deprecated Since 0468: by its point's token. */
   service(name: 'kuraa.formats'): FormatsService;
+  /** @deprecated Since 0468: by its point's token. */
   service(name: 'kuraa.blocks'): BlocksService;
+  /** @deprecated Since 0468: by its point's token. */
   service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
+  /** @deprecated Since 0468: by its point's token. */
   service<T extends object = object>(name: FeatureServiceName): T | null;
   /**
    * A slot's provider (0417 §7), as the part that uses one reads it: the one chosen in Settings, where it is in use,
@@ -442,16 +505,36 @@ export interface PageContext {
    * What the components in use contribute to one of its own points (0146), in the order components are listed: each
    * function guarded. Throws if its manifest does not provide the point (`provides`, 0403).
    */
-  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed. Returns how to stop. */
   onContributions(fn: () => void): () => void;
-  /** The workspace's files. */
+  /**
+   * The workspace's files. Only where its manifest names `kuraa.page.files` (0434 §5): each refuses, saying so, where it
+   * does not.
+   * @since kuraa.page.files 1.0
+   */
   files: PageFiles;
-  /** The window. */
+  /**
+   * The window. Only where its manifest names `kuraa.page.window` (0434 §5): each refuses, saying so, where it does not.
+   * @since kuraa.page.window 1.0
+   */
   window: PageWindow;
-  /** Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. */
+  /**
+   * Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. Only
+   * where its manifest names `kuraa.drag` (0434 §5): each refuses, saying so, where it does not.
+   * @since kuraa.drag 1.0
+   */
   drag: PageDrag;
 }
+
+/**
+ * A page part's context in `kuraa.page` 5 (0434 §2, §5): the same shape as 6's, but `drag`, `files` and `window` given
+ * whatever its manifest names, where 6 gives each only to a part naming its point (`kuraa.drag`, `kuraa.page.files`,
+ * `kuraa.page.window`). What a part whose manifest names `kuraa.page` 5 is given, through its translation
+ * (translate/kuraa-page-5.ts).
+ * @since kuraa.page 5.0
+ */
+export type PageContext5 = PageContext;
 
 /** What a page part gives, as it starts: its contributions, its services, its styles, and how to stop. */
 export interface PagePart {
@@ -463,10 +546,11 @@ export interface PagePart {
   /**
    * Services it offers other features' page parts (0298), each by a name under its own id (`devices.pdf-links`) that
    * its manifest provides (0403), its type published from its `/contract`: made here, its context in their closure.
-   * Another feature has one with `ctx.service(name)`, only where its manifest names it, while both are in use; gone as
-   * this part stops.
+   * Another feature has one with `ctx.service(POINT)`, only where its manifest names it, while both are in use; gone as
+   * this part stops. Given as offers (0468), `[offer(PDF_LINKS, links)]`, each checked against its point's type; a map
+   * of names, as before 0468, is taken until page-kit's next planned major (0434 §2).
    */
-  services?: { readonly [name: FeatureServiceName]: object };
+  services?: readonly Offer[] | { readonly [name: FeatureServiceName]: object };
   /** CSS put on the page while the feature is on, and taken away as it goes out of use. */
   styles?: string;
   /** Called as it goes out of use, or another workspace is opened, before what it subscribed to is undone. */
@@ -502,7 +586,7 @@ export interface Page {
  * context, called as the feature comes into use, which returns its contributions, its services, its styles and how to
  * stop; with `{ navigation: true }` where it draws navigation or what navigation shows. A page module's default export
  * (or a list of them).
- * @since kuraa.page 5.0
+ * @since kuraa.page 6.0
  */
 export function definePage(id: string, page: PageFunction, options: PageOptions = {}): Page {
   return Object.freeze({ id, page, ...(options.navigation ? { navigation: true } : {}) });

@@ -17,6 +17,7 @@ import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
+import { loadNameInFiles, NAME_IN_FILES, saveNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -67,7 +68,9 @@ import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
 import PresentSign from './PresentSign.vue';
+import IdentityLineAsk from './IdentityLineAsk.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
+import YoursSection from './YoursSection.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
@@ -127,7 +130,8 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
 // The host's other workspaces, open, which Move to… offers (0393): none for a host of one workspace.
 const moveElsewhere = computed(() => {
   const here = hub.value?.find((w) => w.id === chosen.value);
-  const others = hub.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
+  // As you arranged them (0463).
+  const others = arranged.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
   if (!here || !others.length) return undefined;
   const from = here.id;
   return {
@@ -140,7 +144,8 @@ const moveElsewhere = computed(() => {
 // The same workspaces, as a link may import a document of theirs into the open one (0415).
 const importElsewhere = computed(() => {
   const here = hub.value?.find((w) => w.id === chosen.value);
-  const others = hub.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
+  // As you arranged them (0463).
+  const others = arranged.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
   if (!here || !others.length) return null;
   const to = here.id;
   return {
@@ -192,7 +197,7 @@ const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
 const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
   standing: (group) => roomsLate.value?.standing(group) ?? null,
 });
-// Each pane's document, drawn by the surface that opens it (0423 §3: `shell.tabs`' `shows: 'document'`; Kuraa's own
+// Each pane's document, drawn by the surface that opens it (0423 §3, 0434 §5: `shell.document-surface`; Kuraa's own
 // editor a component's contribution, 0423 step 4), given its tab's frame and giving the shell back the document once it
 // is open; what the core asks of a document before it is open, held for it (documentTabs.ts).
 const docs = useDocumentTabs({
@@ -292,6 +297,8 @@ const fh = useFeatureHost({
   api,
   ready,
   person,
+  // Your name as the author of the files you export (0458), unless you turned it off.
+  author: () => (nameInFiles.value ? settings.value.name.trim() || null : null),
   notify,
   window: windowPrimitives,
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
@@ -381,9 +388,9 @@ const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
 watch(() => status.value?.runner, () => fh.codeChanged());
-// Theme editors (0212): a part of You, a provider's (0417 §7: `shell.providers`), from the features in use. The theme
+// Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
-const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given.themeEditor })));
+const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
@@ -427,8 +434,8 @@ function openDraftIn(p: string) {
   openDraft(p, draftIn ? { in: 'tab', group: draftIn } : undefined);
 }
 /**
- * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): every pane's tabs shown,
- * one tab or more, with ＋ and the other pane at their right; no pane offered beside.
+ * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): the panes joined into one
+ * (0443), its tabs with ＋ at their right; no pane offered beside.
  */
 const oneAtATime = ref(false);
 {
@@ -732,13 +739,22 @@ function setFormatBar(shown: boolean) {
   saveFormatBar(shown);
   you.change({ formatBar: shown });
 }
+/** Your name as the author of the files you export (0458): yes unless you said not, on all your devices. */
+const nameInFiles = ref(loadNameInFiles());
+function setNameInFiles(on: boolean) {
+  nameInFiles.value = on;
+  saveNameInFiles(on);
+  you.change({ nameInFiles: on });
+}
+provide(NAME_IN_FILES, { on: nameInFiles, set: setNameInFiles });
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
   you.change({ editorsOff: ids });
 }
 
-// Workspaces' keys (0394): none until given in Settings › You; a setting of yours, kept in step as the rest are.
+// Workspaces' keys (0394): none until given in Settings › You; and their order (0463), arranged there. Settings of yours,
+// kept in step as the rest are.
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
@@ -746,7 +762,10 @@ const workspaceKeys = useWorkspaceKeys({
   current: () => (ready.value ? chosen.value : null),
   open: (id) => void switchWorkspace(id),
   changed: (keys) => you.change({ workspaceKeys: keys }),
+  orderChanged: (order) => you.change({ workspaceOrder: order }),
 });
+/** The hub's workspaces as you arranged them (0463): as the menu, Move to… and imports list them. */
+const arranged = computed(() => (hub.value ? workspaceKeys.state.ordered(hub.value) : null));
 provide(WORKSPACE_KEYS, workspaceKeys.state);
 
 // Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
@@ -755,7 +774,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, workspaceKeys: workspaceKeys.state.keys.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value, workspaceOrder: workspaceKeys.order.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -769,9 +788,14 @@ const you = useYou({
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
     if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
+    if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
     if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
       formatBar.value = s.formatBar;
       saveFormatBar(s.formatBar);
+    }
+    if (s.nameInFiles !== undefined && s.nameInFiles !== nameInFiles.value) {
+      nameInFiles.value = s.nameInFiles;
+      saveNameInFiles(s.nameInFiles);
     }
   },
 });
@@ -895,7 +919,8 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
   hubApi,
   savingBattery,
   api,
-  hub,
+  // As you arranged them (0463).
+  hub: arranged,
   chosen,
   ready,
   canAdd,
@@ -980,7 +1005,7 @@ const roomsService: RoomsService = {
   open: (p, o) => rooms.serviceFor(o?.tab ? docs.groupOf(o.tab) : null).open(p, { draft: !!o?.draft }),
   opens: (p) => rooms.serviceFor(null).opens(p),
 };
-/** What a pane's past version is drawn with (`shell.tabs`' DocumentVersionFrame): what was fetched, and what is done with it. */
+/** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
 function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
   const { commit } = seen;
   return {
@@ -1146,6 +1171,22 @@ onBeforeUnmount(() => fh.dispose());
 const placed = computed(() => L.place(layout.value));
 /** The panes in the order they are drawn: as they were made, so one's moving in the tree never draws it again. */
 const groupIds = computed(() => Object.keys(layout.value.groups));
+/**
+ * Where one pane is seen at a time, there is one (0443, changes 0343): another, there when the window narrowed or made
+ * while it is narrow, has its tabs joined into the one seen; with room for two again, they are in a pane beside again.
+ */
+let joined: L.Joined[] = [];
+watch([oneAtATime, () => groupIds.value.length], ([narrow, panes]) => {
+  if (narrow && panes > 1) {
+    const r = L.join(layout.value);
+    joined = [...joined, ...r.joined];
+    layout.value = r.layout;
+  } else if (!narrow && joined.length) {
+    const was = joined;
+    joined = [];
+    layout.value = L.unjoin(layout.value, was);
+  }
+}, { immediate: true });
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
 const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit } = usePaneCommands({
@@ -1263,8 +1304,8 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     pageMount: pageMountOf(tab),
     access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
     // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either), at every width
-    // (0406); where one pane is seen at a time, while there is another pane too, the way to it (0343).
-    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1 || (oneAtATime.value && groupIds.value.length > 1),
+    // (0406; where one pane is seen at a time there is one, 0443).
+    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,
   };
 }));
 /** Each pane's body a place to drop a tab or a file (paneDrops.ts), once. */
@@ -1325,10 +1366,6 @@ const paneApp: PaneGroupApp = {
     void fileActions.value?.create(newDocumentFolder.value).finally(() => (draftIn = null));
   },
   pickTab: (group) => (newTabIn.value = group),
-  otherPane: (group) => {
-    const other = L.groupOrder(layout.value).find((g) => g !== group);
-    if (other) activateGroup(other);
-  },
   bodyRef,
   closePane,
   goTab,
@@ -1419,6 +1456,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
               <button type="button" class="primary" data-testid="add-workspace-button" @click="addingWorkspace = true">{{ S.app.addWorkspace }}</button>
               <button v-if="canOpenFolder" type="button" data-testid="open-folder-button" @click="openFolder">{{ S.app.openFolder }}</button>
             </div>
+            <!-- Yours on your other devices (0376), offered here too (0461), with how far this device has heard from them. -->
+            <YoursSection v-if="canAdd" :hub="hubApi" testid="empty-yours" @copy="(w) => void openYours(w)" />
           </div>
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
@@ -1543,6 +1582,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @added="workspaceAdded"
       @cancel="addingWorkspace = false"
       @open-folder="addingWorkspace = false; openFolder()"
+      @open-yours="(w) => { addingWorkspace = false; void openYours(w); }"
     />
     <SettingsWindow
       v-if="settingsOpen"
@@ -1563,6 +1603,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :workspace="workspace"
       :can-remove-workspace="canAdd && !!chosen"
       :can-add-workspace="canAdd"
+      :hub-workspace="chosen"
       :editors="allEditors"
       :editors-off="editorsOff"
       :tools-key="toolsKey"
@@ -1622,5 +1663,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     />
     <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
     <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />
+    <!-- Your identity's line, asked for an act that needs its key where this device keeps it nowhere (0454). -->
+    <IdentityLineAsk />
   </div>
 </template>

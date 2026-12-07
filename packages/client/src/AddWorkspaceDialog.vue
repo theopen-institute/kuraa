@@ -5,26 +5,46 @@
 // called what it calls itself (0061), or the three words of a pairing code
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
-// openFolder).
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { HubApi, HubWorkspace, JoinStatus } from './api.js';
+// openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
+// by the app's Open here…, which asks first. Under a new one's name, your servers to hand it to (0442), and a repository
+// to make for its backup where a token for a site that makes them is kept (0466: GitHub's), each ticked at first.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
+import YoursSection from './YoursSection.vue';
 
 const props = defineProps<{
   hub: HubApi;
   /** A folder of the host's computer can be opened as a workspace (the desktop app, or a host's owner). */
   canOpenFolder?: boolean;
 }>();
-const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: [] }>();
+const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: []; openYours: [w: YourWorkspace] }>();
 
 const mode = ref<'new' | 'join' | 'folder'>('new');
 const name = ref('');
 const invitation = ref('');
 const busy = ref(false);
 const error = shallowRef<unknown>(null);
+
+// Your servers (0442): a box for each under the name, ticked where new workspaces go to it; read as the dialog opens.
+const servers = shallowRef<YourServer[]>([]);
+const ticked = ref<string[]>([]);
+// Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
+const offers = shallowRef<BackupOffer[]>([]);
+const backups = ref<string[]>([]);
+onMounted(async () => {
+  void props.hub.backupOffers().catch(() => []).then((o) => {
+    offers.value = o;
+    backups.value = o.map((x) => x.key);
+  });
+  servers.value = (await props.hub.yourServers().catch(() => null)) ?? [];
+  ticked.value = servers.value.filter((s) => s.newWorkspaces).map((s) => s.key);
+});
+/** Made, but not every server ticked took it, or a repository ticked was not made: said before it opens. */
+const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[]; unbacked: BackupMade[] } | null>(null);
 
 /** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
 const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
@@ -76,7 +96,9 @@ const slowText = computed(() => {
 });
 
 function onEscape() {
-  if (!busy.value) emit('cancel');
+  // Made already (0442: a server ticked did not take it; 0466: nor a repository): it opens, rather than being left unseen.
+  if (made.value) emit('added', made.value.workspace);
+  else if (!busy.value) emit('cancel');
 }
 
 async function submit() {
@@ -94,7 +116,20 @@ async function submit() {
   busy.value = true;
   try {
     let w: HubWorkspace;
-    if (mode.value === 'new') w = await props.hub.create(name.value);
+    if (mode.value === 'new') {
+      const { servers: given, backups: backed, ...created } = await props.hub.create(
+        name.value,
+        servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
+        offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
+      );
+      w = created;
+      const failed = (given ?? []).filter((g) => g.error);
+      const unbacked = (backed ?? []).filter((b) => b.error);
+      if (failed.length || unbacked.length) {
+        made.value = { workspace: w, failed, unbacked };
+        return;
+      }
+    }
     else {
       const id = joinId();
       watch(id);
@@ -111,13 +146,14 @@ async function submit() {
 </script>
 
 <template>
-  <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="!busy && emit('cancel')">
+  <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="onEscape">
     <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
       <h2 id="add-workspace-title">{{ S.addWorkspace.title }}</h2>
+      <YoursSection v-if="!busy && !made" :hub="hub" testid="add-workspace-yours" @copy="(w) => emit('openYours', w)" />
       <div class="segmented" role="group" :aria-label="S.addWorkspace.how">
-        <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
-        <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>
-        <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
+        <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy || !!made" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
+        <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy || !!made" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>
+        <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy || !!made" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
       </div>
       <p class="naming-hint">
         <template v-if="mode === 'new'">{{ S.addWorkspace.newAbout }}</template>
@@ -153,12 +189,47 @@ async function submit() {
           @input="error = null"
         >
       </label>
+      <!-- Your servers (0442): ticked where new workspaces go to them; each handed the workspace as it is made. -->
+      <fieldset v-if="mode === 'new' && servers.length && !made" class="add-workspace-servers" data-testid="add-workspace-servers">
+        <label v-for="s in servers" :key="s.key" class="check">
+          <input v-model="ticked" type="checkbox" :value="s.key" :disabled="busy" :data-testid="`add-workspace-server:${s.name}`">
+          {{ S.addWorkspace.addServer(s.name) }}
+        </label>
+        <p class="naming-hint">{{ S.addWorkspace.addServerAbout }}</p>
+      </fieldset>
+      <!-- A repository made for its backup (0466): ticked where a token for its site is kept. -->
+      <fieldset v-if="mode === 'new' && offers.length && !made" class="add-workspace-servers" data-testid="add-workspace-backups">
+        <template v-for="o in offers" :key="o.key">
+          <label class="check">
+            <input v-model="backups" type="checkbox" :value="o.key" :disabled="busy" :data-testid="`add-workspace-backup:${o.site}`">
+            {{ o.label }}
+          </label>
+          <p class="naming-hint">{{ S.addWorkspace.backupAbout(o.site) }}</p>
+        </template>
+      </fieldset>
+      <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
+        <p>{{ S.addWorkspace.serversFailed }}</p>
+        <ul>
+          <li v-for="g in made.failed" :key="g.key">{{ S.addWorkspace.serverFailed(g.name, g.error ?? '') }}</li>
+        </ul>
+        <p>{{ S.addWorkspace.serversRetry }}</p>
+      </div>
+      <div v-if="made && made.unbacked.length" class="naming-hint" role="status" data-testid="add-workspace-backups-failed">
+        <p>{{ S.addWorkspace.backupsFailed }}</p>
+        <ul>
+          <li v-for="b in made.unbacked" :key="b.key">{{ S.addWorkspace.backupFailed(b.label, b.error ?? '') }}</li>
+        </ul>
+        <p>{{ S.addWorkspace.backupsRetry }}</p>
+      </div>
       <div v-if="busy && mode === 'join'" class="naming-hint" role="status" data-testid="add-workspace-progress">
         <p>{{ stepText }}</p>
         <p v-if="slowText" data-testid="add-workspace-slow">{{ slowText }}</p>
       </div>
       <ErrorBanner v-if="error" :error="error" inline class="naming-error" />
-      <div class="modal-actions">
+      <div v-if="made" class="modal-actions">
+        <button type="button" class="primary" data-testid="add-workspace-open" @click="emit('added', made.workspace)">{{ S.addWorkspace.open }}</button>
+      </div>
+      <div v-else class="modal-actions">
         <button type="button" :disabled="busy" @click="emit('cancel')">{{ S.common.cancel }}</button>
         <button type="submit" class="primary" data-testid="add-workspace-submit" :disabled="busy">
           {{ busy ? (mode === 'new' ? S.addWorkspace.creating : S.addWorkspace.joining) : mode === 'new' ? S.addWorkspace.create : mode === 'join' ? S.addWorkspace.joinButton : S.addWorkspace.chooseFolder }}

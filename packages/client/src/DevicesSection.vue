@@ -8,8 +8,8 @@
 // invite link for one server, to give to kuraa-server join). With no policy yet,
 // everyone has the same say (0038), there are no people to list, and the
 // computers are listed instead.
-import { ref } from 'vue';
-import type { HostApi } from './api.js';
+import { onMounted, ref, shallowRef } from 'vue';
+import type { HostApi, HubApi, YourServer } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
 import { usePeers } from './polling.js';
@@ -19,7 +19,12 @@ import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, NO_CONTACT_MS, others, releaseOf, serverHolds, type Info, type Member, type Who } from './peopleView.js';
 
-const props = defineProps<{ api: HostApi }>();
+const props = defineProps<{
+  api: HostApi;
+  /** The hub, and this workspace's id on it: a server of yours is handed it from here (0442). */
+  hub?: HubApi;
+  hubWorkspace?: string | null;
+}>();
 /** `you`: Settings › You, to sign in again on a device removed from another of yours (0433). */
 const emit = defineEmits<{ invite: []; open: [who: Who]; you: [] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
@@ -45,6 +50,25 @@ async function copyServerLink() {
     // No clipboard here: select the text, to copy by hand.
     (document.querySelector('[data-testid=server-link]') as HTMLTextAreaElement | null)?.select();
   }
+}
+
+/** Your servers (0442), read as the section opens: each not in this workspace is offered, Add “…”, to the owner. */
+const yourServers = shallowRef<YourServer[]>([]);
+onMounted(async () => {
+  if (props.hub && props.hubWorkspace) yourServers.value = (await props.hub.yourServers().catch(() => null)) ?? [];
+});
+/** Those not in it, nor taken out of it before (blocking one is the owner's, as before). */
+const notIn = (i: Info) => yourServers.value.filter((s) => !i.people?.servers?.some((x) => x.key === s.key));
+/** Handed it here, and not in the list yet: said, not offered again. */
+const handed = ref<string[]>([]);
+/** Handed this workspace: it joins as with a link given to server join, and shows in the list once its join arrives. */
+async function giveTo(s: YourServer) {
+  const hub = props.hub;
+  const id = props.hubWorkspace;
+  if (hub && id) await act(async () => {
+    await hub.giveToYourServer(s.key, id);
+    handed.value = [...handed.value, s.key];
+  });
 }
 
 /** A server taken out before, blocked (0121): its key shut out of the workspace for good. */
@@ -148,11 +172,15 @@ const noContact = (i: Info) =>
       </div>
     </div>
 
+    <p v-for="s in notIn(info).filter((x) => handed.includes(x.key))" :key="s.key" class="menu-facts" :data-testid="`your-server-joining:${s.name}`">{{ S.yourServers.joining(s.name) }}</p>
     <p v-if="info.people?.held && !info.removed" class="menu-facts" data-testid="held-here">{{ S.devices.heldHere }}</p>
     <p v-else-if="info.people?.founded && !isAdmin(info) && !info.removed && !info.people?.servers?.some((s) => s.you)" class="menu-facts" data-testid="not-admin">{{ S.devices.notAdmin }}</p>
     <!-- A removed device's invitations are refused by the others: none offered. -->
     <div v-if="info.canInvite && !info.removed" class="menu-actions">
       <button v-if="isAdmin(info)" type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button>
+      <template v-if="info.people?.founded && managesServers(info)">
+        <button v-for="s in notIn(info).filter((x) => !handed.includes(x.key))" :key="s.key" type="button" :disabled="busy" :data-testid="`add-your-server:${s.name}`" @click="giveTo(s)">{{ S.addWorkspace.addServer(s.name) }}</button>
+      </template>
       <button v-if="info.people?.founded && managesServers(info) && !serverLink" type="button" :disabled="busy" data-testid="add-server" @click="addServer">{{ S.servers.add }}</button>
       <button v-if="!info.people?.founded" type="button" :disabled="busy" data-testid="rename-device" @click="rename(info.device.name)">{{ S.devices.rename }}</button>
     </div>

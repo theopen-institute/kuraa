@@ -1,15 +1,16 @@
 <script setup lang="ts">
-// Welcome to Kuraa, for someone who already uses it on another device (0386): signed in here from the start, by the
-// three words that device shows (0171) or the identity copied there (0038), in place of being asked a name and made a
-// new identity, then replaced in Settings › You. The name is the identity's (0292), and the email and colour come
-// with your settings (0205), taken from the other device as the identity arrives; this device's name is still asked
-// (0332), suggested from the name. Your workspaces on your other devices are offered too (0376, 0387), each copied
-// here only if ticked.
+// Welcome to Kuraa, for someone who already uses it on another device (0386): signed in here from the start, in place
+// of being asked a name and made a new identity. This device shows three words (0454), typed on the device holding
+// your identity, which vouches for this one: your identity stays there. Or the identity's line pasted, which holds it
+// here (0038). The name is the identity's (0292), and the email and colour come with your settings (0205), taken
+// from the other device as it answers; this device's name is still asked (0332), suggested from the name. Your
+// workspaces on your other devices are offered too (0376, 0387), each copied here only if ticked.
 import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
 import type { PersonShell } from './shell.js';
 import type { Settings } from './settings.js';
 import { suggestDeviceName } from './deviceName.js';
+import PairingCode from './PairingCode.vue';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 
@@ -21,6 +22,8 @@ const id = useId();
 const line = ref('');
 const importing = ref(false);
 const error = ref<string | null>(null);
+/** The line pasted instead of words (0454: your identity held here then). */
+const pasting = ref(false);
 /** Signed in: the identity's name, and the email and colour your settings brought, as they arrive. */
 const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
 /** Your settings still on their way from the other device. */
@@ -39,27 +42,34 @@ const deviceName = computed({
 let stopped = false;
 onBeforeUnmount(() => (stopped = true));
 
+/** Your identity's line, pasted: kept here, held on this device. */
 async function signIn() {
   const typed = line.value.trim();
   if (!typed || importing.value) return;
   importing.value = true;
   error.value = null;
   try {
-    const failed = await props.person.import(typed);
-    if (failed) {
-      error.value = failed;
-      return;
+    // Words are shown here now, not typed (0454).
+    if (!/^kuraa-/i.test(typed)) error.value = S.settings.signInAbout;
+    else {
+      const failed = await props.person.import(typed);
+      if (failed) error.value = failed;
+      else await arrivedHere();
     }
-    const me = await props.person.get();
-    if (!me.identity) {
-      error.value = S.settings.signInNone;
-      return;
-    }
-    signedIn.value = { name: me.identity.name };
-    void bringSettings();
   } finally {
     importing.value = false;
   }
+}
+
+/** Your identity here, by words or a line: who you are, and your settings brought. */
+async function arrivedHere() {
+  const me = await props.person.get();
+  if (!me.identity) {
+    error.value = S.settings.signInNone;
+    return;
+  }
+  signedIn.value = { name: me.identity.name };
+  void bringSettings();
 }
 
 /**
@@ -98,22 +108,26 @@ function start() {
   <div class="welcome-sign-in" data-testid="welcome-sign-in">
     <form v-if="!signedIn" class="settings-form" @submit.prevent="signIn">
       <p class="welcome-question">{{ S.settings.signInQuestion }}</p>
-      <p class="menu-facts">{{ S.settings.signInAbout }}</p>
-      <div class="person-row">
-        <input
-          v-model="line"
-          v-focus="true"
-          :placeholder="S.person.linePlaceholder"
-          :aria-label="S.person.lineLabel"
-          :disabled="importing"
-          spellcheck="false"
-          autocapitalize="off"
-          autocorrect="off"
-          autocomplete="off"
-          data-testid="welcome-line"
-        >
-        <button type="submit" class="primary" :disabled="!line.trim() || importing" data-testid="welcome-sign-in-button">{{ importing ? S.settings.signingIn : S.person.import }}</button>
-      </div>
+      <!-- This device's words (0454), for the device holding your identity to type. -->
+      <PairingCode :source="person.pairing" :about="S.settings.signInAbout" @paired="arrivedHere" />
+      <details :open="pasting" data-testid="welcome-paste" @toggle="pasting = ($event.target as HTMLDetailsElement).open">
+        <summary>{{ S.settings.signInPaste }}</summary>
+        <div v-if="pasting" class="person-row">
+          <input
+            v-model="line"
+            v-focus
+            :placeholder="S.person.linePlaceholder"
+            :aria-label="S.person.lineLabel"
+            :disabled="importing"
+            spellcheck="false"
+            autocapitalize="off"
+            autocorrect="off"
+            autocomplete="off"
+            data-testid="welcome-line"
+          >
+          <button type="submit" class="primary" :disabled="!line.trim() || importing" data-testid="welcome-sign-in-button">{{ importing ? S.settings.signingIn : S.person.import }}</button>
+        </div>
+      </details>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="welcome-sign-in-error">{{ error }}</p>
       <div class="modal-actions">
         <button type="button" data-testid="welcome-new" @click="emit('back')">{{ S.settings.newHere }}</button>
@@ -135,7 +149,7 @@ function start() {
         <p class="menu-facts">{{ S.settings.yoursAbout }}</p>
         <label v-for="w in yours" :key="w.id" class="check">
           <input v-model="ticked" type="checkbox" :value="w.id" :data-testid="`welcome-yours:${w.id}`">
-          <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on) }}</span></span>
+          <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on, w.backups) }}</span></span>
         </label>
       </fieldset>
       <div class="modal-actions">
@@ -144,3 +158,4 @@ function start() {
     </form>
   </div>
 </template>
+

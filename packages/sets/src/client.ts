@@ -13,7 +13,7 @@
 // type's meaning (reading.ts: `semantics`, `header.body`). packages/component-test/test/sealed.test.ts builds and
 // checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_TABS, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import { SECTIONS } from '@kuraa-writer/inspector/contract';
 import SetSection from './SetSection.vue';
@@ -21,7 +21,7 @@ import SetUnderTitle from './SetUnderTitle.vue';
 import SetView from './SetView.vue';
 import { SAVE_SET, UNSET } from './routes.js';
 import { SET_FILE } from './set.js';
-import { forget, load, sets, setKnown } from './store.js';
+import { forget, load, madeHere, sets, setKnown } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -38,6 +38,7 @@ const inSet = (ctx: PageContext, path: string): boolean => sets.value.has(folder
 async function make(ctx: PageContext, folder: string): Promise<void> {
   try {
     await ctx.route(SAVE_SET, { body: { folder } });
+    madeHere(folder);
     setKnown(ctx, folder, true);
     ctx.files.changed();
     if (!ctx.window.showFolder(folder, 'sets:list')) ctx.notify(S.made(nameOf(folder)));
@@ -78,7 +79,7 @@ export const setsClient = definePage('sets', (ctx) => {
         },
       }),
       // A set seen as its list: a document's fields set in the list, its header, open or not.
-      contribute(SHELL_TABS, {
+      contribute(SHELL_TABS_2, {
         shows: 'folder',
         id: 'list',
         label: S.list,
@@ -92,7 +93,7 @@ export const setsClient = definePage('sets', (ctx) => {
           return () => app.unmount();
         },
       }),
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         fileMenu(path): FeatureMenuItem[] {
           const folder = path.replace(/\/+$/, '');
           if (!path.endsWith('/') || !folder) return [];

@@ -6,6 +6,8 @@ import { makeQueryClient } from './forApi.js';
 import { longPress } from './longPress.js';
 import { keyboardFit } from './keyboard.js';
 import { putCommonStyles } from './style.js';
+import { refuseStrayDrops } from './strayDrops.js';
+import { trackLastInput } from './focusRing.js';
 import type { AppProps } from './types.js';
 
 export { App };
@@ -25,15 +27,21 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   const stopLongPress = longPress(element.ownerDocument);
   // The page's common classes (0426 H1), before anything is drawn with them.
   putCommonStyles(element.ownerDocument);
+  // No focus ring on a button after a click, in WebKit as in Chromium (0462).
+  const stopLastInput = trackLastInput(element.ownerDocument);
   const app = createApp(App, { ...props });
   // What Settings reads of a host, kept and asked for by TanStack Query (forApi.ts, 0363).
   app.use(VueQueryPlugin, { queryClient: makeQueryClient() });
   app.mount(element);
   // The page fitted above the on-screen keyboard (0314).
   const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);
+  // Files dropped where nothing takes them refused, not opened in place of the app (0447).
+  const stopStrayDrops = refuseStrayDrops(element.ownerDocument.defaultView ?? window);
   return () => {
     stopLongPress();
     stopKeyboard();
+    stopStrayDrops();
+    stopLastInput();
     app.unmount();
   };
 }

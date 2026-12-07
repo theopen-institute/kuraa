@@ -5,7 +5,7 @@
 // from styles.css, every class it draws starting "publish-", beside feature-ui's common ones).
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
+import { KURAA_PUBLICATIONS, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import PublishDialog from './PublishDialog.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
@@ -15,7 +15,7 @@ const SURFACE = 'publish';
 
 export const publishPage = definePage('publish', (ctx) => ({
   contributes: [
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: SURFACE,
       label: S.label,
       place: { layer: 'dialog' },
@@ -27,8 +27,8 @@ export const publishPage = definePage('publish', (ctx) => ({
         return () => app.unmount();
       },
     }),
-    contribute(SHELL_MENUS, {
-      documentMenu: () => (ctx.service('kuraa.publications').offered() ? [{ label: S.menu, testid: 'menu-publish', run: () => ctx.window.open(SURFACE) }] : []),
+    contribute(SHELL_MENUS_2, {
+      documentMenu: () => (ctx.service(KURAA_PUBLICATIONS).offered() ? [{ label: S.menu, testid: 'menu-publish', run: () => ctx.window.open(SURFACE) }] : []),
     }),
   ],
   styles: STYLES,

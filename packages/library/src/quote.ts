@@ -9,7 +9,7 @@ import ChooseReference from './ChooseReference.vue';
 import type { SourceLink } from './index.js';
 import { ENTRIES, LINK_PDF, PDF_SOURCE } from './routes.js';
 import { S } from './strings.js';
-import { REFERENCE_SERVICE, type Quotation, type ReferenceListItem, type ReferenceService } from './contract.js';
+import { REFERENCE_SERVICE, type Quotation, type ReferenceListItem } from './contract.js';
 
 /** Where a place is in a PDF, as a citation's locator says it: its printed page where it has one, else its page. */
 function locatorOf(file: ShownFile, offset: number): string | undefined {
@@ -34,7 +34,7 @@ function choose(ctx: PageContext, file: ShownFile): Promise<SourceLink | null> {
   return new Promise((resolve) => {
     const search = async (text: string): Promise<ReferenceListItem[]> => {
       const out: ReferenceListItem[] = [];
-      const refs = ctx.service<ReferenceService>(REFERENCE_SERVICE);
+      const refs = ctx.service(REFERENCE_SERVICE);
       for (const s of (await refs?.sources()) ?? []) {
         for (const l of s.libraries) out.push(...(await refs!.items(s.id, l.id, { text, start: 0, limit: 8 }).catch(() => ({ items: [] }))).items);
       }
@@ -69,7 +69,7 @@ export function quoteIn(ctx: PageContext, file: ShownFile): ShownParts {
         await ctx.route(LINK_PDF, { body: { path: file.path, ...link } });
       }
       const q: Quotation = { text, ...(locator ? { locator } : {}), ...link };
-      if (await ctx.service<ReferenceService>(REFERENCE_SERVICE)?.quoteInDocument(q)) {
+      if (await ctx.service(REFERENCE_SERVICE)?.quoteInDocument(q)) {
         file.places.clearSelection();
         ctx.notify(link.key ? S.quoted(link.key) : S.quotedItem);
         return;

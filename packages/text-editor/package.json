@@ -15,14 +15,16 @@
       ]
     },
     "requires": {
-      "kuraa.page": "5.0",
-      "kuraa.prosemirror": "1.0",
-      "shell.settings": "1.0",
-      "shell.tabs": "1.0"
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
+      "kuraa.prosemirror": "1.2",
+      "shell.document-surface": "1.0",
+      "shell.settings": "1.0"
     },
     "uses": {
-      "kuraa.rooms": "1.0",
-      "kuraa.formats": "1.1",
+      "kuraa.rooms": "2.0",
+      "kuraa.formats": "2.0",
       "kuraa.blocks": "1.0",
       "kuraa.code": "1.1",
       "platform.spelling": "1.0"
@@ -61,6 +63,7 @@
     "emoji-picker-element": "^1.30.0",
     "emoji-picker-element-data": "^1.9.0",
     "franc": "^6.2.0",
+    "lucide": "^1.87.0",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.1",
     "prosemirror-keymap": "^1.2.3",

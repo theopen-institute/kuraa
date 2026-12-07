@@ -6,7 +6,7 @@
 // fetch is stopped.
 import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
-import { SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
+import { SHOWN_VIEW } from '@kuraa-writer/editor/contract';
 import { isPdf, sizeOf } from './files.js';
 import { S } from './strings.js';
 import type { ReferenceService } from './contract.js';
@@ -20,7 +20,7 @@ interface Arg { item?: string; key?: string; title?: string; type?: string; name
 const arg = (props.tab.arg() ?? {}) as Arg;
 const file = { title: arg.title ?? arg.name ?? S.fileUnknown, type: arg.type ?? '', name: arg.name ?? null };
 
-const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
+const refs: ReferenceService | undefined = props.ctx.service(REFERENCE_SERVICE) ?? undefined;
 
 const got = ref(0);
 const total = ref<number | null>(null);
@@ -52,7 +52,7 @@ async function fetchIt() {
 onMounted(fetchIt);
 
 // A PDF drawn by the page's view of PDFs (`shown.view`, 0417 §3), once its bytes have come.
-const viewer = props.ctx.service<ShownView>(SHOWN_VIEW);
+const viewer = props.ctx.service(SHOWN_VIEW);
 const pdfBox = useTemplateRef<HTMLElement>('pdfBox');
 let unmountPdf: (() => void) | null = null;
 watch([shown, pdfBox], ([s, box]) => {

@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "tool-tinytex",
     "label": "TinyTeX",
-    "description": "TeX, for PDFs made with LaTeX: downloaded to this computer when first asked for, and used by renders where code runs.",
+    "description": "TeX, for PDFs made with LaTeX. Downloaded when first needed.",
     "scope": "device",
     "onByDefault": true,
     "host": "./src/index.ts",
@@ -15,7 +15,7 @@
       "features": ["tool-tinytex"]
     },
     "requires": {
-      "kuraa.host": "5.0",
+      "kuraa.host": "6.0",
       "kuraa.run.tools": "1.0"
     }
   },

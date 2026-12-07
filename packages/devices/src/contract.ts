@@ -4,18 +4,18 @@
 //
 // On the host, since 0427 §4, it is Devices' provider contract too (`devices.kinds` 1.0: a kind of device, a provider's)
 // and the service of its person part (`devices.connections` 1.0), in ./kinds.ts: shared by the host and the page.
-import type { SentComment } from '@kuraa-writer/feature-kit';
+import { servicePoint, type SentComment } from '@kuraa-writer/feature-kit';
 
 export * from './kinds.js';
 
-/** The PDF links, by name, as a feature asks for them (`ctx.service<PdfLinkService>(PDF_LINKS_SERVICE)`). */
-export const PDF_LINKS_SERVICE = 'devices.pdf-links';
+/** `devices.pdf-links` 1.x, a service point: the PDF links, as a feature asks for them (`ctx.service(PDF_LINKS_SERVICE)`). */
+export const PDF_LINKS_SERVICE = servicePoint<PdfLinkService>('devices.pdf-links', 1);
 
 /**
- * The person's devices (0181), by name, as a feature asks for them (`ctx.service<DeviceService>(DEVICE_SERVICE)`): to
+ * `devices.devices` 1.x, a service point: the person's devices (0181), as a feature asks for them (`ctx.service(DEVICE_SERVICE)`): to
  * send a document to, the marks made on what was sent, their libraries and notebooks. `CoreHost.devices` until 0298.
  */
-export const DEVICE_SERVICE = 'devices.devices';
+export const DEVICE_SERVICE = servicePoint<DeviceService>('devices.devices', 1);
 
 /** A PDF on a device linked to a library's file, as it stands (0251). */
 export interface PdfLinkView {
@@ -120,6 +120,28 @@ export interface DeviceOverview {
   notebooks: { id: string; name: string; folder: string[]; linked?: string | null }[] | null;
   /** What could not be read of it, in words. */
   problems: string[];
+}
+
+/**
+ * A device's folder (or its whole library) linked whole to a folder of the workspace (0465), as it stands: in step;
+ * filling (`waiting` still to come in); gone (the device's folder is no longer there); problem (`why`); elsewhere (kept
+ * by the linker's Kuraa, not this); waiting (not tried yet).
+ */
+export interface FolderLinkView {
+  /** The workspace's folder. */
+  path: string;
+  device: { id: string; label: string };
+  /** The device's folder by its id; `''` its whole library. */
+  folder: string;
+  /** The device's folder's name; `''` for the whole library. */
+  name: string;
+  by: { name: string; you: boolean } | null;
+  state: 'in-step' | 'filling' | 'gone' | 'problem' | 'elsewhere' | 'waiting';
+  why: string[];
+  at: string | null;
+  /** Its documents here, and those still to come in. */
+  documents: number;
+  waiting: number;
 }
 
 /** A folder or a document of a device's library (0181, the Devices view). */
@@ -253,7 +275,16 @@ export interface DeviceService {
    * there and things moved to its trash from here now (0390: the device can, and the person allows it); `linked`, its
    * notebooks linked to documents of this workspace (0191). (Its PDFs linked to a library's are `PdfLinkService.list`'s.)
    */
-  library(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[] }>;
+  library(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[]; /** Its folders linked whole here (0465), and where. @since devices.devices 1.1 */ folders?: { id: string; path: string }[] }>;
+  /** The folders linked whole in this workspace (0465), as they stand. @since devices.devices 1.1 */
+  folderLinks(): Promise<FolderLinkView[]>;
+  /**
+   * A device's folder (`''`: its whole library) linked whole to a folder of the workspace (`path`), kept in step from the
+   * tablet from then (0465): where it is. Rejects, saying why (not paired, linked already, in or around a link). @since devices.devices 1.1
+   */
+  linkFolder(device: string, folder: string, path: string): Promise<{ path: string }>;
+  /** A folder link undone (0465): its documents copies from now, nothing removed. @since devices.devices 1.1 */
+  unlinkFolder(path: string): Promise<void>;
   /** A folder made on a device, named `name`, in the folder `parent` ('' at the top) (0390): it, as listed. Rejects, saying why. */
   makeFolder(device: string, parent: string, name: string): Promise<DeviceLibraryEntry>;
   /**

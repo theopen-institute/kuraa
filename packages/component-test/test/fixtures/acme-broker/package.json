@@ -11,7 +11,10 @@
       "features": ["acme.broker"]
     },
     "requires": {
-      "kuraa.host": "5.0"
+      "kuraa.host": "6.0",
+      "kuraa.host.person": "1.0",
+      "kuraa.host.credentials": "1.0",
+      "kuraa.host.downloads": "1.0"
     },
     "uses": {
       "kuraa.rendered": "1.0"

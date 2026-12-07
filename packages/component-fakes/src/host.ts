@@ -2,7 +2,7 @@
 // budget and the clock the test's. Its part is made from it as the host makes one (`feature.workspace(ctx)`), and
 // asked by its routes with `callRoute`. What the host checks beyond `may` (which files are a feature's own, who may
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
-import { documentOf, ownFile, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
+import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
 import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
 import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
 import { KEPT_NAME } from '@kuraa-writer/host-kit';
@@ -122,10 +122,14 @@ function fakeBase(o: FakeBaseOptions) {
       fake.notices.push(n);
     },
     tell: (message) => void fake.told.push({ message, path: null }),
-    service: <T extends object>(name: string): T | null => {
+    // By its point's token (0468: `kuraa.runs`) or by name (`runs`, before it); the fake's own given under either.
+    service: (<T extends object>(asked: string | { readonly id: string }): T | null => {
+      const named = serviceName(asked);
+      const short = named.startsWith('kuraa.') ? named.slice('kuraa.'.length) : named;
+      const name = o.services && !(named in o.services) && short in o.services ? short : named;
       if (!o.services || !(name in o.services)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so`);
       return (o.services[name] ?? null) as T | null;
-    },
+    }) as BaseContext['service'],
     every: clock.every,
     serial: clock.serial,
     credential: async (name) => {
@@ -252,6 +256,35 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       files.set(to, text);
       commit([from, to], `Move ${from} to ${to}`);
     },
+    // A file or folder (all under it), and a document's own files (`a.md.files/`), as the host renames and deletes (0465).
+    rename: async (from, to, w) => {
+      check('workspace.move', `renames ${from}`);
+      const under = (p: string) => p === from || p.startsWith(`${from}/`) || p.startsWith(`${from}.files/`);
+      const moving = [...files.keys()].filter(under);
+      if (!moving.length) throw new Error('No such file or folder');
+      if (from !== to && [...files.keys()].some((p) => p === to || p.startsWith(`${to}/`))) throw new Error(`${to} already exists`);
+      const header = w?.title !== undefined ? o.typeOf?.(to)?.header : undefined;
+      for (const p of moving) {
+        const text = files.get(p)!;
+        files.delete(p);
+        const next = `${to}${p.slice(from.length)}`;
+        files.set(next, header && p === from ? header.write(text, { title: w!.title! }) : text);
+      }
+      commit([from, to], w?.message ?? `Rename ${from} to ${to}`, w?.by);
+    },
+    remove: async (path, w) => {
+      check('workspace.delete', `deletes ${path}`);
+      const gone = [...files.keys()].filter((p) => p === path || p.startsWith(`${path}/`) || p.startsWith(`${path}.files/`));
+      if (!gone.length) throw new Error('No such file');
+      for (const p of gone) files.delete(p);
+      commit([path], w?.message ?? `Delete ${path}`, w?.by);
+    },
+    setHeaders: async (changes, w) => {
+      check('workspace.header', `changes the headers of ${changes.map((c) => c.path).join(', ')}`);
+      for (const c of changes) if (!o.typeOf?.(c.path)?.header || !files.has(c.path)) throw new Error(`${c.path} is not a document with a header`);
+      for (const c of changes) files.set(c.path, o.typeOf!(c.path)!.header!.write(files.get(c.path)!, c.fields));
+      if (changes.length) commit(changes.map((c) => c.path), w?.message ?? 'Change headers', w?.by);
+    },
     list: async () => [...files.keys()],
     typeOf: (path) => o.typeOf?.(path),
     convert: async (name, bytes, c) => {
@@ -284,7 +317,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       on.set(event, set);
       return () => void set.delete(fn as (p: never) => void);
     },
-    contributions: <T>(point: ExtensionPoint<T>) => (o.contributions?.[point.id] ?? []) as Contributed<T>[],
+    contributions: <T>(point: ContributionPoint<T>) => (o.contributions?.[point.id] ?? []) as Contributed<T>[],
     onContributions: () => () => undefined,
     edit: async (path, change, e) => {
       check('workspace.edit', `changes ${path}`);
@@ -428,7 +461,7 @@ function fakeContributions(given: { [point: string]: Contributed<unknown>[] } = 
   const now = { ...given };
   const told = new Set<() => void>();
   return {
-    contributions: <T>(point: ExtensionPoint<T>) => (now[point.id] ?? []) as Contributed<T>[],
+    contributions: <T>(point: ContributionPoint<T>) => (now[point.id] ?? []) as Contributed<T>[],
     onContributions: (fn: () => void) => (told.add(fn), () => void told.delete(fn)),
     set(point: string, contributed: Contributed<unknown>[]) {
       now[point] = contributed;

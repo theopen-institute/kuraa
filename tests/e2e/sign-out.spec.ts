@@ -95,7 +95,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     const dialog = page.getByTestId('sign-out-dialog');
     await dialog.getByTestId('sign-out-delete-keys').check();
     const warning = dialog.getByTestId('sign-out-keys-warning');
-    await expect(warning).toContainText('this device’s key is revoked');
+    await expect(warning).toContainText('another device of yours, or your recovery key');
     await expect(warning).toContainText('This is the only device with your identity');
     await warning.getByTestId('sign-out-show-recovery').click();
     await expect(warning.getByTestId('sign-out-recovery-line')).toHaveValue(/^kuraa-recovery:/);

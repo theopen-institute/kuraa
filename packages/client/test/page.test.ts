@@ -3,14 +3,14 @@
 // `close` and every subscription undone as it goes out of use; what writes refused where its manifest's `may` lacks it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, extensionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, contributionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa-writer/page-kit';
 import { useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 
 const points = (o: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: {}, uses: {}, provides: {}, may: [], ...o });
 const status = (id: string, p: Partial<FeaturePoints> = {}, settings = {}): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings, mayChange: true, companions: [], me: null, points: points(p) });
 
-const SHELF = extensionPoint<{ name: string }>('shelf.books', 1);
+const SHELF = contributionPoint<{ name: string }>('shelf.books', 1);
 
 describe('a page part (definePage)', () => {
   afterEach(() => {
@@ -86,7 +86,9 @@ describe('a page part (definePage)', () => {
   });
 
   it('moves, deletes, makes and arranges files only as its manifest says it may (0417 §9)', async () => {
-    let list = [status('acme.page', { may: ['workspace.move'] })];
+    // Its files named (0434 §5: `kuraa.page.files`), each write as its `may` says.
+    const files = { 'kuraa.page.files': '1.0' } as const;
+    let list = [status('acme.page', { requires: files, may: ['workspace.move'] })];
     const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
     const done: string[] = [];
     let given: PageContext | null = null;
@@ -107,7 +109,7 @@ describe('a page part (definePage)', () => {
     await expect(given!.files.create('Inbox')).rejects.toThrow('"may": ["workspace.create"]');
     await expect(given!.files.place('b.md', '', ['b.md'])).rejects.toThrow('"may": ["workspace.edit"]');
     // Read as the host says it stands now: given them, it may.
-    list = [status('acme.page', { may: ['workspace.move', 'workspace.delete', 'workspace.create', 'workspace.edit'] })];
+    list = [status('acme.page', { requires: files, may: ['workspace.move', 'workspace.delete', 'workspace.create', 'workspace.edit'] })];
     await host.load();
     await given!.files.delete('b.md');
     expect(await given!.files.create('Inbox')).toBe('Inbox/a.md');

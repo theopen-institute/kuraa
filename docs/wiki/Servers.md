@@ -62,6 +62,44 @@ loginctl enable-linger "$USER"                                         # to run 
 ~/.kuraa/server/kuraa-host server remove <id>                          # let a workspace go (its copy here taken away)
 ```
 
+### Your server: paired once, it takes your new workspaces
+
+Rather than a link given to `server join` for each workspace, a server can be paired with you once. Pairing makes you
+one of its people: its **owner** if it has none yet, otherwise an **admin**
+([decisions 0442](../decisions/0442-your-servers-take-your-new-workspaces.md),
+[0451](../decisions/0451-a-servers-owner-and-admins.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)):
+
+```sh
+~/.kuraa/server/kuraa-host server pair          # three words, for ten minutes: whoever types them is its owner if it has none, else an admin
+~/.kuraa/server/kuraa-host server pair --owner  # words making whoever types them the owner (the owner before stays an admin)
+~/.kuraa/server/kuraa-host server people        # its owner and admins, by identity
+~/.kuraa/server/kuraa-host server owner <id>    # an admin made the owner
+~/.kuraa/server/kuraa-host server unadmin <id>  # an admin, or the owner, taken off (the start of the id is enough)
+```
+
+It is opt-in: a server no one has paired with has no owner and no admins, and is run from its command line alone, by
+whoever can reach it, as it always was. Nothing ever makes an owner or an admin but pairing words (or the shell).
+
+In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
+every device of yours (it is kept, sealed, in your settings), with your role beside its name, and:
+
+- **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
+  is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server
+  join` would: your browsers signed in to that server see it there.
+- **Workspace settings › People** has *Add “…”* for each server of yours not in the workspace yet (the owner's).
+- **People…** asks the server who its owner and admins are. **Only the owner** makes admins (**Add an admin…** shows
+  words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
+  admin.
+- **Remove…** on the server itself takes you off it there. If you were its owner, it is left with no owner: its
+  admins stay, and its command line changes the rest.
+
+Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
+own computer. A server that could not listen there when it started (no network) shows no words: `server pair` tries
+again, and says why where it still cannot. Being its owner or an admin lets a device hand the server invite links for
+a server, nothing else: the workspace's devices still check that each is the workspace owner's. A device proves who is
+asking by its identity's key, signed over that one connection; no secret for a role is kept, so taking someone off
+ends what all their devices can do at once. The server keeps its owner and admins in `people.json`.
+
 Before running one for others, read [Running a server](../running-a-server.md): what it holds
 (everything, every space too), who can read it, what to back up, and what to do when its key or its
 disk is lost.
@@ -80,7 +118,8 @@ takes it out from its view under **People** (**Remove from workspace…**), and 
 new link; **Block this server's access…**, there too, shuts its key out for good (a server with a new
 key may join again). Either way, the server deletes its copy as soon as it hears. A server blocks
 its own key in every workspace it holds with `server new-key`, run while it runs; run again once it
-is stopped, it puts the old key aside and starts afresh. One
+is stopped, it puts the old key aside and starts afresh, with no one signed in to it from a browser: each
+person signs in again (its owner and admins keep their roles, and pair it again for its new key). One
 service per computer: installing one as a server replaces a host's.
 
 ### Signing in from a browser
@@ -92,10 +131,13 @@ on the server: a computer of theirs, with a key that signs as them and its own c
 workspaces, holding only what they may read. There is no open sign-up and no password:
 
 - someone with the Kuraa app chooses **I use the Kuraa app** on the sign-in page, and approves the code
-  it shows in the app, in **Settings › You › Add a device… › A browser, on a server**;
+  it shows in the app, in **Settings › You › Add a device… › A browser, on a server**, within two minutes (the page
+  shows a new code every two minutes; no one from Kuraa ever asks for it). The browser is then listed among their
+  devices by what it is and where (*Chrome on Windows, on Field server*);
 - someone with only a browser chooses **I have an invite link** (a link for a workspace the server
   holds), and keeps the recovery key their browser makes, which the server never has: with it, a lost
-  passkey is replaced (**Use your recovery key**);
+  passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the
+  recovery is taken only once the new passkey is made, so one given up halfway changes nothing);
 - after that, their passkey; another browser, a passkey the platform syncs, or the same code approved
   from the app or a browser signed in.
 

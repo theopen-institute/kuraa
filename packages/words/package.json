@@ -20,10 +20,13 @@
       ]
     },
     "requires": {
-      "kuraa.host": "5.0",
-      "kuraa.page": "5.0",
-      "shell.surfaces": "1.0",
-      "shell.tabs": "1.0"
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
+      "kuraa.prosemirror": "1.2",
+      "shell.surfaces": "2.0",
+      "shell.document-surface": "1.0"
     },
     "uses": {
       "inspector.sections": "1.0",
@@ -42,6 +45,7 @@
     "@kuraa-writer/inspector": "workspace:*",
     "@kuraa-writer/language-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "vue": "^3.5.45",
     "zod": "4.6.7"

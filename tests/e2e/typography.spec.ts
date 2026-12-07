@@ -138,10 +138,10 @@ const editorLanguage = (page: Page) => page.getByTestId('editor').evaluate((e) =
 /** A paragraph's direction, as drawn. */
 const direction = (page: Page, text: string) => page.getByTestId('editor').locator('p', { hasText: text }).evaluate((p) => getComputedStyle(p).direction);
 
-test('a document’s language (0274, step 3): its header’s, else its words’; hyphenated in it; each paragraph its own direction', async ({ page }) => {
-  // Declared in its header, whatever its words: hyphenated by its rules.
+test('a document’s language (0274, step 3): its header’s, else its words’; not hyphenated on screen (0450); each paragraph its own direction', async ({ page }) => {
+  // Declared in its header, whatever its words; not hyphenated on screen (0450), in any language.
   await openDocument(page, 'lang-declared', `---\ntitle: Gezeiten\nlang: de\n---\n\n${GERMAN}\n`);
-  await expect.poll(() => editorLanguage(page)).toEqual({ lang: 'de', dir: 'ltr', hyphens: 'auto' });
+  await expect.poll(() => editorLanguage(page)).toEqual({ lang: 'de', dir: 'ltr', hyphens: 'manual' });
 
   // None declared: told from its words.
   await openDocument(page, 'lang-told', `---\ntitle: Marées\n---\n\n${FRENCH}\n\n${FRENCH}\n`);

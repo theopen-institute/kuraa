@@ -132,7 +132,7 @@ async function present(): Promise<{ size: number; at: string } | null> {
 export const libreofficeDownload: FormatDownload = {
   id: 'libreoffice',
   label: 'LibreOffice',
-  description: 'Opens and edits Word and OpenDocument files in the workspace, as they are (its own WebAssembly build, run here).',
+  description: 'Opens and edits Office and OpenDocument files on this computer.',
   version: LO.version,
   downloadBytes: downloadBytes(),
   present,

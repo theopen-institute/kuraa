@@ -4,7 +4,7 @@
 // save; named versions and merges stand on their own. It stays open while a version is shown, and lists again as the
 // history has a version more.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import type { DocumentVersion, PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, type DocumentVersion, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { groupHistory, partsOf, peopleOf } from './history.js';
 import { S, when } from './strings.js';
 
@@ -12,7 +12,7 @@ const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 /** The open document, as the surface's frame has it (beside the document, it has one). */
 const doc = props.surface.document!;
-const documents = ctx.service('kuraa.documents');
+const documents = ctx.service(KURAA_DOCUMENTS);
 
 const path = ref(doc.path());
 const viewing = ref(doc.shownVersion());

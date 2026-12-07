@@ -59,6 +59,11 @@ Scratch workspace.
 R chunks run in Podman, as everywhere. `--allow-write` and `--allow-network` let the workspace ask
 for those in `.kuraa/run.json`.
 
+`pnpm dev`'s host runs with no app, so it has no key store: it reads `~/.kuraa/person.json`, as the desktop app does,
+but where the app has moved your identity's key into the key store ([0454](../decisions/0454-one-place-holds-your-identity.md)),
+an act needing it (approving a device, removing one) asks for your identity line, used for that request alone. Set
+`KURAA_PERSON` to a file of its own for an identity kept in that file, as the tests do: for development only.
+
 Open <http://127.0.0.1:5173>. There is nothing to configure: the dev server puts the host behind
 its own address and gives the page the token. Client changes apply in place without a reload;
 changes to the host, session, kernel or format packages restart the host, and open editors
@@ -132,12 +137,13 @@ apps say as they say it.
 | M2–M5, M9 | `packages/host/test`: headless clients against a real host and git repo |
 | M2 | `tests/e2e/collab.spec.ts`: two browsers type into one paragraph, converge and show each other's cursors |
 | — | `tests/e2e/cues.spec.ts`: typed markdown cues format the text, and the file keeps that markdown |
-| — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, tables, find and replace, the outline and going to conflicts |
+| — | `tests/e2e/citations.spec.ts`, `images.spec.ts`, `tables.spec.ts`, `find.spec.ts`: the citation picker and chips, pasted images, images dropped beside or below the text and files dropped where nothing takes them refused ([0447](../decisions/0447-images-dropped-beside-the-text.md)), tables, find and replace, the outline and going to conflicts |
 | — | `tests/e2e/text.spec.ts`: source files are highlighted; Enter, Tab and paste keep indentation and line endings |
 | — | `packages/format-pdf/test`, `packages/host/test/components.test.ts`, `tests/e2e/pdf.spec.ts`: a PDF listed with its type and never read as text, opened from the file list and drawn, its text selectable, the file untouched ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
 | — | `packages/feature-ui/test/pdfText.test.ts`, `packages/host/test/annotations.test.ts`, `tests/e2e/pdf-annotations.spec.ts`: a PDF's passages highlighted, commented on and replied to, kept in your own file beside it named by page, quote and place, drawn again from it ([0202](../decisions/0202-highlights-and-comments-on-pdfs.md)) |
 | — | `packages/format-pandoc/test/quotation.test.ts`, `packages/host/test/library-sources.test.ts`, `tests/e2e/pdf-quote.spec.ts`: a passage of a PDF quoted in the document last written in, short in the text and long a block quote, cited by the key its name says or by the reference chosen once and kept ([0215](../decisions/0215-quoting-a-pdf.md)) |
 | — | `packages/format-image/test`, `packages/host/test/writing.test.ts`, `tests/e2e/image-files.spec.ts`: an image listed with its type and opened from the file list, shown whole, at its own size and zoomed; images dropped on a folder, or chosen by its Add images…, added there through the dialog, cleaned and named as they came; a document's image opened from its bar; one dragged onto a document's text with ⌥ shown there; `packages/format-pandoc/test/image-layout.test.ts`: written relative to the document ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
+| — | `packages/format-epub/test`, `tests/e2e/epub-files.spec.ts`: an EPUB listed with its type and opened from the file list, read by its pages and contents, its type larger, scrolled, back where it was left; nothing in it run nor fetched from the web; a locked book and a damaged one said ([0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)) |
 | — | `packages/host/test/render.test.ts`, `render-podman.test.ts`, `tests/e2e/render.spec.ts`: documents render to HTML, Word and PDF in Podman, from the live text, never into the workspace, previewed without running anything (Podman ones skipped without it) |
 | — | `packages/host/test/search.test.ts`, `tests/e2e/search.spec.ts`: search finds text in every text file and in what is being typed, and opens the match; `tests/e2e/versions.spec.ts`: past versions compared and restored |
 | — | `packages/client/test/polish.test.ts`, `packages/format-pandoc/test/editor-help.test.ts`, `tests/e2e/polish.spec.ts`: the shortcuts sheet lists what is bound, errors in plain words, the offline banner, the keyboard file tree, dialogs keeping focus |
@@ -177,13 +183,14 @@ apps say as they say it.
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
 | `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
 | `packages/format-image` | Images, a shown type: images listed and opened, never edited; `/view`: whole, at their own size and zoomed ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
+| `packages/format-epub` | EPUB, a shown type: books listed and opened, never edited; `/view`: read a page at a time or scrolled, by their contents, by foliate-js (taken from its author's repository, pinned to a commit), nothing in them run or fetched from the web ([0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)) |
 | `packages/format-office` | Office documents, a shown type (the component format-office, its type `office`): Word, Excel and PowerPoint files and their OpenDocument kin listed and opened, edited by LibreOffice run in the host and saved back in their own format; `/view`: drawn from LibreOffice's tiles; `build/`: LibreOffice's own WebAssembly build ([0219](../decisions/0219-office-documents.md)) |
 | `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their page halves (`standardPages`); `/host`: their services in the host (`standardFormatServices`: format-office's LibreOffice) |
 | `packages/session` | The only package that touches Yjs, y-prosemirror and Hocuspocus |
 | `packages/host` | Relay, bridge between rooms and files, committer, git peer, merges (`merging.ts`), devices (`peers/`), hub of many workspaces (`hub.ts`), HTTP API, CLI, the core's points for running code read from the features on (`run-providers.ts`) |
 | `packages/server` | The server role (`kuraa-host server`, `pnpm server`): a host in workspaces as itself, with its own key and no person ([decision 0099](../decisions/0099-servers.md)); its web side, where people sign in from a browser to seats of their own (`web.ts`, `seats.ts`, `tls.ts`: [decision 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)); and the release's entry, which picks the role. What a server may do is the host's (`peers/`) |
 | `packages/client` | The client (Vue), the core's page and shell: panes and their tabs, the menus, history, settings ([decision 0016](../decisions/0016-vue-client.md)) |
-| `packages/text-editor` | Feature: the editor of text documents, a component of Kuraa's own (its feature `editor`): its document tab (`shell.tabs`), past versions and the Source view, the bands over and under the title, and `editor.embed`, its points' tokens in `@kuraa-writer/editor/contract`; not sealed yet ([0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)) |
+| `packages/text-editor` | Feature: the editor of text documents, a component of Kuraa's own (its feature `editor`): its document surface (`shell.document-surface`), past versions and the Source view, the bands over and under the title, and `editor.embed`, its points' tokens in `@kuraa-writer/editor/contract`; not sealed yet ([0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)) |
 | `apps/web` | Web shell for the client (Vite) |
 | `apps/tauri` | The desktop app: a Tauri shell (Rust, `src-tauri`) on the system's webview, the hub in a Node it carries (`src/host.ts`) |
 | `scripts/dev.ts` | `pnpm dev`: host under `tsx watch`, client under Vite, one origin |

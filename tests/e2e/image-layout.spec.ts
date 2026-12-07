@@ -147,3 +147,115 @@ test('an image dragged to the edge of a paragraph: the two in columns; their gap
   const [w1, w2] = [...saved(file)().matchAll(/\{\.column width=(\d+)%\}/g)].map((m) => Number(m[1]));
   expect(w1! + w2!).toBe(100);
 });
+
+// 0448: an image cropped from its bar, the picture kept whole: its edges dragged, Enter keeps the crop, Esc leaves it
+// as it was, Reset shows all of it again.
+test('an image cropped by dragging its edges, the file kept whole', async ({ page }) => {
+  const { file } = await open(page, '# Report\n\n![The coast](report.md.files/blue.png){width=50%}\n\nBelow it.\n');
+  const editor = page.getByTestId('editor');
+  const image = editor.getByTestId('image');
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/);
+  await image.locator('img').click();
+  const bar = image.getByTestId('image-bar');
+  await bar.getByTestId('image-crop').click();
+  await expect(image.getByTestId('image-crop-box')).toBeVisible();
+  await expect(image.getByTestId('image-crop-size')).toHaveText('400 × 200');
+  await expect(bar.getByTestId('image-crop-done')).toBeVisible();
+
+  // The right edge dragged in a quarter of the picture, the top down half of it.
+  const frame = image.locator('.format-pandoc-image-frame');
+  const whole = (await frame.boundingBox())!;
+  const drag = async (grip: string, dx: number, dy: number) => {
+    const h = (await image.getByTestId(`image-crop-${grip}`).boundingBox())!;
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + dx, h.y + h.height / 2 + dy, { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag('e', -whole.width / 4, 0);
+  await drag('n', 0, whole.height / 2);
+  await expect(image.getByTestId('image-crop-size')).toHaveText(/^(29\d|30\d) × (9\d|10\d)$/);
+  await page.keyboard.press('Enter');
+  await expect.poll(saved(file)).toMatch(/!\[The coast\]\(report\.md\.files\/blue\.png\)\{width=50% crop="(4[89]|5[01])(\.\d)?% (2[456])(\.\d)?% 0% 0%"\}/);
+  await expect(image.getByTestId('image-crop-box')).toHaveCount(0);
+  // As wide as before, as tall as what is left: 300 by 100 of the picture.
+  await expect.poll(async () => {
+    const b = (await frame.boundingBox())!;
+    return Math.round((b.width / b.height) * 10) / 10;
+  }).toBeGreaterThanOrEqual(2.8);
+  expect(Math.abs((await frame.boundingBox())!.width - whole.width)).toBeLessThanOrEqual(2);
+  // Its size handles back, one on each side of what shows.
+  const f = (await frame.boundingBox())!;
+  const right = (await image.getByTestId('image-handle-right').boundingBox())!;
+  const left = (await image.getByTestId('image-handle-left').boundingBox())!;
+  expect(Math.abs(right.x + right.width / 2 - (f.x + f.width))).toBeLessThanOrEqual(3);
+  expect(Math.abs(left.x + left.width / 2 - f.x)).toBeLessThanOrEqual(3);
+  // The picture itself as it was.
+  expect(readFileSync(file.replace(/report\.md$/, 'report.md.files/blue.png'))).toEqual(png(400, 200));
+
+  // Cropped again and Esc: as it was.
+  const cropped = saved(file)();
+  await expect(bar).toBeVisible();
+  await bar.getByTestId('image-crop').click();
+  await expect(image.getByTestId('image-crop-box')).toBeVisible();
+  await drag('w', whole.width / 10, 0);
+  await page.keyboard.press('Escape');
+  await expect(image.getByTestId('image-crop-box')).toHaveCount(0);
+  expect(saved(file)()).toBe(cropped);
+
+  // Reset, then Done: the crop taken away.
+  await bar.getByTestId('image-crop').click();
+  await bar.getByTestId('image-crop-reset').click();
+  await expect(image.getByTestId('image-crop-size')).toHaveText('400 × 200');
+  await bar.getByTestId('image-crop-done').click();
+  await expect.poll(saved(file)).toContain('![The coast](report.md.files/blue.png){width=50%}\n');
+});
+
+// 0449: an image turned a quarter at a time from its bar, the picture kept as it is; cropped as it is shown, turned,
+// its crop going round with it.
+test('an image turned a quarter at a time, its crop turned with it', async ({ page }) => {
+  const { file } = await open(page, '# Report\n\n![The coast](report.md.files/blue.png){width=25%}\n\nBelow it.\n');
+  const editor = page.getByTestId('editor');
+  const image = editor.getByTestId('image');
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/);
+  await image.locator('img').click();
+  const bar = image.getByTestId('image-bar');
+  const frame = image.locator('.format-pandoc-image-frame');
+  const before = (await frame.boundingBox())!;
+  const shape = async () => {
+    const b = (await frame.boundingBox())!;
+    return Math.round((b.height / b.width) * 100) / 100;
+  };
+  expect(await shape()).toBeCloseTo(0.5, 1);
+
+  // A quarter turn: as wide as it was, twice as tall as wide.
+  await bar.getByTestId('image-rotate').click();
+  await expect.poll(saved(file)).toContain('![The coast](report.md.files/blue.png){width=25% rotate=90}\n');
+  await expect.poll(shape).toBeCloseTo(2, 1);
+  expect(Math.abs((await frame.boundingBox())!.width - before.width)).toBeLessThanOrEqual(2);
+  expect(await image.locator('img').evaluate((img) => img.style.transform)).toContain('rotate(90deg)');
+
+  // Cropped as it is shown, turned: its top half cut, a square.
+  await expect(bar).toBeVisible();
+  await bar.getByTestId('image-crop').click();
+  await expect(image.getByTestId('image-crop-size')).toHaveText('200 × 400');
+  const whole = (await frame.boundingBox())!;
+  const h = (await image.getByTestId('image-crop-n').boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2 + whole.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.press('Enter');
+  await expect.poll(saved(file)).toMatch(/\{width=25% rotate=90 crop="(49|50|51)(\.\d)?% 0% 0% 0%"\}/);
+  await expect.poll(shape).toBeCloseTo(1, 1);
+
+  // Turned on round: the crop goes with it, the same part of the picture showing; back where it began, no turn said.
+  await bar.getByTestId('image-rotate').click();
+  await expect.poll(saved(file)).toMatch(/\{width=25% rotate=180 crop="0% (49|50|51)(\.\d)?% 0% 0%"\}/);
+  await bar.getByTestId('image-rotate').click();
+  await expect.poll(saved(file)).toMatch(/\{width=25% rotate=270 crop="0% 0% (49|50|51)(\.\d)?% 0%"\}/);
+  await bar.getByTestId('image-rotate').click();
+  await expect.poll(saved(file)).toMatch(/\{width=25% crop="0% 0% 0% (49|50|51)(\.\d)?%"\}/);
+  await expect.poll(shape).toBeCloseTo(1, 1);
+  expect(readFileSync(file.replace(/report\.md$/, 'report.md.files/blue.png'))).toEqual(png(400, 200));
+});

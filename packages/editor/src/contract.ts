@@ -10,7 +10,7 @@
 //   editor.footer 1.0      a line at the foot of the open document's ⋯ menu
 //   shown.places 1.0       what is drawn on places in a file shown as it is (a PDF's passages)
 //
-// And two services, which a page part asks for by name (`ctx.service(EDITOR_EMBED)`, its manifest naming it):
+// And two services, which a page part asks for by its token (`ctx.service(EDITOR_EMBED)`, 0468, its manifest naming it):
 //
 //   editor.embed 1.0       an editor of the core's inside a contribution: a document's, live, or text that is no file
 //   shown.view 1.1         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere; a
@@ -25,7 +25,7 @@
 // `shown.places` is the views of shown files' (0418's table: format-pdf's and format-image's surfaces). Their frame
 // (the places a view names, the layer over it) is the client's, as the editor's is, so their point is declared beside
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
 import type { DocumentHeader, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/page-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import type { FilePlaces, FileSelection, PageLayer, WorkspaceFiles } from '@kuraa-writer/format-kit';
@@ -41,10 +41,10 @@ import type { EditorView } from 'prosemirror-view';
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 export const POINTS = Object.freeze({
-  'editor.plugins': '1.0',
-  'editor.overTitle': '1.0',
-  'editor.underTitle': '1.0',
-  'editor.embed': '1.0',
+  'editor.plugins': '1.0', // contribution point
+  'editor.overTitle': '1.0', // contribution point
+  'editor.underTitle': '1.0', // contribution point
+  'editor.embed': '1.0', // service point
 } as const);
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -159,8 +159,8 @@ export interface EditorPlugins {
   open(document: EditorDocument): EditorParts;
 }
 
-/** The editor's plugins, version 1: `contribute(EDITOR_PLUGINS, { open(document) { … } })`. @since editor.plugins 1.0 */
-export const EDITOR_PLUGINS = extensionPoint<EditorPlugins>('editor.plugins', 1);
+/** `editor.plugins` 1.x, a contribution point: the editor's plugins: `contribute(EDITOR_PLUGINS, { open(document) { … } })`. @since editor.plugins 1.0 */
+export const EDITOR_PLUGINS = contributionPoint<EditorPlugins>('editor.plugins', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
 // editor.underTitle and editor.overTitle
@@ -195,8 +195,8 @@ export interface UnderTitlePart {
   mount(element: HTMLElement, document: TitleDocument): () => void;
 }
 
-/** The line under the title, version 1: `contribute(EDITOR_UNDER_TITLE, { id, mount })`. @since editor.underTitle 1.0 */
-export const EDITOR_UNDER_TITLE = extensionPoint<UnderTitlePart>('editor.underTitle', 1);
+/** `editor.underTitle` 1.x, a contribution point: the line under the title: `contribute(EDITOR_UNDER_TITLE, { id, mount })`. @since editor.underTitle 1.0 */
+export const EDITOR_UNDER_TITLE = contributionPoint<UnderTitlePart>('editor.underTitle', 1);
 
 /**
  * What a part of the band over the title (0414) is given: what a part of the line under it is, the document's files,
@@ -227,8 +227,8 @@ export interface OverTitlePart {
   mount(element: HTMLElement, document: OverTitleDocument): () => void;
 }
 
-/** The band over the title, version 1: `contribute(EDITOR_OVER_TITLE, { id, mount })`. @since editor.overTitle 1.0 */
-export const EDITOR_OVER_TITLE = extensionPoint<OverTitlePart>('editor.overTitle', 1);
+/** `editor.overTitle` 1.x, a contribution point: the band over the title: `contribute(EDITOR_OVER_TITLE, { id, mount })`. @since editor.overTitle 1.0 */
+export const EDITOR_OVER_TITLE = contributionPoint<OverTitlePart>('editor.overTitle', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
 // editor.footer
@@ -261,8 +261,8 @@ export interface EditorFooter {
   line(document: FooterDocument): FooterLine | null;
 }
 
-/** The document's foot, version 1: `contribute(EDITOR_FOOTER, { line(document) { … } })`. @since editor.footer 1.0 */
-export const EDITOR_FOOTER = extensionPoint<EditorFooter>('editor.footer', 1);
+/** `editor.footer` 1.x, a contribution point: the document's foot: `contribute(EDITOR_FOOTER, { line(document) { … } })`. @since editor.footer 1.0 */
+export const EDITOR_FOOTER = contributionPoint<EditorFooter>('editor.footer', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
 // shown.places
@@ -299,15 +299,15 @@ export interface ShownPlaces {
   open(file: ShownFile): ShownParts;
 }
 
-/** The places in shown files, version 1: `contribute(SHOWN_PLACES, { open(file) { … } })`. @since shown.places 1.0 */
-export const SHOWN_PLACES = extensionPoint<ShownPlaces>('shown.places', 1);
+/** `shown.places` 1.x, a contribution point: the places in shown files: `contribute(SHOWN_PLACES, { open(file) { … } })`. @since shown.places 1.0 */
+export const SHOWN_PLACES = contributionPoint<ShownPlaces>('shown.places', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
 // editor.embed
 
 /**
  * The editor inside a contribution (0148, 0177; 0417 §3, in place of feature 4's `mountEditor` and `mountTextEditor`):
- * `ctx.service<EditorEmbed>(EDITOR_EMBED)`, its manifest naming it (`"uses": { "editor.embed": "1.0" }`). Where the
+ * `ctx.service(EDITOR_EMBED)`, its manifest naming it (`"uses": { "editor.embed": "1.0" }`). Where the
  * page has no editor to give (a test's), its members throw. @since editor.embed 1.0
  */
 export interface EditorEmbed {
@@ -370,8 +370,8 @@ export interface EmbeddedEditor {
   destroy(): void;
 }
 
-/** The editor inside a contribution, by its service's name: `ctx.service<EditorEmbed>(EDITOR_EMBED)`. @since editor.embed 1.0 */
-export const EDITOR_EMBED = 'editor.embed';
+/** `editor.embed` 1.x, a service point: the editor inside a contribution, asked for by its token: `ctx.service(EDITOR_EMBED)`. @since editor.embed 1.0 */
+export const EDITOR_EMBED = servicePoint<EditorEmbed>('editor.embed', 1);
 
 // ---------------------------------------------------------------------------------------------------------------
 // shown.view
@@ -385,7 +385,7 @@ export type ShownSource = { path: string } | { bytes: Blob; name: string; mediaT
 
 /**
  * A file shown as it is by its format's view (0198, 0417 §3: the PDF viewer without importing format-pdf's code):
- * `ctx.service<ShownView>(SHOWN_VIEW)`, its manifest naming it (`"uses": { "shown.view": "1.0" }`). Null where the page
+ * `ctx.service(SHOWN_VIEW)`, its manifest naming it (`"uses": { "shown.view": "1.0" }`). Null where the page
  * shows no files (a test's). @since shown.view 1.0
  */
 export interface ShownView {
@@ -416,5 +416,5 @@ export interface ShownViewOptions {
 /** A page of a file shown, as its layer is given it (`ShownViewOptions.layer`): format-kit's `PageLayer`. @since shown.view 1.1 */
 export type ShownPageLayer = PageLayer;
 
-/** A file shown by its format, by its service's name: `ctx.service<ShownView>(SHOWN_VIEW)`. @since shown.view 1.0 */
-export const SHOWN_VIEW = 'shown.view';
+/** `shown.view` 1.x, a service point: a file shown by its format, asked for by its token: `ctx.service(SHOWN_VIEW)`. @since shown.view 1.0 */
+export const SHOWN_VIEW = servicePoint<ShownView>('shown.view', 1);

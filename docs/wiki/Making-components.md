@@ -25,34 +25,74 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 
 A feature with nothing to do in the background has no host part; one with nothing to show has no page part.
 
-## Contributions to points
+## Points: contribution points and service points
 
-Neither part draws anything of its own accord: it **contributes** to a point, `contribute(POINT, value)`, and the
-manifest's `requires` (or `uses`, where it does without) names each point at the version whose additions it uses.
-A contribution to a point the manifest does not name is refused.
+A component reaches Kuraa, and other components, only through **points**: named, versioned contracts, each owned by
+the core or by a component. A point is one of two kinds ([decision
+0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)):
 
-| Point | Its kit | What a contribution is |
+- **A contribution point** is contributed to: components give it something, a **contribution**, and its owner gathers
+  what they give. `contribute(SHELL_MENUS_2, { commands })` gives the shell a command, which it puts in the menus, the
+  palette and the shortcuts sheet.
+- **A service point** is called: its owner offers a **service**, and components ask for it by its token. `ctx.service(KURAA_ROOMS)`
+  gives a document's live state; the contexts a part is given (`kuraa.page`, `kuraa.host`) are services too, given
+  without being asked for.
+
+Where a contribution point's owner passes what it gathers on to other components, through a service point or a frame of
+its own, the point is a **provider contract**, and its contributors **providers**: those who use what is passed on need
+not know where it came from. Zotero's libraries and a CSL file's reach the Library view through `references.libraries`
+alike, and a command in `shell.menus` reaches a palette through `kuraa.page.window`'s `commandList()` as any other does.
+Where the owner keeps what it gathers to itself (`shell.settings`' panels, which the shell draws; `files.rows`' badges,
+which the file tree draws), the point is a contribution point and no more. Each kit's `POINTS` says, beside a provider
+contract's version, what passes it on.
+
+Both kinds are versioned, named in the manifest and checked alike: the manifest's `requires` (or `uses`, where the
+component does without) names each point at the version whose additions it uses, whichever way it runs. Each kit's
+`POINTS` says each of its points' kind. Neither part draws anything of its own accord: it contributes to a point. A
+contribution to a point the manifest does not name is refused.
+
+The core's contribution points:
+
+| Contribution point | Its kit | What a contribution is |
 |---|---|---|
-| `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) |
-| `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's |
+| `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) (2.0, `SHELL_SURFACES_2`; 1.x still served) |
+| `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's (2.0, `SHELL_MENUS_2`; 1.0 still served) |
 | `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device |
-| `shell.tabs` | page-kit | A folder's tab, a page of its own, or a document's surface (`shows: 'document'`: what draws a document in its tab, as Kuraa's editor does) |
+| `shell.tabs` | page-kit | A folder's tab or a page of its own (2.0, `SHELL_TABS_2`; 1.0, which took a document's surface too, still served) |
+| `shell.document-surface` | page-kit | A document's surface: what draws a document in its tab, as Kuraa's editor does (`SHELL_DOCUMENT_SURFACE`; split out of `shell.tabs` 1) |
 | `shell.views` | page-kit | A way of seeing the workspace's files (the file tree), or since 1.1 a place of the person's (`scope: 'person'`: the Library, Devices, the same in every workspace, [0429](../decisions/0429-yours-beside-the-workspaces.md)), shown by whichever surface is in navigation (the sidebar, or another) |
-| `shell.providers` | page-kit | One answer the shell asks for (search, citing, opening a link, popup menus, a folder's text, the theme editor), a slot (below) |
+| `shell.search` | page-kit | The workspace's search: navigation's field and what it finds, a slot (below) |
+| `shell.citing` | page-kit | What an editor's @ searches and cites (the Library gives it), a slot |
+| `shell.open-link` | page-kit | A link followed in a document, asked before Kuraa opens it, a slot |
+| `shell.folder-text` | page-kit | Which file in a folder is its text, a slot (one choice with the host's `kuraa.folder-text`) |
+| `shell.popup-menus` | page-kit | The page's menus drawn another way (the system's), a slot of the device's |
+| `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme (each in use, not a slot) |
 | `kuraa.file-marks` | page-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
+
+The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
+
+| Service point | Its kit | What the service is |
+|---|---|---|
+| `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag` | page-kit | A page part's files (`ctx.files`), window (`ctx.window`) and drags (`ctx.drag`) |
+| `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks` | page-kit | A document's live state; what a document's format does in an editor; the blocks drawn in it |
+| `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, a document's code, publications, your backups, how the workspace syncs |
+| `shown.view` | page-kit | A file shown by its format's view |
+| `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
+| `kuraa.document-types`, `kuraa.rendered`, `kuraa.runs`, `kuraa.linked-documents`, `kuraa.workspace-index` | host-kit | Document types by id, what the core renders, runs, linked documents, the workspace's index |
+| `platform.*` | platform-kit | The device's services (`ctx.platform`) |
 
 The editor of text documents is a component of Kuraa's own (`@kuraa-writer/text-editor`, its feature `editor`), and
 offers points of its own, provided by its manifest as any component's are, their tokens and types in
 `@kuraa-writer/editor/contract` (its `POINTS` says their versions):
 
-| Point | What a contribution is |
+| Contribution point | What a contribution is |
 |---|---|
 | `editor.plugins` | What a component does in each open document: ProseMirror plugins, what is shown at the cursor, marks in the margin, the bar beside a selection, its editor commands (and, read only, on a past version) |
 | `editor.overTitle`, `editor.underTitle` | A band over a document's title (and what it offers in the row above it), fields under it |
 
-and one service, `editor.embed` (its types `EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`,
+and one service point, `editor.embed` (its types `EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`,
 `TextEditorHandle`, there too): a document's live editor inside your view (`document(element, path)`), or an editor of
 text that is no file (`text(element, { type, text, onChange })`). A component that contributes to them or asks for it
 names the point in its manifest as it would another component's; with the editor turned off, it is not used.
@@ -63,9 +103,9 @@ copy of each, which a build leaves out and imports by name. Since [decision
 
 | Kit | What it holds | Its points |
 |---|---|---|
-| `@kuraa-writer/feature-kit` | the base both halves share: `extensionPoint`, `contribute`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
-| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), credentials and downloads; it re-exports feature-kit | `kuraa.host` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
-| `@kuraa-writer/page-kit` | a page part: `definePage`, its context, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
+| `@kuraa-writer/feature-kit` | the base both halves share: `contributionPoint`, `contribute`, `servicePoint`, `offer`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
+| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
+| `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
 | `@kuraa-writer/platform-kit` | the device's services (`ctx.platform`) | `platform.*` |
@@ -76,14 +116,19 @@ copy of each, which a build leaves out and imports by name. Since [decision
 A library's types are only in the kit whose users need them: ProseMirror's editor (`prosemirror-state`,
 `prosemirror-view`) in prosemirror-kit, not format-kit, which a host half imports too.
 
-Components offer points of their own the same way (`extensionPoint(id, major)`, exported from a `/contract` entry),
-and Settings › Components says under each what adds to it.
+Components offer points of their own the same way, exported from a `/contract` entry: a contribution point made
+with `contributionPoint<T>(id, major)`, a service point with `servicePoint<T>(id, major)`, offered from a part's
+`services` (`services: [offer(THINGS, things)]`) and asked for by its token (`ctx.service(THINGS)`, typed by it; its
+major checked against the manifest's). A format, which names no kit but format-kit, makes its tokens with format-kit's
+`serviceToken`. Asking by name (`ctx.service('acme.things')`) and offering a map of names still work, until each kit's
+next major ([0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)).
+Settings › Components says under each contribution point what adds to it.
 
 ### Kuraa's components' contracts
 
 Of Kuraa's own components, these publish their `/contract`, which a component may import as it imports a kit: its
 package named among `peerDependencies`, the page's or the host's copy given at run time, never one of its own
-([decision 0426](../decisions/0426-every-component-sealed.md), H3). Each holds its component's points and services and
+([decision 0426](../decisions/0426-every-component-sealed.md), H3). Each holds its component's contribution points and service points and
 the pure functions over its data (a set's file, an annotation, a document's details), so that the version that reads
 the data is the one that writes it. A point's contract is told by its id: `inspector.sections` is in
 `@kuraa-writer/inspector/contract`, and `kuraa-component check` asks for `@kuraa-writer/inspector` among the peers of a
@@ -94,16 +139,16 @@ component that names it.
 | `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
-| `@kuraa-writer/devices/contract` | `devices.kinds` (a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
-| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
+| `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
+| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service point `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
-| `@kuraa-writer/library/contract` | The services `library.references` (the person's reference libraries, items, notes and citations) and `library.citing` (an editor's @, as an editor module asks its editor for it), and citing's types | page |
+| `@kuraa-writer/library/contract` | The service points `library.references` (the person's reference libraries, items, notes and citations) and `library.citing` (an editor's @, as an editor module asks its editor for it), and citing's types | page |
 | `@kuraa-writer/links/contract` | How a link names a heading (`pandocIdentifier`), and where each document id is (`IdLookup`) | page and host |
-| `@kuraa-writer/read-aloud/contract` | `read-aloud.voices` (a source of voices, contributed from a provider's person part: its voices, saying a passage, what it fetches first) and the service `read-aloud.speech` (every source's voices, said, with the person's yes for each workspace) | host |
+| `@kuraa-writer/read-aloud/contract` | `read-aloud.voices` (a provider contract: a source of voices, contributed from a provider's person part: its voices, saying a passage, what it fetches first) and the service point `read-aloud.speech` (every source's voices, said, with the person's yes for each workspace) | host |
 | `@kuraa-writer/onetext/contract` | `onetext.seams`: what may be done between two documents in the Text view | page |
-| `@kuraa-writer/references/contract` | `references.sources` (a source of reference libraries, contributed from a provider's person part) and the service `references.libraries` (the person's libraries, as they switched them) | host |
+| `@kuraa-writer/references/contract` | `references.sources` (a provider contract: a source of reference libraries, contributed from a provider's person part) and the service point `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
 
@@ -179,13 +224,13 @@ functions over data, so a test runs them as they are, with no fake:
 
 A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.0,
 [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)), its editor module in a kit of its
-own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.0, [decision
+own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.1, [decision
 0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md)):
 
 | Entry | Holds | Imported by |
 |---|---|---|
 | `@kuraa-writer/format-kit` | the type and what it is made of (`DocumentType`, `ShownType`, `DocumentHeader`, `DocumentSemantics`, `HeaderField`, …), `defineFormat`, the page half's neutral members (`headerForm` and its `HeaderFormContext`, `languages`, `source`, `styles`), a shown type's `view`, the block renderer (`kuraa.block`), and the kernel's functions a format needs | host and page halves (it imports `prosemirror-model` alone) |
-| `@kuraa-writer/prosemirror-kit` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
+| `@kuraa-writer/prosemirror-kit` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, each a few characters or an icon, Lucide's since 1.1, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
 | `@kuraa-writer/format-kit/host` | a shown type's service in the host (`FormatService`: routes under `/api/formats/<type>/…`, downloads, what it acknowledges) | host halves |
 
 A format is a component of two halves, each made with `defineFormat`: its host half gives the type (and, for a shown
@@ -226,15 +271,22 @@ gives the files the page loads them from, which the hub serves it.
 
 ## The page part's context
 
-`ctx` is the same for every page part:
+`ctx` is the same for every page part. Its base (who, its settings, its routes, notices, the services it names, the
+device's budget) is `kuraa.page`'s; its files, its window and its drags are each a point of its own, which your manifest
+names where your part uses them (`"requires": { "kuraa.page": "6.0", "kuraa.page.files": "1.0", "kuraa.page.window":
+"1.0" }`): each of their members refuses, saying so, where it does not, and `check` says which your code uses.
 
-- `ctx.files`: the workspace's files (list, open, create, move, delete, place, their marks), each write gated by
-  `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
+- `ctx.files` (`kuraa.page.files`): the workspace's files (list, open, create, move, delete, place, their marks), each
+  write gated by `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
-  pasted into it kept beside it, who made a commit), until you `close()` it.
+  pasted into it kept beside it, who made a commit), until you `close()` it. What was dropped from the computer
+  (`droppedItems`, `droppedFiles`) is this point's too.
 - `ctx.drag`: dragging and dropping, with the page's one copy of what drags (never a drag-and-drop library of your
-  own: its drags would not meet the page's, nor the phone's touch drags). `item(element, { data, file })` makes an
+  own: its drags would not meet the page's, nor the phone's touch drags). It is a point of its own, `kuraa.drag`, as
+  its shapes are a drag-and-drop library's (Pragmatic drag and drop's), whose break would otherwise take all of
+  `kuraa.page` to a new major: name it in your manifest (`"requires": { "kuraa.drag": "1.0" }`), or each of its
+  members refuses, saying so. A file dragged with `ctx.files` needs no `kuraa.drag`. `item(element, { data, file })` makes an
   element something to drag: your own `data`, which only your own targets read, and a workspace `file`, which the
   panes, the editor and the file tree take as they take the tree's rows. `target(element, { accepts, hitbox, outside,
   sticky, over, drop })` makes one take drags, told where a drop would land as the pointer moves (`over`) and of the
@@ -245,8 +297,9 @@ gives the files the page loads them from, which the hub serves it.
   `onDrag(fn)` tells you as a drag begins, moves and ends, to show what is being dragged. Each stops by itself as your
   part stops. In tests, `fakePageContext`'s `dragOnto(target, from, { where })` plays a drag, where it lands said by
   the test.
-- `ctx.window`: the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask) and opening its
-  surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where find's bar goes),
+- `ctx.window` (`kuraa.page.window`): the window's primitives (a menu, a popover, a dialog, a choice, confirm and ask)
+  and opening its surfaces; and what an editor of yours needs: `overEditor(element, view)` (the layer over it where
+  find's bar goes; with `open`'s `editor`, ProseMirror's view, so `kuraa.prosemirror` 1.2's: name it too),
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`
   commands, by feature and id, with their keys), and `modalOpen()` (a dialog open over the page: keys are not yours
   then).
@@ -266,27 +319,34 @@ who is here, a component's `state(feature)`, `fileText()`, whether the person ma
 `onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`);
 opened with `{ tab }`, the document tab it is drawn in, it is held by that tab's pane, whose bars say how it stands. `opens(path)` says whether a document's room opens now (a file just made may not be listed yet). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
-`snapshot`), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
+`snapshot`; ProseMirror's shape, so `kuraa.prosemirror` 1.2's, with `@kuraa-writer/prosemirror-kit`'s
+`ProseMirrorRoom`: name both points), so a ProseMirror editor of yours edits the same room as everyone else. It needs `workspace.live` in
 `may`: whoever opens a room sees the document and every component's state in it, and changes it as the person may.
 
 An editor of yours has the rest of what Kuraa's own editor uses the same way. `kuraa.formats` gives a document type's
-editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off), a
-format's page half (`format(type)`, 1.1: its header's form, languages, Source view's look and styles, whether or not
-its editing is on), a document type by its id (`type(id)`, 1.1: for text that is no file), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
+editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off;
+`kuraa.prosemirror` 1.2's, as ProseMirror's shape), a format's page half (`format(type)`: its header's form, languages, Source view's look and styles, whether or not
+its editing is on), a document type by its id (`type(id)`: for text that is no file), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
 which renderer `claims` a fenced block, the block drawn as the person sees it (checked before you have it), one `keep`
 for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s `runner(room)` (1.1) gives a document's
 runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
 through the component that draws chunks (`drawer()`); what the host runs and where stays Kuraa's.
 
-A surface that draws documents contributes to `shell.tabs` with `shows: 'document'` (`opens(type)` says which; none,
-every one) and is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
+A surface that draws documents contributes to `shell.document-surface` (`opens(type)` says which; none, every one) and
+is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
 where the person was in it (`place()`, yours to `keep(place)` as JSON), whether its pane is the one worked in, its
 Source view and the formatting bar (`onChange` as they change), `known` once the components in use are said, the band
 over the text (`top()`) and the pane's foot (`foot()`). Once the document is open you give it back
 (`opened(document)`, an `OpenDocument`: its path, type, header, text and selection in its source text's positions, what
-to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's), and the shell,
-the surfaces about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`,
-`DocumentMenuContext.opened()`); what the person may do is the room's (`mayChange()`). A past version of the document
+to reveal, its commands, and `view()`, ProseMirror's view, null where your surface is not ProseMirror's:
+`kuraa.prosemirror` 1.2's, so a surface giving it and a reader asking it name that point), and the shell, the surfaces
+about the document and the ⋯ menu read it from there (`SurfaceDocument.opened()`, `DocumentMenuContext.opened()`; a
+component naming the `OpenDocument` type, or any of the frame's, names `shell.document-surface`). ProseMirror's view
+reaches a surface and the ⋯ menu as it reaches the shell, `kuraa.prosemirror` 1.2's wherever it is read: a surface's
+frame over an editor (`frame.editor`, that editor's), the open document's beside it (`frame.document.view()`) and the
+⋯ menu's (`view()`), the last two as `opened()?.view()` gives it; a component reading any of them names `kuraa.prosemirror` 1.2 and
+depends on `@kuraa-writer/prosemirror-kit`, and `check` says where one does not. A surface or a menu that does without
+the view names `shell.surfaces` or `shell.menus` alone, and a ProseMirror major leaves it as it is. What the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
 the shell's. Kuraa's own editor is the first such surface, a sealed component like any other (its look, words and
@@ -304,9 +364,14 @@ typed into the component's code. `@kuraa-writer/sync-git` is the example ([decis
 
 ## Brokers and providers
 
-Where several components could do one job interchangeably (a source of references, a voice, a sync), the job has a
-**broker**: the component, or the core, that owns a **provider contract** (a point), gathers the components that
-contribute to it, its **providers**, and offers one service for the rest, its **consumers**, who never see a provider.
+A **broker** is the component, or the core, that owns a **provider contract**: a contribution point whose contributions
+it passes on to other components, through a service point (or a frame) of its own. It gathers the components that
+contribute, its **providers**, and its **consumers** use what it passes on without knowing which provider gave it: an
+abstraction over its providers. The providers need not do the same thing: Zotero and a CSL file are different sources,
+and a person who wants their CSL references gets nothing from Zotero, but the Library view reads both from
+`references.libraries` alike. Nor need they be few: every command in `shell.menus` reaches the palette and the menus
+through `kuraa.page.window`, so the shell is a broker of commands too. A contribution point whose owner keeps what it
+gathers to itself (`shell.settings`, `editor.footer`, `files.rows`) is not a provider contract.
 References is a broker, Zotero a references provider, the Library view and the editor's @ consumers; read aloud a
 broker of voices, Kokoro and Cloud voices its providers; Devices a broker of kinds of device, reMarkable
 (`device-remarkable`) its provider. To add another
@@ -317,24 +382,29 @@ chosen and cited as every other is. Whether a job has a broker is decided job by
 A broker and its providers are features, and what they share is the person's, so they meet in their `person` parts
 ([decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)):
 
+- **A person part is a point of its own**, `kuraa.host.person` 1.0: name it in your manifest (`"requires": {
+  "kuraa.host.person": "1.0" }`), or the host leaves your `person` out, saying so in its log. So are credentials
+  (`kuraa.host.credentials`) and downloads (`kuraa.host.downloads`), below: each declared without its point is left out,
+  and `ctx.credential`, `ctx.onCredentialsChange` and `ctx.download` refuse, saying so.
 - **The provider** contributes from its person part, as a workspace part does: `person(ctx) { return { contributes:
   [contribute(BROKER_POINT, { … })] }; }`, its manifest naming the point (`requires`, so that it is off while its broker
   is).
 - **The broker** reads them with `ctx.contributions(BROKER_POINT)` (the point in its `provides`), and is told by
   `ctx.onContributions` once every person part has started. It offers its one service from its person part:
-  `return { services: { 'acme.broker.things': { … } } }`, the name under its id and in its `provides`. Any part of a
-  feature whose manifest names the service has it from `ctx.service('acme.broker.things')`, the broker's own workspace
+  `return { services: [offer(BROKER_THINGS, { … })] }`, the token's id under its own and in its `provides`. Any part of a
+  feature whose manifest names the service has it from `ctx.service(BROKER_THINGS)`, the broker's own workspace
   part among them; ask for it as you use it, since it is null where its person part does not run (a server).
 - **A provider's functions are guarded**: one that throws is taken as giving nothing, its error in the log alone.
   Where the person must read why (a key refused, a model not fetched yet), the contract has the failure given as a
   value: read aloud's `say` gives `{ failed, status }`, made by `saying(fn)` from what `fn` throws.
 - **A provider's credential is its own**: declared on its `defineHost`, read by its part with `ctx.credential(name)`,
-  never seen by the broker. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
+  never seen by the broker; its manifest names `kuraa.host.credentials`. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
   the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.
 - **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
   downloadBytes, present, fetch, remove }]` on `defineHost`: listed in its feature's row in Settings › Components ›
   Host, fetched
-  once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`).
+  once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`); its manifest
+  names `kuraa.host.downloads`.
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
   host keeps nobody's.
@@ -361,7 +431,7 @@ export default defineHost({ id: 'acme-julia', contributes: [contribute(ENGINES, 
 ```
 
 Its manifest says `"scope": "device"` (what runs code is the computer's: each turns it on or off in Settings › This
-device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "5.0",
+device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
 code runs at all, and which languages, stays the host's operator's (Settings › Components › Host, and the flags
@@ -370,7 +440,8 @@ code runs at all, and which languages, stays the host's operator's (Settings ›
 ## Slots: one at a time, chosen in Settings
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the
-page's providers but the theme editor (`popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
+page's providers but the theme editor (`shell.popup-menus`, `shell.citing`, `shell.search`, `shell.open-link`,
+`shell.folder-text`; a choice kept as `popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
 one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
 `kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
 workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
@@ -438,7 +509,9 @@ Node's network modules) without `network`, which the host cannot check in its pr
 
 A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
 label, check, hosts }]` on `defineHost`): entered in Settings › Components › You under the feature, kept with their
-other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. With `seat:
+other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. Its manifest
+names `kuraa.host.credentials` (`"requires": { "kuraa.host.credentials": "1.0" }`), or the host leaves the credential
+out. With `seat:
 true`, a person using Kuraa in a browser signed in to a server enters it in their seat there, which keeps it on the
 server (`--no-seat-credentials` turns that off).
 
@@ -499,10 +572,27 @@ Once the kits are published, a point's new major is an addition, not a replaceme
   major is given its context and the services it asks for in the old shape, made from the new; what it contributes is
   wrapped into the new contract, with defaults where the new one wants more. Translations chain (1 → 2 → 3). It needs
   no change, and no rebuild.
+- **A point split keeps what it moved.** Where a new major moves members to a point of their own (`kuraa.page` 6 left
+  `ctx.drag` to `kuraa.drag` 1.0, `ctx.files` to `kuraa.page.files` 1.0 and `ctx.window` to `kuraa.page.window` 1.0;
+  `kuraa.rooms` 2 and `kuraa.formats` 2 left their ProseMirror members to `kuraa.prosemirror` 1.2, and `shell.surfaces` 2
+  and `shell.menus` 2 the editor's views (`frame.editor`, `frame.document.view()`, the ⋯ menu's `view()`); `kuraa.host` 6 left
+  person parts, credentials and downloads to `kuraa.host.person`, `.credentials` and `.downloads` 1.0), a component
+  naming the old major is given them as if its manifest named the new point too: a component built against
+  `kuraa.page` 5 drags, lists files and opens dialogs as it did, one built against `kuraa.host` 5 has its person
+  part, its credentials and its downloads, and a surface or a menu built against `shell.surfaces` 1 or `shell.menus` 1
+  (`contribute(SHELL_SURFACES, …)`, `contribute(SHELL_MENUS, …)`) is read as 2's and given the view as before.
 - **Your manifest decides.** Name the major you built against (`"shell.tabs": "1.2"`): a Kuraa serving it, newest or
   older, runs your component; one serving neither refuses it, saying what it offers. `check` reads your code against the
   major you name: it says where you use a member of a major your manifest does not name (an old `SHELL_TABS` while you
   require `shell.tabs 2.0`), and where you name a major Kuraa only serves now, so that your next build uses the newest.
+- **A point split into points of its own is retired, and still served.** `shell.providers` 1, the six providers in one
+  contribution, became a point each (`shell.search`, `shell.citing`, …); it is no longer offered, but a component naming
+  `shell.providers` 1.0 still runs: what it gives (`contribute(SHELL_PROVIDERS, { search })`) is read as given to each
+  provider's point, as if its manifest named them. `check` says to build against the new points.
+- **A point split in part moves what left it.** `shell.tabs` 2 takes a folder's tab and a page alone, a document's
+  surface now `shell.document-surface`'s: a component naming `shell.tabs` 1.0 still runs, its folder's tabs and pages
+  read as `shell.tabs` 2's and its document tab (`contribute(SHELL_TABS, { shows: 'document', … })`) as a document
+  surface, as if its manifest named `shell.document-surface` too.
 - **The exceptions**, each announced in the release's notes and here: a capability removed for safety, and a change of
   meaning with no faithful translation, where the old component works with less and Settings says what it lacks.
 
@@ -521,7 +611,7 @@ decision's §7). It refuses, saying the kit, the declaration and how it no longe
   kit's types, or `@given`;
 - **what components give that an old one no longer satisfies**: a contribution, a provider contract, a theme or a
   language pack whose old type is not assignable to the new (a member a provider must now give). Every type an
-  exported `ExtensionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
+  exported `ContributionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
   provider must give is optional, or it is a major;
 - **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits.
 

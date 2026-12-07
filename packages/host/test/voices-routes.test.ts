@@ -18,7 +18,7 @@ const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 }
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
 /** A provider's manifest, of the tests' own: a person's feature requiring read aloud's point. */
-const providerManifest = (id: string) => ({ id, label: id, scope: 'person', onByDefault: true, host: './host.js', brings: { features: [id] }, requires: { 'kuraa.host': '5.0', 'read-aloud.voices': '1.0' } });
+const providerManifest = (id: string) => ({ id, label: id, scope: 'person', onByDefault: true, host: './host.js', brings: { features: [id] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'kuraa.host.downloads': '1.0', 'read-aloud.voices': '1.0' } });
 
 /** A provider on this computer: its model the feature's own download, its source contributed from its person part. */
 function testVoices() {

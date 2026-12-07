@@ -1,15 +1,15 @@
 // The kits whose points a component meets (0403; eight since 0434), each with its table (`POINTS`): which kit
 // describes each point, and every point at the version this Kuraa has. Read by the check of a component's peers
 // (index.ts) and of its sources' versions (sources.ts).
-import type { PointVersion, ServedPoints } from '@kuraa-writer/feature-kit';
-import { POINTS as HOST_POINTS, SERVED as HOST_SERVED } from '@kuraa-writer/host-kit';
-import { POINTS as PAGE_POINTS, SERVED as PAGE_SERVED } from '@kuraa-writer/page-kit';
-import { POINTS as THEME_POINTS, SERVED as THEME_SERVED } from '@kuraa-writer/theme-kit';
-import { POINTS as LANGUAGE_POINTS, SERVED as LANGUAGE_SERVED } from '@kuraa-writer/language-kit';
-import { POINTS as PLATFORM_POINTS, SERVED as PLATFORM_SERVED } from '@kuraa-writer/platform-kit';
-import { POINTS as FORMAT_POINTS, SERVED as FORMAT_SERVED } from '@kuraa-writer/format-kit';
-import { POINTS as PROSEMIRROR_POINTS, SERVED as PROSEMIRROR_SERVED } from '@kuraa-writer/prosemirror-kit';
-import { POINTS as RUN_POINTS, SERVED as RUN_SERVED } from '@kuraa-writer/run-kit';
+import type { AnyTranslation, PointVersion, ServedPoints } from '@kuraa-writer/feature-kit';
+import { POINTS as HOST_POINTS, SERVED as HOST_SERVED, TRANSLATIONS as HOST_TRANSLATIONS } from '@kuraa-writer/host-kit';
+import { POINTS as PAGE_POINTS, SERVED as PAGE_SERVED, TRANSLATIONS as PAGE_TRANSLATIONS } from '@kuraa-writer/page-kit';
+import { POINTS as THEME_POINTS, SERVED as THEME_SERVED, TRANSLATIONS as THEME_TRANSLATIONS } from '@kuraa-writer/theme-kit';
+import { POINTS as LANGUAGE_POINTS, SERVED as LANGUAGE_SERVED, TRANSLATIONS as LANGUAGE_TRANSLATIONS } from '@kuraa-writer/language-kit';
+import { POINTS as PLATFORM_POINTS, SERVED as PLATFORM_SERVED, TRANSLATIONS as PLATFORM_TRANSLATIONS } from '@kuraa-writer/platform-kit';
+import { POINTS as FORMAT_POINTS, SERVED as FORMAT_SERVED, TRANSLATIONS as FORMAT_TRANSLATIONS } from '@kuraa-writer/format-kit';
+import { POINTS as PROSEMIRROR_POINTS, SERVED as PROSEMIRROR_SERVED, TRANSLATIONS as PROSEMIRROR_TRANSLATIONS } from '@kuraa-writer/prosemirror-kit';
+import { POINTS as RUN_POINTS, SERVED as RUN_SERVED, TRANSLATIONS as RUN_TRANSLATIONS } from '@kuraa-writer/run-kit';
 
 /**
  * Each kit's package and its table of points. feature-kit is among the kits a component imports, but describes no point
@@ -37,3 +37,26 @@ export const KITS_POINTS: { readonly [point: string]: PointVersion } = Object.as
  * translations: a component naming one runs, and `check` reads its code against that major's members.
  */
 export const KITS_SERVED: ServedPoints = Object.assign({}, HOST_SERVED, PAGE_SERVED, THEME_SERVED, LANGUAGE_SERVED, PLATFORM_SERVED, FORMAT_SERVED, PROSEMIRROR_SERVED, RUN_SERVED);
+
+/**
+ * Each kit's package and the points it serves no newer major of (0434 §5: a retired point, `shell.providers`), at the
+ * versions it serves them: what a component naming one should still have the kit of among its peers.
+ */
+export const KIT_RETIRED: { readonly [kit: string]: ServedPoints } = Object.fromEntries(
+  Object.entries({
+    '@kuraa-writer/host-kit': HOST_SERVED,
+    '@kuraa-writer/page-kit': PAGE_SERVED,
+    '@kuraa-writer/theme-kit': THEME_SERVED,
+    '@kuraa-writer/language-kit': LANGUAGE_SERVED,
+    '@kuraa-writer/platform-kit': PLATFORM_SERVED,
+    '@kuraa-writer/format-kit': FORMAT_SERVED,
+    '@kuraa-writer/prosemirror-kit': PROSEMIRROR_SERVED,
+    '@kuraa-writer/run-kit': RUN_SERVED,
+  } as { [kit: string]: ServedPoints }).map(([kit, served]) => [kit, Object.fromEntries(Object.entries(served).filter(([p]) => !(p in KITS_POINTS)))]),
+);
+
+/**
+ * The kits' translations (0434 §4), for what a manifest naming an older major names as the newest reads it (0434 §5:
+ * `kuraa.page` 5 names `kuraa.drag`, which its context gave then).
+ */
+export const KITS_TRANSLATIONS: readonly AnyTranslation[] = [HOST_TRANSLATIONS, PAGE_TRANSLATIONS, THEME_TRANSLATIONS, LANGUAGE_TRANSLATIONS, PLATFORM_TRANSLATIONS, FORMAT_TRANSLATIONS, PROSEMIRROR_TRANSLATIONS, RUN_TRANSLATIONS].flat();

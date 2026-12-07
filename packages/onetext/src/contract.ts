@@ -1,6 +1,6 @@
 // One text's contract (docs/decisions/0146-components-own-extension-points.md): what other components may use of
 // @kuraa-writer/onetext. A component imports another only through its /contract.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint } from '@kuraa-writer/feature-kit';
 
 /** Something to do at the seam between two documents one after the other in the Text view (0192). */
 export interface SeamAction {
@@ -21,5 +21,5 @@ export interface SeamExtension {
   actions(before: string, after: string): SeamAction[];
 }
 
-/** The Text view's seams (0192): `contribute(SEAMS, { actions })`. */
-export const SEAMS = extensionPoint<SeamExtension>('onetext.seams', 1);
+/** `onetext.seams` 1.x, a contribution point: the Text view's seams (0192): `contribute(SEAMS, { actions })`. */
+export const SEAMS = contributionPoint<SeamExtension>('onetext.seams', 1);

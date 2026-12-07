@@ -6,7 +6,7 @@
 // choice, else always the same one for its name), added and taken away at once.
 // Suggestions: the labels and keywords the workspace already uses, and its statuses.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import type { PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, type PageContext } from '@kuraa-writer/page-kit';
 import type { InspectorHere } from '@kuraa-writer/inspector/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { COLOURS, detailsOf, keywordColourOf, type Details } from './details.js';
@@ -49,7 +49,7 @@ function keepTyped() {
   shown = null;
   const header = here.path() === path ? here.header() : null;
   if (header) header.set(fields);
-  else void ctx.service('kuraa.documents').setHeader(path, fields).catch(() => ctx.notify(S.notKept(path), 'warn'));
+  else void ctx.service(KURAA_DOCUMENTS).setHeader(path, fields).catch(() => ctx.notify(S.notKept(path), 'warn'));
 }
 
 function read() {

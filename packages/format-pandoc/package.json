@@ -13,8 +13,8 @@
       "formats": ["pandoc-markdown"]
     },
     "requires": {
-      "kuraa.format": "4.0",
-      "kuraa.prosemirror": "1.0"
+      "kuraa.format": "4.1",
+      "kuraa.prosemirror": "1.1"
     },
     "uses": {
       "library.citing": "1.0"
@@ -67,6 +67,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/lr": "^1.4.12",
     "@types/mdast": "^4.0.4",
+    "lucide": "^1.87.0",
     "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-frontmatter": "^2.0.1",
     "mdast-util-gfm-footnote": "^2.1.0",

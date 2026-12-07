@@ -20,7 +20,7 @@
 // Sealed (0426 §3): it imports only what the host and the page share, and its own files and dependencies.
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { codeOfStatus, routeError, RouteError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
-import { defineHost, RENDERED_SERVICE, route, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
+import { defineHost, RENDERED_SERVICE, route, type RouteCall } from '@kuraa-writer/host-kit';
 import { SPEECH, type Speech } from './contract.js';
 import { sayKept } from './kept-passages.js';
 import { readAloudPart } from './part.js';
@@ -45,9 +45,9 @@ export const readAloudFeature = defineHost({
   id: 'read-aloud',
   person: (ctx) => readAloudPart(ctx),
   workspace(ctx) {
-    const voices = () => ctx.service<Speech>(SPEECH);
+    const voices = () => ctx.service(SPEECH);
     /** This workspace, by its first commit: what the person said yes to here holds in every copy of it. */
-    const workspace = async () => (await ctx.service<RenderedService>(RENDERED_SERVICE)?.workspace()) ?? null;
+    const workspace = async () => (await ctx.service(RENDERED_SERVICE)?.workspace()) ?? null;
     /** A route of the person's voices; refused where this host has none. */
     const served = <D extends RouteDef>(def: D, handle: (v: Speech, call: RouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>) =>
       route(def, async (call) => {

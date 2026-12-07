@@ -3,6 +3,7 @@
 ```sh
 pnpm release --candidate 0.2.0  # candidate/v0.2.0 at main's tip here, pushed: CI tests it
 pnpm release 0.2.0              # once it passes; or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
+pnpm release 0.2.0 --when-green # or: GitHub releases it once it passes, with nothing here awake
 pnpm release 0.2.0 --at <commit>  # a commit of origin's main other than the newest tested
 ```
 
@@ -26,6 +27,17 @@ takes it as it is, a flaky browser test, say). It makes a commit on top of it th
 next. Tauri and Browsers skip that commit (`scripts/version-only.mjs`): its parent passed them. The
 candidate branch here is moved to it (or made at it, in its worktree), and `merge-to-main` there brings the
 version, and any fix, into `main`.
+
+**Released on green** ([0452](../decisions/0452-a-release-made-on-green.md)): `pnpm release 0.2.0 --when-green`, with
+the notes written, checks now what it can (the notes, the libgit2 pin, the version, the kits) and asks GitHub to
+release the candidate once CI passes on it, so no computer need be awake for it. Where CI has passed already it
+releases at once; where something failed it refuses. Otherwise it leaves the notes on the candidate (a git note in
+`refs/notes/release`) and stops. The **Release: on green** workflow runs each time Check, Tauri or Browsers finishes on
+a candidate; once all three have passed on its tip, it runs `pnpm release 0.2.0 --on-green`, which makes the release
+commit and tag with those notes and pushes them, as `pnpm release` would here. A fix pushed to the candidate after
+the asking is released with them; something that fails holds it until it passes (fixed, or re-run). Its run's log says
+what it did. Once it is out, `pnpm release 0.2.0` here brings the candidate's branch to the release, and
+`merge-to-main` there brings it into `main`. It pushes with the `RELEASE_PUSH_TOKEN` secret (below).
 
 The kits' packages (`@kuraa-writer/feature-kit`, `format-kit`, `run-kit`) are versioned by their tables of points
 ([0403](../decisions/0403-one-manifest-versioned-points.md), step 7): a kit whose points changed since the last
@@ -91,6 +103,11 @@ the Tauri workflow rehearses the release's build (unsigned, with an updater key 
   for now (`win`): SmartScreen warns before the app's first run.
 - **Settings › Rules › Rulesets**: a tag ruleset for `v*` that only you may create, update or
   delete, so no one else can start a release.
+- **For releases on green: Settings › Secrets and variables › Actions › New repository secret** `RELEASE_PUSH_TOKEN`:
+  a fine-grained personal access token of yours (GitHub › Settings › Developer settings › Fine-grained tokens), for this
+  repository only, with *Contents: Read and write*. A push made with the workflow's own token would start no workflow
+  (so no Check, and no release), and only you may make a `v*` tag; the token's pushes are yours. Without it, a release
+  asked for on green fails its run saying so, and `pnpm release` here still releases.
 
 On macOS, a release must be signed with the same Developer ID as the app installed, or it is not
 put in place.

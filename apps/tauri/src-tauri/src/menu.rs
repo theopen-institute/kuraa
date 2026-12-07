@@ -17,7 +17,7 @@ use crate::strings::menu as M;
 use serde_json::Value;
 use std::sync::Mutex;
 use tauri::menu::{AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Manager, WebviewWindow, Wry};
 
 /// An item of Kuraa's: what the page is told when it is chosen, its words, its keys as the menus write them.
 #[derive(Clone)]
@@ -153,6 +153,18 @@ impl Items {
     }
 }
 
+/// ⌘W (Ctrl+W), as Kuraa's items and the app's own write it.
+const CLOSE_KEYS: &str = "CmdOrCtrl+W";
+
+/// Close Window: ⌘W while no item of Kuraa's has it, else ⇧⌘W. ⌘W is File › Close (the tab) while a tab is open, as
+/// editors and browsers have it, and closes the window once none is. It closes the focused window (`focused`), as its
+/// close button would, so the main one kept in the menu bar (0244) hides. In a window of the app's own (Updates), ⌘W
+/// closes that window, whatever item has the keys (`chose_for`), as there is no tab in it (0444).
+fn close_window(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {
+    let taken = KURAA.lock().unwrap().iter().any(|m| m.items.iter().flatten().any(|i| i.accelerator.as_deref() == Some(CLOSE_KEYS)));
+    MenuItem::with_id(app, "close-window", M::CLOSE_WINDOW, true, Some(if taken { "Shift+CmdOrCtrl+W" } else { CLOSE_KEYS }))
+}
+
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let mac = cfg!(target_os = "macos");
     let item = |id: &str, text: &str, accelerator: Option<&str>| MenuItem::with_id(app, id, text, true, accelerator);
@@ -197,7 +209,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
     file.line(app)?;
     if mac {
-        file.item(PredefinedMenuItem::close_window(app, None)?);
+        file.item(close_window(app)?);
     } else {
         file.item(PredefinedMenuItem::quit(app, None)?);
     }
@@ -249,7 +261,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     if mac {
         window.line(app)?.item(PredefinedMenuItem::bring_all_to_front(app, None)?);
     } else {
-        window.item(PredefinedMenuItem::close_window(app, None)?);
+        window.item(close_window(app)?);
     }
     window.line(app)?.kuraa(app, "window")?;
     let window = window.submenu(app, M::WINDOW)?;
@@ -376,8 +388,26 @@ pub async fn popup(app: &AppHandle, window: tauri::Window, said: &Value) -> Resu
     rx.await.map_err(|_| "The menu was not answered.".to_string())
 }
 
-/// An item of the menu chosen (or a test's choice: testing.rs).
+/// The window that has the keys (the key window, on a Mac), if one has: what the menu's choices are for. The menu is
+/// the app's, not a window's, so its events do not say.
+fn focused(app: &AppHandle) -> Option<WebviewWindow<Wry>> {
+    app.webview_windows().into_values().find(|w| w.is_focused().unwrap_or(false))
+}
+
+/// The keys an item of Kuraa's (`kuraa:<id>`) has in the menu bar.
+fn kuraa_keys(id: &str) -> Option<String> {
+    let id = id.strip_prefix(PREFIX)?;
+    KURAA.lock().unwrap().iter().flat_map(|m| m.items.iter().flatten()).find(|i| i.id == id).and_then(|i| i.accelerator.clone())
+}
+
+/// An item of the menu chosen, for the focused window.
 pub fn chose(app: &AppHandle, id: &str) {
+    chose_for(app, id, focused(app))
+}
+
+/// An item of the menu chosen, for the window that has the keys: a test's choice says which (testing.rs), as its
+/// windows are out of sight and none has them.
+pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>) {
     // The menu bar's (0244): its icon's menu, and Keep Kuraa in the Menu Bar.
     if crate::tray::chose(app, id) {
         return;
@@ -385,6 +415,14 @@ pub fn chose(app: &AppHandle, id: &str) {
     // One of a pop-up menu's (0369, step 4): the page is told which.
     if let Some(chosen) = id.strip_prefix(POPUP_PREFIX) {
         return popup_answer(Some(chosen.to_string()));
+    }
+    // ⌘W in a window other than the main one (Updates) closes that window, as there is no tab in it (0444): Kuraa's
+    // item with the keys (File › Close this tab) is the main page's, and Close Window is the focused window's.
+    if let Some(w) = focused.as_ref().filter(|w| w.label() != "main") {
+        if id == "close-window" || kuraa_keys(id).as_deref() == Some(CLOSE_KEYS) {
+            let _ = w.close();
+            return;
+        }
     }
     // One of Kuraa's (0369, step 4): the page does it.
     if let Some(kuraa) = id.strip_prefix(PREFIX) {
@@ -412,6 +450,12 @@ pub fn chose(app: &AppHandle, id: &str) {
             if let Some(file) = shell.log_file() {
                 use tauri_plugin_opener::OpenerExt;
                 let _ = app.opener().reveal_item_in_dir(file);
+            }
+        }
+        // The focused window's (another than the main one is closed above); none where no window has the keys.
+        "close-window" => {
+            if let Some(w) = focused {
+                let _ = w.close();
             }
         }
         "reload" => {

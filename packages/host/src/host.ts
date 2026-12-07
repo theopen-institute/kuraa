@@ -16,7 +16,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { featureCredential, featureFolder, onCredentialChanged, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, featureFolder, onCredentialChanged, siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
@@ -54,11 +54,12 @@ import type { TreeWatcher } from './watch.js';
 import { FormatServices } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
-import { Committer } from './committer.js';
+import { Committer, creditFor } from './committer.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { describeOutcome, Integrator } from './integrate.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
+import { deleteFile, renameFile } from './file-moves.js';
 import { FileMaking } from './file-making.js';
 import { FileEdits } from './file-edits.js';
 import { OutsideChanges } from './outside.js';
@@ -297,6 +298,8 @@ export interface HostOptions {
    */
   youSource?: () => Promise<unknown>;
   youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string }; seal?: string }) => Promise<void>;
+  /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
+  deviceName?: () => Promise<string>;
   /**
    * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
    * Devices is the device's. Else this workspace's alone.
@@ -321,6 +324,15 @@ export interface HostOptions {
    * be in someone else's hands): a hub's, each of its workspaces and your settings' store; else this one.
    */
   secretsAnew?: (key: string, except?: Host) => Promise<void>;
+  /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
+  recovered?: () => Promise<void>;
+  /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace of a hub (Peers.lostHere). */
+  lostKey?: (r: import('./peers/records.js').MemberRecord) => Promise<void>;
+  /**
+   * Make your settings key anew (0454): a device of yours removed as lost or stolen (`except`, its signing keys), or a
+   * recovery; sealed to each computer of yours but those. A hub's; none elsewhere (no settings store kept).
+   */
+  settingsKeyAnew?: (except: string[]) => Promise<void>;
   /** Start every workspace's syncing again, as this device now signs (0433: signed in again, Host.comeBack): a hub's, all; else this one. */
   comeBack?: () => Promise<void>;
   timings?: Partial<HostTimings>;
@@ -363,6 +375,7 @@ export class Host {
   /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
   private onlineClock: Paced | undefined;
   private stopOnlineBudget: (() => void) | undefined;
+  private stopTokenWatch: (() => void) | undefined;
   /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
   backups: Backups | null = null;
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
@@ -610,16 +623,16 @@ export class Host {
     // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
     // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
     // The workspace's documents linked outside it (0191), for the features that keep links.
-    this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
+    this.coreServices.set(LINKED_DOCUMENTS_SERVICE.id, () => linkedDocumentsService(this));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
-    this.coreServices.set(WORKSPACE_INDEX_SERVICE, () => this.workspaceIndex.service());
+    this.coreServices.set(WORKSPACE_INDEX_SERVICE.id, () => this.workspaceIndex.service());
     // This device's runs, for the component that shares them with the other devices (0319).
-    this.coreServices.set(RUNS_SERVICE, () => this.runs.service());
+    this.coreServices.set(RUNS_SERVICE.id, () => this.runs.service());
     // What the core renders, as a feature sends it on, and the workspace as a PDF's origin names it (0427 §5): on every
     // host, as rendering is.
-    this.coreServices.set(RENDERED_SERVICE, () => renderedService(this));
+    this.coreServices.set(RENDERED_SERVICE.id, () => renderedService(this));
     // A document type by its id (0426 H6), for a part that reads or writes text in it without importing its format.
-    this.coreServices.set(DOCUMENT_TYPES_SERVICE, () => formatsService(this));
+    this.coreServices.set(DOCUMENT_TYPES_SERVICE.id, () => formatsService(this));
     await this.features.refresh();
     const run = this.options.run;
     // What runs code (0427 §6): what the features on for the device contribute to the core's points for it.
@@ -652,6 +665,11 @@ export class Host {
       });
       this.backups = backups;
       this.onRefsChanged(() => backups.changed());
+      // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
+      // tried again at once, not at the next round.
+      this.stopTokenWatch = onCredentialChanged((name) => {
+        if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
+      });
       // Those kept in git config before 0422 moved into the person's settings (where they are open yet: else once they
       // are, `youChanged`), before anything asks for them; then all read.
       await backups.moveFromConfig().catch((e: Error) => this.log(`backups: could not move them into your settings: ${e.message}`));
@@ -688,7 +706,7 @@ export class Host {
         for (const rec of this.records.values()) this.broadcast(rec, message);
       },
       commit: async (paths, message, by) => {
-        await this.serial(() => this.commitPaths(paths, message, by && by.email ? [by] : []));
+        await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
       hidden: (path) => this.hiddenFrom(path),
@@ -877,6 +895,7 @@ export class Host {
       pushed.then(async () => {
         this.onlineClock?.stop();
         this.stopOnlineBudget?.();
+        this.stopTokenWatch?.();
         this.backups?.close();
         await this.features.close();
       }),
@@ -1115,7 +1134,7 @@ export class Host {
       await this.requireWritable();
       if (name === this.sharedName) return name;
       await writeWorkspaceName(this.dir, name);
-      await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, by && by.email ? [by] : []);
+      await this.commitPaths([NAME_FILE], `Rename the workspace to “${name}”`, creditFor(by));
       await this.refreshName();
       // Whoever has the workspace open sees the new name (as they do a rename from another device).
       this.filesChanged([NAME_FILE], { rooms: true });
@@ -1875,9 +1894,12 @@ export class Host {
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),
+      renameFile: async (from, to, o) => (await renameFile(this, from, to, { ...(o.title !== undefined ? { title: o.title } : {}), ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
+      deleteFile: async (path, o) => (await deleteFile(this, path, { ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       edit: (path, change, o) => this.editFile(path, change, o),
-      coreService: (name) => {
-        const make = this.coreServices.get(name);
+      // By its point (`kuraa.rendered`), as its token names it (0468).
+      coreService: (point) => {
+        const make = this.coreServices.get(point);
         return make ? make() : undefined;
       },
       deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),

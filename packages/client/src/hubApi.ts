@@ -24,15 +24,85 @@ export interface HubWorkspace {
 }
 
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
+/** A server you are paired with (0442, 0456), as the hub shows it. */
+export interface YourServer {
+  /** Its key (0099), as hex: how its workspaces' devices know it. */
+  key: string;
+  name: string;
+  /** A new workspace is handed to it as it is made (ticked in Add workspace). */
+  newWorkspaces: boolean;
+  /** Your role there (0451), as it last said: its owner, an admin; null where it said you have none (pair it again). */
+  role: 'owner' | 'admin' | null;
+}
+
+/** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */
+export interface BackupOffer {
+  /** What it is asked for by (`sync-git.git@github.com`). */
+  key: string;
+  site: string;
+  /** What the box says (`Back up to GitHub`). */
+  label: string;
+}
+
+/** How a repository asked for went (0466): its address where it was made, why not where it was not. */
+export interface BackupMade {
+  key: string;
+  label: string;
+  url?: string;
+  error?: string;
+}
+
+/** Someone with a role on a server (0451). */
+export interface ServerPerson {
+  id: string;
+  name: string;
+}
+
+/** A server's owner and admins (0451), as its owner or an admin is shown them; `me`, your identity's id. */
+export interface YourServerPeople {
+  owner: ServerPerson | null;
+  admins: ServerPerson[];
+  you: 'owner' | 'admin' | null;
+  me: string;
+}
+
+/** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
+export interface ServerGiven {
+  key: string;
+  name: string;
+  error?: string;
+}
+
 export interface YourWorkspace {
   /** The workspace's own id (not a hub's id for it: it has none here). */
   id: string;
   name: string;
   /** The computers of yours that hold it, by name, the latest to say so first. */
   on: string[];
+  /** Where your personal backups of it are (0445): what it is copied from where none of those answers, or none holds it. */
+  backups?: string[];
+}
+
+/** Your workspaces offered here, with how far this device has heard from your others (0461). */
+export interface YoursNow {
+  workspaces: YourWorkspace[];
+  /** Your settings are still being brought from another device of yours: none of your workspaces are known yet. */
+  arriving: boolean;
+  /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
+  computers: { name: string; online: boolean; lastSeen: number | null }[];
+  /**
+   * In a browser signed in to a server (0467), which cannot read your list: `ask`, your computers are to be asked, as
+   * you confirm with your passkey (none listed yet); `asked`, listed as they answered; `no-key`, this browser cannot ask.
+   */
+  ask?: 'ask' | 'asked' | 'no-key';
 }
 
 /** A pairing code shown (0171): waiting for the other computer, or how it ended. */
+/** Your workspaces as the hub answered, what an older one leaves out filled in. */
+const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
+  workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [], ...(r.ask ? { ask: r.ask } : {}),
+});
+
 export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
 export interface PairingOffer { id: string; code: string; expires: number }
 /** Where a pairing code comes from and is watched: for an invite link, or your identity. */
@@ -184,7 +254,7 @@ export interface KeysHere {
   /** Whether an identity is kept here at all. */
   identity: boolean;
   /** Your recovery key: still here only ('here', deleted with the rest), saved elsewhere, or none here to tell. */
-  recovery: 'here' | 'saved' | null;
+  recovery: 'here' | 'saved' | 'missing' | null;
   /** Other devices or seats known to hold your keys. */
   others: number;
   /** Credentials kept on this device alone (not from your other devices), lost with your keys. */
@@ -224,9 +294,21 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** A new workspace: a folder made a git repository. */
-  async create(name: string): Promise<HubWorkspace> {
-    return (await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) })).workspace;
+  /**
+   * A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not;
+   * backed up to a repository made by each of `backups` (0466), each said made or why not.
+   */
+  async create(name: string, servers: string[] = [], backups: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+    const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>('/hub/api/workspaces', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}) }),
+    });
+    return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
+  }
+
+  /** The repositories that could be made for a new workspace's backups (0466); none where this hub makes none. */
+  async backupOffers(): Promise<BackupOffer[]> {
+    return (await this.json<{ offers: BackupOffer[] }>('/hub/api/backup-offers')).offers;
   }
 
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
@@ -287,16 +369,79 @@ export class HubApi extends HostApi {
    * that hold it, by name; null where the hub keeps no settings of yours.
    */
   async yours(): Promise<YourWorkspace[] | null> {
+    return (await this.yoursNow())?.workspaces ?? null;
+  }
+  /** The same, with whether your settings are still arriving and when this device last heard from your others (0461). */
+  async yoursNow(): Promise<YoursNow | null> {
     try {
-      return (await this.json<{ workspaces: YourWorkspace[] }>('/hub/api/yours')).workspaces;
+      return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours'));
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
   }
+  /**
+   * In a browser signed in to a server (0467): your computers connected to it asked for your workspaces, as you confirm
+   * with your passkey; the list as they answered. Why not (thrown): none connected, not confirmed, none answered.
+   */
+  async askYours(): Promise<YoursNow> {
+    return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours/ask', { method: 'POST' }));
+  }
   /** One of them copied to this computer (0376), from a computer of yours that holds it: answers once it is here. */
-  async openYours(id: string): Promise<HubWorkspace> {
-    return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' })).workspace;
+  /** One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445). */
+  async openYours(id: string): Promise<HubWorkspace & { backup?: string }> {
+    const r = await this.json<{ workspace: HubWorkspace; backup?: string }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' });
+    return r.backup ? { ...r.workspace, backup: r.backup } : r.workspace;
+  }
+
+  /** The servers paired with you (0442); null where this host keeps no settings of yours. */
+  async yourServers(): Promise<YourServer[] | null> {
+    try {
+      return (await this.json<{ servers: YourServer[] }>('/hub/api/servers')).servers;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** A server paired by the words it shows (kuraa-host server pair). */
+  async pairYourServer(code: string): Promise<YourServer> {
+    return (await this.json<{ server: YourServer }>('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code }) })).server;
+  }
+
+  /** Whether new workspaces are handed to it. */
+  async setYourServer(key: string, change: { newWorkspaces: boolean }): Promise<YourServer> {
+    return (await this.json<{ server: YourServer }>(`/hub/api/servers/${key}`, { method: 'PATCH', body: JSON.stringify(change) })).server;
+  }
+
+  /** Removed from your servers, and you taken off it there where it was reached (`left`; 0456: its owner too). */
+  removeYourServer(key: string): Promise<{ left: boolean }> {
+    return this.json<{ left: boolean }>(`/hub/api/servers/${key}`, { method: 'DELETE' });
+  }
+
+  /** A server's owner and admins (0451), asked of it: for its owner and admins. */
+  yourServerPeople(key: string): Promise<YourServerPeople> {
+    return this.json<YourServerPeople>(`/hub/api/servers/${key}/people`);
+  }
+
+  /** Words making whoever types them an admin of the server (0451): its owner's. */
+  yourServerAdminWords(key: string): Promise<{ code: string; expires: number }> {
+    return this.json<{ code: string; expires: number }>(`/hub/api/servers/${key}/admin-words`, { method: 'POST' });
+  }
+
+  /** An admin made the server's owner (0451): its owner's, who stays an admin. */
+  async yourServerOwner(key: string, id: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/people/${id}/owner`, { method: 'POST' });
+  }
+
+  /** An admin taken off the server (0451): its owner's; or yourself, leaving (0456: the owner too). */
+  async yourServerRemoveAdmin(key: string, id: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/people/${id}`, { method: 'DELETE' });
+  }
+
+  /** One of the hub's workspaces (its id here) handed to a server of yours, which joins it. */
+  async giveToYourServer(key: string, workspace: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/add/${encodeURIComponent(workspace)}`, { method: 'POST' });
   }
   /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
   changeYou(change: YouSettings, fill = false) {
@@ -490,4 +635,6 @@ export interface ServerAsk {
   /** The browser waiting with the code, as it says (its kind and system), and when it asked: approve only your own. */
   browser?: string;
   asked?: number;
+  /** The browser's own key (0174), which the app vouches for too: named among your devices once approved (0454). */
+  present?: string | null;
 }

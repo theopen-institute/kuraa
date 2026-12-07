@@ -147,7 +147,7 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     writeFileSync(entry, `import { markLengthsFeature, marksFeature } from ${JSON.stringify(join(HERE, '../../feature-example/src/index.ts'))};\nexport default [marksFeature, markLengthsFeature];\n`);
     const pkg = join(work, 'pkg');
     await build({ entryPoints: { host: entry }, outdir: join(pkg, 'dist'), bundle: true, format: 'esm', platform: 'neutral', external: ['@kuraa-writer/*', 'prosemirror-*'], logLevel: 'silent' });
-    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@kuraa-writer/feature-example', version: '1.0.0', type: 'module', kuraa: { id: 'marks', host: './dist/host.js', runtimes: ['node', 'bare'], brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] } }));
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@kuraa-writer/feature-example', version: '1.0.0', type: 'module', kuraa: { id: 'marks', host: './dist/host.js', runtimes: ['node', 'bare'], brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '6.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] } }));
     const h = await startBare({ KURAA_COMPONENTS: pkg });
     const features = ((await (await api(h, '/api/features')).json()) as { features: { id: string }[] }).features.map((f) => f.id);
     expect(features).toEqual(expect.arrayContaining(['marks', 'mark-lengths']));
@@ -254,7 +254,8 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
       const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
       execFileSync('git', ['init', '-q', '--bare', '-b', 'main', backup]);
-      const backups = (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] };
+      // Kept in your settings (0422), whose store opens once the workspace's peers have made the phone an identity.
+      const backups = await until(async () => (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] }, (b) => b.canManage, 30_000, 'backups to be kept in your settings');
       expect(backups).toMatchObject({ canManage: true, kinds: [{ key: 'sync-git.git' }] });
       expect((await api(w, '/api/backups', { method: 'POST', body: JSON.stringify({ target: backup }) })).status).toBe(201);
       expect((await make(w, 'notes.md', '# Notes\n\nWritten on the phone.\n')).status).toBe(201);
@@ -274,7 +275,10 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       throw new Error(`${(e as Error).message}\n${h.output()}`, { cause: e });
     }
     await h.stop();
-  });
+    // Longer than any one of its waits (30 s each, twice that with KURAA_TEST_SLOW=2) with time for the rest, so a wait
+    // that fails says so with the host's output above, not cut short by the test's limit (on Windows, where the
+    // backup's push never came, the limit came first and said only that time was up).
+  }, 90_000 * SLOW);
 
   describe('with a host under Node', () => {
     let testnet: Testnet;

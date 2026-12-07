@@ -89,6 +89,8 @@ syncs here from then on.*), then copies it and opens it. Nothing is copied witho
   and copies as the menu's item does (`YourWorkspacesSetting.vue`). Where none is offered, it says every one
   is here already; where the menu offers none (`canAdd`, or no settings of yours here), it is not shown. The
   welcome offers them as well ([0387](0387-welcome-offers-your-workspaces.md)).
+- *Since [0461](0461-your-workspaces-say-how-far-heard.md):* offered also on the page with no workspace and in
+  Add a workspace, and every list says under it how far this device has heard from your others.
 
 ### Copied from your own computers
 
@@ -110,10 +112,17 @@ listed once it syncs: once someone is invited to it.
 
 ### Not servers, and not in your identity
 
+*Since [0442](0442-your-servers-take-your-new-workspaces.md):* a server paired with you (by the words
+`kuraa-host server pair` shows) is listed in your store too, sealed as these entries are, and any computer of
+yours hands it a workspace, ticked as one is made; it is still not one of your computers, and reads none of
+your store.
+
 - **Servers do not follow you.** A server in a workspace as itself (an always-on device with no person,
   [0099](0099-servers.md)) is not one of your computers, cannot read your store, and is added by the
   owner's invite link for a server, as before. Seats (a browser signed in to a server) copy each workspace
-  of yours the server holds, as before (0170).
+  of yours the server holds, as before (0170). *Since [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md):*
+  a seat cannot open this list, but asks your computers for it, as you confirm with your passkey, and copies one
+  from them.
 - **Not carried in your identity, nor shown to anyone.** 0205 weighed carrying settings with the identity
   and chose the store: an identity has no way of spreading by itself, and its key can change. Here there
   is one reason more: anyone shown your identity (each workspace you are in holds it) would learn which

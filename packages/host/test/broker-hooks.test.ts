@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { defineRoute } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, route, type RenderedService } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, contributionPoint, RENDERED_SERVICE, route } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 
@@ -19,7 +19,7 @@ interface Kind {
 interface Things {
   kinds(): string[];
 }
-const KINDS = extensionPoint<Kind>('broker.kinds', 1);
+const KINDS = contributionPoint<Kind>('broker.kinds', 1);
 
 const THINGS = defineRoute({ method: 'GET', path: 'things', reply: z.object({ kinds: z.array(z.string()).nullable(), told: z.number() }) });
 const ASKED = defineRoute({ method: 'GET', path: 'asked', reply: z.array(z.string()).nullable() });
@@ -59,7 +59,7 @@ const broker = defineHost({
           return { was, workspace: await ctx.kept('consent').read() };
         }),
         route(RENDERED, async () => {
-          const r = ctx.service<RenderedService>(RENDERED_SERVICE)!;
+          const r = ctx.service(RENDERED_SERVICE)!;
           return { workspace: await r.workspace(), pdf: await r.pdf('paper.md').then(() => 'rendered', (e: Error) => e.message) };
         }),
         route(DOWNLOAD, async () => {
@@ -95,9 +95,9 @@ const orphan = defineHost({
 });
 
 const MANIFESTS = [
-  manifestOf('broker', { onByDefault: true, provides: { 'broker.kinds': '1.0', 'broker.things': '1.0' }, uses: { 'kuraa.rendered': '1.0' } }),
-  manifestOf('provider', { onByDefault: true, scope: 'person', requires: { 'broker.kinds': '1.0' }, uses: { 'broker.things': '1.0' } }),
-  manifestOf('orphan', { onByDefault: true, scope: 'person', requires: { 'broker.kinds': '1.0', 'elsewhere.kinds': '1.0' } }),
+  manifestOf('broker', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.downloads': '1.0' }, provides: { 'broker.kinds': '1.0', 'broker.things': '1.0' }, uses: { 'kuraa.rendered': '1.0' } }),
+  manifestOf('provider', { onByDefault: true, scope: 'person', requires: { 'kuraa.host.person': '1.0', 'broker.kinds': '1.0' }, uses: { 'broker.things': '1.0' } }),
+  manifestOf('orphan', { onByDefault: true, scope: 'person', requires: { 'kuraa.host.person': '1.0', 'broker.kinds': '1.0', 'elsewhere.kinds': '1.0' } }),
 ];
 
 describe('the core’s hooks for brokers (0427 §5)', () => {
@@ -193,7 +193,7 @@ describe('a feature’s credential in a seat (0427 §5: `seat: true`)', () => {
   });
 
   it('is kept in the seat’s own folder, said to be on the server, and given to the feature’s parts there; one without, never', async () => {
-    running = await startHost({ dir, managePerson: false, seatCredentials: { folder: seat }, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true })], run: { engines: [], components: [] } });
+    running = await startHost({ dir, managePerson: false, seatCredentials: { folder: seat }, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
     const listed = (await (await api('/api/credentials')).json()) as { onServer?: boolean; credentials: { name: string }[] };
     expect(listed.onServer).toBe(true);
     expect(listed.credentials.map((c) => c.name)).toEqual(['features.keyed/pairing']);
@@ -206,7 +206,7 @@ describe('a feature’s credential in a seat (0427 §5: `seat: true`)', () => {
   });
 
   it('is kept by no host that keeps nobody’s', async () => {
-    running = await startHost({ dir, managePerson: false, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true })], run: { engines: [], components: [] } });
+    running = await startHost({ dir, managePerson: false, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/pairing', secret: '42' }) })).status).toBe(404);
   });
 });

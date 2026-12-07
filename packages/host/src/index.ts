@@ -59,18 +59,32 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
   return () => versionNews.off('newer', fn);
 }
 
+/** A server's side of your servers (0442): its line, the key it listens on, the listener (loaded only when called). */
+export function serverAdds() {
+  return import('./peers/serverAdd.js');
+}
+export type { AddAnswer, AddRequest, CheckedIdentity, IdentitySigner, ServerLine, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
+
+/** Pairing words (0171): a line offered as three words, or fetched by them (loaded only when called). */
+export function pairingWords() {
+  return import('./peers/pairing.js');
+}
+export type { OfferEnd, PairOffer } from './peers/pairing.js';
+export { sameSecret } from './crypto.js';
+
 /** A person's key on this computer: make, read, export, import (peers/person.ts; loaded only when called). */
 export function personKeys() {
   return import('./peers/person.js');
 }
 export type { Person, Vouched } from './peers/person.js';
 export { personFile } from './peers/person.js';
+export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } from './peers/keyKinds.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
 export { forSeat, youDir, type YouSource } from './youStore.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
-export { vouchMessage } from './peers/records.js';
+export { approveMessage, vouchMessage } from './peers/records.js';
 
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
 export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {

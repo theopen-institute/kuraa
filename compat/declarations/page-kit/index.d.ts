@@ -1,16 +1,14 @@
 import { Theme } from '../theme-kit/index.js';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Json, AnyTranslation, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, ExtensionPoint, Contributed, Contribution, Anchor } from '../feature-kit/index.js';
+import { ServicePoint, Json, AnyTranslation, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, ContributionPoint, Contributed, Contribution, Offer, Anchor } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
-import { Node, Mark, Schema } from 'prosemirror-model';
-import { Plugin, Command, Transaction } from 'prosemirror-state';
 export * from '../feature-kit/storage.js';
 import { PopupMenu, PlatformServiceName, PlatformServices } from '../platform-kit/index.js';
 export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
 import { OpenDocumentHeader, ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles } from '../format-kit/index.js';
 export { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '../format-kit/index.js';
-import { EditorView } from 'prosemirror-view';
-import { HelpItem, FormatEditor } from '../prosemirror-kit/index.js';
+import { EditorView, ProseMirrorRoom, FormatEditor } from '../prosemirror-kit/index.js';
+import { Node, Mark, Schema } from 'prosemirror-model';
 
 /** Who made a version, to label it in a conflict. */
 interface MergeSide {
@@ -403,6 +401,23 @@ interface HeaderField {
     initial?: unknown;
 }
 
+/** A service point of the core's that the page always gives. @since kuraa.page 6.0 */
+type CoreServicePoint<T extends object> = ServicePoint<T> & {
+    readonly always: true;
+};
+/** `kuraa.documents` 1.x, a service point of the core's, always given: documents, whether open or not (0096). @since kuraa.documents 1.0 */
+declare const KURAA_DOCUMENTS: CoreServicePoint<DocumentService>;
+/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089). @since kuraa.renders 1.0 */
+declare const KURAA_RENDERS: CoreServicePoint<RenderService>;
+/** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
+declare const KURAA_TOOLS: CoreServicePoint<ToolService>;
+/** `kuraa.code` 1.x, a service point of the core's, always given: a document's code (0092). @since kuraa.code 1.0 */
+declare const KURAA_CODE: CoreServicePoint<CodeService>;
+/** `kuraa.publications` 1.x, a service point of the core's, always given: a document's pages published (0268, 0328). @since kuraa.publications 1.0 */
+declare const KURAA_PUBLICATIONS: CoreServicePoint<PublicationService>;
+/** `kuraa.backups` 1.x, a service point of the core's, always given: your personal backups of the open workspace (0422). @since kuraa.backups 1.0 */
+declare const KURAA_BACKUPS: CoreServicePoint<BackupService>;
+
 /**
  * How a file stands with something outside the workspace, in a word (0417 §6): a document waiting on the tablet, out
  * of step with Zotero. `ok`, as it should be; `behind`, waiting for something to catch up; `trouble`, something went
@@ -441,14 +456,34 @@ interface FileMark {
 interface FileMarks {
     mark(path: string): FileMark | null;
 }
-/** File marks, version 1: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
-declare const KURAA_FILE_MARKS: _kuraa_writer_feature_kit.ExtensionPoint<FileMarks>;
+/** `kuraa.file-marks` 1.x, a contribution point and provider contract, passed on by the tab's frame (`TabNavigation.marks()`): file marks: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
+declare const KURAA_FILE_MARKS: _kuraa_writer_feature_kit.ContributionPoint<FileMarks>;
 
+/**
+ * One line of the Markdown and shortcuts sheet: one thing, with what to type for it and the keys for it side by side
+ * (either, or both). The shell's own (plain data), not ProseMirror's: a format's editor module gives the same shape for
+ * its typing (prosemirror-kit's `HelpItem`), which the sheet lists beside these.
+ * @since shell.menus 2.0
+ */
+interface HelpItem {
+    /** The heading it is listed under: 'Text', 'Paragraphs', 'Editing'. Lines with the same heading are listed together. */
+    group: string;
+    /** What it is, in a word or two: 'Bold', 'Block quote'. */
+    does: string;
+    /** What to type for it, shown as written: '# ', '**bold**'. */
+    type?: string;
+    /** Whether the typed cue takes effect with Enter (``` then Enter), shown after it. */
+    enter?: boolean;
+    /** The keys for it, as key bindings write them ('Mod-b', 'Mod-Alt-1'); the client shows them for the system. */
+    keys?: string[];
+    /** A word more, shown quietly after what it is: 'or paste or drop one'. */
+    note?: string;
+}
 /**
  * Something a feature does, by name (0091): its label and keys said once, for its menus (an item `{ command: id }`),
  * the keys the shell binds (checked against the one keyboard map: keys something else has are refused, and Settings ›
  * Components says so), the shortcuts sheet, and the menu bar, under its contribution's `group`.
- * @since shell.menus 1.0
+ * @since shell.menus 2.0
  */
 interface ShellCommand {
     /** Its id within the feature ('comment'): not `view:…`, which is the shell's. */
@@ -471,13 +506,18 @@ interface ShellCommand {
     /** A word more on the sheet, shown quietly after it. */
     note?: string;
 }
-/** What the open document's ⋯ menu gives a feature's entries as it opens (0094): the document. @since shell.menus 1.0 */
+/** What the open document's ⋯ menu gives a feature's entries as it opens (0094): the document. @since shell.menus 2.0 */
 interface DocumentMenuContext {
     readonly path: string;
     readonly type: DocumentType;
     /** The Source view is shown, not the rich one. */
     readonly source: boolean;
-    /** The open document's live view, while it is ready (0094: its words, counted as the menu opens). */
+    /**
+     * The open document's live view, while it is ready (0094: its words, counted as the menu opens). ProseMirror's view,
+     * so `kuraa.prosemirror`'s (0434 §5): an entry reading it names that point. As `opened()?.view()` gives it, where the
+     * open document's surface is ProseMirror's.
+     * @since kuraa.prosemirror 1.2
+     */
     view(): EditorView | null;
     /** The open document's header, as panels have it. */
     header(): DocumentHeader | null;
@@ -487,7 +527,7 @@ interface DocumentMenuContext {
 /**
  * What a feature puts in the shell's menus (0417 §1): its commands, its lines on the shortcuts sheet, and its entries
  * in the document's ⋯ menu and a file's. A feature may contribute several: their commands and lines are its, together;
- * its group is the first one said. @since shell.menus 1.0
+ * its group is the first one said. @since shell.menus 2.0
  */
 interface ShellMenus {
     /**
@@ -506,8 +546,21 @@ interface ShellMenus {
     /** Entries for a file's right-click menu, or a folder's (its path ending in `/`). */
     fileMenu?(path: string): FeatureMenuEntry[];
 }
-/** The shell's menus (0417 §1), version 1: `contribute(SHELL_MENUS, { commands, … })`. @since shell.menus 1.0 */
-declare const SHELL_MENUS: _kuraa_writer_feature_kit.ExtensionPoint<ShellMenus>;
+/** `shell.menus` 2.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
+declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;
+/**
+ * What a feature puts in the shell's menus in shell.menus 1: the same shape as 2's, the ⋯ menu's editor view
+ * (`DocumentMenuContext.view()`) given whatever its manifest names, where 2 has it `kuraa.prosemirror`'s (0434 §5).
+ * Served: a component naming `shell.menus` 1 is taken to name `kuraa.prosemirror` 1.2 too.
+ * @since shell.menus 1.0
+ */
+type ShellMenus1 = ShellMenus;
+/**
+ * `shell.menus` 1.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`commandList()`, `editorCommands()`): the shell's menus (0417 §1): `contribute(SHELL_MENUS, { commands, … })`. Served, through its translation
+ * (0434 §4); new code contributes to `SHELL_MENUS_2`.
+ * @since shell.menus 1.0
+ */
+declare const SHELL_MENUS: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;
 /**
  * Where a settings panel is drawn (0417 §1): Settings › Components, the workspace's tier (its settings, while it is on
  * there), or yours; or Settings › This device (`device`, 0417 §10), under its feature's switch there, for a setting
@@ -536,8 +589,8 @@ interface SettingsPanel {
     beside?: ComponentKind[];
     mount(element: HTMLElement, panel: SettingsPanelFrame): () => void;
 }
-/** The shell's settings (0417 §1), version 1: `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
-declare const SHELL_SETTINGS: _kuraa_writer_feature_kit.ExtensionPoint<SettingsPanel>;
+/** `shell.settings` 1.x, a contribution point: the shell's settings (0417 §1): `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
+declare const SHELL_SETTINGS: _kuraa_writer_feature_kit.ContributionPoint<SettingsPanel>;
 /**
  * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
  * moving and showing them. A navigation view is given it too (`shell.views`), so it is no one point's to tag.
@@ -650,7 +703,7 @@ interface TabNavigation {
     /** A file's icon, as its type defines it (0023). */
     icon(file: NavigationFile): FileIcon | undefined;
 }
-/** What a folder's tab is given (0096): the folder it shows, or the files chosen, and the other views. @since shell.tabs 1.0 */
+/** What a folder's tab is given (0096): the folder it shows, or the files chosen, and the other views. @since shell.tabs 2.0 */
 interface FolderTabFrame {
     /** The folder shown ('' the top level); '' too where it shows a selection. */
     folder(): string;
@@ -665,14 +718,14 @@ interface FolderTabFrame {
     viewKey(): string;
     readonly navigation: TabNavigation;
 }
-/** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 1.0 */
+/** What a page's tab is given (0179): what it shows, as `showPage` was given it. @since shell.tabs 2.0 */
 interface PageTabFrame {
     arg(): Json;
     readonly navigation: TabNavigation;
 }
 /**
  * A view of a folder in the main area (0096: a corkboard, an outline), offered on a folder's menu, shown in place of
- * the open document until a document is opened. @since shell.tabs 1.0
+ * the open document until a document is opened. @since shell.tabs 2.0
  */
 interface FolderTab {
     shows: 'folder';
@@ -692,7 +745,7 @@ interface FolderTab {
 /**
  * A page of a feature's own in the main area, in a document's place (0179: an item of a reference library, whole),
  * asked for by `showPage(id, arg)`, drawn anew for another `arg`, named by `arg.title` where it has one, else by its
- * label. @since shell.tabs 1.0
+ * label. @since shell.tabs 2.0
  */
 interface PageTab {
     shows: 'page';
@@ -701,12 +754,33 @@ interface PageTab {
     label: string;
     mount(element: HTMLElement, tab: PageTabFrame): () => void;
 }
+/** What opens in a tab beside documents (0417 §1, §2; 0423 §2): a folder's view, or a page. @since shell.tabs 2.0 */
+type Tab2 = FolderTab | PageTab;
+/** `shell.tabs` 2.x, a contribution point and provider contract, passed on by the folder tab's frame and `kuraa.page.window`: the shell's tabs (0417 §1): `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
+declare const SHELL_TABS_2: _kuraa_writer_feature_kit.ContributionPoint<Tab2>;
+/**
+ * shell.tabs 1's document tab: a document's surface, contributed to `shell.tabs` with `shows: 'document'`; since 2, a
+ * contribution to `shell.document-surface` (`DocumentSurface`). Served: a component naming `shell.tabs` 1 has its
+ * document tabs read as surfaces (0434 §5).
+ * @since shell.tabs 1.0
+ */
+interface DocumentTab extends DocumentSurface {
+    shows: 'document';
+}
+/** What opens in a tab in shell.tabs 1: a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
+type Tab = FolderTab | PageTab | DocumentTab;
+/**
+ * `shell.tabs` 1.x, a contribution point and provider contract, passed on by the folder tab's frame and `kuraa.page.window`: the shell's tabs (0417 §1): `contribute(SHELL_TABS, { shows: 'folder', … })`. Served, through its
+ * translation (0434 §4); new code contributes to `SHELL_TABS_2` and `SHELL_DOCUMENT_SURFACE`.
+ * @since shell.tabs 1.0
+ */
+declare const SHELL_TABS: _kuraa_writer_feature_kit.ContributionPoint<Tab>;
 /**
  * What the shell asks an open document to show (0423 §3): a search match (0089), a range of its text (offsets in its
  * source text, as a component's `openFile` gives them, 0082), its first conflict (0192: its count clicked), or the
  * start of its text, below its title (0303: a new document, the cursor put there). Asked before the document is open,
  * it is held by the shell and given once its surface says it is (`DocumentTabFrame.opened`).
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 type Reveal = {
     kind: 'match';
@@ -727,7 +801,7 @@ type Reveal = {
  * question): its path, type, header, text, selection in its source text, what to reveal. ProseMirror's view is one
  * member beside them, `view()`, null in a surface that is not ProseMirror's: a reader that needs it says so by asking
  * for it, and does without where there is none.
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 interface OpenDocument {
     readonly path: string;
@@ -737,7 +811,11 @@ interface OpenDocument {
         from: number;
         to: number;
     } | null;
-    /** ProseMirror's view, while it is ready; null while it opens (again), and in another engine's surface. */
+    /**
+     * ProseMirror's view, while it is ready; null while it opens (again), and in another engine's surface. ProseMirror's
+     * shape (0434 §6), so `kuraa.prosemirror`'s: a surface giving it, or a reader asking it, names that point.
+     * @since kuraa.prosemirror 1.2
+     */
     view(): EditorView | null;
     /** The Source view is shown, not the rich one. */
     source(): boolean;
@@ -772,7 +850,7 @@ interface OpenDocument {
  * bar), and what the surface tells the shell back (the document open, its title and conflicts ahead of the host). Who
  * may change the document is its room's (`Room.mayChange`). The shell keeps the rest around it: the crumbs, the ⋯
  * button and menu, the access, link and conflicts bars, the layer over it, the pane's foot.
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 interface DocumentTabFrame {
     readonly path: string;
@@ -814,11 +892,10 @@ interface DocumentTabFrame {
 /**
  * A surface opening documents in a tab (0423 §2): the editor, or another kind of document surface. The shell draws a
  * document's tab by the first that opens its type (Kuraa's own editor first), keeps the frame around it, and is given
- * the open document back (`DocumentTabFrame.opened`).
- * @since shell.tabs 1.0
+ * the open document back (`DocumentTabFrame.opened`): `contribute(SHELL_DOCUMENT_SURFACE, { id, label, mount })`.
+ * @since shell.document-surface 1.0
  */
-interface DocumentTab {
-    shows: 'document';
+interface DocumentSurface {
     id: string;
     /** What it is called, for people: 'Editor'. */
     label: string;
@@ -832,7 +909,7 @@ interface DocumentTab {
      */
     version?(element: HTMLElement, version: DocumentVersionFrame): () => void;
 }
-/** A version from a document's history, as the shell gives a surface to draw it (`DocumentTab.version`). @since shell.tabs 1.0 */
+/** A version from a document's history, as the shell gives a surface to draw it (`DocumentSurface.version`). @since shell.document-surface 1.0 */
 interface DocumentVersionCommit {
     hash: string;
     author: string;
@@ -847,9 +924,9 @@ interface DocumentVersionCommit {
     kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
 }
 /**
- * What the shell gives a document's surface to draw a past version with (`DocumentTab.version`): the version, fetched,
+ * What the shell gives a document's surface to draw a past version with (`DocumentSurface.version`): the version, fetched,
  * and what is done with it, the shell's (going back, restoring it as an edit to the live document).
- * @since shell.tabs 1.0
+ * @since shell.document-surface 1.0
  */
 interface DocumentVersionFrame {
     /** The document's path now. */
@@ -879,10 +956,12 @@ interface DocumentVersionFrame {
     /** The document made to read as this version (asked first), as an edit to the live document. */
     restore(): void;
 }
-/** What opens in a tab (0417 §1, §2; 0423 §2): a folder's view, a page, or a document's surface. @since shell.tabs 1.0 */
-type Tab = FolderTab | PageTab | DocumentTab;
-/** The shell's tabs (0417 §1), version 1: `contribute(SHELL_TABS, { shows: 'folder', … })`. @since shell.tabs 1.0 */
-declare const SHELL_TABS: _kuraa_writer_feature_kit.ExtensionPoint<Tab>;
+/**
+ * `shell.document-surface` 1.x, a contribution point and provider contract, passed on by the surface's frame and the document's menu (`opened()`): a document's surface (0434 §5: split out of `shell.tabs`): `contribute(SHELL_DOCUMENT_SURFACE, { id, label,
+ * mount })`. The page reads it only where its component's manifest names the point.
+ * @since shell.document-surface 1.0
+ */
+declare const SHELL_DOCUMENT_SURFACE: _kuraa_writer_feature_kit.ContributionPoint<DocumentSurface>;
 /**
  * What navigation gives a view, beside its own component's context: the workspace's files as navigation shows them,
  * the open file, what is done to files there, and the folder views to show them in, as a tab has them (`shell.tabs`).
@@ -922,11 +1001,32 @@ interface NavigationView {
      */
     scope?: 'workspace' | 'person';
 }
-/** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
-declare const SHELL_VIEWS: _kuraa_writer_feature_kit.ExtensionPoint<NavigationView>;
+/** `shell.views` 1.x, a contribution point and provider contract, passed on by the navigation frame (`NavigationRegion.views()`): the shell's views (0424): `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
+declare const SHELL_VIEWS: _kuraa_writer_feature_kit.ContributionPoint<NavigationView>;
+/**
+ * The page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`: not this one (the
+ * page draws it).
+ * @since shell.popup-menus 1.0
+ */
+interface PopupMenusProvider {
+    draw(menu: PopupMenu): Promise<string | null> | null;
+}
+/** `shell.popup-menus` 1.x, a contribution point: the page's pop-up menus (0369): `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
+declare const SHELL_POPUP_MENUS: _kuraa_writer_feature_kit.ContributionPoint<PopupMenusProvider>;
+/**
+ * What an editor's @ searches and puts in the bibliography (0177): `citing()` gives the Library's contract's
+ * `EditorReferences` (0428 §1: citing's types are its provider's), which the editor hands to a format's editor module
+ * that cites as the service it names (the Library's `CITING_SERVICE`).
+ * @since shell.citing 1.0
+ */
+interface CitingProvider {
+    citing(): object;
+}
+/** `shell.citing` 1.x, a contribution point and provider contract, passed on by `kuraa.page` (`provider('citing')`): the editors' citing (0177): `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
+declare const SHELL_CITING: _kuraa_writer_feature_kit.ContributionPoint<CitingProvider>;
 /**
  * The workspace's search (0156): navigation's field, and what it finds, drawn where navigation puts it.
- * @since shell.providers 1.0
+ * @since shell.search 1.0
  */
 interface ShellSearch {
     /** What the field says while empty ("Search"). */
@@ -942,29 +1042,42 @@ interface ShellSearch {
     /** Draw what is found for the field's query into `element`, as it changes; returns how to take it down. */
     mount(element: HTMLElement, field: SearchField): () => void;
 }
+/** `shell.search` 1.x, a contribution point and provider contract, passed on by the navigation frame (`NavigationRegion.search()`): the workspace's search (0156): `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
+declare const SHELL_SEARCH: _kuraa_writer_feature_kit.ContributionPoint<ShellSearch>;
 /**
- * What a feature provides the page (0417 §7), each a slot that one contribution fills at a time: the one chosen in
- * Settings (`popupMenus`, in Settings › This device, kept on the device; the rest in Settings › Workspace, kept in the
- * workspace for everyone in it), or, none chosen or the chosen not in use, the first feature in use that provides it
- * (Kuraa's own first). A slot only one feature fills offers no choice.
- *
- * - `popupMenus`: the page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`:
- *   not this one (the page draws it).
- * - `citing`: what an editor's @ searches and puts in the bibliography (0177): the Library's contract's
- *   `EditorReferences` (0428 §1: citing's types are its provider's), which the editor hands to a format's editor module
- *   that cites as the service it names (the Library's `CITING_SERVICE`).
- * - `search`: the workspace's search (0156).
- * - `openLink`: a link followed in a document, asked before the core opens it; true: taken.
- * - `folderText`: which file in a folder is its text (0147), by its name among `names`; null: none.
- * - `themeEditor`: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no
- *   workspace open as with one; each in use is offered there, by its name.
+ * A link followed in a document, asked before the core opens it: true from `openLink`, taken.
+ * @since shell.open-link 1.0
+ */
+interface LinkOpener {
+    openLink(href: string, from: string | null): boolean;
+}
+/** `shell.open-link` 1.x, a contribution point and provider contract, passed on by `kuraa.page.window` (`openLink()`): links followed in documents: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
+declare const SHELL_OPEN_LINK: _kuraa_writer_feature_kit.ContributionPoint<LinkOpener>;
+/**
+ * Which file in a folder is its text (0147), by its name among `names`; null: none. The same choice as the host's
+ * `kuraa.folder-text`, one slot for both halves.
+ * @since shell.folder-text 1.0
+ */
+interface FolderTextProvider {
+    folderText(folder: string, names: readonly string[]): string | null;
+}
+/** `shell.folder-text` 1.x, a contribution point and provider contract, passed on by `kuraa.page.files` (`folderText()`): a folder's text on the page (0147): `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
+declare const SHELL_FOLDER_TEXT: _kuraa_writer_feature_kit.ContributionPoint<FolderTextProvider>;
+/**
+ * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
+ * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
+ * @since shell.theme-editor 1.0
+ */
+declare const SHELL_THEME_EDITOR: _kuraa_writer_feature_kit.ContributionPoint<ThemeEditorPanel>;
+/**
+ * What a feature provided the page (0417 §7) before each slot became a point of its own (0434 §5): `popupMenus`
+ * (`shell.popup-menus`), `citing` (`shell.citing`), `search` (`shell.search`), `openLink` (`shell.open-link`),
+ * `folderText` (`shell.folder-text`), `themeEditor` (`shell.theme-editor`).
  *
  * @since shell.providers 1.0
  */
 interface ShellProviders {
-    popupMenus?: {
-        draw(menu: PopupMenu): Promise<string | null> | null;
-    };
+    popupMenus?: PopupMenusProvider;
     citing?(): object;
     search?: ShellSearch;
     openLink?(href: string, from: string | null): boolean;
@@ -973,12 +1086,15 @@ interface ShellProviders {
 }
 /** The page's slots, by name. @since shell.providers 1.0 */
 type ProviderSlot = keyof ShellProviders;
-/** The shell's providers (0417 §1, §7), version 1: `contribute(SHELL_PROVIDERS, { search })`. @since shell.providers 1.0 */
-declare const SHELL_PROVIDERS: _kuraa_writer_feature_kit.ExtensionPoint<ShellProviders>;
+/**
+ * `shell.providers` 1.x, a contribution point: the shell's providers (0417 §1, §7), retired (0434 §5): name each provider's point instead
+ * (`contribute(SHELL_SEARCH, { … })`). @since shell.providers 1.0
+ */
+declare const SHELL_PROVIDERS: _kuraa_writer_feature_kit.ContributionPoint<ShellProviders>;
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.rooms 1.0 */
-declare const KURAA_ROOMS = "kuraa.rooms";
-/** The documents' rooms (`kuraa.rooms` 1.0). @since kuraa.rooms 1.0 */
+/** `kuraa.rooms` 2.x, a service point of the core's, always given: the documents' rooms: `ctx.service(KURAA_ROOMS)`. @since kuraa.rooms 2.0 */
+declare const KURAA_ROOMS: CoreServicePoint<RoomsService>;
+/** The documents' rooms (`kuraa.rooms` 2.0). @since kuraa.rooms 2.0 */
 interface RoomsService {
     /**
      * Open a document's room: its host's content, with what was typed here and never reached the host carried in (0136:
@@ -987,7 +1103,7 @@ interface RoomsService {
      * something in it. `tab`: the document tab it is drawn in (0423 step 4), whose pane holds it (its standing, its
      * access, its edits on their way, as the pane shows them); absent, held by none. Close it (`close`) as it goes.
      * @may workspace.live
-     * @since kuraa.rooms 1.0
+     * @since kuraa.rooms 2.0
      */
     open(path: string, options?: {
         draft?: boolean;
@@ -996,18 +1112,18 @@ interface RoomsService {
     /**
      * Whether a document's room opens here now: the workspace lists its file, as a type the page opens. A file just made
      * may not be listed yet (its room would not open): an editor embedded for it waits until it is.
-     * @since kuraa.rooms 1.0
+     * @since kuraa.rooms 2.0
      */
     opens(path: string): boolean;
 }
-/** Someone in the room: a person on a device, or this page itself (`self`, its other editors of it too). @since kuraa.rooms 1.0 */
+/** Someone in the room: a person on a device, or this page itself (`self`, its other editors of it too). @since kuraa.rooms 2.0 */
 interface RoomPeer {
     name: string;
     color: string;
     /** This person here, in this page (another pane's editor of the same document is this person, not someone else). */
     self: boolean;
 }
-/** How a room stands, as the core keeps it (what the shell shows). @since kuraa.rooms 1.0 */
+/** How a room stands, as the core keeps it (what the shell shows). @since kuraa.rooms 2.0 */
 interface RoomStanding {
     connection: 'connecting' | 'connected' | 'disconnected' | 'unauthorized';
     /** Who is here (awareness). */
@@ -1028,9 +1144,10 @@ interface RoomStanding {
     } | null;
 }
 /**
- * A document's room, open (`kuraa.rooms` 1.0): its base, engine-neutral, and ProseMirror's adapter over it. The same
+ * A document's room, open (`kuraa.rooms` 2.0): its base, engine-neutral, and ProseMirror's adapter over it
+ * (`kuraa.prosemirror`'s, 0434 §6). The same
  * object until it is closed; replaced (`onReplaced`), it is closed and opened again.
- * @since kuraa.rooms 1.0
+ * @since kuraa.rooms 2.0
  */
 interface Room {
     readonly path: string;
@@ -1078,32 +1195,27 @@ interface Room {
      * file where it went as this one is closed. Returns how to stop.
      */
     onGone(fn: (to: string | null) => void): () => void;
-    /** ProseMirror's binding to the room, for a document of this schema: the core's one copy of y-prosemirror. Once `ready`. */
+    /**
+     * ProseMirror's binding to the room, for a document of this schema: the core's one copy of y-prosemirror. Once
+     * `ready`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.rooms` 1 had it.
+     * @since kuraa.prosemirror 1.2
+     */
     prosemirror(options: {
-        schema: Schema;
+        schema: DocumentType['schema'];
     }): ProseMirrorRoom;
     /** Close it: the connection let go of; a room gone hands what was typed to the file where it went. */
     close(): void;
 }
-/** ProseMirror's binding to a room (`room.prosemirror`). @since kuraa.rooms 1.0 */
-interface ProseMirrorRoom {
-    /** The binding, the others' cursors, undo: first among a view's plugins. Made anew each time asked. */
-    plugins(): Plugin[];
-    /** Undo and redo of this person's own edits in the room. */
-    undo: Command;
-    redo: Command;
-    /**
-     * Whether a transaction came from the room (another client, the host) or from undo and redo, rather than this
-     * person's own editing: a plugin tidying after an edit acts only on this person's, so two clients never make the same
-     * change at once.
-     */
-    isRemote(tr: Transaction): boolean;
-    /** The room's content now, as a document of this schema. */
-    snapshot(): Node;
-}
+/**
+ * The rooms' service in `kuraa.rooms` 1 (0434 §2, §6): the same shape as 2's, a room's `prosemirror` given whatever
+ * its manifest names, where 2 has it `kuraa.prosemirror`'s. What a part whose manifest names `kuraa.rooms` 1 is given,
+ * through its translation (translate/kuraa-rooms-1.ts).
+ * @since kuraa.rooms 1.0
+ */
+type RoomsService1 = RoomsService;
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.sync-state 1.0 */
-declare const KURAA_SYNC_STATE = "kuraa.sync-state";
+/** `kuraa.sync-state` 1.x, a service point of the core's, always given: the sync state's service, the core's. @since kuraa.sync-state 1.0 */
+declare const KURAA_SYNC_STATE: CoreServicePoint<SyncStateService>;
 /** How one stands, in a word. @since kuraa.sync-state 1.0 */
 type SyncLevel = 'up-to-date' | 'behind' | 'failing';
 /**
@@ -1162,42 +1274,81 @@ interface SyncStateService {
 
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.page': "5.0";
-    readonly 'shell.surfaces': "1.1";
+    readonly 'kuraa.page': "6.0";
+    readonly 'kuraa.page.files': "1.0";
+    readonly 'kuraa.page.window': "1.0";
+    readonly 'kuraa.drag': "1.0";
+    readonly 'shell.surfaces': "2.0";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.1";
     readonly 'kuraa.file-marks': "1.0";
-    readonly 'shell.menus': "1.0";
+    readonly 'shell.menus': "2.0";
     readonly 'shell.settings': "1.0";
-    readonly 'shell.tabs': "1.0";
+    readonly 'shell.tabs': "2.0";
+    readonly 'shell.document-surface': "1.0";
     readonly 'shell.views': "1.1";
-    readonly 'shell.providers': "1.0";
+    readonly 'shell.popup-menus': "1.0";
+    readonly 'shell.citing': "1.0";
+    readonly 'shell.search': "1.0";
+    readonly 'shell.open-link': "1.0";
+    readonly 'shell.folder-text': "1.0";
+    readonly 'shell.theme-editor': "1.0";
     readonly 'kuraa.documents': "1.0";
     readonly 'kuraa.renders': "1.0";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "1.1";
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.0";
-    readonly 'kuraa.rooms': "1.0";
-    readonly 'kuraa.formats': "1.1";
+    readonly 'kuraa.rooms': "2.0";
+    readonly 'kuraa.formats': "2.0";
     readonly 'kuraa.blocks': "1.0";
     readonly 'kuraa.backups': "1.0";
 }>;
 /**
  * The older majors of page-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
- * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ *
+ * `kuraa.page` 5.0: the context before `ctx.drag`, `ctx.files` and `ctx.window` left it (0434 §5), the shape v0.24.0
+ * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6).
+ *
+ * `shell.tabs` 1.0: a folder's view, a page and a document's surface through the one point, before the surface was
+ * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
+ * (src/translate/shell-tabs-1.ts).
+ *
+ * `shell.surfaces` 1.2 and `shell.menus` 1.0: before the editor's views (a surface's frame's, the open document's beside
+ * it, the ⋯ menu's) left them for `kuraa.prosemirror` (0434 §5); a contribution to either read as before, its manifest
+ * taken to name `kuraa.prosemirror` 1.2 (src/translate/shell-surfaces-1.ts, shell-menus-1.ts).
+ *
+ * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
+ * served for a component built against it, whose contribution is read as one to each point it gives to (its
+ * retirement, src/translate/shell-providers-1.ts).
  */
-declare const SERVED: Readonly<{}>;
+declare const SERVED: Readonly<{
+    readonly 'kuraa.page': readonly ["5.0"];
+    readonly 'kuraa.rooms': readonly ["1.0"];
+    readonly 'kuraa.formats': readonly ["1.1"];
+    readonly 'shell.providers': readonly ["1.0"];
+    readonly 'shell.tabs': readonly ["1.0"];
+    readonly 'shell.surfaces': readonly ["1.2"];
+    readonly 'shell.menus': readonly ["1.0"];
+}>;
 
-/** Every step of page-kit's translations. */
+/**
+ * Every step of page-kit's translations: `kuraa.page` 5 → 6 (0434 §5: `kuraa.drag`, `kuraa.page.files` and
+ * `kuraa.page.window` split out), `kuraa.rooms` 1 → 2 and `kuraa.formats` 1 → 2 (0434 §6: their ProseMirror members
+ * now `kuraa.prosemirror`'s), `shell.providers` 1 retired (0434 §5, a point per provider), `shell.tabs` 1 → 2
+ * (0434 §5: a document's surface split out, `shell.document-surface`), and `shell.surfaces` 1 → 2 and `shell.menus`
+ * 1 → 2 (0434 §5: their editor views now `kuraa.prosemirror`'s).
+ */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 /**
  * Where something the window opens is put: under an element (a button's menu), at a point of the page (a right-click's,
  * in CSS pixels from its top left), or by a line of text (`left` at its start, below its `bottom`, else above its
  * `top`: a passage's).
+ * @since kuraa.page.window 1.0
  */
 type WindowAnchor = HTMLElement | {
     x: number;
@@ -1207,7 +1358,10 @@ type WindowAnchor = HTMLElement | {
     top: number;
     bottom: number;
 };
-/** An item of a menu the window opens (`ctx.window.menu`). */
+/**
+ * An item of a menu the window opens (`ctx.window.menu`).
+ * @since kuraa.page.window 1.0
+ */
 interface WindowMenuItem {
     label: string;
     /** What it does, chosen: after the menu has closed and focus has gone back where it was. */
@@ -1231,7 +1385,10 @@ interface WindowMenuItem {
     title?: string;
     testid?: string;
 }
-/** One of the things `ctx.window.choose` offers: its words, and what choosing it gives. */
+/**
+ * One of the things `ctx.window.choose` offers: its words, and what choosing it gives.
+ * @since kuraa.page.window 1.0
+ */
 interface WindowChoice<T> {
     label: string;
     value: T;
@@ -1247,9 +1404,13 @@ interface WindowChoice<T> {
  * How a popover or a dialog closed: by Escape (`escape`, focus given back where it was), by a press outside it
  * (`away`, focus left where that press put it), by another opened in its place (`replaced`), or by its own `close`
  * (`done`, focus given back).
+ * @since kuraa.page.window 1.0
  */
 type WindowClosing = 'escape' | 'away' | 'replaced' | 'done';
-/** A popover or a dialog the window shows: closed by the shell (Escape, a press outside, another opened) or by `close`. */
+/**
+ * A popover or a dialog the window shows: closed by the shell (Escape, a press outside, another opened) or by `close`.
+ * @since kuraa.page.window 1.0
+ */
 interface WindowTransient {
     /** Its element: what `mount` drew into. */
     readonly element: HTMLElement;
@@ -1266,9 +1427,13 @@ interface WindowTransient {
  * What a popover or a dialog draws, into the element it is given, and how to stop: told how it closed, at once as it
  * closes (once it is off the page and focus is back where the shell gives it), before `closed` is told. The element
  * is the popover or the dialog's box itself: its contents are the feature's.
+ * @since kuraa.page.window 1.0
  */
 type WindowMount = (element: HTMLElement, transient: WindowTransient) => ((how: WindowClosing) => void) | void;
-/** How a popover is shown (`ctx.window.popover`). */
+/**
+ * How a popover is shown (`ctx.window.popover`).
+ * @since kuraa.page.window 1.0
+ */
 interface PopoverOptions {
     /** What it is, said to a screen reader (its label). */
     label: string;
@@ -1290,7 +1455,10 @@ interface PopoverOptions {
     /** Its form on a small screen (0294's widths): a sheet at the window's foot (where not said), or a popover still. */
     narrow?: 'sheet' | 'popover';
 }
-/** How a dialog is shown (`ctx.window.dialog`). */
+/**
+ * How a dialog is shown (`ctx.window.dialog`).
+ * @since kuraa.page.window 1.0
+ */
 interface DialogOptions {
     /** What it is, said to a screen reader (its label). */
     label: string;
@@ -1306,6 +1474,7 @@ interface DialogOptions {
  * The window's primitives (0417 §3, 0418 §4), the shell's: what a page half opens over the page. One transient at a
  * time: a menu, a popover or a dialog opened closes the one before (`replaced`), but for a menu opened from inside
  * one, and the questions (`ask`, `confirm`, `chooseImages`), which come over whatever is open.
+ * @since kuraa.page.window 1.0
  */
 interface FeatureWindow {
     /**
@@ -1342,41 +1511,43 @@ interface FeatureWindow {
      * document's. Nothing where no surface in use has that id, or its narrow form is `hidden` and the window narrow.
      */
     open(surfaceId: string, arg?: Json, o?: {
+        /** The editor it goes over (ProseMirror's view, so `kuraa.prosemirror`'s, 0434 §6). @since kuraa.prosemirror 1.2 */
         editor?: EditorView;
     }): void;
     /** A surface closed, by its id, where it is open (over every editor, in the over-editor layer). */
     close(surfaceId: string): void;
 }
 
-/** The formats' service, a point of the core's (POINTS). @since kuraa.formats 1.0 */
-declare const KURAA_FORMATS = "kuraa.formats";
-/** What a document's format does in an editor (`kuraa.formats` 1.0). @since kuraa.formats 1.0 */
+/** `kuraa.formats` 2.x, a service point of the core's, always given: the formats' service, the core's. @since kuraa.formats 2.0 */
+declare const KURAA_FORMATS: CoreServicePoint<FormatsService>;
+/** What a document's format does in an editor (`kuraa.formats` 2.0). @since kuraa.formats 2.0 */
 interface FormatsService {
     /**
-     * A document type's editor module (format-kit's `FormatEditor` from its `/prosemirror` entry: its cues, keys,
-     * behaviour, the looks of its nodes), by the type's id; null where it has none, or this person turned it off
-     * (Settings › Components). A file's type is `ctx.files.typeOf(path)`.
+     * A document type's editor module (prosemirror-kit's `FormatEditor`: its cues, keys, behaviour, the looks of its
+     * nodes), by the type's id; null where it has none, or this person turned it off (Settings › Components). A file's
+     * type is `ctx.files.typeOf(path)`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.formats` 1 had it.
+     * @since kuraa.prosemirror 1.2
      */
     editor(type: string): FormatEditor | null;
     /**
      * What a document type's or a shown type's page half gives every surface showing its files (0428 §1: format-kit's
      * `FormatPage`: its header's form, its languages, its source's look, its `styles`), by the type's id, whether or not
      * its editing is on; null where the page has no format of that id.
-     * @since kuraa.formats 1.1
+     * @since kuraa.formats 2.0
      */
     format(type: string): FormatPage | null;
     /**
      * How a type's text looks as text (its page half's `source`, given the page's context, so that a format may draw it
      * by another's service: R Markdown's by format-pandoc's `format-pandoc.page`, 0426 step 6); null where it gives none,
      * or the page has no format of that id.
-     * @since kuraa.formats 1.1
+     * @since kuraa.formats 2.0
      */
     source(type: string): unknown;
     /**
      * A document type the page has, by its id (`pandoc-markdown`): its schema, parse and serialize, for text that is no
      * workspace file (0177: `editor.embed`'s `text`); null where the page has none of that id. A file's is
      * `ctx.files.typeOf(path)`.
-     * @since kuraa.formats 1.1
+     * @since kuraa.formats 2.0
      */
     type(id: string): DocumentType$1 | null;
     /**
@@ -1392,8 +1563,15 @@ interface FormatsService {
      */
     onChange(fn: () => void): () => void;
 }
-/** The block renderers' service, a point of the core's (POINTS). @since kuraa.blocks 1.0 */
-declare const KURAA_BLOCKS = "kuraa.blocks";
+/**
+ * The formats' service in `kuraa.formats` 1 (0434 §2, §6): the same shape as 2's, a type's `editor` given whatever its
+ * manifest names, where 2 has it `kuraa.prosemirror`'s. What a part whose manifest names `kuraa.formats` 1 is given,
+ * through its translation (translate/kuraa-formats-1.ts).
+ * @since kuraa.formats 1.1
+ */
+type FormatsService1 = FormatsService;
+/** `kuraa.blocks` 1.x, a service point of the core's, always given: the block renderers' service, the core's. @since kuraa.blocks 1.0 */
+declare const KURAA_BLOCKS: CoreServicePoint<BlocksService>;
 /** A block a renderer draws (`BlocksService.claims`): the renderer, and the language it draws the block as. @since kuraa.blocks 1.0 */
 interface BlockClaim {
     /** The renderer's id (`mermaid`), and what people call it. */
@@ -1452,7 +1630,10 @@ interface PageYou {
 }
 /**
  * The workspace's files (0417 §3), as the file tree has them: read, opened, and changed as navigation changes them.
- * What writes is gated by the manifest's `may`, and rejects, saying the entry it needs, where it is not there.
+ * What writes is gated by the manifest's `may`, and rejects, saying the entry it needs, where it is not there. The point
+ * `kuraa.page.files` (0434 §5): a manifest names it (`"requires": { "kuraa.page.files": "1.0" }`) for its part to be
+ * given `ctx.files`.
+ * @since kuraa.page.files 1.0
  */
 interface PageFiles {
     /** The workspace's files, as the file tree has them (0157): documents with their titles. */
@@ -1539,12 +1720,18 @@ interface PageFiles {
      */
     of(path: string): DocumentFiles;
 }
-/** The workspace's files as a document reaches them (`PageFiles.of`), until closed. */
+/**
+ * The workspace's files as a document reaches them (`PageFiles.of`), until closed.
+ * @since kuraa.page.files 1.0
+ */
 interface DocumentFiles extends WorkspaceFiles {
     /** Let go of the images' addresses made for it. */
     close(): void;
 }
-/** A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`). */
+/**
+ * A workspace file or folder dragged within the page, as a drop target is told of it (`PageFiles.dropTarget`).
+ * @since kuraa.page.files 1.0
+ */
 interface FileDrag {
     /** Its path; a folder's ends in `/`. */
     readonly path: string;
@@ -1554,7 +1741,10 @@ interface FileDrag {
     readonly x: number;
     readonly y: number;
 }
-/** What an element that takes files dragged within the page does with them (`PageFiles.dropTarget`). */
+/**
+ * What an element that takes files dragged within the page does with them (`PageFiles.dropTarget`).
+ * @since kuraa.page.files 1.0
+ */
 interface FileDropTarget {
     /** Whether it takes this drag now (asked again as it moves, or ⌥ is pressed): every one, where not said. */
     accepts?(drag: FileDrag): boolean;
@@ -1565,14 +1755,21 @@ interface FileDropTarget {
     /** Dropped on it. */
     drop(drag: FileDrag): void;
 }
-/** A side of an element a drop lands by: a `vertical` hitbox's top or bottom, a `horizontal` one's left or right. */
+/**
+ * A side of an element a drop lands by: a `vertical` hitbox's top or bottom, a `horizontal` one's left or right.
+ * @since kuraa.drag 1.0
+ */
 type DragEdge = 'top' | 'bottom' | 'left' | 'right';
-/** How a tree's row lies (Pragmatic's tree-item hitbox): an open folder's (`expanded`), the last in its folder's, or any other. */
+/**
+ * How a tree's row lies (Pragmatic's tree-item hitbox): an open folder's (`expanded`), the last in its folder's, or any other.
+ * @since kuraa.drag 1.0
+ */
 type TreeItemMode = 'standard' | 'expanded' | 'last-in-group';
 /**
  * Where on a tree's row a drop lands (Pragmatic's tree-item hitbox, as its instructions are): above it, below it, into
  * it, out of its folder to `desiredLevel` (the last row in a folder, dragged left of its indent), or what was wanted
  * where it is blocked.
+ * @since kuraa.drag 1.0
  */
 type TreeInstruction = {
     type: 'reorder-above';
@@ -1601,6 +1798,7 @@ type TreeInstruction = {
  * How a drop target says where on it a drop lands: by its nearer edge, top or bottom (`vertical`, a list's rows) or
  * left or right (`horizontal`, cards in a row), or by a tree's instruction, from the row's level, the indent per level
  * and how the row lies.
+ * @since kuraa.drag 1.0
  */
 type DragHitbox = 'vertical' | 'horizontal' | {
     tree: {
@@ -1609,12 +1807,18 @@ type DragHitbox = 'vertical' | 'horizontal' | {
         mode: TreeItemMode;
     };
 };
-/** Where on a drop target a drop lands, as its hitbox says: an edge, or a tree's instruction; neither, for one with no hitbox. */
+/**
+ * Where on a drop target a drop lands, as its hitbox says: an edge, or a tree's instruction; neither, for one with no hitbox.
+ * @since kuraa.drag 1.0
+ */
 interface DropPlace {
     readonly edge: DragEdge | null;
     readonly instruction: TreeInstruction | null;
 }
-/** Something dragged, as a drop target and `onDrag` are told of it. */
+/**
+ * Something dragged, as a drop target and `onDrag` are told of it.
+ * @since kuraa.drag 1.0
+ */
 interface Dragged {
     /**
      * What an item of this component's own carries (`item`'s `data`); undefined for any other's, whose data is kept
@@ -1636,7 +1840,10 @@ interface Dragged {
     readonly x: number;
     readonly y: number;
 }
-/** What an element made an item to drag carries (`PageDrag.item`). */
+/**
+ * What an element made an item to drag carries (`PageDrag.item`).
+ * @since kuraa.drag 1.0
+ */
 interface DragItem {
     /**
      * Its component's own data, which only its own targets read (a function is asked as the drag starts). Kept in the
@@ -1649,7 +1856,10 @@ interface DragItem {
      */
     file?: string | (() => string | null);
 }
-/** What an element that takes drags does with them (`PageDrag.target`). */
+/**
+ * What an element that takes drags does with them (`PageDrag.target`).
+ * @since kuraa.drag 1.0
+ */
 interface DragTarget {
     /**
      * Whether it takes this drag here now, asked again as it moves (and ⌥ is pressed): where not said, its own items, a
@@ -1675,7 +1885,10 @@ interface DragTarget {
     /** Dropped on it, as the innermost target taking it (one inside another taking it too leaves it be). */
     drop(dragged: Dragged, where: DropPlace): void;
 }
-/** A drag of the page, as `onDrag` is told of it: begun, moved, ended (dropped on a target that took it, or not). */
+/**
+ * A drag of the page, as `onDrag` is told of it: begun, moved, ended (dropped on a target that took it, or not).
+ * @since kuraa.drag 1.0
+ */
 interface DragProgress {
     readonly phase: 'start' | 'move' | 'end';
     readonly dragged: Dragged;
@@ -1686,6 +1899,7 @@ interface DragProgress {
  * Drags (0426 H4), with the page's one copy of what drags: a component's rows dragged and dropped, by edges or a tree's
  * instructions, lists scrolled near their edges, and the computer's files. Each returns how to stop, and is undone as
  * the part stops.
+ * @since kuraa.drag 1.0
  */
 interface PageDrag {
     /** An element made an item to drag: its own data, a workspace file's drag, or both. Not dragged while it carries neither. */
@@ -1702,7 +1916,9 @@ interface PageDrag {
 }
 /**
  * The window (0417 §3): its primitives (a menu, a popover, a dialog, a choice, the questions; surfaces opened and closed
- * by their id), and what the main area, Settings and the page alone show.
+ * by their id), and what the main area, Settings and the page alone show. The point `kuraa.page.window` (0434 §5): a
+ * manifest names it (`"requires": { "kuraa.page.window": "1.0" }`) for its part to be given `ctx.window`.
+ * @since kuraa.page.window 1.0
  */
 interface PageWindow extends FeatureWindow {
     /** A folder ('' the top level) shown in the main area, in a folder view (0142): whether it was. */
@@ -1738,6 +1954,8 @@ interface PageWindow extends FeatureWindow {
      * editor gives for it over its view, for as long as that view is shown: the shell keeps the frames in it (one open at a
      * time, Escape, focus given and taken back), and a surface opened by `open` goes over the editor named, the one with
      * the focus, else the open document's. An editor inside another (a composition's) has its own. Returns how to stop.
+     * ProseMirror's view, so `kuraa.prosemirror`'s (0434 §6).
+     * @since kuraa.prosemirror 1.2
      */
     overEditor(element: HTMLElement, view: EditorView): () => void;
     /**
@@ -1760,7 +1978,10 @@ interface PageWindow extends FeatureWindow {
      */
     modalOpen(): boolean;
 }
-/** A component's `editor` command (`PageWindow.editorCommands`). */
+/**
+ * A component's `editor` command (`PageWindow.editorCommands`).
+ * @since kuraa.page.window 1.0
+ */
 interface EditorCommand {
     /** The feature whose it is, and its id within the feature. */
     readonly feature: string;
@@ -1771,8 +1992,9 @@ interface EditorCommand {
 }
 /**
  * What a page part is given (0417 §3): the base (who, how the feature stands, its settings, its routes, the device, the
- * services it names), the workspace's files, and the window. Every subscription made through it is undone as the part
- * stops, after its own `close`.
+ * services it names), the workspace's files, and the window; the files, the window and the drags each only where its
+ * manifest names their point (0434 §5). Every subscription made through it is undone as the part stops, after its own
+ * `close`.
  */
 interface PageContext {
     /** You, as the app knows you. */
@@ -1816,12 +2038,27 @@ interface PageContext {
      * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6); documents' rooms
      * (`kuraa.rooms`, 0423 §4: a document's live state, `workspace.live` in its `may`); what a document's format does in an
      * editor and the blocks drawn in it (`kuraa.formats`, `kuraa.blocks`, 0423 §4). Ask each time it is wanted.
+     *
+     * Asked by its point's token (0468): `ctx.service(KURAA_RENDERS)`, `ctx.service(REFERENCE_LIBRARIES)`, which gives
+     * the service's type; refused (it throws) for a token of another major than its manifest names. The core's
+     * (`always`) are always given; another feature's are null where it is not in use. Asked by name, as before 0468,
+     * until page-kit's next planned major (0434 §2).
      */
+    service<T extends object>(point: ServicePoint<T> & {
+        readonly always: true;
+    }): T;
+    service<T extends object>(point: ServicePoint<T>): T | null;
+    /** @deprecated Since 0468: by its point's token (`ctx.service(KURAA_SYNC_STATE)`). */
     service(name: 'kuraa.sync-state'): SyncStateService;
+    /** @deprecated Since 0468: by its point's token. */
     service(name: 'kuraa.rooms'): RoomsService;
+    /** @deprecated Since 0468: by its point's token. */
     service(name: 'kuraa.formats'): FormatsService;
+    /** @deprecated Since 0468: by its point's token. */
     service(name: 'kuraa.blocks'): BlocksService;
+    /** @deprecated Since 0468: by its point's token. */
     service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
+    /** @deprecated Since 0468: by its point's token. */
     service<T extends object = object>(name: FeatureServiceName): T | null;
     /**
      * A slot's provider (0417 §7), as the part that uses one reads it: the one chosen in Settings, where it is in use,
@@ -1855,16 +2092,35 @@ interface PageContext {
      * What the components in use contribute to one of its own points (0146), in the order components are listed: each
      * function guarded. Throws if its manifest does not provide the point (`provides`, 0403).
      */
-    contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+    contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
     /** Be told when what is contributed to its points may have changed. Returns how to stop. */
     onContributions(fn: () => void): () => void;
-    /** The workspace's files. */
+    /**
+     * The workspace's files. Only where its manifest names `kuraa.page.files` (0434 §5): each refuses, saying so, where it
+     * does not.
+     * @since kuraa.page.files 1.0
+     */
     files: PageFiles;
-    /** The window. */
+    /**
+     * The window. Only where its manifest names `kuraa.page.window` (0434 §5): each refuses, saying so, where it does not.
+     * @since kuraa.page.window 1.0
+     */
     window: PageWindow;
-    /** Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. */
+    /**
+     * Drags (0426 H4): items, targets, lists scrolled, the computer's files, with the page's one copy of what drags. Only
+     * where its manifest names `kuraa.drag` (0434 §5): each refuses, saying so, where it does not.
+     * @since kuraa.drag 1.0
+     */
     drag: PageDrag;
 }
+/**
+ * A page part's context in `kuraa.page` 5 (0434 §2, §5): the same shape as 6's, but `drag`, `files` and `window` given
+ * whatever its manifest names, where 6 gives each only to a part naming its point (`kuraa.drag`, `kuraa.page.files`,
+ * `kuraa.page.window`). What a part whose manifest names `kuraa.page` 5 is given, through its translation
+ * (translate/kuraa-page-5.ts).
+ * @since kuraa.page 5.0
+ */
+type PageContext5 = PageContext;
 /** What a page part gives, as it starts: its contributions, its services, its styles, and how to stop. */
 interface PagePart {
     /**
@@ -1875,10 +2131,11 @@ interface PagePart {
     /**
      * Services it offers other features' page parts (0298), each by a name under its own id (`devices.pdf-links`) that
      * its manifest provides (0403), its type published from its `/contract`: made here, its context in their closure.
-     * Another feature has one with `ctx.service(name)`, only where its manifest names it, while both are in use; gone as
-     * this part stops.
+     * Another feature has one with `ctx.service(POINT)`, only where its manifest names it, while both are in use; gone as
+     * this part stops. Given as offers (0468), `[offer(PDF_LINKS, links)]`, each checked against its point's type; a map
+     * of names, as before 0468, is taken until page-kit's next planned major (0434 §2).
      */
-    services?: {
+    services?: readonly Offer[] | {
         readonly [name: FeatureServiceName]: object;
     };
     /** CSS put on the page while the feature is on, and taken away as it goes out of use. */
@@ -1912,7 +2169,7 @@ interface Page {
  * context, called as the feature comes into use, which returns its contributions, its services, its styles and how to
  * stop; with `{ navigation: true }` where it draws navigation or what navigation shows. A page module's default export
  * (or a list of them).
- * @since kuraa.page 5.0
+ * @since kuraa.page 6.0
  */
 declare function definePage(id: string, page: PageFunction, options?: PageOptions): Page;
 /** Whether a page module's export is a page part (`definePage`). */
@@ -1922,16 +2179,16 @@ declare const isPage: (x: unknown) => x is Page;
  * A region of the window (0417 §2): `navigation`, the column at the left (the sidebar), one surface at a time;
  * `side`, the right-hand column (the inspector's); `beside`, next to the open document (today's side panels); `foot`,
  * a low strip at the page's foot, for a count or a status (0120), each beside the others, shown while the page is alone
- * too. A surface in a region stays until it is closed. @since shell.surfaces 1.0
+ * too. A surface in a region stays until it is closed. @since shell.surfaces 2.0
  */
 type SurfaceRegion = 'navigation' | 'side' | 'beside' | 'foot';
 /**
  * A place in the window's layer, for what comes and goes (0417 §2): `dialog`, over the whole page, modal (quick open);
  * `over`, over the open document's top left (the Outline's); `over-editor`, over an editor's top right, each editor
- * its own (find's bar). One surface at a time in each: one opened closes the one before. @since shell.surfaces 1.0
+ * its own (find's bar). One surface at a time in each: one opened closes the one before. @since shell.surfaces 2.0
  */
 type SurfaceLayer = 'dialog' | 'over' | 'over-editor';
-/** Where the shell places a surface: in a region, or in the layer. @since shell.surfaces 1.0 */
+/** Where the shell places a surface: in a region, or in the layer. @since shell.surfaces 2.0 */
 type SurfacePlace = {
     region: SurfaceRegion;
     layer?: never;
@@ -1948,10 +2205,10 @@ type SurfacePlace = {
  * - `hidden`: not shown at a phone's width (navigation's own menu stands in for one in `navigation`).
  *
  * Where not said: a drawer in `navigation`, a sheet in `side` and `beside`, and in the layer as on a computer.
- * @since shell.surfaces 1.0
+ * @since shell.surfaces 2.0
  */
 type SurfaceNarrow = 'drawer' | 'sheet' | 'full' | 'hidden';
-/** How a surface is opened by its keys: a command the shell makes for it. @since shell.surfaces 1.0 */
+/** How a surface is opened by its keys: a command the shell makes for it. @since shell.surfaces 2.0 */
 interface SurfaceOpens {
     /**
      * The command's id among its feature's commands (a menu names it as `{ command }`): the surface's id after its
@@ -1973,7 +2230,7 @@ interface SurfaceOpens {
 /**
  * The frame the shell keeps around a surface, as the surface is given it. What a frame in a region or a layer has of
  * its own: the navigation region's, the core's navigation (`navigation`); the over-editor layer's, its editor
- * (`editor`). @since shell.surfaces 1.0
+ * (`editor`). @since shell.surfaces 2.0
  */
 interface SurfaceFrame {
     /** The surface's id. */
@@ -1990,7 +2247,11 @@ interface SurfaceFrame {
     close(): void;
     /** Whether its narrow form is in use now (the window is as narrow as its form is for). */
     narrow(): boolean;
-    /** The editor it is over, in the over-editor layer; null elsewhere. */
+    /**
+     * The editor it is over, in the over-editor layer; null elsewhere. ProseMirror's view, so `kuraa.prosemirror`'s (0434
+     * §5): a surface reading it names that point.
+     * @since kuraa.prosemirror 1.2
+     */
     readonly editor: EditorView | null;
     /**
      * The open document, beside which it is drawn (in `beside`, `side`, `foot`, and the `over` and `dialog` layers);
@@ -2008,11 +2269,16 @@ interface SurfaceFrame {
      */
     readonly navigation: NavigationRegion | null;
 }
-/** The open document, as a surface beside it is given it (`SurfaceFrame.document`). @since shell.surfaces 1.0 */
+/** The open document, as a surface beside it is given it (`SurfaceFrame.document`). @since shell.surfaces 2.0 */
 interface SurfaceDocument {
     /** Its path, if one is open (it changes: `onChange` says when); the document's while a version is shown in its place. */
     path(): string | null;
-    /** Its live view, while it is open and ready; null while a version is shown in its place. */
+    /**
+     * Its live view, while it is open and ready; null while a version is shown in its place. ProseMirror's view, so
+     * `kuraa.prosemirror`'s (0434 §5): a surface reading it names that point. As `opened()?.view()` gives it, where the
+     * open document's surface is ProseMirror's.
+     * @since kuraa.prosemirror 1.2
+     */
     view(): EditorView | null;
     /** Its state for the surface's feature, while it is open. */
     state(): FeatureState | null;
@@ -2039,7 +2305,7 @@ interface SurfaceDocument {
 /**
  * What the core gives a surface in the navigation region (`SurfaceFrame.navigation`): the workspace, its connection, the
  * core's menus, the search, the views, and putting navigation away. Everything here is the core's: navigation only
- * places it. @since shell.surfaces 1.0
+ * places it. @since shell.surfaces 2.0
  */
 interface NavigationRegion {
     /**
@@ -2069,10 +2335,15 @@ interface NavigationRegion {
     /**
      * `chosen`: told of a workspace chosen from this menu, the open one too, before it is opened (0429: navigation
      * then shows it, leaving a person's view).
-     * @since shell.surfaces 1.1
+     * @since shell.surfaces 2.0
      */
     o?: {
         chosen?(id: string): void;
+        /**
+         * The workspaces alone, to choose among: none to add, no Settings, not `more` (0429: *Into ▾* above a view of yours).
+         * @since shell.surfaces 2.0
+         */
+        workspacesOnly?: boolean;
     }): void;
     /** Settings, opened at the open workspace (with none open, at yours): for navigation's own button for it (0186). */
     settings(): void;
@@ -2123,7 +2394,7 @@ interface NavigationRegion {
     /**
      * The navigation views that are on, from every feature (their contributions to `shell.views`, 0424), each to draw
      * where navigation chooses; `keys`: those that show it, where it has any it was given (0176); `scope`, whose it is
-     * (0429, `NavigationView.scope`; `@since shell.surfaces 1.1`), `'workspace'` where the view does not say.
+     * (0429, `NavigationView.scope`; shell.surfaces 1.1), `'workspace'` where the view does not say.
      */
     views(): {
         key: string;
@@ -2153,10 +2424,10 @@ interface NavigationRegion {
  * What a surface draws, into the element of its frame, and how to stop: told how it closed (`escape`, `away`: the
  * shell closed it, its editor gone, another opened in the layer as `replaced`; `done`: its own `close`), once it is off
  * the page and focus is back where the shell gives it. A transient surface is drawn each time it opens; one in a
- * region, while it is in place. @since shell.surfaces 1.0
+ * region, while it is in place. @since shell.surfaces 2.0
  */
 type SurfaceMount = (element: HTMLElement, surface: SurfaceFrame) => ((how: WindowClosing) => void) | void;
-/** A surface (0417 §2): a contribution to `shell.surfaces`. @since shell.surfaces 1.0 */
+/** A surface (0417 §2): a contribution to `shell.surfaces`. @since shell.surfaces 2.0 */
 interface Surface {
     /**
      * Its id, as `ctx.window.open` names it: its feature's id (`quickopen`, `sidebar`), or that, a dot, and a name of its
@@ -2195,12 +2466,25 @@ interface Surface {
      * The points it offers (0418 §5), declared in its feature's `/contract`, which other components contribute to: each
      * provided by its feature's manifest.
      */
-    offers?: readonly ExtensionPoint[];
+    offers?: readonly ContributionPoint[];
     /** Drawn into its frame's element, given the frame: its feature's context is in `definePage`'s closure. */
     mount: SurfaceMount;
 }
-/** The shell's surfaces (0417 §2), version 1: a feature contributes one with `contribute(SHELL_SURFACES, …)`. @since shell.surfaces 1.0 */
-declare const SHELL_SURFACES: ExtensionPoint<Surface>;
+/** `shell.surfaces` 2.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
+declare const SHELL_SURFACES_2: ContributionPoint<Surface>;
+/**
+ * A surface in shell.surfaces 1: the same shape as 2's, its frame's editor view (`SurfaceFrame.editor`) and the open
+ * document's (`SurfaceDocument.view()`) given whatever its manifest names, where 2 has them `kuraa.prosemirror`'s
+ * (0434 §5). Served: a component naming `shell.surfaces` 1 is taken to name `kuraa.prosemirror` 1.2 too.
+ * @since shell.surfaces 1.0
+ */
+type Surface1 = Surface;
+/**
+ * `shell.surfaces` 1.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
+ * §4); new code contributes to `SHELL_SURFACES_2`.
+ * @since shell.surfaces 1.0
+ */
+declare const SHELL_SURFACES: ContributionPoint<Surface>;
 /** Whether an id is one a feature may give a surface: its own, or its own, a dot, and a name. */
 declare const surfaceIdOf: (feature: string, id: string) => boolean;
 
@@ -2270,6 +2554,7 @@ declare function openIn(e: {
 /**
  * Something that can be done now, by name (0192: the commands Go to file lists after `>`): the core's own (Back, a pane
  * beside, Source, Save version…) and every component's command and panel that may be used where the person is.
+ * @since kuraa.page.window 1.0
  */
 interface PaletteCommand {
     id: string;
@@ -2299,7 +2584,10 @@ interface NavigationFile {
     /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
     notSynced?: string;
 }
-/** Other workspaces this device holds, as a link may import a document of theirs (0415). */
+/**
+ * Other workspaces this device holds, as a link may import a document of theirs (0415).
+ * @since kuraa.page.files 1.0
+ */
 interface Elsewhere {
     /** Each other workspace open here, by the hub's id, with its name. */
     workspaces: {
@@ -2327,6 +2615,7 @@ type ComponentKind = 'formats' | 'blocks' | 'features';
  * A place in Settings to open it at (0183): one of its sections; in Components, a kind's tab, and one component of
  * it, whose own settings open (a sync's, a reference library's, a device's; a feature's for the workspace, else
  * yours), where it has any. A kind or a component the host does not have: Settings opens at the section.
+ * @since kuraa.page.window 1.0
  */
 type SettingsPlace = {
     section: 'you' | 'device' | 'document' | 'workspace' | 'host';
@@ -3020,22 +3309,35 @@ interface ThemeEditorContext {
  * dropped on a pane opens there, or in a new pane beside it). A component that drags no rows of its own makes and takes
  * one with `ctx.files.dragFile` and `ctx.files.dropTarget` (0424), as the sidebar's header does (to the top level); a
  * row of its own carries one too with `ctx.drag.item`'s `file` (0426 H4).
+ * @since kuraa.page.files 1.0
  */
 declare const FILE_DRAG = "kuraa-path";
-/** A dropped file, and its path in the folder dropped ('' for one dropped on its own). */
+/**
+ * A dropped file, and its path in the folder dropped ('' for one dropped on its own).
+ * @since kuraa.page.files 1.0
+ */
 interface DroppedFile {
     file: File;
     path: string;
 }
-/** An item dropped, as it was while the drop went on: its file, and its entry (a folder's, to walk). */
+/**
+ * An item dropped, as it was while the drop went on: its file, and its entry (a folder's, to walk).
+ * @since kuraa.page.files 1.0
+ */
 interface DroppedItem {
     file: File | null;
     entry: FileSystemEntry | null;
 }
-/** The items dropped, taken while the drop is going on (in the drop's own handler, before any await). */
+/**
+ * The items dropped, taken while the drop is going on (in the drop's own handler, before any await).
+ * @since kuraa.page.files 1.0
+ */
 declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
-/** The files dropped: those on their own as they came, and each folder's, walked (at most 10,000 of them). */
+/**
+ * The files dropped: those on their own as they came, and each folder's, walked (at most 10,000 of them).
+ * @since kuraa.page.files 1.0
+ */
 declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
 
-export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BLOCKS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_ROOMS, KURAA_SYNC_STATE, POINTS, SERVED, SHELL_MENUS, SHELL_PROVIDERS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_TABS, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FormatsService, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, ProseMirrorRoom, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellProviders, ShellSearch, Surface, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

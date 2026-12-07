@@ -29,6 +29,14 @@
 //   pnpm release 0.3.0-beta.1                a pre-release: installed apps do not update to it
 //   pnpm release 0.2.0 --dry-run             say what would be done, and do nothing
 //   pnpm release 0.2.0 --untested            whatever passed on the commit (a flaky browser test, say)
+//   pnpm release 0.2.0 --when-green          its candidate released by GitHub once CI passes on it (0452): checked now
+//                                            as far as it can be, the notes left on the candidate (refs/notes/release);
+//                                            released at once where CI has passed already, refused where it failed
+//   pnpm release 0.2.0 --on-green            what the release-on-green workflow runs as CI finishes on a candidate:
+//                                            released where it was asked (--when-green) and all three have passed;
+//                                            nothing, said, otherwise
+//   pnpm release 0.2.0                       (here, after a release on green) the candidate here brought to it, for
+//                                            merge-to-main
 //
 // A release starts by pushing main here to origin as it is (--candidate, or the first run with no candidate): GitHub runs
 // the Release workflow as origin's main has it. Only forward: where origin's main has commits main here lacks, it stops.
@@ -94,9 +102,18 @@ const atIndex = args.indexOf('--at');
 const at = atIndex >= 0 ? args[atIndex + 1] : undefined;
 if (atIndex >= 0 && (!at || at.startsWith('--'))) fail('--at takes a commit: pnpm release <version> --at <commit>');
 const notesIndex = args.indexOf('--notes');
-const notesGiven = notesIndex >= 0 ? args[notesIndex + 1] : undefined;
+let notesGiven = notesIndex >= 0 ? args[notesIndex + 1] : undefined;
 if (notesIndex >= 0 && (!notesGiven || notesGiven.startsWith('--'))) fail('--notes takes a file: pnpm release <version> --notes <file>');
 const version = args.find((a, i) => !a.startsWith('--') && (atIndex < 0 || i !== atIndex + 1) && (notesIndex < 0 || i !== notesIndex + 1));
+// Released by GitHub once CI passes (0452): asked for here (--when-green), done by the workflow (--on-green).
+const whenGreen = args.includes('--when-green');
+const onGreen = args.includes('--on-green');
+if ((whenGreen || onGreen) && (candidating || untested || at)) fail('--when-green and --on-green release a candidate\'s tip, once CI has passed on it: not with --candidate, --at or --untested');
+if (onGreen && notesGiven) fail('--on-green takes the notes left with --when-green, not --notes');
+/** Where the notes of a release asked for on green are kept: a note on a commit of its candidate (0452). */
+const NOTES_REF = 'refs/notes/release';
+/** A note's first line, naming the release it asks for; the notes follow, after a blank line. */
+const intentHead = (t) => `Kuraa-Release: ${t}`;
 
 /** A tree: base's, with each file at its path holding its text. Made in an index of its own: no working tree is touched. */
 function treeWith(base, files) {
@@ -148,12 +165,14 @@ const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(
 
 // Candidate branches on origin already in its main: their fix and version are in main, so they go (the Release
 // workflow deletes a candidate's once it has published, too). release/* are what releases were pushed to before 0272.
-// The tags keep the commits. Not the newest release's: its Release workflow may still be under way.
+// The tags keep the commits. Not the newest release's: its Release workflow may still be under way. Nor a candidate
+// not yet released: since main is pushed as a release starts (0416), one with no fix yet is in origin's main at once.
 (function prune() {
   const main = git('rev-parse', 'refs/remotes/origin/main');
+  const released = (ref) => !ref.startsWith('refs/heads/candidate/') || Boolean(git('tag', '--list', ref.slice('refs/heads/candidate/'.length)));
   const done = git('ls-remote', '--heads', 'origin', 'refs/heads/release/*', 'refs/heads/candidate/*')
     .split('\n').filter(Boolean).map((l) => l.split('\t'))
-    .filter(([s, ref]) => !ref.endsWith(`/${last}`) && ok('merge-base', '--is-ancestor', s, main))
+    .filter(([s, ref]) => !ref.endsWith(`/${last}`) && released(ref) && ok('merge-base', '--is-ancestor', s, main))
     .map(([, ref]) => ref.slice('refs/heads/'.length));
   if (!done.length) return;
   if (dry) return console.log(`release: would delete ${done.join(', ')} on origin (in its main already)`);
@@ -164,13 +183,104 @@ const last = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter(
 // A version exactly as semver writes one (not v1.2.3, nor build metadata), compared as semver does.
 if (!version || semver.valid(version) !== version) fail('give the version to release, as 1.2.3 (or 1.2.3-beta.1 for a pre-release)');
 const tag = `v${version}`;
-if (git('tag', '--list', tag)) fail(`${tag} is a tag already`);
-if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) fail(`${tag} is a tag on origin already`);
 
 // The candidate branch (0272): here, in a worktree of its own; and on origin, where CI runs on it.
 const branch = `candidate/${tag}`;
-const where = join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), '.claude/worktrees', `candidate-${tag}`);
+const mainCheckout = resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..');
+const where = join(mainCheckout, '.claude/worktrees', `candidate-${tag}`);
 const pushedCandidate = sha(`refs/remotes/origin/${branch}`);
+// The notes (0261), as written for the release: in the main checkout, whichever checkout this runs in, and not in git.
+const draftNotesFile = join(mainCheckout, 'release-notes', `${tag}.md`);
+
+const tagOnOrigin = Boolean(git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`));
+if (tagOnOrigin && onGreen) {
+  console.log(`release: ${tag} is released already: nothing to do`);
+  process.exit(0);
+}
+// Released on green (0452): its release commit tagged on origin, on the candidate there, or after the candidate here
+// (origin's goes once the release is published); brought here, for merge-to-main to bring the version (and any fix) into
+// main, as after a release made here.
+const releasedAt = tagOnOrigin ? sha(`refs/tags/${tag}`) : null;
+const candidateHere = sha(`refs/heads/${branch}`);
+if (releasedAt && !candidating && !at && !whenGreen && (releasedAt === pushedCandidate || (candidateHere && ok('merge-base', '--is-ancestor', candidateHere, releasedAt)))) {
+  if (dry) {
+    console.log(`release: ${tag} is out (released on green, or from another checkout); would bring ${branch} here to it (${short(releasedAt)}), for merge-to-main`);
+    process.exit(0);
+  }
+  const why = bringHere(releasedAt, candidateHere ?? git('rev-parse', `${releasedAt}^`));
+  // The notes are in the tag, and on the release's page: the file is done with.
+  rmSync(draftNotesFile, { force: true });
+  rmSync(draftNotesFile.replace(/\.md$/, '.commit'), { force: true });
+  console.log(
+    why
+      ? `release: ${tag} is out (released on green, or from another checkout). ${branch} here was not moved to it (${why}): bring ${short(releasedAt)} onto it (git merge --ff-only ${short(releasedAt)}), then merge-to-main there`
+      : `release: ${tag} is out (released on green, or from another checkout), and ${branch} is at it here, in ${checkoutOf(branch) ?? where}. Main gets the version (and any fix) by merge-to-main there (pnpm install first)`,
+  );
+  process.exit(0);
+}
+if (git('tag', '--list', tag)) fail(`${tag} is a tag already`);
+if (tagOnOrigin) fail(`${tag} is a tag on origin already`);
+
+/** The candidate here at the release commit, made after `tested`, for merge-to-main to bring it into main. Why it could not be, or null. */
+function bringHere(released, tested) {
+  if (!sha(`refs/heads/${branch}`)) {
+    try {
+      run(['worktree', 'add', '-q', '-b', branch, where, released], { stdio: 'pipe' });
+      return null;
+    } catch (e) {
+      return `the worktree could not be made: ${String(e.stderr ?? e.message).trim()}`;
+    }
+  }
+  if (sha(`refs/heads/${branch}`) === released) return null;
+  return fastForward(branch, released, tested);
+}
+
+/**
+ * The notes a release on green was asked with (0452), and the commit they were left on: on the candidate's tip or a
+ * commit before it on the candidate (a fix pushed after the asking is released with them), back to where it left main.
+ * Null where it was not asked.
+ */
+function intentFor(tip) {
+  ok('fetch', '--quiet', 'origin', `+${NOTES_REF}:${NOTES_REF}`);
+  const base = ok('merge-base', tip, 'refs/remotes/origin/main') ? git('merge-base', tip, 'refs/remotes/origin/main') : null;
+  const head = `${intentHead(tag)}\n`;
+  for (const c of git('rev-list', '--first-parent', '-n', '100', tip).split('\n').filter(Boolean)) {
+    const text = ok('notes', `--ref=${NOTES_REF}`, 'show', c) ? run(['notes', `--ref=${NOTES_REF}`, 'show', c], { stdio: 'pipe' }) : '';
+    if (text.startsWith(head) || text === head.trim()) return { at: c, notes: text.slice(head.length).trim() };
+    if (c === base) break;
+  }
+  return null;
+}
+
+/** The notes left on commit c and pushed (0452), over any left there before; true once origin has them. */
+function leaveIntent(c, text) {
+  // Notes of other releases may be on origin's ref: taken first, so the push only adds (tried again if it moved).
+  for (let i = 0; i < 3; i++) {
+    ok('fetch', '--quiet', 'origin', `+${NOTES_REF}:${NOTES_REF}`);
+    run(['notes', `--ref=${NOTES_REF}`, 'add', '-f', '-F', '-', c], { input: text });
+    if (ok('push', '--quiet', 'origin', `${NOTES_REF}:${NOTES_REF}`)) return true;
+  }
+  return false;
+}
+
+// The workflow's run (0452): nothing where none was asked for, or there is no candidate; the notes asked with, taken.
+let intent = null;
+if (onGreen) {
+  if (!pushedCandidate) {
+    console.log(`release: origin has no ${branch}: nothing to release on green`);
+    process.exit(0);
+  }
+  intent = intentFor(pushedCandidate);
+  if (!intent) {
+    console.log(`release: ${tag} was not asked to be released on green (pnpm release ${version} --when-green): nothing to do`);
+    process.exit(0);
+  }
+  if (!intent.notes) fail(`the notes left for ${tag} on ${short(intent.at)} are empty: ask again (pnpm release ${version} --when-green) with notes written`);
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-release-notes-'));
+  notesGiven = join(dir, `${tag}.md`);
+  writeFileSync(notesGiven, `${intent.notes}\n`);
+}
+if (whenGreen && !pushedCandidate) fail(`origin has no ${branch} to release on green: make it first (pnpm release --candidate ${version}), with any fix pushed there`);
 
 // A release starts by pushing main here to origin, as it is (the owner, 2026-12-05): chats merge into main here and do
 // not push, so origin's main is only as new as the last release. The Release workflow is started by Check's run on a
@@ -286,10 +396,21 @@ if (candidating) {
   process.exit(0);
 }
 
+// On green (0452): what is still to pass, where nothing has failed: waited for, not refused.
+let waiting = [];
 if (repo && !untested) {
   if (commit) {
     const p = problems(await runs(`head_sha=${commit}`), commit);
-    if (p.length) fail([`${short(commit)}, the commit to release, has not passed every workflow:`, ...p.map((x) => `  - ${x}`), '  (--untested releases all the same)'].join('\n'));
+    const pending = p.filter((x) => / is still running on it| has not run on it/.test(x));
+    if ((whenGreen || onGreen) && p.length && pending.length === p.length) waiting = pending;
+    else if (onGreen && p.length) {
+      console.log([`release: ${tag} not released on green: ${short(commit)} has not passed every workflow:`, ...p.map((x) => `  - ${x}`), '  Fix it on the candidate and push, or re-run what was flaky: it is released once all three pass.'].join('\n'));
+      process.exit(0);
+    } else if (p.length) fail([`${short(commit)}, the commit to release, has not passed every workflow:`, ...p.map((x) => `  - ${x}`), '  (--untested releases all the same)'].join('\n'));
+    if (onGreen && waiting.length) {
+      console.log([`release: ${tag} waits for CI on ${short(commit)}:`, ...waiting.map((x) => `  - ${x}`)].join('\n'));
+      process.exit(0);
+    }
   } else {
     // The newest commit main was pushed at that passed all three: what was pushed after it is still being tested.
     const all = await runs('branch=main');
@@ -346,7 +467,7 @@ if (after.length) {
 // The notes (0261): drafted on the first run, for you to write; released with on the next, once the draft's first
 // line is gone. In the main checkout, whichever checkout this runs in, and not in git (.gitignore).
 // --notes: a file of notes written already, released with as it is; nothing drafted, and the file left where it is.
-const notesFile = notesGiven ? resolve(notesGiven) : join(resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..'), 'release-notes', `${tag}.md`);
+const notesFile = notesGiven ? resolve(notesGiven) : draftNotesFile;
 const again = `pnpm release ${args.join(' ')}`;
 // The commit they were drafted for, beside them: a later run may release a newer one, that more passed CI on.
 const draftedFor = notesFile.replace(/\.md$/, '.commit');
@@ -407,12 +528,38 @@ const kitsMoved = kits.filter((k) => k.from !== k.to);
 const kitFiles = Object.fromEntries(kitsMoved.map((k) => [k.pkg, withVersion(git('show', `${commit}:${k.pkg}`), k.to)]));
 for (const k of kitsMoved) console.log(`release: ${k.name}'s ${k.from} → ${k.to} (${k.why.join(', ')})`);
 
+// Asked for on green (0452), CI still running: everything that can be checked is, above; the notes are left on the
+// candidate, for the release-on-green workflow to release it with them once all three pass. Nothing else is made.
+if (whenGreen && waiting.length) {
+  const said = [`release: ${tag} will be released by GitHub once CI passes on ${branch} (now ${short(commit)}), with these notes. Still to pass:`, ...waiting.map((x) => `  - ${x}`)];
+  if (dry) {
+    console.log([...said, `release: would leave the notes on ${short(commit)} (${NOTES_REF}) and push them`].join('\n'));
+    process.exit(0);
+  }
+  if (!leaveIntent(commit, `${intentHead(tag)}\n\n${notes}\n`)) fail(`could not push the notes to origin's ${NOTES_REF} (git says why, above): nothing was asked; try again`);
+  console.log(
+    [
+      ...said,
+      '  Nothing needs this computer meanwhile. A fix pushed to the candidate is released with them too; something that fails',
+      `  holds it until it passes. Then, here: pnpm release ${version} brings ${branch} to the release, for merge-to-main.`,
+    ].join('\n'),
+  );
+  process.exit(0);
+}
+if (onGreen && intent.at !== commit) {
+  const since = git('log', '--first-parent', '--format=%h %s', `${intent.at}..${commit}`).split('\n').filter(Boolean);
+  console.log(`release: the notes were left on ${short(intent.at)}; pushed to the candidate since (${since.length}):`);
+  for (const l of since) console.log(`  ${l.slice(0, 110)}`);
+}
+
 const here = sha(`refs/heads/${branch}`);
 const steps = [
   `release it with the notes in ${notesFile} (${notes.split('\n').length} lines)`,
   `make a commit on ${short(commit)} that sets apps/tauri/package.json's version ${current} → ${version}${kitsMoved.map((k) => `, ${k.name}'s ${k.from} → ${k.to}`).join('')}, and tag it ${tag}`,
   `push it to origin's ${branch}, and ${tag}, alone: Check runs on it, then, once it passes, the Release workflow`,
-  here ? `move ${branch} here to it, for merge-to-main to bring it into main` : `make ${branch} here at it, in ${where}, for merge-to-main to bring it into main`,
+  onGreen
+    ? `leave ${branch} in the main checkout to its pnpm release ${version}, for merge-to-main to bring it into main`
+    : here ? `move ${branch} here to it, for merge-to-main to bring it into main` : `make ${branch} here at it, in ${where}, for merge-to-main to bring it into main`,
 ];
 if (dry) {
   console.log(['release: would', ...steps.map((s) => `  - ${s}`)].join('\n'));
@@ -443,17 +590,13 @@ if (!notesGiven) {
   rmSync(notesFile, { force: true });
   rmSync(draftedFor, { force: true });
 }
-// The branch here at the release commit, so merging it brings the version (and any fix) into main.
-let why = null;
-if (!here) {
-  try {
-    run(['worktree', 'add', '-q', '-b', branch, where, released], { stdio: 'pipe' });
-  } catch (e) {
-    why = `the worktree could not be made: ${String(e.stderr ?? e.message).trim()}`;
-  }
-} else {
-  why = fastForward(branch, released, commit);
+// On GitHub (0452): no checkout of the person's to bring it to; their pnpm release, once it is out, does (above).
+if (onGreen) {
+  console.log(`release: released on green. In the main checkout, pnpm release ${version} brings ${branch} to it, and merge-to-main there brings it into main.`);
+  process.exit(0);
 }
+// The branch here at the release commit, so merging it brings the version (and any fix) into main.
+const why = bringHere(released, commit);
 const checkout = checkoutOf(branch) ?? where;
 console.log(
   why

@@ -31,6 +31,7 @@ import { LocalTransport, type Transport } from './transport.js';
 import { isVersion } from './versions.js';
 import { heardNewerProtocol, heardRelease } from './versions.js';
 import { branchTips } from './tips.js';
+import type { MemberRecord } from './records.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
@@ -80,6 +81,11 @@ export interface NodeOptions {
   merges?: string;
   /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
   person?: Person | null;
+  /**
+   * Told once this node made this computer an identity, there being none (Self.ensurePerson, 0066): for the hub to
+   * open what waits on one (your settings, 0205), as it does when the identity is made from a page.
+   */
+  personMade?: () => void;
   /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
   vouched?: Vouched;
   /** This computer's signing key is held by a server (0174: a seat): it says so in each workspace, and vouches for it so. */
@@ -192,6 +198,8 @@ export interface NodeEvents {
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
   /** Work asked of this device, its answer, or a stop (0368, work.ts). */
   work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
+  /** A seat's ask for its person's workspaces, or its answer (0467, yoursAsk.ts). */
+  yours?(link: PeerLink, m: Extract<ControlMessage, { type: 'yours' | 'yours-answer' }>): void;
   /** A device of this workspace said what it offers to do (0368), in a hello. */
   offers?(link: PeerLink): void;
   /** Work whose result is a file, asked over a stream (0368: a render). */
@@ -202,6 +210,8 @@ export interface NodeEvents {
   welcome?(link: PeerLink, m: Extract<ControlMessage, { type: 'welcome' }>, fromServer?: boolean): void;
   /** The members changed (a device paired or removed). */
   members?(): void;
+  /** A key revoked as lost or stolen (0454), the record taken from another device. */
+  lost?(r: MemberRecord): void;
   /** A device turned this one away, saying why. */
   refused?(link: PeerLink, reason: string): void;
   /** Joining, this device is out of the workspace even with its own join counted: why (0099). */
@@ -366,6 +376,7 @@ export class PeerNode {
       log: (m) => this.o.log(m),
       name: () => this.name,
       person: () => this.o.person,
+      personMade: () => this.o.personMade?.(),
       vouched: () => this.o.vouched,
       signing: () => this.o.signing,
       revokedFile: () => this.o.revokedFile,
@@ -422,6 +433,10 @@ export class PeerNode {
       dial: (key) => this.dial(key),
       letGo: (link) => this.letGo(link),
       secretChanged: () => this.secretChanged(),
+      lost: (r) => this.events.lost?.(r),
+      keyEvents: async () => {
+        if (await this.self.followLog()) void this.membersChanged().catch(() => undefined);
+      },
       refresh: () => this.refresh(),
       retopic: () => this.retopic(),
       heads: () => this.heads(),
@@ -1129,6 +1144,10 @@ export class PeerNode {
     else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
       // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
       if (link.accepted && link.hello?.workspace === this.ws.id) this.events.work?.(link, m);
+    }
+    else if (m.type === 'yours' || m.type === 'yours-answer') {
+      // A seat asking a computer of its person's for their workspaces, or answered (0467): only between devices of this workspace (your settings'), let in.
+      if (link.hello?.workspace === this.ws.id) this.events.yours?.(link, m);
     }
     else if (m.type === 'data') {
       if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);

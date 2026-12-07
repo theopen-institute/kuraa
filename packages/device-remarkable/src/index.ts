@@ -194,7 +194,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
   return {
     id: 'remarkable',
     label: 'reMarkable',
-    description: 'A reMarkable paper tablet, through reMarkable’s cloud: documents sent to read and mark up on it.',
+    description: 'Send documents to your reMarkable tablet to read and mark up, through reMarkable’s cloud.',
     credential: {
       name: 'pairing',
       // A tablet paired in a browser seat is kept in the seat's own folder on its server (0385).
@@ -206,7 +206,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
       // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
       // it travels only where its person allows it first (0206: one computer for now, to be tried).
       travels: 'if-allowed',
-      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on changing it from Kuraa, and then only what you change there: the pages you edit, the folders you make, and what you move to its trash, which is never deleted for good. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
+      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable offers nothing narrower. Kuraa adds documents only to a folder named Kuraa and changes nothing else unless you switch on changing it from Kuraa; even then, nothing is deleted for good. Nothing goes into a workspace unless you bring it in or link it.',
       check: ({ secret }, ctx) => {
         if (!reach && ctx.fetch) reach = ctx.fetch as FetchFunction;
         return pair(secret);
@@ -433,6 +433,16 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               throw words(e, 'when opening the document');
             }
           },
+          // What each document is, for a folder linked whole (0465).
+          async formats(ids) {
+            try {
+              return await (await folder()).formats(ids);
+            } catch (e) {
+              throw words(e, 'when reading what your documents are');
+            } finally {
+              void keep();
+            }
+          },
           // A folder made, and folders and documents moved to the trash, as the person asks in the Devices view (0390),
           // which the core lets happen only while the person allows changing the tablet from Kuraa.
           async makeFolder(name, parent) {
@@ -449,6 +459,34 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               return await (await folder()).trash(ids, clientLibraryWriter(await client()));
             } catch (e) {
               throw words(e, 'when moving it to the trash');
+            } finally {
+              void keep();
+            }
+          },
+          // Moves, renames and notebooks made in a folder linked whole (0465, step 2), let happen as makeFolder is.
+          async move(ids, parent) {
+            try {
+              return await (await folder()).moveInto(ids, parent, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when moving it');
+            } finally {
+              void keep();
+            }
+          },
+          async rename(id, name) {
+            try {
+              return await (await folder()).renameItem(id, name, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when renaming it');
+            } finally {
+              void keep();
+            }
+          },
+          async makeNotebook(name, parent, pages) {
+            try {
+              return await (await folder()).makeNotebookIn(name, parent, pages, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when making the notebook');
             } finally {
               void keep();
             }

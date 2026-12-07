@@ -12,7 +12,7 @@
 // point gives nothing else: the ⋯ menu's foot (`editor.footer`'s document) and the inspector's section
 // (`inspector.sections`' `here`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
 import { SECTIONS } from '@kuraa-writer/inspector/contract';
 import WordsPanel from './WordsPanel.vue';
@@ -42,7 +42,7 @@ export const wordsClient = definePage('words', (ctx) => {
           return () => app.unmount();
         },
       }),
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: SURFACE,
         label: S.panel,
         place: { region: 'beside' },

@@ -85,7 +85,7 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
   return { text: d.lastSeen ? S.devices.lastSeen(time(new Date(d.lastSeen).toISOString())) : S.devices.isOffline };
 }
 
-/** Behind for this long, a server is said to be (0112): a moment's delay is only work on its way. */
+/** Behind for this long, a server is said to be (0112): until then it is said to be taking your work in (0459). */
 const SAY_BEHIND_MS = 2 * 60_000;
 /** Behind for this long, members no longer rely on it to pass work on (peers.ts, SERVER_BEHIND_MS). */
 export const LONG_BEHIND_MS = 10 * 60_000;
@@ -93,15 +93,16 @@ export const LONG_BEHIND_MS = 10 * 60_000;
 export const NO_CONTACT_MS = 30 * 60_000;
 /**
  * Whether a server holds this device's latest work (0112), from its devices
- * connected here: 'holds', 'behind' (since when) once for more than a moment, or
- * null where none of its devices is connected.
+ * connected here: 'holds' only where it does; 'taking' while it has lacked it for
+ * a moment, the work on its way (0459: never said to be held before it is);
+ * 'behind' (since when) after that; null where none of its devices is connected.
  */
-export function serverHolds(ds: Device[], now = Date.now()): { state: 'holds' } | { state: 'behind'; since: number; long: boolean } | null {
+export function serverHolds(ds: Device[], now = Date.now()): { state: 'holds' } | { state: 'taking'; since: number } | { state: 'behind'; since: number; long: boolean } | null {
   const on = ds.filter((d) => d.online && d.holdsMine !== undefined);
   if (!on.length) return null;
   if (on.some((d) => d.holdsMine)) return { state: 'holds' };
   const since = Math.min(...on.map((d) => d.behindSince ?? now));
-  return now - since < SAY_BEHIND_MS ? { state: 'holds' } : { state: 'behind', since, long: now - since >= LONG_BEHIND_MS };
+  return now - since < SAY_BEHIND_MS ? { state: 'taking', since } : { state: 'behind', since, long: now - since >= LONG_BEHIND_MS };
 }
 
 /** How a server says it stands (0121), from its devices connected here: the latest said; null where none said. */

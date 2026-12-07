@@ -87,6 +87,19 @@ declare module 'hypercore-crypto' {
   export default crypto;
 }
 
+/** libsodium's sealed boxes, as the settings key reaches each computer of yours sealed to its box key (0454). */
+declare module 'sodium-universal' {
+  const sodium: {
+    crypto_box_PUBLICKEYBYTES: number;
+    crypto_box_SECRETKEYBYTES: number;
+    crypto_box_SEALBYTES: number;
+    crypto_box_keypair(publicKey: Buffer, secretKey: Buffer): void;
+    crypto_box_seal(out: Buffer, message: Buffer, publicKey: Buffer): void;
+    crypto_box_seal_open(out: Buffer, sealed: Buffer, publicKey: Buffer, secretKey: Buffer): boolean;
+  };
+  export default sodium;
+}
+
 declare module 'hyperdht/testnet.js' {
   export interface Testnet { bootstrap: unknown[]; nodes: { address(): { port: number } }[]; destroy(): Promise<void> }
   export default function createTestnet(size?: number): Promise<Testnet>;
@@ -96,7 +109,15 @@ declare module 'hyperdht' {
   import type { Duplex } from 'node:stream';
   import type { EventEmitter } from 'node:events';
   export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
-  export interface NoiseSocket extends Duplex { remotePublicKey: Buffer; publicKey: Buffer }
+  export interface NoiseSocket extends Duplex {
+    remotePublicKey: Buffer;
+    publicKey: Buffer;
+    rawStream?: { remoteHost?: string };
+    /** Noise's handshake hash, the same at both ends of this connection alone: set once it is open. */
+    handshakeHash: Buffer | null;
+    /** Settled once the handshake is done (false: it failed). */
+    opened: Promise<boolean>;
+  }
   export interface DhtServer extends EventEmitter {
     listen(keyPair: KeyPair): Promise<void>;
     close(): Promise<void>;
@@ -115,6 +136,8 @@ declare module 'hyperdht' {
     toArray(opts?: { limit?: number }): { host: string; port: number }[];
     createServer(opts: { firewall?(remotePublicKey: Buffer): boolean } | undefined, onconnection: (socket: NoiseSocket) => void): DhtServer;
     createRawStream(opts?: unknown): unknown;
+    /** A Noise connection to whoever listens under `publicKey`. */
+    connect(publicKey: Buffer, opts?: { keyPair?: KeyPair }): NoiseSocket;
     destroy(opts?: { force?: boolean }): Promise<void>;
   }
 }

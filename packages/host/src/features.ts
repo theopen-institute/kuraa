@@ -27,12 +27,13 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
   type Contribution, type Extending,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, contributionsAsNewest, givenAs, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, serviceName, servicesByName, type ServicePoint, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
+import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
@@ -127,6 +128,10 @@ export interface FeaturePort {
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
   setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
+  /** A file or folder renamed or moved as the file tree does it (file-moves.ts, 0465): its commit. */
+  renameFile(from: string, to: string, o: { title?: string; message?: string; by: Person | null }): Promise<string | null>;
+  /** A file or folder deleted as the file tree does it, undoably (file-moves.ts, 0397, 0465): its commit. */
+  deleteFile(path: string, o: { message?: string; by: Person | null }): Promise<string | null>;
   /**
    * A workspace file changed as its person may change it (0196, step 10: WorkspaceContext.edit): through its room where
    * it is open, made where it is not there (in the space of who reads its folder), committed and credited; whether it
@@ -262,6 +267,16 @@ export const FeatureShape = z.looseObject({
   const problem = extendingProblem(f as unknown as HostFeature);
   if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
 });
+
+/** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
+export const KURAA_HOST_PERSON = 'kuraa.host.person';
+export const KURAA_HOST_CREDENTIALS = 'kuraa.host.credentials';
+export const KURAA_HOST_DOWNLOADS = 'kuraa.host.downloads';
+
+/** What a host half declares of them, by its member, and its point. */
+const HOST_SPLIT = { person: KURAA_HOST_PERSON, credentials: KURAA_HOST_CREDENTIALS, downloads: KURAA_HOST_DOWNLOADS } as const;
+/** Each, as the log says it. */
+const HOST_SPLIT_SAID: { readonly [member in keyof typeof HOST_SPLIT]: string } = { person: 'part for you (person)', credentials: 'credentials', downloads: 'downloads' };
 
 /**
  * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
@@ -511,6 +526,16 @@ export class HostFeatures {
         if (v.hosts) this.manifestHosts.set(id, [...v.hosts]);
       }
     }
+    // What left kuraa.host at 6.0 for points of its own (0434 §5), given only to a feature whose manifest names each (or
+    // names kuraa.host 5, which gave them): declared without, it is left out, said in the log, as though not declared.
+    for (const f of [...this.loaded.values()]) {
+      const unnamed = Object.entries(HOST_SPLIT).filter(([member, point]) => f[member as keyof typeof HOST_SPLIT] !== undefined && !this.gives(f.id, point));
+      if (!unnamed.length) continue;
+      for (const [member, point] of unnamed) port.log(`${f.id}: its ${HOST_SPLIT_SAID[member as keyof typeof HOST_SPLIT]} left out, as its manifest does not name ${point} ("requires": { "${point}": "${this.served.offered[point] ?? '1.0'}" })`);
+      const kept: KnownFeature = { ...f };
+      for (const [member] of unnamed) delete kept[member as keyof typeof HOST_SPLIT];
+      this.loaded.set(f.id, kept);
+    }
     for (const f of this.loaded.values()) {
       for (const [point, version] of Object.entries(this.pointsOf(f.id).requires)) {
         if (isCorePoint(point, this.served)) continue;
@@ -542,10 +567,27 @@ export class HostFeatures {
       });
   }
 
-  /** Whether a feature's manifest names a point as one it requires, uses or provides (0403). */
+  /**
+   * Whether a feature's manifest names a point as one it requires, uses or provides (0403); or one an older major it
+   * names left members to (0434 §5: `kuraa.host` 5 names `kuraa.host.person`, `.credentials` and `.downloads`, which it
+   * gave), as the page's `namesPoint` reads it.
+   */
   names(id: string, point: string): boolean {
     const p = this.pointsOf(id);
-    return point in p.requires || point in p.uses || point in p.provides;
+    return point in p.provides || point in namedAs(this.served, { ...p.uses, ...p.requires });
+  }
+
+  /**
+   * Whether a feature is given a point's members (0434 §5: what left `kuraa.host` at 6.0): its manifest names it
+   * (`names`); a host half the host has no manifest for (a test's, given none) is given them, as it is given the rest.
+   */
+  gives(id: string, point: string): boolean {
+    return !this.points.has(id) || this.names(id, point);
+  }
+
+  /** Refused, saying so, where a feature uses a member of a point its manifest does not name (gives, 0434 §5). */
+  refuseUnnamed(id: string, point: string, doing: string): void {
+    if (!this.gives(id, point)) throw new Error(`The feature ${id} ${doing} without its manifest saying so ("requires": { "${point}": "${this.served.offered[point] ?? '1.0'}" }).`);
   }
 
   /** Every loaded feature's file types (registered on or off: merging must not depend on it). */
@@ -710,7 +752,7 @@ export class HostFeatures {
    * an older major still served, wrapped into the newest's contract (0434 §4). Not guarded: each caller says what a
    * failure is.
    */
-  toCore<T>(point: ExtensionPoint<T>): { from: string; value: T }[] {
+  toCore<T>(point: ContributionPoint<T>): { from: string; value: T }[] {
     const out: { from: string; value: T }[] = [];
     for (const f of this.loaded.values()) {
       if (!this.isOn(f.id) || !this.names(f.id, point.id)) continue;
@@ -845,7 +887,7 @@ export class HostFeatures {
       else delete raw[SLOTS_KEY];
       await this.port.writeAtomic(this.port.resolvePath(FEATURES_FILE), stable(raw));
       const label = feature === null ? 'Kuraa’s own' : this.loaded.get(feature)?.label ?? feature;
-      await this.port.commitPaths([FEATURES_FILE], `Choose ${label} for ${SLOT_WORDS[slot]}`, by && by.email ? [by] : []);
+      await this.port.commitPaths([FEATURES_FILE], `Choose ${label} for ${SLOT_WORDS[slot]}`, creditFor(by));
     });
     await this.refresh();
     return this.slotChoices();
@@ -989,7 +1031,7 @@ export class HostFeatures {
         paths.push(COMPANIONS_FILE);
       }
       const what = change.on === undefined ? `Change the settings of ${f.label}` : `${change.on ? 'Turn on' : 'Turn off'} ${f.label}`;
-      await this.port.commitPaths(paths, what, by && by.email ? [by] : []);
+      await this.port.commitPaths(paths, what, creditFor(by));
     });
     await this.refresh();
     // A feature turned on may write what its versions from before would misread (0208).
@@ -1323,9 +1365,11 @@ export class HostFeatures {
 
   /** A part as made: its services only those named under its feature's id (0196 §5), as its points are; any other logged and left out. */
   private partOf(f: HostFeature, made: unknown): WorkspacePart {
-    const part = (made as WorkspacePart | undefined) ?? {};
+    const given = (made as WorkspacePart | undefined) ?? {};
+    // Its services by name, given as offers (0468) or as before; an offer of another major than its manifest provides, left out.
+    const part: WorkspacePart = given.services ? { ...given, services: this.offered(f.id, given.services) } : given;
     const services = Object.entries(part.services ?? {});
-    const stray = strayServices(f.id, part.services);
+    const stray = strayServices(f.id, part.services as { [name: string]: object } | undefined);
     if (stray.length) this.port.log(`${f.id}: the services it provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
     // A route its person part has too (0417 §8): refused, not left for the person's to shadow.
     const twice = overlapping(this.port.personRoutes?.(f.id), part.routes);
@@ -1335,6 +1379,19 @@ export class HostFeatures {
       ...(stray.length ? { services: Object.fromEntries(services.filter((e) => !stray.includes(e))) } : {}),
       ...(twice.length ? { routes: part.routes!.filter((r) => !twice.includes(r)) } : {}),
     };
+  }
+
+  /** A part's services by name, given as offers (0468) or by name; an offer of another major than its manifest provides, logged and left out. */
+  offered(id: string, given: NonNullable<WorkspacePart['services']>): { [name: string]: object } {
+    const provides = this.pointsOf(id).provides;
+    const out = servicesByName(given) ?? {};
+    for (const o of offersOf(given)) {
+      const problem = serviceMajorProblem(o.point, provides[o.point.id]);
+      if (!problem) continue;
+      this.port.log(`${id}: its service ${o.point.id} is left out: ${problem}`);
+      delete out[o.point.id];
+    }
+    return out;
   }
 
   /** A feature that could not open: on, saying so, but told nothing (0189), where what it listened to before failing went on being told. */
@@ -1383,6 +1440,13 @@ export class HostFeatures {
   }
 
   private contextFor(f: KnownFeature, busOf: () => HookBus, sched: PartScheduler, stops: (() => void)[] = []): WorkspaceContext {
+    /** A workspace path a feature names, to rename or delete (0465): refused where it is none, the repository's, or the core's own. */
+    const workspaceFile = (given: string) => {
+      const p = featurePath(given);
+      if (p === null) throw new HttpError(400, `${given} is not a file in the workspace`);
+      if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || /^\.kuraa(\/|$)/.test(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
+      return p;
+    };
     // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.
     const may = (entry: string, doing: string) => {
       if (!this.pointsOf(f.id).may.includes(entry)) throw new NotAllowed(`The feature ${f.id} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
@@ -1452,7 +1516,7 @@ export class HostFeatures {
           const abs = this.port.resolvePath(path);
           const before = await readPlain(abs);
           if (before === text) return;
-          const by = o?.by && o.by.email ? [o.by] : [];
+          const by = creditFor(o?.by);
           const message = this.describe([{ path, before, after: text }])[0] ?? `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`;
           if (text === null) await this.removeOwn(path);
           else await this.port.writeAtomic(abs, text);
@@ -1471,7 +1535,7 @@ export class HostFeatures {
         await this.port.serial(async () => {
           await this.port.requireWritable();
           if (!(await this.port.setHeader(path, fields))) return;
-          const by = o?.by && o.by.email ? [o.by] : [];
+          const by = creditFor(o?.by);
           await this.port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
         });
       },
@@ -1503,6 +1567,40 @@ export class HostFeatures {
           await this.port.commitPaths([from, to], `Move ${from} to ${to}`);
         });
       },
+      // Any file or folder the person may change (0465), as the file tree renames and deletes (file-moves.ts); not the
+      // repository's, nor the core's own files.
+      rename: async (fromGiven, toGiven, o) => {
+        may('workspace.move', `renames ${fromGiven}`);
+        const [from, to] = [workspaceFile(fromGiven), workspaceFile(toGiven)];
+        for (const p of new Set([from, to])) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
+        await this.port.renameFile(from, to, { ...(o?.title !== undefined ? { title: o.title } : {}), ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
+      },
+      remove: async (given, o) => {
+        may('workspace.delete', `deletes ${given}`);
+        const path = workspaceFile(given);
+        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        await this.port.deleteFile(path, { ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
+      },
+      // Several documents' headers set as setHeader sets one, in one commit (0465).
+      setHeaders: async (changes, o) => {
+        may('workspace.header', `changes the headers of ${changes.map((c) => c.path).join(', ')}`);
+        const checked: { path: string; fields: { [field: string]: Json } }[] = [];
+        for (const c of changes) {
+          const path = featurePath(c.path);
+          if (path === null) throw new HttpError(400, `${c.path} is not a file in the workspace`);
+          if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
+          if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
+          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+          checked.push({ path, fields: c.fields });
+        }
+        if (!checked.length) return;
+        await this.port.serial(async () => {
+          await this.port.requireWritable();
+          const changed: string[] = [];
+          for (const c of checked) if (await this.port.setHeader(c.path, c.fields)) changed.push(c.path);
+          if (changed.length) await this.port.commitPaths(changed, o?.message ?? `Change the headers of ${changed.join(', ')}`, creditFor(o?.by));
+        });
+      },
       list: () => this.port.list(),
       typeOf: (path) => this.port.typeFor(path),
       belongsTo: (path) => this.documentOf(path) ?? documentOfFiles(path),
@@ -1514,7 +1612,10 @@ export class HostFeatures {
         if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${f.id} (${KEPT_NAME})`);
         return this.port.keptYours?.(f.id, name) ?? null;
       }) as WorkspaceContext['kept'],
-      download: (id) => givenDownload(f, id, (m) => this.port.log(m)),
+      download: (id) => {
+        this.refuseUnnamed(f.id, KURAA_HOST_DOWNLOADS, `asks for its download "${id}"`);
+        return givenDownload(f, id, (m) => this.port.log(m));
+      },
       deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
       convert: (name, bytes, o) => {
         may('workspace.create', `converts ${name} to add it`);
@@ -1562,10 +1663,12 @@ export class HostFeatures {
       serial: () => sched.serial(),
       // Its credentials (0417's credentials step), the person's, kept where this host keeps them; told as they change.
       credential: async (name) => {
+        this.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, `asks for its credential "${name}"`);
         if (!(f.credentials ?? []).some((c) => c.name === name)) throw new Error(`The feature ${f.id} asks for a credential "${name}" it does not declare (credentials: [{ name: "${name}", … }]).`);
         return (await this.port.credential?.(f.id, name)) ?? null;
       },
       onCredentialsChange: (fn) => {
+        this.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, 'listens for its credentials');
         const stop = this.port.onCredentialsChange?.(f.id, fn) ?? (() => undefined);
         stops.push(stop);
         return stop;
@@ -1599,22 +1702,26 @@ export class HostFeatures {
       folderText: (folder, names) => this.folderText(folder, names),
       // Services (0196 §5, step 10): only those its manifest names (0403), each a point: the core's (`kuraa.runs`), else
       // a feature's on whose workspace part provides it, its manifest at a version serving the one named (`library.references`).
-      service: <T extends object>(name: string): T | null => {
+      // By its point's token (0468) or, as before it, by name (the core's by its short name: `rendered`).
+      service: (<T extends object>(token: string | ServicePoint<T>): T | null => {
+        const name = serviceName(token);
         const point = name.includes('.') ? name : `kuraa.${name}`;
         const p = this.pointsOf(f.id);
         const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
         if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
+        const wrongMajor = serviceMajorProblem(token, asked);
+        if (wrongMajor) throw new Error(`The feature ${f.id}: ${wrongMajor}.`);
         // The core's in the major its manifest names (0434 §4): the newest's, translated where that is older.
-        const core = this.port.coreService(name);
+        const core = this.port.coreService(point);
         if (core !== undefined) return core === null ? null : givenAs<T>(this.served, point, asked, core);
         const providers = this.providersOf(point, asked);
         for (const x of providers) {
-          const s = this.isOn(x) ? this.open.get(x)?.session.services?.[name] : undefined;
+          const s = this.isOn(x) ? (this.open.get(x)?.session.services as { [name: string]: object } | undefined)?.[point] : undefined;
           if (s) return s as T;
         }
         // Else a person part's (0427 §5): where it runs for this host's person, whatever this workspace has on.
-        return (this.port.personService?.(name, providers) as T | undefined) ?? null;
-      },
+        return (this.port.personService?.(point, providers) as T | undefined) ?? null;
+      }) as WorkspaceContext['service'],
       edit: async (path, change, o) => {
         may('workspace.edit', `changes ${path}`);
         if (/^\.git(\/|$)/.test(path)) throw new HttpError(403, `${f.label} may not change ${path}`);

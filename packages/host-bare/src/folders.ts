@@ -1,5 +1,6 @@
 // The phone's folders, where they were and where they are now (0275).
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { under } from './away.js';
 
 /**
  * The app's folders moved since it last started (iOS gives an app a new container, its files carried over, when it is
@@ -23,9 +24,10 @@ export function followMoved(registries: string[], folders: string, now: { app: s
       let moved = 0;
       for (const e of Array.isArray(list) ? list : []) {
         if (typeof e.dir !== 'string') continue;
-        const from = moves.find(([old]) => e.dir === old || (e.dir as string).startsWith(`${old}/`));
-        if (!from) continue;
-        e.dir = from[1] + (e.dir as string).slice(from[0].length);
+        const dir = e.dir;
+        const to = moves.map(([old, there]) => (dir === old ? there : under(dir, old, there))).find((d) => d !== null);
+        if (!to) continue;
+        e.dir = to;
         moved++;
       }
       if (moved) {

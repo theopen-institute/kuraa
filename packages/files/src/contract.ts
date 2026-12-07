@@ -4,7 +4,7 @@
 // tree shows the folders and files in (0093) is the workspace's, not the tree's: the
 // core's, in @kuraa-writer/feature-kit/workspace (0426, H2). A component imports
 // another only through its /contract.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint } from '@kuraa-writer/feature-kit';
 import { FILE_DRAG } from '@kuraa-writer/page-kit';
 
 /**
@@ -29,5 +29,5 @@ export interface RowExtension {
   drop?(dragged: string, onto: string): Promise<boolean>;
 }
 
-/** The tree's rows (0146): `contribute(ROWS, { canDrop, drop })`. */
-export const ROWS = extensionPoint<RowExtension>('files.rows', 1);
+/** `files.rows` 1.x, a contribution point: the tree's rows (0146): `contribute(ROWS, { canDrop, drop })`. */
+export const ROWS = contributionPoint<RowExtension>('files.rows', 1);

@@ -20,7 +20,7 @@ import { codeFeature, outputTimings } from '@kuraa-writer/code';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
-import { createPerson, type Person } from '../src/peers/person.js';
+import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
 import { ANOTHER_COPY_HERE, type PeerOptions } from '../src/peers/peers.js';
 import type { RunOptions } from '../src/runner.js';
@@ -142,7 +142,7 @@ async function deviceOfSomeone(owner: RunningHost, name: string, o: { above?: st
   await owner.host.peers!.node.identity.takeRecords([
     ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
     signRecord({ kind: 'signs', workspace: ws, subject: hexOf(key), proof: sign(signsMessage(hexOf(device)), key), name }, device),
-    signRecord({ kind: 'vouch', workspace: ws, subject: hexOf(key), person: person.id, personKey: hexOf(person), name, proof: sign(m, person), keyProof: sign(m, key) }, device),
+    signRecord({ kind: 'vouch', workspace: ws, subject: hexOf(key), person: person.id, personKey: hexOf(person), name, proof: sign(m, identityKeyOf(person)), keyProof: sign(m, key) }, device),
   ]);
   await owner.host.peers!.setRole(person.id, 'member');
   return hexOf(device);
@@ -453,11 +453,11 @@ describe('devices of one workspace', () => {
     expect(['Ada', 'Bo']).toContain(authors);
     expect(body).toMatch(/^Edit Field notes: Day one, Day two \((Ada, Bo|Bo, Ada)\)/);
     // Whoever edited on the other device is credited as the records say who that device is (by name: no address
-    // is checked since 0078), not as its messages say.
+    // is checked since 0078), not as its messages say: with no address, as its record has none (Co-authored-by: Name <>).
     const committer = git(dirA, 'log', '-1', '--format=%an');
     const other = committer === 'Ada' ? 'Bo' : 'Ada';
     expect(body).toContain(`Co-authored-by: ${committer} <${committer.toLowerCase()}@example.org>`);
-    expect(body).not.toContain(`Co-authored-by: ${other} <`);
+    expect(body).toContain(`Co-authored-by: ${other} <>`);
     expect(body).toContain('Kuraa-Kind: autosave');
   });
 });
@@ -1115,7 +1115,7 @@ describe('equal members, and forks', () => {
       // identity is given, so Peers.revokeOwn, which reads it from its file, is done here by hand).
       const old = signingKeyFor(dirB).publicKey.toString('hex');
       const node = a.host.peers!.node;
-      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey).toString('hex'), await node.branchTips());
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), identityKeyOf(ada).secretKey).toString('hex'), await node.branchTips());
       await node.membersChanged();
       await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
       return { ada, a, b, dirA, dirB, phone, old };
@@ -1292,6 +1292,10 @@ describe('equal members, and forks', () => {
     // The newest member renames its device; it may not remove anyone else's.
     expect((await api(c, '/api/peers/name', { method: 'POST', body: JSON.stringify({ name: 'Cy’s laptop' }) })).status).toBe(200);
     expect((await c.host.peers!.status()).device.name).toBe('Cy’s laptop');
+    // The others call it so too, as Cy wrote it: not by its remote's name there (cee, or cy-s-laptop).
+    const cyDevice = (await c.host.peers!.status()).device.key;
+    await until(async () => (await a.host.peers!.status()).devices.find((d) => d.key === cyDevice)?.name === 'Cy’s laptop', 15_000, 'Cy’s laptop so named on Ada’s device');
+    expect(git(dirA, 'remote').split('\n')).toContain('cee');
     const adaKey = (await a.host.peers!.status()).device.key;
     expect((await api(c, `/api/peers/devices/${adaKey}`, { method: 'DELETE' })).status).toBe(403);
     // Ada, the owner, removes Cy's computer: its key dropped here, and every device turns it away.

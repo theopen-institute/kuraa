@@ -7,12 +7,12 @@ import { isoTime, type Repository } from './repository.js';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 
-/** Co-authors as a commit's message names them, in its trailers (`Co-authored-by: Name <email>`). */
+/** Co-authors as a commit's message names them, in its trailers (`Co-authored-by: Name <email>`, or `<>` for one with no email). */
 export function coAuthors(message: string): CommitPerson[] {
   const paragraphs = message.trimEnd().split(/\n\s*\n/);
   const out: CommitPerson[] = [];
   for (const m of (paragraphs.length > 1 ? paragraphs.at(-1)! : '').matchAll(/^Co-authored-by:\s*(.*?)\s*<([^>]*)>\s*$/gim)) {
-    if (m[2]) out.push({ name: m[1] || m[2], email: m[2] });
+    if (m[1] || m[2]) out.push({ name: m[1] || m[2] || '', email: m[2] ?? '' });
   }
   return out;
 }

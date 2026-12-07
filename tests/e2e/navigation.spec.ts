@@ -156,7 +156,7 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await expect(page.getByTestId('search-input')).toBeFocused();
 });
 
-test('the sidebar\'s places (0429): the header names the place, its menu the workspaces and yours apart below them, one ✓, Settings at its foot; at one of yours, Into ▾ with the workspace\'s light, a workspace chosen there staying; one chosen in the header\'s menu leaving yours; Search over either (0276); kept on reload', async ({ page }) => {
+test('the sidebar\'s places (0429): the header names the place, its menu the workspaces and yours apart below them, one ✓, Settings at its foot; at one of yours, Into ▾ (the workspaces alone) with the workspace\'s light, a workspace chosen there staying; one chosen in the header\'s menu leaving yours; Search over either (0276); kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `views-${id}.md`;
@@ -226,9 +226,12 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(menu.getByText('✓')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
-  // Into ▾: the workspaces, not yours; the open one chosen there, the Library stays.
+  // Into ▾: the workspaces alone, not yours, nothing to add, no Settings; the open one chosen there, the Library stays.
   await page.getByTestId('sidebar-into-switcher').click();
+  await expect(openWorkspace).toBeVisible();
   await expect(menu.getByTestId(/^sidebar-view:/)).toHaveCount(0);
+  await expect(menu.getByTestId('workspace-add')).toHaveCount(0);
+  await expect(menu.getByTestId('workspace-settings')).toHaveCount(0);
   await expect(openWorkspace).toContainText('✓');
   await openWorkspace.click();
   await expect(page.getByTestId('library-view')).toBeVisible();

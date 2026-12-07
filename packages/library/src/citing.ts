@@ -1,7 +1,7 @@
 // The editors' citing (0177, 0215; the core's until 0298): what an editor's @ searches and puts in the bibliography,
 // through the Library's routes, and the editors open that can cite or quote at their cursor, so an item cited from the
 // Library (its row, its page, a PDF's Quote) goes into the document last written in. One set for the page, whichever
-// context made the citing: the Library gives every editor theirs (shell.providers' citing).
+// context made the citing: the Library gives every editor theirs (shell.citing).
 import type { EditorReferences, Quotation } from './contract.js';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import { CITE, SEARCH } from './routes.js';
@@ -59,7 +59,7 @@ export async function quoteInOpenDocument(ctx: PageContext, q: Quotation): Promi
   return false;
 }
 
-/** The citing an editor is given (shell.providers' citing), through the Library's routes. */
+/** The citing an editor is given (shell.citing), through the Library's routes. */
 export function citing(ctx: PageContext): EditorReferences {
   return {
     onInsert(insert, lastFocused, where, quote) {

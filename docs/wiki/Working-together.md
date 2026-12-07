@@ -105,7 +105,8 @@ their own: their role (a menu, for whoever may change it), their computers, each
 connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
 an admin, **Block…** beside someone else's (blocking its key, for good), and
 **Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
-lists invite links, to revoke; you rename this computer from your own view. At the end of Workspace
+lists invite links, to revoke; you rename this computer from your own view, and everyone sees it by the
+new name, as you wrote it. At the end of Workspace
 settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the line beside the greyed-out button says),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
@@ -128,28 +129,46 @@ wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)). Your iden
 you, from your name, the first time the app knows it; Settings › **You** says whom you are signed in
 as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)). It
 lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
-([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone it copies your identity, or
-shows it as three words; for a browser on a server it takes the four words that server's sign-in page shows,
+([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows three
+words (Sign in from another device, in its welcome or Settings › You) and you type them here, on the device holding
+your identity, which vouches for the new one's key and hands it your settings: your identity stays where it is
+([0454](../decisions/0454-one-place-holds-your-identity.md)); for a browser on a server it takes the four words that server's sign-in page shows,
 and vouches for the key the server keeps for you, never giving it your identity; **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
-workspace's People, and **Sign in again** there (the words another device of yours shows, your identity, or
-your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
+workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
+identity, your identity's line, or your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret, so it can come back only by joining each again; and, as
 it still holds your identity, the same dialog recovers your identity at once
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
 stable ID whose key can change: You shows that its **recovery key** is on this device only, with
-**Save it…**, until you say it is saved somewhere safe (then it is removed from the computer), and with it
+**Save it…**, until you say it is saved somewhere safe (then it is removed from the computer); where it
+was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
+saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
-signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). **Sign in here
-as you from another device**, folded beside it, asks once more before it replaces an identity already here. From the command line, `pnpm host
+signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). Before it does, it lists
+the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and
+it is yours again. A recovery tells each of your servers at once, so they refuse the old key, and ends with the
+credentials your devices share (reMarkable, Zotero, a backup's token, a voice service), each with what to change where
+it was made, as the lost device had them too. A device removed as lost or stolen is said so in its revocation, so every
+device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
+the recovery key was used twice (a copy of it stolen), your devices settle which recovery is yours: each says which it
+saw, and the one more of them saw counts. One device keeps your identity
+([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
+and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
+device…** shows on another of yours, and moves it to a key made there; the device it leaves goes on as one vouched
+for, and a line kept from before no longer works (copy it again). An identity copied to several devices before is
+asked, on each, to be **kept only here**: the others let theirs go as they learn of it. **Sign in here
+as you from another device**, folded beside it, shows this device's words (or takes your identity's line
+pasted, which holds it here), and asks once more before it replaces an identity already here. A device
+without your identity's key asks for its line, pasted for that one act, where something needs it. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
-email and colour, formatting as you type and the features you hid are kept in a workspace of your own,
+email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
 workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
 host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,

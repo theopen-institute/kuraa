@@ -2,42 +2,62 @@
 // `major.minor`: the one place a version of them is written, and where it goes up.
 //
 // Each member added within a major is marked `@since` with its point, which kuraa-component check reads (0403, step 6):
-// `@since host 5.1`, `@since kuraa.runs 1.1`. A point's .0 members carry none.
+// `@since host 6.1`, `@since kuraa.runs 1.1`. A point's .0 members carry none.
+//
+// Beside each version, the point's kind (0468): a contribution point or a service point. A contribution point whose
+// owner passes what it gathers on to other components, through a service point or a frame of its own, is a provider
+// contract, and says what passes it on ("passed on by …").
 //
 // Plain data: no Node, no DOM, nothing imported but a type, so that every module of the kit may read it.
 import type { PointVersion } from '@kuraa-writer/feature-kit';
 
 /** host-kit's points, by id. */
 export const POINTS = Object.freeze({
-  // A feature's host part (0417 §4): its data and its parts, for a workspace and for its person (defineHost). Its
-  // members are marked `@since host 5.1` from its first minor on.
-  'kuraa.host': '5.0',
+  // A feature's host part (0417 §4): its data and its parts (defineHost), its base context (settings, storage and kept
+  // files, routes, edits, rounds). Its members are marked `@since host 6.1` from its first minor on. 6.0: without its
+  // person part, its credentials and its downloads, now points of their own (0434 §5); 5.0 served (SERVED), a component
+  // naming it given them as before (src/translate/kuraa-host-5.ts). 6.1: `rename`, `remove`, `setHeaders` (0465).
+  'kuraa.host': '6.1', // service point
+  // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
+  // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
+  // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
+  // `PersonPart` with its services and contributions, 0427 §5).
+  'kuraa.host.person': '1.0', // service point
+  // What a feature asks the person for (0417's credentials step: `HostFeature.credentials`, a seat's too, 0385), and a
+  // part's `credential(name)`; the declaration's shape, which a device's kind and a kind of backup declare too.
+  'kuraa.host.credentials': '1.0', // service point
+  // What a feature fetches when first needed (0427 §5: `HostFeature.downloads`), and a part's `download(id)`; the
+  // declaration's shape, which a renderer declares too (run-kit's `downloads`).
+  'kuraa.host.downloads': '1.0', // service point
   // The core's services to host halves (0403, step 3), each a point of its own, which a host half asks for
   // (`ctx.service`): documents linked, the workspace's index, runs, what the core renders as a feature sends it on and
   // the workspace as a PDF's origin names it (0427 §5), and a document type by its id (0426 H6; apart from the page's
   // `kuraa.formats` since 0434 §5).
-  'kuraa.linked-documents': '1.0',
-  'kuraa.workspace-index': '1.0',
-  'kuraa.runs': '1.0',
-  'kuraa.rendered': '1.0',
-  'kuraa.document-types': '1.0',
+  'kuraa.linked-documents': '1.0', // service point
+  'kuraa.workspace-index': '1.0', // service point
+  'kuraa.runs': '1.0', // service point
+  'kuraa.rendered': '1.0', // service point
+  'kuraa.document-types': '1.0', // service point
   // The core's own points on the host (0417 §5): what the core asks of the features in use, contributed to as any point is.
-  'kuraa.compile-folder': '1.0',
-  'kuraa.new-document': '1.0',
-  'kuraa.send-back': '1.0',
-  'kuraa.draft-text': '1.0',
-  'kuraa.render-links': '1.0',
-  'kuraa.outside-links': '1.0',
-  'kuraa.folder-text': '1.0',
-  'kuraa.commit-line': '1.0',
+  'kuraa.compile-folder': '1.0', // contribution point
+  'kuraa.new-document': '1.0', // contribution point
+  'kuraa.send-back': '1.0', // contribution point
+  'kuraa.draft-text': '1.0', // contribution point
+  'kuraa.render-links': '1.0', // contribution point
+  'kuraa.outside-links': '1.0', // contribution point
+  'kuraa.folder-text': '1.0', // contribution point, passed on by kuraa.host (folderText())
+  'kuraa.commit-line': '1.0', // contribution point
   // Personal backups (0422): the kinds a feature contributes (where the core copies a workspace's history, and what it
   // signs in there with); `kuraa.backups` until 0434 §5, which left that id to the page's service of them (page-kit's).
-  'kuraa.backup-kinds': '1.0',
+  // 1.1: a kind may make a repository for a new workspace (`make`, 0466).
+  'kuraa.backup-kinds': '1.1', // contribution point, passed on by kuraa.backups (now().kinds)
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
- * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ * `kuraa.host` 5.0: the context before its person part, credentials and downloads left it (0434 §5), the shape v0.24.0
+ * shipped.
  */
-export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });
+export const SERVED = Object.freeze({ 'kuraa.host': ['5.0'] } as const satisfies { readonly [id: string]: readonly PointVersion[] });

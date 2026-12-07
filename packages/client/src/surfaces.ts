@@ -2,7 +2,7 @@
 // each change in what is in use, each checked as its feature comes into use. A surface refused (its id not its
 // feature's, or taken; its place not one there is; its command one of its feature's own) is said in the console and
 // in Settings › Components, as keys refused are. Pure, but for the narrow forms' media queries.
-import { SHELL_MENUS, SHELL_SURFACES, pointKey, surfaceIdOf, type DocumentHeader, type DocumentVersion, type FeatureState, type OpenDocument, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa-writer/page-kit';
+import { SHELL_MENUS_2, SHELL_SURFACES_2, pointKey, surfaceIdOf, type DocumentHeader, type DocumentVersion, type FeatureState, type OpenDocument, type Surface, type SurfaceNarrow, type SurfacePlace } from '@kuraa-writer/page-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { providesPoint } from './features.js';
@@ -47,9 +47,9 @@ export function readSurfaces(inUse: readonly ActiveFeature[]): { surfaces: Place
   const taken = new Map<string, string>();
   for (const active of inUse) {
     const id = active.feature.id;
-    const own = active.feature.contributes.filter((c) => c.point.id === SHELL_SURFACES.id);
+    const own = active.feature.contributes.filter((c) => c.point.id === SHELL_SURFACES_2.id);
     if (!own.length) continue;
-    const why = refusal(active, SHELL_SURFACES);
+    const why = refusal(active, SHELL_SURFACES_2);
     if (why) {
       refused.push({ feature: id, text: why });
       continue;
@@ -81,7 +81,7 @@ function surfaceProblem(feature: string, s: Surface | undefined, active: ActiveF
   const unprovided = (s.offers ?? []).filter((p) => active.status.points && !providesPoint(active.status.points, p));
   if (unprovided.length) return `its surface "${s.id}" offers ${unprovided.map(pointKey).join(', ')}, which its manifest does not provide: not used`;
   const command = s.opens ? surfaceCommand(s) : null;
-  if (command !== null && ownTo(active, SHELL_MENUS).some((m) => (m.commands ?? []).some((c) => c.id === command))) return `its surface "${s.id}" opens by the command "${command}", which is one of its own commands already: not used`;
+  if (command !== null && ownTo(active, SHELL_MENUS_2).some((m) => (m.commands ?? []).some((c) => c.id === command))) return `its surface "${s.id}" opens by the command "${command}", which is one of its own commands already: not used`;
   return null;
 }
 

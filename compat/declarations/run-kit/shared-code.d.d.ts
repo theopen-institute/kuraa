@@ -1,3 +1,4 @@
+import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
 import { Writable, Readable } from 'node:stream';
 import { Download } from '../host-kit/index.js';
 
@@ -839,12 +840,12 @@ interface ToolParts {
     }): ToolCommand;
 }
 /**
- * The core's `runs` service (0319): this device's runs of code, for the component that shares them with the
+ * `kuraa.runs` 1.x, a service point: the core's `runs` service (0319): this device's runs of code, for the component that shares them with the
  * workspace's other devices (the code component, on its shelf of the device's data), given to a feature that `uses`
- * it (`ctx.service<RunsService>(RUNS_SERVICE)`). The core runs the code and keeps each chunk's latest run; what goes
+ * it (`ctx.service(RUNS_SERVICE)`). The core runs the code and keeps each chunk's latest run; what goes
  * to the other devices, and how, is the component's.
  */
-declare const RUNS_SERVICE = "runs";
+declare const RUNS_SERVICE: _kuraa_writer_feature_kit.ServicePoint<RunsService>;
 /** The core's `runs` service (RUNS_SERVICE). */
 interface RunsService {
     /**

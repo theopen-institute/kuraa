@@ -1,4 +1,4 @@
-// Its page part (kuraa.page 5.0): a folder kept in order, its new documents made in it, through the page's files.
+// Its page part (kuraa.page 6.0): a folder kept in order, its new documents made in it, through the page's files.
 import { definePage } from '@kuraa-writer/page-kit';
 
 export default definePage('acme.page', (ctx) => {

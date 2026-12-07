@@ -55,7 +55,7 @@ export const coverFeature = defineHost({
       name: UNSPLASH_KEY,
       label: 'Access key',
       placeholder: 'The Access Key of an app of yours on Unsplash',
-      help: 'Sign in at unsplash.com/oauth/applications, make an app, and copy its Access Key. Header art searches Unsplash with it.',
+      help: 'Sign in at unsplash.com/oauth/applications, make an app, and copy its Access Key.',
       reach: 'search Unsplash’s photos, and tell Unsplash which you chose',
       travels: true,
       hosts: ['api.unsplash.com'],

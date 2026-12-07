@@ -1,9 +1,9 @@
 // Pairing words in the app (0171): an invite link made here shown as a code
 // (POST /api/pair), typed in another hub's Add workspace (its join) to join by;
-// an identity shown as a code, typed in Sign in here (/api/person/import).
+// a new device's words, typed on the device holding the identity (0454).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
@@ -93,29 +93,73 @@ describe('pairing words in the app', () => {
     expect(await stateOf(a, id)).toBe('paired');
   }, 120_000);
 
-  it('signs in on another computer by the words of an identity', async () => {
+  it('adds a device by the words it shows, typed on the device holding the identity (0454)', async () => {
     const peers = { bootstrap: testnet.bootstrap as never };
-    const a = await startHost({ dir: temp('kuraa-pair-me-'), init: true, managePerson: true, peers });
-    running.push(a);
     const homeA = temp('kuraa-pair-a-');
     const homeB = temp('kuraa-pair-b-');
     process.env.KURAA_PERSON = join(homeA, 'person.json');
-    // No identity yet: nothing to show.
-    expect((await post(a, '/api/pair', { kind: 'identity' })).status).toBe(404);
-    const me = (await (await post(a, '/api/person', { name: 'Ada' })).json()) as { person: { identity: { id: string } } };
-    const offered = await post(a, '/api/pair', { kind: 'identity' });
-    expect(offered.status).toBe(201);
-    const { id, code } = (await offered.json()) as { id: string; code: string };
+    const a = await startHost({ dir: temp('kuraa-pair-me-'), init: true, managePerson: true, peers });
+    running.push(a);
+    // Its identity, made as it started (managePerson).
+    await post(a, '/api/person', { name: 'Ada' });
+    const me = (await (await api(a, '/api/person')).json()) as { person: { identity: { id: string; key: string; name: string } } };
+    // The holder shows no words for its identity: the other way round is gone.
+    expect((await post(a, '/api/pair', { kind: 'identity' })).status).toBe(400);
 
-    // The other computer: a person file of its own, the words typed where the line would be pasted.
+    // The new device: a person file of its own; it shows the words, asking to be vouched for.
     process.env.KURAA_PERSON = join(homeB, 'person.json');
     const b = await startHost({ dir: temp('kuraa-pair-other-'), init: true, managePerson: true, peers });
     running.push(b);
-    const imported = await post(b, '/api/person/import', { line: code });
-    expect(imported.status).toBe(200);
-    expect(((await imported.json()) as { person: { identity: { id: string; name: string } } }).person.identity).toMatchObject({ id: me.person.identity.id, name: 'Ada' });
-    await expect.poll(() => stateOf(a, id)).toBe('paired');
+    const before = ((await (await api(b, '/api/person')).json()) as { person: { identity: { id: string } | null } }).person.identity;
+    const offered = await post(b, '/api/pair', { kind: 'device' });
+    expect(offered.status).toBe(201);
+    const { id, code } = (await offered.json()) as { id: string; code: string };
 
+    // The holder types them.
     process.env.KURAA_PERSON = join(homeA, 'person.json');
+    const added = await post(a, '/api/person/devices/add', { line: code });
+    expect(added.status).toBe(200);
+    const got = (await added.json()) as { key: string; name: string };
+    expect(got.key).toMatch(/^[0-9a-f]{64}$/);
+
+    process.env.KURAA_PERSON = join(homeB, 'person.json');
+    await expect.poll(() => stateOf(b, id)).toBe('paired');
+    const there = ((await (await api(b, '/api/person')).json()) as { person: { signing: string; identity: { id: string; name: string; key: string; keyHere: string | null } } }).person;
+    // Ada's identity, its public half only: vouched for, never held here.
+    expect(there.identity).toMatchObject({ id: me.person.identity.id, name: me.person.identity.name, key: me.person.identity.key, keyHere: null });
+    expect(there.signing).toBe(got.key);
+    const kept = JSON.parse(readFileSync(join(homeB, 'person.json'), 'utf8')) as Record<string, unknown>;
+    expect(kept.secretKey).toBeUndefined();
+    expect(JSON.parse(readFileSync(join(homeB, 'vouched.json'), 'utf8'))).toMatchObject({ id: me.person.identity.id, personKey: me.person.identity.key });
+    // An identity this host made for itself before was put aside, its signing key with it.
+    if (before && before.id !== me.person.identity.id) expect(readdirSync(homeB).some((f) => f.startsWith('person.json.replaced-'))).toBe(true);
+    // Acts needing the identity's key are not done here: asked for (428).
+    const asked = await post(b, '/api/person/revoke', { key: 'ab'.repeat(32) });
+    expect(asked.status).toBe(428);
+    expect(await asked.json()).toMatchObject({ needIdentity: true });
+
+    // Move… (0454): this device shows words to keep the identity; the holder types them, and lets its key go.
+    const moveOffered = await post(b, '/api/pair', { kind: 'move' });
+    expect(moveOffered.status).toBe(201);
+    const move = (await moveOffered.json()) as { id: string; code: string };
+    process.env.KURAA_PERSON = join(homeA, 'person.json');
+    const moved = await post(a, '/api/person/move', { line: move.code });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ key: got.key, person: { identity: { id: me.person.identity.id, keyHere: null } } });
+    expect(JSON.parse(readFileSync(join(homeA, 'person.json'), 'utf8')).secretKey).toBeUndefined();
+    process.env.KURAA_PERSON = join(homeB, 'person.json');
+    await expect.poll(() => stateOf(b, move.id)).toBe('paired');
+    const holder = ((await (await api(b, '/api/person')).json()) as { person: { identity: { key: string; keyHere: string | null; only: boolean } } }).person.identity;
+    expect(holder).toMatchObject({ keyHere: 'file', only: true });
+    expect(holder.key).not.toBe(me.person.identity.key);
+
+    // Words of a device typed where an invite is wanted: said where they go.
+    const again = (await (await post(b, '/api/pair', { kind: 'device' })).json()) as { code: string };
+    process.env.KURAA_PERSON = join(homeA, 'person.json');
+    const h = await startHub({ root: temp('kuraa-pair-hub-'), hosts: { timings: FAST }, peers });
+    running.push(h);
+    const wrong = await post(h, '/hub/api/workspaces', { kind: 'join', invitation: again.code });
+    expect(wrong.status).toBe(400);
+    expect(((await wrong.json()) as { error: string }).error).toContain('Add a device');
   }, 120_000);
 });

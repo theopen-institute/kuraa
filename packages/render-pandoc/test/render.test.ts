@@ -213,6 +213,142 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/#grid\(columns: \(30fr, 70fr\), column-gutter: 1\.5em,\s*\[\s*Left words\.\s*\],\s*\[\s*Right words\.\s*\],\s*\)/);
   });
 
+  // 0448: images cropped, the picture kept whole, in each format. The pixel is square: cut 20% across and half down,
+  // what shows is 0.8 wide to 0.5 tall.
+  const CROPPED = '![Coast](art/pixel.png "The title"){width=40% crop="10% 20% 40% 0%"}\n\nA ![](art/pixel.png){crop=25%} inline.\n';
+
+  it('crops images in HTML and EPUB: a frame as tall as what shows, the picture whole inside it', async () => {
+    const input = doc(CROPPED);
+    const page = readFileSync((await render(input, 'html')).file!, 'utf8');
+    expect(page).toContain('<span class="kuraa-crop" style="display:inline-block;vertical-align:bottom;overflow:hidden;width:40%;max-width:100%"><span style="display:block;position:relative;padding-top:62.5%"><span style="position:absolute;display:block;width:125%;height:200%;left:0%;top:-20%"><img');
+    expect(page).toMatch(/<img src="data:image\/png;base64,[^"]+" title="The title" style="position:absolute;max-width:none;left:50%;top:50%;width:100%;height:100%;transform:translate\(-50%,-50%\)"/);
+    // With no width, its own less what is cut: half of a pixel.
+    expect(page).toContain('width:0.5px;max-width:100%"><span style="display:block;position:relative;padding-top:100%">');
+    expect(page).not.toContain('crop=');
+    const epub = await render(input, 'epub');
+    expect(epub.ok).toBe(true);
+    const chapter = entries(epub.file!).find((e) => /^EPUB\/text\/ch\d+\.xhtml$/.test(e))!;
+    expect(unzip(epub.file!, chapter)).toContain('padding-top:62.5%');
+  });
+
+  it('crops images in Word by Word’s own crop, the title as it was, the size what shows', async () => {
+    const word = await render(doc(CROPPED), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).not.toContain('kuraa-crop');
+    expect(body).toContain('title="The title"');
+    expect(body).toMatch(/<a:blip r:embed="[^"]+" \/><a:srcRect l="0" t="10000" r="20000" b="40000" \/><a:stretch>/);
+    expect(body).toContain('<a:srcRect l="25000" t="25000" r="25000" b="25000" />');
+    const [cx, cy] = /<wp:extent cx="(\d+)" cy="(\d+)"/.exec(body)!.slice(1).map(Number) as [number, number];
+    expect(cy / cx).toBeCloseTo(0.625, 3);
+  });
+
+  it.skipIf(!typstParts())('crops images in a PDF: a box clipping the picture, laid out by Typst', async () => {
+    const pdf = await render(doc(CROPPED), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toContain('let w = size.width * 0.4');
+    expect(typ).toMatch(/box\(clip: true, width: w, height: ih \* 0\.5, place\(top \+ left, dx: -iw \* 0, dy: -ih \* 0\.1, pic\)\)/);
+    expect(typ).toMatch(/let pic = image\("[^"]*pixel\.png", width: iw, height: ih, alt: "Coast"\)/);
+    expect(typ).toContain('let w = calc.min(size.width, measure(image(');
+  });
+
+  // 0449: images turned, the picture kept as it is, in each format; a turned image cropped as it is shown. The picture is
+  // twice as wide as it is tall: a quarter turn makes it twice as tall as wide.
+  const WIDE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGM4oQEEJwAHrwIxhE/biwAAAABJRU5ErkJggg==', 'base64');
+  const TURNED = '![Tall](art/wide.png){width=30% rotate=90}\n\nA ![](art/wide.png){rotate=270 crop="0% 0% 50% 0%"} square.\n';
+  const turned = () => {
+    writeFileSync(join(ws, 'novel', 'art', 'wide.png'), WIDE);
+    return doc(TURNED);
+  };
+
+  it('turns images in HTML: the picture turned about its middle in a frame of its turned shape', async () => {
+    const page = readFileSync((await render(turned(), 'html')).file!, 'utf8');
+    expect(page).toContain('width:30%;max-width:100%"><span style="display:block;position:relative;padding-top:200%"><span style="position:absolute;display:block;width:100%;height:100%;left:0%;top:0%"><img');
+    expect(page).toContain('style="position:absolute;max-width:none;left:50%;top:50%;width:200%;height:50%;transform:translate(-50%,-50%) rotate(90deg)"');
+    // Turned, then its bottom half cut: a square, a pixel wide.
+    expect(page).toContain('width:1px;max-width:100%"><span style="display:block;position:relative;padding-top:100%">');
+    expect(page).toContain('rotate(270deg)');
+    expect(page).not.toContain('rotate=');
+  });
+
+  it('turns images in Word by Word’s own turn, its crop turned back, the room in its line what shows', async () => {
+    const word = await render(turned(), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).not.toContain('kuraa-crop');
+    expect(body).toContain('<a:xfrm rot="5400000">');
+    expect(body).toContain('<a:xfrm rot="16200000">');
+    // The shape keeps its unturned shape (wide), its line's room made tall.
+    const [cx, cy] = /<wp:extent cx="(\d+)" cy="(\d+)"/.exec(body)!.slice(1).map(Number) as [number, number];
+    expect(cx / cy).toBeCloseTo(2, 3);
+    const [b, l, r, t] = /<wp:effectExtent b="(-?\d+)" l="(-?\d+)" r="(-?\d+)" t="(-?\d+)" \/>/.exec(body)!.slice(1).map(Number) as [number, number, number, number];
+    for (const v of [b, t, -l, -r]) expect(Math.abs(v - (cx - cy) / 2)).toBeLessThanOrEqual(1);
+    // Its bottom cut once turned a quarter anticlockwise is the picture's left.
+    expect(body).toContain('<a:srcRect l="50000" t="0" r="0" b="0" />');
+  });
+
+  it.skipIf(!typstParts())('turns images in a PDF: Typst’s rotate, its room made for it, clipped', async () => {
+    const pdf = await render(turned(), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toMatch(/let pic = rotate\(90deg, reflow: true, image\("[^"]*wide\.png", width: ih, height: iw, alt: "Tall"\)\)/);
+    expect(typ).toMatch(/let w = calc\.min\(size\.width, measure\(image\("[^"]*wide\.png"\)\)\.height \* 1\)/);
+  });
+
+  // 0439: text colours, backgrounds and alignment by named classes, in each format.
+  const LOOKS = 'A [red words]{.red} and [**marked**]{.yellow-background} here.\n\n::: text-center\nCentred words.\n:::\n\n# Right {.text-right}\n';
+
+  it('colours and aligns in HTML and EPUB: inline styles, the classes kept', async () => {
+    const input = doc(LOOKS);
+    const page = readFileSync((await render(input, 'html')).file!, 'utf8');
+    expect(page).toContain('<span class="red" style="color:#c0352f">red words</span>');
+    expect(page).toContain('<span class="yellow-background" style="background-color:#faefc2"><strong>marked</strong></span>');
+    expect(page).toMatch(/<div class="text-center" style="text-align:center">\s*<p>Centred words.<\/p>/);
+    expect(page).toMatch(/<h1[^>]*class="text-right"[^>]*style="text-align:right"/);
+    const epub = await render(input, 'epub');
+    expect(epub.ok).toBe(true);
+    const chapter = entries(epub.file!).find((e) => /^EPUB\/text\/ch\d+\.xhtml$/.test(e))!;
+    expect(unzip(epub.file!, chapter)).toContain('style="color:#c0352f"');
+  });
+
+  it('colours and aligns in Word: character styles coloured, a paragraph style aligned', async () => {
+    const word = await render(doc(LOOKS), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('<w:rStyle w:val="RedText" />');
+    expect(body).toContain('<w:rStyle w:val="YellowBackground" />');
+    expect(body).toContain('<w:pStyle w:val="TextCentre" />');
+    const styles = unzip(word.file!, 'word/styles.xml');
+    expect(styles).toMatch(/w:styleId="RedText">[\s\S]*?<w:color w:val="C0352F" \/>/);
+    expect(styles).toMatch(/w:styleId="YellowBackground">[\s\S]*?<w:shd w:val="clear" w:color="auto" w:fill="FAEFC2" \/>/);
+    expect(styles).toMatch(/w:styleId="TextCentre">[\s\S]*?<w:jc w:val="center" \/>/);
+    // A heading's own alignment on its paragraph, its Heading style kept, as pandoc gives it no custom style.
+    expect(body).toMatch(/<w:p><w:pPr><w:pStyle w:val="Heading1" \/><w:jc w:val="right" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Right/);
+    expect(body).not.toContain('kuraa-align');
+  });
+
+  it('aligns a heading in Word that the Alignment menu put in an aligned div, as HTML and PDF do', async () => {
+    const word = await render(doc('::: text-center\n## Centred heading\n\nCentred words.\n:::\n\n::: text-justify\n### Justified heading\n:::\n\n## Left alone\n'), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toMatch(/<w:pStyle w:val="Heading2" \/><w:jc w:val="center" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Centred heading/);
+    expect(body).toMatch(/<w:pStyle w:val="Heading3" \/><w:jc w:val="both" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Justified heading/);
+    expect(body).toMatch(/<w:pStyle w:val="Heading2" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Left alone/);
+    expect(body).toContain('<w:pStyle w:val="TextCentre" />');
+    expect(body).not.toContain('kuraa-align');
+  });
+
+  it.skipIf(!typstParts())('colours and aligns in a PDF: Typst’s text fill, highlight and align', async () => {
+    const pdf = await render(doc(LOOKS), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toContain('#text(fill: rgb("#c0352f"))[red words];');
+    expect(typ).toMatch(/#highlight\(fill: rgb\("#faefc2"\)\)\[#strong\[marked\]\];/);
+    expect(typ).toMatch(/#align\(center\)\[\s*Centred words\.\s*\]/);
+    expect(typ).toMatch(/#align\(right\)\[\s*= Right/);
+  });
+
   it('copies in only what the host gives: nothing outside the workspace, nothing of .git; what cannot be had, its description', async () => {
     const input = doc(`Words.\n\n![Outside](../../outside.png)\n\n![Hosts](/etc/hosts)\n\n![Git](../.git/config)\n\n![Web](https://example.org/x.png)\n\n<img src="../.git/config">\n`);
     const r = await render(input, 'html');

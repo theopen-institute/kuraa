@@ -1,4 +1,4 @@
-import { ExtensionPoint, AnyTranslation } from '../feature-kit/index.js';
+import { ContributionPoint, AnyTranslation } from '../feature-kit/index.js';
 import { E as Engine, a as Environment, T as Tool, R as Renderer } from './shared-code.d.js';
 export { A as APT_UPDATE, C as ChunkOutput, b as ChunkRef, c as ComponentContext, d as ConvertRequest, e as ConvertResult, f as ConvertedComment, D as DEFAULT_POLICY, g as DocumentRenderer, h as EngineContext, i as EngineSession, j as EnvironmentStatus, I as ImageRecipe, J as JobFiles, M as MADE_FROM_NAMED, k as MadeFrom, l as Mount, P as PackageContext, m as PackageInfo, n as PackageManager, o as PackageResult, p as PathView, q as Policy, r as ProgramJob, s as ProgramRun, t as RUNS_SERVICE, u as RenderContext, v as RenderDrawing, w as RenderFormat, x as RenderFormatInfo, y as RenderLinks, z as RenderPageFile, B as RenderRequest, F as RenderResult, G as RenderTools, H as RendererContext, K as RendererPage, L as RunBasis, N as RunRecord, O as RunRequest, Q as RunResult, S as RunState, U as RunStep, V as RunsService, W as STANDARD_FORMATS, X as SandboxProcess, Y as SentComment, Z as SharedRuns, _ as StartRequest, $ as TOOL_REPLY_PREFIX, a0 as ToolCommand, a1 as ToolParts, a2 as ToolUse, a3 as WebAssemblyJobs, a4 as checkMadeFrom, a5 as commentMarks, a6 as renderDrawingText } from './shared-code.d.js';
 import 'node:stream';
@@ -27,7 +27,8 @@ type PointVersion = `${number}.${number}`;
  * What each minor adds is marked where it is added (`@since run.engines 1.1`, …). The four code points (0427 §6) share
  * their processes, policies and packages: a change to what they share raises all four, a change to one alone only it.
  * Syncs moved to the core's `kuraa.backups` (0422), reference sources to `references.sources`, voices to
- * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428).
+ * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428). Beside each
+ * version, its kind (0468), and for a provider contract what passes it on.
  */
 declare const POINTS: Readonly<{
     readonly 'kuraa.run.engines': "1.0";
@@ -46,26 +47,26 @@ declare function versionParts(version: PointVersion): {
     major: number;
     minor: number;
 };
-/** Languages: how to run a chunk's code, and report what it produced. */
-declare const ENGINES: ExtensionPoint<Engine>;
-/** Places processes run, and what they may touch there. */
-declare const ENVIRONMENTS: ExtensionPoint<Environment>;
-/** Toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
-declare const TOOLS: ExtensionPoint<Tool>;
-/** Renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
-declare const RENDERERS: ExtensionPoint<Renderer>;
+/** `kuraa.run.engines` 1.x, a contribution point: languages, how to run a chunk's code, and report what it produced. */
+declare const ENGINES: ContributionPoint<Engine>;
+/** `kuraa.run.environments` 1.x, a contribution point: places processes run, and what they may touch there. */
+declare const ENVIRONMENTS: ContributionPoint<Environment>;
+/** `kuraa.run.tools` 1.x, a contribution point, partly passed on, by `kuraa.tools` (`list()`): toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
+declare const TOOLS: ContributionPoint<Tool>;
+/** `kuraa.run.renderers` 1.x, a contribution point: renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
+declare const RENDERERS: ContributionPoint<Renderer>;
 /** The code points, each with what one contribution to it is called. */
 declare const CODE_POINTS: readonly [{
-    readonly point: ExtensionPoint<Engine>;
+    readonly point: ContributionPoint<Engine>;
     readonly what: "engine";
 }, {
-    readonly point: ExtensionPoint<Environment>;
+    readonly point: ContributionPoint<Environment>;
     readonly what: "environment";
 }, {
-    readonly point: ExtensionPoint<Tool>;
+    readonly point: ContributionPoint<Tool>;
     readonly what: "tool";
 }, {
-    readonly point: ExtensionPoint<Renderer>;
+    readonly point: ContributionPoint<Renderer>;
     readonly what: "renderer";
 }];
 /**

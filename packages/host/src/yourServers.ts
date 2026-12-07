@@ -1,0 +1,303 @@
+// Your servers (decisions 0442, 0451, 0456): each server paired with you, kept in your settings' store (0205) so every
+// computer of yours knows it, sealed with your settings key (0454, sealing.ts: each computer of yours holds it, and no
+// seat, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
+// where to reach it), your role there, and whether new workspaces go to it.
+//
+// - Paired by the words `kuraa-host server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
+//   honoured, as your identity, making you its owner where it has none, else an admin (0456); the line kept.
+// - Every request says who you are (signed over its connection): a workspace added to one is an invite link for a
+//   server made there (the owner's, for one), handed to the server over the DHT (serverAdd.ts); the server joins by
+//   it, as `server join` would.
+// - Removed: you leave its people where it is reached (its owner too, leaving it with none), and the entry is removed.
+// - The role is the server's to say: kept here as last heard, to show.
+import { hkdf } from './crypto.js';
+import { HttpError } from './errors.js';
+import type { Person } from './peers/person.js';
+import type { AddAnswer, AddRequest, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
+import { checkLine, readServerLine, type ServerLine } from './peers/serverLine.js';
+import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
+import { SERVER_KEY, serverSetting } from './you.js';
+
+/** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
+const talk = () => import('./peers/serverAdd.js');
+
+/** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
+export function serversKey(person: { secretKey: Buffer }): Buffer {
+  return hkdf('sha256', person.secretKey, 'kuraa-your-servers', 'seal/1', 32);
+}
+
+/** A server's entry, as sealed. */
+export interface YourServer extends ServerLine {
+  /** Whether a new workspace made on a computer of yours is offered to it, ticked (on when paired). */
+  newWorkspaces: boolean;
+  /** When it was paired, in ms since 1970. */
+  paired: number;
+  /** Your role there (0451), as it last said: none where it said you have none (or it was paired before 0456). */
+  role?: ServerPeopleRole;
+}
+
+/** A server as a page is shown it. */
+export interface ServerShown {
+  key: string;
+  name: string;
+  newWorkspaces: boolean;
+  /** Your role there (0451), as it last said; null where it said you have none: pair it again. */
+  role: ServerPeopleRole | null;
+}
+
+/** A server's owner and admins, as its owner or an admin is shown them (0451). */
+export interface ServerPeopleShown {
+  owner: ServerPerson | null;
+  admins: ServerPerson[];
+  you: ServerPeopleRole | null;
+  /** Your identity's id: which of them is you. */
+  me: string;
+}
+
+/** Your settings' store, as far as servers go: null where it is not open here. */
+export interface ServerStore {
+  servers(): Promise<Record<string, string> | null>;
+  changeServers(change: Record<string, string | null>): Promise<void>;
+}
+
+/**
+ * An entry opened, or null where it opens with none of the keys (another identity's, or changed); `stale` where it opened
+ * only with a key before the first, to be sealed again.
+ */
+export function openServer(keys: Buffer | readonly Buffer[], serverKey: string, sealed: string): (YourServer & { stale?: true }) | null {
+  const o = unsealAny(Buffer.isBuffer(keys) ? [keys] : keys, sealed, serverSetting(serverKey));
+  const v = (o?.value ?? null) as Partial<YourServer> | null;
+  if (!v || typeof v !== 'object' || v.key !== serverKey) return null;
+  const line = checkLine(v);
+  if (!line) return null;
+  // A claim is used once, as it is paired: never kept. (A pairing, 0442's, checkLine leaves out.)
+  const { claim, ...kept } = line;
+  void claim;
+  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
+}
+
+export const sealServer = (key: Buffer, s: YourServer) => seal(key, s, serverSetting(s.key));
+
+const shown = (s: YourServer): ServerShown => ({ key: s.key, name: s.name, newWorkspaces: s.newWorkspaces, role: s.role ?? null });
+
+export interface YourServersOptions {
+  /** Your settings' store, while it is open here. */
+  store: () => ServerStore | null;
+  /** Your identity, as this computer keeps it. */
+  person: () => Promise<Person | null>;
+  /** The line a server's pairing words carry, fetched (http.ts's redeemed, for kind server). */
+  redeem: (typed: string) => Promise<string>;
+  /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
+  bootstrap: () => unknown[] | undefined;
+  log: (m: string) => void;
+}
+
+const NOT_KEPT = 'Your settings are not kept by this host, so it keeps no servers of yours';
+const ID = /^[0-9a-f]{64}$/;
+
+/** The hub's side: your servers listed, paired, changed, removed, and handed links; their owner and admins (0451). */
+export class YourServers {
+  constructor(private readonly o: YourServersOptions) {}
+
+  private async open(): Promise<{ store: ServerStore; key: Buffer; person: Person; servers: YourServer[] } | null> {
+    const store = this.o.store();
+    const person = await this.o.person();
+    const stored = await store?.servers();
+    if (!store || !person || !stored) return null;
+    // Your settings key (made where this computer has none), those it replaced, and the key made from your identity's
+    // before 0454: what opens only with one but the first is sealed again with it.
+    const key = await ensureSealKey();
+    const keys = [key, ...(await sealKeys()).filter((k) => !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
+    const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
+    const stale = opened.filter((s) => s.stale);
+    const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);
+    if (stale.length) {
+      await store.changeServers(Object.fromEntries(servers.filter((s) => stale.some((x) => x.key === s.key)).map((s) => [s.key, sealServer(key, s)])))
+        .catch((e: Error) => this.o.log(`your servers: could not seal them again with your settings key: ${e.message}`));
+    }
+    return { store, key, person, servers: servers.sort((a, b) => a.name.localeCompare(b.name) || (a.key < b.key ? -1 : 1)) };
+  }
+
+  /** What opens only with a settings key before the one now (or from before 0454) sealed again with it (0454). */
+  async reseal(): Promise<void> {
+    await this.open();
+  }
+
+  private async opened() {
+    const o = await this.open();
+    if (!o) throw new HttpError(404, NOT_KEPT);
+    return o;
+  }
+
+  private async one(serverKey: string) {
+    const o = await this.opened();
+    const s = SERVER_KEY.test(serverKey) ? o.servers.find((x) => x.key === serverKey) : undefined;
+    if (!s) throw new HttpError(404, 'No server of yours by that key');
+    return { ...o, s };
+  }
+
+  /**
+   * One request to a server of yours, as your identity (0451): its answer. Refused (400) where it refuses; 502 where it
+   * is not reached.
+   */
+  private async ask(s: ServerLine, person: Person, request: AddRequest, ms?: number): Promise<AddAnswer> {
+    const { askServer, ServerAskError } = await talk();
+    try {
+      return await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: person, ...(ms ? { ms } : {}) });
+    } catch (e) {
+      if (e instanceof ServerAskError) throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
+      throw e;
+    }
+  }
+
+  /** Your role as the server last said it, kept to show. */
+  private async keepRole(o: { store: ServerStore; key: Buffer }, s: YourServer, role: ServerPeopleRole | null): Promise<YourServer> {
+    if ((s.role ?? null) === role) return s;
+    const { role: before, ...rest } = s;
+    void before;
+    const now: YourServer = { ...rest, ...(role ? { role } : {}) };
+    await o.store.changeServers({ [s.key]: sealServer(o.key, now) });
+    return now;
+  }
+
+  /** Your servers, as a page is shown them; null where your settings are not kept here. */
+  async list(): Promise<ServerShown[] | null> {
+    return (await this.open())?.servers.map(shown) ?? null;
+  }
+
+  /**
+   * Paired by the words the server shows: the claim they carry honoured, as your identity (0456: its owner where it has
+   * none, else an admin), and kept in your store with the role it gives, new workspaces going to it.
+   */
+  async pair(typed: string): Promise<ServerShown> {
+    const o = await this.opened();
+    const line = readServerLine(await this.o.redeem(typed));
+    if (!line?.claim) throw new HttpError(400, 'Those words did not carry a server this app reads: update the server, or the app');
+    const { claim, ...rest } = line;
+    const before = o.servers.find((x) => x.key === line.key);
+    const a = await this.ask(line, o.person, { t: 'claim', claim });
+    if (a.t !== 'claimed') throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
+    const s: YourServer = {
+      ...rest,
+      newWorkspaces: before?.newWorkspaces ?? true,
+      paired: before?.paired ?? Date.now(),
+      role: a.role,
+    };
+    await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
+    return shown(s);
+  }
+
+  /** Whether new workspaces go to it. */
+  async set(serverKey: string, change: { newWorkspaces?: boolean }): Promise<ServerShown> {
+    const { store, key, s } = await this.one(serverKey);
+    const now: YourServer = { ...s, ...(typeof change.newWorkspaces === 'boolean' ? { newWorkspaces: change.newWorkspaces } : {}) };
+    await store.changeServers({ [s.key]: sealServer(key, now) });
+    return shown(now);
+  }
+
+  /**
+   * Removed: you leave its people where it is reached (0456: its owner too, leaving it with none, run from its shell and
+   * its admins), said whether; and off every computer of yours.
+   */
+  async remove(serverKey: string): Promise<{ left: boolean }> {
+    const { store, s, person } = await this.one(serverKey);
+    const { askServer } = await talk();
+    let left = !s.role;
+    if (s.role) {
+      try {
+        await askServer(s.at, { t: 'remove-admin', id: person.id }, { bootstrap: this.o.bootstrap(), ms: 10_000, name: s.name, as: person });
+        left = true;
+      } catch (e) {
+        this.o.log(`your servers: ${s.name} not told you leave it: ${(e as Error).message}`);
+      }
+    }
+    await store.changeServers({ [s.key]: null });
+    return { left };
+  }
+
+  /** A server of yours, by key, as a page is shown it (null where it is not one). */
+  async shown(serverKey: string): Promise<ServerShown | null> {
+    const s = (await this.open())?.servers.find((x) => x.key === serverKey);
+    return s ? shown(s) : null;
+  }
+
+  /**
+   * An invite link for a server handed to one of yours, which joins by it (`by`: this computer's name, for its log), as
+   * your identity, which a role there lets in. Refused (400) where it refuses; 502 where it is not reached.
+   */
+  async give(serverKey: string, link: string, by: string): Promise<void> {
+    const o = await this.one(serverKey);
+    try {
+      await this.ask(o.s, o.person, { t: 'add', link, by });
+    } catch (e) {
+      await this.noRole(o, e);
+      throw e;
+    }
+  }
+
+  /** Where the server said you have no role there (or no longer): kept so, to show (Pair again). */
+  private async noRole(o: { store: ServerStore; key: Buffer; s: YourServer }, e: unknown): Promise<void> {
+    if (e instanceof HttpError && e.status === 400 && /not this server’s owner/.test(e.message)) await this.keepRole(o, o.s, null);
+  }
+
+  /** A server's owner and admins (0451), as its owner or an admin may ask; your role there kept as it says. */
+  async people(serverKey: string): Promise<ServerPeopleShown> {
+    const o = await this.one(serverKey);
+    let a: AddAnswer;
+    try {
+      a = await this.ask(o.s, o.person, { t: 'people' });
+    } catch (e) {
+      await this.noRole(o, e);
+      throw e;
+    }
+    if (a.t !== 'people') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    await this.keepRole(o, o.s, a.you);
+    return { owner: a.owner, admins: a.admins, you: a.you, me: o.person.id };
+  }
+
+  /**
+   * Each server of yours told your identity's log as it is now (0454: a recovery's clean-up): it takes the log as it
+   * checks who asks (any request), and refuses the key the recovery replaced from then on. By name, those told and
+   * those not reached (told the next time).
+   */
+  async tellAll(): Promise<{ told: string[]; missed: string[] }> {
+    const o = await this.open();
+    const out = { told: [] as string[], missed: [] as string[] };
+    if (!o) return out;
+    await Promise.all(o.servers.map(async (s) => {
+      try {
+        await this.ask(s, o.person, { t: 'people' });
+        out.told.push(s.name);
+      } catch (e) {
+        // Refused for want of a role there: the log was taken all the same, as it checked who asked.
+        if (e instanceof HttpError && e.status < 500) out.told.push(s.name);
+        else out.missed.push(s.name);
+      }
+    }));
+    return out;
+  }
+
+  /** Words making whoever types them an admin of a server of yours (0451): its owner's, to pass on. */
+  async adminWords(serverKey: string): Promise<{ code: string; expires: number }> {
+    const { s, person } = await this.one(serverKey);
+    const a = await this.ask(s, person, { t: 'admin-words' });
+    if (a.t !== 'words') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+    return { code: a.code, expires: a.expires };
+  }
+
+  /** An admin of a server of yours taken off (0451): the owner's; or yourself leaving (0456: the owner too). */
+  async removeAdmin(serverKey: string, id: string): Promise<void> {
+    if (!ID.test(id)) throw new HttpError(400, 'Not an identity’s id');
+    const o = await this.one(serverKey);
+    await this.ask(o.s, o.person, { t: 'remove-admin', id });
+    if (id === o.person.id) await this.keepRole(o, o.s, null);
+  }
+
+  /** An admin of a server of yours made its owner (0451): the owner's, who stays an admin. */
+  async makeOwner(serverKey: string, id: string): Promise<void> {
+    if (!ID.test(id)) throw new HttpError(400, 'Not an identity’s id');
+    const o = await this.one(serverKey);
+    await this.ask(o.s, o.person, { t: 'owner', id });
+    if (id !== o.person.id) await this.keepRole(o, o.s, 'admin');
+  }
+}

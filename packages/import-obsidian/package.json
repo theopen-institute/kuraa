@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "import-obsidian",
     "label": "Obsidian import",
-    "description": "An Obsidian vault (or any folder of Markdown notes) made into a folder: its notes documents, their [[links]] and embeds kept as Kuraa’s links and images. Import… on a folder’s menu.",
+    "description": "Brings in an Obsidian vault, or any folder of Markdown notes, with [[links]] and embeds kept. Import… on a folder’s menu.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
@@ -15,8 +15,8 @@
       "features": ["import-obsidian"]
     },
     "requires": {
-      "kuraa.host": "5.0",
-      "kuraa.page": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0",
       "import.plans": "1.0"
     },
     "uses": {

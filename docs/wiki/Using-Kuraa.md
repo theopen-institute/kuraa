@@ -9,7 +9,10 @@ your name, email and cursor colour, kept on this device (not synced) and saved a
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**
 (another computer or phone, or a browser on a server), **Sign out of this device…**, and, folded, recovering your identity, signing in here
-from another device, and the keys); and, where the app does not run the host itself, the host address and
+from another device, and the keys; your identity's key is kept in the system's key store, the Keychain, Credential Manager
+or the Secret Service, on that device only, never in a file: where the app has none, it is kept until Kuraa closes,
+so copy your identity and paste it when something asks for it, as a device without the key does,
+[0454](../decisions/0454-one-place-holds-your-identity.md)); and, where the app does not run the host itself, the host address and
 access code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
@@ -50,7 +53,10 @@ offers your libraries too (*From Zotero*; switch off any you do not cite from in
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
 any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
 ([decision 0195](../decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the menu of the sidebar's header, beside the workspaces: it is yours, the same in every workspace) browses them (collections;
+with or without Zotero; the key stays on your computer. A CSL JSON file on your computer, which any reference
+manager exports (Zotero with Better BibTeX keeps one up to date; EndNote and Mendeley export one), is a library too:
+enter its whole path in the *CSL JSON file* row there. Kuraa only reads it, again whenever the library is updated, and
+the path stays on that computer. The sidebar's **Library** (in the menu of the sidebar's header, beside the workspaces: it is yours, the same in every workspace) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](../decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
@@ -71,18 +77,40 @@ panel's **Send to reMarkable with comments** sends the document with its comment
 the menu of the sidebar's header beside the Library, shows what was sent from the workspace with the marks not kept yet, the notebooks to
 bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
 tab of its own, and never put in the workspace
-([decision 0181](../decisions/0181-devices.md)). Changing the tablet from Kuraa (writing on its pages, making
-folders, moving things to its trash) is off until you switch it on in Devices' panel under Settings › Components › You. In a browser signed in to a server, you pair it in
+([decision 0181](../decisions/0181-devices.md)). **↔** beside the tablet's name links all of it to a folder of the
+workspace (*My reMarkable*), and **↔** on a folder's row links that folder: what is in it comes in, and is renamed,
+moved and taken away as it is on the tablet, notebooks as linked documents, PDFs and EPUBs as small documents naming
+them (open them from Devices). With *Change it from Kuraa* on (below), what you change in that folder goes to the
+tablet: a document or folder renamed or moved is renamed or moved there, one deleted goes to the tablet's trash, and a
+document you make there becomes a notebook with your typed text; if the tablet changed it too, the tablet's version
+is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is
+no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
+only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). Changing the tablet from Kuraa (writing on its pages, making
+folders, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel under Settings › Components › You. In a browser signed in to a server, you pair it in
 your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
 off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
+An image dropped beside the text, in its margins, goes in at the line beside it, and one dropped below the text at its
+end, a caret showing where as you drag; files dropped where nothing takes them are refused, never opened in place of
+the app ([0447](../decisions/0447-images-dropped-beside-the-text.md)).
 Select an image to drag its sides narrower or wider and, alone on its line, place it left, centred or
 right from the bar above it; drag an image or selected text to the side of a paragraph to put them in
 columns, and drag the gap between columns to share the line. The file keeps them as Pandoc and Quarto
 write them (`{width=60% fig-align=right}`, `:::: columns`), typed that way too, and every export
-follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)); `| a | b |` then Enter
+follows them ([decision 0130](../decisions/0130-images-sized-and-placed-and-columns.md)). **Crop** on the bar
+shows all of the picture with a box to drag by its edges and corners (Enter keeps it, Esc leaves it as it was, Reset
+shows all of it); the picture file is kept whole and the crop written beside its width (`crop="10% 0% 25% 5%"`: top,
+right, bottom, left), so it can be changed or taken away later, and every export shows it cropped (Word by its own
+crop, so it can be uncropped there too) ([decision 0448](../decisions/0448-images-cropped-the-picture-kept-whole.md)).
+**Rotate** turns it a quarter clockwise each time (`rotate=90`), its crop turning with it, the picture file again kept
+as it is ([decision 0449](../decisions/0449-images-turned-a-quarter-at-a-time.md)). The formatting bar's
+**Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
+paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
+(`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
+and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
+([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
 makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
 `$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
@@ -115,7 +143,7 @@ until something else is chosen, and where only one feature offers, there is noth
 (0417 §7).
 Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
-on your computer with your other keys and pairings, never in a workspace, and on all your computers if you choose; a
+on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a new one, [0454](../decisions/0454-one-place-holds-your-identity.md)); a
 feature reaches only the sites its component names (0417, the credentials step).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only
@@ -238,7 +266,8 @@ The main area is **one page**: a click (in the file tree, on a card, a search's 
 place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
 **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
 or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
-closes the pane beside. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
+closes the pane beside. In the desktop app ⌘W (Ctrl+W) closes the tab you are in, as **File › Close this tab** does, and the
+window only once no tab is left; ⇧⌘W closes the window meanwhile. In another of its windows (Updates) ⌘W closes that window. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
 beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
 panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),
@@ -259,13 +288,16 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
 document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
-for each of its documents, with its title, its text below, and the set's columns, each a field of the
+for each of its documents, with its title, its text below (an image by its description, or 🖼; a - where there is
+nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
 without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's
-header only when someone sets it in the list (× clears it, back to the default). **Columns** adds,
-names, arranges and takes away columns (taking one away leaves every document's field as it is; the fields
-the documents have that the set does not show are offered to add), **Filter** shows only the documents
+header only when someone sets it in the list (× clears it, back to the default). **Columns** lists them:
+drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn its switch off to hide it from the list
+(its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
+default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
+the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
 every condition holds for, and a column's heading sorts by it. Each of these boxes closes from its
 button again or from the × in its upper right. The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
@@ -302,7 +334,7 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text

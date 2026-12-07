@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "device-remarkable",
     "label": "reMarkable",
-    "description": "Your reMarkable paper tablet, through reMarkable’s cloud, paired with a one-time code: documents sent to it to read and mark up, its marks, notebooks and library in Devices.",
+    "description": "Send documents to your reMarkable tablet to read and mark up, and see its marks, notebooks and library in Devices.",
     "scope": "person",
     "onByDefault": true,
     "host": "./src/index.ts",
@@ -19,7 +19,9 @@
       ]
     },
     "requires": {
-      "kuraa.host": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.host.person": "1.0",
+      "kuraa.host.credentials": "1.0",
       "devices.kinds": "1.0"
     },
     "may": [
@@ -35,6 +37,7 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@pdf-lib/fontkit": "1.1.1",
+    "fflate": "^0.8.3",
     "pdf-lib": "1.17.1",
     "rmapi-js": "15.0.0"
   },

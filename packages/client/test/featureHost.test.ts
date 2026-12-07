@@ -1,7 +1,7 @@
 // How features stand, asked of the host: no answer is not "no features" (0189).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_PROVIDERS, SHELL_SURFACES, type FeatureStatus } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_CITING, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES_2, type FeatureStatus } from '@kuraa-writer/page-kit';
 import { offeredSlots, useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 
@@ -104,7 +104,7 @@ describe('the features in use, as the host says', () => {
 
   it('give the core’s own menu where the navigation surface could not draw itself, not an empty column (0189)', async () => {
     const nav = definePage('nav', () => ({
-      contributes: [contribute(SHELL_SURFACES, { id: 'nav.side', label: 'Side', place: { region: 'navigation' }, mount: () => { throw new Error('cannot draw'); } })],
+      contributes: [contribute(SHELL_SURFACES_2, { id: 'nav.side', label: 'Side', place: { region: 'navigation' }, mount: () => { throw new Error('cannot draw'); } })],
     }), { navigation: true });
     const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('nav')] } as unknown as HostApi);
     const host = useFeatureHost({
@@ -131,9 +131,9 @@ describe("a menu of the page's drawn another way (0369, step 4)", () => {
     const device = { choices: () => ({}), keptByHub: () => false, set: async () => undefined, slots: () => chosen.value, setSlot: async () => undefined, stop: () => undefined };
     const drawers = { a: () => null as Promise<string | null> | null, b: (): Promise<string | null> | null => { throw new Error('no'); }, c: (): Promise<string | null> | null => Promise.resolve('1') };
     const clients = {
-      a: definePage('a', () => ({ contributes: [contribute(SHELL_PROVIDERS, { popupMenus: { draw: () => drawers.a() } })] })),
-      b: definePage('b', () => ({ contributes: [contribute(SHELL_PROVIDERS, { popupMenus: { draw: () => drawers.b() } })] })),
-      c: definePage('c', () => ({ contributes: [contribute(SHELL_PROVIDERS, { popupMenus: { draw: () => drawers.c() } })] })),
+      a: definePage('a', () => ({ contributes: [contribute(SHELL_POPUP_MENUS, { draw: () => drawers.a() })] })),
+      b: definePage('b', () => ({ contributes: [contribute(SHELL_POPUP_MENUS, { draw: () => drawers.b() })] })),
+      c: definePage('c', () => ({ contributes: [contribute(SHELL_POPUP_MENUS, { draw: () => drawers.c() })] })),
     };
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
@@ -176,9 +176,9 @@ describe("the workspace's slots (0417 §7)", () => {
       return true;
     };
     const clients = {
-      kuraa: definePage('kuraa', () => ({ contributes: [contribute(SHELL_PROVIDERS, { openLink: link('kuraa') })] })),
-      acme: definePage('acme', () => ({ contributes: [contribute(SHELL_PROVIDERS, { openLink: link('acme') })] })),
-      lone: definePage('lone', () => ({ contributes: [contribute(SHELL_PROVIDERS, { citing: () => ({}) as never })] })),
+      kuraa: definePage('kuraa', () => ({ contributes: [contribute(SHELL_OPEN_LINK, { openLink: link('kuraa') })] })),
+      acme: definePage('acme', () => ({ contributes: [contribute(SHELL_OPEN_LINK, { openLink: link('acme') })] })),
+      lone: definePage('lone', () => ({ contributes: [contribute(SHELL_CITING, { citing: () => ({}) })] })),
     };
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,

@@ -26,8 +26,10 @@ function installed(name: string, from = 'page-kit'): string {
 
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), 'kuraa-outside-'));
-  // The contracts, built and packed as they would be published.
-  execFileSync('pnpm', ['build:contracts'], { cwd: ROOT, stdio: 'pipe' });
+  // The contracts, built and packed as they would be published: those packed alone, not every kit build:contracts
+  // builds (Kuraa's components' contracts too, 0426 H3), which with component-test's outside test building them at
+  // the same time outlasted a busy runner's five minutes.
+  execFileSync('pnpm', [...CONTRACTS.flatMap((kit) => ['--filter', `@kuraa-writer/${kit}`]), 'build'], { cwd: ROOT, stdio: 'pipe' });
   const packs = join(work, 'packs');
   mkdirSync(packs);
   for (const kit of CONTRACTS) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: join(ROOT, 'packages', kit), stdio: 'pipe' });
@@ -66,7 +68,7 @@ beforeAll(() => {
     compilerOptions: { target: 'ES2023', lib: ['ES2023', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler', strict: true, noEmit: true, skipLibCheck: false, types: [] },
     include: ['src'],
   }));
-}, 300_000);
+}, 600_000);
 
 afterAll(() => {
   if (work) rmSync(work, { recursive: true, force: true });
@@ -101,7 +103,7 @@ describe('a component built outside the repository (0196)', () => {
       name: '@kuraa-writer/feature-example',
       version: '1.0.0',
       type: 'module',
-      kuraa: { id: 'marks', host: './dist/host.js', page: './dist/client.js', brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] },
+      kuraa: { id: 'marks', host: './dist/host.js', page: './dist/client.js', brings: { features: ['marks', 'mark-lengths'], formats: ['marks'] }, requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0' }, uses: { 'kuraa.commit-line': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] },
     }));
     // Nothing installed beside it: what it imports by name, the contracts and ProseMirror, are the host's own (step 6).
     const dir = join(work, 'workspace');

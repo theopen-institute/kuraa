@@ -4,8 +4,11 @@
 // the test marks it so (`FAKE_REMOTE`), and a snapshot as the test gives it.
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
-import type { FeatureState, ProseMirrorRoom, Room, RoomStanding, RoomsService } from '@kuraa-writer/page-kit';
+import type { FeatureState, Room, RoomStanding, RoomsService } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
+
+/** A room's ProseMirror binding (prosemirror-kit's, 0434 §6), as a room gives it. */
+type ProseMirrorRoom = ReturnType<Room['prosemirror']>;
 
 /** The meta a test sets on a transaction for a fake room's `isRemote` to say it came from the room. */
 export const FAKE_REMOTE = 'fake-remote';

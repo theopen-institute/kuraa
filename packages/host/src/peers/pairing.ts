@@ -13,6 +13,12 @@
 // its guess was wrong, and each try costs one of the few the code allows. Nothing
 // about the line changes: what arrives is the line as made, read as if pasted.
 //
+// Asking a device of yours (0454: the new device shows the words, the holder types them): a `device` or `move` offer
+// carries a request (the new device's signing key; the key it would hold your identity by), and the computer typing
+// the words answers it with a reply (a vouch, or a move signed so far), sealed under the same key; the offering one
+// answers that with a last word (a move signed whole) and the code is spent. Each side does what the other's message
+// asks only once it has it, so either may stop between, and nothing is kept by halves.
+//
 // The computer offering the code is OPAQUE's server: it registers the password with
 // itself (the record never leaves it), and each computer that connects is a client
 // logging in. A try is spent when the server answers a login, since the client can
@@ -34,8 +40,17 @@ import { bootstrapNode, useDht } from './dht.js';
 export const PAIR_PROTOCOL = 'kuraa-pair/1';
 
 /** What a code can hand over, by the line's prefix. */
-export type PairKind = 'invite' | 'identity';
-const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:' };
+export type PairKind = 'invite' | 'identity' | 'server' | 'device' | 'move';
+/**
+ * A server's line (0442): its name, where to reach it, and a pairing with it (serverAdd.ts). A device's (0454): a new
+ * device asking your identity's holder to vouch for its key; one asking to hold your identity from now on.
+ */
+const PREFIX: Record<PairKind, string> = { invite: 'kuraa-invite:', identity: 'kuraa-id:', server: 'kuraa-server:', device: 'kuraa-device:', move: 'kuraa-move:' };
+const KINDS = new Set<string>(Object.keys(PREFIX));
+/** The kinds answered (0454): the line a request, the redeemer's reply to it, and the offerer's last word to that. */
+const ANSWERED = new Set<PairKind>(['device', 'move']);
+/** Whether a code of this kind asks for an answer from whoever types it (redeemPairing's `respond`). */
+export const isAnswered = (kind: PairKind): boolean => ANSWERED.has(kind);
 
 /** How many secret words a code has after its nameplate: 2 of 2048 (22 bits), against at most ATTEMPTS tries. */
 export const WORDS = PAIR_CODE_WORDS - 1;
@@ -110,13 +125,16 @@ function keysOf(sessionKey: string) {
   return { box: key('line'), got: key('got') };
 }
 
-function seal(key: Buffer, kind: PairKind, line: string): { nonce: string; box: string } {
+/** What a sealed message is (its kind, and for an answered kind which of its three: the line, `reply`, `last`), bound to it. */
+type Label = PairKind | `${PairKind}/reply` | `${PairKind}/last`;
+
+function seal(key: Buffer, kind: Label, line: string): { nonce: string; box: string } {
   const nonce = randomBytes(12);
   const box = sealWith('chacha20-poly1305', key, nonce, line, Buffer.from(`${PAIR_PROTOCOL}\0${kind}`));
   return { nonce: nonce.toString('base64url'), box: box.toString('base64url') };
 }
 
-function open(key: Buffer, kind: PairKind, nonce: string, box: string): string | null {
+function open(key: Buffer, kind: Label, nonce: string, box: string): string | null {
   return openWith('chacha20-poly1305', key, Buffer.from(nonce, 'base64url'), Buffer.from(box, 'base64url'), Buffer.from(`${PAIR_PROTOCOL}\0${kind}`))?.toString('utf8') ?? null;
 }
 
@@ -128,6 +146,8 @@ type Message =
   | { t: 'response'; response: string }
   | { t: 'finish'; request: string }
   | { t: 'line'; kind: PairKind; nonce: string; box: string }
+  | { t: 'reply'; nonce: string; box: string }
+  | { t: 'last'; nonce: string; box: string }
   | { t: 'got'; mac: string };
 
 /** One exchange's channel on a connection: messages in order, and its end. */
@@ -161,10 +181,12 @@ export interface PairOffer {
 /**
  * Offer `line` (an invite link or an identity) to whoever types the code made
  * here, until it is taken, `ms` passes, or ATTEMPTS logins were answered
- * without it being taken.
+ * without it being taken. A kind answered (0454): `answer` takes the reply and
+ * gives the last word; the offer is taken once it has, and stands if it throws.
  */
-export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms?: number } = {}): PairOffer {
-  if (!line.startsWith(PREFIX[kind])) throw new Error(`Not ${kind === 'invite' ? 'an invite link' : 'an identity'} (it starts with ${PREFIX[kind]})`);
+export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms?: number; answer?: (reply: string) => Promise<string> } = {}): PairOffer {
+  if (!line.startsWith(PREFIX[kind])) throw new Error(`Not ${kind === 'invite' ? 'an invite link' : kind === 'server' ? 'a server’s line' : kind === 'identity' ? 'an identity' : 'a device’s request'} (it starts with ${PREFIX[kind]})`);
+  if (isAnswered(kind) !== !!o.answer) throw new Error(isAnswered(kind) ? 'A device’s request is answered' : 'Only a device’s request is answered');
   const code = makeCode();
   let finish!: (end: OfferEnd) => void;
   const done = new Promise<OfferEnd>((resolve) => (finish = resolve));
@@ -203,6 +225,8 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       giveUp.unref?.();
       let state: string | null = null;
       let keys: ReturnType<typeof keysOf> | null = null;
+      /** An answered kind's last word sent: taken, once it is acknowledged or the connection ends. */
+      let lastSent = false;
       // A step running (OPAQUE's, which may be in the render page): the next message waits for it, in order.
       let busy = false;
       const ch = channelOn(conn, (m) => void (async () => {
@@ -221,7 +245,14 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
             state = null;
             keys = keysOf(sessionKey);
             ch.send({ t: 'line', kind, ...seal(keys.box, kind, line) });
-          } else if (m?.t === 'got' && keys && typeof m.mac === 'string') {
+          } else if (m?.t === 'reply' && keys && o.answer && typeof m.nonce === 'string' && typeof m.box === 'string') {
+            const reply = open(keys.box, `${kind}/reply`, m.nonce, m.box);
+            if (reply === null) return void conn.destroy();
+            // Its answer, done here before the last word goes: thrown, the exchange ends and the offer stands.
+            const last = await o.answer(reply);
+            ch.send({ t: 'last', ...seal(keys.box, `${kind}/last`, last) });
+            lastSent = true;
+          } else if (m?.t === 'got' && keys && (!o.answer || lastSent) && typeof m.mac === 'string') {
             const mac = Buffer.from(m.mac, 'base64url');
             const want = gotMac(keys.got);
             if (mac.length === want.length && sameSecret(mac, want)) void end('paired');
@@ -235,6 +266,8 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       })(), () => {
         clearTimeout(giveUp);
         conn.destroy();
+        // Its answer done here, and the last word sent: taken, whether or not its acknowledgement came.
+        if (lastSent) void end('paired');
         // The last try answered, and its exchange over without the line taken.
         if (!ended && answered >= ATTEMPTS && ![...conns].some((x) => x !== conn)) void end('refused');
       });
@@ -256,9 +289,11 @@ export class PairError extends Error {
 /**
  * The line offered under the code typed, fetched from the computer offering it,
  * with its kind. Refused if the code is not one, no one offers it in `ms`, or
- * the words are wrong.
+ * the words are wrong. A kind answered (0454): `respond` makes the reply to the
+ * line, and the offerer's last word comes back with it (`last`); without
+ * `respond`, the line comes back unanswered (to say it was typed in the wrong place).
  */
-export async function redeemPairing(typed: string, o: PairOptions & { ms?: number } = {}): Promise<{ kind: PairKind; line: string }> {
+export async function redeemPairing(typed: string, o: PairOptions & { ms?: number; respond?: (kind: PairKind, line: string) => Promise<string> } = {}): Promise<{ kind: PairKind; line: string; last?: string }> {
   const code = parseCode(typed);
   if (!code) throw new PairError(`Not a pairing code: ${WORDS + 1} words, as maple guitar sunset`, 'code');
   const opaque = stepsOf(o.opaque);
@@ -268,7 +303,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   const swarm = new Hyperswarm({ dht });
   try {
-    return await new Promise<{ kind: PairKind; line: string }>((resolve, reject) => {
+    return await new Promise<{ kind: PairKind; line: string; last?: string }>((resolve, reject) => {
       let tried = 0;
       let wrong = 0;
       let busy = false;
@@ -316,6 +351,15 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
         giveUp.unref?.();
         let keys: ReturnType<typeof keysOf> | null = null;
         let start: Awaited<ReturnType<typeof opaque.clientStartLogin>> | null = null;
+        /** An answered kind's line, replied to: waiting for the last word. */
+        let asked: { kind: PairKind; line: string } | null = null;
+        const settle = (got: { kind: PairKind; line: string; last?: string }) => {
+          settled = true;
+          clearTimeout(giveUp);
+          clearTimeout(timer);
+          clearTimeout(grace);
+          resolve(got);
+        };
         const ch = channelOn(conn, (m) => void (async () => {
           try {
             if (m?.t === 'response' && start && !keys && typeof m.response === 'string') {
@@ -327,17 +371,27 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
               }
               keys = keysOf(r.sessionKey);
               ch.send({ t: 'finish', request: r.finishLoginRequest });
-            } else if (m?.t === 'line' && keys && (m.kind === 'invite' || m.kind === 'identity') && typeof m.nonce === 'string' && typeof m.box === 'string') {
+            } else if (m?.t === 'line' && keys && !asked && KINDS.has(m.kind) && typeof m.nonce === 'string' && typeof m.box === 'string') {
               const line = open(keys.box, m.kind, m.nonce, m.box);
               if (line === null || !line.startsWith(PREFIX[m.kind])) return done(false);
+              if (isAnswered(m.kind)) {
+                // Not to be answered here (typed where another kind was asked for): given back, to say so.
+                if (!o.respond) return settle({ kind: m.kind, line });
+                const reply = await o.respond(m.kind, line);
+                if (settled) return;
+                asked = { kind: m.kind, line };
+                ch.send({ t: 'reply', ...seal(keys.box, `${m.kind}/reply`, reply) });
+                return;
+              }
               ch.send({ t: 'got', mac: gotMac(keys.got).toString('base64url') });
-              settled = true;
-              clearTimeout(giveUp);
-              clearTimeout(timer);
-              clearTimeout(grace);
               // Whatever kind it is: the code is spent now, so a line of another kind than the caller expected is
               // still given back (to say so, or use), never dropped.
-              resolve({ kind: m.kind, line });
+              settle({ kind: m.kind, line });
+            } else if (m?.t === 'last' && keys && asked && typeof m.nonce === 'string' && typeof m.box === 'string') {
+              const last = open(keys.box, `${asked.kind}/last`, m.nonce, m.box);
+              if (last === null) return done(false);
+              ch.send({ t: 'got', mac: gotMac(keys.got).toString('base64url') });
+              settle({ ...asked, last });
             } else done(false);
           } catch {
             done(false);

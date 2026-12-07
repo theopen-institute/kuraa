@@ -2,7 +2,7 @@
 // @kuraa-writer/search. Its extension point, `search.properties` (0218): properties other components add to what a search can
 // be narrowed by, beside the header's fields and the built-ins (0203), suggested as they are (0217). Plain data and
 // types, no framework and no state; a component imports another only through its /contract.
-import { extensionPoint, type Json } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type Json } from '@kuraa-writer/feature-kit';
 import type { PropertyKind } from './keys.js';
 
 export { ADDED_KEY, BUILT_IN, type PropertyKind } from './keys.js';
@@ -43,5 +43,5 @@ export interface PropertySource {
   values(paths: readonly string[], keys: readonly string[]): Promise<PropertyValues> | PropertyValues;
 }
 
-/** Search's point, on the host: properties other components add (0218). */
-export const PROPERTIES = extensionPoint<PropertySource>('search.properties', 1);
+/** `search.properties` 1.x, a contribution point: Search's point, on the host: properties other components add (0218). */
+export const PROPERTIES = contributionPoint<PropertySource>('search.properties', 1);

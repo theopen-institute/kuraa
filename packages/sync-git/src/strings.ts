@@ -1,9 +1,9 @@
 // The personal backup's words, in its panel (Settings › Components › You).
 export const S = {
   label: 'Personal backup',
-  forThis: 'Backups of the workspace open now, kept with your settings: each of your computers copies to them as it opens it.',
+  forThis: 'Backups of the workspace open now. Each of your computers copies to them when it opens the workspace.',
   noWorkspace: 'Open a workspace to add a backup of it.',
-  notHere: 'Your backups are kept with your settings, which this host doesn’t keep: add them on a computer of yours that does (the desktop app).',
+  notHere: 'This host can’t keep backups: add them in the desktop app on a computer of yours.',
   syncing: 'syncing…',
   behind: 'not up to date',
   upToDate: (t: string) => `up to date ${t}`,

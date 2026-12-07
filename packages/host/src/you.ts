@@ -25,11 +25,28 @@ export interface YouSettings {
   personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
+  /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
+  nameInFiles?: boolean;
   /**
    * The workspaces you gave a key to (0394): by the number ("1" to "9"), the workspace's own id where it syncs, else
    * its id on the list of the computer that gave it. Absent, or empty: none, as at first.
    */
   workspaceKeys?: Record<string, string>;
+  /**
+   * Names for keys of yours no device names (0454: a browser's present key, 0174, as the app that approved it saw it:
+   * "Chrome on Windows, on field-server"), by key; shown among your devices. One setting, the later change winning whole.
+   */
+  keyNames?: Record<string, string>;
+  /**
+   * The device keeping your identity (0454), by its signing key: said where your devices are listed, *this device* or
+   * *Ada's MacBook*. Written by the app as the identity is made, moved or kept only on one; a word, not a proof.
+   */
+  identityHolder?: string;
+  /**
+   * The workspaces as you arranged them (0463), the first first: each named as `workspaceKeys` names one. Absent, or
+   * empty: as each computer's list has them.
+   */
+  workspaceOrder?: string[];
   /**
    * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
    * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
@@ -113,6 +130,14 @@ const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
   return out;
 };
 
+/** Names for keys: each a key (64 hex digits) and a name of at most 200 characters; the rest passed over. */
+const keyNames = (v: unknown): Record<string, string> | undefined =>
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
+
+/** The workspaces' order (0463): ids, each once, at most 500; the rest passed over. */
+const workspaceOrder = (v: unknown): string[] | undefined =>
+  Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 200))].slice(0, 500) : undefined;
+
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
@@ -125,7 +150,11 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   featuresHidden: strings,
   personFeatures: switched,
   workspaceKeys,
+  keyNames,
+  identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),
+  workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
+  nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 
@@ -234,25 +263,34 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
  */
 export const CREDENTIAL_NAME = /^(references|devices|voices|online|features\.[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9._-]{0,63}$/;
 const CREDENTIAL_PREFIX = 'credential:';
-/** Whether a credential may travel where its component lets it only where you allow it (0206: reMarkable's pairing): `travel:<name>`. */
+/**
+ * Whether you let a credential be on all your computers, where you said (`travel:<name>`): where you did not, its
+ * component's word, yes for one that travels and no for one that asks first (0206: reMarkable's pairing; 0440).
+ */
 const TRAVEL_PREFIX = 'travel:';
 /** The most a sealed credential may take. */
 const MOST_SEALED = 64 * 1024;
 
-/** The credentials sealed in the store, by name (none taken out), and those you allow to travel. */
-export function readSealed(textOf: string): { sealed: Record<string, string>; travel: Record<string, boolean> } {
+/**
+ * The credentials sealed in the store, by name (none taken out); those taken out (`out`: the store held them once, so
+ * none given before 0440 is put there again by itself); and whether you let each travel (`travel`), where you said.
+ */
+export function readSealed(textOf: string): { sealed: Record<string, string>; travel: Record<string, boolean>; out: string[] } {
   const sealed: Record<string, string> = {};
   const travel: Record<string, boolean> = {};
+  const out: string[] = [];
   for (const [k, x] of Object.entries(entries(textOf))) {
     if (k.startsWith(CREDENTIAL_PREFIX)) {
       const name = k.slice(CREDENTIAL_PREFIX.length);
-      if (CREDENTIAL_NAME.test(name) && typeof x.value === 'string' && x.value.length <= MOST_SEALED) sealed[name] = x.value;
+      if (!CREDENTIAL_NAME.test(name)) continue;
+      if (typeof x.value === 'string' && x.value.length <= MOST_SEALED) sealed[name] = x.value;
+      else if (x.value === null) out.push(name);
     } else if (k.startsWith(TRAVEL_PREFIX)) {
       const name = k.slice(TRAVEL_PREFIX.length);
       if (CREDENTIAL_NAME.test(name) && typeof x.value === 'boolean') travel[name] = x.value;
     }
   }
-  return { sealed, travel };
+  return { sealed, travel, out };
 }
 
 /** The file with credentials sealed (a value) or taken out (null), and travel allowed or not, at `at`. */
@@ -331,6 +369,114 @@ export function changeWorkspaces(textOf: string, change: { workspaces?: Record<s
   };
   for (const [id, v] of Object.entries(change.workspaces ?? {})) if (WORKSPACE_ID.test(id)) set(workspaceSetting(id), v, MOST_WORKSPACE);
   for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && DEVICE_KEY.test(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
+  return stable(e);
+}
+
+// ---------------------------------------------------------------------------
+// Your servers (0442)
+
+/**
+ * Each server paired with you is a setting of its own, `server:<its key>`, its value sealed (yourServers.ts: its name,
+ * where to reach it, the pairing, and whether new workspaces go to it), or null where it was removed: the later of
+ * adding and removing wins on every computer, as every setting does. Never given to a page: read apart from your
+ * settings (`readServers`).
+ */
+const SERVER_PREFIX = 'server:';
+/** A server's key (0099): 32 bytes, as hex. */
+export const SERVER_KEY = /^[0-9a-f]{64}$/;
+const MOST_SERVER = 8 * 1024;
+
+/** The setting name a server's entry is kept as: what it is sealed bound to. */
+export const serverSetting = (key: string) => `${SERVER_PREFIX}${key}`;
+
+/** The servers your store lists, by key, sealed (none removed). */
+export function readServers(textOf: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, x] of Object.entries(entries(textOf))) {
+    if (!k.startsWith(SERVER_PREFIX)) continue;
+    const key = k.slice(SERVER_PREFIX.length);
+    if (SERVER_KEY.test(key) && typeof x.value === 'string' && x.value.length <= MOST_SERVER) out[key] = x.value;
+  }
+  return out;
+}
+
+/** The file with servers sealed (a value) or removed (null), at `at`. A null for one it does not have is passed over. */
+export function changeServers(textOf: string, change: Record<string, string | null>, at: number): string {
+  const e = entries(textOf);
+  for (const [key, v] of Object.entries(change)) {
+    if (!SERVER_KEY.test(key) || (v !== null && (typeof v !== 'string' || v.length > MOST_SERVER))) continue;
+    const k = serverSetting(key);
+    if (v === null && !e[k]) continue;
+    e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  }
+  return stable(e);
+}
+
+// ---------------------------------------------------------------------------
+// The settings key (0454)
+
+/**
+ * What is sealed in your store is sealed with the settings key (sealing.ts), which reaches each computer of yours sealed
+ * to that computer's box key. Three kinds of setting, each merged as every setting is, the later winning:
+ * - `settings-key`: which key is sealed with now (its id, `keyId`) and which signing key made it so;
+ * - `box:<signing key>`: a computer's box key (X25519, its public half), and that signing key's signature over it, so
+ *   that no one but that computer names where the key is sealed to it;
+ * - `settings-key-for:<signing key>`: the settings key sealed to that computer's box key, and its id.
+ * Never given to a page; a seat neither reads nor writes them.
+ */
+const KEY_NOW = 'settings-key';
+const KEY_FOR_PREFIX = 'settings-key-for:';
+const BOX_PREFIX = 'box:';
+const HEX32 = /^[0-9a-f]{64}$/;
+const KEY_ID = /^[0-9a-f]{16}$/;
+
+/** The settings key's entries, as kept. */
+export interface StoredKeys {
+  /** Which key is sealed with now (null: none said yet), which signing key said so, and when. */
+  current: { id: string; by: string; at: number } | null;
+  /** The key sealed to each computer's box key, by its signing key. */
+  sealedFor: Record<string, { id: string; sealed: string }>;
+  /** Each computer's box key, by its signing key, with that key's signature over it. */
+  boxes: Record<string, { box: string; proof: string }>;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** The settings key's entries your store holds. */
+export function readKeys(textOf: string): StoredKeys {
+  const out: StoredKeys = { current: null, sealedFor: {}, boxes: {} };
+  for (const [k, x] of Object.entries(entries(textOf))) {
+    const v = x.value;
+    if (k === KEY_NOW) {
+      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.by === 'string' && HEX32.test(v.by)) out.current = { id: v.id, by: v.by, at: x.at };
+    } else if (k.startsWith(KEY_FOR_PREFIX)) {
+      const sig = k.slice(KEY_FOR_PREFIX.length);
+      if (HEX32.test(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) out.sealedFor[sig] = { id: v.id, sealed: v.sealed };
+    } else if (k.startsWith(BOX_PREFIX)) {
+      const sig = k.slice(BOX_PREFIX.length);
+      if (HEX32.test(sig) && isObj(v) && typeof v.box === 'string' && HEX32.test(v.box) && typeof v.proof === 'string' && /^[0-9a-f]{128}$/.test(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
+    }
+  }
+  return out;
+}
+
+/** A change to the settings key's entries: each given set (or, as null, taken away), the rest as they are. */
+export interface KeysChange {
+  current?: { id: string; by: string };
+  sealedFor?: Record<string, { id: string; sealed: string } | null>;
+  boxes?: Record<string, { box: string; proof: string } | null>;
+}
+
+/** The file with the settings key's entries changed, at `at`. */
+export function changeKeys(textOf: string, change: KeysChange, at: number): string {
+  const e = entries(textOf);
+  const set = (k: string, value: unknown) => {
+    if (value === null && !e[k]) return;
+    e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+  };
+  if (change.current && KEY_ID.test(change.current.id) && HEX32.test(change.current.by)) set(KEY_NOW, { id: change.current.id, by: change.current.by });
+  for (const [sig, v] of Object.entries(change.sealedFor ?? {})) if (HEX32.test(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) ? { id: v.id, sealed: v.sealed } : null);
+  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (HEX32.test(sig)) set(`${BOX_PREFIX}${sig}`, v && HEX32.test(v.box) ? { box: v.box, proof: v.proof } : null);
   return stable(e);
 }
 

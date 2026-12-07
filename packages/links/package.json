@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "links",
     "label": "Links",
-    "description": "Links between documents that never break: a link names a document by an id kept in its header, and shows its title as it is now, wherever the document is moved.",
+    "description": "Links between documents that never break: they follow a document wherever it moves and show its current title.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
@@ -15,13 +15,15 @@
       "features": ["links"]
     },
     "requires": {
-      "kuraa.host": "5.0",
-      "kuraa.page": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
       "editor.plugins": "1.0",
-      "shell.menus": "1.0",
-      "shell.providers": "1.0",
+      "shell.menus": "2.0",
+      "shell.open-link": "1.0",
       "shell.settings": "1.0",
-      "shell.surfaces": "1.0"
+      "shell.surfaces": "2.0"
     },
     "uses": {
       "kuraa.new-document": "1.0",

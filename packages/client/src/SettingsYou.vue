@@ -19,6 +19,7 @@ import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 import SettingsForm from './SettingsForm.vue';
 import DeviceNameField from './DeviceNameField.vue';
+import NameInFilesSetting from './NameInFilesSetting.vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
 import YourKeys from './YourKeys.vue';
 import StyleChooser from './StyleChooser.vue';
@@ -27,6 +28,7 @@ import ThemeChooser from './ThemeChooser.vue';
 import ThemeEditorMount from './ThemeEditorMount.vue';
 import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
 import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
+import YourServersSetting from './YourServersSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
@@ -89,6 +91,8 @@ defineExpose({ pending });
     <div v-show="!editing" class="settings-you-rest">
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
+      <!-- Your name as the author of the files you export (0458), where a document names none. -->
+      <NameInFilesSetting />
       <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
       <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" @named="(n) => (deviceName = n)" />
     </section>
@@ -110,6 +114,10 @@ defineExpose({ pending });
     <!-- Your workspaces on your other devices and not here (0376), as the workspaces' menu offers them. -->
     <section v-if="hub && canAdd" v-show="!sub" class="settings-part">
       <YourWorkspacesSetting :hub="hub" @copy="(w) => emit('openYours', w)" />
+    </section>
+    <!-- Your servers (0442): paired once, handed your new workspaces; shown where your settings are kept here. -->
+    <section v-if="hub" v-show="!sub" class="settings-part">
+      <YourServersSetting :hub="hub" />
     </section>
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
          asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->

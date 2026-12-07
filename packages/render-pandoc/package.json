@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "render-pandoc",
     "label": "Pandoc",
-    "description": "Renders documents to HTML, Word, PDF and EPUB, and imports files, with Pandoc and Typst run inside Kuraa: no code of the document’s runs.",
+    "description": "Renders documents to HTML, Word, PDF and EPUB, and imports files, with Pandoc and Typst. No code in the document is run.",
     "scope": "device",
     "onByDefault": true,
     "host": "./src/index.ts",
@@ -15,7 +15,8 @@
       "features": ["render-pandoc"]
     },
     "requires": {
-      "kuraa.host": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.host.downloads": "1.0",
       "kuraa.run.renderers": "1.0"
     },
     "may": ["network"]
@@ -30,14 +31,17 @@
     "@kuraa-writer/run-kit": "workspace:*",
     "@myriaddreamin/typst-ts-web-compiler": "0.8.0-rc4",
     "fflate": "^0.8.3",
+    "image-size": "^2.3.0",
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
     "@kuraa-writer/feature-kit": ">=6.0.0",
-    "@kuraa-writer/host-kit": ">=1.0.0"
+    "@kuraa-writer/host-kit": ">=1.0.0",
+    "@kuraa-writer/theme-kit": ">=1.0.0"
   },
   "devDependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
-    "@kuraa-writer/host-kit": "workspace:*"
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/theme-kit": "workspace:*"
   }
 }

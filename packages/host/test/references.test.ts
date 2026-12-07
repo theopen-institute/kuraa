@@ -20,7 +20,8 @@ import referencesFeature from '@kuraa-writer/references';
 import referencesPackage from '@kuraa-writer/references/package.json' with { type: 'json' };
 import { startHost, type HostTimings, type RunningHost } from '../src/index.js';
 import { libraryFeature } from '@kuraa-writer/library';
-import { fileFeature, MANIFEST as FILE_MANIFEST } from '@kuraa-writer/references-file';
+import { fileFeature } from '@kuraa-writer/references-file';
+import filePackage from '@kuraa-writer/references-file/package.json' with { type: 'json' };
 import { createPerson, personFile } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa-writer/features';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
@@ -163,7 +164,7 @@ const testRefs = defineHost({
   }],
   person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, testSource(ctx))] }),
 });
-const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' } };
+const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'references.sources': '1.0' } };
 /** What a host is given for the person's libraries: References, its providers, the Library. */
 const libraryHost = (...providers: { feature: ReturnType<typeof defineHost>; manifest: { id: string } }[]) => ({
   features: [referencesFeature, ...providers.map((p) => p.feature), libraryFeature],
@@ -864,7 +865,7 @@ describe('two reference sources, side by side', () => {
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nAs shown.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, managePerson: true, ...libraryHost({ feature: testRefs, manifest: TEST_REFS }, { feature: fileFeature, manifest: FILE_MANIFEST }), run: { engines: [] } });
+    running = await startHost({ dir, timings: FAST, managePerson: true, ...libraryHost({ feature: testRefs, manifest: TEST_REFS }, { feature: fileFeature, manifest: filePackage.kuraa }), run: { engines: [] } });
   });
   afterEach(async () => {
     await running.close();

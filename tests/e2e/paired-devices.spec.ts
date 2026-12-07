@@ -77,7 +77,7 @@ const tabletFeature = defineHost({
     })],
   }),
 });
-const tabletManifest = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '5.0', 'devices.kinds': '1.0' } };
+const tabletManifest = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'devices.kinds': '1.0' } };
 
 function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): DeviceConnection {
     return {
@@ -135,6 +135,11 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
         async trash(ids: string[]) {
           for (const id of ids) BINNED.add(id);
           return { trashed: ids.length };
+        },
+        // What each document is (0465: a folder linked whole).
+        async formats(ids: string[]) {
+          const of = (id: string) => (id === 'lib-nb' || id === 'drawn-nb' ? 'notebook' as const : id === 'lib-pdf' || id === 'drawn-pdf' || SENT.some((x) => x.item.id === id) ? 'pdf' as const : null);
+          return Object.fromEntries(ids.flatMap((id) => (of(id) && !BINNED.has(id) ? [[id, of(id)!]] : [])));
         },
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
@@ -246,7 +251,7 @@ test.beforeAll(async () => {
     managePerson: true,
     // The renderer a feature's (0427 §6), the tablet a provider's of Devices (§4).
     features: [...standardFeatures, defineHost({ id: 'test-renderer', contributes: [contribute(RENDERERS, renderer)] }), tabletFeature],
-    manifests: [...standardManifests, { id: 'test-renderer', scope: 'device', onByDefault: true, host: './host.js', brings: { features: ['test-renderer'] }, requires: { 'kuraa.host': '5.0', 'kuraa.run.renderers': '1.0' } }, tabletManifest],
+    manifests: [...standardManifests, { id: 'test-renderer', scope: 'device', onByDefault: true, host: './host.js', brings: { features: ['test-renderer'] }, requires: { 'kuraa.host': '6.0', 'kuraa.run.renderers': '1.0' } }, tabletManifest],
     run: { engines: [], dataDir: mkdtempSync(join(tmpdir(), 'kuraa-e2e-devices-data-')) },
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 },
@@ -284,7 +289,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   await sub.getByTestId('credential-secret').fill(CODE);
   await sub.getByTestId('credential-keep').click();
   await expect(sub.getByTestId('credential-account')).toHaveText('Added: ana@example.org.');
-  await expect(sub).toContainText('Kept on this computer alone');
+  await expect(sub).toContainText('Kept on this computer only');
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Added: ana@example.org.');
@@ -624,7 +629,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await page.getByTestId('open-feature-you-devices').click();
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
-  await expect(sub.getByTestId('devices-writes-about')).toContainText('only what you change there is changed');
+  await expect(sub.getByTestId('devices-writes-about')).toContainText('Off, Kuraa only adds to its own folder');
   await sub.getByTestId('devices-writes').check();
   await expect(sub.getByTestId('devices-writes')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -834,7 +839,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await openComponents(page, 'features', 'you');
     await page.getByTestId('open-feature-you-devices').click();
     const sub = page.getByTestId('feature-you-devices');
-    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders on it, and move things to its trash');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders and move things to its trash');
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
     await page.keyboard.press('Escape');
@@ -857,7 +862,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await books.hover();
     await books.getByTestId('devices-trash').click();
     await expect(ask).toContainText('Move the folder “Books” and the 4 documents and 1 folder in it to your Tablet’s trash?');
-    await expect(ask).toContainText('Nothing is deleted for good');
+    await expect(ask).toContainText('You can take it out again there.');
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
     expect(BINNED.has('books')).toBe(false);
@@ -940,4 +945,43 @@ test('typing on a notebook’s page from the Devices view (0392): its typed text
   } finally {
     await writes(false);
   }
+});
+
+test('a folder of the tablet linked whole from the Devices view (0465): its documents brought in, said beside it, copies once unlinked', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  // Paired (as the first test pairs it), so that this one runs on its own too.
+  const paired = await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: PAIRING, secret: CODE }) });
+  expect(paired.ok).toBe(true);
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await showView(page, 'devices:devices');
+  const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
+  const library = tablet.getByTestId('devices-library');
+  const books = library.getByTestId('devices-entry:Books');
+  await expect(books).toBeVisible();
+  // Offered for the whole tablet beside its name, and on each folder's row, whether or not it may be changed from here.
+  await expect(tablet.getByTestId('devices-link-all')).toBeVisible();
+  await books.hover();
+  await books.getByTestId('devices-link-folder').click();
+  const ask = page.getByTestId('ask');
+  await expect(ask).toContainText('Link the folder Books to a folder of this workspace.');
+  await expect(ask).toContainText('Everyone who reads this workspace will see them.');
+  await expect(ask.locator('input')).toHaveValue('Books');
+  await ask.locator('input').fill('From my tablet');
+  await ask.locator('input').press('Enter');
+  await expect(books.getByTestId('devices-linked-at')).toHaveText('↔ From my tablet/');
+
+  // Brought in a moment after: the notebook as a linked document, the PDF as one naming it.
+  await expect.poll(() => existsSync(join(dir, 'From my tablet/thursday.md')), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => existsSync(join(dir, 'From my tablet/a-book-of-my-own.md')), { timeout: 30_000 }).toBe(true);
+  expect(readFileSync(join(dir, 'From my tablet/thursday.md'), 'utf8')).toContain('kuraa-tablet-folder: "books"');
+
+  // Unlinked from its row, asked first: its documents stay, as copies.
+  await books.hover();
+  await books.getByTestId('devices-unlink-folder').click();
+  await expect(ask).toContainText('Unlink From my tablet/?');
+  await ask.getByRole('button', { name: 'Unlink' }).click();
+  await expect(books.getByTestId('devices-linked-at')).toHaveCount(0);
+  await expect.poll(() => existsSync(join(dir, 'From my tablet/.kuraa-link'))).toBe(false);
+  expect(readFileSync(join(dir, 'From my tablet/thursday.md'), 'utf8')).not.toContain('kuraa-tablet-folder');
 });

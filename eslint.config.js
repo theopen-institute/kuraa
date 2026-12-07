@@ -119,7 +119,7 @@ export default tseslint.config(
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
-    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/formats/src/**'],
+    files: ['packages/format-pandoc/src/**', 'packages/format-rmarkdown/src/**', 'packages/format-text/src/**', 'packages/format-pdf/src/**', 'packages/format-image/src/**', 'packages/format-epub/src/**', 'packages/formats/src/**'],
     ignores: ['packages/format-*/src/component.ts', 'packages/format-pandoc/src/editor-contract.ts', 'packages/formats/src/host.ts'],
     rules: merge(
       restrict(['@kuraa-writer/session*', ...HOST, '@kuraa-writer/client*'], 'Format packages (and the formats list) import kernel and other format packages only.'),
@@ -253,9 +253,10 @@ export default tseslint.config(
     rules: merge(featureClient, noYjs),
   },
   {
-    // The page part's kit (0434): what a page half is written against, in the browser, free of any framework.
+    // The page part's kit (0434): what a page half is written against, in the browser, free of any framework; ProseMirror's
+    // types only through prosemirror-kit (0434 §6), so that a ProseMirror major is that kit's alone.
     files: ['packages/page-kit/src/**'],
-    rules: merge(featureClient, restrict(['vue'], 'The kits are free of any framework, and of the core.'), noYjs),
+    rules: merge(featureClient, restrict(['vue'], 'The kits are free of any framework, and of the core.'), restrictRegex('^prosemirror-', 'page-kit names ProseMirror’s types only through @kuraa-writer/prosemirror-kit (0434 §6): its `EditorView`, `ProseMirrorRoom`, `FormatEditor`.'), noYjs),
   },
   // Each component's (every one sealed, 0426 §3), after the blocks above, so that its rules are these: a file that only its page half
   // reaches the page's, one only its host half reaches the host's, and any other (both reach it, or neither) both; its
@@ -383,6 +384,20 @@ export default tseslint.config(
     rules: {
       'no-restricted-globals': ['error', ...['localStorage', 'sessionStorage', 'indexedDB'].map((name) => ({ name, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173), so each person’s are their own.' }))],
       'no-restricted-properties': ['error', ...['globalThis', 'window', 'self'].flatMap((object) => ['localStorage', 'sessionStorage', 'indexedDB'].map((property) => ({ object, property, message: 'Keep things in the browser through browserStorage() (@kuraa-writer/feature-kit/storage: decision 0173).' })))],
+    },
+  },
+  {
+    // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with
+    // offer(), and names a contribution point by its name since 0468; the old forms stay for components made before it,
+    // until each kit's next planned major (0434 §2). Tests may still try them.
+    files: ['packages/*/src/**', 'apps/*/src/**'],
+    ignores: ['packages/feature-kit/src/extensions.ts'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        { selector: "CallExpression[callee.property.name='service'][arguments.0.type='Literal']", message: 'Ask for a service by its service point’s token (ctx.service(KURAA_DOCUMENTS)), not by its name (0468).' },
+        { selector: "Property[key.name='services'] > ObjectExpression", message: 'Offer services as offers (services: [offer(POINT, service)]), not as a map of names (0468).' },
+        ...['extensionPoint', 'ExtensionPoint'].map((name) => ({ selector: `Identifier[name='${name}']`, message: 'contributionPoint / ContributionPoint: the old names are kept only for components made before 0468.' })),
+      ],
     },
   },
   {

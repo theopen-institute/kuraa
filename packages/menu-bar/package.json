@@ -15,7 +15,8 @@
       "features": ["menu-bar"]
     },
     "requires": {
-      "kuraa.page": "5.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.window": "1.0",
       "platform.menuBar": "1.0"
     }
   },

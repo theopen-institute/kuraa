@@ -4,7 +4,10 @@
 // asked, one download of each at a time for the whole computer, and removes it; a feature's parts read how one stands
 // and start it (`ctx.download(id)`). Plain data: no Node, no DOM.
 
-/** Something a component fetches when it is first needed (0135), kept once per computer. */
+/**
+ * Something a component fetches when it is first needed (0135), kept once per computer.
+ * @since kuraa.host.downloads 1.0
+ */
 export interface Download {
   /** A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. */
   id: string;
@@ -23,10 +26,16 @@ export interface Download {
   remove(): Promise<void>;
 }
 
-/** A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes. */
+/**
+ * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes.
+ * @since kuraa.host.downloads 1.0
+ */
 export const DOWNLOAD_ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
 
-/** How a download stands on this computer (`GivenDownload.state`). */
+/**
+ * How a download stands on this computer (`GivenDownload.state`).
+ * @since kuraa.host.downloads 1.0
+ */
 export interface DownloadState {
   /** `absent`: not on this computer; `downloading` or `removing`: under way; `ready`: on this computer. */
   state: 'absent' | 'downloading' | 'removing' | 'ready';
@@ -40,7 +49,10 @@ export interface DownloadState {
   bytes: number;
 }
 
-/** One of its downloads as a feature's part has it (`ctx.download(id)`): how it stands, and fetching it. */
+/**
+ * One of its downloads as a feature's part has it (`ctx.download(id)`): how it stands, and fetching it.
+ * @since kuraa.host.downloads 1.0
+ */
 export interface GivenDownload {
   readonly id: string;
   /** How it stands on this computer now. */

@@ -7,7 +7,7 @@
 // way, to read, compare with now, or take. Drawn by the editor's document tab in the document's place (`version`,
 // 0423 §5, step 4), given what the shell fetched and does with it.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { DocumentVersionFrame, PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_FORMATS, type DocumentVersionFrame, type PageContext } from '@kuraa-writer/page-kit';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
 import { questionsOf } from './editing.js';
 import { pastFeatures } from './pastFeatures.js';
@@ -18,7 +18,7 @@ import ReadOnlyDoc from './ReadOnlyDoc.vue';
 const props = defineProps<{
   /** Its part's context (0423 step 4): its format's editor module and page half, the blocks, what components show on it. */
   ctx: PageContext;
-  /** What the shell fetched and does with it (`shell.tabs`' DocumentVersionFrame): going back, restoring it. */
+  /** What the shell fetched and does with it (`shell.document-surface`'s DocumentVersionFrame): going back, restoring it. */
   version: DocumentVersionFrame;
 }>();
 const { ctx, version } = props;
@@ -27,10 +27,10 @@ const commit = version.commit;
 const outside = version.outside ?? undefined;
 /** The file's path in that commit. */
 const path = commit?.path || version.path;
-const formats = ctx.service('kuraa.formats');
+const formats = ctx.service(KURAA_FORMATS);
 const formatEditor = formats.editor(type.id) ?? undefined;
 const sourceLook = formats.source(type.id);
-const blocks = ctx.service('kuraa.blocks');
+const blocks = ctx.service(KURAA_BLOCKS);
 const questions = questionsOf(ctx.window);
 /** Goes up as what components contribute changes: what they show on it is made again. */
 const contributed = ref(0);

@@ -24,11 +24,11 @@
 // into the workspace; what is typed is kept beside the person's key (`features/library/drafts/`, by its person part's service) until the library has taken
 // it, and sent only from the version it was read at: changed meanwhile, merged against the text last read, a conflict
 // shown in the editor and never sent.
-import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type LinkedDocumentsService, type MergeResult, type MergeSide, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/host-kit';
+import { LINKED_DOCUMENTS_SERVICE, WORKSPACE_BIBLIOGRAPHY, route, routeError, type WorkspaceContext, type Json, type PartRoute, type MergeResult, type MergeSide, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/host-kit';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { byView, countMarkers, fieldNames, linkerFields, linkerOf, pathForTitle, relativeTarget, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { CslItem, OpenedLibrary } from '@kuraa-writer/references/contract';
-import { DRAFTS_SERVICE, type LibraryDrafts } from './person-part.js';
+import { DRAFTS_SERVICE } from './person-part.js';
 import { entriesText, makeKey, readEntries, withItem } from './cite.js';
 import type { Cited, LibraryAccess } from './references.js';
 import { COPY_NOTE, EDIT_NOTE, LINK_DOCUMENT, LINK_NOTE, LINKS, NEW_NOTE, NOTE_KEY, SAVE_NOTE, START_NOTE, SYNC_LINKS, TAKE_OVER, UNLINK } from './routes.js';
@@ -117,9 +117,9 @@ function linkOf(fields: Record<string, unknown> | null | undefined): string | nu
 const ending = (s: string) => `${s.replace(/\s+$/, '')}\n`;
 
 /** A person as a commit credits them, from what a link keeps of them. */
-const credited = (by: { name: string; email: string } | undefined): Person | null => (by?.email ? { name: by.name, email: by.email, color: '' } : null);
+const credited = (by: { name: string; email: string } | undefined): Person | null => (by && (by.name || by.email) ? { name: by.name, email: by.email, color: '' } : null);
 /** What a link keeps of who linked it, from who asked. */
-const kept = (by: Person | null) => (by?.email ? { name: by.name, email: by.email } : undefined);
+const kept = (by: Person | null) => (by && (by.name || by.email) ? { name: by.name, email: by.email } : undefined);
 
 // ---------------------------------------------------------------------------
 // What this computer keeps of each link: the note's version and text last in step
@@ -190,7 +190,7 @@ function docPath(given: string): string {
  */
 export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: PartRoute[]; outside: OutsideLinks; stop(): void } {
   const { service, personal, findItem, citedIn } = a;
-  const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
+  const linked = () => ctx.service(LINKED_DOCUMENTS_SERVICE);
   /** What this computer keeps of the links, beside the person's key: none on a host that is not theirs. */
   const store = () => (service() ? ctx.kept('links', { yours: true }) : null);
   const readStore = async (): Promise<Record<string, LinkState>> => {
@@ -696,7 +696,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
   };
 
   /** A note's draft, kept by the Library's person part, for every workspace (none where it does not run here). */
-  const draftOf = (uri: string) => ctx.service<LibraryDrafts>(DRAFTS_SERVICE)?.of(uri) ?? null;
+  const draftOf = (uri: string) => ctx.service(DRAFTS_SERVICE)?.of(uri) ?? null;
   const readDraft = async (uri: string): Promise<Draft | null> => {
     try {
       const text = await draftOf(uri)?.read();

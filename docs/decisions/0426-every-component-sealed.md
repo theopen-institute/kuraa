@@ -1,6 +1,6 @@
 # 0426 · Every component sealed, reaching the app only through hooks
 
-**Status: decided (2026-12-06); built: every component sealed, the end step done ("The end, as built", last of the notes below).** The owner took every recommendation (the questions at the end); for the eleventh, references-file stays the host test's fixture until a CSL JSON file on the computer is wanted as a library. Built in the order of §4, from step 0.
+**Status: decided (2026-12-06); built: every component sealed, the end step done ("The end, as built", last of the notes below).** The owner took every recommendation (the questions at the end); for the eleventh, references-file stayed the host test's fixture until a CSL JSON file on the computer was wanted as a library, which it was on 7 December: a component since ("references-file, a component", at the end of the notes). Built in the order of §4, from step 0.
 
 It carries [0424](0424-the-sidebar-a-component-its-point-the-shells.md)'s seal from the sidebar to every other
 component, by [0418](0418-the-core-the-shell-and-surfaces.md)'s model: the core holds the fundamentals, and a component
@@ -1296,6 +1296,28 @@ from their sealed box, another sense of the word, left as it is.
 Tests: `sealed.test.ts` whole, component-test's own tests and `component-classes.test.ts` (9 files, 176 passed); the
 lint, with a component's import of another's page half, the core's of a feature and references-file's of the host each
 still refused; touch in the phone project on its branch (15 passed).
+
+## references-file, a component (Q11's condition met), as built
+
+On 7 December the owner asked for the last loose ends of the seal to be fixed, this among them: a CSL JSON file on the
+computer is wanted as a library, the condition Q11's recommendation named. So references-file is a component, sealed as
+every other, and ships.
+
+- **Its manifest** is `package.json`'s `kuraa` (it was a `MANIFEST` constant only the host test read): a person's
+  feature, on by default, `runtimes: ["node"]`, requiring `kuraa.host` 6.0, `kuraa.host.person`,
+  `kuraa.host.credentials` and `references.sources` 1.0, as Zotero's does. Having a manifest and a host half, it is found
+  by `sealed.test` and the lint as a component, with nothing to list.
+- **Shipped beside Zotero**, in `@kuraa-writer/run-components`' `nodeFeatures`: the desktop app, the host's command
+  line, the server and `pnpm dev` pass it. Not the phone's host: it reads a path with `node:fs`, and a path on a phone
+  names nothing a person keeps their library in.
+- **Its credential, the file's path, stays on the computer it was given to**: no `travels` (a path means nothing on
+  another computer) and no `seat` (a server's seats never name a file on the server, which would let a person there
+  read the server's files). Unchanged from the fixture.
+- **Words**: References' line for no source reachable, and its and the Library's descriptions, name a CSL JSON file
+  beside Zotero; the wiki's *Using Kuraa* says how to add one.
+- **Not built**: a file chooser for the path. The row takes the path typed or pasted, as the fixture's did; the core's
+  credential rows have no file field.
+- **The host test** reads its manifest from `package.json`.
 
 ## What it costs
 

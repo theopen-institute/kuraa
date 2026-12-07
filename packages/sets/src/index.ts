@@ -37,25 +37,56 @@ export async function setFolders(ctx: WorkspaceContext): Promise<string[]> {
   return (await ctx.list()).map(setFolder).filter((f): f is string => f !== null).sort();
 }
 
+/** A document of a set as its text was read: kept until its text, or its type, is not that (Readings). */
+interface Reading {
+  text: string;
+  type: object;
+  title: string | null;
+  fields: SetItem['fields'];
+  body: string;
+}
+
+/**
+ * What each document of a workspace's sets was read as, by path: a set is asked for again at every save anywhere, and
+ * reading each of its documents' header and start (parsing it as its type does) is most of what that costs.
+ */
+export type Readings = Map<string, Reading>;
+
+/** How many documents are read at once. */
+const AT_ONCE = 16;
+
 /** A set's documents: those directly in its folder whose type has header fields, not a file kept beside another. */
-export async function itemsOf(ctx: WorkspaceContext, folder: string): Promise<SetItem[]> {
+export async function itemsOf(ctx: WorkspaceContext, folder: string, readings: Readings = new Map()): Promise<SetItem[]> {
   const prefix = folder ? `${folder}/` : '';
-  const items: SetItem[] = [];
-  for (const p of await ctx.list()) {
-    if (!p.startsWith(prefix) || p.slice(prefix.length).includes('/') || ctx.belongsTo(p) !== null) continue;
+  const direct = (p: string) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/');
+  const paths = (await ctx.list()).filter((p) => direct(p) && ctx.belongsTo(p) === null && !!ctx.typeOf(p)?.header);
+  const one = async (p: string): Promise<SetItem | null> => {
     const type = ctx.typeOf(p);
-    if (!type?.header) continue;
+    if (!type?.header) return null;
     // As its room has it, where it is open: what was typed a moment ago.
     const text = (await ctx.live(p)) ?? (await ctx.read(p)) ?? '';
-    const fields = type.header.read(text) ?? {};
-    items.push({
-      path: p,
-      title: typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : null,
-      // As JSON has them (a date YAML read as one, as its text).
-      fields: JSON.parse(JSON.stringify(fields)) as SetItem['fields'],
-      body: readsStart(type) ? readerStart(type, text, BODY_CHARS) : shorten(type.prose?.(text) ?? '', BODY_CHARS),
-    });
+    let r = readings.get(p);
+    if (!r || r.text !== text || r.type !== type) {
+      const fields = type.header.read(text) ?? {};
+      r = {
+        text,
+        type,
+        title: typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : null,
+        // As JSON has them (a date YAML read as one, as its text).
+        fields: JSON.parse(JSON.stringify(fields)) as SetItem['fields'],
+        body: readsStart(type) ? readerStart(type, text, BODY_CHARS) : shorten(type.prose?.(text) ?? '', BODY_CHARS),
+      };
+      readings.set(p, r);
+    }
+    return { path: p, title: r.title, fields: r.fields, body: r.body };
+  };
+  const items: SetItem[] = [];
+  for (let i = 0; i < paths.length; i += AT_ONCE) {
+    for (const item of await Promise.all(paths.slice(i, i + AT_ONCE).map(one))) if (item) items.push(item);
   }
+  // Those no longer in it, forgotten.
+  const here = new Set(paths);
+  for (const p of readings.keys()) if (direct(p) && !here.has(p)) readings.delete(p);
   return items;
 }
 
@@ -112,6 +143,18 @@ export const setsFeature = defineHost({
     let last: Promise<unknown> = Promise.resolve();
     // Documents' histories, for the innate columns (0166): what each commit changed kept while the workspace is open.
     const histories = new Histories(ctx);
+    const readings: Readings = new Map();
+    let warmed = false;
+    const warm = async (sets: string[]) => {
+      try {
+        for (const folder of sets) {
+          const text = await ctx.read(setFileOf(folder));
+          if (text !== null && readSet(folder, text).properties.some((p) => isInnate(p.key))) return await histories.warm();
+        }
+      } catch {
+        // Read when a set is shown, as before; said there if it fails.
+      }
+    };
     const one = <T>(fn: () => Promise<T>): Promise<T> => {
       const next = last.then(fn, fn);
       last = next.catch(() => undefined);
@@ -125,7 +168,15 @@ export const setsFeature = defineHost({
     };
     return {
       routes: [
-        route(SETS, async () => ({ sets: await setFolders(ctx) })),
+        route(SETS, async () => {
+          const sets = await setFolders(ctx);
+          // The page has come: the history read now, where a set shows a column from it, before one is opened.
+          if (!warmed) {
+            warmed = true;
+            void warm(sets);
+          }
+          return { sets };
+        }),
         // A set and its documents: null for a folder that is not one. `items=no`: the set alone, its documents not
         // read (the line under a document's title, 0375, asked again at every save).
         route(SET, async ({ query }) => {
@@ -134,7 +185,7 @@ export const setsFeature = defineHost({
           if (text === null) return { set: null, items: [] };
           const set = readSet(folder, text);
           if (query.items === 'no') return { set, items: [] };
-          const items = await itemsOf(ctx, folder);
+          const items = await itemsOf(ctx, folder, readings);
           // Their histories, only where a column shows them: the history is read for nothing else.
           if (set.properties.some((p) => isInnate(p.key))) {
             const of = await histories.of(items.map((i) => i.path));
@@ -177,7 +228,7 @@ export const setsFeature = defineHost({
           const text = await ctx.read(setFileOf(folder));
           if (text === null) throw routeError('not-found', `${folder || 'The top level'} is not a document set`);
           const files = await ctx.list();
-          const path = pathForTitle(title, extensionFor(await itemsOf(ctx, folder)), folder ? `${folder}/` : '', files);
+          const path = pathForTitle(title, extensionFor(await itemsOf(ctx, folder, readings)), folder ? `${folder}/` : '', files);
           const type = ctx.typeOf(path);
           if (!type?.header) throw routeError('bad-request', `Documents of this kind cannot be made here (${path.slice(path.lastIndexOf('.'))})`);
           const set = readSet(folder, text);

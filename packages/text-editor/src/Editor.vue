@@ -13,13 +13,13 @@
 // commands (`ctx.window`), citing (`ctx.provider`); and what components add to it, its own points, read as a part reads
 // the points it provides (`ctx.contributions`).
 //
-// The shell gives it what it shows as a document's surface (0423 §3, step 3: `shell.tabs`' DocumentTabFrame): the
+// The shell gives it what it shows as a document's surface (0423 §3, step 3: `shell.document-surface`'s DocumentTabFrame): the
 // document, where the person was in its tab, its pane's Source view and formatting bar, the band over the text and the
 // pane's foot; and it gives the shell back the document once it is open (`OpenDocument`), which everything else reads,
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
-import type { DocumentFiles, DocumentTabFrame, FeatureMenuEntry, FeatureMenuItem, FeatureState, Json, OpenDocument, PageContext, Reveal, Room } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -32,6 +32,7 @@ import { linesPlugins } from './lines.js';
 import { collectChunks } from './chunks.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
+import { blankDrops, type DropCaret } from './blankDrops.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
@@ -58,7 +59,7 @@ const props = defineProps<{
   /** What it reaches the app by: its part's context (0423 step 4: the editor's feature's, `definePage`'s). */
   ctx: PageContext;
   /**
-   * What the shell gives it as a document's surface (0423 §3: `shell.tabs`' DocumentTabFrame), a document's tab's; one
+   * What the shell gives it as a document's surface (0423 §3: `shell.document-surface`'s DocumentTabFrame), a document's tab's; one
    * made for it by embed.ts inside a component's view.
    */
   frame: DocumentTabFrame;
@@ -149,7 +150,7 @@ const name = computed(() => frame.path.slice(frame.path.lastIndexOf('/') + 1));
 
 // What its format does in it (`kuraa.formats`): its editor module, none where this person turned it off, asked again as
 // one is turned on or off, or a format's page half comes; and the languages formats give, for highlighting.
-const formats = props.ctx.service('kuraa.formats');
+const formats = props.ctx.service(KURAA_FORMATS);
 const formatEditor = shallowRef<FormatEditor | undefined>(formats.editor(frame.type.id) ?? undefined);
 setFormatLanguages(formats.languages());
 const stopFormats = formats.onChange(() => {
@@ -458,7 +459,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   // the person was. Not if the editor was closed or moved on meanwhile: that would open a room nobody closes.
   // Held by the pane of its tab (`tab`: its standing the shell's, its word about the workspace the core's), or by none
   // inside a component's view, which is told where its file went (`onGone`).
-  const live = ctx.service('kuraa.rooms').open(path, { draft, ...(props.embedded ? {} : { tab: frame }) });
+  const live = ctx.service(KURAA_ROOMS).open(path, { draft, ...(props.embedded ? {} : { tab: frame }) });
   room = live;
   const stopGone = props.onGone ? live.onGone((to) => props.onGone?.(to)) : () => undefined;
   const stopReplaced = live.onReplaced(() => {
@@ -480,7 +481,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   const code = type.semantics?.code;
   // The document's runner, where it may have code to run (`kuraa.code` 1.1): the room's, told what the host runs as that
   // changes, so it shows its chunks as they then stand without the document opened again (0134).
-  const runner = ctx.service('kuraa.code').runner(live);
+  const runner = ctx.service(KURAA_CODE).runner(live);
   let chunkTimer: ReturnType<typeof setTimeout> | undefined;
 
   (async () => {
@@ -564,7 +565,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     pmView = new EditorView(mount.value!, {
       state,
       editable: () => !readOnly.value,
-      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service('kuraa.blocks'), keepDrawings: !draft, ask: ctx.window.ask }, rows),
+      nodeViews: nodeViewsFor(type, ectx, fe, { runner, blocks: ctx.service(KURAA_BLOCKS), keepDrawings: !draft, ask: ctx.window.ask }, rows),
       // A document that may not be changed takes the focus (a reader comments on a passage of it, 0082): only then is a
       // selection in it the view's, and what features offer beside it shown.
       attributes: () => ({
@@ -750,6 +751,15 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => stopFileDrops?.());
+
+// Files dropped beside or below the text: the text's, at the line beside them or its end (0447), a caret showing where.
+const dropCaret = shallowRef<DropCaret | null>(null);
+let stopBlankDrops: (() => void) | null = null;
+onMounted(() => {
+  if (!scroller.value) return;
+  stopBlankDrops = blankDrops(scroller.value, () => (showSource.value ? null : view.value), (at) => (dropCaret.value = at), (t) => !!t.closest('.over-title-band, dialog, .editor-title-block'));
+});
+onBeforeUnmount(() => stopBlankDrops?.());
 onBeforeUnmount(() => {
   scroller.value?.removeEventListener('scroll', onScrolled);
   // Not while it is still opening: it has no place of its own yet, and the one it was given stays.
@@ -1189,7 +1199,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && preview === null && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
     <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
-      <ReadOnlyDoc :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service('kuraa.blocks')" :questions="questions" />
+      <ReadOnlyDoc :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :questions="questions" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">
@@ -1201,6 +1211,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
       <!-- Over the title (0413, 0414): features' band across the page, and the row above the title (the icon), in the element the format's editor puts there. -->
       <OverTitle v-if="view && !embedded && !frame.type.lines && frame.type.header?.block" :parts="overParts" :path="frame.path" :view="() => view" :header="openHeaderNow" :read-only="!!readOnly" :tick="docVersion" :files="pageFiles" :row="overTitle" :dialog="ctx.window.dialog" />
       <div ref="mount" :class="frame.type.lines ? 'editor-mount editor-mount-lines' : 'editor-mount'" />
+      <div v-if="dropCaret" class="editor-drop-caret" :style="{ top: `${dropCaret.top}px`, left: `${dropCaret.left}px`, height: `${dropCaret.height}px` }" data-testid="drop-caret" />
       <button
         v-for="m in margin"
         :key="m.key"

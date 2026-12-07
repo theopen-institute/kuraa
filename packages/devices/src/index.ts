@@ -35,14 +35,19 @@
 //   POST edit       { device, id, edits }: edits made here written to the document's pages (0252, steps 3 and 4): its
 //                   new version and the ids of the strokes and highlights added; refused while the person has not
 //                   allowed it
+//   GET  folder-links  the folders linked whole in this workspace (0465), as they stand
+//   POST folder-link   { device, folder, path }: a device's folder ('' its whole library) linked whole to a folder of
+//                   the workspace, kept in step from the tablet from the next round: where
+//   POST folder-unlink { path }: a folder link undone, its documents copies from now
 import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
 import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
 import { DEVICE_CONNECTIONS, type DeviceConnections, type PageEdit } from './contract.js';
-import { CAPTURES, DOCUMENT, EDIT, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
+import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
 import { served as servedAs } from './served.js';
 import { SentMarks } from './marks.js';
 import { devicesPart } from './person-part.js';
 import { nameable, notebooks } from './notebooks.js';
+import { folderLinks } from './folder-links.js';
 
 /** What is said where nobody's devices can be reached here. */
 const NOT_HERE = 'Devices are paired with your own account, on a computer of yours or in your seat on a server that allows it, not on a host open to the network.';
@@ -70,15 +75,24 @@ export const devicesFeature = defineHost({
   // their PDFs linked to a library's (0251), in the part that is theirs (0298).
   person: devicesPart,
   workspace(ctx) {
-    const devices = () => ctx.service<DeviceConnections>(DEVICE_CONNECTIONS);
+    const devices = () => ctx.service(DEVICE_CONNECTIONS);
     /** The core's renders (`kuraa.rendered`): the PDF a document is sent as, and this workspace as an origin names it. */
     const rendered = (): RenderedService => {
-      const r = ctx.service<RenderedService>(RENDERED_SERVICE);
+      const r = ctx.service(RENDERED_SERVICE);
       if (!r) throw routeError('not-found', 'This host renders nothing for a workspace.');
       return r;
     };
-    const marks = new SentMarks(devices, async () => (await ctx.service<RenderedService>(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
-    const books = notebooks(ctx, devices);
+    const marks = new SentMarks(devices, async () => (await ctx.service(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
+    // The folders linked whole (0465), kept in step first in each of the notebooks' rounds; their notebooks then kept as
+    // any linked notebook is.
+    let folders: ReturnType<typeof folderLinks> | null = null;
+    const books = notebooks(ctx, devices, {
+      nameOf: (device, folder) => folders?.nameOf(device, folder) ?? null,
+      leave: async (device, folder, id) => folders?.leave(device, folder, id),
+      round: async () => folders?.round(),
+    });
+    folders = folderLinks(ctx, devices, books);
+    const linkedFolders = folders;
     // Each device listened to once it is first seen (the host has its devices only once its components are loaded,
     // after its features open): what it sent let go as it says it changed, its marks read afresh when next asked, and
     // its linked notebooks kept in step a moment after.
@@ -139,9 +153,10 @@ export const devicesFeature = defineHost({
     };
 
     return {
-      contributes: [contribute(OUTSIDE_LINKS, books.outside)],
+      contributes: [contribute(OUTSIDE_LINKS, books.outside), contribute(OUTSIDE_LINKS, linkedFolders.outside)],
       close: () => {
         books.stop();
+        linkedFolders.stop();
         for (const stop of listening.values()) stop();
         listening.clear();
       },
@@ -238,7 +253,25 @@ export const devicesFeature = defineHost({
           // The notebooks linked to documents of this workspace (0191), so that moving one to the trash can say so (0390).
           const linked: string[] = [];
           for (const key of (await books.linksByNotebook()).keys()) if (key.startsWith(`${query.device}:`)) linked.push(key.slice(query.device.length + 1));
-          return { ...listed, changes: !!(library.makeFolder && library.trash), linked };
+          // Its folders linked whole here (0465), and where, so that the view says so beside each.
+          const folders = (await linkedFolders.views()).filter((l) => l.device.id === query.device).map((l) => ({ id: l.folder, path: l.path }));
+          return { ...listed, changes: !!(library.makeFolder && library.trash), linked, folders };
+        }),
+
+        served(FOLDER_LINKS, async () => ({ links: await linkedFolders.views() })),
+
+        // A device's folder linked whole (0465): kept in step from a round a moment after.
+        served(FOLDER_LINK, async ({ body, person }) => {
+          const path = folderIn(body.path);
+          if (!path) throw routeError('bad-request', 'Choose a folder of the workspace to link it to, not its top level.');
+          const made = await linkedFolders.link(body.device, body.folder, path, person);
+          books.nudge();
+          return made;
+        }),
+
+        served(FOLDER_UNLINK, async ({ body, person }) => {
+          await linkedFolders.unlink(body.path, person);
+          return { ok: true as const };
         }),
 
         // A folder made on the device, anywhere in its library (0390): only while the person allows changing it from here.

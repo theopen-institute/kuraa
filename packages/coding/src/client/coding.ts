@@ -9,7 +9,7 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';
@@ -819,7 +819,7 @@ export const codingPage = definePage('coding', (ctx) => {
       // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
       contribute(KINDS, codingKind),
       contribute(EDITOR_PLUGINS, { open: () => ownEditor() }),
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         group: 'Coding',
         commands: [
           { id: 'code', label: 'Code #', keys: CODE_KEYS, about: 'editor', help: 'Code the selected text, or the point at the caret, as typing # does' },
@@ -827,14 +827,14 @@ export const codingPage = definePage('coding', (ctx) => {
         // The codes' surface, under Show (0192); a code on the document as a whole, under its title.
         documentMenu: () => [{ command: 'codes', testid: 'menu-codes' }],
       }),
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: CODES_SURFACE,
         label: 'Codes',
         place: { region: 'beside' },
         opens: {},
         mount: (element, surface) => mountCodes(element, ctx, surface),
       }),
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: RETRIEVE_SURFACE,
         label: 'Retrieve',
         place: { region: 'beside' },

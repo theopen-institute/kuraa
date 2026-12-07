@@ -31,6 +31,25 @@
   --tok-meta: #8a5a00;
   --tok-inserted: #2f7a3a;
   --tok-deleted: #b42318;
+  /* A document’s text colours and backgrounds (0439): a span’s .red and .red-background classes. */
+  --text-gray: #6f6d68;
+  --text-brown: #8a5a3c;
+  --text-orange: #b0500c;
+  --text-yellow: #8a6400;
+  --text-green: #2f7a3a;
+  --text-blue: #1f6fb2;
+  --text-purple: #7a48a8;
+  --text-pink: #b0306f;
+  --text-red: #c0352f;
+  --bg-gray: #ecebe8;
+  --bg-brown: #f1e6df;
+  --bg-orange: #fbe4cf;
+  --bg-yellow: #faefc2;
+  --bg-green: #e0eedd;
+  --bg-blue: #dbebf6;
+  --bg-purple: #ebe2f4;
+  --bg-pink: #f8e0eb;
+  --bg-red: #fbdfdc;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* A document's text and its code, in the faces Kuraa bundles (0274): IBM Plex Mono for both, a writing app's
      typewriter, as iA Writer's (whose Duo is made from it); what it lacks drawn by the system's. */
@@ -93,6 +112,25 @@
     --tok-meta: #e6c27a;
     --tok-inserted: #9fd49a;
     --tok-deleted: #ff9b8f;
+    /* A document’s text colours and backgrounds (0439): a span’s .red and .red-background classes. */
+    --text-gray: #a8a69f;
+    --text-brown: #cc9e80;
+    --text-orange: #f0a35e;
+    --text-yellow: #e2c25a;
+    --text-green: #82c78c;
+    --text-blue: #7fb5e8;
+    --text-purple: #c3a2e8;
+    --text-pink: #ec90bf;
+    --text-red: #f2877f;
+    --bg-gray: #30302d;
+    --bg-brown: #3b2d25;
+    --bg-orange: #47311d;
+    --bg-yellow: #433818;
+    --bg-green: #213827;
+    --bg-blue: #1d3244;
+    --bg-purple: #342840;
+    --bg-pink: #402433;
+    --bg-red: #46251f;
     color-scheme: dark;
   }
 }
@@ -106,7 +144,9 @@ button {
   font: inherit; color: inherit; background: transparent; border: 1px solid var(--border);
   border-radius: var(--r-6); padding: var(--sp-3) var(--sp-9); cursor: pointer;
 }
-button:hover:not(:disabled) { background: var(--selected); }
+/* Grey under a pointer that hovers; on a touch screen while pressed, since iOS keeps :hover on what was last tapped. */
+@media (hover: hover) { button:hover:not(:disabled) { background: var(--selected); } }
+@media (hover: none) { button:active:not(:disabled) { background: var(--selected); } }
 button:disabled { opacity: 0.45; cursor: default; }
 button.active { background: var(--accent-soft); border-color: var(--accent); }
 code { font-family: var(--mono); font-size: 0.92em; }
@@ -127,6 +167,9 @@ html.keyboard .panes.nav-drawer .nav-show { bottom: 10px; }
 .banner-details { padding: var(--sp-4) var(--sp-12) var(--sp-8); font-size: var(--fs-12); color: var(--muted); border-bottom: 1px solid var(--border); }
 kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-4); padding: 0 var(--sp-4); background: var(--surface); color: var(--text); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* After a click, no ring on a button, a tab or a link (0462, focusRing.ts): WebKit shows one where focus was moved for
+   the person (a dialog's first control) and keeps it there while they click about. A field being typed in keeps its. */
+html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range']), textarea, select, [contenteditable]:not([contenteditable='false'])) { outline: none; }
 
 /* --nav: the first column's width, navigation's (0087, 0424): whichever surface is in the navigation region (the
    sidebar, or another) is drawn in it; what is inside is the surface's, styled by its component. */
@@ -232,17 +275,27 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .tab .doc-icon-text { width: 14px; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 .tab-close { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-4); background: none; color: var(--muted); font-size: var(--fs-15); line-height: 1; opacity: 0; }
 .tab:hover .tab-close, .tab.shown .tab-close, .tab:focus-visible .tab-close { opacity: 1; }
-.tab-close:hover { color: var(--text); background: var(--selected); }
+/* Its grey under a pointer that hovers, or while pressed (as every button's, above). */
+@media (hover: hover) { .tab-close:hover { color: var(--text); background: var(--selected); } }
+.tab-close:active { color: var(--text); background: var(--selected); }
 .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-strip-split { display: grid; place-items: center; flex: 0 0 auto; width: 34px; padding: 0; border: 0; border-left: 1px solid transparent; background: none; color: var(--muted); }
-.tab-strip-split:hover, .tab-strip-split:focus-visible { color: var(--text); background: var(--selected); }
-@media (pointer: coarse) { .tab-strip { height: 44px; } }
+@media (hover: hover) { .tab-strip-split:hover { color: var(--text); background: var(--selected); } }
+.tab-strip-split:focus-visible, .tab-strip-split:active { color: var(--text); background: var(--selected); }
+/* A finger's strip (0318); a tab's × drawn at its size, not the 44px square every button is given there (which filled the
+   tab's height and widened it): its target a finger's from around it, as the (?)'s is. */
+@media (pointer: coarse) {
+  .tab-strip { height: 44px; }
+  .tab-close { position: relative; min-width: 0; min-height: 0; }
+  .tab-close::after { content: ''; position: absolute; inset: -12px; }
+}
 /* Two panes (0192): the one worked in marked by a line along its top (its tabs, where it has several, mark it too). */
 .pane-group:not(.alone).active::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 17; background: var(--accent); opacity: 0.7; pointer-events: none; }
 /* Its ×, at its top right beside the ⋯, as the pane is pointed at. */
 .pane-close { position: absolute; top: 8px; right: 48px; z-index: 16; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-17); line-height: 1; opacity: 0; transition: opacity 0.15s; }
 .pane-group:hover .pane-close, .pane-close:focus-visible { opacity: 1; }
-.pane-close:hover { color: var(--text); background: var(--selected); border-color: var(--border); }
+@media (hover: hover) { .pane-close:hover { color: var(--text); background: var(--selected); border-color: var(--border); } }
+.pane-close:active { color: var(--text); background: var(--selected); border-color: var(--border); }
 @media (prefers-reduced-motion: reduce) { .pane-close { transition: none; } }
 .centre-stack { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 /* A spacer in a row of buttons (a format's header form). */
@@ -257,11 +310,20 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .app.page-alone .format-bar-place:hover, .app.page-alone .format-bar-place:focus-within { opacity: 1; }
 /* Where the formatting bar is not over the text (a phone's, or turned off), the ⋯ menu, Back and Forward and the way
    back to a set float over the document's top: the first bar over it (who may write, an outside link, conflicts) starts
-   below them, not around them, as they are no part of it. On a touch screen they are a finger's size (0318). */
-.centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--sp-40); }
+   below them, not around them, as they are no part of it, and so do the buttons over a document's header art (0414).
+   How far they reach is `--page-top-clear`, read by what is drawn at the document's top. On a touch screen they are a
+   finger's size (0318). */
+.centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: var(--sp-40); }
 @media (pointer: coarse) {
-  .centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: 56px; }
+  .centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: 56px; }
 }
+/* The page alone (0120): its formatting bar floats over the document's top too, faded as the rest is, so the document
+   begins at the very top, its header art at the edge rather than under an empty band. */
+.app.page-alone .centre-stack { position: relative; }
+.app.page-alone .format-bar-place { position: absolute; top: 0; left: 0; right: 0; z-index: 14; }
+.app.page-alone .centre-stack:has(> .format-bar-place > *) { --page-top-clear: 44px; }
+.app.page-alone .centre-stack:has(> .document-crumbs):has(> .format-bar-place > *) { --page-top-clear: 82px; }
+.centre-stack > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--page-top-clear, 0px); }
 /* While a surface's bar is at the pane's foot (the editor's formatting bar on a touch screen, over the keyboard: at
    the foot of what the surface draws, or of its frame's `foot()` where it is part of a page of several), the drawer's
    button is not, over the text being written; the keyboard put away, it is back. */
@@ -472,6 +534,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button { border: 0; border-radius: var(--r-5); text-align: left; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); }
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
+.context-menu button.emphasis { font-style: italic; }
 .context-menu .context-divider { height: 1px; margin: 4px 6px; background: var(--border); }
 /* An item's button spans the menu's width, so the whole row takes the pointer, not only its words. */
 .context-menu .context-item { display: grid; }
@@ -480,6 +543,36 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 /* Settings › You › Workspace keys (0394): each workspace's name, and its key's chooser. */
 .workspace-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Settings › You › Workspaces (0394, 0463): each workspace a row in the order arranged, dragged by it (its grip shows
+   it can be) or moved by ↑ and ↓ (seen as the pointer is on it, always on a touch screen), with its key's chooser. */
+.workspace-order { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.workspace-key-row { display: flex; align-items: center; gap: var(--sp-6); min-height: 30px; padding: 0 var(--sp-2); border-radius: var(--r-6); cursor: grab; user-select: none; -webkit-user-select: none; }
+.workspace-key-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.workspace-key-row.workspace-dragging { opacity: 0.45; }
+.workspace-key-row.workspace-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.workspace-key-row.workspace-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+/* The key's chooser as wide as its words, the name taking the rest (a settings pane's choosers are its width). */
+.preferences .workspace-key-row > select { width: auto; flex: none; }
+.workspace-key-elsewhere { cursor: default; }
+.workspace-key-elsewhere:hover { background: none; }
+.workspace-grip { width: 14px; height: 14px; flex: none; fill: var(--muted); opacity: 0.7; }
+.workspace-key-row:hover .workspace-grip { opacity: 1; }
+.workspace-key-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
+.workspace-move { display: flex; opacity: 0; transition: opacity 0.12s; }
+.workspace-key-row:hover .workspace-move, .workspace-move:focus-within { opacity: 1; }
+@media (hover: none) { .workspace-move { opacity: 1; } }
+.workspace-move button { border: 0; background: none; padding: 2px 6px; font: inherit; color: var(--muted); cursor: pointer; border-radius: var(--r-6); }
+.workspace-move button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.workspace-move button:disabled { opacity: 0.3; cursor: default; }
+/* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */
+.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.your-server-people { display: grid; gap: var(--sp-6); }
+.your-server-people ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.your-server-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }
+.your-server-people li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.your-server-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.your-servers .check { display: flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
+.your-servers-pair { display: grid; gap: var(--sp-8); }
 /* An item's keys (0394: a workspace's), at the right of its row. */
 .context-menu .context-keys { float: right; margin-left: var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
 /* An item with icons at the right of its row (a workspace's sync). */
@@ -573,10 +666,22 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .naming-hint p + p { margin-top: 4px; }
 .add-workspace textarea { font: 12px var(--mono); resize: vertical; }
 .add-workspace .segmented { justify-self: start; }
+/* Your servers (0442): a box for each, under the name. */
+.add-workspace-servers { display: grid; gap: var(--sp-4); margin: 0; padding: 0; border: 0; }
+.add-workspace-servers .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
+.add-workspace-servers .naming-hint { margin: 0; }
 /* With no workspace open: what to do. */
 .no-workspace { display: grid; gap: var(--sp-12); justify-items: center; text-align: center; max-width: 380px; }
 .no-workspace p { margin: 0; color: var(--muted); }
 .no-workspace .actions { display: flex; gap: var(--sp-8); }
+/* Your workspaces on your other devices (0376, 0461), where one is added: the empty page and Add workspace. */
+.yours-section { display: grid; gap: var(--sp-8); width: 100%; text-align: left; }
+.yours-section h3 { margin: 0; font-size: var(--fs-13); font-weight: 600; }
+.no-workspace .yours-section { margin-top: var(--sp-12); padding-top: var(--sp-12); border-top: 1px solid var(--border); }
+.add-workspace .yours-section { padding-bottom: var(--sp-12); border-bottom: 1px solid var(--border); }
+.yours-offered { display: grid; gap: var(--sp-8); }
+.yours-offered p { margin: 0; }
+.yours-sync { font-size: var(--fs-12); }
 /* Inviting people. */
 .modal.invite { width: min(500px, 94vw); }
 .invite textarea { font: 12px var(--mono); resize: none; word-break: break-all; }

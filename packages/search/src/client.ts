@@ -5,7 +5,7 @@
 // own in the main area (0220).
 //
 // Its parts are contributions to the shell's points (0417 §1, §3): its heading on the shortcuts sheet to
-// `shell.menus`, the search to `shell.providers` (a slot, §7), the saved search's page to `shell.tabs`, each closing
+// `shell.menus`, the search to `shell.search` (a slot, §7), the saved search's page to `shell.tabs`, each closing
 // over its context.
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
@@ -13,7 +13,7 @@
 // kit, sets' contract (a set's columns, as search reads them) and its own libraries. packages/component-test/test/sealed.test.ts
 // builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, SHELL_TABS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SEARCH, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
 import SavedPage from './SavedPage.vue';
 import SearchResults from './SearchResults.vue';
 import { KEYS, S } from './strings.js';
@@ -21,24 +21,22 @@ import STYLES from './styles.css?inline';
 
 export const searchClient = definePage('search', (ctx) => ({
   contributes: [
-    contribute(SHELL_MENUS, { group: S.helpGroup }),
-    contribute(SHELL_PROVIDERS, {
-      search: {
-        placeholder: S.title,
-        hint: S.hint,
-        keys: KEYS.open,
-        help: S.help,
-        // While nothing is typed: what a search can be narrowed by (0217).
-        empty: true,
-        mount(element, field) {
-          const app = createApp(SearchResults, { ctx, field });
-          app.mount(element);
-          return () => app.unmount();
-        },
+    contribute(SHELL_MENUS_2, { group: S.helpGroup }),
+    contribute(SHELL_SEARCH, {
+      placeholder: S.title,
+      hint: S.hint,
+      keys: KEYS.open,
+      help: S.help,
+      // While nothing is typed: what a search can be narrowed by (0217).
+      empty: true,
+      mount(element, field) {
+        const app = createApp(SearchResults, { ctx, field });
+        app.mount(element);
+        return () => app.unmount();
       },
     }),
     // A saved search as a list (0220): `{ query, title }`, its name the tab's.
-    contribute(SHELL_TABS, {
+    contribute(SHELL_TABS_2, {
       shows: 'page',
       id: 'saved',
       label: S.savedPage,

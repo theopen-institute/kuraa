@@ -1,12 +1,12 @@
 // References' words, in its panel (Settings › Components › You › Reference libraries).
 export const S = {
   label: 'Reference libraries',
-  about: 'Your reference libraries, for citing with @ and browsing in the Library: each source’s key, and which of its libraries are searched. What you choose here follows you to each of your computers; each key stays on the computer it is given to unless you share it.',
-  noSources: 'No reference library can be reached here: Kuraa reaches Zotero on a computer of yours.',
+  about: 'For citing with @ and browsing in the Library. Your choices here follow you to each of your computers; a key stays on the computer it is entered on unless you share it.',
+  noSources: 'No reference library can be reached here: Kuraa reaches Zotero, or a CSL JSON file, on a computer of yours.',
   noKey: (label: string) => `Add your ${label} key to see its libraries:`,
   addKey: (label: string) => `${label}’s key ›`,
   libraries: 'Searched when you type @',
-  librariesAbout: 'What you cite is copied into the workspace’s bibliography (.kuraa/references.json, read with every document), so anyone renders it, with or without your library.',
+  librariesAbout: 'What you cite is copied into the workspace’s bibliography, so anyone can render it without your library.',
   writes: (source: string) => `Written back to ${source}`,
   edits: (source: string) => `Edit its notes from the Library (each change goes to ${source})`,
   marks: (source: string) => `Write what you mark on its PDFs on your devices to ${source}, as their annotations`,

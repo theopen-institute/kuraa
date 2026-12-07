@@ -17,7 +17,7 @@ import { Plugin } from 'prosemirror-state';
 import { getSearchState } from 'prosemirror-search';
 import type { EditorView } from 'prosemirror-view';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Json, type PageContext, type Surface } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type Json, type PageContext, type Surface } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts } from '@kuraa-writer/editor/contract';
 import FindBar from './FindBar.vue';
 import { codeIn, findPlugin, step } from './find.js';
@@ -120,7 +120,7 @@ const findBar: Surface = {
 
 export const findClient = definePage('find', (ctx) => ({
   contributes: [
-    contribute(SHELL_MENUS, {
+    contribute(SHELL_MENUS_2, {
       group: S.helpGroup,
       commands: [
         { id: 'find', label: S.label, keys: KEYS.find, about: 'editor' },
@@ -129,7 +129,7 @@ export const findClient = definePage('find', (ctx) => ({
     }),
     // In each editor of a document laid out as text, not in a source file's, laid out by line.
     contribute(EDITOR_PLUGINS, { open: (document) => (document.type.lines ? {} : findEditor(ctx, document.type)) }),
-    contribute(SHELL_SURFACES, findBar),
+    contribute(SHELL_SURFACES_2, findBar),
   ],
   styles: STYLES,
 }));

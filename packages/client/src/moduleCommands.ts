@@ -1,8 +1,8 @@
 // Every command a set of page parts gives, bound as the shell binds them (0417 step 4: from the points): each part
-// started with a context given, its commands read from `shell.menus`, its search from `shell.providers`, its surfaces'
+// started with a context given, its commands read from `shell.menus`, its search from `shell.search`, its surfaces'
 // and its views' keys, then stopped. For a check of what ships, apart from a running page (keys.test: each command's
 // keys its own).
-import { SHELL_MENUS, SHELL_SURFACES, SHELL_VIEWS, type FeatureStatus, type Page, type PageContext } from '@kuraa-writer/page-kit';
+import { SHELL_MENUS_2, SHELL_SURFACES_2, SHELL_VIEWS, type FeatureStatus, type Page, type PageContext } from '@kuraa-writer/page-kit';
 import { commandsOf, type BoundCommand } from './commands.js';
 import { pageFeatures, type ActiveFeature } from './features.js';
 import { contributedTo, ownTo, providersFor } from './pointsInUse.js';
@@ -24,9 +24,9 @@ export function moduleCommands(pages: readonly Page[], ctx: PageContext): { comm
       stop = feature.start(ctx);
       const requires = Object.fromEntries(feature.contributes.map((c) => [c.point.id, `${c.point.version}.0`]));
       const active: ActiveFeature = { feature, status: { id: feature.id, label: feature.id, points: { requires, uses: {}, provides: {}, may: [] } } as unknown as FeatureStatus, ctx };
-      const menus = ownTo(active, SHELL_MENUS);
-      const search = providersFor([active], 'search')[0]?.given.search ?? null;
-      const surfaces = ownTo(active, SHELL_SURFACES);
+      const menus = ownTo(active, SHELL_MENUS_2);
+      const search = providersFor([active], 'search')[0]?.given ?? null;
+      const surfaces = ownTo(active, SHELL_SURFACES_2);
       const views = contributedTo([active], SHELL_VIEWS).map((x) => x.value);
       const group = menus.find((m) => m.group)?.group ?? feature.id;
       return commandsOf(feature, group, { menus, search, surfaces, views });

@@ -1,22 +1,24 @@
 // The Library's contract (0146): what other components may rely on. Its page part offers the person's reference
 // libraries (0177, `CoreHost.references` until 0298) as a service in the page (`PagePart.services`): a feature that
 // says it uses it (`uses: [REFERENCE_SERVICE]`) has it, while the Library is in use, from
-// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`shell.providers`' `citing`), whose types are
+// `ctx.service(REFERENCE_SERVICE)`. And it gives the editors their citing (`shell.citing`), whose types are
 // its own (0428 §1: citing's types left the format contract for the contract of whoever offers citing): an editor module
 // that cites (format-pandoc's) has it from its editor, `ctx.service(CITING_SERVICE)`, naming it in its manifest's `uses`.
 
-/** The person's reference libraries, by name, as a feature asks for them (`ctx.service<ReferenceService>(REFERENCE_SERVICE)`). */
-export const REFERENCE_SERVICE = 'library.references';
+import { servicePoint } from '@kuraa-writer/feature-kit';
+
+/** `library.references` 1.x, a service point: the person's reference libraries, as a feature asks for them (`ctx.service(REFERENCE_SERVICE)`). */
+export const REFERENCE_SERVICE = servicePoint<ReferenceService>('library.references', 1);
 
 /**
- * Citing, by name, as an editor module that cites asks its editor for it (`ctx.service<EditorReferences>(CITING_SERVICE)`,
+ * `library.citing` 1.x, a service point: citing, as an editor module that cites asks its editor for it (`ctx.service(CITING_SERVICE)`,
  * format-kit's `EditorContext.service`, 0428 §1): what @ searches and puts in the bibliography, the provider of the
  * shell's `citing` slot the workspace has chosen (the Library's, 0177), handed on by the editor. Absent where nothing
  * cites. @since library.citing 1.0
  */
-export const CITING_SERVICE = 'library.citing';
+export const CITING_SERVICE = servicePoint<EditorReferences>('library.citing', 1);
 
-// ── Citing (0177, 0215): the editors' @, given by the Library (shell.providers' citing) ──────────────────────────────
+// ── Citing (0177, 0215): the editors' @, given by the Library (shell.citing) ──────────────────────────────
 
 /**
  * What an item of a reference library dragged from a panel carries (0177, step 2): its address, under this type.

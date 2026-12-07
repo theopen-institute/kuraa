@@ -153,7 +153,8 @@ out of files. Now:
 
 ### What owners and operators see
 
-- **A server says how it stands** to the members connected to it, now and then: the room left on its
+- **A server says how it stands** to the members connected to it, now and then and after each fetch that goes through
+  ([0459](0459-a-server-never-said-to-hold-what-it-lacks.md)): the room left on its
   disk, when it last took in work, whether it has stopped for want of room. Shown in its view under
   **People**.
 - **Metrics**: `GET /hub/api/server/metrics`, with the access code, in Prometheus's text format, each

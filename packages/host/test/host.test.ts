@@ -119,7 +119,7 @@ describe('host', () => {
     expect((await fetch(running.url + '/api/workspace')).status).toBe(401);
     const ws = await (await api('/api/workspace')).json();
     expect(ws.branch).toBe('main');
-    expect(ws.types.map((t: { id: string }) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'office']);
+    expect(ws.types.map((t: { id: string }) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'office']);
     const tree = await (await api('/api/tree')).json();
     expect(tree.files).toContainEqual({ path: 'notes.md', type: 'pandoc-markdown', title: 'Field notes' });
   });
@@ -353,7 +353,7 @@ describe('host', () => {
         const spec = ['+refs/heads/*:refs/remotes/site/*'];
         const refused = await syncGitOf(repo, async () => null).fetch('site', spec);
         expect(refused.ok).toBe(false);
-        expect(refused.said).toContain('asks for a sign-in: give Kuraa a token for it');
+        expect(refused.said).toContain('asks for a sign-in, and this computer has no token for it: give one here');
         const wrong = await syncGitOf(repo, async () => ({ username: 'kuraa', password: 'nope' })).fetch('site', spec);
         expect(wrong.ok).toBe(false);
         expect(wrong.said).toContain('refused the token Kuraa has for it');

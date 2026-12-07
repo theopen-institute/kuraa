@@ -15,7 +15,7 @@
 import { expect, test } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -91,8 +91,18 @@ async function openNotes(app: Launched): Promise<void> {
 
 /** Settings, at You: at the foot of the sidebar's header menu (0429). */
 async function openSettings(app: Launched): Promise<void> {
-  await click(app, 'workspace-switcher');
-  await click(app, 'workspace-settings');
+  // The menu opened again while Settings is not in it yet: on a busy Windows runner a first click can come before the
+  // header listens, or the menu close again as the page settles, and Settings then never shows.
+  for (let tries = 1; ; tries++) {
+    await click(app, 'workspace-switcher');
+    try {
+      await click(app, 'workspace-settings', 5_000);
+      return;
+    } catch (e) {
+      if (tries >= 4) throw e;
+      await app.evaluate(`(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })), true`);
+    }
+  }
 }
 
 /** Type at the end of the paragraph that has `paragraph` in it, as the system would put typed text in. */
@@ -367,6 +377,47 @@ test('renders after downloading pandoc when first needed, and saves what it rend
   }
 });
 
+test('saves two downloads asked for at once, each where the person says, and none where they cancel (0446)', async () => {
+  // On Windows too: WebView2, as Chromium, holds a page's second download begun with no click since the first behind a
+  // question of its own (multiple automatic downloads), which the app answers (desktop.rs, on_permission_request).
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS });
+  try {
+    await openNotes(app);
+    // Each taken in, then asked where in turn, neither lost. (Asked by a dialog while the webview waited, a second
+    // download re-entered the first's handler and the app aborted, 2026-12-06.)
+    const both = mkdtempSync(join(tmpdir(), 'kuraa-saved-two-'));
+    await app.answerSave(join(both, 'one.txt'));
+    await app.answerSave(join(both, 'two.txt'));
+    // Each download begun in a task of its own, half a second apart, as a page's are (two links clicked in one task are
+    // one navigation in WebKit: the second takes the first's place before it is a download).
+    const download = (files: [string, string][]) => `(() => { ${JSON.stringify(files)}.forEach(([name, text], i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; document.body.append(a); a.click(); a.remove(); }, 500 * i)); return true; })()`;
+    await app.evaluate(download([['a.txt', 'first'], ['b.txt', 'second']]));
+    await expect.poll(() => ['one.txt', 'two.txt'].filter((f) => existsSync(join(both, f))).length, { timeout: 30_000 }).toBe(2);
+    expect(['one.txt', 'two.txt'].map((f) => readFileSync(join(both, f), 'utf8')).sort()).toEqual(['first', 'second']);
+    // One of two cancelled (whichever finishes first: the same bytes, so either), the other saved: nothing more saved,
+    // and neither left where they were taken in.
+    const names = [`c-${Date.now()}.txt`, `d-${Date.now()}.txt`];
+    await app.answerSave(null);
+    await app.answerSave(join(both, 'three.txt'));
+    await app.evaluate(download(names.map((n) => [n, 'third'] as [string, string])));
+    await expect.poll(() => existsSync(join(both, 'three.txt')), { timeout: 30_000 }).toBe(true);
+    expect(readFileSync(join(both, 'three.txt'), 'utf8')).toBe('third');
+    const takenIn = join(tmpdir(), 'kuraa-downloads');
+    const left = () => {
+      try {
+        return readdirSync(takenIn, { recursive: true }).map((p) => basename(String(p)));
+      } catch {
+        return [];
+      }
+    };
+    await expect.poll(() => left().filter((f) => names.includes(f)), { timeout: 30_000 }).toEqual([]);
+    expect(readdirSync(both).sort()).toEqual(['one.txt', 'three.txt', 'two.txt']);
+  } finally {
+    await app.quit();
+  }
+});
+
 test('flags set what runs; --format turns nothing off (0201); the window shows only the app', async () => {
   const dir = makeRepo();
   writeFileSync(join(dir, 'analysis.Rmd'), '# Analysis\n\n```{r}\n1 + 1\n```\n');
@@ -447,6 +498,35 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.waitFor(inPage(`return ($t('release-notes')?.querySelector('h2')?.textContent ?? '') === 'What’s new in Kuraa 9.9.10 to 9.9.12';`));
     expect(await app.evaluate<string[]>(inPage(`return [...$t('release-notes').querySelectorAll('.release-notes-version')].map((h) => h.textContent.trim());`))).toEqual(['Kuraa 9.9.12', 'Kuraa 9.9.11', 'Kuraa 9.9.10']);
     expect(await app.evaluate<string>(inPage(`return $t('release-notes').querySelector('[data-version="9.9.11"] h2:not(.release-notes-version)')?.textContent ?? '';`))).toBe('Update every device');
+  } finally {
+    await app.quit();
+  }
+});
+
+test('⌘W closes the tab in the main window, and the focused window elsewhere; Close Window closes the focused window (0444)', async () => {
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  // notes.md's tab, as the page has it (the strip drawn only while there are several).
+  const notesTab = () => app.evaluate<boolean>(inPage(`return !!$t('tab:notes.md');`));
+  try {
+    await openNotes(app);
+    expect(await notesTab()).toBe(true);
+    // ⌘W (File › Close this tab's keys) with Updates focused: Updates closes, and the main window keeps its tab.
+    await app.menu('updates');
+    await expect.poll(() => app.windows()).toContain('updates');
+    await app.menu('kuraa:core:close-tab', { focused: 'updates' });
+    await expect.poll(() => app.windows()).toEqual(['main']);
+    expect(await notesTab()).toBe(true);
+    // Close Window (⇧⌘W) with Updates focused: Updates closes, not the main window.
+    await app.menu('updates');
+    await expect.poll(() => app.windows()).toContain('updates');
+    await app.menu('close-window', { focused: 'updates' });
+    await expect.poll(() => app.windows()).toEqual(['main']);
+    expect(await notesTab()).toBe(true);
+    // ⌘W in the main window: its tab closes, and the window stays.
+    await app.menu('kuraa:core:close-tab', { focused: 'main' });
+    await expect.poll(() => notesTab()).toBe(false);
+    expect(await app.windows()).toEqual(['main']);
   } finally {
     await app.quit();
   }

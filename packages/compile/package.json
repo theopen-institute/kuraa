@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "compile",
     "label": "Compile",
-    "description": "Any folder compiled into one book (Word, PDF, HTML or EPUB), its documents in the file tree’s order; any of them left out.",
+    "description": "Compile a folder into one book (Word, PDF, HTML or EPUB) in the file tree’s order, leaving out any documents you choose.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
@@ -15,10 +15,12 @@
       "features": ["compile"]
     },
     "requires": {
-      "kuraa.host": "5.0",
-      "kuraa.page": "5.0",
-      "shell.menus": "1.0",
-      "shell.surfaces": "1.0"
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
+      "shell.menus": "2.0",
+      "shell.surfaces": "2.0"
     },
     "uses": {
       "kuraa.commit-line": "1.0",

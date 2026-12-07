@@ -320,7 +320,7 @@ function checked(x: Record<string, unknown>): ChunkOutput | null {
 export const rEngine: Engine = {
   id: 'r',
   label: 'R',
-  description: 'Runs r chunks in R Markdown documents, one R session per document, through knitr\'s evaluate.',
+  description: 'Runs R chunks in R Markdown documents, one R session per document.',
   handles: ['r'],
   open: (ctx) => new RSession(ctx),
   packages: rPackages,

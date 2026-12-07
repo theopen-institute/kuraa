@@ -269,7 +269,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
         const given = mod.default ?? mod;
         for (const f of Array.isArray(given) ? given : [given]) {
-          if (isPage(f)) {
+          if (isPage(f) && requires && !requires['kuraa.page']) {
+            // Its manifest says its page part brings block renderers alone (0475): a page part it gives is not used.
+            console.warn(`[kuraa] the component ${id}'s page module gives a page part (definePage), but its manifest does not require "kuraa.page": not used`);
+          } else if (isPage(f)) {
             // A feature's page part (0417 §3: definePage).
             // In the majors its manifest names (0434 §4): through the translations where one is older than the newest.
             add[f.id] = pageAsServed(f, { requires, uses });

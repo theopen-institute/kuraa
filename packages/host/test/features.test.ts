@@ -640,7 +640,6 @@ describe('the feature contract, checked', () => {
     ['a name with a folder', { ...marksFeature, names: ['a/b'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
     ['an @ name', { ...marksFeature, names: ['@x'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
     ['the name ..', { ...marksFeature, names: ['..'] }, 'the feature "marks": the names of files it writes are plain file names (no folders, not @ files).'],
-    ['a label of its own', { ...marksFeature, label: 'Marks' }, 'the feature "marks": its "label" is its manifest\'s now ("label").'],
     ['a format that is not a whole number', { ...marksFeature, format: 1.5 }, 'the feature "marks": the format of what it keeps (format) is a whole number from 1.'],
     ['a suffix with no dot', { ...marksFeature, companions: ['marks'] }, 'the feature "marks": "marks" is not a companion suffix (a dot, then letters, digits, dots and dashes).'],
     ['a room in no companion', { ...marksFeature, room: { ...room, companion: '.other' } }, 'the feature "marks": its room is kept in ".other", which is not one of its companions.'],

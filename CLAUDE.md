@@ -81,19 +81,19 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   - **No test run before a merge as a matter of course**, nor on merge-to-main's exit 2 or 3 unless
     a real question is left; not `pnpm test`, nor the branch's whole reach again.
 - **The whole suite is CI's, and it is obligatory there**: the `CI:` workflows (Check, Tauri, Browsers) run every test
-  on each push to `ci/main` (and to a candidate, and each pull request), and `pnpm release` releases only a commit on
-  which all three passed. After each merge, merge-to-main pushes `main` here to origin's `ci/main` in the background
-  (`git config claude.afterMerge`, [0470](docs/decisions/0470-ci-between-releases-and-one-way-to-release.md)): the chat
+  on each push to `main` (and to a candidate, and each pull request), and `pnpm release` releases only a commit on
+  which all three passed. Nothing pushes `main` after a merge: the user pushes it when they want CI between releases
+  ([0478](docs/decisions/0478-ci-on-main-pushed-by-the-owner.md)), and a release pushes it as it starts. The chat
   does nothing for it, and watches nothing. A change whose reach can't be told (the lockfile, a `package.json`'s
   dependencies, a tsconfig, the test configs, the specs' shared setup) is left to it too, unless
   there is a question to ask sooner.
 - **CI and GitHub are the release's business, not a feature's.** A chat working on a feature does
   not push, watch Actions or wait on red checks: it works, merges into local `main` and goes on, even
-  while `main` is red on GitHub. `main` reaches GitHub when a release starts: `pnpm release --candidate` pushes it
-  first ([0416](docs/decisions/0416-a-release-starts-by-pushing-main.md)); and once a release is published, GitHub's
+  while `main` is red on GitHub. `main` reaches GitHub when the user pushes it, and when a release starts:
+  `pnpm release --candidate` pushes it first and makes the candidate there ([0416](docs/decisions/0416-a-release-starts-by-pushing-main.md)); once a release is published, GitHub's
   `main` is brought to its commit ([0476](docs/decisions/0476-a-release-ends-on-main.md)). A failure there is fixed by the chat making a release (`pnpm
   release` refuses a commit that failed) or by one the user asks to look at CI, on a branch of its
-  own, merged like any other (`node scripts/ci-main.mjs` says how `ci/main` stands, and since which merges each
+  own, merged like any other (`node scripts/ci-main.mjs` says how `main` stands there, and since which merges each
   workflow fails there). A release
   goes out from its candidate branch, tested there and fixed there without what `main` has had since:
   `pnpm release --candidate <version>` ([0237](docs/decisions/0237-a-candidate-fixed-out-of-line.md),

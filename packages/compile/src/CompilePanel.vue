@@ -124,16 +124,27 @@ const topTitles = computed(() => (folder.value === null ? true : settingsOf(fold
  */
 const edited = reactive({ title: false, format: false, subtitle: false, author: false, separator: false });
 type Edited = keyof typeof edited;
+/**
+ * The fields changed here whose change is still being kept: what is read meanwhile (kept for another field's change, or
+ * before this one's) does not put back what they showed before, so a box ticked while another change is saved stays ticked.
+ */
+const keeping = reactive<Partial<Record<keyof CompileSettings, number>>>({});
 async function keep(fields: CompileSettings) {
   const f = folder.value;
   if (f === null) return;
+  const keys = Object.keys(fields) as (keyof CompileSettings)[];
+  for (const k of keys) keeping[k] = (keeping[k] ?? 0) + 1;
   try {
-    await ctx.route(SETTINGS, { body: { folder: f, ...fields } });
-  } catch (e) {
-    error.value = ctx.explain(e).text;
+    try {
+      await ctx.route(SETTINGS, { body: { folder: f, ...fields } });
+    } catch (e) {
+      error.value = ctx.explain(e).text;
+    }
+    for (const k of keys) if (k in edited) edited[k as Edited] = false;
+    await load(ctx);
+  } finally {
+    for (const k of keys) keeping[k] = (keeping[k] ?? 1) - 1;
   }
-  for (const k of Object.keys(fields)) if (k in edited) edited[k as Edited] = false;
-  await load(ctx);
   fill(false);
 }
 
@@ -190,12 +201,13 @@ function fill(all: boolean) {
   if (!edited.format) format.value = s?.format ?? 'docx';
   if (!edited.subtitle) subtitle.value = s?.subtitle ?? '';
   if (!edited.author) author.value = s?.author ?? '';
-  toc.value = s?.toc ?? false;
-  numbering.value = s?.numbering ?? 'none';
+  const free = (k: keyof CompileSettings) => all || !keeping[k];
+  if (free('toc')) toc.value = s?.toc ?? false;
+  if (free('numbering')) numbering.value = s?.numbering ?? 'none';
   if (!edited.separator) separator.value = s?.separator ?? '';
-  referenceDoc.value = s?.referenceDoc ?? '';
-  cover.value = s?.cover ?? '';
-  style.value = s?.style ?? '';
+  if (free('referenceDoc')) referenceDoc.value = s?.referenceDoc ?? '';
+  if (free('cover')) cover.value = s?.cover ?? '';
+  if (free('style')) style.value = s?.style ?? '';
 }
 // What is kept for the folders read again (first read after the panel opened, or someone changed it): shown (0136).
 watch(known, () => fill(false));

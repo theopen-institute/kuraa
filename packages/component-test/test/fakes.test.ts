@@ -284,7 +284,7 @@ describe('a page part’s fake context', () => {
     expect([changed, formats.listening()]).toEqual([1, 0]);
     // Blocks: claimed by a fence's first word, a chunk's left to an engine that runs it; drawn and kept recorded.
     const b = ctx.service('kuraa.blocks');
-    expect(b.claims('mermaid')).toEqual({ renderer: 'mermaid', label: 'Mermaid', language: 'mermaid' });
+    expect(b.claims('mermaid')).toEqual({ renderer: 'mermaid', label: 'Mermaid', language: 'mermaid', edits: false });
     expect(b.claims('{mermaid}', (l) => l === 'mermaid')).toBeNull();
     expect(b.claims('python')).toBeNull();
     const claim = b.claims('{mermaid}')!;

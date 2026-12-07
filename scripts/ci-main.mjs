@@ -1,47 +1,57 @@
-// node scripts/ci-main.mjs [--push]: main as merged here, tested on GitHub between releases (0470).
+// node scripts/ci-main.mjs: how CI stands on origin's main (0470, 0478).
 //
-// Chats merge into main here and do not push it (0416): origin's main is only as new as the last release, and before
-// 0470 a release's candidate was the first time CI ran over a day of merges together, and nearly always failed, on tests
-// one merge had left stale for another, found hours later by the chat making the release. So main is pushed after each
-// merge, not to origin's main but to ci/main, a branch that only follows it: Check, Tauri, Browsers and iOS run there
-// (each run goes on to its end, the newest push waiting: the pushes between are skipped), and what failed points at the
-// few merges since it last passed.
-//
-//   node scripts/ci-main.mjs --push   main here to origin's ci/main (merge-to-main runs it after each merge, by
-//                                     `git config claude.afterMerge`, in the background); quiet, said in
-//                                     .git/claude-ci-main.log
-//   node scripts/ci-main.mjs          how CI stands on ci/main: each workflow's newest finished run, and for one
-//                                     failing, the merges between the commit it last passed on and the first it failed on
-//
-// Nobody is asked to watch it: a feature's chat goes on while it is red (0238). The chat making a release reads it first
-// (pnpm release --candidate says it), and fixes what failed, or knows where to look.
+// Check, Tauri, Browsers and iOS run on each push to origin's main (each run goes on to its end, the newest push
+// waiting: the pushes between are skipped). Main is pushed by the owner, when they want it tested, and as a release
+// starts (pushMain, below); 0470's push after each merge, to ci/main, is gone (0478). This says each workflow's newest
+// finished run there, and for one failing, the merges between the commit it last passed on and the first it failed on:
+// where to look. pnpm release --candidate says it too.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
-import { appendFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import process from 'node:process';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const BRANCH = 'ci/main';
+const BRANCH = 'main';
 /** The workflows that run on it, by file (their names on GitHub may change); the first three hold a release (0228). */
 export const CI_WORKFLOWS = { Check: 'check.yml', Tauri: 'tauri.yml', Browsers: 'browsers.yml', iOS: 'ios.yml' };
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const short = (sha) => sha.slice(0, 8);
-
-if (import.meta.main && process.argv.includes('--push')) {
-  // Forced: ci/main follows main here, whatever it was at. A push refused (offline, say) is tried again after the next merge.
-  const log = join(git('rev-parse', '--path-format=absolute', '--git-common-dir'), 'claude-ci-main.log');
-  const main = git('rev-parse', 'refs/heads/main');
-  let said;
+const ok = (...args) => {
   try {
-    git('push', '--quiet', '--force', 'origin', `${main}:refs/heads/${BRANCH}`);
-    said = `pushed main (${short(main)}) to origin's ${BRANCH}`;
-  } catch (e) {
-    said = `could not push main (${short(main)}) to origin's ${BRANCH}: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`;
+    git(...args);
+    return true;
+  } catch {
+    return false;
   }
-  appendFileSync(log, `${new Date().toISOString()} ${said}\n`);
-  process.exit(0);
+};
+const short = (sha) => sha.slice(0, 8);
+const sha = (ref) => (ok('rev-parse', '--verify', '--quiet', ref) ? git('rev-parse', ref) : null);
+
+/**
+ * Main here pushed to origin's main, only forward (0416, 0478), as a release's start pushes it. A release
+ * brings origin's main to its commit once published (0476), by a merge where main had been pushed again since: such a
+ * merge, of commits main here has, is pushed over (its parents stay). Where origin's main has a commit main here lacks
+ * (a release not yet merged here, by its candidate), nothing is pushed: `behind`, with the release's tags, if any.
+ * @returns {{ state: 'even' } | { state: 'behind', commits: string[], released: string[] } | { state: 'would' | 'pushed', n: string, over: number } | { state: 'refused', why: string }}
+ */
+export function pushMain({ dry = false } = {}) {
+  ok('fetch', '--quiet', 'origin', 'main');
+  const here = sha('refs/heads/main');
+  const there = sha('refs/remotes/origin/main');
+  if (!here || here === there) return { state: 'even' };
+  const lacking = there && !ok('merge-base', '--is-ancestor', there, here) ? git('rev-list', `${here}..${there}`).split('\n').filter(Boolean) : [];
+  const own = lacking.filter((c) => git('rev-list', '--parents', '-n', '1', c).split(' ').length < 3);
+  if (own.length) return { state: 'behind', commits: own, released: own.flatMap((c) => git('tag', '--points-at', c, 'v*').split('\n').filter(Boolean)) };
+  const n = there ? git('rev-list', '--count', `${there}..${here}`) : 'all its';
+  if (dry) return { state: 'would', n, over: lacking.length };
+  const lease = lacking.length ? [`--force-with-lease=refs/heads/main:${there}`] : [];
+  try {
+    git('push', '--quiet', ...lease, 'origin', `${here}:refs/heads/main`);
+  } catch (e) {
+    return { state: 'refused', why: String(e.stderr ?? e.message).trim().split('\n')[0] };
+  }
+  ok('fetch', '--quiet', 'origin', 'main');
+  return { state: 'pushed', n, over: lacking.length };
 }
 
 /** A token to ask GitHub with (60 requests an hour without one, for all this computer's chats together). */
@@ -55,7 +65,7 @@ function token() {
 }
 
 /**
- * How CI stands on ci/main, as lines to print: each workflow's newest finished run (a cancelled or skipped one passed
+ * How CI stands on origin's main, as lines to print: each workflow's newest finished run (a cancelled or skipped one passed
  * over), and where one fails, since which commit, with main's merges between the last it passed on and that one.
  * Throws where GitHub cannot be asked.
  */
@@ -67,7 +77,7 @@ export async function ciMainReport({ repo, api = process.env.GITHUB_API_URL ?? '
   const res = await globalThis.fetch(`${api}/repos/${repo}/actions/runs?branch=${encodeURIComponent(BRANCH)}&event=push&per_page=100`, { headers });
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
   const runs = (await res.json()).workflow_runs;
-  if (!runs.length) return [`${BRANCH}: no runs yet (main is pushed there after each merge: node scripts/ci-main.mjs --push)`];
+  if (!runs.length) return [`${BRANCH}: no runs yet (CI runs there once main is pushed)`];
   const run = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   const lines = [];
   for (const [name, file] of Object.entries(CI_WORKFLOWS)) {
@@ -90,14 +100,14 @@ export async function ciMainReport({ repo, api = process.env.GITHUB_API_URL ?? '
     const first = failures[failures.length - 1];
     lines.push(`${name}: failing since ${short(first.head_sha)} (newest ${newest.html_url})${also}`);
     if (!lastPass) {
-      lines.push('  no run of it passed on ci/main in the last 100 runs');
+      lines.push('  no run of it passed on main in the last 100 runs');
       continue;
     }
     let between = [];
     try {
       between = run('log', '--first-parent', '--format=%h %s', `${lastPass.head_sha}..${first.head_sha}`).split('\n').filter(Boolean);
     } catch {
-      // A commit not here (main here behind origin's ci/main, or reset): said without the merges.
+      // A commit not here (main here behind origin's main, or reset): said without the merges.
     }
     lines.push(`  passed on ${short(lastPass.head_sha)}; ${between.length ? `the merges between (${between.length}):` : 'the merges between are not here'}`);
     for (const l of between.slice(0, 12)) lines.push(`    ${l.slice(0, 110)}`);

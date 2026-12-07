@@ -382,7 +382,7 @@ describe('pnpm release', () => {
     expect(behind.said).toContain("origin's candidate/v0.2.0 is at");
   });
 
-  it('with no candidate, releases main’s tip once it passed Check, Tauri and Browsers (on ci/main, 0470); a candidate only where it has not', async () => {
+  it('with no candidate, releases main’s tip once it passed Check, Tauri and Browsers (on main, 0470, 0478); a candidate only where it has not', async () => {
     const { dir, origin } = repository();
     const passed = git(dir, 'rev-parse', 'HEAD');
     const browsersFailed = commit(dir, 'Second', true);
@@ -392,10 +392,10 @@ describe('pnpm release', () => {
       const needless = await release(dir, '--candidate', '0.2.0', '--at', passed);
       expect(needless.said).toContain('no candidate needed');
       expect(git(origin, 'branch', '--list')).not.toContain('candidate');
-      // Of one that failed: made here, not pushed, for the fix; with how ci/main stands, where it failed first.
+      // Of one that failed: made here, not pushed, for the fix; with how main stands on CI, where it failed first.
       const failed = await release(dir, '--candidate', '0.2.0', '--at', browsersFailed);
       expect(failed.said).toContain('Browsers failed on it');
-      expect(failed.said).toContain('release: CI on ci/main, main as merged here (0470):');
+      expect(failed.said).toContain('release: CI on main, as merged here (0470):');
       expect(failed.status).toBe(0);
       expect(git(origin, 'branch', '--list')).not.toContain('candidate');
       git(dir, 'worktree', 'remove', join(dir, '.claude/worktrees/candidate-v0.2.0'));

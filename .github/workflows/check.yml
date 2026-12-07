@@ -1,4 +1,4 @@
-# Lint, typecheck and the unit tests, on every push to ci/main (main as merged here, pushed after each merge: 0470), every pull
+# Lint, typecheck and the unit tests, on every push to main (by the owner, and as a release starts: 0470, 0478), every pull
 # request, and on a release candidate (candidate/v<version>, 0237, 0272). On its
 # release commit (pnpm release pushes it there, 0228), which sets the app's version on a commit that passed here, lint,
 # typecheck and the one test that reads the version (0341). The Release workflow starts once this passes on a commit with
@@ -7,17 +7,17 @@ name: "CI: Check"
 
 on:
   push:
-    branches: ['ci/**', 'candidate/**']
+    branches: ['main', 'candidate/**']
   pull_request:
 
 permissions:
   contents: read
 
-# A newer push cancels the run before it (a candidate's fix, a pull request's), but on ci/main (0470), where the run goes on
+# A newer push cancels the run before it (a candidate's fix, a pull request's), but on main (0470, 0478), where the run goes on
 # to its end and the newest push waits: the ones between are skipped.
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/heads/ci/') }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   # What the libgit2 jobs on macOS and Windows run (and, on macOS, the host under Bare): the repository through libgit2
@@ -132,7 +132,7 @@ jobs:
   # Whether the libgit2 jobs on macOS and Windows have anything to try (0337): what changed since the last push (a pull
   # request's base) reaches one of their tests (scripts/reaches-tests.mjs, by vitest's module graph, as merge-to-main
   # asks it). Always on a release candidate, whose every commit is tried in full but its release commit (0341), and on
-  # ci/main (0470), whose runs skip the pushes made while one ran: what a push changed is not what the run before saw.
+  # main (0470, 0478), whose runs skip the pushes made while one ran: what a push changed is not what the run before saw.
   changes:
     needs: release-commit
     if: needs.release-commit.outputs.only != 'true'
@@ -153,7 +153,7 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ "$GITHUB_REF" == refs/heads/candidate/* || "$GITHUB_REF" == refs/heads/ci/* ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/candidate/* || "$GITHUB_REF" == refs/heads/main ]]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             read -ra tests <<< "$PLATFORM_TESTS"

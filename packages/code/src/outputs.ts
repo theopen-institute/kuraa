@@ -241,7 +241,9 @@ export class SharedOutputs {
   publishNow(): Promise<string | null> {
     clearTimeout(this.timer);
     this.timer = undefined;
-    return this.serial(() => this.publishOnce()).finally(() => (this.lastPublish = Date.now()));
+    // From as it begins, too: a change asked for while it is written (its commit already seen) waits out the gap,
+    // rather than finding no last publish until it ends.
+    return this.serial(() => ((this.lastPublish = Date.now()), this.publishOnce())).finally(() => (this.lastPublish = Date.now()));
   }
 
   /** A run as written into a commit: serialised once, and again only if it changed. */

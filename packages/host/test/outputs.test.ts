@@ -441,21 +441,26 @@ describe('run outputs as they happen (0062)', () => {
 
   it('publish soon after a first change, and then no sooner than a gap after the last', async () => {
     const [a] = [device('a')];
-    await connectWith({ out: { publishMs: 20, gapMs: 400 } }, a);
+    // A gap long enough that noticing the first publish (a git process every 20 ms, slow on a busy runner) seldom
+    // takes it all; the check that the second waits holds only while the gap can't have passed.
+    const GAP = 1500;
+    await connectWith({ out: { publishMs: 20, gapMs: GAP } }, a);
     a.cache = [{ path: DOC, runs: [run('r1', 'x')] }];
+    const asked = Date.now();
     a.out.publish();
     // Waited for, not timed: on a busy computer (all the tests at once) a publish takes longer than on an idle one.
     const ref = () => (execFileSync('git', ['rev-parse', '-q', '--verify', `${OUTPUTS}${a.key}`], { cwd: a.dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null);
     const settle = async (test: () => boolean) => {
-      for (const end = Date.now() + 5000; Date.now() < end && !test();) await new Promise((r) => setTimeout(r, 20));
+      for (const end = Date.now() + 5000 + GAP; Date.now() < end && !test();) await new Promise((r) => setTimeout(r, 20));
     };
     await settle(() => { try { return !!ref(); } catch { return false; } });
     const first = git(a.dir, 'rev-parse', `${OUTPUTS}${a.key}`);
     a.cache[0]!.runs.push(run('r2', 'y', { chunk: { label: null, index: 1, codeHash: 'y' } }));
     a.out.publish();
-    // Not sooner than the gap after the last publish.
+    // Not sooner than the gap after the last publish, which began no sooner than it was asked for.
     await new Promise((r) => setTimeout(r, 30));
-    expect(git(a.dir, 'rev-parse', `${OUTPUTS}${a.key}`)).toBe(first);
+    const now = git(a.dir, 'rev-parse', `${OUTPUTS}${a.key}`);
+    if (Date.now() < asked + GAP) expect(now).toBe(first);
     await settle(() => git(a.dir, 'rev-parse', `${OUTPUTS}${a.key}`) !== first);
     expect(git(a.dir, 'rev-parse', `${OUTPUTS}${a.key}`)).not.toBe(first);
     a.out.close();

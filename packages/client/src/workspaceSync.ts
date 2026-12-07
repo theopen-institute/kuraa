@@ -141,9 +141,11 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       },
     );
   };
+  /** The workspaces' menu as last drawn: the one menu redrawn, never another opened since in its place (a tab's). */
+  let shownMenu: { x: number; y: number; items: MenuItem[] } | null = null;
   /** The workspaces' menu drawn again, if it is open, with how each syncs now. */
   const redrawWorkspaceMenu = () => {
-    if (coreMenu.value) coreMenu.value = { ...coreMenu.value, items: workspaceItems() };
+    if (coreMenu.value && coreMenu.value === shownMenu) coreMenu.value = shownMenu = { ...shownMenu, items: workspaceItems() };
   };
   /** The workspaces' menu opened under its button, with the layout's own items below (0190, 0429); the others asked how they sync. */
   function openWorkspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], o?: { chosen?(id: string): void; workspacesOnly?: boolean }) {
@@ -151,7 +153,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     layoutMenuItems = workspacesOnly ? [] : more ?? [];
     layoutChosen = o?.chosen;
     const box = at.getBoundingClientRect();
-    coreMenu.value = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
+    coreMenu.value = shownMenu = { x: box.left, y: box.bottom + 4, items: workspaceItems() };
     loadOtherLinks();
     fetchSoon();
     if (!workspacesOnly) loadElsewhere();

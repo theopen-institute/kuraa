@@ -42,10 +42,9 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await openFile(page, path);
   await expect(page.getByTestId('peers')).toHaveText('First Run (you)');
 
-  // A new name, from Settings (⌘,: at the open document, decision 0065), reaches the others at once (and is kept).
+  // A new name, from Settings (⌘,: at You, with a document open too, decision 0483), reaches the others at once (and is kept).
   await page.keyboard.press('ControlOrMeta+,');
-  await expect(page.getByTestId('settings-tab-document')).toHaveAttribute('aria-current', 'page');
-  await page.getByTestId('settings-tab-you').click();
+  await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
   const settings = page.getByTestId('settings-window');
   // The host and its access code are there too, with a button of their own.
   await expect(settings.getByTestId('settings-connection').getByLabel('Host address')).toHaveValue(E2E.url);

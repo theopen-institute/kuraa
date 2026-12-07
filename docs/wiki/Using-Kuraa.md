@@ -2,14 +2,15 @@
 
 ## Settings
 
-**Settings…** in the menu's **You** section, or ⌥⌘, (Ctrl+Alt+,; ⌘, is the menu's own), opens
+**Settings…** in the menu's **You** section, or ⌘, (Ctrl+,) or ⌥⌘, (Ctrl+Alt+,), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
-whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**
-(another computer or phone, or a browser on a server), **Sign out of this device…**, and, folded, recovering your identity, signing in here
-from another device, and the keys; your identity's key is kept in the system's key store, the Keychain, Credential Manager
+your devices by name with **Remove…**, **Add a device…**
+(another computer or phone, or a browser on a server) and **Sign out of this device…** under them; then **Your identity**: whom you are
+signed in as, your recovery key, and, folded, recovering your identity, signing in here from another device (only on a device with no
+identity yet) and the keys, [0484](../decisions/0484-your-name-chosen-where-you-export.md)); your identity's key is kept in the system's key store, the Keychain, Credential Manager
 or the Secret Service, on that device only, never in a file: where the app has none, it is kept until Kuraa closes,
 so copy your identity and paste it when something asks for it, as a device without the key does,
 [0454](../decisions/0454-one-place-holds-your-identity.md)); and, where the app does not run the host itself, the host address and
@@ -334,7 +335,7 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -342,7 +343,10 @@ file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or f
 workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
-([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). Right-click a file for
+([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). The other way, files or folders dropped on a
+folder are added to it as they are, a folder with everything in it; or copy them in the Finder (File Explorer) and
+paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
+add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
 **Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
 **Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
 Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu. A file is deleted at once, with **Undo** in the
@@ -392,12 +396,12 @@ here where there is more than one; on this computer, or in this browser), **Docu
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, which feature does what where several
 offer to, and removing it from the list; in the workspace) and **Host** (its settings, only its owner changes them; and every component
-it has; your personal backup is in its You tab, with its settings for the open workspace). **Settings…** at
-the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none open, **Settings…** in the
-menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it
-syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
-(else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
-left it. A light left of the workspace's name
+it has; your personal backup is in its You tab, with its settings for the open workspace). Settings opens at
+**You**, however it is opened (**Settings…** in the menu of the workspace's name, ⌘, or Ctrl+,, ⌥⌘, or
+Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
+file open it at the document, a component's link at its own settings
+([0483](../decisions/0483-settings-open-at-you.md)). In the menu of the workspace's name, ⟳ at the right
+of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name
 says whether you are connected (green), and its tooltip who else is here. In a document, each other person
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their
 cursor is on (their name on hover); their cursor itself is shown only while they type

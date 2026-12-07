@@ -215,10 +215,13 @@ test('a member leaves the workspace from its settings: taken out, everyone told;
     const ada = await open(a, 'Ada');
     const bo = await open(b, 'Bo');
     await expect(ada.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
-    // The owner may not leave: she hands the role on first, as the note on the button's line says.
-    await expect(ada.getByTestId('menu-leave-workspace')).toBeDisabled();
-    await expect(ada.getByTestId('leave-owner')).toContainText('Make someone else the owner first');
-    await expect(ada.getByTestId('menu-leave-workspace')).toHaveAttribute('aria-describedby', 'leave-owner-note');
+    // The owner may not leave: asked to, she is told to hand the role on first, and stays (0484).
+    await ada.getByTestId('menu-leave-workspace').click();
+    await expect(ada.getByTestId('ask')).toContainText('First make someone else the owner');
+    await expect(ada.getByTestId('ask').getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+    await ada.getByTestId('ask').getByRole('button', { name: 'OK' }).click();
+    await expect(ada.getByTestId('ask')).toHaveCount(0);
+    await expect(ada.getByTestId('menu-leave-workspace')).toBeVisible();
     // Bo leaves: asked first, then taken out; his device says so, and Ada's list no longer has him.
     await bo.getByTestId('menu-leave-workspace').click();
     await expect(bo.getByTestId('ask')).toContainText('everyone is told');

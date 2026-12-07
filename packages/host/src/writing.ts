@@ -272,16 +272,19 @@ export interface AddedFiles {
  *   it kept once.
  * - **A file in a dropped folder** (`Notes/2026/a.md`): exactly there, the folder made; the page chose a folder name not
  *   taken (`Notes 2`), so a file there already is left out, said.
+ * - **An empty folder** (`folders`: a dropped folder with nothing in it, or one in a dropped folder, `Notes/drafts`):
+ *   made there with a `.gitkeep`, as a new folder is, as git keeps no empty folders; one there already left out, said.
  *
  * One too large, not an image though named as one, or named twice is left out and said; the others are added. Made
  * as any new file is (`createFiles`): only where this person may add files, into the space a file made there goes to.
  */
-export async function addFilesToFolder(host: Host, folder: string, files: FileToAdd[], by?: { name: string; email: string; color: string } | null): Promise<AddedFiles> {
+export async function addFilesToFolder(host: Host, folder: string, files: FileToAdd[], by?: { name: string; email: string; color: string } | null, folders: string[] = []): Promise<AddedFiles> {
   const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
   const under = (p: string) => (dir ? `${dir}/${p}` : p);
   const added: AddedFiles['added'] = [];
   const skipped: AddedFiles['skipped'] = [];
-  const ready: { from: string; path: string; bytes: Buffer }[] = [];
+  // `folder`: an empty folder's, made by its `.gitkeep` (`path`).
+  const ready: { from: string; path: string; bytes: Buffer; folder?: string }[] = [];
   // Paths this request makes, by their lowercase (two names one on a computer that does not tell case apart).
   const claimed = new Set<string>();
   const free = (path: string) => !claimed.has(path.toLowerCase()) && !present(host.resolvePath(path));
@@ -332,21 +335,43 @@ export async function addFilesToFolder(host: Host, folder: string, files: FileTo
       }
     }
   }
+  for (const given of folders) {
+    const names = given.split('/').filter((n) => n !== '');
+    if (!names.length || names.some((n) => n === '.' || n === '..')) throw new HttpError(400, `${given} is not a name a folder can have`);
+    const path = under(names.map(folderFileName).join('/'));
+    if (!free(path)) {
+      skipped.push({ path: given, why: claimed.has(path.toLowerCase()) ? `${path} is named twice` : `${path} is there already` });
+      continue;
+    }
+    claimed.add(path.toLowerCase());
+    ready.push({ from: given, path: `${path}/.gitkeep`, bytes: Buffer.alloc(0), folder: path });
+  }
   if (ready.length) {
-    const message = ready.length === 1 ? `Add file ${ready[0]!.path}` : `Add ${ready.length} files to ${dir || 'the top of the workspace'}`;
-    const made = await host.createFiles(ready, { message, by: by ?? null });
+    const made = await host.createFiles(ready, { message: addedMessage(ready, dir), by: by ?? null });
     const made1 = new Set(made.created);
-    for (const f of ready) if (made1.has(f.path)) added.push({ from: f.from, path: f.path, size: f.bytes.length, existed: false });
+    for (const f of ready) if (made1.has(f.path)) added.push({ from: f.from, path: f.folder ?? f.path, size: f.bytes.length, existed: false });
     for (const f of made.skipped) skipped.push({ path: ready.find((r) => r.path === f.path)?.from ?? f.path, why: f.why });
   }
   return { added, skipped };
 }
 
+/** The commit's message for files and empty folders added to a folder (`dir`, '' the top). */
+function addedMessage(ready: { path: string; folder?: string }[], dir: string): string {
+  const files = ready.filter((r) => !r.folder);
+  const folders = ready.filter((r) => r.folder);
+  if (!folders.length && files.length === 1) return `Add file ${files[0]!.path}`;
+  if (!files.length && folders.length === 1) return `Create folder ${folders[0]!.folder}`;
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const what = [files.length ? count(files.length, 'file') : '', folders.length ? count(folders.length, 'empty folder') : ''].filter(Boolean).join(' and ');
+  return `Add ${what} to ${dir || 'the top of the workspace'}`;
+}
+
 /**
  * The files a request carries (0301): a line of JSON saying each one's path and size, in order, then their bytes,
- * one after another. `{"files":[{"path":"Notes/a.md","size":120},…]}\n<bytes>…`
+ * one after another. `{"files":[{"path":"Notes/a.md","size":120},…]}\n<bytes>…`; and the empty folders to make, by
+ * path, where there are any (`"folders":["Notes/drafts"]`), which a request may carry alone.
  */
-export function filesOfRequest(body: Buffer): FileToAdd[] {
+export function filesOfRequest(body: Buffer): { files: FileToAdd[]; folders: string[] } {
   const end = body.indexOf(10);
   if (end < 0) throw new HttpError(400, 'The files were not said');
   let said: unknown;
@@ -355,7 +380,10 @@ export function filesOfRequest(body: Buffer): FileToAdd[] {
   } catch {
     throw new HttpError(400, 'The files were not said');
   }
-  const list = z.object({ files: z.array(z.object({ path: z.string().min(1).max(1024), size: z.number().int().nonnegative() })).min(1).max(MAX_FILES_REQUEST) }).safeParse(said);
+  const list = z.object({
+    files: z.array(z.object({ path: z.string().min(1).max(1024), size: z.number().int().nonnegative() })).max(MAX_FILES_REQUEST),
+    folders: z.array(z.string().min(1).max(1024)).max(MAX_FILES_REQUEST).default([]),
+  }).refine((l) => l.files.length + l.folders.length >= 1 && l.files.length + l.folders.length <= MAX_FILES_REQUEST).safeParse(said);
   if (!list.success) throw new HttpError(400, 'The files were not said');
   let at = end + 1;
   const files = list.data.files.map((f) => {
@@ -364,7 +392,7 @@ export function filesOfRequest(body: Buffer): FileToAdd[] {
     return { path: f.path, bytes };
   });
   if (at !== body.length) throw new HttpError(400, 'The files are not as large as they were said to be');
-  return files;
+  return { files, folders: list.data.folders };
 }
 
 /**
@@ -429,8 +457,8 @@ export const writingRoutes: Route[] = [
     path: '/api/folder-files',
     handle: async (c) => {
       const { folder, by, email } = query(FolderFilesQuery, c.q);
-      const files = filesOfRequest(await readBytes(c.req, MAX_FILES_REQUEST_BYTES, TOO_LARGE_FILE));
-      const done = await addFilesToFolder(c.host, folder, files, by ? personOf({ name: by, email }) : null);
+      const { files, folders } = filesOfRequest(await readBytes(c.req, MAX_FILES_REQUEST_BYTES, TOO_LARGE_FILE));
+      const done = await addFilesToFolder(c.host, folder, files, by ? personOf({ name: by, email }) : null, folders);
       send(c, done.added.some((f) => !f.existed) ? 201 : 200, done);
     },
   },

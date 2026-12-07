@@ -128,11 +128,12 @@ export class HostApi {
   /**
    * Keep files of any kind in a folder ('' the top) as they are (0297, 0301), in one commit: each at its path under the
    * folder (a dropped folder's files with its names, '/' between). Sent as the host reads them: a line saying each one's
-   * path and size, then their bytes. Each added (or there already), and each left out, with why.
+   * path and size, then their bytes; `folders`, empty folders to make there too (a dropped folder's, its names' paths).
+   * Each added (or there already), and each left out, with why.
    */
-  addFolderFiles(folder: string, files: { path: string; file: Blob }[], by: { name: string; email: string }) {
+  addFolderFiles(folder: string, files: { path: string; file: Blob }[], by: { name: string; email: string }, folders: string[] = []) {
     const q = new URLSearchParams({ folder, by: by.name, email: by.email });
-    const head = `${JSON.stringify({ files: files.map((f) => ({ path: f.path, size: f.file.size })) })}\n`;
+    const head = `${JSON.stringify({ files: files.map((f) => ({ path: f.path, size: f.file.size })), ...(folders.length ? { folders } : {}) })}\n`;
     return this.json<{ added: { from: string; path: string; size: number; existed: boolean }[]; skipped: { path: string; why: string }[] }>(`/api/folder-files?${q}`, { method: 'POST', body: new Blob([head, ...files.map((f) => f.file)]), headers: { 'content-type': 'application/octet-stream' } });
   }
   /** How a workspace file would be opened in this computer's own app (0301): in its app, or its folder shown (one that would run). */

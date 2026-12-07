@@ -16,7 +16,7 @@ export const coreServicePoint = <T extends object>(id: string, version: number):
 
 /** `kuraa.documents` 1.x, a service point of the core's, always given: documents, whether open or not (0096). @since kuraa.documents 1.0 */
 export const KURAA_DOCUMENTS = coreServicePoint<DocumentService>('kuraa.documents', 1);
-/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089). @since kuraa.renders 1.0 */
+/** `kuraa.renders` 1.x, a service point of the core's, always given: a document's renders (0089); 1.1 your name in them (0484). @since kuraa.renders 1.0 */
 export const KURAA_RENDERS = coreServicePoint<RenderService>('kuraa.renders', 1);
 /** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
 export const KURAA_TOOLS = coreServicePoint<ToolService>('kuraa.tools', 1);

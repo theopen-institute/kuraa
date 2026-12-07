@@ -303,9 +303,8 @@ export const S = {
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
-    /** Beside Leave this workspace…, greyed out for the owner (0230): why, and what to do. */
-    leaveOwner: 'Make someone else the owner first',
-    leaveOwnerTitle: 'You are the owner: first make someone else the owner, under People',
+    /** Leave this workspace… chosen by its owner, who may not leave (0230): why, and what to do (0484). */
+    leaveOwner: (name: string) => `You are the owner of ${quote(name)}, so you can’t leave it yet. First make someone else the owner: choose them in the list above, then Transfer ownership. Then you can leave.`,
     leave: 'Leave',
     leaveAsk: (name: string) => `Leave ${quote(name)}? Your computers stop syncing it, and everyone is told. You keep your copy, and someone can invite you back.`,
     help: 'Markdown and shortcuts',
@@ -381,6 +380,8 @@ export const S = {
     notAdded: (name: string) => `${name} was not added. Nothing was signed for it.`,
     addBrowser: 'A browser, on a server',
     addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
+    /** Settings › You: who you are here, your recovery key and the keys (0484). */
+    identityHead: 'Your identity',
     lost: 'Lost a device, or someone has your identity?',
     lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     signInHere: 'Sign in here as you from another device',
@@ -498,9 +499,6 @@ export const S = {
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
-    /** Your name as the author of the files you export (0458). */
-    nameInFiles: 'Put my name in files I export',
-    nameInFilesAbout: 'PDF, Word, HTML and EPUB files you export list you as their author in their file details, unless the document names its own authors. Nothing is added to the page itself.',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
     /**
@@ -536,6 +534,8 @@ export const S = {
     broughtAbout: 'Your name, email and colour come from your other devices, and stay in step with them.',
     /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
     yoursLegend: 'Your workspaces',
+    /** Settings › You › Your workspaces, beneath their order (0484): those on your other devices, not here. */
+    yoursElsewhere: 'On your other devices',
     yoursAbout: 'Tick those to copy to this device.',
     /** Where it would be copied from (0464): "from", so that it is not read as on this device already. */
     yoursOn: (on: string[], backups: string[] = []) => (on.length ? `from ${either(on)}` : `from your backup at ${backups[0] ?? ''}`),
@@ -1638,7 +1638,9 @@ export const S = {
   }, 'theme'),
   /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
   workspaceKeys: messages('core', {
-    legend: 'Workspace order and keys',
+    legend: 'Your workspaces',
+    /** The list to arrange, beneath the section's legend (0484). */
+    order: 'Workspace order and keys',
     about: 'The order the workspaces menu lists your workspaces in, and a number from 1 to 9 that opens one: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Both follow you to your other devices.',
     intro: 'Drag a workspace to where it goes in the menu. The order and the keys follow you to your other devices.',
     drag: 'Drag to change where it is in the menu',

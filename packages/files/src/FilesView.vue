@@ -11,9 +11,10 @@
 // chosen together (0150, 0192): ⇧⌘-click (Shift+Ctrl-click elsewhere) one at a
 // time, Shift-click a range, Shift+↑/↓ from the keyboard; two or more are shown
 // together in the main area (`showFiles`), as one text. A click opens a row in
-// place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192).
+// place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192). Files and folders copied in the Finder
+// and pasted on a row are added as dropped ones are (0481).
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { droppedFiles, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
+import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
 import { choose, folderOf, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
 import { S } from './strings.js';
@@ -430,20 +431,38 @@ onMounted(() => {
 
 /**
  * Files from the computer (0209), dropped into a folder (a folder's row, a file's folder; else the top): the images
- * among them asked about, the others added as they are, by the app (0297); a folder's files with it (0301).
+ * among them asked about, the others added as they are, by the app (0297); a folder's files with it (0301), and its
+ * empty folders, a folder dropped empty too.
  */
 function droppedOutside(folder: string, items: readonly DroppedItem[]) {
   over.value = null;
   if (!items.length) return;
   ctx.moment('dropped');
   if (folder) expand(folder);
-  void droppedFiles(items).then((found) => {
+  void droppedTree(items).then(({ files: found, emptyFolders }) => {
     // Onto a whole folder (0149: a set), a dropped folder goes beside it, not into it, where nothing would show it.
-    const loose = isWhole(folder) ? found.filter((f) => !f.path) : found;
+    const whole = isWhole(folder);
+    const loose = whole ? found.filter((f) => !f.path) : found;
     const folders = found.filter((f) => !loose.includes(f));
-    if (loose.length) void nav.addFiles(folder, loose.map((f) => f.file), loose.map((f) => f.path));
-    if (folders.length) void nav.addFiles(folderOf(folder), folders.map((f) => f.file), folders.map((f) => f.path));
+    const emptyHere = whole ? [] : emptyFolders;
+    const emptyBeside = whole ? emptyFolders : [];
+    if (loose.length || emptyHere.length) void nav.addFiles(folder, loose.map((f) => f.file), loose.map((f) => f.path), emptyHere);
+    if (folders.length || emptyBeside.length) void nav.addFiles(folderOf(folder), folders.map((f) => f.file), folders.map((f) => f.path), emptyBeside);
   });
+}
+/**
+ * Files and folders of the computer pasted on the tree (0481), copied in the Finder or File Explorer: taken as a drop
+ * there is, into a folder's row; on a file's row, its folder; below the rows, the top. A paste of text is not the tree's.
+ */
+function pasted(e: ClipboardEvent) {
+  if (e.defaultPrevented || !e.clipboardData || (e.target instanceof Element && e.target.closest('input, textarea'))) return;
+  // Taken now: a pasted item says whether it is a folder only while the paste goes on, as a dropped one does.
+  const items = droppedItems(e.clipboardData.items);
+  if (!items.length) return;
+  e.preventDefault();
+  const row = e.target instanceof Element ? e.target.closest<HTMLElement>('[role="treeitem"][data-path]') : null;
+  const path = row?.dataset.path;
+  droppedOutside(path === undefined ? '' : row!.classList.contains('files-tree-dir') ? path : folderOf(path), items);
 }
 onBeforeUnmount(() => stopDrag());
 
@@ -706,6 +725,7 @@ if (!firstShown()) revealFolderOf(selected.value);
     ref="scroller"
     :class="['files-tree-scroll', { 'files-drop-target': over === '' }]"
     @contextmenu="contextMenu($event, '', 'top')"
+    @paste="pasted"
   >
     <ul ref="list" class="files-tree" role="tree" :aria-label="workspaceName" @keydown="onTreeKey">
       <TreeFolder :folder="tree" :depth="0" />

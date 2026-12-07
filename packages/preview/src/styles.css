@@ -7,7 +7,8 @@
 .preview-actions .muted { margin-left: 6px; font-size: var(--fs-12); }
 .preview-actions [data-export] { transition: box-shadow 0.3s; }
 .preview-actions.preview-exporting [data-export]:not(:disabled) { box-shadow: 0 0 0 2px var(--accent-soft, rgba(46, 107, 90, 0.25)); }
-.preview-on-save { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); color: var(--muted); margin-left: auto; }
+.preview-on-save, .preview-name-in-files { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); color: var(--muted); }
+.preview-on-save { margin-left: auto; }
 .preview-status { padding: var(--sp-7) var(--sp-12); font-size: var(--fs-13); border-bottom: 1px solid var(--border); }
 .preview-status.preview-failed { background: var(--warn-soft); color: var(--warn); }
 .preview-log summary { cursor: pointer; margin-top: 4px; color: var(--muted); }

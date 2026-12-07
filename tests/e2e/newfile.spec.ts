@@ -288,9 +288,9 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveAttribute('data-path', `${folder}/field-day.md`);
 
-  // ⌘, (Ctrl+, elsewhere) opens Settings, at the open document (decision 0065); Escape closes it.
+  // ⌘, (Ctrl+, elsewhere) opens Settings, at You though a document is open (decision 0483); Escape closes it.
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Comma' : 'Control+Comma');
-  await expect(page.getByTestId('settings-tab-document')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
 });

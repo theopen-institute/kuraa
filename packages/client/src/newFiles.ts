@@ -138,18 +138,21 @@ export function useNewFiles(ctx: NewFilesContext) {
    *   the app opens their kind or not (Import… is for making documents of other things); asked about first where they
    *   are large or many (FilesDialog), and sent a good many at once, each lot one commit.
    * - **A dropped folder** keeps its name where the folder has none like it, else is numbered (`Notes 2`), its files
-   *   under it as they were in it.
+   *   under it as they were in it, and its empty folders (`emptyFolders`) made as folders, a dropped folder with
+   *   nothing in it too.
    */
-  async function addFiles(folder: string, dropped: File[], paths?: string[]): Promise<string[]> {
+  async function addFiles(folder: string, dropped: File[], paths?: string[], emptyFolders: string[] = []): Promise<string[]> {
     const asked = api.value;
     const items = dropped.map((file, i) => ({ file, path: paths?.[i] || file.name, i }));
+    const empties = emptyFolders.map((path) => ({ path }));
     // A dropped folder's name taken where it goes: the next number free, as the host numbers a file's.
     const under = folder ? `${folder}/` : '';
     const there = new Set(ctx.files.value.filter((f) => f.path.startsWith(under)).map((f) => f.path.slice(under.length).split('/')[0]!.toLowerCase()));
     const tops = new Map<string, string>();
-    for (const x of items) {
-      const cut = x.path.indexOf('/');
-      if (cut < 0) continue;
+    // A file's path names its folder first, where it has one; an empty folder's path is all folder.
+    const ofFolders = [...items.filter((x) => x.path.includes('/')), ...empties];
+    for (const x of ofFolders) {
+      const cut = x.path.includes('/') ? x.path.indexOf('/') : x.path.length;
       const top = x.path.slice(0, cut);
       if (!tops.has(top)) {
         const join = !top.includes(' ') && top.includes('-') ? '-' : ' ';
@@ -175,7 +178,7 @@ export function useNewFiles(ctx: NewFilesContext) {
       if (x.file.size > MAX_FILE_BYTES && !isImageFile(x.file)) said(x.path, S.addFiles.tooLarge);
       else asIs.push(x);
     }
-    if (asIs.length > MAX_FILES) {
+    if (asIs.length + empties.length > MAX_FILES) {
       notice.value = { kind: 'warn', text: S.addFiles.tooMany(MAX_FILES) };
       return [];
     }
@@ -186,8 +189,9 @@ export function useNewFiles(ctx: NewFilesContext) {
       tell();
       return [];
     }
-    // Sent a lot at a time: one commit each.
-    for (let at = 0; at < asIs.length;) {
+    // Sent a lot at a time: one commit each. The empty folders go with the first (on their own, where no file is sent).
+    const folders = empties.map((x) => x.path);
+    for (let at = 0; at < asIs.length || folders.length;) {
       const lot: { i: number; path: string; file: Blob }[] = [];
       let size = 0;
       for (; at < asIs.length && lot.length < LOT_FILES && (!lot.length || size + asIs[at]!.file.size <= LOT_BYTES); at++) {
@@ -201,14 +205,15 @@ export function useNewFiles(ctx: NewFilesContext) {
         lot.push({ i: x.i, path: x.path, file: new Blob([bytes]) });
         size += bytes.byteLength;
       }
-      if (!lot.length) continue;
+      const these = folders.splice(0, Math.max(0, LOT_FILES - lot.length));
+      if (!lot.length && !these.length) continue;
       try {
-        const done = await asked.addFolderFiles(folder, lot, ctx.person());
+        const done = await asked.addFolderFiles(folder, lot, ctx.person(), these);
         // Each added (or there already) by the path it was sent with; the rest left out, said.
         for (const f of done.added) added.push({ i: lot.find((x) => x.path === f.from)?.i ?? items.length, path: f.path });
         for (const f of done.skipped) said(f.path, f.why);
       } catch (e) {
-        for (const f of lot) said(f.path, e instanceof Error ? e.message : String(e));
+        for (const f of [...lot, ...these.map((path) => ({ path }))]) said(f.path, e instanceof Error ? e.message : String(e));
       }
       if (asked !== api.value) return added.map((a) => a.path);
     }

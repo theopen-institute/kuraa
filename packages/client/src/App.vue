@@ -4,11 +4,12 @@
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { followDragsOut } from './dragOut.js';
+import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { fileTypeChoices } from './tree.js';
 import { workspacePath, type DocumentType } from '@kuraa-writer/kernel';
@@ -17,7 +18,7 @@ import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
-import { loadNameInFiles, NAME_IN_FILES, saveNameInFiles } from './nameInFiles.js';
+import { loadNameInFiles, saveNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -300,6 +301,12 @@ const fh = useFeatureHost({
   person,
   // Your name as the author of the files you export (0458), unless you turned it off.
   author: () => (nameInFiles.value ? settings.value.name.trim() || null : null),
+  // Whether it is put in, shown and changed where you export (0484).
+  nameInFiles: {
+    on: () => nameInFiles.value,
+    set: (on) => setNameInFiles(on),
+    onChange: (fn) => watch(nameInFiles, () => fn()),
+  },
   notify,
   window: windowPrimitives,
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
@@ -453,8 +460,8 @@ const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
   workspaceMenu: (at, more, o) => openWorkspaceMenu(at, more, o),
-  // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
-  settings: () => openSettings('you'),
+  // The sidebar's ⚙ (0304): at You, as everywhere a section isn't asked for (0483).
+  settings: () => openSettings(),
   syncTrouble: () => showTrouble(),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
@@ -505,7 +512,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : savingBattery() || deviceBudget.budget().data === 'save' ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
-  addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
+  addFiles: (folder, dropped, paths, emptyFolders) => addFiles(folder, dropped, paths, emptyFolders),
   // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
   rename: (p) => (drafts.value.has(p) ? undefined : fileActions.value?.rename(p)),
   renameInPlace: async (p, name) => (drafts.value.has(p) ? null : ((await fileActions.value?.renameInPlace(p, name)) ?? null)),
@@ -722,12 +729,8 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
 });
 if (stopLinks) onBeforeUnmount(stopLinks);
 
-// The Settings window (0060, 0064): opened at what is asked for, or at what is in front of you (settingsWindow.ts).
-const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, openSettingsHere, hostSettingsSaved } = useSettingsWindow({
-  docMenu,
-  documentOpen: () => !!(path.value && type.value && !viewing.value),
-  workspaceOpen: () => !!workspace.value,
-});
+// The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
+const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });
 
 
 /**
@@ -755,7 +758,6 @@ function setNameInFiles(on: boolean) {
   saveNameInFiles(on);
   you.change({ nameInFiles: on });
 }
-provide(NAME_IN_FILES, { on: nameInFiles, set: setNameInFiles });
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
@@ -845,7 +847,6 @@ useAppKeys({
   setNavHidden,
   notice,
   showReleaseNotes: (releases) => (releaseNotes.value = releases),
-  openSettingsHere: () => openSettingsHere(),
   openSettings: () => openSettings(),
   toggleHelp,
   newDocument: () => newDocument(),
@@ -889,6 +890,18 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   notice,
   person,
 });
+// Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
+// where ＋ makes a new document (0378), as dropped files are.
+onBeforeUnmount(
+  takePastedFiles(window, (items) => {
+    if (!ready.value || editingSettings.value || !fileActions.value) return false;
+    const folder = newDocumentFolder.value;
+    void droppedTree(items).then(({ files: found, emptyFolders }) => {
+      if (found.length || emptyFolders.length) void addFiles(folder, found.map((f) => f.file), found.map((f) => f.path), emptyFolders);
+    });
+    return true;
+  }),
+);
 // A new document opened with the cursor at the start of its text (0303), once it is open: asked of the shell, which holds it.
 watch(textFocus, (p) => {
   if (!p) return;

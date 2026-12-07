@@ -65,7 +65,9 @@ copies of it stay.
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as
 Settings › You has your name, where the document's header names no `author:` (a header's authors are the file's, and
-printed under its title). Nothing is added to the page. Settings › You › **Put my name in files I export** turns it off.
+printed under its title). Nothing is added to the page. **Put my name in the file**, in the Export panel beside *Update
+when saved*, turns it off, for every document and on all your computers, until ticked again
+([0484](../decisions/0484-your-name-chosen-where-you-export.md)).
 
 **Markdown needs no Podman** ([decision 0107](../decisions/0107-rendering-without-podman.md)): the
 app's own pandoc (its WebAssembly build) renders it inside the host, seeing only copies of the

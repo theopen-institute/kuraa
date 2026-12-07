@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Settings › You › Your workspaces (decision 0376): those you are in that your other devices hold and this one does
-// not, each with the devices that hold it, as the workspaces' menu and the welcome (0387) offer them. Copy here… asks
+// Settings › You › Your workspaces, beneath their order and keys (decisions 0376, 0484): those you are in that your
+// other devices hold and this one does not, each with the devices that hold it, as the workspaces' menu and the welcome (0387) offer them. Copy here… asks
 // first and copies it as the menu's Open here… does (the app's, so Settings closes for it). Shown only where this
 // device keeps your settings (or they are on their way) and workspaces may be added here; asked of the hub as You
 // opens, and again every few seconds while it is open, with how far this device has heard from your others (0461).
@@ -18,8 +18,13 @@ const { now, asking, error, ask } = useYoursNow(() => props.hub);
 </script>
 
 <template>
-  <fieldset v-if="now" class="pref-group" data-testid="settings-yours">
-    <legend>{{ S.settings.yoursLegend }}<HelpTip :text="S.settings.yoursHereAbout" :about="S.settings.yoursLegend" /></legend>
+  <div v-if="now" class="yours-elsewhere" data-testid="settings-yours">
+    <h5 class="yours-elsewhere-head">{{ S.settings.yoursElsewhere }}<HelpTip :text="S.settings.yoursHereAbout" :about="S.settings.yoursElsewhere" /></h5>
     <YoursOffered :now="now" none testid="settings-yours" :asking="asking" :ask-error="error" @copy="(w) => emit('copy', w)" @ask="ask" />
-  </fieldset>
+  </div>
 </template>
+
+<style scoped>
+.yours-elsewhere { margin-top: 1rem; }
+.yours-elsewhere-head { margin: 0 0 0.25rem; font-size: inherit; font-weight: 600; }
+</style>

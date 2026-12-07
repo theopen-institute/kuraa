@@ -126,7 +126,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       if (l?.reachable && l.trouble.length) trouble[w.id] = l.trouble;
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, elsewhere: elsewhere.value, elsewhereNote: elsewhereNote.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
+      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, elsewhere: elsewhere.value, elsewhereNote: elsewhereNote.value, elsewhereAsk: elsewhereAsk.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
       {
         switch: (id) => {
           told?.(id);
@@ -159,11 +159,14 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   const elsewhere = shallowRef<YourWorkspace[]>([]);
   // Why one may be missing (0461): said where your settings are still arriving or your other devices are not connected.
   const elsewhereNote = shallowRef<string | null>(null);
+  // In a browser signed in to a server (0467): your other devices to be asked for theirs, in Add a workspace.
+  const elsewhereAsk = shallowRef(false);
   function loadElsewhere() {
     if (!ctx.canAdd.value) return;
     void hubApi.value.yoursNow().then((now) => {
       elsewhere.value = now?.workspaces ?? [];
       elsewhereNote.value = now && (now.arriving || !now.computers.some((c) => c.online)) ? yoursSyncLine(now) : null;
+      elsewhereAsk.value = !!now && now.ask === 'ask' && now.computers.length > 0;
       redrawWorkspaceMenu();
     }, () => undefined);
   }

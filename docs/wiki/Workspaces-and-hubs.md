@@ -32,6 +32,14 @@ under the list, a line says when your settings are still coming from another dev
 devices are connected, or when one last was. A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
 
+In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),
+the server cannot see that list: it is sealed with a key only your own devices hold. There,
+**Ask your other devices…** (under *Your workspaces* in Add a workspace, and on the page with no workspace;
+the menu's **Workspaces on your other devices…** leads there) asks your computers connected to it, once you
+confirm with your passkey, and lists what they answer, each with **Copy here…**; copying one is confirmed the
+same way. One of your computers must have Kuraa open. A computer of yours answers only an ask signed by the key
+your browser keeps with your passkey, so the server cannot ask in your name.
+
 **Settings › You › Workspace order and keys** arranges the menu: drag a workspace to its place (or move it by its ↑
 and ↓), and give it a number from 1 to 9 to open it by a key, ⌘ with the number in the app (Ctrl on Windows and
 Linux), ⌃⌘ in a browser on a Mac; none has one at first. The menu lists them as they were added until arranged, and

@@ -90,9 +90,19 @@ export interface YoursNow {
   arriving: boolean;
   /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
+  /**
+   * In a browser signed in to a server (0467), which cannot read your list: `ask`, your computers are to be asked, as
+   * you confirm with your passkey (none listed yet); `asked`, listed as they answered; `no-key`, this browser cannot ask.
+   */
+  ask?: 'ask' | 'asked' | 'no-key';
 }
 
 /** A pairing code shown (0171): waiting for the other computer, or how it ended. */
+/** Your workspaces as the hub answered, what an older one leaves out filled in. */
+const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
+  workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [], ...(r.ask ? { ask: r.ask } : {}),
+});
+
 export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
 export interface PairingOffer { id: string; code: string; expires: number }
 /** Where a pairing code comes from and is watched: for an invite link, or your identity. */
@@ -364,12 +374,18 @@ export class HubApi extends HostApi {
   /** The same, with whether your settings are still arriving and when this device last heard from your others (0461). */
   async yoursNow(): Promise<YoursNow | null> {
     try {
-      const r = await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours');
-      return { workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [] };
+      return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours'));
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
+  }
+  /**
+   * In a browser signed in to a server (0467): your computers connected to it asked for your workspaces, as you confirm
+   * with your passkey; the list as they answered. Why not (thrown): none connected, not confirmed, none answered.
+   */
+  async askYours(): Promise<YoursNow> {
+    return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours/ask', { method: 'POST' }));
   }
   /** One of them copied to this computer (0376), from a computer of yours that holds it: answers once it is here. */
   /** One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445). */

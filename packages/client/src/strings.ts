@@ -540,6 +540,20 @@ export const S = {
     yoursConnected: (names: string[]) => `Connected to ${list(names)}. A workspace just added there can take a few minutes to show here.`,
     yoursNotConnected: (names: string[], ago: string | null) =>
       `Not connected to ${list(names)}${ago ? ` (last connected ${ago})` : ''}. A workspace added there since shows here once ${names.length > 1 ? 'one of them' : 'it'} is on.`,
+    /**
+     * In a browser signed in to a server (0467): the server cannot see your list of workspaces, so your other devices
+     * are asked for it, as you confirm with your passkey.
+     */
+    yoursAskAbout: 'This server can’t see which workspaces are on your other devices. Ask them, and confirm with your passkey.',
+    yoursAsk: 'Ask your other devices…',
+    yoursAskAgain: 'Ask again…',
+    yoursAsking: 'Asking…',
+    yoursAsked: 'As your other devices answered.',
+    yoursAskedNone: 'Your other devices have no workspace that isn’t here already.',
+    yoursAskNoKey: 'This browser has no key of yours to confirm with, so your other devices can’t be asked from here. Sign in here again from the Kuraa app.',
+    yoursAskConnected: (names: string[]) => `Connected to ${list(names)}.`,
+    yoursAskNotConnected: (names: string[], ago: string | null) =>
+      `Not connected to ${list(names)}${ago ? ` (last connected ${ago})` : ''}. Open Kuraa on ${names.length > 1 ? 'one of them' : 'it'} to ask.`,
   },
 
   help: {
@@ -1781,6 +1795,8 @@ export const S = {
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
+    /** In a browser signed in to a server (0467): opens Add a workspace, where your other devices are asked for theirs. */
+    askYours: 'Workspaces on your other devices…',
     allSettings: 'Settings…',
     /**
      * A workspace of yours on another device and not here (0376): chosen, it is copied here (asked first). Said as a

@@ -33,6 +33,11 @@ export interface WorkspaceMenuState {
    * line not to be chosen. None where this device is in touch with them.
    */
   elsewhereNote?: string | null;
+  /**
+   * In a browser signed in to a server (0467): your other devices not yet asked for your workspaces, as the server cannot
+   * see them; an item opening Add a workspace, where they are asked.
+   */
+  elsewhereAsk?: boolean;
   /** A workspace's key (0394), where it was given one. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The open workspace not checked: the layout shows a place of its own, checked among its items (0429). */
@@ -89,6 +94,12 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       disabled: true,
       testid: 'workspace-yours-note',
       divided: !s.elsewhere?.length && s.workspaces.length > 0,
+    }] : []),
+    ...(s.canAdd && s.elsewhereAsk ? [{
+      label: S.workspaceSwitcher.askYours,
+      run: () => act.add(),
+      testid: 'workspace-yours-ask',
+      divided: !s.elsewhere?.length && !s.elsewhereNote && s.workspaces.length > 0,
     }] : []),
     ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', emphasis: true }] : []),
   ];

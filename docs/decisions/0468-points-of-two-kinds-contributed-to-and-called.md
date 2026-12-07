@@ -262,7 +262,8 @@ On `worktree-points-two-kinds`, the day the owner decided, with the amendment:
   **run-kit**'s `RUNS_SERVICE`; **prosemirror-kit**'s `EditorContext.service` overload.
 - **format-kit, `kuraa.format` 4.1**: a format names no kit but format-kit (0245), so its tokens are structural there
   (`ServiceToken`, `ServiceOffer`, the same shape as feature-kit's), with `serviceToken(id, major)` to make one
-  (format-pandoc's `PANDOC_PAGE`), and `FormatPageContext.service` and `FormatPage.services` take them.
+  (format-pandoc's `PANDOC_PAGE`), and `FormatPageContext.service` and `FormatPage.services` take them. format-pandoc and
+  format-rmarkdown, which use them, require `kuraa.format` 4.1 (the check said so); the other formats stay at 4.0.
 - **The major checked**: the page and the host refuse a token whose major is not the one the manifest names (thrown,
   saying both), and leave out, saying so, an offer whose major is not the one the manifest provides. The host keys the
   core's services by their tokens' ids. `kuraa-component check` (component-test's `sources.ts`) reads a token's

@@ -44,7 +44,7 @@ export interface NavigationApp {
   prefetch(path: string | null, now?: boolean): void;
   newFile(folder?: string): Promise<string | null>;
   newFolder(parent?: string): void;
-  addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
+  addFiles(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
   rename(path: string): void;
   renameInPlace(path: string, name: string): Promise<string | null>;
   remove(path: string): void;
@@ -140,7 +140,7 @@ export function tabNavigation(app: NavigationApp, events: NavigationEvents): Tab
     blank: () => app.blank(),
     newFile: (folder) => app.newFile(folder),
     newFolder: (parent) => app.newFolder(parent),
-    addFiles: (folder, files, paths) => app.addFiles(folder, files, paths),
+    addFiles: (folder, files, paths, emptyFolders) => app.addFiles(folder, files, paths, emptyFolders),
     rename: (path) => app.rename(path),
     renameInPlace: (path, name) => app.renameInPlace(path, name),
     remove: (path) => app.remove(path),

@@ -24,7 +24,8 @@ export const POINTS = Object.freeze({
   // The workspace's files as a page part has them (0434 §5: `ctx.files`, its tree, files opened, moved, made, file drags
   // within the page, what was dropped from the computer), apart from `kuraa.page`. Its members are marked
   // `@since kuraa.page.files 1.n`, its .0 ones too; the page gives `ctx.files` only to a part whose manifest names it.
-  'kuraa.page.files': '1.0', // service point
+  // kuraa.page.files 1.1: a dropped folder's empty folders (`droppedTree`).
+  'kuraa.page.files': '1.1', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   'kuraa.page.window': '1.0', // service point

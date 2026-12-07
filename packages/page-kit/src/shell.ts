@@ -211,10 +211,11 @@ export interface TabNavigation {
    * their own (0209, 0297): the images among them asked about as images pasted into a document are (their size, what is
    * removed from them, what they add to the workspace) and added, any other file added as it is, large ones or many
    * asked about first (0301); the first opened. `paths`, a dropped folder's files' paths in it, the folder's name
-   * first (`Notes/2026/a.md`), one for each file, '' (or none) for a file dropped on its own. Their paths
-   * once added (none: cancelled, or none could be).
+   * first (`Notes/2026/a.md`), one for each file, '' (or none) for a file dropped on its own. `emptyFolders`, a
+   * dropped folder's folders with nothing in them (`Notes`, `Notes/drafts`: `droppedTree`'s), made as folders. Their
+   * paths once added (none: cancelled, or none could be).
    */
-  addFiles(folder: string, files: File[], paths?: string[]): Promise<string[]>;
+  addFiles(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
   /** Rename a file (its title and name, for a document) or a folder (`path` ending in `/`). */
   rename(path: string): void;
   /**

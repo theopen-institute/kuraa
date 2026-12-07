@@ -15,7 +15,7 @@
     "requires": {
       "kuraa.drag": "1.0",
       "kuraa.page": "6.0",
-      "kuraa.page.files": "1.0",
+      "kuraa.page.files": "1.1",
       "shell.menus": "2.0",
       "shell.views": "1.0"
     },

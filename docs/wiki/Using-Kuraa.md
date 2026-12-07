@@ -334,7 +334,7 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
@@ -342,7 +342,10 @@ file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or f
 workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
-([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). Right-click a file for
+([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). The other way, files or folders dropped on a
+folder are added to it as they are, a folder with everything in it; or copy them in the Finder (File Explorer) and
+paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
+add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
 **Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
 **Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
 Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu. A file is deleted at once, with **Undo** in the

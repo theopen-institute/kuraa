@@ -1,5 +1,5 @@
 // Files of any kind added to a folder (0297, 0301): a folder dropped on the file list is added with its files where
-// they were in it (hidden ones left out), in one commit; large files are asked about first; and a file of a kind
+// they were in it (hidden ones left out), in one commit; files and folders pasted, as dropped ones are (0481); large files are asked about first; and a file of a kind
 // Kuraa does not show opens in a pane that is one button, to open it in the computer's own app (never clicked here:
 // it would open an app).
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -30,15 +30,13 @@ type Dropped = { name: string; text?: string; size?: number };
 type DroppedFolder = { folder: string; in: (Dropped | DroppedFolder)[] };
 
 /**
- * Files and folders from the computer dropped on a row of the file list, as the browser sends them. A folder is a
- * file to the DataTransfer, its entry a folder's (as `webkitGetAsEntry` says while the drop goes on); a drop made
- * by a test cannot carry a real one, so the entry is given here.
+ * Files and folders from the computer dropped on a row of the file list, or pasted (0481) on what has the focus (the
+ * page, where nothing has it), as the browser sends them. A folder is a file to the DataTransfer, its entry a folder's
+ * (as `webkitGetAsEntry` says while the drop or paste goes on); one made by a test cannot carry a real one, so the
+ * entry is given here.
  */
-async function drop(row: Locator, items: (Dropped | DroppedFolder)[]) {
-  await row.scrollIntoViewIfNeeded();
-  const box = (await row.boundingBox())!;
-  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await row.page().evaluate(({ items, at }) => {
+async function give(page: Page, items: (Dropped | DroppedFolder)[], how: { drop: { x: number; y: number } } | { paste: true }) {
+  await page.evaluate(({ items, how }) => {
     type D = { name: string; text?: string; size?: number };
     type F = { folder: string; in: (D | F)[] };
     const fileOf = (d: D) => new File([d.text ?? new Uint8Array(d.size ?? 0)], d.name);
@@ -56,15 +54,34 @@ async function drop(row: Locator, items: (Dropped | DroppedFolder)[]) {
       const f = this.getAsFile();
       return (f && folders.get(f.name)) as FileSystemEntry ?? own.call(this);
     };
-    const target = document.elementFromPoint(at.x, at.y)!;
-    const fire = (type: string, on: EventTarget) =>
-      on.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, dataTransfer: data }));
-    fire('dragenter', target);
-    fire('dragover', target);
-    fire('dragover', target);
-    fire('drop', target);
+    if ('paste' in how) {
+      (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data }));
+    } else {
+      const at = how.drop;
+      const target = document.elementFromPoint(at.x, at.y)!;
+      const fire = (type: string, on: EventTarget) =>
+        on.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, dataTransfer: data }));
+      fire('dragenter', target);
+      fire('dragover', target);
+      fire('dragover', target);
+      fire('drop', target);
+    }
     DataTransferItem.prototype.webkitGetAsEntry = own;
-  }, { items, at });
+  }, { items, how });
+}
+
+/** Dropped on a row of the file list. */
+async function drop(row: Locator, items: (Dropped | DroppedFolder)[]) {
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  await give(row.page(), items, { drop: { x: box.x + box.width / 2, y: box.y + box.height / 2 } });
+}
+
+/** Pasted (0481) on a row of the file list, given the focus as the keyboard gives it; with none, on the page. */
+async function paste(page: Page, row: Locator | null, items: (Dropped | DroppedFolder)[]) {
+  if (row) await row.focus();
+  else await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await give(page, items, { paste: true });
 }
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: E2E.dir, encoding: 'utf8' }).trim();
@@ -103,6 +120,59 @@ test('a folder dropped on the file list is added with its files where they were,
   expect(git('show', '--name-only', '--format=', commit).split('\n').filter(Boolean).sort()).toEqual([`${folder}/list.txt`, `${into}/day one.md`, `${into}/tables/counts.csv`].sort());
   // The first of them that the app opens is opened.
   await expect(page.getByTestId('editor')).toContainText('Rain.');
+  expect(errors).toEqual([]);
+});
+
+test('an empty folder dropped on the file list is added as a folder, and a dropped folder\'s empty folders with it', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const folder = `empty-${tag}`;
+  write(`${folder}/index.txt`, 'Empty things\n');
+  const errors = await open(page);
+  const row = page.getByTestId(`folder:${folder}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  // Empty but for a hidden file, as a folder on a Mac often is.
+  await drop(row, [{ folder: 'Ideas', in: [{ name: '.DS_Store', text: 'hidden' }] }]);
+  await expect(page.getByTestId(`folder:${folder}/Ideas`)).toBeVisible();
+  expect(existsSync(join(E2E.dir, folder, 'Ideas/.gitkeep'))).toBe(true);
+  expect(existsSync(join(E2E.dir, folder, 'Ideas/.DS_Store'))).toBe(false);
+  await expect.poll(() => git('log', '--format=%s', '--fixed-strings', `--grep=Create folder ${folder}/Ideas`)).not.toBe('');
+
+  // A folder with a file and an empty folder in it: both kept, the name taken numbered.
+  await drop(row, [{ folder: 'Ideas', in: [{ name: 'one.txt', text: 'one\n' }, { folder: 'later', in: [] }] }]);
+  await expect(page.getByTestId(`folder:${folder}/Ideas 2`)).toBeVisible();
+  await expect.poll(() => existsSync(join(E2E.dir, folder, 'Ideas 2/later/.gitkeep'))).toBe(true);
+  expect(readFileSync(join(E2E.dir, folder, 'Ideas 2/one.txt'), 'utf8')).toBe('one\n');
+  expect(errors).toEqual([]);
+});
+
+test('files and a folder pasted on a folder\'s row are added to it; pasted outside the text, where ＋ makes a document', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const folder = `pasted-${tag}`;
+  const elsewhere = `elsewhere-${tag}`;
+  write(`${folder}/index.txt`, 'Things pasted\n');
+  write(`${elsewhere}/first.md`, '# First\n\nHere.\n');
+  const errors = await open(page);
+  const row = page.getByTestId(`folder:${folder}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  // On the folder's row (its tree item, as the keyboard focuses it): into the folder, a folder with its files.
+  await paste(page, page.locator(`[role="treeitem"][data-path="${folder}"]`), [
+    { folder: 'Letters', in: [{ name: 'to Ada.md', text: '# To Ada\n\nDear Ada.\n' }, { name: '.DS_Store', text: 'hidden' }] },
+    { name: 'budget.csv', text: 'item,cost\ntent,90\n' },
+  ]);
+  await expect(page.getByTestId(`file:${folder}/Letters/to Ada.md`)).toBeVisible();
+  expect(readFileSync(join(E2E.dir, folder, 'budget.csv'), 'utf8')).toBe('item,cost\ntent,90\n');
+  expect(existsSync(join(E2E.dir, folder, 'Letters/.DS_Store'))).toBe(false);
+  await expect(page.getByTestId('editor')).toContainText('Dear Ada.');
+
+  // A document open in another folder and nothing focused: pasted where ＋ would make a new document (0378).
+  await page.getByTestId(`folder:${elsewhere}`).click();
+  await page.getByTestId(`file:${elsewhere}/first.md`).click();
+  await expect(page.getByTestId('editor')).toContainText('Here.');
+  await paste(page, null, [{ name: 'notes.txt', text: 'pasted on the page\n' }]);
+  await expect(page.getByTestId(`file:${elsewhere}/notes.txt`)).toBeVisible();
+  expect(readFileSync(join(E2E.dir, elsewhere, 'notes.txt'), 'utf8')).toBe('pasted on the page\n');
   expect(errors).toEqual([]);
 });
 

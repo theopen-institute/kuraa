@@ -6,6 +6,11 @@ runs; **Update when saved** renders it again each time it is saved. **Export as*
 renders that format and saves the file (Export… puts the focus on these; [0114](../decisions/0114-export-is-the-one-item.md)). The header's `output:` (or `format:`) settings apply, as do
 `toc`, `number-sections`, `reference-doc` and `cover-image` at its top level.
 
+**Your name is the author in what you export** ([0457](../decisions/0457-your-name-in-files-you-export.md)): a PDF's
+document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as
+Settings › You has your name, where the document's header names no `author:` (a header's authors are the file's, and
+printed under its title). Nothing is added to the page. Settings › You › **Put my name in files I export** turns it off.
+
 **Markdown needs no Podman** ([decision 0107](../decisions/0107-rendering-without-podman.md)): the
 app's own pandoc (its WebAssembly build) renders it inside the host, seeing only copies of the
 document and the workspace files it refers to (images, a bibliography), and Typst's WebAssembly

@@ -452,6 +452,9 @@ export const S = {
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name; for a while, People shows the one before beside it.',
     changeName: 'Change name',
+    /** Your name as the author of the files you export (0457). */
+    nameInFiles: 'Put my name in files I export',
+    nameInFilesAbout: 'PDF, Word, HTML and EPUB files you export list you as their author in their file details, unless the document names its own authors. Nothing is added to the page itself.',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
     /**

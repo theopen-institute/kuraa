@@ -309,7 +309,7 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await page.getByTestId('settings-tab-components').tap();
   await expect(page.locator('.component-check').filter({ visible: true }).first()).toBeVisible();
   expect(await small(page)).toEqual([]);
-  await page.getByTestId('settings-tab-device').tap();
+  await page.getByTestId('settings-tab-host').tap();
   await expect(page.getByTestId('device-features').locator('.component-check').first()).toBeVisible();
   expect(await small(page)).toEqual([]);
 });

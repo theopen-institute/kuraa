@@ -507,7 +507,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
   /** Every page part on for the workspace, hidden or not, and for you and this device as switched: for their parts of Settings. */
   const forSettings = computed(() => activeFeatures(clients(), statusNow.value, [], contexts, choices.value));
-  /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components › You and Settings › This device. */
+  /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components › You and Settings › This host. */
   const scoped = computed(() => statusNow.value.filter((s) => (s.scope ?? 'workspace') !== 'workspace'));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
   // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place).

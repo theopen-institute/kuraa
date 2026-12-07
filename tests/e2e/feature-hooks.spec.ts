@@ -64,7 +64,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await page.getByTestId('context:example-hello').click();
   await expect(page.getByTestId('notice')).toContainText('Hello from Marks (example).');
 
-  // Its navigation surface, chosen for this device (0417 §7: the navigation region a slot, in Settings › This device):
+  // Its navigation surface, chosen for this device (0417 §7: the navigation region a slot, in Settings › This host):
   // not the workspace's navigation, so the core's menu at the upper left; kept on the device, after a reload too.
   const chooseNavigation = async (which: { label: string } | { index: number }) => {
     // Settings: at the foot of the sidebar's header menu (0429), else (the bar in its place) the core's menu at the upper left.
@@ -73,7 +73,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
       await page.getByTestId('fallback-menu').click();
       await page.getByTestId('fallback-settings').click();
     }
-    await page.getByTestId('settings-tab-device').click();
+    await page.getByTestId('settings-tab-host').click();
     await page.getByTestId('settings-device').getByTestId('slot-navigation').selectOption(which);
     await page.getByTestId('settings-close').click();
   };
@@ -253,7 +253,7 @@ test('what is typed while the document is opened again goes into it, in the text
 });
 
 // Running code is a component (0092): the code session's lines in the document's menu, and its
-// Packages dialog, opened from Settings › Workspace over the Settings window, which stays beneath it.
+// Packages dialog, opened from Settings › This workspace over the Settings window, which stays beneath it.
 test('Running code: the session in the document’s menu, and Packages over Settings', async ({ page }) => {
   const path = `runs/code-${Date.now().toString(36)}.Rmd`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: '# Code\n\n```{r}\n1 + 1\n```\n' }) })).status).toBe(201);

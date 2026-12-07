@@ -1,4 +1,4 @@
-// The header form (Settings › Document): Pandoc's header, its YAML, as fields to fill in or as YAML (0064; the
+// The header form (Settings › This document): Pandoc's header, its YAML, as fields to fill in or as YAML (0064; the
 // client's until 0298), the format's page half's `headerForm` (0428 §1). Drawn with the page's Vue, into the element
 // the client gives, reading and writing the open document's header as the editor gives it (`ctx.header()`).
 import { createApp } from 'vue';

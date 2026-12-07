@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Document (decision 0064): the open document's own settings, saved
+// Settings › This document (decision 0064): the open document's own settings, saved
 // in its file, for everyone who opens it: its header (a title, authors, a
 // bibliography, …), in the form its format draws (its page half's `headerForm`,
 // 0428 §1; Pandoc's: the client's own until 0298), written as the window closes

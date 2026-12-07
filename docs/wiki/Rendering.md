@@ -75,7 +75,7 @@ document and the workspace files it refers to (images, a bibliography), and Typs
 build makes its PDFs, sealed where nothing of the computer's can be reached, given those copies and
 its own fonts ([decision 0113](../decisions/0113-typst-sealed-in-webassembly.md)). So does every
 book Compile makes. **Render Markdown where
-code runs** (Settings › Host; `--render-where-code-runs`) sends Markdown to Podman instead, as R
+code runs** (Settings › This host; `--render-where-code-runs`) sends Markdown to Podman instead, as R
 Markdown is: the R image's pandoc, and LaTeX for a PDF whose header asks for it.
 
 **R Markdown renders where code runs.** PDFs are

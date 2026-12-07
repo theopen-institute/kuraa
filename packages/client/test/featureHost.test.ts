@@ -155,7 +155,7 @@ describe("a menu of the page's drawn another way (0369, step 4)", () => {
     chosen.value = { popupMenus: 'gone' };
     drawers.a = () => Promise.resolve('0');
     expect(await host.drawMenu(menu)).toBe('0');
-    // Offered in Settings › This device, three to choose from, the one used said.
+    // Offered in Settings › This host, three to choose from, the one used said.
     expect(host.slotOffers.value.find((o) => o.slot === 'popupMenus')).toEqual({ slot: 'popupMenus', scope: 'device', candidates: [{ id: 'a', label: 'a' }, { id: 'b', label: 'b' }, { id: 'c', label: 'c' }], used: 'a' });
   });
 });

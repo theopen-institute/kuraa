@@ -84,7 +84,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('feature-group-workspace')).toHaveText('For a workspace');
     await expect(page.getByTestId('feature-group-device')).toHaveText('For each device');
     await expect(page.getByTestId('component:feature:env-podman').getByTestId('environment:podman')).toBeVisible();
-    await expect(page.getByTestId('component:feature:env-podman')).toContainText('Switched on for each device, in Settings › This device.');
+    await expect(page.getByTestId('component:feature:env-podman')).toContainText('Switched on for each device, in Settings › This host.');
     await expect(page.getByTestId('preferences-components')).toHaveCount(0);
     // R is given (engine-r's), but not on: the host's flags name no language.
     await expect(page.getByTestId('component:feature:engine-r').getByTestId('engine:r')).toHaveText('Runs R code (not on this host).');

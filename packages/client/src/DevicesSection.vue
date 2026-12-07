@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Workspace's People (decisions 0064, 0068, 0111): everyone in the
+// Settings › This workspace's People (decisions 0064, 0068, 0111): everyone in the
 // workspace, by kind (the owner, admins, members, then servers), each on a line
 // with whether they are online (from their computers). A line opens their own
 // view (MemberView: their role, their computers, removing them, a computer lost

@@ -36,8 +36,16 @@ PDF (Typst, given the style's fonts as well as its own), an HTML page (its fonts
 after pandoc's own, its fonts embedded) and a Word file (its styles' fonts, sizes and line spacing, its page's size,
 margins and columns, page numbers in its footer; the fonts named, not embedded). A style or header that names a Word
 template gives Word that template's look instead. A setting a style has wrong, or one it does not know, is left out,
-and the render says so. Choosing a style in the Export panel, editing one, and sharing styles as files are to come.
-R Markdown takes no style yet.
+and the render says so. R Markdown takes no style yet.
+
+**Choosing and editing a style**: the Export panel's **Style** shows the one the document takes and chooses another,
+written in its header (`style:`), so its history says how it was exported: the workspace's default, one of the
+workspace's styles, one of Kuraa's starting styles (*Manuscript*, *Book*, *Article*, *Plain*, copied into
+`.kuraa/styles/` when first chosen), or **None** (`style: none`, pandoc's own look). **Edit…** changes the style in
+use for every document that takes it (fonts, size, line spacing, paper, margins, columns, page numbers, contents,
+numbered sections), saved as you change it, the page rendered again; **New style…** makes one from it; **Make it the
+default** names it in `.kuraa/styles.yml`. Compile's **Style** chooses a book's among the workspace's styles. Sharing
+styles as files is to come.
 
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as

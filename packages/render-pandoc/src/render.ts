@@ -32,7 +32,7 @@ import type { Programs } from './programs.js';
 import { resolveLinks } from './links.js';
 import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
-import { defaultStyle, fontFaces, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style, type StyleSettings } from './style.js';
+import { defaultStyle, fontFaces, NO_STYLE, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style, type StyleSettings } from './style.js';
 import { fontFace, fontKind } from './fonts.js';
 import { FOOTER_PART, styleWordPage, styleWordStyles, withFooterRelationship, withFooterType } from './word-style.js';
 
@@ -311,6 +311,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
  * the workspace's default; null where it takes none, or the one it takes cannot be had or read (saying so in `notes`).
  */
 async function styleOf(ctx: RendererContext, named: unknown, docFolder: string, format: RenderFormat, notes: string[]): Promise<Style | null> {
+  // `style: none`: pandoc's own look, whatever the workspace's default (0471, step 3).
+  if (typeof named === 'string' && named.trim() === NO_STYLE) return null;
   const at = stylePath(named, docFolder);
   if (named !== undefined && named !== null && !at) notes.push(`The header’s style, ${String(named)}, is neither a style’s name nor a style’s YAML file, and was left out.`);
   const byDefault = at ? null : defaultStyle((await ctx.read(STYLES_FILE))?.toString('utf8') ?? null);

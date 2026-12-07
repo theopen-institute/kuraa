@@ -150,23 +150,7 @@ fn add_icon(app: &AppHandle) -> tauri::Result<()> {
     if bar(app).hidden || app.tray_by_id(ID).is_some() {
         return Ok(());
     }
-    let shell = app.state::<Shared>().inner().clone();
-    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
-    let separator = || PredefinedMenuItem::separator(app);
-    let keep = CheckMenuItem::with_id(app, ids::KEEP, T::KEEP, true, true, None::<&str>)?;
-    let ready = shell.updates.ready().is_some();
-    let updates = item(ids::UPDATES, if ready { T::RESTART_TO_UPDATE } else { M::CHECK_UPDATES })?;
-    let menu = Menu::with_items(app, &[&item(ids::OPEN, T::OPEN)?, &item(ids::BROWSER, T::OPEN_BROWSER)?, &separator()?, &item(ids::SETTINGS, M::PREFERENCES)?, &updates, &separator()?])?;
-    let login = if login_possible() {
-        use tauri_plugin_autostart::ManagerExt;
-        let on = app.autolaunch().is_enabled().unwrap_or(false);
-        let login = CheckMenuItem::with_id(app, ids::LOGIN, T::AT_LOGIN, true, on, None::<&str>)?;
-        menu.append(&login)?;
-        Some(login)
-    } else {
-        None
-    };
-    menu.append_items(&[&keep, &separator()?, &item(ids::QUIT, T::QUIT)?])?;
+    let menu = icon_menu(app)?;
 
     let mut icon = TrayIconBuilder::with_id(ID).tooltip(T::TOOLTIP).menu(&menu);
     // On a Mac a template, which the menu bar colours; elsewhere the app's own icon.
@@ -184,11 +168,53 @@ fn add_icon(app: &AppHandle) -> tauri::Result<()> {
         });
     }
     icon.build(app)?;
+    Ok(())
+}
+
+/// The icon's menu: everyone signed in where several are (0479), each opening their window; Open, Open in Browser,
+/// Settings, Updates, Open at Login, Keep, Quit. Its items that change kept, to change them.
+fn icon_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let shell = app.state::<Shared>().inner().clone();
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    let separator = || PredefinedMenuItem::separator(app);
+    let keep = CheckMenuItem::with_id(app, ids::KEEP, T::KEEP, true, true, None::<&str>)?;
+    let ready = shell.updates.ready().is_some();
+    let updates = item(ids::UPDATES, if ready { T::RESTART_TO_UPDATE } else { M::CHECK_UPDATES })?;
+    let menu = Menu::new(app)?;
+    let people = crate::people::tray_items(app)?;
+    for p in &people {
+        menu.append(p)?;
+    }
+    if !people.is_empty() {
+        menu.append(&separator()?)?;
+    }
+    menu.append_items(&[&item(ids::OPEN, T::OPEN)?, &item(ids::BROWSER, T::OPEN_BROWSER)?, &separator()?, &item(ids::SETTINGS, M::PREFERENCES)?, &updates, &separator()?])?;
+    let login = if login_possible() {
+        use tauri_plugin_autostart::ManagerExt;
+        let on = app.autolaunch().is_enabled().unwrap_or(false);
+        let login = CheckMenuItem::with_id(app, ids::LOGIN, T::AT_LOGIN, true, on, None::<&str>)?;
+        menu.append(&login)?;
+        Some(login)
+    } else {
+        None
+    };
+    menu.append_items(&[&keep, &separator()?, &item(ids::QUIT, T::QUIT)?])?;
     let mut inner = bar(app).inner.lock().unwrap();
     inner.tray_keep = Some(keep);
     inner.login = login;
     inner.updates = Some(updates);
-    Ok(())
+    Ok(menu)
+}
+
+/// The icon's menu made again, where the icon is: who is signed in changed (0479).
+pub fn refresh(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id(ID) else { return };
+    match icon_menu(app) {
+        Ok(menu) => {
+            let _ = tray.set_menu(Some(menu));
+        }
+        Err(e) => shell::log(app, format!("[tauri] the menu bar icon's menu: {e}")),
+    }
 }
 
 fn remove_icon(app: &AppHandle) {
@@ -271,9 +297,12 @@ fn hide_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.hide();
     }
-    // Out of the Dock and the app switcher, as menu bar apps are, until the window shows again.
+    // Out of the Dock and the app switcher, as menu bar apps are, until the window shows again: unless a person's
+    // window (0479) is still shown.
     #[cfg(target_os = "macos")]
-    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    if !crate::people::any_shown(app) {
+        let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    }
 }
 
 /// Started hidden (at login): out of the Dock from the first.

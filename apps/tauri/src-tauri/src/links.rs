@@ -24,6 +24,7 @@ pub fn arrived(app: &AppHandle, urls: Vec<String>) {
     if urls.is_empty() {
         return;
     }
+    let whose = urls.first().and_then(|u| person_in(u));
     {
         let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
         for u in urls {
@@ -32,10 +33,23 @@ pub fn arrived(app: &AppHandle, urls: Vec<String>) {
             }
         }
     }
+    // Saying whose (a search result's, 0479): that person's window, where they are signed in beside the window's.
+    let label = whose.as_deref().and_then(crate::people::for_tag);
+    if let Some(label) = label {
+        crate::people::show_label(app, &label);
+        return crate::people::emit_to(app, &label, "platform", json!({ "service": "links", "event": "waiting", "value": Value::Null }));
+    }
     crate::tray::show_window(app);
     if let Some(shell) = app.try_state::<crate::shell::Shared>() {
         shell.emit(app, "platform", json!({ "service": "links", "event": "waiting", "value": Value::Null }));
     }
+}
+
+/// Whose a link says it is (`&person=`, a search result's: 0479), if it says.
+fn person_in(link: &str) -> Option<String> {
+    let url = tauri::Url::parse(link).ok()?;
+    let person = url.query_pairs().find(|(k, _)| k == "person").map(|(_, v)| v.to_string());
+    person
 }
 
 /// The links waiting, taken: each told once.

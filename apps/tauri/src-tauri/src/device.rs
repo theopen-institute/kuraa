@@ -48,7 +48,8 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Facts)) {
     if changed {
         use tauri::Manager;
         if let Some(shell) = app.try_state::<crate::shell::Shared>() {
-            shell.emit(app, "platform", json!({ "service": "device", "event": "change", "value": facts() }));
+            // Every window's page (0479: each person's too).
+            crate::people::emit_all(app, "platform", json!({ "service": "device", "event": "change", "value": facts() }));
             if let Some(host) = shell.host.get() {
                 tell_host(host);
             }

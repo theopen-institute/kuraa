@@ -34,6 +34,16 @@ pub mod tray {
     pub const LOGIN_FAILED: &str = "Could not change whether Kuraa opens at login";
 }
 
+/// Several people signed in at once (0479): the People menu.
+pub mod people {
+    pub const MENU: &str = "People";
+    pub const NEW_WINDOW_AS: &str = "New Window As";
+    pub const SIGN_OUT: &str = "Sign Out…";
+    /// Someone kept here with no name yet.
+    pub const SOMEONE: &str = "Someone";
+    pub const SIGN_IN_FAILED: &str = "Could not sign them in";
+}
+
 pub mod updates {
     pub const TITLE: &str = "Updates";
     /// The system's notification of an update downloaded (0391).

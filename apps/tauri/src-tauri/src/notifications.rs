@@ -53,6 +53,14 @@ fn bounded(s: &str, most: usize) -> String {
 /// A click, told: the window shown and in front, and the page told what it opens.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn clicked(app: &tauri::AppHandle, open: Option<Value>) {
+    // Someone's signed in beside the window's person (0479): their window, told.
+    if let Some(label) = open.as_ref().and_then(|o| o.get("person")).and_then(Value::as_str).and_then(crate::people::for_tag) {
+        crate::people::show_label(app, &label);
+        if let Some(open) = open {
+            crate::people::emit_to(app, &label, "platform", json!({ "service": "notify", "event": "open", "value": open }));
+        }
+        return;
+    }
     crate::tray::show_window(app);
     if let (Some(open), Some(shell)) = (open, tauri::Manager::try_state::<crate::shell::Shared>(app)) {
         shell.emit(app, "platform", json!({ "service": "notify", "event": "open", "value": open }));
@@ -242,10 +250,9 @@ pub async fn show(app: &tauri::AppHandle, n: Value) -> bool {
         return false;
     }
     // Kuraa in front: the person is looking at it already (the centre would show nothing, and keep nothing).
-    if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
-        if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) {
-            return false;
-        }
+    // Any of its windows, the main one or a person's (0479).
+    if tauri::Manager::webview_windows(app).iter().any(|(l, w)| (l == "main" || crate::people::is_window(l)) && w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false)) {
+        return false;
     }
     #[cfg(target_os = "macos")]
     {

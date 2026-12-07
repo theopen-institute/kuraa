@@ -1,0 +1,122 @@
+# 0454 · One place holds your identity; every other device is vouched for
+
+Changes [0035](0035-identities-and-signing-keys.md) (the identity taken to another computer), [0171](0171-pairing-words.md)
+(which side shows the words), [0206](0206-credentials-and-the-version-timing.md) and
+[0376](0376-your-workspaces-on-all-your-computers.md)/[0442](0442-your-servers-take-your-new-workspaces.md) (what your
+settings are sealed with), [0433](0433-your-devices-and-a-device-removed-comes-back.md) and
+[0435](0435-one-add-a-device.md) (adding, removing, recovering). Follows the review in
+[0453](0453-identity-review-of-2026-12-07.md); the server vault is [0455](0455-your-identity-in-a-server-vault.md).
+
+**Status: decided by the owner (2026-12-07); not built. Built after 0453's fixes.**
+
+## Why
+
+Every computer and phone added took the whole identity key (`kuraa-id:`), so losing any of them was losing the
+identity: only a recovery shut it out, which needs the recovery key (which few keep) and makes every other device sign
+in again. And the key was a file, `~/.kuraa/person.json`, which a backup, a synced home folder or any program the
+person runs could copy.
+
+## Decided
+
+The owner's words are quoted; the rest is how it is to be built.
+
+### One place holds the identity key
+
+*"Only one device ever holds the personal key. Give users an interface to change where that is, and in this same
+interface users can decide to use the (forthcoming) server vault."*
+
+- **Exactly one holder**: one device of the person's, or 0455's vault on one server. Every other device is
+  **vouched for**: its own signing key, which the identity signed for, as a seat's is (0170). It never has the identity.
+- **Losing a vouched-for device needs no recovery**: it is removed (its key revoked, each of its workspaces a new
+  secret), and it has no key that acts as the person beyond its own. What it already holds (copies, the credentials in
+  its key store) cannot be unsent; the recovery's clean-up (below) covers what can be changed.
+- **What needs the identity key** (adding or removing a device, approving a browser, recovering) is done on the holder,
+  or on any device once the holder is the vault, by its password (0455). This is said where the holder is chosen.
+- **Settings › You** (improved in place: no new section) says where the identity is kept, *this device*, *Ada's
+  MacBook* or *the vault on field-server*, with **Move…**.
+
+### The identity key is never on disk
+
+*"They should not be stored or read from disk."* *"If people don't want to use password managers, they can store the
+keys manually."*
+
+- On the holder, the identity key is in the system's key store (0391: the Keychain on a Mac and an iPhone, Credential
+  Manager on Windows, the Secret Service on Linux), **this device only**, asking for Touch ID (or the system's
+  equivalent) when it is used.
+- Someone who declines the key store keeps the identity line themselves and pastes it when it is needed: it is held in
+  memory, for that act, and never written.
+- **Never synced**: *"b"*, of whether iCloud Keychain may carry it. A synced item would be on every Apple device of
+  the account, which is not one holder. iCloud Keychain is kept for the recovery key, asked first, when recovery is
+  taken up again with the vault.
+- **Signing keys and device keys** may stay in files where there is no key store: *"yes"*. They are one device's own,
+  and revocable. Where there is a key store, they go in it.
+- **Servers** keep their keys in files, as now: they run unattended and have no key store.
+- **Development** (`pnpm dev`, tests) keeps a file under `KURAA_PERSON`, said to be for development only.
+
+### A move makes a new key
+
+*"yes"*, to a key-log event that hands the identity to a new key, and to keys in the secure chip where there is one.
+
+- **A move event** (`t: 'mov'` in `kel.ts`): signed by the identity's key now, naming the next key, **keeping the
+  recovery key's commitment** as it was. Each change of holder makes a new key at the new holder and moves to it, so
+  whatever the old holder still has is worth nothing from then on, whether or not it really deleted it.
+- A thief holding the current key could move it too; the recovery key, unchanged, still takes it back (a rotation after
+  the move), as now. Two moves at one place are a dispute, settled as 0453's H2 is to be (the person's own devices as
+  witnesses), written here when that is built.
+- **P-256 in the secure chip** where the device has one (the Secure Enclave on a Mac and an iPhone, a TPM on Windows,
+  StrongBox on Android): the key log takes a second kind of key (noble-curves' P-256 beside Ed25519), so the identity
+  signs inside the chip and the key can never be copied. Ed25519 in the key store where there is no chip. The identity
+  key signs seldom, so P-256's cost does not matter. A change to `PROTOCOL`.
+
+### Words: the new device shows them
+
+*"Yes, do this. No QRs for now. Let's stick with words."*
+
+- **Adding a device**: the new device shows three words (0171's protocol, unchanged), with its signing key in the offer;
+  the holder (or a device that opens the vault) types them and vouches for that key; the settings key (below) goes back
+  sealed to it. The other way round is gone.
+- **A move**: the device to become the holder shows the words; the holder types them and moves to the new key it sent.
+- **A browser on a server** already works this way (0172): the browser shows four words, the app types them.
+- **Invites** keep the giver showing the words: it is another person, not a device of yours.
+
+### Approving a device, said plainly
+
+Asked *"Approving a browser can be phished"*, the owner: *"Okay, do that"*.
+
+- Before approving, the app says what is asking: its kind and system (*Chrome on Windows*), the server's name for a
+  browser, and how long ago it asked: *Approve only a device you are holding right now. No one from Kuraa will ever ask
+  you for these words.*
+- A code more than two minutes old is refused at approval.
+- A browser's present key (0174) is shown among your devices, by that browser's name, removable as any; signing that
+  browser out revokes it.
+
+### Your settings sealed with a key of their own
+
+- A **settings key** of 32 random bytes replaces `you-seal.key` and the keys made from the identity's
+  (`workspacesKey`, `serversKey`). Credentials, your workspaces and your servers are all sealed with it.
+- It reaches each device of yours sealed to that device (an X25519 key of its own, beside its signing key), kept in
+  your settings' store, so no device needs the identity key to read your settings. Any device of yours may make it anew
+  and seal everything again; the holder is not needed.
+- It is made anew when a device is removed as lost or stolen, and in a recovery.
+
+### A recovery's clean-up
+
+*"Yes, do all this."*
+
+1. **A new settings key**, everything sealed again with it, sent sealed to each device kept (0453: M2, M3).
+2. **Server pairings made anew**: each server of yours unpaired and paired again with a new secret, as the lost device
+   could read the old ones.
+3. **"Lost or stolen" said in the revocation itself**, so every device of every workspace the lost device was in makes
+   the workspace a new secret, not only the workspaces open on the computer it was removed from.
+4. **What a thief revoked is undone** (0453: H1).
+5. **A list to end with**: the credentials that were on the lost device, by service, each with what to do there
+   (*GitHub: revoke the token named "Kuraa backup"*). Kuraa cannot revoke them; it can say which.
+
+## What this leaves
+
+- The recovery key's keeping (iCloud Keychain asked first, a passkey, a password): taken up with 0455, the owner:
+  *"These options aren't yet useful, but we'll reconsider once server-based identity management (optional) is ready."*
+- Existing identities: each device with `person.json` is asked, once, which is to be the holder; the others delete their
+  copies and go on with the signing keys they have (already vouched for), and the identity is moved to a new key, so
+  any copy left anywhere is worth nothing.
+  As merit counts over compatibility (no public use), this is a one-time step, not a path kept.

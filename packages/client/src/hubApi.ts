@@ -31,6 +31,22 @@ export interface YourServer {
   name: string;
   /** A new workspace is handed to it as it is made (ticked in Add workspace). */
   newWorkspaces: boolean;
+  /** Your role there (0451), as it last said: its owner, an admin; null where you only paired it. */
+  role: 'owner' | 'admin' | null;
+}
+
+/** Someone with a role on a server (0451). */
+export interface ServerPerson {
+  id: string;
+  name: string;
+}
+
+/** A server's owner and admins (0451), as its owner or an admin is shown them; `me`, your identity's id. */
+export interface YourServerPeople {
+  owner: ServerPerson | null;
+  admins: ServerPerson[];
+  you: 'owner' | 'admin' | null;
+  me: string;
 }
 
 /** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
@@ -340,9 +356,32 @@ export class HubApi extends HostApi {
     return (await this.json<{ server: YourServer }>(`/hub/api/servers/${key}`, { method: 'PATCH', body: JSON.stringify(change) })).server;
   }
 
-  /** Removed from your servers, its pairing ended on it where it was reached (`unpaired`). */
-  removeYourServer(key: string): Promise<{ unpaired: boolean }> {
-    return this.json<{ unpaired: boolean }>(`/hub/api/servers/${key}`, { method: 'DELETE' });
+  /**
+   * Removed from your servers, its pairing ended on it where it was reached (`unpaired`); an admin's role left there
+   * (`left`, 0451); `owner`: you stay its owner.
+   */
+  removeYourServer(key: string): Promise<{ unpaired: boolean; left?: boolean; owner?: boolean }> {
+    return this.json<{ unpaired: boolean; left?: boolean; owner?: boolean }>(`/hub/api/servers/${key}`, { method: 'DELETE' });
+  }
+
+  /** A server's owner and admins (0451), asked of it: for its owner and admins. */
+  yourServerPeople(key: string): Promise<YourServerPeople> {
+    return this.json<YourServerPeople>(`/hub/api/servers/${key}/people`);
+  }
+
+  /** Words making whoever types them an admin of the server (0451): its owner's. */
+  yourServerAdminWords(key: string): Promise<{ code: string; expires: number }> {
+    return this.json<{ code: string; expires: number }>(`/hub/api/servers/${key}/admin-words`, { method: 'POST' });
+  }
+
+  /** An admin made the server's owner (0451): its owner's, who stays an admin. */
+  async yourServerOwner(key: string, id: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/people/${id}/owner`, { method: 'POST' });
+  }
+
+  /** An admin taken off the server (0451): its owner's; or yourself, leaving. */
+  async yourServerRemoveAdmin(key: string, id: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/people/${id}`, { method: 'DELETE' });
   }
 
   /** One of the hub's workspaces (its id here) handed to a server of yours, which joins it. */

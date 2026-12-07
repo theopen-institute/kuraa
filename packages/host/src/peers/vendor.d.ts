@@ -96,7 +96,15 @@ declare module 'hyperdht' {
   import type { Duplex } from 'node:stream';
   import type { EventEmitter } from 'node:events';
   export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
-  export interface NoiseSocket extends Duplex { remotePublicKey: Buffer; publicKey: Buffer; rawStream?: { remoteHost?: string } }
+  export interface NoiseSocket extends Duplex {
+    remotePublicKey: Buffer;
+    publicKey: Buffer;
+    rawStream?: { remoteHost?: string };
+    /** Noise's handshake hash, the same at both ends of this connection alone: set once it is open. */
+    handshakeHash: Buffer | null;
+    /** Settled once the handshake is done (false: it failed). */
+    opened: Promise<boolean>;
+  }
   export interface DhtServer extends EventEmitter {
     listen(keyPair: KeyPair): Promise<void>;
     close(): Promise<void>;

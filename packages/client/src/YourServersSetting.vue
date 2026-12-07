@@ -3,11 +3,14 @@
 // yours knows them. Each with its New workspaces box (ticked in Add workspace where on) and Remove… (its pairing ended
 // on it where it is reached); Pair a server… takes the three words `kuraa-host server pair` shows on it. Shown where
 // this device keeps your settings, as Your workspaces is; asked of the hub as You opens.
+//
+// A server's owner and admins (0451): your role beside its name; People… asks the server who they are, and its owner
+// has Add an admin… (words to pass on), Make owner… and Remove… on each admin.
 import { onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
-import type { HubApi, YourServer } from './hubApi.js';
+import type { HubApi, ServerPerson, YourServer, YourServerPeople } from './hubApi.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ hub: HubApi }>();
@@ -24,6 +27,10 @@ const busy = ref(false);
 const error = shallowRef<unknown>(null);
 /** What was just done, said under the list. */
 const said = ref('');
+
+/** The server whose people are shown (0451), and them once it has answered. */
+const peopleOf = shallowRef<YourServer | null>(null);
+const people = shallowRef<YourServerPeople | null>(null);
 
 async function act(fn: () => Promise<string | void>) {
   error.value = null;
@@ -45,7 +52,7 @@ function pair() {
     const s = await props.hub.pairYourServer(words.value.trim());
     words.value = '';
     pairing.value = false;
-    return S.yourServers.paired(s.name);
+    return S.yourServers.paired(s.name, s.role ?? null);
   });
 }
 
@@ -55,7 +62,54 @@ function setNew(s: YourServer, on: boolean) {
 
 async function remove(s: YourServer) {
   if (!(await askConfirm(S.yourServers.removeAsk(s.name), S.yourServers.remove.replace(/…$/, ''), true))) return;
-  void act(async () => S.yourServers.removed(s.name, (await props.hub.removeYourServer(s.key)).unpaired));
+  if (peopleOf.value?.key === s.key) closePeople();
+  void act(async () => S.yourServers.removed(s.name, await props.hub.removeYourServer(s.key)));
+}
+
+function closePeople() {
+  peopleOf.value = null;
+  people.value = null;
+}
+
+/** People… toggled: the server asked who its owner and admins are. */
+function togglePeople(s: YourServer) {
+  if (peopleOf.value?.key === s.key) return closePeople();
+  peopleOf.value = s;
+  people.value = null;
+  void loadPeople(s);
+}
+
+async function loadPeople(s: YourServer) {
+  await act(async () => {
+    const p = await props.hub.yourServerPeople(s.key);
+    if (peopleOf.value?.key === s.key) people.value = p;
+  });
+}
+
+function addAdmin(s: YourServer) {
+  void act(async () => S.yourServers.adminWords((await props.hub.yourServerAdminWords(s.key)).code));
+}
+
+async function makeOwner(s: YourServer, p: ServerPerson) {
+  if (!(await askConfirm(S.yourServers.makeOwnerAsk(p.name, s.name), S.yourServers.makeOwner.replace(/…$/, ''), true))) return;
+  await act(async () => {
+    await props.hub.yourServerOwner(s.key, p.id);
+    return S.yourServers.madeOwner(p.name);
+  });
+  const now = said.value;
+  await loadPeople(s);
+  said.value ||= now;
+}
+
+async function removeAdmin(s: YourServer, p: ServerPerson) {
+  if (!(await askConfirm(S.yourServers.removeAdminAsk(p.name, s.name), S.yourServers.removeAdmin.replace(/…$/, ''), true))) return;
+  await act(async () => {
+    await props.hub.yourServerRemoveAdmin(s.key, p.id);
+    return S.yourServers.removedAdmin(p.name);
+  });
+  const now = said.value;
+  await loadPeople(s);
+  said.value ||= now;
 }
 </script>
 
@@ -65,14 +119,43 @@ async function remove(s: YourServer) {
     <p v-if="!servers.length" class="muted" data-testid="your-servers-none">{{ S.yourServers.none }}</p>
     <div v-else class="your-servers">
       <template v-for="s in servers" :key="s.key">
-        <span class="your-server-name">{{ s.name }}</span>
+        <span class="your-server-name">
+          {{ s.name }}
+          <span v-if="s.role" class="device-tag" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
+        </span>
         <label class="check" :title="S.yourServers.newWorkspacesAbout(s.name)">
           <input type="checkbox" :checked="s.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${s.name}`" @change="setNew(s, ($event.target as HTMLInputElement).checked)">
           {{ S.yourServers.newWorkspaces }}
         </label>
+        <button v-if="s.role" type="button" :disabled="busy" :aria-expanded="peopleOf?.key === s.key" :data-testid="`your-server-people:${s.name}`" @click="togglePeople(s)">
+          {{ peopleOf?.key === s.key ? S.yourServers.peopleHide : S.yourServers.people }}
+        </button>
+        <span v-else />
         <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${s.name}`" @click="remove(s)">{{ S.yourServers.remove }}</button>
       </template>
     </div>
+    <section v-if="peopleOf" class="your-server-people" :data-testid="`your-server-people-list:${peopleOf.name}`">
+      <p class="muted">{{ S.yourServers.peopleAbout }}</p>
+      <p v-if="!people && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
+      <ul v-if="people">
+        <li v-if="people.owner" data-testid="your-server-person">
+          <span>{{ people.owner.name }} <span v-if="people.owner.id === people.me" class="muted">{{ S.yourServers.you }}</span></span>
+          <span class="device-tag">{{ S.yourServers.owner }}</span>
+        </li>
+        <li v-else class="muted">{{ S.yourServers.noOwner }}</li>
+        <li v-for="a in people.admins" :key="a.id" data-testid="your-server-person">
+          <span>{{ a.name }} <span v-if="a.id === people.me" class="muted">{{ S.yourServers.you }}</span></span>
+          <span class="device-tag">{{ S.yourServers.admin }}</span>
+          <template v-if="people.you === 'owner'">
+            <button type="button" :disabled="busy" :data-testid="`your-server-make-owner:${a.name}`" @click="makeOwner(peopleOf, a)">{{ S.yourServers.makeOwner }}</button>
+            <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove-admin:${a.name}`" @click="removeAdmin(peopleOf, a)">{{ S.yourServers.removeAdmin }}</button>
+          </template>
+        </li>
+      </ul>
+      <div v-if="people?.you === 'owner'" class="menu-actions">
+        <button type="button" :disabled="busy" data-testid="your-server-add-admin" @click="addAdmin(peopleOf)">{{ S.yourServers.addAdmin }}</button>
+      </div>
+    </section>
     <form v-if="pairing" class="your-servers-pair" data-testid="your-servers-pair" @submit.prevent="pair">
       <p class="muted">{{ S.yourServers.pairAbout }}</p>
       <label class="field">

@@ -72,7 +72,7 @@ test('Settings › This host: its features, each with its settings here, kept by
     // Not the workspace's to switch: listed in Components for the host, with where each is switched; not for the workspace.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('tier:host').click();
-    await expect(page.getByTestId('feature-scope-notifications')).toContainText('This device');
+    await expect(page.getByTestId('feature-scope-notifications')).toContainText('Settings › This host');
     await page.getByTestId('tier:workspace').click();
     await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
     await expect(page.getByTestId('component:feature:notifications')).toHaveCount(0);

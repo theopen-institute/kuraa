@@ -453,11 +453,11 @@ describe('devices of one workspace', () => {
     expect(['Ada', 'Bo']).toContain(authors);
     expect(body).toMatch(/^Edit Field notes: Day one, Day two \((Ada, Bo|Bo, Ada)\)/);
     // Whoever edited on the other device is credited as the records say who that device is (by name: no address
-    // is checked since 0078), not as its messages say.
+    // is checked since 0078), not as its messages say: with no address, as its record has none (Co-authored-by: Name <>).
     const committer = git(dirA, 'log', '-1', '--format=%an');
     const other = committer === 'Ada' ? 'Bo' : 'Ada';
     expect(body).toContain(`Co-authored-by: ${committer} <${committer.toLowerCase()}@example.org>`);
-    expect(body).not.toContain(`Co-authored-by: ${other} <`);
+    expect(body).toContain(`Co-authored-by: ${other} <>`);
     expect(body).toContain('Kuraa-Kind: autosave');
   });
 });

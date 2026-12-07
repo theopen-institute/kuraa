@@ -202,11 +202,12 @@ describe('components named by package', () => {
     const theme = (v: string) => ({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': v } });
     expect(manifestProblem(theme('1.0'), null)).toBeNull();
     // Written for sizes (0212, theme 1.1), font files (1.2), factors (0196 step 13, 1.3), a column in characters (0274,
-    // 1.4), a document's marks shown (0274 step 7, 1.5) or TTF and OTF fonts (step 8, 1.6); one for a theme format still
+    // 1.4), a document's marks shown (0274 step 7, 1.5), TTF and OTF fonts (step 8, 1.6) or text colours (0439, 1.8); one for a theme format still
     // to come is refused.
     expect(manifestProblem(theme('1.1'), null)).toBeNull();
     expect(manifestProblem(theme('1.7'), null)).toBeNull();
-    expect(manifestProblem(theme('1.8'), null)).toMatch(/it needs a newer Kuraa/);
+    expect(manifestProblem(theme('1.8'), null)).toBeNull();
+    expect(manifestProblem(theme('1.9'), null)).toMatch(/it needs a newer Kuraa/);
     // Points: the same major, a minor no newer than this host's.
     const engines = { id: 'acme.pad', host: './host.js', brings: { features: ['acme.pad'] } };
     expect(manifestProblem({ ...engines, requires: { ...FEATURE, 'kuraa.run.engines': '1.0' } }, null)).toBeNull();
@@ -231,11 +232,11 @@ describe('components named by package', () => {
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0' }, provides: { 'sidebar.views': '1.0' } }, null)).toMatch(/it names "sidebar\.views"/);
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0', 'shell.views': '1.0' } }, null)).toBeNull();
     // A host part built against the feature contract 4, before kuraa.host 5.0 (0417 §4): refused, saying what to require.
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.page': '6.0' } }, null)).toMatch(/its host part brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "5\.0" \}\)/);
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 5\.\d+$/);
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.page': '6.0' } }, null)).toMatch(/its host part brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "6\.0" \}\)/);
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 6\.\d+ \(and serves 5\.0\)$/);
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '5.99' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Both halves: each its contract.
-    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page part brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "5\.0" \}\)/);
+    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page part brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "6\.0" \}\)/);
     expect(manifestProblem({ ...ok, page: './page.js', requires: { ...FEATURE, 'kuraa.page': '6.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...ok, requires: { ...FEATURE, 'kuraa.sandbox': '1.0' } }, null)).toMatch(/it requires "kuraa\.sandbox", which this Kuraa does not offer/);
     // A device's service at this Kuraa's version; a component's point, the host's to serve as it loads (0403, step 3).

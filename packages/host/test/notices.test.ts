@@ -6,7 +6,7 @@ import { LASTING_MS, SyncWatch, troubleOf } from '../src/syncNotices.js';
 import type { PeersStatus } from '../src/peers/peers.js';
 import type { YouSettings } from '../src/you.js';
 
-function notices(o: { you?: YouSettings | null; on?: boolean; shows?: boolean | null; pages?: boolean }) {
+function notices(o: { you?: YouSettings | null; on?: boolean; shows?: boolean | null; pages?: boolean; person?: string }) {
   const shown: SystemNotification[] = [];
   const told: [string, SystemNotification][] = [];
   const platform =
@@ -23,6 +23,7 @@ function notices(o: { you?: YouSettings | null; on?: boolean; shows?: boolean | 
     you: async () => o.you ?? null,
     on: () => o.on ?? true,
     tellPages: (ws, n) => (told.push([ws, n]), o.pages ?? true),
+    ...(o.person ? { person: () => o.person! } : {}),
     log: () => undefined,
   };
   return { n: new Notices(options), shown, told };
@@ -39,6 +40,25 @@ describe('notices (0391)', () => {
     expect(b.shown[0]!.open).toBeUndefined();
     expect(b.shown[0]!.tag).toMatch(/^update:/);
     expect(b.told).toEqual([]);
+  });
+
+  it('says whose it is, on a device several people are signed in on (0479)', async () => {
+    const a = notices({ shows: true, person: '0123456789abcdef' });
+    await a.n.say('w1', { kind: 'done', title: 'Ready', path: 'a.md', tag: 't' });
+    await a.n.say(null, { kind: 'update', title: 'Kuraa 1.0 is ready' });
+    expect(a.shown).toEqual([
+      { title: 'Ready', tag: 't', open: { workspace: 'w1', path: 'a.md', person: '0123456789abcdef' }, person: '0123456789abcdef' },
+      expect.objectContaining({ person: '0123456789abcdef' }),
+    ]);
+    // As the app is given it: whose, in what a click opens too.
+    const said: unknown[] = [];
+    const p = makePlatform({ notify: '1.2' }, async (service, method, args) => void said.push([service, method, args]));
+    void p.get('notify')!.show(a.shown[0]!);
+    void p.get('notify')!.clear!('first');
+    expect(said).toEqual([
+      ['notify', 'show', [{ title: 'Ready', tag: 't', open: { workspace: 'w1', path: 'a.md', person: '0123456789abcdef' }, person: '0123456789abcdef' }]],
+      ['notify', 'clear', ['first']],
+    ]);
   });
 
   it("tells the workspace's pages where the host has no app", async () => {

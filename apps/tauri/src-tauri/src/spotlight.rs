@@ -4,7 +4,9 @@
 // chosen in Spotlight opens the app with an NSUserActivity, which the app's delegate (tao's) passes over unless it is
 // the web's: so its two methods for one are replaced here as the app starts, a search result's link followed as
 // another app's would be (links.rs), any other passed on to tao's own. Offered only from the app as it is bundled: the
-// index is the bundle's. Elsewhere none (Windows' own search finds the files themselves).
+// index is the bundle's. Elsewhere none (Windows' own search finds the files themselves). On a computer several people
+// are signed in on at once (0479), each document is its person's: kept in their domain (`<person>.<workspace>`), its
+// link saying whose it is, so that one person's are taken out alone.
 use serde_json::Value;
 
 /// Whether the app gives the system's search: a Mac's, run from its bundle.
@@ -26,9 +28,23 @@ fn encoded(s: &str) -> String {
     s.bytes().map(|b| if unreserved(b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
-/// What a document is known by in the index: the link that opens it.
-pub fn id(workspace: &str, path: &str) -> String {
-    format!("kuraa://open?workspace={}&path={}", encoded(workspace), encoded(path))
+/// What a document is known by in the index: the link that opens it, and whose it is where it is someone's (0479).
+pub fn id(workspace: &str, path: &str, person: Option<&str>) -> String {
+    let whose = person.map(|p| format!("&person={}", encoded(p))).unwrap_or_default();
+    format!("kuraa://open?workspace={}&path={}{whose}", encoded(workspace), encoded(path))
+}
+
+/// The domain a workspace's documents are kept in: their person's within it, where they are someone's (0479), so that
+/// all of one person's are taken out by theirs.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn domain(workspace: &str, person: Option<&str>) -> String {
+    person.map_or_else(|| workspace.to_string(), |p| format!("{p}.{workspace}"))
+}
+
+/// Whose, as the host says it: a word of letters and digits, never empty.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn person_of(v: Option<&Value>) -> Option<&str> {
+    v.and_then(Value::as_str).filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric()))
 }
 
 /// The host's call: `put`, `remove`, `forget`, `clear`; answered once the index has it.
@@ -51,7 +67,7 @@ pub async fn call(method: &str, args: Vec<Value>) -> Result<Value, String> {
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use super::id;
+    use super::{domain, id, person_of};
     use block2::RcBlock;
     use objc2::rc::Retained;
     use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
@@ -85,6 +101,7 @@ mod mac {
     /// A document given by the host, as an item of the index: none where it lacks what it is known by.
     fn item(i: &Value) -> Option<Retained<CSSearchableItem>> {
         let (ws, path, title) = (i["workspace"].as_str()?, i["path"].as_str()?, i["title"].as_str()?);
+        let person = person_of(i.get("person"));
         let set = unsafe { CSSearchableItemAttributeSet::initWithContentType(CSSearchableItemAttributeSet::alloc(), UTTypeText) };
         let title = NSString::from_str(title);
         unsafe {
@@ -100,8 +117,8 @@ mod mac {
         Some(unsafe {
             CSSearchableItem::initWithUniqueIdentifier_domainIdentifier_attributeSet(
                 CSSearchableItem::alloc(),
-                Some(&NSString::from_str(&id(ws, path))),
-                Some(&NSString::from_str(ws)),
+                Some(&NSString::from_str(&id(ws, path, person))),
+                Some(&NSString::from_str(&domain(ws, person))),
                 &set,
             )
         })
@@ -117,14 +134,19 @@ mod mac {
             }
             "remove" => {
                 let ws = first.as_str().unwrap_or_default();
-                let ids: Vec<String> = args.get(1).and_then(Value::as_array).map(|ps| ps.iter().filter_map(Value::as_str).map(|p| id(ws, p)).collect()).unwrap_or_default();
+                let person = person_of(args.get(2));
+                let ids: Vec<String> = args.get(1).and_then(Value::as_array).map(|ps| ps.iter().filter_map(Value::as_str).map(|p| id(ws, p, person)).collect()).unwrap_or_default();
                 unsafe { index.deleteSearchableItemsWithIdentifiers_completionHandler(&strings(&ids), Some(&answered(tx))) };
             }
             "forget" => {
-                let ws = first.as_str().unwrap_or_default().to_string();
+                let ws = domain(first.as_str().unwrap_or_default(), person_of(args.get(1)));
                 unsafe { index.deleteSearchableItemsWithDomainIdentifiers_completionHandler(&strings(&[ws]), Some(&answered(tx))) };
             }
-            "clear" => unsafe { index.deleteAllSearchableItemsWithCompletionHandler(Some(&answered(tx))) },
+            // One person's (0479): their domain, and every workspace's within it; else all of Kuraa's.
+            "clear" => match person_of(args.first()) {
+                Some(p) => unsafe { index.deleteSearchableItemsWithDomainIdentifiers_completionHandler(&strings(&[p.to_string()]), Some(&answered(tx))) },
+                None => unsafe { index.deleteAllSearchableItemsWithCompletionHandler(Some(&answered(tx))) },
+            },
             _ => return Err(format!("The app gives its host no searchIndex.{method}.")),
         }
         Ok(())
@@ -216,7 +238,18 @@ mod tests {
 
     #[test]
     fn a_document_is_known_by_the_link_that_opens_it() {
-        assert_eq!(id("w1", "a/b c+d.md"), "kuraa://open?workspace=w1&path=a%2Fb%20c%2Bd.md");
-        assert_eq!(id("w-1", "é.md"), "kuraa://open?workspace=w-1&path=%C3%A9.md");
+        assert_eq!(id("w1", "a/b c+d.md", None), "kuraa://open?workspace=w1&path=a%2Fb%20c%2Bd.md");
+        assert_eq!(id("w-1", "é.md", None), "kuraa://open?workspace=w-1&path=%C3%A9.md");
+        assert_eq!(id("w1", "a.md", Some("0123456789abcdef")), "kuraa://open?workspace=w1&path=a.md&person=0123456789abcdef");
+    }
+
+    #[test]
+    fn a_persons_documents_are_kept_in_their_domain() {
+        assert_eq!(domain("w1", None), "w1");
+        assert_eq!(domain("w1", Some("first")), "first.w1");
+        assert_eq!(person_of(Some(&serde_json::json!("0123456789abcdef"))), Some("0123456789abcdef"));
+        assert_eq!(person_of(Some(&serde_json::json!("a.b"))), None);
+        assert_eq!(person_of(Some(&serde_json::json!(""))), None);
+        assert_eq!(person_of(None), None);
     }
 }

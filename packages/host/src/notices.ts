@@ -11,6 +11,8 @@ import type { YouSettings } from './you.js';
 export interface NoticesOptions {
   /** The device's platform, as its app offers it to the host. */
   platform: Platform;
+  /** Whose they are, on a device several people are signed in on (0479): `SystemNotification.person`. */
+  person?(): string;
   /** The person's settings, where the hub keeps them; null: none (each kind on). */
   you(): Promise<YouSettings | null>;
   /** Whether the component is on here (this device has it on: a device's feature, 0417 §10), the notice of a workspace or of none. */
@@ -32,12 +34,14 @@ export class Notices {
     if (!notice || !this.o.on(workspace)) return 'off';
     const you = await this.o.you().catch(() => null);
     if (!noticeKindOn(you?.features?.[NOTIFICATIONS_FEATURE], notice.kind)) return 'off';
+    const person = this.o.person?.();
     const n: SystemNotification = {
       title: notice.title,
       ...(notice.body ? { body: notice.body } : {}),
       // Each with a tag: told to several pages at once (a browser's tabs), it is shown once.
       tag: notice.tag ?? `${notice.kind}:${randomBytes(9).toString('base64url')}`,
-      ...(workspace ? { open: { workspace, ...(notice.path ? { path: notice.path } : {}) } } : {}),
+      ...(workspace ? { open: { workspace, ...(notice.path ? { path: notice.path } : {}), ...(person ? { person } : {}) } } : {}),
+      ...(person ? { person } : {}),
     };
     const notify = this.o.platform.get('notify');
     if (notify) {

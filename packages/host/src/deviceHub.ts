@@ -18,6 +18,7 @@ import { deleteKeys, personFile, severalPeople } from './peers/person.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
+import { personTag } from './systemSearch.js';
 import type { RunningHub } from './hub.js';
 
 /** What a hub is told of the people on its device (HubOptions.people). */
@@ -45,6 +46,12 @@ export interface PeopleOnHub {
   signInAlso?(folder: string): Promise<{ url: string; token: string }>;
   /** This hub is one beside the window's person's (0479): signing out closes it alone, and nothing takes its place. */
   alongside?: boolean;
+  /**
+   * Whose a link, a search result or a notification is (0479), by whose it says it is (`person`, as the system was told:
+   * `personTag`), else by a workspace (its id or name) the hub of someone else signed in here lists: `mine` where it is
+   * this hub's person's; someone else signed in, by folder and name; null where no one signed in here is.
+   */
+  whose?(o: { workspace?: string; person?: string }): Promise<'mine' | { folder: string; name: string | null } | null>;
   /**
    * Forget someone whose keys were deleted, with the workspaces kept for them: refused, naming them, where one has work
    * no other device is known to hold, unless `force`.
@@ -100,6 +107,11 @@ export interface DeviceHubOptions {
   memory?: DeviceMemory;
   /** How long after memory was last short the hubs closed for it start again, in ms (tests). Default ten minutes. */
   wakeMs?: number;
+  /**
+   * Someone signed in beside the window's person signed out (0479), their hub closed: for the app to put what is theirs
+   * out of sight (a phone's Files app). The window's person signing out is the next hub's start.
+   */
+  signedOut?(folder: string): void;
   log(m: string): void;
 }
 
@@ -255,6 +267,11 @@ export class DeviceHub {
       if (leaving) await this.letGo(leaving, folder, o);
       await people.signOutAlso(folder);
       this.o.log(`signed out: ${folder || 'the first person'}, beside the others`);
+      try {
+        this.o.signedOut?.(folder);
+      } catch (e) {
+        this.o.log(`after signing out ${folder || 'the first person'}: ${(e as Error).message}`);
+      }
     });
   }
 
@@ -344,6 +361,7 @@ export class DeviceHub {
         return { url: h.url, token: h.token };
       },
       ...(alongside ? { alongside: true } : {}),
+      whose: (o) => this.whose(folder, o),
       forget: (f, o) => this.forget(f, o),
     };
     return { folder, file, data: DevicePeople.dataOf(this.o.data, folder), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control, ...(alongside ? { alongside: true } : {}) };
@@ -365,6 +383,22 @@ export class DeviceHub {
       }
     })();
     return started;
+  }
+
+  /** Whose a link, result or notification is, asked by the hub of `asking` (PeopleOnHub.whose). */
+  private async whose(asking: string, o: { workspace?: string; person?: string }): Promise<'mine' | { folder: string; name: string | null } | null> {
+    const people = this.o.people!;
+    if (o.person !== undefined && o.person === personTag(asking)) return 'mine';
+    const window = people.signedIn();
+    const others = [window, ...people.alsoSignedIn()].filter((f) => f !== asking);
+    let folder: string | undefined;
+    if (o.person !== undefined) folder = others.find((f) => personTag(f) === o.person);
+    else if (o.workspace) {
+      const lower = o.workspace.toLocaleLowerCase();
+      folder = others.find((f) => (f === window ? this.running : this.others.get(f))?.hub.list().some((w) => w.id === o.workspace || w.name.toLocaleLowerCase() === lower));
+    }
+    if (folder === undefined) return o.person === undefined ? 'mine' : null;
+    return { folder, name: (await people.list()).find((p) => p.folder === folder)?.name ?? null };
   }
 
   /** The hub of someone signed in beside the window's person, started on its own address. */

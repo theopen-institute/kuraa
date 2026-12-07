@@ -9,12 +9,14 @@ import { MOST_TEXT, searchItem, SystemSearch, type SearchedWorkspace } from '../
 
 /** The system's index, as calls to it. */
 function index() {
-  const calls: (['put', SearchItem[]] | ['remove', string, string[]] | ['forget', string] | ['clear'])[] = [];
+  // Whose (0479), where it is said.
+  const calls: unknown[][] = [];
+  const whose = (person: string | undefined) => (person === undefined ? [] : [person]);
   const service: SearchIndexService = {
     put: async (items) => void calls.push(['put', items]),
-    remove: async (ws, paths) => void calls.push(['remove', ws, paths]),
-    forget: async (ws) => void calls.push(['forget', ws]),
-    clear: async () => void calls.push(['clear']),
+    remove: async (ws, paths, person) => void calls.push(['remove', ws, paths, ...whose(person)]),
+    forget: async (ws, person) => void calls.push(['forget', ws, ...whose(person)]),
+    clear: async (person) => void calls.push(['clear', ...whose(person)]),
   };
   return { service, calls, take: () => calls.splice(0) };
 }
@@ -68,9 +70,10 @@ describe('the system search', () => {
     });
     await s.keep([w], ['w1']);
     const first = i.take();
-    expect(first[0]).toEqual(['clear']);
+    // The first person's, as each person's is theirs (0479).
+    expect(first[0]).toEqual(['clear', 'first']);
     expect(first[1]?.[0]).toBe('put');
-    expect((first[1] as ['put', SearchItem[]])[1].map((x) => x.path)).toEqual(['a.md', 'b.md']);
+    expect((first[1] as ['put', SearchItem[]])[1].map((x) => [x.path, x.person])).toEqual([['a.md', 'first'], ['b.md', 'first']]);
     expect(first).toHaveLength(2);
     expect(JSON.parse(await readFile(file, 'utf8')).workspaces.w1.items['a.md'][0]).toBe('file:1');
 
@@ -88,7 +91,7 @@ describe('the system search', () => {
     expect((put[0] as ['put', SearchItem[]])[1].map((x) => x.path)).toEqual(['b.md', 'c.md']);
     delete w.docs['b.md'];
     await s.keep([w], ['w1']);
-    expect(i.take()).toEqual([['remove', 'w1', ['b.md']]]);
+    expect(i.take()).toEqual([['remove', 'w1', ['b.md'], 'first']]);
   });
 
   it('gives every document again when its workspace is renamed, and forgets a workspace off the list', async () => {
@@ -106,7 +109,7 @@ describe('the system search', () => {
     await s.keep([w], ['w1', 'w2']);
     expect(i.take()).toEqual([]);
     await s.keep([w], ['w1']);
-    expect(i.take()).toEqual([['forget', 'w2']]);
+    expect(i.take()).toEqual([['forget', 'w2', 'first']]);
   });
 
   it('starts again from nothing where its record is of another version', async () => {
@@ -118,24 +121,31 @@ describe('the system search', () => {
     expect(calls.map((c) => c[0])).toEqual(['clear', 'put']);
   });
 
-  it('takes out the last person’s documents where another is signed in on the device (0402)', async () => {
+  it('keeps each person’s their own, taking out what a record of someone else’s or from before held (0402, 0479)', async () => {
     const { i, file } = await search();
     const w = workspace('w1', 'T', { 'a.md': { title: 'A', text: 'A', stamp: 'file:1' } });
-    // The first person's, as every record before 0402: no owner said.
-    await new SystemSearch({ index: i.service, file, log: () => undefined }).keep([w], ['w1']);
-    expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
-    expect(JSON.parse(await readFile(file, 'utf8')).owner).toBeUndefined();
-    // Another person's hub: what the system holds is not theirs, so it is cleared before theirs is given.
-    const theirs = workspace('w2', 'U', { 'b.md': { title: 'B', text: 'B', stamp: 'file:1' } });
-    await new SystemSearch({ index: i.service, file, owner: '0123456789abcdef', log: () => undefined }).keep([theirs], ['w2']);
-    expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
-    expect(JSON.parse(await readFile(file, 'utf8')).owner).toBe('0123456789abcdef');
+    // Someone else's hub: their documents given as theirs, the record theirs.
+    const grace = new SystemSearch({ index: i.service, file, owner: '0123456789abcdef', log: () => undefined });
+    await grace.keep([w], ['w1']);
+    const given = i.take();
+    expect(given[0]).toEqual(['clear', '0123456789abcdef']);
+    expect((given[1] as ['put', SearchItem[]])[1][0]!.person).toBe('0123456789abcdef');
+    expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ version: 2, owner: '0123456789abcdef' });
     // Theirs again: nothing changed, nothing given.
-    await new SystemSearch({ index: i.service, file, owner: '0123456789abcdef', log: () => undefined }).keep([theirs], ['w2']);
+    await new SystemSearch({ index: i.service, file, owner: '0123456789abcdef', log: () => undefined }).keep([w], ['w1']);
     expect(i.take()).toEqual([]);
-    // The first person back: cleared, and theirs given again.
+    // Their folder another's now: theirs taken out, by whose they were, before this person's are given.
     await new SystemSearch({ index: i.service, file, log: () => undefined }).keep([w], ['w1']);
-    expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
+    expect(i.take().map((c) => c.slice(0, 2))).toEqual([['clear', '0123456789abcdef'], ['clear', 'first'], ['put', expect.anything()]]);
+    // Its leaving: theirs alone cleared.
+    await grace.clearAll();
+    expect(i.take()).toEqual([['clear', '0123456789abcdef']]);
+
+    // A record from before each person's were their own (version 1): each of its workspaces taken out as it was given,
+    // by its id alone, then this person's given as theirs.
+    await writeFile(file, JSON.stringify({ version: 1, owner: '0123456789abcdef', workspaces: { w1: { name: 'T', items: {} }, w2: { name: 'U', items: {} } } }));
+    await new SystemSearch({ index: i.service, file, log: () => undefined }).keep([w], ['w1']);
+    expect(i.take().map((c) => c.slice(0, 2))).toEqual([['forget', 'w1'], ['forget', 'w2'], ['clear', 'first'], ['put', expect.anything()]]);
   });
 
   it('clears everything for good as its person leaves the device, a forgetting under way writing nothing after (0402)', async () => {
@@ -148,7 +158,7 @@ describe('the system search', () => {
     await forgetting;
     await s.keep([w], ['w1']);
     await s.forget('w1');
-    expect(i.take().filter((c) => c[0] !== 'forget')).toEqual([['clear']]);
+    expect(i.take().filter((c) => c[0] !== 'forget')).toEqual([['clear', 'first']]);
     await expect(readFile(file, 'utf8')).rejects.toThrow();
   });
 
@@ -162,9 +172,15 @@ describe('the system search', () => {
     const p = makePlatform({ searchIndex: 1 }, async (service, method, args) => void said.push([service, method, args]));
     void p.get('searchIndex')!.put([{ workspace: 'w', path: 'a.md', title: 'A', extra: 1 } as SearchItem]);
     void p.get('searchIndex')!.forget('w');
+    void p.get('searchIndex')!.put([{ workspace: 'w', path: 'b.md', title: 'B', person: 'first' }]);
+    void p.get('searchIndex')!.forget('w', 'first');
+    void p.get('searchIndex')!.clear('0123456789abcdef');
     expect(said).toEqual([
       ['searchIndex', 'put', [[{ workspace: 'w', path: 'a.md', title: 'A' }]]],
       ['searchIndex', 'forget', ['w']],
+      ['searchIndex', 'put', [[{ workspace: 'w', path: 'b.md', title: 'B', person: 'first' }]]],
+      ['searchIndex', 'forget', ['w', 'first']],
+      ['searchIndex', 'clear', ['0123456789abcdef']],
     ]);
   });
 });

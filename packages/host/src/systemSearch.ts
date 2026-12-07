@@ -6,7 +6,11 @@
 //
 // What was given is kept beside the hub's list of workspaces (`.kuraa-system-search.json`: each workspace's documents,
 // by path, with the index's stamp and a hash of what was given). Where that is gone or from another version, the
-// system's index of Kuraa's is cleared and everything given again: what it has is never left unknown.
+// system's index of this person's is cleared and everything given again: what it has is never left unknown.
+//
+// Each person's their own (0479): on a device several people are signed in on at once, each hub gives its person's
+// documents as theirs (`SearchItem.person`, their domain in the index `<person>.<workspace>`), keeps its record in its
+// person's data, and clears theirs alone; a click on one says whose it is.
 import { readFile, rm } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
@@ -15,8 +19,16 @@ import { hashing } from './crypto.js';
 import { writeAtomic } from './files.js';
 import type { Host } from './host.js';
 
-/** What the record's form is: another, and everything is given again. */
-const RECORD_VERSION = 1;
+/** What the record's form is: another, and everything is given again. 2: each person's own (0479). */
+const RECORD_VERSION = 2;
+
+/**
+ * Whose a document or notification is, as the system is told (0479): a person's folder on the device, the first
+ * person's (`''`) as `first`. A word of letters and digits, as the platform asks.
+ */
+export function personTag(folder: string | undefined): string {
+  return folder || 'first';
+}
 /** The most of a document's words given: the start of a long one is what a search is likely to find it by. */
 export const MOST_TEXT = 100_000;
 /** The most of a file read for its words, as the workspace's index reads it. */
@@ -50,13 +62,13 @@ export interface SearchedWorkspace {
   host: Pick<Host, 'workspaceIndex' | 'typeFor' | 'liveTextOf' | 'dir' | 'log'>;
 }
 
-/** The record as read: null where there is none, or none of this version. */
-export function recordOf(text: string | null): Record | null {
+/** The record as read: null where there is none, or none of this version (`version`: of another, as from before). */
+export function recordOf(text: string | null, version = RECORD_VERSION): Record | null {
   if (text === null) return null;
   try {
     const o = JSON.parse(text) as Partial<Record>;
-    if (o?.version !== RECORD_VERSION || !o.workspaces || typeof o.workspaces !== 'object') return null;
-    return { version: RECORD_VERSION, ...(typeof o.owner === 'string' && o.owner ? { owner: o.owner } : {}), workspaces: o.workspaces };
+    if (o?.version !== version || !o.workspaces || typeof o.workspaces !== 'object') return null;
+    return { version, ...(typeof o.owner === 'string' && o.owner ? { owner: o.owner } : {}), workspaces: o.workspaces };
   } catch {
     return null;
   }
@@ -112,17 +124,30 @@ export class SystemSearch {
     },
   ) {}
 
+  /** Whose documents these are, as the system is told (0479). */
+  private get person(): string {
+    return personTag(this.o.owner);
+  }
+
   private async load(): Promise<Record> {
     if (this.record) return this.record;
     if (!this.loaded) {
       this.loaded = true;
-      this.record = recordOf(await readFile(this.o.file, 'utf8').catch(() => null));
-      // Someone else's documents (0402: the last person signed in on this device): none of them left for this one.
-      if (this.record && (this.record.owner ?? '') !== (this.o.owner ?? '')) this.record = null;
+      const text = await readFile(this.o.file, 'utf8').catch(() => null);
+      this.record = recordOf(text);
+      // Someone else's documents (a folder that was theirs): theirs taken out, none of them left for this one.
+      if (this.record && (this.record.owner ?? '') !== (this.o.owner ?? '')) {
+        await this.o.index.clear(personTag(this.record.owner));
+        this.record = null;
+      }
+      // Given before each person's were their own (version 1, the device's one record): each of its workspaces taken
+      // out as it was given, under its id alone.
+      const before = this.record ? null : recordOf(text, 1);
+      for (const id of Object.keys(before?.workspaces ?? {})) await this.o.index.forget(id);
     }
     if (!this.record) {
-      // Nothing known of what the system has of Kuraa's, or not this person's: none of it kept.
-      await this.o.index.clear();
+      // Nothing known of what the system has of this person's: none of it kept.
+      await this.o.index.clear(this.person);
       this.record = { version: RECORD_VERSION, ...(this.o.owner ? { owner: this.o.owner } : {}), workspaces: {} };
       await this.save();
     }
@@ -159,13 +184,14 @@ export class SystemSearch {
   }
 
   /**
-   * Everything of Kuraa's taken out of the system's search, its record with it, and nothing given or kept from now on
-   * (0402: its person leaving the device): a round or a workspace's forgetting under way meanwhile writes nothing.
+   * Everything of its person's taken out of the system's search, its record with it, and nothing given or kept from now
+   * on (0402: its person leaving the device; 0479: theirs alone): a round or a workspace's forgetting under way meanwhile
+   * writes nothing.
    */
   async clearAll(): Promise<void> {
     this.ended = true;
     await this.busy?.catch(() => undefined);
-    await this.o.index.clear();
+    await this.o.index.clear(this.person);
     this.record = null;
     await rm(this.o.file, { force: true });
   }
@@ -175,7 +201,7 @@ export class SystemSearch {
     if (this.ended) return;
     const record = await this.load();
     if (!record.workspaces[id]) return;
-    await this.o.index.forget(id);
+    await this.o.index.forget(id, this.person);
     delete record.workspaces[id];
     await this.save();
   }
@@ -208,7 +234,7 @@ export class SystemSearch {
       }
       const text = await this.wordsOf(ws, doc.path);
       if (text === null) continue;
-      const item = searchItem(ws, doc.path, doc.title, text);
+      const item = { ...searchItem(ws, doc.path, doc.title, text), person: this.person };
       const hash = hashOf(item);
       if (had && had[1] === hash) {
         // Its stamp changed (its room closed, its file touched), not what is given.
@@ -223,7 +249,7 @@ export class SystemSearch {
     await send();
     const gone = Object.keys(before).filter((p) => !now[p]);
     if (gone.length) {
-      await this.o.index.remove(ws.id, gone);
+      await this.o.index.remove(ws.id, gone, this.person);
       changed = true;
     }
     if (!changed) return;

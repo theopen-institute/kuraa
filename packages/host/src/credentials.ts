@@ -19,8 +19,11 @@ import { keyStorePlace } from './peers/person.js';
 
 /** The system's key store, where this device's app offers it (0391): set once by the hub that keeps the person. */
 let keyStore: KeyStoreService | null = null;
-/** Said where the store fails: the hub's log. */
+/** Said where the store fails: the hub's log; a person's own hub's for theirs (keyStorePlace, 0479). */
 let storeLog: (m: string) => void = () => undefined;
+
+/** Where what the key store does with something kept at `path` is said: its person's hub's log, else the device's. */
+const logFor = (path: string): ((m: string) => void) => keyStorePlace(path)?.log ?? storeLog;
 
 /** What a person's credentials are named by in the key store, on a device several people use (0402): by their folder. */
 export const keyStorePrefix = (folder: string): string => (folder ? `people/${folder}/` : '');
@@ -34,8 +37,11 @@ export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => 
   if (log) storeLog = log;
 }
 
-/** The system's key store as useKeyStore was given it, and where it fails, said; null where there is none. */
-export const systemKeyStore = (): { store: KeyStoreService; log: (m: string) => void } | null => (keyStore ? { store: keyStore, log: storeLog } : null);
+/**
+ * The system's key store as useKeyStore was given it, and where it fails, said (for something kept at `path`: its
+ * person's hub's log); null where there is none.
+ */
+export const systemKeyStore = (path?: string): { store: KeyStoreService; log: (m: string) => void } | null => (keyStore ? { store: keyStore, log: path ? logFor(path) : storeLog } : null);
 
 /**
  * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
@@ -115,7 +121,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
       // Its credential in the store: none here where there is none (no app, or another device's file).
       if (!store) return null;
       const credential = await store.get(keyStoreName(file)).catch((e: Error) => {
-        storeLog(`the key store did not give ${keyStoreName(file)}: ${e.message}`);
+        logFor(file)(`the key store did not give ${keyStoreName(file)}: ${e.message}`);
         throw e;
       });
       if (credential === null) return null;
@@ -125,7 +131,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
     }
     if (typeof v.credential !== 'string' || !this.valid(v)) return null;
     // Kept in its file before the store was there: moved over.
-    if (store) await this.write(id, v).catch((e: Error) => storeLog(`${keyStoreName(file)} stays in its file: ${e.message}`));
+    if (store) await this.write(id, v).catch((e: Error) => logFor(file)(`${keyStoreName(file)} stays in its file: ${e.message}`));
     return v;
   }
 
@@ -135,7 +141,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
     await mkdir(this.dir, { recursive: true });
     const store = keyStore;
     if (store) {
-      const stored = await store.set(keyStoreName(file), value.credential).then(() => true, (e: Error) => (storeLog(`the key store did not take ${keyStoreName(file)}, kept in its file: ${e.message}`), false));
+      const stored = await store.set(keyStoreName(file), value.credential).then(() => true, (e: Error) => (logFor(file)(`the key store did not take ${keyStoreName(file)}, kept in its file: ${e.message}`), false));
       if (stored) {
         const { credential: _, ...rest } = value;
         await writePrivate(file, JSON.stringify({ ...rest, inKeyStore: true }));
@@ -160,7 +166,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
   /** Removed from this computer, with the component's folder (and from the key store). */
   async remove(id: string): Promise<void> {
     await rm(this.file(id), { force: true });
-    await keyStore?.remove(keyStoreName(this.file(id))).catch((e: Error) => storeLog(`the key store did not let go of ${keyStoreName(this.file(id))}: ${e.message}`));
+    await keyStore?.remove(keyStoreName(this.file(id))).catch((e: Error) => logFor(this.file(id))(`the key store did not let go of ${keyStoreName(this.file(id))}: ${e.message}`));
     await rm(join(this.dir, 'cache', id), { recursive: true, force: true });
     this.kept.set(id, Promise.resolve(null));
   }
@@ -217,7 +223,7 @@ export async function credentialsIn(dir: string): Promise<CredentialHere[]> {
  */
 export async function forgetCredentials(list: CredentialHere[]): Promise<void> {
   for (const c of list) {
-    if (c.inKeyStore) await keyStore?.remove(keyStoreName(c.file)).catch((e: Error) => storeLog(`the key store did not let go of ${keyStoreName(c.file)}: ${e.message}`));
+    if (c.inKeyStore) await keyStore?.remove(keyStoreName(c.file)).catch((e: Error) => logFor(c.file)(`the key store did not let go of ${keyStoreName(c.file)}: ${e.message}`));
     await rm(c.file, { force: true });
     await rm(join(dirname(c.file), 'cache', c.name.slice(c.name.indexOf('/') + 1)), { recursive: true, force: true });
   }

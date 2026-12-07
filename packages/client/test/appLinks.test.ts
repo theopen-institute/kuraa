@@ -97,4 +97,27 @@ describe('links to Kuraa (0391)', () => {
     await followLink('kuraa://what', a);
     expect(a.notify.mock.calls.map((c) => c[1])).toEqual(['warn', 'warn', 'warn', 'warn']);
   });
+
+  it('opens one of someone else’s signed in on this device nowhere but theirs, saying whose (0479)', async () => {
+    expect(parseLink('kuraa://open?workspace=w1&path=a.md&person=0123456789abcdef')).toEqual({ action: 'open', workspace: 'w1', path: 'a.md', person: '0123456789abcdef' });
+    // Grace is signed in beside this window's person, Ada; her workspace w1 has the same id as Ada's.
+    const whose = vi.fn(async (o: { workspace?: string; person?: string }) => (o.person === 'first' ? 'mine' : o.person === 'grace' || o.workspace === 'Diary' ? { name: 'Grace' } : o.person ? null : 'mine') as 'mine' | { name: string } | null);
+    const a = { ...context({ files: ['a.md'] }), whose };
+    await followLink('kuraa://open?workspace=w1&path=a.md&person=grace', a);
+    expect(a.openIn).not.toHaveBeenCalled();
+    expect(a.notify).toHaveBeenLastCalledWith(expect.stringContaining('Grace’s'), 'warn');
+    // Ada's own, said so: opened.
+    await followLink('kuraa://open?workspace=w1&path=a.md&person=first', a);
+    expect(a.openIn).toHaveBeenLastCalledWith('w1', 'a.md');
+    // Someone no longer signed in here: nothing opened in Ada's in its place.
+    a.openIn.mockClear();
+    await followLink('kuraa://open?workspace=w1&person=fedcba9876543210', a);
+    expect(a.openIn).not.toHaveBeenCalled();
+    // Saying no one's (Shortcuts): Ada's list first; a workspace only Grace has, said to be hers.
+    await followLink('kuraa://add?workspace=Diary&path=a.md&text=x', a);
+    expect(a.notify).toHaveBeenLastCalledWith(expect.stringContaining('Grace’s'), 'warn');
+    expect(a.appendToFile).not.toHaveBeenCalled();
+    await followLink('kuraa://open?workspace=Notes', a);
+    expect(a.openIn).toHaveBeenLastCalledWith('w1');
+  });
 });

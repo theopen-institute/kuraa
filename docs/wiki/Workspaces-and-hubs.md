@@ -29,7 +29,9 @@ device connected now if one is, else from the one heard from latest; a device re
 named, and neither is one not heard from in two weeks while another has been, such as the old copy of the app on a
 phone where it was deleted and installed again ([0464](../decisions/0464-offered-from-devices-still-about.md)). One shows once this computer's settings have synced with a computer that holds it:
 under the list, a line says when your settings are still coming from another device, or which of your
-devices are connected, or when one last was. A workspace made on one computer can take a few minutes to
+devices are connected, or when one last was. In the menu, a workspace whose devices are all offline has a
+small offline icon after its name instead, saying which and when one was last connected
+([0480](../decisions/0480-offline-said-by-an-icon.md)). A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
 
 In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),

@@ -1796,6 +1796,8 @@ export const S = {
      * copy from them (0464), not "on" them, which read as if it were on this device already.
      */
     elsewhere: (name: string, on: string[], backups: string[] = []) => `Copy ${quote(name)} here from ${on.length ? either(on) : `your backup at ${backups[0] ?? ''}`}…`,
+    /** Its icon's words, where every computer of yours holding it is offline (0480, in place of 0461's line under them). */
+    holdersOffline: (on: string[], ago: string | null) => `${list(on)} ${on.length > 1 ? 'are' : 'is'} offline${ago ? ` (last connected ${ago})` : ''}.`,
     /** Where none of your computers holding it answers, or none holds it, it comes from its backup (0445). */
     openHereAsk: (name: string, on: string[], backups: string[] = []) => {
       if (!on.length) return `Copy ${quote(name)} to this device from your backup at ${backups[0] ?? ''}?`;

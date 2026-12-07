@@ -29,6 +29,7 @@ export { SHELL_SURFACES, SHELL_SURFACES_2, surfaceIdOf, type NavigationRegion, t
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
 export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlocksService, type FormatsService, type FormatsService1 } from './formats.js';
 export { foldCase, matchInText, occurrences } from './matches.js';
+export { KURAA_BACKUPS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_TOOLS, type CoreServicePoint } from './services.js';
 export { KURAA_ROOMS, type Room, type RoomPeer, type RoomStanding, type RoomsService, type RoomsService1 } from './rooms.js';
 export { SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_DOCUMENT_SURFACE, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, type CitingProvider, type DocumentMenuContext, type DocumentSurface, type DocumentTab, type DocumentTabFrame, type DocumentVersionCommit, type DocumentVersionFrame, type FolderTab, type FolderTabFrame, type FolderTextProvider, type HelpItem, type LinkOpener, type NavigationView, type OpenDocument, type PageTab, type PageTabFrame, type PopupMenusProvider, type ProviderSlot, type Reveal, type SettingsPanel, type SettingsPanelFrame, type SettingsPanelPlace, type ShellCommand, type ShellMenus, type ShellMenus1, type ShellProviders, type ShellSearch, type Tab, type Tab2, type TabNavigation, type ViewNavigation } from './shell.js';
 

@@ -300,6 +300,22 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
       types(decl.type);
     }
   };
+  /**
+   * The point a service point's token names (0468), read from its declaration (`servicePoint<T>('kuraa.runs', 1)`, or
+   * the page's `coreServicePoint`), where its source is at hand; null where it is not (a kit's built declarations alone).
+   */
+  const tokenPoint = (arg: ts.Expression): string | null => {
+    const at = ts.isPropertyAccessExpression(arg) ? arg.name : arg;
+    let symbol = checker.getSymbolAtLocation(at);
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+    const decl = symbol?.valueDeclaration;
+    const made = decl && ts.isVariableDeclaration(decl) ? decl.initializer : undefined;
+    if (!made || !ts.isCallExpression(made)) return null;
+    const callee = made.expression;
+    const fn = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
+    const id = made.arguments[0];
+    return (fn === 'servicePoint' || fn === 'coreServicePoint') && id && ts.isStringLiteralLike(id) ? id.text : null;
+  };
   /** A call of a context's `service` or `platform` (a kit's, CONTEXT_KITS): the point asked for, where its name is known. */
   const asks = (call: ts.CallExpression) => {
     const callee = call.expression;
@@ -311,11 +327,13 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
     const arg = call.arguments[0];
     if (!arg) return;
     const type = checker.getTypeAtLocation(arg);
-    if (!type.isStringLiteral()) {
+    // By its point's token (0468): the point its declaration makes (`servicePoint<T>('references.libraries', 1)`).
+    const token = method === 'service' && !type.isStringLiteral() ? tokenPoint(arg) : null;
+    if (!type.isStringLiteral() && token === null) {
       used.askedUnknown = true;
       return;
     }
-    const point = method === 'platform' ? `platform.${type.value}` : servicePoint(type.value);
+    const point = token ?? (method === 'platform' ? `platform.${(type as ts.StringLiteralType).value}` : servicePoint((type as ts.StringLiteralType).value));
     used.asked[point] ??= where(call);
   };
   /** The platform's way to the network named (0417 §9): `network`, which the host cannot check there. */

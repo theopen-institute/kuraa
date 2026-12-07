@@ -622,16 +622,16 @@ export class Host {
     // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
     // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
     // The workspace's documents linked outside it (0191), for the features that keep links.
-    this.coreServices.set(LINKED_DOCUMENTS_SERVICE, () => linkedDocumentsService(this));
+    this.coreServices.set(LINKED_DOCUMENTS_SERVICE.id, () => linkedDocumentsService(this));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
-    this.coreServices.set(WORKSPACE_INDEX_SERVICE, () => this.workspaceIndex.service());
+    this.coreServices.set(WORKSPACE_INDEX_SERVICE.id, () => this.workspaceIndex.service());
     // This device's runs, for the component that shares them with the other devices (0319).
-    this.coreServices.set(RUNS_SERVICE, () => this.runs.service());
+    this.coreServices.set(RUNS_SERVICE.id, () => this.runs.service());
     // What the core renders, as a feature sends it on, and the workspace as a PDF's origin names it (0427 §5): on every
     // host, as rendering is.
-    this.coreServices.set(RENDERED_SERVICE, () => renderedService(this));
+    this.coreServices.set(RENDERED_SERVICE.id, () => renderedService(this));
     // A document type by its id (0426 H6), for a part that reads or writes text in it without importing its format.
-    this.coreServices.set(DOCUMENT_TYPES_SERVICE, () => formatsService(this));
+    this.coreServices.set(DOCUMENT_TYPES_SERVICE.id, () => formatsService(this));
     await this.features.refresh();
     const run = this.options.run;
     // What runs code (0427 §6): what the features on for the device contribute to the core's points for it.
@@ -1881,8 +1881,9 @@ export class Host {
       create: (files, o) => this.createFiles(files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),
       edit: (path, change, o) => this.editFile(path, change, o),
-      coreService: (name) => {
-        const make = this.coreServices.get(name);
+      // By its point (`kuraa.rendered`), as its token names it (0468).
+      coreService: (point) => {
+        const make = this.coreServices.get(point);
         return make ? make() : undefined;
       },
       deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),

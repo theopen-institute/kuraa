@@ -3,7 +3,7 @@
 // said where no library can be searched.
 import { describe, expect, it } from 'vitest';
 import { fakePersonContext } from '@kuraa-writer/component-fakes';
-import type { Contributed } from '@kuraa-writer/feature-kit';
+import { serviceName, servicesByName, type Contributed } from '@kuraa-writer/feature-kit';
 import { referencesFeature } from '../src/index.js';
 import { REFERENCE_LIBRARIES, type ReferenceAccount, type ReferenceLibraries, type ReferenceLibrary, type ReferenceSource } from '../src/contract.js';
 
@@ -61,7 +61,7 @@ const from = (s: ReferenceSource): Contributed<ReferenceSource>[] => [{ from: 't
 function start(o: Parameters<typeof fakePersonContext>[0] = {}) {
   const ctx = fakePersonContext({ feature: referencesFeature, ...o });
   const part = referencesFeature.person!(ctx);
-  const refs = part.services![REFERENCE_LIBRARIES] as ReferenceLibraries;
+  const refs = servicesByName(part.services)![serviceName(REFERENCE_LIBRARIES)] as ReferenceLibraries;
   return { ctx, part, refs };
 }
 

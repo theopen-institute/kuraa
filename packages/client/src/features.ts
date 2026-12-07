@@ -11,7 +11,7 @@ import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { namedAs, type FeatureSettings } from '@kuraa-writer/feature-kit';
+import { namedAs, offersOf, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -37,6 +37,10 @@ const HIDDEN_KEY = 'kuraa:features-hidden';
  */
 export const namesPoint = (points: FeaturePoints | undefined, point: string): boolean =>
   !!points && (point in points.provides || point in namedAs(PAGE_SERVED, { ...points.uses, ...points.requires }));
+
+/** The version a feature's manifest names a point at (`provides`, `requires` or `uses`), as it is written; undefined for none. */
+export const namedVersion = (points: FeaturePoints | undefined, point: string): string | undefined =>
+  points ? (points.provides[point] ?? points.requires[point] ?? points.uses[point]) : undefined;
 
 /** Whether a feature's manifest provides an extension point in its token's major (0403): `files.rows` 1 as 1.n. */
 export const providesPoint = (points: FeaturePoints | undefined, point: { id: string; version: number }): boolean => {
@@ -459,7 +463,11 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     },
     platform: (<K extends PlatformServiceName>(name: K) => platform(name)) as PageContext['platform'],
     // The core's by its point (`kuraa.documents`), the editor's, the device's, else another feature's or its own.
-    service: ((name: string) => {
+    service: ((asked: string | ServicePoint) => {
+      // By its point's token (0468) or, as before it, by name; a token of another major than its manifest names, refused.
+      const name = serviceName(asked);
+      const wrongMajor = serviceMajorProblem(asked, namedVersion(status().points, name));
+      if (wrongMajor) throw new Error(`The feature ${id}: ${wrongMajor}.`);
       const kuraa = name.startsWith('kuraa.') ? name.slice('kuraa.'.length) : null;
       if (kuraa && kuraa in host) return host[kuraa as CoreService];
       // A file shown by its format's view (`shown.view`). The editor inside a contribution (`editor.embed`) is the editor
@@ -469,19 +477,19 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         return app.shownView?.() ?? null;
       }
       // How the workspace syncs (0417 §6), only where its manifest names it: one that never says, where the app gives none.
-      if (name === KURAA_SYNC_STATE) {
+      if (name === KURAA_SYNC_STATE.id) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
         return app.syncState?.() ?? NO_SYNC_STATE;
       }
       // What a document's format does in an editor, and the blocks drawn in it (0423 §4), only where its manifest names
       // them; ones that say nothing where the app gives none.
-      if (name === KURAA_FORMATS || name === KURAA_BLOCKS) {
+      if (name === KURAA_FORMATS.id || name === KURAA_BLOCKS.id) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
-        return name === KURAA_FORMATS ? app.formats?.() ?? NO_FORMATS : app.blocks?.() ?? NO_BLOCKS;
+        return name === KURAA_FORMATS.id ? app.formats?.() ?? NO_FORMATS : app.blocks?.() ?? NO_BLOCKS;
       }
       // Documents' rooms (0423 §4), only where its manifest names them, each opened only where it says it may
       // (`workspace.live`: the document live, every component's state in it); none where the app gives none.
-      if (name === KURAA_ROOMS) {
+      if (name === KURAA_ROOMS.id) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
         const rooms = app.rooms?.();
         return rooms ? ({ open: (path, options) => {
@@ -678,9 +686,10 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
   return {
     ctx: overlay(ctx, {
       // Asked of the context's own each time (one not said throws; one not in use is null), each tracked once.
-      service: ((name: string) => {
-        const s = (ctx.service as (n: string) => object | null)(name);
+      service: ((asked: string | ServicePoint) => {
+        const s = (ctx.service as (n: string | ServicePoint) => object | null)(asked);
         if (!s || typeof s !== 'object') return s;
+        const name = serviceName(asked);
         let m = services.get(name);
         if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: tracking(s) }));
         return m.tracked;
@@ -776,7 +785,7 @@ function runningFeature(page: Page): RunningFeature {
         throw e;
       }
       const styles = part.styles ? addStyles(page.id, part.styles) : null;
-      services = ownServices(page.id, part.services);
+      services = ownServices(page.id, part.services, ctx.status().points);
       running.value = [...(part.contributes ?? [])];
       // Its contributions and services withdrawn first (what is drawn of them taken down), then its own close, then its
       // styles and what it subscribed to through its context.
@@ -794,11 +803,23 @@ function runningFeature(page: Page): RunningFeature {
   };
 }
 
-/** A page part's services (0298), only those named under its feature's id: any other said, and left out. */
-function ownServices(feature: string, given: PagePart['services']): { readonly [name: string]: object } | null {
+/**
+ * A page part's services (0298), only those named under its feature's id: any other said, and left out. Given as offers
+ * (0468) or, as before, by name; an offer of another major than its manifest provides, said and left out.
+ */
+function ownServices(feature: string, given: PagePart['services'], points?: FeaturePoints): { readonly [name: string]: object } | null {
   if (!given) return null;
   const out: { [name: string]: object } = {};
-  for (const [name, service] of Object.entries(given)) {
+  const wrong = new Set<string>();
+  for (const o of offersOf(given)) {
+    const problem = serviceMajorProblem(o.point, points?.provides[o.point.id]);
+    if (problem) {
+      console.error(`[kuraa] the feature ${feature}'s service ${o.point.id}: ${problem}: left out`);
+      wrong.add(o.point.id);
+    }
+  }
+  for (const [name, service] of Object.entries(servicesByName(given) ?? {})) {
+    if (wrong.has(name)) continue;
     if (name.slice(0, name.indexOf('.')) !== feature || !service || typeof service !== 'object') {
       console.error(`[kuraa] the feature ${feature}'s service ${name} is not one of its own (${feature}.…), or not an object: left out`);
       continue;

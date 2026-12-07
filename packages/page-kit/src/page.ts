@@ -28,7 +28,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { Budget } from '@kuraa-writer/feature-kit';
-import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Person } from '@kuraa-writer/feature-kit';
+import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Offer, Person, ServicePoint } from '@kuraa-writer/feature-kit';
 import type { PlatformServiceName, PlatformServices } from '@kuraa-writer/platform-kit';
 import type { InputOptional, RouteDef, RouteInput, RouteReply } from '@kuraa-writer/feature-kit';
 import type { FeatureWindow } from './window.js';
@@ -456,12 +456,25 @@ export interface PageContext {
    * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6); documents' rooms
    * (`kuraa.rooms`, 0423 §4: a document's live state, `workspace.live` in its `may`); what a document's format does in an
    * editor and the blocks drawn in it (`kuraa.formats`, `kuraa.blocks`, 0423 §4). Ask each time it is wanted.
+   *
+   * Asked by its point's token (0468): `ctx.service(KURAA_RENDERS)`, `ctx.service(REFERENCE_LIBRARIES)`, which gives
+   * the service's type; refused (it throws) for a token of another major than its manifest names. The core's
+   * (`always`) are always given; another feature's are null where it is not in use. Asked by name, as before 0468,
+   * until page-kit's next planned major (0434 §2).
    */
+  service<T extends object>(point: ServicePoint<T> & { readonly always: true }): T;
+  service<T extends object>(point: ServicePoint<T>): T | null;
+  /** @deprecated Since 0468: by its point's token (`ctx.service(KURAA_SYNC_STATE)`). */
   service(name: 'kuraa.sync-state'): SyncStateService;
+  /** @deprecated Since 0468: by its point's token. */
   service(name: 'kuraa.rooms'): RoomsService;
+  /** @deprecated Since 0468: by its point's token. */
   service(name: 'kuraa.formats'): FormatsService;
+  /** @deprecated Since 0468: by its point's token. */
   service(name: 'kuraa.blocks'): BlocksService;
+  /** @deprecated Since 0468: by its point's token. */
   service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
+  /** @deprecated Since 0468: by its point's token. */
   service<T extends object = object>(name: FeatureServiceName): T | null;
   /**
    * A slot's provider (0417 §7), as the part that uses one reads it: the one chosen in Settings, where it is in use,
@@ -533,10 +546,11 @@ export interface PagePart {
   /**
    * Services it offers other features' page parts (0298), each by a name under its own id (`devices.pdf-links`) that
    * its manifest provides (0403), its type published from its `/contract`: made here, its context in their closure.
-   * Another feature has one with `ctx.service(name)`, only where its manifest names it, while both are in use; gone as
-   * this part stops.
+   * Another feature has one with `ctx.service(POINT)`, only where its manifest names it, while both are in use; gone as
+   * this part stops. Given as offers (0468), `[offer(PDF_LINKS, links)]`, each checked against its point's type; a map
+   * of names, as before 0468, is taken until page-kit's next planned major (0434 §2).
    */
-  services?: { readonly [name: FeatureServiceName]: object };
+  services?: readonly Offer[] | { readonly [name: FeatureServiceName]: object };
   /** CSS put on the page while the feature is on, and taken away as it goes out of use. */
   styles?: string;
   /** Called as it goes out of use, or another workspace is opened, before what it subscribed to is undone. */

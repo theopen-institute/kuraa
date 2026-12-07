@@ -13,7 +13,7 @@
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView as PMEditorView, NodeViewConstructor } from 'prosemirror-view';
-import type { EditorUi, Format, WorkspaceFiles } from '@kuraa-writer/format-kit';
+import type { EditorUi, Format, ServiceToken, WorkspaceFiles } from '@kuraa-writer/format-kit';
 /** The points this kit describes, each at its version (0434): `kuraa.prosemirror`. */
 export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
@@ -51,8 +51,11 @@ export interface EditorContext {
    * something in use offers it; null where none does, or the manifest names none. Citing (the Library's contract's
    * `CITING_SERVICE`, its `EditorReferences`: what @ searches and puts in the bibliography) is the editor's to hand on,
    * from the provider the workspace has chosen (0417 §7), and absent where nothing cites (a component's own editor of
-   * a note gives its own). Asked each time: what is in use may change.
+   * a note gives its own). Asked each time: what is in use may change. By its point's token (0468),
+   * `ctx.service(CITING_SERVICE)`, which gives the service's type; by name until prosemirror-kit's next planned major.
    */
+  service<T extends object>(point: ServiceToken<T>): T | null;
+  /** @deprecated Since 0468: by its point's token. */
   service<T = unknown>(name: string): T | null;
 }
 

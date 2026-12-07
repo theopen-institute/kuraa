@@ -2,7 +2,7 @@
 // budget and the clock the test's. Its part is made from it as the host makes one (`feature.workspace(ctx)`), and
 // asked by its routes with `callRoute`. What the host checks beyond `may` (which files are a feature's own, who may
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
-import { documentOf, ownFile, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
+import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
 import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
 import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
 import { KEPT_NAME } from '@kuraa-writer/host-kit';
@@ -122,10 +122,14 @@ function fakeBase(o: FakeBaseOptions) {
       fake.notices.push(n);
     },
     tell: (message) => void fake.told.push({ message, path: null }),
-    service: <T extends object>(name: string): T | null => {
+    // By its point's token (0468: `kuraa.runs`) or by name (`runs`, before it); the fake's own given under either.
+    service: (<T extends object>(asked: string | { readonly id: string }): T | null => {
+      const named = serviceName(asked);
+      const short = named.startsWith('kuraa.') ? named.slice('kuraa.'.length) : named;
+      const name = o.services && !(named in o.services) && short in o.services ? short : named;
       if (!o.services || !(name in o.services)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so`);
       return (o.services[name] ?? null) as T | null;
-    },
+    }) as BaseContext['service'],
     every: clock.every,
     serial: clock.serial,
     credential: async (name) => {

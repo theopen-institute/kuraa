@@ -16,9 +16,10 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
 import type { FeatureState } from './index.js';
 import type { DocumentTabFrame } from './shell.js';
+import { coreServicePoint } from './services.js';
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.rooms 2.0 */
-export const KURAA_ROOMS = 'kuraa.rooms';
+/** The documents' rooms' service point (0468: a token, `ctx.service(KURAA_ROOMS)`), a point of the core's (POINTS). @since kuraa.rooms 2.0 */
+export const KURAA_ROOMS = coreServicePoint<RoomsService>('kuraa.rooms', 2);
 
 /** The documents' rooms (`kuraa.rooms` 2.0). @since kuraa.rooms 2.0 */
 export interface RoomsService {

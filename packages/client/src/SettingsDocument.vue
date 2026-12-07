@@ -65,7 +65,7 @@ watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, dr
     hidden: held.value?.hidden ?? [],
     ui: { askText, askConfirm },
     // The services formats offer each other (0426 step 6: R Markdown's form is drawn by format-pandoc's).
-    service: <T,>(name: string) => (held.value ? held.value.service<T>(name) : null),
+    service: ((asked: never) => (held.value ? held.value.service(asked) : null)) as FormatPageContext['service'],
   });
 }, { flush: 'post' });
 onBeforeUnmount(() => form?.destroy());

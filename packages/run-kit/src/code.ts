@@ -4,7 +4,7 @@
 // raises all four.
 import type { Readable, Writable } from 'node:stream';
 import { commentMarks, drawingText, type PackageResult, type SentComment } from '@kuraa-writer/kernel';
-import type { Download } from '@kuraa-writer/host-kit';
+import { servicePoint, type Download } from '@kuraa-writer/host-kit';
 
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 export type ChunkOutput =
@@ -853,7 +853,7 @@ export interface ToolParts {
  * it (`ctx.service<RunsService>(RUNS_SERVICE)`). The core runs the code and keeps each chunk's latest run; what goes
  * to the other devices, and how, is the component's.
  */
-export const RUNS_SERVICE = 'runs';
+export const RUNS_SERVICE = servicePoint<RunsService>('kuraa.runs', 1);
 
 /** The core's `runs` service (RUNS_SERVICE). */
 export interface RunsService {

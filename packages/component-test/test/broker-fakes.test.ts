@@ -1,7 +1,7 @@
 // The fakes of the core's hooks for brokers (0427 §5, H8a): a person part's points read and told, a part's downloads,
 // a workspace part's file beside the person's keys, and the core's `kuraa.rendered`, each as the host has them.
 import { describe, expect, it } from 'vitest';
-import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, type RenderedService } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, servicesByName, type RenderedService } from '@kuraa-writer/host-kit';
 import { fakeHostContext, fakePersonContext, fakeRendered } from '../src/fakes.js';
 
 interface Kind {
@@ -23,7 +23,7 @@ describe('the fakes of the hooks brokers stand on (0427 §5)', () => {
   it('gives a person part what is contributed to its points, and tells it as that changes', () => {
     const ctx = fakePersonContext({ feature: broker, contributions: { 'acme.kinds': [{ from: 'acme.tablet', value: { id: 'tablet' } }] } });
     const part = broker.person!(ctx);
-    const service = part.services!['acme.broker.kinds'] as { kinds(): string[]; told(): number };
+    const service = servicesByName(part.services)!['acme.broker.kinds'] as { kinds(): string[]; told(): number };
     expect(service.kinds()).toEqual(['tablet']);
     ctx.setContributions('acme.kinds', []);
     expect([service.kinds(), service.told()]).toEqual([[], 1]);
@@ -56,7 +56,7 @@ describe('the fakes of the hooks brokers stand on (0427 §5)', () => {
 
   it('gives a document’s PDF from kuraa.rendered, refused before it is rendered', async () => {
     const rendered = fakeRendered({ pdfs: { 'notes/paper.md': { pdf: new Uint8Array([37, 80, 68, 70]) } }, workspace: 'abc123', name: 'Thesis' });
-    const host = fakeHostContext({ services: { [RENDERED_SERVICE]: rendered } });
+    const host = fakeHostContext({ services: { [RENDERED_SERVICE.id]: rendered } });
     const r = host.service<RenderedService>(RENDERED_SERVICE)!;
     expect(await r.pdf('notes/paper.md')).toMatchObject({ title: 'paper', workspace: 'Thesis', origin: { workspace: 'abc123', name: 'Thesis', path: 'notes/paper.md', commit: null } });
     await expect(r.pdf('other.md')).rejects.toThrow('Render it as a PDF first.');

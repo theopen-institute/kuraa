@@ -7,7 +7,7 @@
 // host gives each only to a feature whose manifest names it.
 import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
-import { RouteError, checked, extensionPoint, isBytes, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { RouteError, checked, extensionPoint, isBytes, servicePoint, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
 
@@ -468,7 +468,13 @@ export interface BaseContext {
    * `onContributions` tells as person parts start and stop. A person part has the core's of the person alone, never a
    * workspace's (`kuraa.rendered`: null) nor a workspace part's services, and a member of one that is a workspace's
    * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws. Throws for one its manifest does not name.
+   *
+   * Asked by its point's token (0468): `ctx.service(RENDERED_SERVICE)`, `ctx.service(REFERENCE_LIBRARIES)`, which gives
+   * the service's type; refused (it throws) for a token of another major than its manifest names. By name, as before
+   * 0468, until host-kit's next planned major (0434 §2).
    */
+  service<T extends object>(point: ServicePoint<T>): T | null;
+  /** @deprecated Since 0468: by its point's token. */
   service<T extends object = object>(name: string): T | null;
   /**
    * A round on a clock (0417 §4), kept by the host: `due` every `ms`, the first after `first` ms (`ms` where unsaid).
@@ -842,10 +848,11 @@ export interface PersonPart {
    * Services it provides for the person (0427 §2: a broker's one service), each by a name under its feature's id
    * (`references.libraries`) that its manifest provides (0403): what any part of a feature whose manifest names it has
    * from `ctx.service(name)`, its own feature's workspace part among them, while the part runs. A name not under its id
-   * is logged and left out.
+   * is logged and left out. Given as offers (0468), `[offer(REFERENCE_LIBRARIES, libraries)]`; a map of names, as
+   * before 0468, is taken until host-kit's next planned major (0434 §2).
    * @since kuraa.host.person 1.0
    */
-  services?: { [name: string]: object };
+  services?: readonly Offer[] | { [name: string]: object };
   /**
    * What it brings to points, made for the person (0427 §2: a provider's contribution to its broker's point), sharing
    * what the part holds (its credential, its cache): read by the features providing those points (`ctx.contributions`),
@@ -863,9 +870,10 @@ export interface WorkspacePart {
   /**
    * Services it provides to other features' parts for this workspace, each by a name under its feature's id
    * (`library.cite`) that its manifest provides (0403): what a feature whose manifest names it has from
-   * `ctx.service(name)`, while both are on.
+   * `ctx.service(POINT)`, while both are on. Given as offers (0468), `[offer(POINT, service)]`; a map of names, as before
+   * 0468, is taken until host-kit's next planned major (0434 §2).
    */
-  services?: { [name: string]: object };
+  services?: readonly Offer[] | { [name: string]: object };
   /**
    * What it brings to points, made for this workspace (0417 §5): the core's own (`contribute(COMPILE_FOLDER, …)`,
    * `NEW_DOCUMENT`, `SEND_BACK`, `DRAFT_TEXT`, `RENDER_LINKS`, `OUTSIDE_LINKS`), sharing what the part keeps. Its
@@ -1113,7 +1121,7 @@ export interface OutsideLinkView {
  * link of one of `fields` (each by its name now or before 0207, `kuraa-` before it or not): each one's path, the field,
  * what it names, and its header's fields; each header read again only when its file changes.
  */
-export const LINKED_DOCUMENTS_SERVICE = 'linked-documents';
+export const LINKED_DOCUMENTS_SERVICE = servicePoint<LinkedDocumentsService>('kuraa.linked-documents', 1);
 /** The core's `linked-documents` service (LINKED_DOCUMENTS_SERVICE). */
 export interface LinkedDocumentsService {
   find(fields: string[]): Promise<{ path: string; field: string; value: string; fields: Record<string, unknown> }[]>;
@@ -1125,7 +1133,7 @@ export interface LinkedDocumentsService {
  * its text changes (its file's, or its room's where it is open), so that no component parses every document for
  * itself. Every document of a type with a title that this device holds, parsed by its own type.
  */
-export const WORKSPACE_INDEX_SERVICE = 'workspace-index';
+export const WORKSPACE_INDEX_SERVICE = servicePoint<WorkspaceIndexService>('kuraa.workspace-index', 1);
 
 /** A document as the workspace's index has it (WorkspaceIndexService). */
 export interface IndexedDocument {
@@ -1157,7 +1165,7 @@ export interface WorkspaceIndexService {
  * tablet: the Devices feature), and the workspace as such a file says where it came from. A workspace part's alone: a
  * person part has none (null).
  */
-export const RENDERED_SERVICE = 'rendered';
+export const RENDERED_SERVICE = servicePoint<RenderedService>('kuraa.rendered', 1);
 
 /** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). */
 export interface PdfOrigin {
@@ -1203,7 +1211,7 @@ export interface RenderedService {
  * reads and writes documents with), for a part that reads or writes text in that type without importing the format
  * (references-zotero's notes, as Pandoc Markdown). Given to every part, a person part's too.
  */
-export const DOCUMENT_TYPES_SERVICE = 'document-types';
+export const DOCUMENT_TYPES_SERVICE = servicePoint<DocumentTypesService>('kuraa.document-types', 1);
 
 /** The core's service of document types on the host (DOCUMENT_TYPES_SERVICE). */
 export interface DocumentTypesService {

@@ -2,7 +2,7 @@
 // recorded, its settings in memory, its routes answered by the handlers the test gives (checked by their definitions,
 // as the host checks them), any `may` refused on request, and services given or absent (the editor's: fakeFormats,
 // fakeBlocks, fakeCode, services.ts). Started with `start(page)`, its contributions read with `contributionsOf`.
-import { isBytes, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { isBytes, serviceName, SPEND, type Budget, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncState, type SyncStateService } from '@kuraa-writer/page-kit';
 import { callRoute, type PartRoute } from '@kuraa-writer/host-kit';
 import { KURAA_ROOMS, type RoomsService } from '@kuraa-writer/page-kit';
@@ -297,9 +297,11 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       rec.notified.push({ text, kind, document: options?.document ?? false });
     },
     platform: (name) => o.platform?.get(name) ?? null,
-    service: ((name: string) => {
-      if (name === KURAA_SYNC_STATE && o.syncState !== undefined) return syncService;
-      if (name === KURAA_ROOMS && o.rooms) return roomsService;
+    // By its point's token (0468) or by name, as before it.
+    service: ((asked: string | { readonly id: string }) => {
+      const name = serviceName(asked);
+      if (name === KURAA_SYNC_STATE.id && o.syncState !== undefined) return syncService;
+      if (name === KURAA_ROOMS.id && o.rooms) return roomsService;
       if (!o.services || !(name in o.services)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so`);
       return o.services[name] ?? null;
     }) as PageContext['service'],

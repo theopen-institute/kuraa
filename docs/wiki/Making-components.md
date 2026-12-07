@@ -292,6 +292,10 @@ device's budget) is `kuraa.page`'s; its files, its window and its drags are each
 names where your part uses them (`"requires": { "kuraa.page": "6.0", "kuraa.page.files": "1.0", "kuraa.page.window":
 "1.0" }`): each of their members refuses, saying so, where it does not, and `check` says which your code uses.
 
+A component that brings a feature by its host part and block renderers by its page part (DAGitty's) need not require
+`kuraa.page`: its page part is then its renderers alone, and a page part it gives besides (`definePage`) is not used
+([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md) §5).
+
 - `ctx.files` (`kuraa.page.files`): the workspace's files (list, open, create, move, delete, place, their marks), each
   write gated by `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file

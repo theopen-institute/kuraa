@@ -60,6 +60,17 @@ kind; nothing while the download is under way). DAGitty's serves `dagitty.js` al
   again), places the pointer by `offsetLeft` (given the drawing's place in the page), and reads keys without their
   modifiers (⌘ and Ctrl keys never reach it).
 
+## 5. A page part of renderers alone
+
+DAGitty brings its feature by its host part (the download) and its block renderer by its page part. The manifest's rule
+(0417 §3, §4) took any page part of a component bringing features for a feature's, and asked it to require
+`kuraa.page`, which the 0.25.1 candidate first met by requiring it. The owner (2026-12-07): *"Have the rule tell
+renderer-only page parts apart."* A component with a host part that brings block renderers may leave `kuraa.page` out:
+its page part is then its renderers alone (`manifestProblem`). The page keeps the rule's other side: a page part
+(`definePage`) whose component's manifest does not require `kuraa.page` is not used, saying so (`featureHost`), so a
+page part cannot slip in under renderers. A page part with no host part beside it still requires `kuraa.page` where its
+component brings features, as nothing else could bring them.
+
 ## Untried
 
 The desktop app (Tauri) and WebKit: tried in the browser (Chromium) against `pnpm dev`, light and dark.

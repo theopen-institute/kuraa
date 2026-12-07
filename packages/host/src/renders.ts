@@ -8,8 +8,9 @@
 // Outputs never go into the working tree. Each document's latest render in
 // each format is kept in .git/kuraa/renders/, with what was said about it, and
 // served to the app (GET /api/renders/file) for the preview and for saving.
-// One render runs at a time per document; asking again for one under way
-// joins it.
+// One render runs at a time per document; asking again for one waiting to
+// run joins it, and for one that has begun, renders again once it is done
+// (what was changed meanwhile, a style chosen say, is rendered).
 //
 // Documents of a kind a renderer with no environment renders (Markdown:
 // decision 0107, pandoc.wasm and Typst) are rendered by it, code running here
@@ -222,7 +223,7 @@ export interface RemoteRenders {
 }
 
 export class Renders {
-  private readonly current = new Map<string, { state: RenderState; done: Promise<RenderState> }>();
+  private readonly current = new Map<string, { state: RenderState; done: Promise<RenderState>; begun?: boolean }>();
   /** One render at a time per document. */
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly closing = new AbortController();
@@ -438,7 +439,9 @@ export class Renders {
     const by = person?.name ?? null;
     const key = `${path}\0${format}`;
     const under = this.current.get(key);
-    if (under) return under;
+    // One waiting to run reads the document when it runs: joined. One that has begun may have read it before what was
+    // asked for now was written (a style chosen as it renders): rendered again after it, in a render of its own.
+    if (under && !under.begun) return under;
     // Listed before anything is awaited: asked again meanwhile, it is this render that is joined, not a second one
     // started that would take the first's place (and the first, finishing, take away what the second was asked with).
     const now = new Date().toISOString();
@@ -447,7 +450,7 @@ export class Renders {
       startedAt: now, finishedAt: null, output: null,
     };
     let finish!: (s: RenderState) => void;
-    const entry = { state, done: new Promise<RenderState>((r) => (finish = r)) };
+    const entry: { state: RenderState; done: Promise<RenderState>; begun?: boolean } = { state, done: new Promise<RenderState>((r) => (finish = r)) };
     this.current.set(key, entry);
     const over = () => {
       if (this.current.get(key) === entry) this.current.delete(key);
@@ -468,7 +471,10 @@ export class Renders {
       finish(Object.assign(state, { state: 'failed' as const, message: route.why, finishedAt: now }));
       return entry;
     }
-    const job = (this.queues.get(path) ?? Promise.resolve()).then(() => this.run(state, person, asked));
+    const job = (this.queues.get(path) ?? Promise.resolve()).then(() => {
+      entry.begun = true;
+      return this.run(state, person, asked);
+    });
     const done = job.then(() => state, (e: Error) => {
       Object.assign(state, { state: 'failed', message: e.message, finishedAt: new Date().toISOString(), progress: null });
       return state;

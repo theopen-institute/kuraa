@@ -9,7 +9,7 @@
 // of Pragmatic drag and drop of its own. packages/component-test/test/sealed.test.ts builds and checks it as a
 // component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_VIEWS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import FilesView from './FilesView.vue';
 import { KEYS, S } from './strings.js';
 import STYLES from './styles.css?inline';
@@ -33,7 +33,7 @@ export const filesClient = definePage('files', (ctx) => ({
         return () => app.unmount();
       },
     }),
-    contribute(SHELL_MENUS, {
+    contribute(SHELL_MENUS_2, {
       help: [
         { group: S.helpGroup, does: h.move, keys: ['ArrowUp', 'ArrowDown'] },
         { group: S.helpGroup, does: h.folder, keys: ['ArrowRight', 'ArrowLeft'] },

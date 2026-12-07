@@ -10,7 +10,7 @@
 // packages/component-test/test/sealed.test.ts builds and checks it so.
 import { Plugin, PluginKey, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, SHELL_VIEWS, type FeatureState, type Json, type PageContext } from '@kuraa-writer/page-kit';
 import { SUFFIX, findQuote, readMarks, type RoomMark } from './marks.js';
 import { CLEAR } from './routes.js';
 import type { Node } from 'prosemirror-model';
@@ -165,7 +165,7 @@ function editor(ctx: PageContext, document: EditorDocument) {
 export const marksClient = definePage('marks', (ctx) => ({
   contributes: [
     contribute(EDITOR_PLUGINS, { open: (document) => editor(ctx, document) }),
-    contribute(SHELL_MENUS, {
+    contribute(SHELL_MENUS_2, {
       group: 'Marks (example)',
       // Commands (0091): one done in the open document by its editor, with keys the core binds there; one done
       // anywhere, offered in ＋ by the view below.
@@ -191,7 +191,7 @@ export const marksClient = definePage('marks', (ctx) => ({
       }]),
     }),
     // Beside the document, about it: the marks in it.
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: 'marks',
       label: 'Marks',
       place: { region: 'beside' },
@@ -279,7 +279,7 @@ export const marksClient = definePage('marks', (ctx) => ({
     // Navigation of its own (0087; 0417 §2: a surface in the navigation region) that is not the workspace's (the core's
     // menu at the upper left stays): a bar of the views' names, the one chosen drawn below it. Used where this browser
     // names it (kuraa:layout).
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: 'marks.example-bar',
       label: 'Bar (example)',
       place: { region: 'navigation' },

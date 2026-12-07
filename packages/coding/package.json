@@ -28,8 +28,8 @@
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "editor.plugins": "1.0",
-      "shell.menus": "1.0",
-      "shell.surfaces": "1.0"
+      "shell.menus": "2.0",
+      "shell.surfaces": "2.0"
     },
     "uses": {
       "search.properties": "1.0"

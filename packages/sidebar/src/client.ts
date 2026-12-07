@@ -10,13 +10,13 @@
 // (`styles`, from styles.css, every class it draws starting "sidebar-": 0426 §3); packages/component-test/test/sealed.test.ts
 // builds it as a component from elsewhere is built, and checks it so.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_SURFACES } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import SidebarLayout from './SidebarLayout.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
 export const sidebarClient = definePage('sidebar', (ctx) => ({
-  contributes: [contribute(SHELL_SURFACES, {
+  contributes: [contribute(SHELL_SURFACES_2, {
     id: 'sidebar',
     label: S.surface,
     place: { region: 'navigation' },

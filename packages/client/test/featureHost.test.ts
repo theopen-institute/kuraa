@@ -1,7 +1,7 @@
 // How features stand, asked of the host: no answer is not "no features" (0189).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_CITING, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES, type FeatureStatus } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_CITING, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES_2, type FeatureStatus } from '@kuraa-writer/page-kit';
 import { offeredSlots, useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 
@@ -104,7 +104,7 @@ describe('the features in use, as the host says', () => {
 
   it('give the core’s own menu where the navigation surface could not draw itself, not an empty column (0189)', async () => {
     const nav = definePage('nav', () => ({
-      contributes: [contribute(SHELL_SURFACES, { id: 'nav.side', label: 'Side', place: { region: 'navigation' }, mount: () => { throw new Error('cannot draw'); } })],
+      contributes: [contribute(SHELL_SURFACES_2, { id: 'nav.side', label: 'Side', place: { region: 'navigation' }, mount: () => { throw new Error('cannot draw'); } })],
     }), { navigation: true });
     const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('nav')] } as unknown as HostApi);
     const host = useFeatureHost({

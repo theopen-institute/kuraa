@@ -1,0 +1,24 @@
+{
+  "name": "@frozen/page-kit-1-surfaces",
+  "version": "1.0.0",
+  "description": "Frozen (0434 §7): a page half built against page-kit 1 giving surfaces that read the editor's view (kuraa.page 6.0, shell.surfaces 1.2, before the view moved into kuraa.prosemirror 1.2), its build committed, run against today's page.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "frozen.surfaces",
+    "label": "Frozen: the shell's surfaces",
+    "description": "Built against page-kit 1, and never built again.",
+    "onByDefault": true,
+    "page": "./built/client.js",
+    "brings": {
+      "features": ["frozen.surfaces"]
+    },
+    "requires": {
+      "kuraa.page": "6.0",
+      "shell.surfaces": "1.2"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/page-kit": ">=1.0.0"
+  }
+}

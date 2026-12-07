@@ -7,14 +7,14 @@
 // (`styles`, from styles.css, every class it draws starting "quickopen-"). packages/component-test/test/sealed.test.ts
 // builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import QuickOpen from './QuickOpen.vue';
 import { KEYS, S } from './strings.js';
 import STYLES from './styles.css?inline';
 
 export const quickOpenClient = definePage('quickopen', (ctx) => ({
   contributes: [
-    contribute(SHELL_MENUS, {
+    contribute(SHELL_MENUS_2, {
       group: S.helpGroup,
       commands: [{
         id: 'commands',
@@ -26,7 +26,7 @@ export const quickOpenClient = definePage('quickopen', (ctx) => ({
         },
       }],
     }),
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: 'quickopen',
       label: S.title,
       place: { layer: 'dialog' },

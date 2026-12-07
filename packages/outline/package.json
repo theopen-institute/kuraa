@@ -18,8 +18,9 @@
       "kuraa.host": "6.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
-      "shell.menus": "1.0",
-      "shell.surfaces": "1.0"
+      "kuraa.prosemirror": "1.2",
+      "shell.menus": "2.0",
+      "shell.surfaces": "2.0"
     }
   },
   "exports": {
@@ -31,6 +32,7 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",

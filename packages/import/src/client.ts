@@ -6,7 +6,7 @@
 // imports the kit, compile's and annotations' contracts (a folder's compile settings and comments, which its plans write)
 // and its own libraries. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem } from '@kuraa-writer/page-kit';
 import ImportDialog from './ImportDialog.vue';
 import { into } from './store.js';
 import { S } from './strings.js';
@@ -19,7 +19,7 @@ export const importClient = definePage('import', (ctx) => ({
   contributes: [
     // Kinds other components bring (0194): recognised among what is dropped or chosen.
     // What was made on a device (0181, step 5: a notebook) brought in from the same dialog.
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: SURFACE,
       label: S.label,
       place: { layer: 'dialog' },
@@ -29,7 +29,7 @@ export const importClient = definePage('import', (ctx) => ({
         return () => app.unmount();
       },
     }),
-    contribute(SHELL_MENUS, {
+    contribute(SHELL_MENUS_2, {
       fileMenu(path): FeatureMenuItem[] {
         if (!path.endsWith('/')) return [];
         return [{

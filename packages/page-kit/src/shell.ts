@@ -1,8 +1,8 @@
 // The shell's points beside its surfaces (0417 §1, step 4): its menus, its settings, its tabs, its views (0424) and its
-// providers (a point each since 0434 §5). Each is a point of the shell's, at a version of its own (`shell.menus` 1.0,
-// …), which a feature contributes to as to any point (`contribute(SHELL_MENUS, { … })`); the manifest of a feature
+// providers (a point each since 0434 §5). Each is a point of the shell's, at a version of its own (`shell.menus` 2.0,
+// …), which a feature contributes to as to any point (`contribute(SHELL_MENUS_2, { … })`); the manifest of a feature
 // contributing to one names it
-// (`"requires": { "shell.menus": "1.0" }`), as one contributing a surface names `shell.surfaces`.
+// (`"requires": { "shell.menus": "2.0" }`), as one contributing a surface names `shell.surfaces`.
 //
 // A contribution is drawn or asked with what is its point's own (§3): a menu with the document it is the menu of, a
 // tab with what it shows, a search with its field. It does not take its feature's context: it closes over
@@ -16,13 +16,17 @@ import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import type { ComponentKind, DocumentHeader, FeatureMenuEntry, FeatureState, MatchTarget, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './index.js';
 import type { FileMark } from './marks.js';
 
-// ── shell.menus: commands, help, the document's menu, a file's menu.
+// ── shell.menus: commands, help, the document's menu, a file's menu. 2.0 (0434 §5): the same members as 1's, but the ⋯
+// menu's editor view (`DocumentMenuContext.view()`), ProseMirror's, is `kuraa.prosemirror`'s, so that a ProseMirror major
+// majors that point alone. Its members are marked `@since shell.menus 2.n`; 1's token and type stay beside them
+// (`SHELL_MENUS`, `ShellMenus1`), marked `@since shell.menus 1.0`, until a planned major of page-kit (0434 §2), and 1.0
+// is served (src/translate/shell-menus-1.ts).
 
 /**
  * Something a feature does, by name (0091): its label and keys said once, for its menus (an item `{ command: id }`),
  * the keys the shell binds (checked against the one keyboard map: keys something else has are refused, and Settings ›
  * Components says so), the shortcuts sheet, and the menu bar, under its contribution's `group`.
- * @since shell.menus 1.0
+ * @since shell.menus 2.0
  */
 export interface ShellCommand {
   /** Its id within the feature ('comment'): not `view:…`, which is the shell's. */
@@ -44,13 +48,18 @@ export interface ShellCommand {
   note?: string;
 }
 
-/** What the open document's ⋯ menu gives a feature's entries as it opens (0094): the document. @since shell.menus 1.0 */
+/** What the open document's ⋯ menu gives a feature's entries as it opens (0094): the document. @since shell.menus 2.0 */
 export interface DocumentMenuContext {
   readonly path: string;
   readonly type: DocumentType;
   /** The Source view is shown, not the rich one. */
   readonly source: boolean;
-  /** The open document's live view, while it is ready (0094: its words, counted as the menu opens). */
+  /**
+   * The open document's live view, while it is ready (0094: its words, counted as the menu opens). ProseMirror's view,
+   * so `kuraa.prosemirror`'s (0434 §5): an entry reading it names that point. As `opened()?.view()` gives it, where the
+   * open document's surface is ProseMirror's.
+   * @since kuraa.prosemirror 1.2
+   */
   view(): EditorView | null;
   /** The open document's header, as panels have it. */
   header(): DocumentHeader | null;
@@ -61,7 +70,7 @@ export interface DocumentMenuContext {
 /**
  * What a feature puts in the shell's menus (0417 §1): its commands, its lines on the shortcuts sheet, and its entries
  * in the document's ⋯ menu and a file's. A feature may contribute several: their commands and lines are its, together;
- * its group is the first one said. @since shell.menus 1.0
+ * its group is the first one said. @since shell.menus 2.0
  */
 export interface ShellMenus {
   /**
@@ -81,8 +90,23 @@ export interface ShellMenus {
   fileMenu?(path: string): FeatureMenuEntry[];
 }
 
-/** The shell's menus (0417 §1), version 1: `contribute(SHELL_MENUS, { commands, … })`. @since shell.menus 1.0 */
-export const SHELL_MENUS = extensionPoint<ShellMenus>('shell.menus', 1);
+/** The shell's menus (0417 §1), version 2: `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
+export const SHELL_MENUS_2 = extensionPoint<ShellMenus>('shell.menus', 2);
+
+/**
+ * What a feature puts in the shell's menus in shell.menus 1: the same shape as 2's, the ⋯ menu's editor view
+ * (`DocumentMenuContext.view()`) given whatever its manifest names, where 2 has it `kuraa.prosemirror`'s (0434 §5).
+ * Served: a component naming `shell.menus` 1 is taken to name `kuraa.prosemirror` 1.2 too.
+ * @since shell.menus 1.0
+ */
+export type ShellMenus1 = ShellMenus;
+
+/**
+ * The shell's menus (0417 §1), version 1: `contribute(SHELL_MENUS, { commands, … })`. Served, through its translation
+ * (0434 §4); new code contributes to `SHELL_MENUS_2`.
+ * @since shell.menus 1.0
+ */
+export const SHELL_MENUS = extensionPoint<ShellMenus1>('shell.menus', 1);
 
 // ── shell.settings: a feature's panels in Settings.
 

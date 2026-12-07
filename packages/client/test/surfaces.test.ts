@@ -3,30 +3,31 @@
 // its id, told again while open, one at a time; keys others have refused, and said for Settings.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES, type Contribution, type FeaturePoints, type FeatureStatus, type Json, type Surface, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES, SHELL_SURFACES_2, type Contribution, type FeaturePoints, type FeatureStatus, type Json, type Surface, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { useFeatureHost } from '../src/featureHost.js';
+import { pageAsServed } from '../src/pointsServed.js';
 import { readSurfaces, surfaceCommand } from '../src/surfaces.js';
 import { commandsOf } from '../src/commands.js';
 import type { ActiveFeature } from '../src/features.js';
 import type { HostApi } from '../src/api.js';
 
-const points = (p: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: { 'shell.surfaces': '1.0' }, uses: {}, provides: {}, may: [], ...p });
+const points = (p: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: { 'shell.surfaces': '2.0' }, uses: {}, provides: {}, may: [], ...p });
 const status = (id: string, p: FeaturePoints | null = points()): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: true, companions: [], me: null, ...(p ? { points: p } : {}) });
 const surface = (s: Partial<Surface> & Pick<Surface, 'id'>): Surface => ({ label: s.id, place: { layer: 'dialog' }, mount: () => undefined, ...s });
 /** A feature in use whose part contributed these surfaces, and these commands of its own (`shell.menus`). */
 const active = (id: string, surfaces: Surface[], p?: FeaturePoints | null, commands: { id: string; label: string }[] = []): ActiveFeature => {
-  const contributes: Contribution[] = [...surfaces.map((s) => contribute(SHELL_SURFACES, s)), ...(commands.length ? [contribute(SHELL_MENUS, { commands })] : [])];
+  const contributes: Contribution[] = [...surfaces.map((s) => contribute(SHELL_SURFACES_2, s)), ...(commands.length ? [contribute(SHELL_MENUS_2, { commands })] : [])];
   return { feature: { id, navigation: false, contributes, services: () => null, start: () => () => undefined }, status: status(id, p), ctx: {} as never };
 };
 /** A page part contributing these surfaces. */
-const surfacesPage = (id: string, ...surfaces: Surface[]) => definePage(id, () => ({ contributes: surfaces.map((x) => contribute(SHELL_SURFACES, x)) }));
+const surfacesPage = (id: string, ...surfaces: Surface[]) => definePage(id, () => ({ contributes: surfaces.map((x) => contribute(SHELL_SURFACES_2, x)) }));
 
 describe('surfaces read from the features in use', () => {
   it('are each under its feature’s id, one by an id, in a place there is, with a command not already the feature’s', () => {
     const { surfaces, refused } = readSurfaces([
       active('quickopen', [surface({ id: 'quickopen', opens: { keys: 'Mod-p' } })]),
       active('find', [surface({ id: 'find', place: { layer: 'over-editor' } }), surface({ id: 'find' }), surface({ id: 'quickopen' }), surface({ id: 'find.bar', place: { region: 'middle' } as never })]),
-      active('acme', [surface({ id: 'other' }), surface({ id: 'acme.go', opens: {} })], points({ requires: { 'shell.surfaces': '1.0', 'shell.menus': '1.0' } }), [{ id: 'go', label: 'Go' }]),
+      active('acme', [surface({ id: 'other' }), surface({ id: 'acme.go', opens: {} })], points({ requires: { 'shell.surfaces': '2.0', 'shell.menus': '2.0' } }), [{ id: 'go', label: 'Go' }]),
       // Its manifest does not name the shell's point: none of its surfaces is used.
       active('quiet', [surface({ id: 'quiet' })], points({ requires: {} })),
     ]);
@@ -37,8 +38,20 @@ describe('surfaces read from the features in use', () => {
       ['find', expect.stringContaining('placed where the shell has no place')],
       ['acme', expect.stringContaining('"other" is not named by its own id')],
       ['acme', expect.stringContaining('the command "go", which is one of its own commands already')],
-      ['quiet', expect.stringContaining('its manifest does not name it ("requires": { "shell.surfaces": "1.0" })')],
+      ['quiet', expect.stringContaining('its manifest does not name it ("requires": { "shell.surfaces": "2.0" })')],
     ]);
+  });
+
+  it('are read from a component built against shell.surfaces 1, through the page’s harness, as 2’s (0434 §5)', () => {
+    const named: FeaturePoints = points({ requires: { 'kuraa.page': '6.0', 'shell.surfaces': '1.2' } });
+    const old = surface({ id: 'old', place: { region: 'beside' } });
+    const contributes = pageAsServed(definePage('old', () => ({ contributes: [contribute(SHELL_SURFACES, old)] })), named).page({} as never)!.contributes!;
+    expect(contributes.map((c) => c.point)).toEqual([SHELL_SURFACES_2]);
+    const feature = (c: readonly Contribution[]): ActiveFeature => ({ feature: { id: 'old', navigation: false, contributes: c, services: () => null, start: () => () => undefined }, status: status('old', named), ctx: {} as never });
+    const { surfaces, refused } = readSurfaces([feature(contributes)]);
+    expect([surfaces.map((s) => s.surface), refused]).toEqual([[old], []]);
+    // Not through the harness: a surface of a major the page no longer reads.
+    expect(readSurfaces([feature([contribute(SHELL_SURFACES, old)])]).refused.map((r) => r.text)).toEqual([expect.stringContaining('written for shell.surfaces@1')]);
   });
 
   it('are read before the host has said a feature’s manifest, for navigation as the page starts', () => {
@@ -75,7 +88,7 @@ describe('surfaces in the shell', () => {
   };
 
   it('give navigation from one in the navigation region; the core’s menu where it could not draw itself', async () => {
-    const sidebar = definePage('sidebar', () => ({ contributes: [contribute(SHELL_SURFACES, surface({ id: 'sidebar', place: { region: 'navigation' } }))] }), { navigation: true });
+    const sidebar = definePage('sidebar', () => ({ contributes: [contribute(SHELL_SURFACES_2, surface({ id: 'sidebar', place: { region: 'navigation' } }))] }), { navigation: true });
     const { h } = host({ sidebar }, [status('sidebar')]);
     // Before the host has said: assumed, so the page does not start without navigation.
     expect(h.navigation.value?.key).toBe('surface:sidebar');
@@ -97,7 +110,7 @@ describe('surfaces in the shell', () => {
       other: surfacesPage('other', other),
     };
     // `other` opens it through its window (0434 §5: `kuraa.page.window`).
-    const { h, closed } = host(clients, [status('quick'), status('other', points({ requires: { 'shell.surfaces': '1.0', 'kuraa.page.window': '1.0' } }))]);
+    const { h, closed } = host(clients, [status('quick'), status('other', points({ requires: { 'shell.surfaces': '2.0', 'kuraa.page.window': '1.0' } }))]);
     await h.load();
     await nextTick();
     expect(h.commands.value.map((c) => [c.feature, c.id, c.keys, c.surface])).toEqual([['quick', 'open', 'Mod-Alt-y', 'quick']]);

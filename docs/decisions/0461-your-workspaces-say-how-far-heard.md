@@ -44,8 +44,10 @@ Under the list, one line (`yoursSyncLine`):
 
 Settings › You says *Every workspace your devices hold is on this one too* only where this computer is in
 touch with your others (or has none). The workspaces' menu adds the line, greyed and not to be chosen,
-only where your settings are arriving or none of your others is connected, so a menu used every day stays
-short. The tooltip in Settings adds that one opened from a folder and never shared shows once it syncs.
+only while your settings are arriving, wrapped to the width its items give it. (At first also where none of
+your others was connected: a phone seldom is, so the menu said it nearly every time, and at its full length
+widened the menu. [0480](0480-offline-said-by-an-icon.md) says it by an icon on each workspace offered.)
+The tooltip in Settings adds that one opened from a folder and never shared shows once it syncs.
 
 ### Asked again while shown
 

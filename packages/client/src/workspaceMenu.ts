@@ -31,8 +31,8 @@ export interface WorkspaceMenuState {
   /** The workspaces on your other computers and not here (0376), where the host keeps your settings and the menu has asked. */
   elsewhere?: YourWorkspace[];
   /**
-   * Under them, why one may be missing (0461): your settings still arriving, or your other devices not connected; a
-   * line not to be chosen. None where this device is in touch with them.
+   * Under them, why one may be missing (0461): your settings still arriving; a line not to be chosen, wrapped to the
+   * menu's width. None otherwise.
    */
   elsewhereNote?: string | null;
   /** Your other computers, connected now or not (0461): a workspace offered whose computers are all offline says so (0480). */
@@ -111,6 +111,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       label: s.elsewhereNote,
       run: () => undefined,
       disabled: true,
+      note: true,
       testid: 'workspace-yours-note',
       divided: !s.elsewhere?.length && s.workspaces.length > 0,
     }] : []),

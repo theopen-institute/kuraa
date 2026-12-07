@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces } from '../src/you.js';
-import { copySource, noting, offered, workspacesKey, type HeldHere } from '../src/yourWorkspaces.js';
+import { copySource, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, workspacesKey, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from '../src/index.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -51,8 +51,9 @@ describe('the entries (0376)', () => {
     const copy = copySource(key, stored, ID)!;
     expect(copy.src).toMatchObject({ name: 'Thesis', from: { key: LAPTOP, name: 'Laptop' }, workspace: { secret: 'b2'.repeat(32), records: [{ kind: 'genesis' }] } });
     expect(copy.also).toEqual([]);
-    // Said already: nothing more to write.
-    expect(noting(key, stored, [held()])).toBeNull();
+    // Said already: nothing more to write, until a day has gone by (0464).
+    expect(noting(key, stored, [held()], { now: 1500 })).toBeNull();
+    expect(noting(key, stored, [held()], { now: 1000 + HOLDER_REFRESH_MS })!.holders).toHaveLength(1);
   });
 
   it('keep both of two computers that add themselves at once, the latest first; a new secret or name written again', () => {
@@ -79,6 +80,60 @@ describe('the entries (0376)', () => {
     expect(offered(key, readWorkspaces(out), new Set())).toEqual([]);
     // Your identity's key replaced: what no longer opens is sealed again by a computer that holds it.
     expect(Object.keys(noting(other, readWorkspaces(two), [held()])!.workspaces!)).toEqual([ID]);
+  });
+});
+
+describe('the devices offered from (0464)', () => {
+  const key = workspacesKey({ secretKey: Buffer.alloc(64, 7) });
+  const DAY = 24 * 60 * 60 * 1000;
+  const MAC_SIGNS = 'aa'.repeat(32);
+  const OLD_PHONE_SIGNS = 'bb'.repeat(32);
+  const THIS_SIGNS = 'cc'.repeat(32);
+  const OLD = '3'.repeat(64);
+  /** The Mac and the phone's old self (before the app was installed again) each holding it, written at their times. */
+  const store = (macAt: number, phoneAt: number) => mergeYouFile('',
+    apply('', noting(key, readWorkspaces(''), [held({ device: 'Mateo’s Mac', signer: MAC_SIGNS })], { now: macAt }), macAt),
+    apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'iPhone', signer: OLD_PHONE_SIGNS })], { now: phoneAt }), phoneAt)).text;
+  const known = (now: number, o: Partial<ComputersKnown> = {}): ComputersKnown => ({ now, self: THIS_SIGNS, cut: new Set(), seen: new Map(), ...o });
+
+  it('passes over a device not heard from in two weeks while another has been, and keeps all where none has', () => {
+    const text = store(30 * DAY, 10 * DAY);
+    // Without what this computer knows: as before, the latest first.
+    expect(offered(key, readWorkspaces(text), new Set())[0]!.on).toEqual(['Mateo’s Mac', 'iPhone']);
+    // The phone's old self last wrote 20 days ago, the Mac today: from the Mac only, and the copy so.
+    expect(offered(key, readWorkspaces(text), new Set(), new Map(), known(30 * DAY))[0]!.on).toEqual(['Mateo’s Mac']);
+    expect(copySource(key, readWorkspaces(text), ID, known(30 * DAY))!.also).toEqual([]);
+    // Neither heard from in a while: both still offered, so the workspace is not hidden.
+    expect(offered(key, readWorkspaces(text), new Set(), new Map(), known(30 * DAY + HOLDER_STALE_MS))[0]!.on).toEqual(['Mateo’s Mac', 'iPhone']);
+    // The old one seen lately by a workspace here: still about.
+    expect(offered(key, readWorkspaces(text), new Set(), new Map(), known(30 * DAY, { seen: new Map([[OLD_PHONE_SIGNS, 29 * DAY]]) }))[0]!.on).toEqual(['Mateo’s Mac', 'iPhone']);
+  });
+
+  it('puts one connected now first, then the latest heard from', () => {
+    const text = store(30 * DAY, 29 * DAY);
+    expect(offered(key, readWorkspaces(text), new Set(), new Map(), known(30 * DAY + 1000))[0]!.on).toEqual(['Mateo’s Mac', 'iPhone']);
+    const online = known(30 * DAY + 1000, { seen: new Map([[OLD_PHONE_SIGNS, 30 * DAY + 1000]]) });
+    expect(offered(key, readWorkspaces(text), new Set(), new Map(), online)[0]!.on).toEqual(['iPhone', 'Mateo’s Mac']);
+    expect(copySource(key, readWorkspaces(text), ID, online)!.src.from).toEqual({ key: PHONE, name: 'iPhone' });
+  });
+
+  it('leaves out a device your identity removed, and takes its holders off as another computer writes its own', () => {
+    const text = store(30 * DAY, 30 * DAY);
+    const removed = known(30 * DAY, { cut: new Set([OLD_PHONE_SIGNS]) });
+    expect(offered(key, readWorkspaces(text), new Set(), new Map(), removed)[0]!.on).toEqual(['Mateo’s Mac']);
+    const change = noting(key, readWorkspaces(text), [held({ device: 'Mateo’s Mac', signer: MAC_SIGNS })], { now: 30 * DAY, cut: removed.cut });
+    expect(change!.holders).toEqual([{ id: ID, key: PHONE, sealed: null }]);
+    expect(offered(key, readWorkspaces(apply(text, change, 30 * DAY + 1)), new Set())[0]!.on).toEqual(['Mateo’s Mac']);
+  });
+
+  it('leaves out this computer’s own leftover holder, and one from an earlier release is offered as before', () => {
+    const text = mergeYouFile('', store(30 * DAY, 30 * DAY),
+      apply('', noting(key, readWorkspaces(''), [held({ key: OLD, device: 'This one', signer: THIS_SIGNS })], { now: 30 * DAY }), 30 * DAY)).text;
+    expect(offered(key, readWorkspaces(text), new Set(), new Map(), known(30 * DAY))[0]!.on).not.toContain('This one');
+    // Written by a release before 0464 (no signer): offered, and written again with one by this release.
+    const earlier = apply('', noting(key, readWorkspaces(''), [held()], { now: 30 * DAY }), 30 * DAY);
+    expect(offered(key, readWorkspaces(earlier), new Set(), new Map(), known(30 * DAY))[0]!.on).toEqual(['Laptop']);
+    expect(noting(key, readWorkspaces(earlier), [held({ signer: MAC_SIGNS })], { now: 30 * DAY })!.holders).toHaveLength(1);
   });
 });
 

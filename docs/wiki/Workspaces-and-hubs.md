@@ -21,10 +21,13 @@ keeps in sync says so, as those services hold back its files while they upload t
 minutes to open), and **Move it…** moves it into that folder (0103).
 
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
-workspace you are in that another computer of yours holds, and this one does not, is offered as **Open “…”
-here…** in the workspaces' menu, and as **Copy here…** in Settings › You, in Add a workspace and on the page
-shown with no workspace here ([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is
-copied until you ask. One shows once this computer's settings have synced with a computer that holds it:
+workspace you are in that another computer of yours holds, and this one does not, is offered as **Copy “…”
+here from …** in the workspaces' menu, naming the devices it would come from, and as **Copy here…** in Settings ›
+You, in Add a workspace and on the page shown with no workspace here
+([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is copied until you ask. It comes from a
+device connected now if one is, else from the one heard from latest; a device removed in Settings › You is not
+named, and neither is one not heard from in two weeks while another has been, such as the old copy of the app on a
+phone where it was deleted and installed again ([0464](../decisions/0464-offered-from-devices-still-about.md)). One shows once this computer's settings have synced with a computer that holds it:
 under the list, a line says when your settings are still coming from another device, or which of your
 devices are connected, or when one last was. A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).

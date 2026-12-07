@@ -32,8 +32,8 @@ import { publishedPage, type PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
-import { homedir, hostname } from 'node:os';
-import { deviceLabel, remoteName } from './peers/config.js';
+import { homedir } from 'node:os';
+import { deviceLabel, unnamedDevice } from './peers/config.js';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
@@ -83,7 +83,7 @@ import { SyncWatch, troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
-import { YourWorkspaces, shownBackup, type HeldHere, type Offered, type YoursNow } from './yourWorkspaces.js';
+import { YourWorkspaces, shownBackup, type ComputersKnown, type HeldHere, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
 import { identityUnderApp, importPerson, keepRevoked, pastedFor, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
@@ -749,6 +749,7 @@ export class Hub {
           return (kind: string) => chosen[kind.split('.')[0]!] !== false;
         },
         heldIds: async () => new Set((await Promise.all(this.entries.map((e) => existsSync(e.dir) ? repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null))).filter((id): id is string => !!id)),
+        computers: () => this.yourComputers(),
         log: (m) => this.log(m),
       });
       this.servers = new YourServers({
@@ -938,7 +939,7 @@ export class Hub {
     const chosen = this.o.settings?.current.deviceName ?? null;
     if (chosen) return { name: chosen, chosen: true };
     const node = [...this.hosts.values()].map((h) => h.host.peers?.node).find(Boolean);
-    return { name: node?.name ?? remoteName(process.env.KURAA_DEVICE_NAME || hostname().replace(/\.local$/, '')), chosen: false };
+    return { name: node?.name ?? unnamedDevice(), chosen: false };
   }
 
   /**
@@ -1150,6 +1151,27 @@ export class Hub {
   /** The running hosts that may sync: every workspace's, and your settings' store's. */
   private allHosts(): Host[] {
     return [...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host);
+  }
+
+  /**
+   * Your computers as this one knows them (0464), for which of them a workspace of yours is offered from: this one's
+   * signing key, those your identity removed (here, or as any workspace here says), and when your workspaces here last
+   * saw each. Null without your identity here.
+   */
+  private async yourComputers(): Promise<ComputersKnown | null> {
+    const o = this.peerOptions();
+    const person = o.person === null ? null : (o.person ?? (await readPerson()));
+    if (!person) return null;
+    const node = this.you?.host?.host.peers?.node;
+    const self = node ? (await node.signingKeyNow()).publicKey.toString('hex') : undefined;
+    const about = await this.keysSeen(person.id);
+    const revoked = await revokedKeys(o.revokedFile).catch(() => []);
+    return {
+      now: Date.now(),
+      self,
+      cut: new Set([...about.cut, ...revoked.map((r) => r.key)]),
+      seen: new Map(about.keys.map((k) => [k.key, k.seen])),
+    };
   }
 
   /**
@@ -1690,7 +1712,8 @@ export class Hub {
         const node = this.hosts.get(e.id)?.host.peers?.node;
         if (!src || !node) continue;
         const { policy, me } = await node.policy();
-        out.push({ workspace: src.workspace, name: e.name, key: src.from.key, device: src.from.name, inside: !policy.founded || (!!me && !!policy.role(me)) });
+        const signer = (await node.signingKeyNow()).publicKey.toString('hex');
+        out.push({ workspace: src.workspace, name: e.name, key: src.from.key, device: src.from.name, signer, inside: !policy.founded || (!!me && !!policy.role(me)) });
       } catch (err) {
         this.log(`[${e.id}] not listed for your other computers: ${(err as Error).message}`);
       }

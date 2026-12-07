@@ -11,10 +11,12 @@
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
 // Apart below the workspaces, those you are in that another computer of yours holds and this one does not (0376),
-// each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked. Under them, where
-// this device is not in touch with your others, a line saying so (0461): one added there may not show yet.
-import type { HubWorkspace, YourWorkspace } from './api.js';
+// each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked. One whose computers
+// are all offline has an icon after its words saying so (0480); under them, while your settings are still arriving
+// here, a line saying so (0461): one added there may not show yet.
+import type { HubWorkspace, YourWorkspace, YoursNow } from './api.js';
 import type { ContextIcon, ContextItem } from './ContextMenu.vue';
+import { ago } from './labels.js';
 import { S } from './strings.js';
 
 export interface WorkspaceMenuState {
@@ -33,6 +35,8 @@ export interface WorkspaceMenuState {
    * line not to be chosen. None where this device is in touch with them.
    */
   elsewhereNote?: string | null;
+  /** Your other computers, connected now or not (0461): a workspace offered whose computers are all offline says so (0480). */
+  computers?: YoursNow['computers'];
   /**
    * In a browser signed in to a server (0467): your other devices not yet asked for your workspaces, as the server cannot
    * see them; an item opening Add a workspace, where they are asked.
@@ -53,7 +57,18 @@ export interface WorkspaceMenuActions {
   openHere(w: YourWorkspace): void;
 }
 
-export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActions): ContextItem[] {
+/**
+ * A workspace offered from your other computers, where every one holding it is known here and offline (0480): an icon
+ * after its words, saying which and when one was last connected. None where one is connected, or not known here.
+ */
+function offlineStatus(w: YourWorkspace, computers: YoursNow['computers'] = [], at = Date.now()): ContextItem['status'] {
+  const holders = w.on.map((name) => computers.find((c) => c.name === name));
+  if (!holders.length || holders.some((c) => !c || c.online)) return undefined;
+  const last = Math.max(0, ...holders.map((c) => c!.lastSeen ?? 0));
+  return { icon: 'offline', label: S.workspaceSwitcher.holdersOffline(w.on, last ? ago(last, at) : null), testid: `workspace-yours-offline:${w.id}` };
+}
+
+export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActions, at = Date.now()): ContextItem[] {
   const label = (w: HubWorkspace) => (w.id === s.current ? s.name : w.name);
   // A warning, on the row of a workspace kept from syncing as it should (0377): what keeps it, when pointed at.
   const warning = (w: HubWorkspace): ContextIcon[] => {
@@ -82,12 +97,16 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       };
     }),
     // Yours, on your other computers (0376): only where workspaces may be added here.
-    ...(s.canAdd ? (s.elsewhere ?? []).map((w, i) => ({
-      label: S.workspaceSwitcher.elsewhere(w.name, w.on, w.backups),
-      run: () => act.openHere(w),
-      testid: `workspace-yours:${w.id}`,
-      divided: i === 0 && s.workspaces.length > 0,
-    })) : []),
+    ...(s.canAdd ? (s.elsewhere ?? []).map((w, i): ContextItem => {
+      const status = offlineStatus(w, s.computers, at);
+      return {
+        label: S.workspaceSwitcher.elsewhere(w.name, w.on, w.backups),
+        run: () => act.openHere(w),
+        testid: `workspace-yours:${w.id}`,
+        divided: i === 0 && s.workspaces.length > 0,
+        ...(status ? { status } : {}),
+      };
+    }) : []),
     ...(s.canAdd && s.elsewhereNote ? [{
       label: s.elsewhereNote,
       run: () => undefined,

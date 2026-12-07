@@ -74,10 +74,13 @@ tab of its own, and never put in the workspace
 ([decision 0181](../decisions/0181-devices.md)). **↔** beside the tablet's name links all of it to a folder of the
 workspace (*My reMarkable*), and **↔** on a folder's row links that folder: what is in it comes in, and is renamed,
 moved and taken away as it is on the tablet, notebooks as linked documents, PDFs and EPUBs as small documents naming
-them (open them from Devices); a document renamed, moved or deleted in that folder is put back as the tablet has it.
-The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
+them (open them from Devices). With *Change it from Kuraa* on (below), what you change in that folder goes to the
+tablet: a document or folder renamed or moved is renamed or moved there, one deleted goes to the tablet's trash, and a
+document you make there becomes a notebook with your typed text; if the tablet changed it too, the tablet's version
+is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is
+no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
 only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). Changing the tablet from Kuraa (writing on its pages, making
-folders, moving things to its trash) is off until you switch it on in Devices' panel under Settings › Components › You. In a browser signed in to a server, you pair it in
+folders, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel under Settings › Components › You. In a browser signed in to a server, you pair it in
 your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
 off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows

@@ -463,6 +463,34 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               void keep();
             }
           },
+          // Moves, renames and notebooks made in a folder linked whole (0465, step 2), let happen as makeFolder is.
+          async move(ids, parent) {
+            try {
+              return await (await folder()).moveInto(ids, parent, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when moving it');
+            } finally {
+              void keep();
+            }
+          },
+          async rename(id, name) {
+            try {
+              return await (await folder()).renameItem(id, name, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when renaming it');
+            } finally {
+              void keep();
+            }
+          },
+          async makeNotebook(name, parent, pages) {
+            try {
+              return await (await folder()).makeNotebookIn(name, parent, pages, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when making the notebook');
+            } finally {
+              void keep();
+            }
+          },
         },
         // A document's pages as the tablet draws them (0252, step 2), to show each mark where it is; and edits made in
         // Kuraa written to them (step 3), which the core lets happen only while the person allows it.

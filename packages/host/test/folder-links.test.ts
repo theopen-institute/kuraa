@@ -1,11 +1,13 @@
 // A tablet's folder linked whole, or its whole library (docs/decisions/0465-a-tablets-folder-linked-whole.md): declared
 // in the workspace's folder, what is in the tablet's folder brought in (notebooks as linked documents, a PDF as a
 // document naming it), renamed, moved and taken away as the tablet has it, put back where changed here, a document
-// unlinked left out, the folder unlinked leaving copies; and a round with nothing changed reading nothing. A tablet of
-// the test's own, its library changed by the test, on a host with git.
+// unlinked left out, the folder unlinked leaving copies; and a round with nothing changed reading nothing. Since step 2,
+// with Change it from Kuraa on: what is changed here sent to the tablet (moved, renamed, a folder renamed, trashed, a
+// document made here made a notebook and typed into), a document moved out leaving the folder link, the tablet winning
+// where both changed. A tablet of the test's own, its library changed by the test, on a host with git.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
@@ -26,6 +28,10 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 let LIB: LibraryEntry[] = [];
 let FORMATS: Record<string, 'pdf' | 'epub' | 'notebook'> = {};
 const READS = { formats: 0, take: 0, pages: 0 };
+/** What Kuraa did to the tablet (step 2): items moved to its trash, text typed on its pages (by notebook, page). */
+let TRASHED: string[] = [];
+let TYPED: Record<string, Record<string, string>> = {};
+let MADE = 0;
 const startingLibrary = (): LibraryEntry[] => [
   { id: 'notes', name: 'Notes', parent: '', folder: true, modified: null, version: 'f1' },
   { id: 'nb-a', name: 'Monday', parent: 'notes', folder: false, modified: null, version: 'a1' },
@@ -51,6 +57,8 @@ function openTablet(credential: string): DeviceConnection {
       },
       async take(c, filesDir) {
         READS.take++;
+        const typed = TYPED[c.id];
+        if (typed) return { markdown: Object.values(typed).join('\n\n---\n\n') + '\n', files: [] };
         return { markdown: `# ${c.name}\n\n![Handwriting](<${filesDir}/page-1.svg>)\n`, files: [{ name: 'page-1.svg', bytes: new TextEncoder().encode(INK), type: 'image/svg+xml' }] };
       },
     },
@@ -61,12 +69,53 @@ function openTablet(credential: string): DeviceConnection {
         READS.formats += ids.length;
         return Object.fromEntries(ids.flatMap((id) => (FORMATS[id] && LIB.some((e) => e.id === id) ? [[id, FORMATS[id]!]] : [])));
       },
+      // What changes the tablet: the core gives these only while the person lets Kuraa change it.
+      async makeFolder(name, parent) {
+        const e = { id: `folder-${++MADE}`, name, parent, folder: true, modified: null, version: 'n1' };
+        LIB.push(e);
+        return { ...e };
+      },
+      async trash(ids) {
+        TRASHED.push(...ids);
+        const n = LIB.length;
+        LIB = LIB.filter((e) => !ids.includes(e.id));
+        return { trashed: n - LIB.length };
+      },
+      async move(ids, parent) {
+        for (const id of ids) change(id, { parent });
+        return { moved: ids.length };
+      },
+      async rename(id, name) {
+        change(id, { name });
+        return { ...LIB.find((e) => e.id === id)! };
+      },
+      async makeNotebook(name, parent, pages) {
+        const id = `nb-made-${++MADE}`;
+        const e = { id, name, parent, folder: false, modified: null, version: 'm1' };
+        LIB.push(e);
+        FORMATS[id] = 'notebook';
+        TYPED[id] = Object.fromEntries(Array.from({ length: pages }, (_, i) => [`p${i + 1}`, '']));
+        return { ...e };
+      },
     },
     pages: {
       async read(id) {
         READS.pages++;
         const e = LIB.find((x) => x.id === id)!;
-        return { name: e.name, format: 'notebook', version: e.version ?? '', dpi: 229, pages: [] };
+        const typed = TYPED[id];
+        const pages = Object.entries(typed ?? {}).map(([page, text]) => ({
+          id: page, pdfPage: null, size: null, template: null, strokes: [], groups: [], highlights: [],
+          text: text ? { x: 0, y: 0, width: 100, paragraphs: [{ style: 'plain' as const, text }], chars: `${text}\n`, ids: [...`${text}\n`].map((_, i) => `1:${i + 1}`) } : null,
+        }));
+        return { name: e.name, format: 'notebook', version: e.version ?? '', dpi: 229, pages };
+      },
+      async edit(id, edits) {
+        for (const x of edits) {
+          if (x.kind !== 'text') continue;
+          TYPED[id]![x.page] = `${TYPED[id]![x.page] ?? ''}${x.inserts.map((i) => i.text).join('')}`.trim();
+        }
+        change(id, {});
+        return { version: LIB.find((e) => e.id === id)!.version ?? '', added: [] };
       },
     },
     close() {},
@@ -119,6 +168,9 @@ describe('a tablet’s folder linked whole (0465)', () => {
     LIB = startingLibrary();
     FORMATS = { 'nb-a': 'notebook', 'pdf-b': 'pdf', 'nb-c': 'notebook', 'nb-out': 'notebook' };
     Object.assign(READS, { formats: 0, take: 0, pages: 0 });
+    TRASHED = [];
+    TYPED = {};
+    MADE = 0;
     dir = mkdtempSync(join(tmpdir(), 'kuraa-folder-links-'));
     git(dir, 'init', '-q', '-b', 'main');
     git(dir, 'config', 'user.name', 'Test Host');
@@ -128,6 +180,8 @@ describe('a tablet’s folder linked whole (0465)', () => {
     git(dir, 'commit', '-q', '-m', 'Initial');
     running = await startHost({ dir, timings: FAST, managePerson: true, ...withCode([], { features: [devicesFeature, tabletFeature], manifests: [...standardManifests, tabletManifest] }), run: { engines: [] } });
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: PAIRING, secret: CODE }) })).status).toBe(200);
+    // Changing the tablet from Kuraa off, as it starts (the person's setting outlives a host: a test before may have left it on).
+    expect((await feature('paired/writes', { device: 'tablet', on: false })).status).toBe(200);
   });
 
   afterEach(async () => {
@@ -267,4 +321,81 @@ describe('a tablet’s folder linked whole (0465)', () => {
     // The copies the first link left are the workspace's own: all of it comes in, beside them.
     expect(files().filter((f) => f.startsWith('All of it/') && f.endsWith('.md'))).toEqual(['All of it/Notes/Trips/lisbon.md', 'All of it/Notes/a-paper.md', 'All of it/Notes/monday.md', 'All of it/elsewhere.md']);
   }, 60_000);
+  it('sends what is changed here while Kuraa may change the tablet (step 2): moved, renamed, a folder renamed, made, trashed; moved out leaves', async () => {
+    await linkFolder('notes', 'My Tablet');
+    await sync();
+    expect((await feature('paired/writes', { device: 'tablet', on: true })).status).toBe(200);
+    const entry = (id: string) => LIB.find((e) => e.id === id);
+    const patch = (from: string, to: string, title?: string) =>
+      api('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, ...(title ? { title } : {}) }) });
+
+    // A document moved into a folder and renamed here: so on the tablet, and left where it is here.
+    expect((await patch('My Tablet/monday.md', 'My Tablet/Trips/monday-plans.md', 'Monday plans')).status).toBe(200);
+    await sync();
+    expect(entry('nb-a')).toMatchObject({ name: 'Monday plans', parent: 'trips' });
+    expect(existsSync(join(dir, 'My Tablet/Trips/monday-plans.md'))).toBe(true);
+
+    // A folder renamed here: renamed on the tablet, its documents with it, nothing moved here.
+    expect((await patch('My Tablet/Trips', 'My Tablet/Travels')).status).toBe(200);
+    await sync();
+    expect(entry('trips')).toMatchObject({ name: 'Travels', parent: 'notes' });
+    expect(files().filter((f) => f.startsWith('My Tablet/') && f.endsWith('.md'))).toEqual(['My Tablet/Travels/lisbon.md', 'My Tablet/Travels/monday-plans.md', 'My Tablet/a-paper.md']);
+
+    // A document made here, in a folder made here: the folder made on the tablet, a notebook in it, linked here, and
+    // its typed text sent at the round after.
+    mkdirSync(join(dir, 'My Tablet/Ideas'), { recursive: true });
+    writeFileSync(join(dir, 'My Tablet/Ideas/plans.md'), '---\ntitle: Plans\n---\n\nBuy paper\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Plans');
+    await sync();
+    const ideas = LIB.find((e) => e.folder && e.name === 'Ideas');
+    expect(ideas).toMatchObject({ parent: 'notes' });
+    const plans = LIB.find((e) => !e.folder && e.name === 'Plans');
+    expect(plans).toMatchObject({ parent: ideas!.id });
+    expect(read('My Tablet/Ideas/plans.md')).toMatch(new RegExp(`kuraa-tablet-notebook: "?${plans!.id}"?\n`));
+    expect(read('My Tablet/Ideas/plans.md')).toMatch(/kuraa-tablet-folder: "?notes"?\n/);
+    await sync();
+    expect(TYPED[plans!.id]).toEqual({ p1: 'Buy paper' });
+    expect(read('My Tablet/Ideas/plans.md')).toContain('Buy paper');
+    // Made once: another round makes nothing more.
+    await sync();
+    expect(LIB.filter((e) => e.name === 'Plans')).toHaveLength(1);
+
+    // Taken away here: not brought back, and moved to the tablet's trash at the second round (never deleted for good).
+    expect((await api(`/api/files?path=${encodeURIComponent('My Tablet/a-paper.md')}`, { method: 'DELETE' })).status).toBe(200);
+    await sync();
+    expect(TRASHED).toEqual([]);
+    expect(existsSync(join(dir, 'My Tablet/a-paper.md'))).toBe(false);
+    await sync();
+    expect(TRASHED).toEqual(['pdf-b']);
+    expect(existsSync(join(dir, 'My Tablet/a-paper.md'))).toBe(false);
+
+    // Moved out of the linked folder: it leaves the folder link, its notebook still linked; nothing changed on the tablet.
+    expect((await patch('My Tablet/Travels/lisbon.md', 'lisbon.md')).status).toBe(200);
+    await sync();
+    expect(read('lisbon.md')).toMatch(/kuraa-tablet-notebook: "?nb-c"?\n/);
+    expect(read('lisbon.md')).not.toContain('kuraa-tablet-folder');
+    expect((JSON.parse(read('My Tablet/.kuraa-link')) as { left: string[] }).left).toEqual(['nb-c']);
+    expect(entry('nb-c')).toMatchObject({ parent: 'trips' });
+    await sync();
+    expect(existsSync(join(dir, 'lisbon.md'))).toBe(true);
+    expect(files().some((f) => f.startsWith('My Tablet/') && f.includes('lisbon'))).toBe(false);
+
+    // Renamed here and on the tablet before a round: the tablet's kept, and said.
+    expect((await patch('My Tablet/Travels/monday-plans.md', 'My Tablet/Travels/mine.md', 'Mine')).status).toBe(200);
+    change('nb-a', { name: 'From the tablet' });
+    await sync();
+    expect(entry('nb-a')).toMatchObject({ name: 'From the tablet' });
+    expect(existsSync(join(dir, 'My Tablet/Travels/from-the-tablet.md'))).toBe(true);
+    expect((await views())[0]!.why.join(' ')).toMatch(/here and on your Tablet/);
+
+    // With the switch off: put back, and said why.
+    expect((await feature('paired/writes', { device: 'tablet', on: false })).status).toBe(200);
+    expect((await patch('My Tablet/Travels/from-the-tablet.md', 'My Tablet/elsewhere-here.md', 'Elsewhere here')).status).toBe(200);
+    await sync();
+    expect(entry('nb-a')).toMatchObject({ name: 'From the tablet', parent: 'trips' });
+    expect(existsSync(join(dir, 'My Tablet/Travels/from-the-tablet.md'))).toBe(true);
+    expect((await views())[0]!.why.join(' ')).toMatch(/Change it from Kuraa/);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  }, 90_000);
 });

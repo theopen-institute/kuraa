@@ -48,8 +48,27 @@ changed or not. Those are fixed here for every link, a folder's or not.
   removed (the host's delete: undoable, 0397; only once missing from two listings running, so that one leaving an item out takes nothing away); a device folder renamed is the workspace folder renamed, in one move. A
   document renamed, moved or deleted *here* is put back as the tablet has it at the next round. A document made in the
   linked folder here is the workspace's own, left alone and not sent.
-  - Step 2, later: those changes sent to the tablet instead, while the person lets Kuraa change it (rmapi-js moves,
-    renames and trashes; a document made here sent as a notebook of typed text).
+- **Changed here: sent to the tablet (step 2)**, while the person lets Kuraa change it (*Change it from Kuraa*, the
+  switch of 0252 and 0390); with it off, put back as step 1 has it, and the folder's status says why. What was last in
+  step (each document's folder and name on the tablet and path here, each folder's) is kept on the linker's computer,
+  beside their keys, so that a change made here is told from one made there:
+  - **A document moved or renamed** in the linked folder is moved or renamed on the tablet: its name there is its title
+    here where that changed, else its file's name. A folder moved here that is not on the tablet is made there first.
+  - **A folder renamed or moved** here (its documents together in another folder) is renamed or moved on the tablet, in
+    one move.
+  - **A document deleted here** goes to the tablet's trash, never deleted for good: only once it has been gone from the
+    workspace two rounds running and is not on disk. A folder goes with it where everything the tablet has in it went.
+    Until then it is not brought back.
+  - **A document made here** after the folder was linked becomes a notebook on the tablet, in the folder that matches
+    (made where none is), with as many blank pages as its text has, and is linked at once (so that a round failing after
+    never makes it twice); its typed text goes at the next round, as any linked notebook's does (0252), into the blank
+    pages. A document holding what a notebook cannot (a table, an image of its own, code, a quotation) stays here, and
+    the status says what. Documents there when it was linked, or unlinked since, stay the workspace's own.
+  - **Moved out of the linked folder**, a document leaves the folder link, whatever the switch says: its folder field
+    taken out and its notebook left out (`left`), still linked on its own (0191). Nothing changes on the tablet.
+  - **Changed on both sides** before a round: the tablet's kept, and the status says so.
+  - An empty folder made here is not sent (git keeps no empty folders); it is made on the tablet with the first
+    document put in it.
 - **Names.** A document is named as any document is from its title (`pathForTitle`); a folder by `folderName`. Two of
   the tablet's items with one name in one folder get a number, kept by the one that had the name. Kept where it is
   while its name and folder on the tablet stay the same.
@@ -75,7 +94,9 @@ changed or not. Those are fixed here for every link, a folder's or not.
   then goes on at the next: a whole tablet takes some rounds, resting as 0287 has it when reMarkable asks Kuraa to slow
   down, and picks up where it stopped after a restart (what is there is not brought in again).
 
-## What is built (step 1)
+## What is built
+
+### Step 1
 
 - **`kuraa.host` 6.1** (`@kuraa-writer/host-kit`): a workspace part's `rename(from, to, o?)` (any file or folder the
   person may change, its own files and companions with it, references following, as the file tree renames; `title`
@@ -90,3 +111,18 @@ changed or not. Those are fixed here for every link, a folder's or not.
   linked with its folder, and for a PDF's or an EPUB's.
 - **Tests**: the folder round against a fake device's library (made, renamed, moved, trashed, put back, left out,
   unlinked; nothing read where nothing changed), and the linked notebooks' round reading nothing unchanged.
+
+### Step 2
+
+- **`devices.kinds` 1.1** (not yet released, so widened rather than raised): `DeviceLibrary.move?(ids, parent)`,
+  `rename?(id, name)` and `makeNotebook?(name, parent, pages)`, held back by the core with `makeFolder` and `trash`
+  while the person's switch is off. `@kuraa-writer/device-remarkable` gives them over rmapi-js 15 (`moveMany`, `rename`,
+  `createDocumentFromArchive` with a notebook's `.content` and `.metadata` zipped by fflate), each tried again where the
+  library changed meanwhile, as `trash` is.
+- **The Devices feature**: `folder-links.ts` keeps what was in step (`kept('folder-links', { yours: true })`), follows
+  the workspace's renames (the host's `rename` event) so that a document of the folder's own renamed here is not taken
+  for a new one, and sends what changed here before it follows the tablet. A notebook with nothing on it yet is typed
+  into from its first pages (`notebooks.ts`).
+- **Tests**: the provider's moves, renames and a notebook made and typed into, against rmapi-js's test cloud; the
+  folder round sending what is changed here (moved, renamed, a folder renamed, a document made, one deleted, one moved
+  out, both sides changed, the switch off).

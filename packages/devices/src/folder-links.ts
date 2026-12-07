@@ -8,10 +8,20 @@
 // A round reads what changed, not what is linked: the library listed once (one request where nothing changed, its
 // small files kept by their hash), what each document is read once per version of it, the workspace's linked
 // documents from the core's kept headers. Ten documents a commit, as many as five minutes allow, then the next round.
+//
+// Both ways since step 2, while the person lets Kuraa change the device (the switch of 0252): what was last in step is
+// kept on this computer (`kept('folder-links', { yours: true })`: each document's folder and name there and path here,
+// each folder's), so that a change made here is told from one made there. Made here, it is sent: a document or folder
+// moved or renamed in the link's folder is moved or renamed on the device (its folders made where none is), one taken
+// away here two rounds running moved to the device's trash (a folder with it, where all in it went), and a document
+// made here after the folder was linked made a notebook there, its typed text sent as any linked notebook's is.
+// Changed on both sides: the device's kept, and said. With the switch off, put back as in step 1. A document moved out
+// of the link's folder leaves the folder link (its notebook still linked, alone), whatever the switch says.
 import { LINKED_DOCUMENTS_SERVICE, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { byView, fieldIn, folderName, kuraaField, linkerFields, linkerOf, pathForTitle, slugify, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { DeviceConnection, DeviceConnections, FolderLinkView, LibraryEntry } from './contract.js';
-import { folderField, nameable, notebookField, type NotebookKept } from './notebooks.js';
+import { baseOf, folderField, nameable, notebookField, type NotebookKept } from './notebooks.js';
+import { readBody } from './notebookText.js';
 
 /** The file in the workspace's folder declaring its link (0465): an app's file about its folder (0093), not shown. */
 export const LINK_FILE = '.kuraa-link';
@@ -40,7 +50,20 @@ type State = FolderLinkView['state'];
 interface Status { state: State; why: string[]; at: string | null; documents: number; waiting: number }
 
 /** A document of the workspace linked to something on a device, as the core's kept headers say. */
-interface LinkedDoc { path: string; id: string; folder: string | null; kind: 'notebook' | 'document' }
+interface LinkedDoc { path: string; id: string; folder: string | null; kind: 'notebook' | 'document'; title: string | null }
+
+/**
+ * What a folder link last had in step (0465, step 2), its paths from the link's folder (so that the folder renamed
+ * here changes nothing of it): a change made here is told from one made on the device by it.
+ */
+interface Seen {
+  /** Each document: its folder and name on the device, its version there where known, its path here. */
+  docs: Record<string, { parent: string; name: string; version?: string; path: string }>;
+  /** Each of the device's folders in it: its folder and name there, its folder here (with its slash). */
+  folders: Record<string, { parent: string; name: string; dir: string }>;
+  /** The workspace's documents in the folder linked to nothing: one not among them is made here, and made on the device. */
+  others: string[];
+}
 
 /** What the folder links need of the notebooks' part: what is kept in step of the notebooks they bring in. */
 export interface FolderNotebooks {
@@ -98,6 +121,29 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
   const missing = new Map<string, Set<string>>();
   /** What each document is, by its id, at the version it was read (0465: read once per version). */
   const formats = new Map<string, { version: string | undefined; format: 'pdf' | 'epub' | 'notebook' }>();
+  /** The documents of each link taken away here at the last round (step 2), by `<device>:<folder>`: moved to the device's trash at the second. */
+  const goneHere = new Map<string, Set<string>>();
+  /** Files and folders renamed here since the last round: the documents linked to nothing followed through them. */
+  const renamed: { from: string; to: string }[] = [];
+  const offRename = ctx.on('rename', ({ from, to }) => void renamed.push({ from, to }));
+  /** A path as it is after the renames given. */
+  const through = (p: string, moves: { from: string; to: string }[]) => {
+    for (const m of moves) if (p === m.from || p.startsWith(`${m.from}/`)) p = `${m.to}${p.slice(m.from.length)}`;
+    return p;
+  };
+  const keyOf = (l: { device: string; folder: string }) => `${l.device}:${l.folder}`;
+  const seenStore = () => ctx.kept('folder-links', { yours: true });
+  const readSeen = async (): Promise<Record<string, Seen>> => {
+    try {
+      const text = await seenStore()?.read();
+      return text ? ((JSON.parse(text) as { links?: Record<string, Seen> }).links ?? {}) : {};
+    } catch {
+      return {};
+    }
+  };
+  const writeSeen = async (links: Record<string, Seen>) => {
+    await seenStore()?.write(JSON.stringify({ links }));
+  };
 
   const labelOf = (device: string) => devices()?.devices().find((d) => d.id === device)?.label ?? device;
   const what = (l: { folder: string; name: string }, label: string) => (l.folder ? `the folder ${l.name}` : `all of your ${label}`);
@@ -124,7 +170,8 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     const notebook = new Set([notebookField(device), notebookField(device).replace(/^kuraa-/, '')]);
     return found.map((d) => {
       const folder = fieldIn(d.fields, folderField(device));
-      return { path: d.path, id: d.value, folder: typeof folder === 'string' ? folder : null, kind: notebook.has(d.field) ? 'notebook' : 'document' };
+      const title = d.fields.title;
+      return { path: d.path, id: d.value, folder: typeof folder === 'string' ? folder : null, kind: notebook.has(d.field) ? 'notebook' : 'document', title: typeof title === 'string' && title.trim() ? title : null };
     });
   };
 
@@ -144,47 +191,59 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
 
   /**
    * One folder link kept as the tablet has it (0465): what is there, in its folders, each where it goes in the
-   * workspace's folder; then the workspace's made so: folders renamed, documents moved and renamed, those gone taken
-   * away, those new brought in, ten a commit until `deadline`.
+   * workspace's folder; then, since step 2, what was changed here since the last round sent to the device where the
+   * person lets Kuraa change it (`seen`: what was in step then; `moves`, renames made here since); then the workspace's
+   * made as the device has it: folders renamed, documents moved and renamed, those gone taken away, those new brought
+   * in, ten a commit until `deadline`. What is in step now, for the next round; null where nothing was looked at.
    */
-  const keep = async (l: FolderLink, c: DeviceConnection, entries: LibraryEntry[], docs: LinkedDoc[], files: string[], deadline: number) => {
+  const keep = async (l: FolderLink, c: DeviceConnection, entries: LibraryEntry[], docs: LinkedDoc[], files: string[], deadline: number, seen: Seen | undefined, moves: { from: string; to: string }[]): Promise<Seen | null> => {
     const label = labelOf(l.device);
+    const lib = c.library!;
     const byId = new Map(entries.map((e) => [e.id, e]));
     if (l.folder && !byId.get(l.folder)?.folder) {
       said(l.path, { state: 'gone', why: [`${l.name || 'Its folder'} is no longer on your ${label} (or is in its trash): nothing is changed here until it is back.`] });
-      return;
+      return null;
     }
-    // Where each of the device's folders goes, and each document in them: a folder by its name (a number added where
-    // two in one folder have one), a document by its title.
-    const children = new Map<string, LibraryEntry[]>();
-    for (const e of entries) children.set(e.parent, [...(children.get(e.parent) ?? []), e]);
     const root = `${l.path}/`;
-    const dirOf = new Map<string, string>([[l.folder, root]]);
-    const inside: { e: LibraryEntry; dir: string }[] = [];
-    const walk = (id: string, dir: string, depth: number) => {
-      const kids = [...(children.get(id) ?? [])].sort((a, b) => a.id.localeCompare(b.id));
-      const taken: string[] = [];
-      for (const k of kids) {
-        if (!k.folder || depth > 64) continue;
-        const name = folderName(k.name, taken);
-        taken.push(name);
-        dirOf.set(k.id, `${dir}${name}/`);
-        walk(k.id, `${dir}${name}/`, depth + 1);
-      }
-      for (const k of kids) if (!k.folder) inside.push({ e: k, dir });
+    /** A path from the link's folder; null where it is not in it. */
+    const rel = (p: string) => (p.startsWith(root) ? p.slice(root.length) : null);
+    // Where each of the device's folders goes, and each document in them: a folder by its name (a number added where
+    // two in one folder have one), a document by its title. Laid out again as the device is changed from here.
+    let dirOf = new Map<string, string>();
+    let inside: { e: LibraryEntry; dir: string }[] = [];
+    const lay = () => {
+      const children = new Map<string, LibraryEntry[]>();
+      for (const e of byId.values()) children.set(e.parent, [...(children.get(e.parent) ?? []), e]);
+      dirOf = new Map<string, string>([[l.folder, root]]);
+      inside = [];
+      const walk = (id: string, dir: string, depth: number) => {
+        const kids = [...(children.get(id) ?? [])].sort((a, b) => a.id.localeCompare(b.id));
+        const taken: string[] = [];
+        for (const k of kids) {
+          if (!k.folder || depth > 64) continue;
+          const name = folderName(k.name, taken);
+          taken.push(name);
+          dirOf.set(k.id, `${dir}${name}/`);
+          walk(k.id, `${dir}${name}/`, depth + 1);
+        }
+        for (const k of kids) if (!k.folder) inside.push({ e: k, dir });
+      };
+      walk(l.folder, root, 0);
     };
-    walk(l.folder, root, 0);
+    lay();
     await formatsOf(c, inside.map((x) => x.e));
     const left = new Set(l.left);
-    const want = new Map(inside.flatMap((x) => {
+    const wanted = () => new Map(inside.flatMap((x) => {
       const f = formats.get(x.e.id)?.format;
       return f && !left.has(x.e.id) ? [[x.e.id, { ...x, format: f }] as const] : [];
     }));
+    let want = wanted();
 
     // Its documents here, each once (by the first found), and every one of the device's linked anywhere here.
     const mine = new Map<string, string>();
     for (const d of docs) if (d.folder === l.folder && !mine.has(d.id)) mine.set(d.id, d.path);
     const anywhere = new Set(docs.map((d) => d.id));
+    const titles = new Map(docs.map((d) => [d.path, d.title]));
     const taken = [...files];
     const exists = (p: string) => taken.some((f) => f === p || f.startsWith(`${p}/`) || f.startsWith(`${p}.files/`));
     const moved = (from: string, to: string) => {
@@ -200,6 +259,154 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
       return pathForTitle(title, '.md', w.dir, taken, at ?? undefined);
     };
     const why: string[] = [];
+
+    // Step 2: what was changed here sent to the device, where the person lets Kuraa change it.
+    const writes = !!(lib.move && lib.rename && lib.makeFolder && lib.trash);
+    const notSent = `switch on Change it from Kuraa for your ${label} (Settings › Components › You) to have it changed there too`;
+    /** The device's folder for a folder here in the link (with its slash): made, with those above it, where none is. */
+    const folderFor = async (dir: string): Promise<string> => {
+      for (const [id, d] of dirOf) if (d === dir) return id;
+      const up = dir.slice(0, dir.slice(0, -1).lastIndexOf('/') + 1);
+      const parent = await folderFor(up);
+      const made = await lib.makeFolder!(dir.slice(up.length, -1), parent);
+      byId.set(made.id, made);
+      entries.push(made);
+      lay();
+      return made.id;
+    };
+    /** An item changed on the device from here: its version there is another, read at the next round. */
+    const changed = (e: LibraryEntry, to: Partial<LibraryEntry>) => {
+      Object.assign(e, to);
+      delete e.version;
+    };
+
+    if (seen) {
+      // A folder of the device's moved or renamed here: its documents, each where it was in it, together in another.
+      for (const [id, s] of Object.entries(seen.folders)) {
+        const e = byId.get(id);
+        if (!e?.folder || !dirOf.has(id) || exists(`${root}${s.dir}`.slice(0, -1))) continue;
+        let to: string | null = null;
+        let together = true;
+        for (const [doc, sd] of Object.entries(seen.docs)) {
+          const at = mine.get(doc);
+          if (!at || !sd.path.startsWith(s.dir)) continue;
+          const tail = sd.path.slice(s.dir.length);
+          const there = at.endsWith(`/${tail}`) ? at.slice(0, at.length - tail.length) : null;
+          if (there === null || (to !== null && to !== there)) {
+            together = false;
+            break;
+          }
+          to = there;
+        }
+        if (!together || to === null || to === `${root}${s.dir}` || rel(to) === null || rel(to) === '') continue;
+        if (e.parent !== s.parent || e.name !== s.name) {
+          why.push(`The folder ${s.dir.slice(0, -1)} was changed here and on your ${label}: it is as it is there.`);
+          continue;
+        }
+        if (!writes) {
+          why.push(`The folder ${to.slice(root.length, -1)} is put back as it is on your ${label}: ${notSent}.`);
+          continue;
+        }
+        const up = to.slice(0, to.slice(0, -1).lastIndexOf('/') + 1);
+        const name = to.slice(up.length, -1);
+        const parent = await folderFor(up);
+        if (name !== folderName(e.name)) {
+          await lib.rename!(id, name);
+          changed(e, { name });
+        }
+        if (parent !== e.parent) {
+          await lib.move!([id], parent);
+          changed(e, { parent });
+        }
+        lay();
+      }
+      want = wanted();
+
+      // A document moved or renamed here: so on the device; moved out of the link's folder, it leaves the folder link.
+      const leaving: { id: string; path: string }[] = [];
+      for (const [id, w] of want) {
+        const at = mine.get(id);
+        const s = seen.docs[id];
+        if (!at || !s) continue;
+        const now = rel(at);
+        if (now === s.path) continue;
+        if (now === null) {
+          leaving.push({ id, path: at });
+          continue;
+        }
+        if (w.e.parent !== s.parent || w.e.name !== s.name) {
+          why.push(`${stemOfPath(at)} was moved or renamed here and on your ${label}: it is as it is there.`);
+          continue;
+        }
+        if (!writes) {
+          why.push(`${stemOfPath(at)} is put back where it is on your ${label}: ${notSent}.`);
+          continue;
+        }
+        const parent = await folderFor(folderOfPath(at));
+        // Its name there: its title here, where that changed; else its file's name, where that is not the title's.
+        const title = titles.get(at);
+        const name = title && title !== nameable(w.e.name) ? title
+          : stemOfPath(at) !== stemOfPath(s.path) && !namedFor(at, nameable(w.e.name)) ? stemOfPath(at) : null;
+        if (name) {
+          await lib.rename!(id, nameable(name));
+          changed(w.e, { name: nameable(name) });
+        }
+        if (parent !== w.e.parent) {
+          await lib.move!([id], parent);
+          changed(w.e, { parent });
+        }
+      }
+      lay();
+      if (leaving.length) {
+        await ctx.setHeaders(leaving.map((x) => ({ path: x.path, fields: writingFields({ [folderField(l.device)]: null }) as { [field: string]: Json } })), {
+          message: `${leaving.length === 1 ? stemOfPath(leaving[0]!.path) : `${leaving.length} documents`} moved out of ${l.path}/: no longer linked with ${what(l, label)}`,
+        });
+        await addLeft(l, leaving.map((x) => x.id));
+        for (const x of leaving) {
+          left.add(x.id);
+          mine.delete(x.id);
+        }
+      }
+      want = wanted();
+    }
+
+    // Taken away here (step 2), two rounds running and not on disk: moved to the device's trash, a folder with it where
+    // everything in it went; changed there meanwhile, or with the switch off, brought back.
+    const before = goneHere.get(keyOf(l)) ?? new Set<string>();
+    const goneNow = new Set<string>();
+    const trashing = new Set<string>();
+    if (seen) {
+      for (const [id, w] of want) {
+        const s = seen.docs[id];
+        if (!s || anywhere.has(id) || exists(`${root}${s.path}`)) continue;
+        if (w.e.parent !== s.parent || w.e.name !== s.name || (s.version !== undefined && w.e.version !== undefined && w.e.version !== s.version)) {
+          why.push(`${nameable(w.e.name)} was taken away here but changed on your ${label}: it is brought back.`);
+          continue;
+        }
+        if (!writes) {
+          why.push(`${nameable(w.e.name)} is brought back from your ${label}: ${notSent}.`);
+          continue;
+        }
+        goneNow.add(id);
+        if (before.has(id)) trashing.add(id);
+      }
+    }
+    if (trashing.size) {
+      const ids = [...trashing];
+      for (const [id, s] of Object.entries(seen!.folders)) {
+        const dir = dirOf.get(id);
+        if (!dir || id === l.folder || exists(dir.slice(0, -1)) || exists(`${root}${s.dir}`.slice(0, -1))) continue;
+        const under = inside.filter((x) => x.dir.startsWith(dir));
+        if (under.length && under.every((x) => trashing.has(x.e.id))) ids.push(id);
+      }
+      await lib.trash!(ids);
+      for (const id of trashing) {
+        want.delete(id);
+        goneNow.delete(id);
+      }
+      await notebooks.forget([...trashing].map((id) => ({ device: l.device, id })));
+    }
+    goneHere.set(keyOf(l), goneNow);
 
     // A device folder renamed or moved: its folder here moved as one, where its documents here are together in a folder
     // of their own and nothing is where it goes.
@@ -231,13 +438,13 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     // Gone from the device's folder (moved out of it, into the trash, deleted) two rounds running: taken away here, as
     // the file tree deletes (undoable). One still there whatever it is (what it is not read) is not gone.
     const there = new Set(inside.map((x) => x.e.id));
-    const before = missing.get(l.path) ?? new Set<string>();
+    const missed = missing.get(l.path) ?? new Set<string>();
     const now = new Set<string>();
     const forgotten: { device: string; id: string }[] = [];
     for (const [id, at] of [...mine]) {
       if (there.has(id) || left.has(id)) continue;
       now.add(id);
-      if (!before.has(id)) continue;
+      if (!missed.has(id)) continue;
       await ctx.remove(at, { message: `From ${label}: ${stemOfPath(at)} is no longer in ${what(l, label)}` });
       now.delete(id);
       mine.delete(id);
@@ -247,9 +454,10 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     missing.set(l.path, now);
     await notebooks.forget(forgotten);
 
-    // New: brought in, ten a commit, while there is time. One linked anywhere here already is left where it is.
+    // New: brought in, ten a commit, while there is time. One linked anywhere here already is left where it is; one
+    // taken away here at this round, not brought back until the next says whether it goes to the trash.
     const linker = l.by ? linkerFields(l.by.id, { name: l.by.name }) : {};
-    const toMake = [...want].filter(([id]) => !anywhere.has(id));
+    const toMake = [...want].filter(([id]) => !anywhere.has(id) && !goneNow.has(id));
     let made = 0;
     while (made < toMake.length && Date.now() < deadline) {
       const batch = toMake.slice(made, made + FOLDER_BATCH);
@@ -259,6 +467,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
         const title = nameable(w.e.name);
         const path = placeOf(w, null);
         taken.push(path);
+        mine.set(id, path);
         const fields = { [w.format === 'notebook' ? notebookField(l.device) : documentField(l.device)]: id, [folderField(l.device)]: l.folder, ...linker };
         const header = `---\ntitle: ${JSON.stringify(title)}\n${Object.entries(fields).map(([k, v]) => `${k}: ${JSON.stringify(v)}\n`).join('')}---\n\n`;
         if (w.format === 'notebook') {
@@ -272,9 +481,72 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
       await notebooks.remember(kept, null);
       made += batch.length;
     }
-    const documents = [...want.keys()].filter((id) => mine.has(id) || toMake.slice(0, made).some(([x]) => x === id)).length;
+    for (const [id] of toMake.slice(made)) mine.delete(id);
+
+    // Made here since the folder was linked (step 2), linked to nothing: made a notebook on the device, in its folder
+    // there, its text sent at the notebooks' round. Those here when it was linked, or unlinked here since, are left alone.
+    const linkedHere = new Set([...docs.map((d) => d.path), ...mine.values()]);
+    const wasLinked = new Set(Object.values(seen?.docs ?? {}).map((x) => `${root}${x.path}`));
+    const known = seen ? new Set(seen.others.map((p) => through(`${root}${p}`, moves))) : null;
+    const others: string[] = [];
+    const fresh: string[] = [];
+    for (const p of taken) {
+      const r = rel(p);
+      if (r === null || !/\.md$/i.test(p) || r.split('/').some((x) => x.startsWith('.') || x.endsWith('.files')) || linkedHere.has(p)) continue;
+      (known === null || known.has(p) || wasLinked.has(p) ? others : fresh).push(p);
+    }
+    const makes = writes && !!lib.makeNotebook && !!c.pages?.edit;
+    if (fresh.length && !makes) why.push(`${fresh.length === 1 ? `${stemOfPath(fresh[0]!)} is` : `${fresh.length} documents made here are`} not on your ${label}: ${notSent}.`);
+    const madeHere: { id: string; path: string; e: LibraryEntry }[] = [];
+    for (const p of makes ? fresh : []) {
+      if (madeHere.length >= FOLDER_BATCH || Date.now() >= deadline) break;
+      const header = ctx.typeOf(p)?.header;
+      const text = await ctx.read(p);
+      if (!header?.body || text === null) {
+        others.push(p);
+        continue;
+      }
+      const fields = header.read(text) ?? {};
+      // Linked to something else (another device's): left alone.
+      if (Object.keys(fields).some((k) => /^(kuraa-)?[\w-]+-(notebook|document|folder)$/.test(k))) {
+        others.push(p);
+        continue;
+      }
+      const read = readBody(header.body(text), `${p.slice(p.lastIndexOf('/') + 1)}.files`);
+      if ('cannot' in read) {
+        why.push(`${stemOfPath(p)} is not made a notebook on your ${label}: it holds ${read.cannot.join(', ')}, which a notebook cannot.`);
+        continue;
+      }
+      const title = typeof fields.title === 'string' && fields.title.trim() ? fields.title : stemOfPath(p);
+      const parent = await folderFor(folderOfPath(p));
+      const nb = await lib.makeNotebook!(nameable(title), parent, Math.max(1, read.pages.length));
+      // Linked at once, so that a round failing after never makes it again.
+      await ctx.setHeader(p, { [notebookField(l.device)]: nb.id, [folderField(l.device)]: l.folder, ...linker }, { message: `To ${label}: ${nameable(title)}, a notebook there now` });
+      const base = await c.pages!.read(nb.id).then(baseOf, () => undefined);
+      await notebooks.remember([{ device: l.device, id: nb.id, version: nb.version ?? '', body: '', ...(base ? { base } : {}) }], null);
+      byId.set(nb.id, nb);
+      entries.push(nb);
+      madeHere.push({ id: nb.id, path: p, e: nb });
+    }
+
+    const documents = [...want.keys()].filter((id) => mine.has(id)).length + madeHere.length;
     const waiting = toMake.length - made;
     said(l.path, { state: waiting ? 'filling' : 'in-step', why, documents, waiting });
+
+    // What is in step now, for the next round: a document taken away here at this one kept, to be moved to the trash.
+    const next: Seen = { docs: {}, folders: {}, others: others.map((p) => p.slice(root.length)) };
+    for (const [id, w] of want) {
+      const at = mine.get(id);
+      const r = at ? rel(at) : null;
+      if (r !== null) next.docs[id] = { parent: w.e.parent, name: w.e.name, ...(w.e.version ? { version: w.e.version } : {}), path: r };
+      else if (goneNow.has(id) && seen?.docs[id]) next.docs[id] = seen.docs[id]!;
+    }
+    for (const m of madeHere) next.docs[m.id] = { parent: m.e.parent, name: m.e.name, path: m.path.slice(root.length) };
+    for (const [id, dir] of dirOf) {
+      const e = byId.get(id);
+      if (id !== l.folder && e) next.folders[id] = { parent: e.parent, name: e.name, dir: dir.slice(root.length) };
+    }
+    return next;
   };
 
   /** Every folder link this person keeps, kept as the tablet has it now (one round; another waits for it). */
@@ -283,8 +555,10 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     if (!svc) return;
     const files = await ctx.list();
     const links = await read(files);
+    const moves = renamed.splice(0);
     if (!links.size) return;
     const me = ctx.me();
+    const seen = await readSeen();
     const deadline = Date.now() + FOLDER_ROUND_MS;
     const listed = new Map<string, Promise<{ c: DeviceConnection; entries: LibraryEntry[]; docs: LinkedDoc[] } | null>>();
     const listing = (device: string) => {
@@ -310,7 +584,8 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
           said(l.path, { state: 'problem', why: [`Pair your ${labelOf(l.device)} on this computer (Settings › Components › You) to keep it in step here.`] });
           continue;
         }
-        await keep(l, there.c, there.entries, there.docs, files, deadline);
+        const next = await keep(l, there.c, there.entries, there.docs, files, deadline, seen[keyOf(l)], moves);
+        if (next) seen[keyOf(l)] = next;
       } catch (e) {
         failed = e as Error;
         const was = statuses.get(l.path);
@@ -318,6 +593,10 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
         said(l.path, { state: 'problem', why: [failed.message] });
       }
     }
+    // Those no longer linked forgotten.
+    const linkedNow = new Set([...links.values()].map(keyOf));
+    for (const k of Object.keys(seen)) if (!linkedNow.has(k)) delete seen[k];
+    await writeSeen(seen);
     if (failed) throw failed;
   });
 
@@ -372,6 +651,10 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     if (docs.length) await ctx.setHeaders(docs.map((d) => ({ path: d.path, fields: { ...strip, ...UNLINKED } as { [field: string]: Json } })), { message: `Unlink ${l.path}/ from ${what(l, labelOf(l.device))}: its documents copies now`, by });
     await ctx.remove(`${l.path}/${LINK_FILE}`, { message: `Unlink ${l.path}/ from ${labelOf(l.device)}`, by });
     await notebooks.forget(docs.filter((d) => d.kind === 'notebook').map((d) => ({ device: l.device, id: d.id })));
+    const seen = await readSeen();
+    delete seen[keyOf(l)];
+    await writeSeen(seen);
+    goneHere.delete(keyOf(l));
     statuses.delete(l.path);
     await read();
   });
@@ -379,15 +662,21 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
   /** A document of a folder link unlinked here: its notebook (or PDF, EPUB) left out of the folder from now. */
   const leave = (device: string, folder: string, id: string) => queue(async () => {
     const l = [...(await read()).values()].find((x) => x.device === device && x.folder === folder);
-    if (!l || l.left.includes(id)) return;
+    if (l) await addLeft(l, [id]);
+  });
+
+  /** Notebooks (and PDFs, EPUBs) left out of a folder link from now: declared in its file, one commit. */
+  async function addLeft(l: FolderLink, ids: string[]) {
+    if (ids.every((id) => l.left.includes(id))) return;
     await ctx.edit(`${l.path}/${LINK_FILE}`, (t) => {
       const now = readDeclared(`${l.path}/${LINK_FILE}`, t);
-      if (!now || now.left.includes(id)) return t;
+      const add = ids.filter((id) => !now?.left.includes(id));
+      if (!now || !add.length) return t;
       const d = JSON.parse(t!) as Record<string, unknown>;
-      return `${JSON.stringify({ ...d, left: [...now.left, id] }, null, 2)}\n`;
-    }, { message: `Leave ${id} out of ${l.path}/` });
+      return `${JSON.stringify({ ...d, left: [...now.left, ...add] }, null, 2)}\n`;
+    }, { message: `Leave ${ids.length === 1 ? ids[0] : `${ids.length} documents`} out of ${l.path}/` });
     await read();
-  });
+  }
 
   /** The folder links, as the Devices view shows them. */
   const views = async (): Promise<FolderLinkView[]> => {
@@ -432,8 +721,8 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
           path: d.path, field: documentField(d.device), source: label, label: `Linked to your ${label}`,
           about: `A document on your ${label}${l ? `, linked with ${nameOf(d.device, d.folder ?? '')}` : ''}: open it from Devices`, name: null,
           both: false, by: byView(me, l?.by ?? null, !other), keptHere: !other && !!l,
-          state: !l ? 'gone' : other ? 'elsewhere' : s?.state === 'in-step' || s?.state === 'filling' ? 'in-step' : s?.state === 'gone' ? 'gone' : s?.state === 'problem' ? 'problem' : 'waiting',
-          ...(!l ? { why: ['Its folder is no longer linked.'] } : s?.why.length ? { why: s.why } : {}), ...(s?.at ? { at: s.at } : {}),
+          state: !l ? (d.folder === null ? 'in-step' : 'gone') : other ? 'elsewhere' : s?.state === 'in-step' || s?.state === 'filling' ? 'in-step' : s?.state === 'gone' ? 'gone' : s?.state === 'problem' ? 'problem' : 'waiting',
+          ...(!l ? (d.folder === null ? {} : { why: ['Its folder is no longer linked.'] }) : s?.why.length ? { why: s.why } : {}), ...(s?.at ? { at: s.at } : {}),
         });
       }
       return out;
@@ -450,5 +739,5 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     },
   };
 
-  return { round, link, unlink, leave, views, nameOf, outside };
+  return { round, link, unlink, leave, views, nameOf, outside, stop: offRename };
 }

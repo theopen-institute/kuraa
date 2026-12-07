@@ -156,6 +156,7 @@ export const devicesFeature = defineHost({
       contributes: [contribute(OUTSIDE_LINKS, books.outside), contribute(OUTSIDE_LINKS, linkedFolders.outside)],
       close: () => {
         books.stop();
+        linkedFolders.stop();
         for (const stop of listening.values()) stop();
         listening.clear();
       },

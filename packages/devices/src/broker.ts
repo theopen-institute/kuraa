@@ -16,7 +16,7 @@ import type { Json, PersonContext } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceConnection, type DeviceConnections, type DeviceKind } from './contract.js';
 
 /** Whether a device's connection can change anything there from Kuraa (0252, 0390): what the person's switch is for. */
-const changes = (c: DeviceConnection) => !!(c.pages?.edit || c.library?.makeFolder || c.library?.trash);
+const changes = (c: DeviceConnection) => !!(c.pages?.edit || c.library?.makeFolder || c.library?.trash || c.library?.move || c.library?.rename || c.library?.makeNotebook);
 
 /** The devices switched on for changing from Kuraa, as kept or set: `{ <device>: true }`. */
 const writesIn = (v: Json | undefined | null): { [device: string]: boolean } => {
@@ -154,7 +154,7 @@ export function deviceBroker(ctx: PersonContext): DeviceConnections & { close():
         out.pages = pages;
       }
       if (c.library) {
-        const { makeFolder: _f, trash: _t, ...library } = c.library;
+        const { makeFolder: _f, trash: _t, move: _m, rename: _r, makeNotebook: _n, ...library } = c.library;
         out.library = library;
       }
       return out;

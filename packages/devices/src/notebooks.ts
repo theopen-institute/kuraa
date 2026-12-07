@@ -50,7 +50,7 @@ interface Kept {
 }
 
 /** A notebook's text page by page, as what was last in step is kept. A page is in its document where it has words or drawings. */
-const baseOf = (doc: DrawnDocument): NonNullable<Kept['base']> => doc.pages.map((p) => ({
+export const baseOf = (doc: DrawnDocument): NonNullable<Kept['base']> => doc.pages.map((p) => ({
   page: p.id,
   chars: p.text?.chars ?? '',
   ids: p.text?.ids ?? [],
@@ -81,8 +81,12 @@ export interface NotebookFolders {
   round(): Promise<void>;
 }
 
-/** What is kept in step of a notebook as it is brought in by its folder link (0465): its version, and its body then. */
-export interface NotebookKept { device: string; id: string; version: string; body: string }
+/**
+ * What is kept in step of a notebook as it is brought in by its folder link (0465): its version, and its body then; for
+ * one made on the device for a document made here (step 2), its blank pages' text (`baseOf`), so that what is in the
+ * document is sent at the next round.
+ */
+export interface NotebookKept { device: string; id: string; version: string; body: string; base?: ReturnType<typeof baseOf> }
 
 type Status = Pick<OutsideLinkView, 'state' | 'why' | 'at'> & { name?: string };
 
@@ -218,7 +222,10 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Change it from Kuraa for your ${d.device.label}, in Settings › Components › You.`], name: capture.name });
       const read = readBody(docBody, files);
       if ('cannot' in read) return said(d.path, { state: 'not-sent', why: read.cannot.map((x) => `It holds ${x}, which a notebook cannot: take it out, and the rest is sent.`), name: capture.name });
-      const inDoc = kept.base.filter((b) => b.inDoc);
+      // Nothing on the notebook yet (one just made for a document made here, 0465 step 2, or one left blank): its first
+      // pages typed on, as many as the document has.
+      const blank = !kept.base.some((b) => b.inDoc) && read.pages.length <= kept.base.length;
+      const inDoc = blank ? kept.base.slice(0, read.pages.length) : kept.base.filter((b) => b.inDoc);
       if (read.pages.length !== inDoc.length) return said(d.path, { state: 'not-sent', why: ['Pages are not added or taken away here: only their typed text is sent.'], name: capture.name });
       const edits: PageTextEdit[] = inDoc.flatMap((b, i) => {
         const e = textEdit(b, read.pages[i]!);
@@ -445,7 +452,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   const remember = async (made: NotebookKept[], by: { name: string; email: string } | null) => {
     if (!made.length) return;
     const links = await readStore();
-    for (const m of made) links[`${m.device}:${m.id}`] = { version: m.version, ...(by && (by.name || by.email) ? { by } : {}), doc: m.body };
+    for (const m of made) links[`${m.device}:${m.id}`] = { version: m.version, ...(by && (by.name || by.email) ? { by } : {}), doc: m.body, ...(m.base ? { base: m.base } : {}) };
     await writeStore(links);
   };
   /** What is kept of notebooks no longer linked here (0465: a folder unlinked), forgotten. */

@@ -115,6 +115,11 @@ export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held',
  * signs no one in.
  */
 export const approveMessage = (server: string, code: string, seat: string, person: string) => Buffer.from(signedText('kuraa-approve', server, code, seat, person));
+/**
+ * What a person's identity signs to say who it is to a server, for one code there (0453, L1): only then does the server
+ * say whether it has them in, and which key their seat has, so no one else learns either.
+ */
+export const approveWhoMessage = (server: string, code: string, person: string) => Buffer.from(signedText('kuraa-approve-who', server, code, person));
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(signedText('kuraa-revoke-key', key));
 

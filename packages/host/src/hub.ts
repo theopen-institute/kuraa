@@ -2777,7 +2777,7 @@ export class Hub {
    * them), how many other devices or seats are known to hold the identity's keys, and the credentials kept here that do
    * not come back from the person's other devices (not taken from their settings' store).
    */
-  private async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | null; others: number; credentials: { name: string; account: string | null }[] }> {
+  private async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | 'missing' | null; others: number; credentials: { name: string; account: string | null }[] }> {
     const p = await readPerson();
     if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
     const mine = (await signingKey()).publicKey.toString('hex');

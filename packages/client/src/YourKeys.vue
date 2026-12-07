@@ -275,6 +275,10 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                 </div>
               </template>
             </div>
+            <p v-else-if="me.identity.recovery === 'missing'" class="menu-facts" data-testid="recovery-missing">
+              {{ S.account.recoveryMissing }}
+              <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
+            </p>
             <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
           </template>
         </section>

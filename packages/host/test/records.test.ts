@@ -2,7 +2,7 @@
 // attribution (docs/decisions/0031-signed-membership.md, 0038-equal-peers.md).
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -337,7 +337,34 @@ describe('recovering an identity', () => {
     await recoverySaved(f);
     expect(await recoveryState(f)).toBe('saved');
     expect(await recoveryLine(f)).toBeNull();
-    await expect(recoverySaved(f)).rejects.toThrow('not on this computer');
+  });
+
+  it('says a recovery key made here and gone without being saved is missing, not saved (0453, M4)', async () => {
+    const f = file();
+    const made = await createPerson('Ada', f);
+    rmSync(join(dirname(f), 'recovery.json'));
+    expect(await recoveryState(f)).toBe('missing');
+    // Their word that they have it: saved.
+    await recoverySaved(f);
+    expect(await recoveryState(f)).toBe('saved');
+    // On another computer, taken from this one: the recovery key is wherever the identity was made, never missing.
+    const other = file();
+    await importPerson(exportPerson(made), other);
+    expect(await recoveryState(other)).toBe('saved');
+  });
+
+  it('keeps a recovery’s next key though it stops between writing the identity and putting the key in place (0453, M4)', async () => {
+    const first = file();
+    await createPerson('Ada', first);
+    const line = (await recoveryLine(first))!;
+    const second = file();
+    const p = await recoverPerson(line, [], second);
+    const recovery = join(dirname(second), 'recovery.json');
+    // As if stopped before the next key took recovery.json's place: it waits beside it, and is found.
+    renameSync(recovery, join(dirname(second), 'recovery.next.json'));
+    expect(await recoveryState(second)).toBe('here');
+    expect(readRecoveryLine((await recoveryLine(second))!).id).toBe(p.id);
+    expect(existsSync(recovery)).toBe(true);
   });
 
   it('on another computer: the same identity, its recovery key its key now, a new recovery key made; once only', async () => {

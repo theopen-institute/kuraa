@@ -268,6 +268,12 @@ describe('a server’s web side (0170)', () => {
     expect((await approveAs({ vouched: replayed })).status).toBe(400);
     expect((await approveAs({ vouched: replayed, approval: '0'.repeat(128) })).status).toBe(400);
     expect((await mallory.call<{ state: string }>(`/auth/api/pair/${mp.body.id}`)).body.state).toBe('waiting');
+    // Nor does a code of one's own tell whom the server has in, or their seat's key (0453, L1): only an identity's own
+    // word for that code does.
+    const told = (await (await fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}?person=${cy.id}`)).json()) as { key?: string; code?: string };
+    expect(told.key).toBeUndefined();
+    expect(told.code).toMatch(/^[0-9a-f]{64}$/);
+    expect((await approveAs({ who: { person: cy.id, personKey: vouch.personKey, proof: '0'.repeat(128) } })).status).toBe(403);
     // No owner's features in a seat; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);

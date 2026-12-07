@@ -115,8 +115,11 @@ export interface PersonInfo {
     name: string;
     id: string;
     key: string;
-    /** Whether its recovery key is still on this computer, to copy somewhere safe ('here'), or not ('saved'). */
-    recovery: 'here' | 'saved';
+    /**
+     * Whether its recovery key is still on this computer, to copy somewhere safe ('here'), saved elsewhere as the person
+     * said ('saved'), or neither (0453, M4: 'missing').
+     */
+    recovery: 'here' | 'saved' | 'missing';
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names

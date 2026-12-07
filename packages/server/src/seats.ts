@@ -505,13 +505,13 @@ export class Seats {
    * `credential`, the passkey they did it with (`made` there and then); `present`, a shared computer's own key, as its
    * approval named it.
    */
-  async newSession(id: string, label: string, o: { shared?: boolean; credential?: string; made?: boolean; present?: string } = {}): Promise<string> {
+  async newSession(id: string, label: string, o: { shared?: boolean; credential?: string; made?: boolean; present?: string; unverified?: boolean } = {}): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     await this.inTurn(id, async () => {
       const now = Date.now();
       const list = (await this.readList<Session>(id, 'sessions.json')).filter((s) => live(s, now));
       list.push({
-        hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), verified: now,
+        hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), ...(o.unverified ? {} : { verified: now }),
         ...(o.shared ? { shared: true as const } : {}), ...(o.credential ? { credential: o.credential, ...(o.made ? { made: true as const } : {}) } : {}), ...(o.present ? { present: o.present } : {}),
       });
       await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));

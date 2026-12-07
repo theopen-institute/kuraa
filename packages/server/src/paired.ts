@@ -2,7 +2,8 @@
 // server from any computer of theirs, with nothing typed here.
 //
 // - `kuraa-host server pair` offers a line by pairing words (0171): this server's name and key, where it listens for
-//   links, and a new pairing (an id and a secret). Taken, the pairing is kept here (paired.json: the secret's hash only).
+//   links, and a new pairing (an id and a secret). Kept here before the words are shown (paired.json: the secret's hash
+//   only), so a pairing that could not be written is never said to be made; listed once the line is taken (0453, L5).
 // - It listens on the DHT under a key pair made from its signing key (serverAdd.ts). A request with a pairing kept here
 //   and its secret: `add` joins by the link, as `server join` would (only a link for a server, the workspace's owner's,
 //   lets it in); `unpair` ends the pairing.
@@ -20,10 +21,12 @@ export interface Pairing {
   at: number;
   used?: number;
   by?: string;
+  /** Kept while its words are offered, before they are taken (0453, L5): not listed, and let go at the next start. */
+  offered?: true;
 }
 
 /** A pairing as listed (never its hash). */
-export type PairingShown = Omit<Pairing, 'hash'>;
+export type PairingShown = Omit<Pairing, 'hash' | 'offered'>;
 
 export interface PairedOptions {
   /** The server's folder: paired.json kept there. */
@@ -71,7 +74,7 @@ export class Paired {
   async start(): Promise<void> {
     this.pairings = await readFile(this.file, 'utf8').then((t) => {
       const v = JSON.parse(t) as { pairings?: unknown };
-      return Array.isArray(v.pairings) ? v.pairings.filter((p): p is Pairing => !!p && typeof p.id === 'string' && ID.test(p.id) && typeof p.hash === 'string' && typeof p.at === 'number') : [];
+      return Array.isArray(v.pairings) ? v.pairings.filter((p): p is Pairing => !!p && typeof p.id === 'string' && ID.test(p.id) && typeof p.hash === 'string' && typeof p.at === 'number' && !p.offered) : [];
     }, () => []);
     await this.listen();
   }
@@ -97,15 +100,17 @@ export class Paired {
     await this.writing;
   }
 
+  /** The pairings written, in turn; refused where they could not be (said in the log too), for whoever awaits it. */
   private save(): Promise<void> {
     const text = `${JSON.stringify({ pairings: this.pairings }, null, 1)}\n`;
-    this.writing = this.writing.then(() => writePrivate(this.file, text)).catch((e: Error) => this.o.log?.(`pairings: could not write ${this.file}: ${e.message}`));
-    return this.writing;
+    const written = this.writing.then(() => writePrivate(this.file, text));
+    this.writing = written.catch((e: Error) => this.o.log?.(`pairings: could not write ${this.file}: ${e.message}`));
+    return written;
   }
 
   /** The pairings, as listed. */
   list(): PairingShown[] {
-    return this.pairings.map(({ hash, ...rest }) => (void hash, rest));
+    return this.pairings.filter((p) => !p.offered).map(({ hash, offered, ...rest }) => (void hash, void offered, rest));
   }
 
   /** A pairing ended; false where there was none by that id. */
@@ -130,15 +135,32 @@ export class Paired {
     const now = Date.now();
     for (const [id, o] of this.offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) this.offers.delete(id);
     const { pair, secret } = newPairing();
+    // Kept before its words are shown (0453, L5): a pairing that could not be written is refused now, not lost after
+    // the computer was told it was paired. Its secret goes only to whoever has the words, so kept early it lets in no one.
+    this.pairings.push({ id: pair, hash: hashOf(secret), at: now, offered: true });
+    try {
+      await this.save();
+    } catch (e) {
+      this.pairings = this.pairings.filter((p) => p.id !== pair);
+      throw new Error(`This server could not keep the pairing (${(e as Error).message}), so it offers none`, { cause: e });
+    }
     const line = serverLine({ name: this.o.name, key: this.o.signing.publicKey.toString('hex'), at: addKeyPair(this.o.signing.secretKey).publicKey.toString('hex'), pair, secret });
     const offer = offerPairing('server', line, { bootstrap: this.o.bootstrap });
     const entry = { offer, state: 'waiting' as 'waiting' | OfferEnd, at: now };
     this.offers.set(pair, entry);
     void offer.done.then(async (end) => {
       if (end === 'paired') {
-        this.pairings.push({ id: pair, hash: hashOf(secret), at: Date.now() });
-        await this.save();
+        const p = this.pairings.find((x) => x.id === pair);
+        if (p) {
+          p.at = Date.now();
+          delete p.offered;
+        }
+        await this.save().catch(() => undefined);
         this.o.log?.(`pairings: paired (${pair})`);
+      } else if (this.pairings.some((x) => x.id === pair)) {
+        // Not taken (expired, refused, cancelled): its secret was never given, and is let go.
+        this.pairings = this.pairings.filter((x) => x.id !== pair);
+        await this.save().catch(() => undefined);
       }
       Object.assign(entry, { state: end, at: Date.now() });
     });
@@ -153,13 +175,13 @@ export class Paired {
     const got = Buffer.from(hashOf(r.secret), 'hex');
     if (!p || !sameSecret(want, got)) return { t: 'refused', message: 'this server is not paired with you (or no longer): pair it again (kuraa-host server pair, there)' };
     if (r.t === 'unpair') {
-      await this.unpair(p.id);
+      await this.unpair(p.id).catch(() => undefined);
       this.o.log?.(`pairings: ended from a computer of its person (${p.id})`);
       return { t: 'unpaired' };
     }
     if (!r.link.trim().startsWith('kuraa-invite:')) return { t: 'refused', message: 'that is not an invite link' };
     Object.assign(p, { used: Date.now(), ...(r.by ? { by: r.by } : {}) });
-    void this.save();
+    void this.save().catch(() => undefined);
     this.o.log?.(`pairings: a workspace handed over by ${r.by || 'a computer'} (${p.id})`);
     const joining = this.o.join(r.link.trim());
     const quick = await Promise.race([

@@ -327,6 +327,9 @@ export const S = {
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
     recoveryHere: 'Your recovery key is on this device only.',
     recoverySaved: 'Your recovery key is saved elsewhere.',
+    // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
+    recoveryMissing: 'Your recovery key is not on this device, and Kuraa was never told it is saved elsewhere. If you have it, say so; if not, a lost device cannot be recovered from.',
+    recoveryHaveIt: 'I have it saved',
     saveRecovery: 'Save it…',
     devices: 'Your devices',
     devicesAbout: 'Each device where you use Kuraa as yourself.',

@@ -415,6 +415,9 @@ export class Web {
     });
     if (!v.verified) throw new Refused(400, 'The passkey was not accepted');
     const c = v.registrationInfo.credential;
+    // One credential, one place (0453, L3): a passkey whose id another seat has would take its sign-ins (findPasskey
+    // finds the first), so it is refused here, before anything it was made for is done.
+    if (await this.o.seats.findPasskey(c.id)) throw new Refused(400, 'This passkey is already used to sign in here: make a new one');
     return {
       asked,
       passkey: { id: c.id, publicKey: Buffer.from(c.publicKey).toString('base64url'), counter: c.counter, ...(c.transports ? { transports: c.transports } : {}), created: Date.now(), lastUsed: Date.now(), label: labelOf(req) },
@@ -425,7 +428,7 @@ export class Web {
    * Signed in: a session, as a cookie (on a shared computer, one the browser lets go of as it closes: 0173); with the
    * passkey it was signed in by, and a shared computer's own key, as its approval named it.
    */
-  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage, shared = false, o: { credential?: string; made?: boolean; present?: string } = {}): Promise<void> {
+  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage, shared = false, o: { credential?: string; made?: boolean; present?: string; unverified?: boolean } = {}): Promise<void> {
     const token = await this.o.seats.newSession(seat.id, labelOf(req), { shared, ...o });
     const age = shared ? '' : `; Max-Age=${Math.floor(SESSION_MOST_MS / 1000)}`;
     res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${age}`);
@@ -508,7 +511,9 @@ export class Web {
         }).catch(() => ({ verified: false as const, authenticationInfo: null }));
         if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
         await this.o.seats.usedPasskey(found.seat.id, found.passkey.id, v.authenticationInfo.newCounter);
-        await this.signIn(res, found.seat, req, shared === true, { credential: found.passkey.id });
+        // Confirmed lately only where the passkey verified its user (0453, L4), as `/confirm` asks: else what changes how
+        // the seat is signed in to asks for the passkey again first.
+        await this.signIn(res, found.seat, req, shared === true, { credential: found.passkey.id, unverified: !v.authenticationInfo.userVerified });
         return send(res, 200, { name: found.seat.name });
       }
 
@@ -754,23 +759,31 @@ export class Web {
   private async approveFromApp(req: IncomingMessage, res: ServerResponse, code: string, method: string): Promise<void> {
     const p = this.pairingByCode(code);
     if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code on this server: check it, or start again there' });
+    // `code`: the key made for this code alone, which the approval signs with the server's (0453, C1). Nothing about
+    // whom the server has in, nor their seats, until an identity says who it is for this code (0453, L1: `who`, below).
+    const codeKey = p.pending.publicKey.toString('hex');
     if (method === 'GET') {
-      const person = new URL(req.url ?? '/', this.o.origin).searchParams.get('person') ?? '';
-      if (!/^[0-9a-f]{64}$/.test(person)) return send(res, 400, { error: 'Whose seat?' });
-      if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
-      // `code`: the key made for this code alone, which the approval signs with the server's (0453, C1).
-      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, code: p.pending.publicKey.toString('hex'), key: await this.o.seats.keyFor(person, p.pending), release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
+      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, code: codeKey, release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
-    const { vouched, approval, present, you } = await readJson(req);
+    const { who, vouched, approval, present, you } = await readJson(req);
     const keys = await personKeys();
+    if (who !== undefined) {
+      // Who is approving, signed by their identity's key now for this code: only then whether they are in, and their
+      // seat's key (an existing seat's, the same for every code; a new one's, this code's own).
+      const person = typeof (who as { person?: unknown } | null)?.person === 'string' ? (who as { person: string }).person : '';
+      const known = /^[0-9a-f]{64}$/.test(person) ? await this.o.server.identityLog(person) : null;
+      if (!known || !keys.whoCounts(who, known, this.o.serverKey, codeKey)) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now` });
+      if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
+      return send(res, 200, { key: await this.o.seats.keyFor(person, p.pending) });
+    }
     const seatKey = await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending);
     const checked = keys.checkVouched(vouched, seatKey);
     if ('why' in checked) return send(res, 400, { error: checked.why });
     const v = checked.vouched;
     // This approval, of this code on this server, by the identity's key now (0453, C1): a vouch alone is in every
     // workspace's records, for anyone in them to read.
-    if (!keys.approvalCounts(v, approval, this.o.serverKey, p.pending.publicKey.toString('hex'), seatKey)) {
+    if (!keys.approvalCounts(v, approval, this.o.serverKey, codeKey, seatKey)) {
       return send(res, 400, { error: 'The approval is not signed for this code on this server: update the Kuraa app, and start again in the browser' });
     }
     // Its identity's log as this server's workspaces know it: an approval's may not be shorter, nor go another way (a

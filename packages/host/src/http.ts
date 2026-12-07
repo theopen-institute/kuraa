@@ -831,6 +831,20 @@ async function askServer(address: string, code: string, query: string, body?: un
   return answer;
 }
 
+/**
+ * A server's word about a code (askServer, GET), and then, with this identity's word for this code there (0453, L1),
+ * whether it has you in and your seat's key. Refused where the server is too old to say its code's key.
+ */
+async function askServerAs(p: import('./peers/person.js').Person, address: string, code: string): Promise<Record<string, unknown> & { server: string; code: string; key: string }> {
+  const answer = await askServer(address, code, '');
+  const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+  if (!hex(answer.server) || !hex(answer.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
+  const keys = await personKeys();
+  const { key } = await askServer(address, code, '', { who: keys.whoFor(p, answer.server, answer.code) });
+  if (!hex(key)) throw new HttpError(502, 'The server did not say which key your place there has');
+  return { ...answer, server: answer.server, code: answer.code, key };
+}
+
 /** A body with a line of keys (an identity's, or its recovery key). */
 const LineIn = body({ line: given('line') });
 
@@ -932,7 +946,7 @@ const personRoutes: Route[] = [
     const { address, code } = await readChecked(req, body({ address: given('address'), code: given('code') }));
     const p = await (await personKeys()).readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    const answer = await askServer(address, code, `?person=${p.id}`);
+    const answer = await askServerAs(p, address, code);
     // The server's release beside this app's, and whether it is older: an approval an older server cannot read is
     // refused once signed, so said before it is (none from a server that does not say, or not a release).
     const { compareVersions, isVersion, kuraaVersion } = await import('./peers/versions.js');
@@ -946,11 +960,9 @@ const personRoutes: Route[] = [
     const keys = await personKeys();
     const p = await keys.readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    const asked = await askServer(address, code, `?person=${p.id}`);
     // This approval, for this server and this code alone (0453, C1): a vouch for the seat's key says it is yours, and is
     // read in every workspace the seat is in, so it alone must sign no one in.
-    const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
-    if (!hex(asked.server) || !hex(asked.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
+    const asked = await askServerAs(p, address, code);
     if (asked.key !== key) throw new HttpError(409, 'The server names another key for you now: start again in the browser');
     let vouched, approval;
     try {

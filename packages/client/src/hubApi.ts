@@ -202,7 +202,7 @@ export interface KeysHere {
   /** Whether an identity is kept here at all. */
   identity: boolean;
   /** Your recovery key: still here only ('here', deleted with the rest), saved elsewhere, or none here to tell. */
-  recovery: 'here' | 'saved' | null;
+  recovery: 'here' | 'saved' | 'missing' | null;
   /** Other devices or seats known to hold your keys. */
   others: number;
   /** Credentials kept on this device alone (not from your other devices), lost with your keys. */

@@ -137,9 +137,14 @@ describe('a server, run from its folder (0099)', () => {
     // Stopped: the old key put aside, every copy gone; the next start, a new key.
     await again.close();
     running.splice(running.indexOf(again), 1);
+    // Its seats and pairings as a server with people signed in keeps them, to be gone with the key (0453, L5).
+    mkdirSync(join(data, 'seats', 'someone'), { recursive: true });
+    writeFileSync(join(data, 'paired.json'), '{"pairings":[]}');
     expect(await startAfresh(data)).toEqual([w.name]);
     expect(readdirSync(join(data, 'keys-retired'))).toHaveLength(1);
     expect(existsSync(w.path)).toBe(false);
+    expect(existsSync(join(data, 'seats'))).toBe(false);
+    expect(existsSync(join(data, 'paired.json'))).toBe(false);
     const fresh = await server(data);
     expect(fresh.key).not.toBe(s.key);
     expect(await listServer(data)).toEqual([]);

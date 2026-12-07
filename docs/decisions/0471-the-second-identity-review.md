@@ -160,6 +160,20 @@ devices still in (M7); requests to servers signed by the device's own vouched-fo
 log (W1); the Remove dialog telling a holder from a device vouched for (W2); a recovery listing each server's owner and
 admins (M9); then the low findings.
 
+### Built
+
+- **Step 1, forks** (H1, M1, M2, M8; H2 in part): as decided above. `kel.ts` (`rotatedBelow`, `rotate` at a place two
+  moves dispute), `who.ts` (`witnessSettle`), `recordStore.ts`/`recordIndex.ts` (a witness once), `identity.ts`
+  (`PEOPLE_KINDS`).
+- **Step 2, a browser removed is signed out** (H3): a passkey keeps the present key of the browser it was made in, as the
+  app's approval named it (or as a browser-only person's join or recovery made it), and so does the session it signs
+  in; the seats' sweep each minute ends, for each such key revoked (`Seats.browsersRemoved`), its passkeys (the last
+  too: the person signs in again, approved), their sealing of the keys, and its sessions. Passkeys made before carry no
+  key, and go only with their seat, as before. M6 is left to the owner: giving each browser approved from another a key
+  of its own works only where the approving browser holds the identity (someone who uses only browsers); for someone
+  with the app, it means either that browser waiting for the app's approval before it changes who is in a workspace,
+  or keeping the copy and not revoking it as the browser signs out.
+
 ## Order
 
 1. Forks: H1, H2, M1, M2, M8.

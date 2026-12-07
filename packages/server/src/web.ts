@@ -493,8 +493,11 @@ export class Web {
         const { passkey } = await this.registered(p.challenge, response, req);
         this.pairings.delete(p.id);
         const seat = this.o.seats.get(p.seat)!;
-        await this.o.seats.addPasskey(seat.id, passkey);
-        await this.signIn(res, seat, req, false, { credential: passkey.id, made: true });
+        // That browser, among your devices, by the key the app's approval named for it (0471, H3): removed there, this
+        // passkey and the sessions it signs in end with it.
+        const browser = p.present && p.presentProof ? p.present : undefined;
+        await this.o.seats.addPasskey(seat.id, { ...passkey, ...(browser ? { present: browser } : {}) });
+        await this.signIn(res, seat, req, false, { credential: passkey.id, made: true, ...(browser ? { present: browser } : {}) });
         this.log(`${seat.name} signed in, with a new passkey`);
         return send(res, 200, { name: seat.name, credential: passkey.id });
       }
@@ -558,7 +561,9 @@ export class Web {
           return send(res, 400, { error: (e as Error).message });
         }
         try {
-          await this.o.seats.addPasskey(made.seat.id, passkey);
+          // That browser, by its present key as checked (0471, H3): removed from your devices, its passkey goes.
+          const browser = (await this.o.seats.present(made.seat.id))[0]?.key;
+          await this.o.seats.addPasskey(made.seat.id, { ...passkey, ...(browser ? { present: browser } : {}) });
           const hub = await this.o.seats.open(made.seat.id);
           await hub.hub.join(asked.invitation);
         } catch (e) {
@@ -606,7 +611,9 @@ export class Web {
         } catch (e) {
           return send(res, 400, { error: (e as Error).message });
         }
-        await this.o.seats.addPasskey(seat.id, passkey);
+        // That browser, by the present key the recovery made it (0471, H3).
+        const browser = (await this.o.seats.present(seat.id))[0]?.key;
+        await this.o.seats.addPasskey(seat.id, { ...passkey, ...(browser ? { present: browser } : {}) });
         await this.signIn(res, seat, req, asked.shared === true, { credential: passkey.id, made: true });
         return send(res, 200, { name: seat.name, credential: passkey.id });
       }

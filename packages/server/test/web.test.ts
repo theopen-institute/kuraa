@@ -434,6 +434,26 @@ describe('a server’s web side (0170)', () => {
     expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
+    // A browser approved from her app (a phished approval, say), its own key named among her devices: removed there
+    // (0471, H3), it is signed out, its passkey gone, while her other browsers stay signed in.
+    const phished = new Browser(s.origin);
+    const phishedKey = await web.newKey();
+    const pp = await phished.call<{ id: string; code: string }>('/auth/api/pair', { present: phishedKey.publicKey });
+    const pask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pp.body.code })).json()) as { key: string; present: string };
+    expect(pask.present).toBe(phishedKey.publicKey);
+    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: pp.body.code, key: pask.key })).status).toBe(200);
+    const pin = await phished.call<{ state: string; options: never }>(`/auth/api/pair/${pp.body.id}`);
+    expect((await phished.call(`/auth/api/pair/${pp.body.id}/passkey`, { response: phished.passkeys.create(pin.body.options, s.origin) })).status).toBe(200);
+    expect((await phished.call('/auth/api/me')).status).toBe(200);
+    expect((await s.web!.seats.passkeys(seat)).find((p) => p.present === phishedKey.publicKey)).toBeTruthy();
+    expect((await api(c, '/api/person/revoke', { key: phishedKey.publicKey })).status).toBe(200);
+    await until(async () => {
+      await s.web!.seats.sweepNow();
+      return (await phished.call('/auth/api/me')).status === 401;
+    }, 30_000, 'the browser removed signed out');
+    expect((await s.web!.seats.passkeys(seat)).some((p) => p.present === phishedKey.publicKey)).toBe(false);
+    expect((await other.call('/auth/api/me')).status).toBe(200);
+
     // Removed by Cy, from her app (Remove… beside it in Settings › You, 0433): its key revoked, the seat is removed and
     // signed out, as one blocked is (0453, M1), not left signed in with its copies.
     process.env.KURAA_PERSON = cyFile;

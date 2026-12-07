@@ -171,7 +171,15 @@ export class Self {
     // them still counts; nothing after changes the workspace). Before its person's word, which marks it too.
     if (this.ctx.heldByServer()) await this.ctx.identity.markHeld(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
-    if (vouched) await this.ctx.identity.vouchFrom(vouched, key);
+    if (vouched) {
+      await this.ctx.identity.vouchFrom(vouched, key);
+      // A browser signed out (0454): its present key revoked by its own word, kept by the seat, said here.
+      const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
+      if (own.length) {
+        const heads = await this.ctx.branchTips();
+        for (const r of own) await this.ctx.identity.revokeKey(vouched.id, r.key, r.key, r.proof, heads);
+      }
+    }
     // Its person's present key (0174, step 2): theirs, as their identity said, so what it signs is theirs.
     for (const v of this.ctx.present()?.vouches ?? []) await this.ctx.identity.passVouch(v);
     // An identity recovered on another computer since it was copied here (0066): its key here no

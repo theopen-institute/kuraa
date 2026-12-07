@@ -322,6 +322,23 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     const r = (await id.records()).find((x) => x.kind === 'revoke-key')!;
     expect(readRecord({ ...r, heads: ['ef'.repeat(20)] })).toBeNull();
   });
+
+  it('a key revokes itself by its own word (0454: a browser signed out), and no other by it', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    const ada = identity();
+    // Bo's device is her seat here (it signs with a key her identity vouched for), passing on what her browser said.
+    const seat = crypto.keyPair();
+    const present = crypto.keyPair();
+    const other = crypto.keyPair();
+    await id.takeRecords([...eventRecords(ws.id, ada), signsWith(ws.id, seat), vouchFor(ws.id, seat, ada, 'Ada'), vouchFor(ws.id, present, ada, 'Ada'), vouchFor(ws.id, other, ada, 'Ada')]);
+    const heads = ['cd'.repeat(20)];
+    // Its word about another key: the proof is not that key's, so not a record.
+    expect(readRecord(signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(other), person: ada.id, personKey: hex(other), proof: sign(revokeKeyMessage(hex(other)), present), heads }, bo))).toBeNull();
+    await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(present), person: ada.id, personKey: hex(present), proof: sign(revokeKeyMessage(hex(present)), present), heads }, bo)]);
+    expect(await id.cutKeys()).toEqual(new Map([[hex(present), { person: ada.id, heads }]]));
+  });
 });
 
 describe('recovering an identity', () => {

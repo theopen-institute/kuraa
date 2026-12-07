@@ -382,6 +382,15 @@ describe('a server’s web side (0170)', () => {
     expect(fin.body.state).toBe('approved');
     expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
     expect(JSON.stringify(fin.body.keys)).not.toContain(libraryKey.secretKey);
+    // The library's computer signed out (0454): its present key, kept in that tab alone, revoked by its own word and
+    // off her seat, kept for her seat to say in each workspace. Another key's word for it is not taken.
+    const retiring = web.revokeKeyText(libraryKey.publicKey);
+    expect((await kiosk.call('/auth/api/signout', { present: { key: libraryKey.publicKey, proof: await web.sign(retiring, stranger) } })).status).toBe(200);
+    expect((await s.web!.seats.present(seat)).map((p) => p.key)).toContain(libraryKey.publicKey);
+    expect((await library.call('/auth/api/signout', { present: { key: libraryKey.publicKey, proof: await web.sign(retiring, libraryKey) } })).status).toBe(200);
+    expect((await library.call('/auth/api/me')).status).toBe(401);
+    expect((await s.web!.seats.present(seat)).map((p) => p.key)).not.toContain(libraryKey.publicKey);
+    expect(JSON.parse(readFileSync(join(s.data, 'seats', seat, 'revoked.json'), 'utf8'))).toEqual([{ key: libraryKey.publicKey, proof: expect.any(String), by: libraryKey.publicKey }]);
     // Signing out everywhere else: the first browser is out, and the WebSockets its page had open closed (a cookie
     // taken, with a document open, edited on); this browser's own stay open.
     const browserFeed = await feed(browser, wid);

@@ -725,6 +725,12 @@ export class Web {
         return send(res, 200, { ok: true });
       }
       if (path === '/signout' && method === 'POST') {
+        // Its present key, kept in that tab alone, revoked by its own word as it signs out (0454).
+        const { present } = await readJson(req).catch(() => ({}) as Record<string, unknown>);
+        const p = present as { key?: unknown; proof?: unknown } | undefined;
+        if (typeof p?.key === 'string' && typeof p.proof === 'string' && (await this.o.seats.retirePresent(seat.id, p.key, p.proof).catch(() => false))) {
+          this.log(`${seat.name} signed a browser out, its key revoked`);
+        }
         await this.o.seats.endSessions(seat.id, { only: cookie });
         res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
         return send(res, 200, { ok: true });

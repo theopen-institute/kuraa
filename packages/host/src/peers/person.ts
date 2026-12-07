@@ -960,6 +960,11 @@ export async function revokedKeys(file = revokedFile()): Promise<Revoked[]> {
 /** Each revoked list's changes in turn (0453, M5): two at once in this process would each write back what it read. */
 const revoking = new Map<string, Promise<unknown>>();
 
+/** Whether `proof` is `key`'s own revocation of itself (0454: a browser signed out), as who.ts counts one. */
+export function revokedByItself(key: string, proof: string): boolean {
+  return /^[0-9a-f]{64}$/.test(key) && /^[0-9a-f]{128}$/.test(proof) && verifyHex(key, revokeKeyMessage(key), proof);
+}
+
 export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise<void> {
   const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
     let text: string | null = null;

@@ -193,5 +193,12 @@ Each a merge of its own, the smallest first, so that what each needs is there be
      device keeping it alone, and shown in its row (*keeps your identity*) and in the others' Settings › You.
    - Pasting the identity's line on a device vouched for holds it there, where it is the identity's key now; a line
      from before a move or a recovery is refused there, saying so.
+   - *Built*, a browser signed out revokes its present key: one kept in that tab alone (a shared computer, a passkey
+     that cannot seal) signs its own revocation as the page signs out (`revokeKeyText`, `/auth/api/signout`); the
+     server takes it off the seat and keeps it in the seat's `revoked.json` (`retirePresent`), and the seat says it in
+     each workspace. A key's revocation by its own word counts (`who.ts`), as it gives no one anything; it is taken,
+     as any revocation, only from a device of the same person. One sealed by a passkey is kept on the server sealed,
+     never in the browser after it closes, and is the next sign-in's with that passkey: it stays, removable as any
+     device among yours.
 6. **A recovery's clean-up** (its five parts) and two recoveries settled by your devices as witnesses (0453: H2).
 

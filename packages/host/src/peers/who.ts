@@ -47,13 +47,15 @@ export function identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
 
 /**
  * The revocations among the records that count (kel.ts, revocationCounts): each by a key of its person's identity, and
- * by an earlier one only for a key vouched for by it or a key before it (0453, H1).
+ * by an earlier one only for a key vouched for by it or a key before it (0453, H1); or by the key itself (0454: a
+ * browser signed out revokes its present key, by that key), which gives no one anything.
  */
 export function revocationsCounting(list: MemberRecord[], ids: Map<string, IdentityState>): MemberRecord[] {
   const vouchedBy = new Map<string, string[]>();
   for (const r of list) if (r.kind === 'vouch') add(vouchedBy, `${r.person}\0${r.subject}`, r.personKey!);
   return list.filter((r) => {
     if (r.kind !== 'revoke-key') return false;
+    if (r.personKey === r.subject) return true;
     const state = ids.get(r.person!);
     return !!state && revocationCounts(state, r.personKey!, r.subject, vouchedBy.get(`${r.person}\0${r.subject}`) ?? []);
   });

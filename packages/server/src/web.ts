@@ -710,23 +710,29 @@ export class Web {
         }
         return send(res, 200, { ok: true });
       }
-      // Approving another browser: first which one is waiting, and where to seal keys for it (0174, step 3).
+      // Approving another browser: first which one is waiting, and where to seal keys for it (0174, step 3); and what
+      // the identity signs for that browser's own key (0473 M6), where this browser holds it: whose seat, as vouched.
       if (path === '/approve-here/ask' && method === 'POST') {
         this.mayChange(session);
         const { code } = await readJson(req);
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
         if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
-        return send(res, 200, { browser: p.browser, box: p.box ?? null, present: p.present ?? null });
+        const v = await this.o.seats.vouched(seat.id);
+        return send(res, 200, { browser: p.browser, box: p.box ?? null, present: p.present ?? null, vouch: v ? { id: v.id, name: v.name, personKey: v.personKey } : null });
       }
       if (path === '/approve-here' && method === 'POST') {
         this.mayChange(session);
-        const { code, keys } = await readJson(req);
+        const { code, keys, present } = await readJson(req);
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
         if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
         // Keys sealed for it by this browser (ECDH to its one-time key): passed on, never read here.
         if (keys && p.box && JSON.stringify(keys).length < 8000) p.keys = keys;
+        // The identity's word for that browser's own key (0473 M6), as the app gives it: checked as the app's is.
+        const proof = (present as { proof?: unknown } | null)?.proof;
+        const v = await this.o.seats.vouched(seat.id);
+        if (p.present && v && typeof proof === 'string' && /^[0-9a-f]{128}$/.test(proof) && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof)) p.presentProof = proof;
         p.seat = seat.id;
         this.log(`${seat.name} approved another browser`);
         return send(res, 200, { ok: true });

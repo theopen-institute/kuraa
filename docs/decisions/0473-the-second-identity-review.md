@@ -169,10 +169,10 @@ admins (M9); then the low findings.
   app's approval named it (or as a browser-only person's join or recovery made it), and so does the session it signs
   in; the seats' sweep each minute ends, for each such key revoked (`Seats.browsersRemoved`), its passkeys (the last
   too: the person signs in again, approved), their sealing of the keys, and its sessions. Passkeys made before carry no
-  key, and go only with their seat, as before. M6 is left to the owner: giving each browser approved from another a key
+  key, and go only with their seat, as before. M6 was left to the owner: giving each browser approved from another a key
   of its own works only where the approving browser holds the identity (someone who uses only browsers); for someone
   with the app, it means either that browser waiting for the app's approval before it changes who is in a workspace,
-  or keeping the copy and not revoking it as the browser signs out.
+  or keeping the copy and not revoking it as the browser signs out (step 6: the first).
 
 - **Step 3, keys kept** (M3 in part, M4, L1, L2): a line pasted puts the recovery key here aside only where the line's
   log no longer waits for it (used in a recovery), never after a move, and never deletes it (`recoveryUsed`); the mark
@@ -197,6 +197,14 @@ admins (M9); then the low findings.
   device's word; the app then says to update the server or ask from the holder. What this leaves: a device removed
   from your devices in workspaces the server does not hold, and whose removal no recovery has followed, is still
   counted there until one does, or until the server holds a workspace that says so.
+- **Step 6, a browser approved from another** (M6), as the owner left it to be decided and this chat decided on the
+  owner's *"Keep moving forward with whatever you recommend"*: no browser's present key is given to another. Where the
+  approving browser holds the identity (someone who uses only browsers), the identity signs for the waiting browser's
+  own present key, which the server checks as it checks the app's word (`/approve-here` with `present`), and the
+  identity alone is sealed for it; the browser approved then has a key of its own, and its passkey is tied to it, as
+  step 2 ties the app's approvals. Where the identity is in the app, the browser is approved with no key for changes to
+  the workspace, and says to approve it from the app for one. A page from before that seals its own key is still
+  taken as before.
 
 ## Order
 

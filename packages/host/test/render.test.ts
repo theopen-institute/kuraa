@@ -301,6 +301,28 @@ describe('renders at once', () => {
     expect(asked.map((r) => r.comments)).toEqual([comments]);
   });
 
+  it('asked again once it has begun, render again after it: what was changed meanwhile is rendered', async () => {
+    const read: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const renders = setup(async (ctx, req) => {
+      read.push(await readFile(req.input, 'utf8'));
+      if (read.length === 1) await held;
+      return made(ctx);
+    });
+    const first = await renders.render('a.md', 'html', null);
+    await until(() => read.length === 1);
+    writeFileSync(join(dir, 'a.md'), '# a\n\nThe tide came in.\n');
+    // Asked twice while the first renders: one render more, after it, joined by both.
+    const [again, more] = await Promise.all([0, 1].map(() => renders.render('a.md', 'html', null)));
+    expect(again).not.toBe(first);
+    expect(more).toBe(again);
+    release();
+    expect((await first.done).state).toBe('done');
+    expect((await again!.done).state).toBe('done');
+    expect(read).toEqual(['# a\n\nThe tide was out.\n', '# a\n\nThe tide came in.\n']);
+  });
+
   it('to a renderer that puts comments into no format: the document as it is, and said to be without them (0311)', async () => {
     const asked: RenderRequest[] = [];
     const read: string[] = [];

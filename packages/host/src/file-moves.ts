@@ -1,0 +1,205 @@
+// A file or folder renamed, moved or deleted as the file tree does it (0093, 0109, 0069, 0397): the host's, called by
+// its routes (`PATCH /api/files`, `DELETE /api/files`) and by a feature's workspace part (`ctx.rename`, `ctx.remove`:
+// kuraa.host 6.1, 0465), so both do it one way.
+import { randomBytes } from './crypto.js';
+import { existsSync, lstatSync } from 'node:fs';
+import { mkdir, readdir, rmdir } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { ownerOf } from '@kuraa-writer/host-kit';
+import { filesFolderOf } from '@kuraa-writer/kernel';
+import type { PresenceUser } from '@kuraa-writer/session/server';
+import { HttpError } from './errors.js';
+import { renameOver, unportablePath } from './files.js';
+import type { Host } from './host.js';
+import { movedTrailer } from './merging.js';
+import { followOrders, orderFileOf, ordersAfterDelete, ordersAfterRename, readOrders } from './order.js';
+
+/** Whether something is at a path, a link (even one pointing nowhere) included. */
+export function lexists(abs: string): boolean {
+  try {
+    lstatSync(abs);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Refuse a new name that some computer the workspace goes to could not hold (files.ts). */
+export function checkPortable(path: string): void {
+  const why = unportablePath(path);
+  if (why) throw new HttpError(400, why);
+}
+
+/** Remove the empty folders under a folder, and it if that leaves it empty. */
+async function removeEmptyFolders(abs: string): Promise<void> {
+  let entries: import('node:fs').Dirent[];
+  try {
+    entries = await readdir(abs, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const e of entries) if (e.isDirectory()) await removeEmptyFolders(join(abs, e.name));
+  await rmdir(abs).catch(() => undefined);
+}
+
+/** Whether two paths name one file (or folder): the same one on disk, as on a file system that ignores case. */
+function sameFile(a: string, b: string): boolean {
+  try {
+    const x = lstatSync(a);
+    const y = lstatSync(b);
+    return x.ino === y.ino && x.dev === y.dev;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A file or folder renamed or moved, as the file tree does it: its companions and own files with it, its spaces'
+ * files where they go (0069), references to it following (0109), the orders following (0093), one commit (credited to
+ * `by`, where given; `message` where given, else said as a move or a rename). `title` (a document's): set in the same
+ * commit; `to` the same as `from`, only the title. Relative paths, as the host has them. Throws an `HttpError` saying
+ * why where it cannot be (nothing there, something at `to`, not portable, a folder into itself, permissions).
+ */
+export async function renameFile(host: Host, from: string, to: string, o: { title?: string; message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; left: string[] }> {
+  const title = o.title;
+  // A link is renamed itself (never what it points to).
+  const absFrom = host.resolvePath(from, { link: 'self' });
+  const absTo = host.resolvePath(to);
+  if (!lexists(absFrom)) throw new HttpError(404, 'No such file or folder');
+  if (title !== undefined) {
+    // Checked as the kind of file it will be (a text file renamed to a document gets its first title).
+    if (!host.typeFor(to)?.header?.title) throw new HttpError(400, `${to} would not be a document with a title`);
+    await host.checkTitle(from, title, to);
+  }
+  if (to === from) {
+    if (title === undefined) throw new HttpError(400, 'Nothing to change');
+    const commit = await host.serial(async () => {
+      await host.requireWritable();
+      await host.setTitle(from, title);
+      return host.commitPaths([from], o.message ?? `Retitle ${from}: ${title}`, o.by ?? []);
+    });
+    return { commit, left: [] };
+  }
+  checkPortable(to);
+  // Only the case changed (drama to Drama): on a file system that ignores case (macOS, Windows) the new
+  // name is there already, as this same file, and is no clash.
+  const caseOnly = from.toLowerCase() === to.toLowerCase() && sameFile(absFrom, absTo);
+  if (existsSync(absTo) && !caseOnly) throw new HttpError(409, `${to} already exists`);
+  // A folder moves with everything in it, but never into itself.
+  const isFolder = lstatSync(absFrom).isDirectory();
+  if (isFolder && to.startsWith(`${from}/`)) throw new HttpError(400, 'A folder cannot move into itself');
+  // Only the folder changed: a move. Otherwise (the name changed too) a rename.
+  const moveOnly = dirname(from) !== dirname(to) && basename(from) === basename(to);
+  // Its permissions go with it (0069): refused, rather than left behind, where this person cannot carry them.
+  const why = host.peers ? await host.peers.whyNotMove(from, isFolder) : null;
+  if (why) throw new HttpError(403, why);
+  // What is kept beside a file goes with it (0082): its companion folders, everyone's files in them, unchanged; a folder's go with it anyway.
+  // And its own files (0109: `report.md.files/`), all of them.
+  const companions = isFolder ? [] : [...host.features.foldersOf(from), filesFolderOf(from)].filter((c) => lexists(host.resolvePath(c, { link: 'self' }))).map((c) => [c, `${to}${c.slice(from.length)}`] as const);
+  // Documents whose references to what moved are not this person's to write again (0109): left as they are, and said.
+  let left: string[] = [];
+  for (const [, c] of companions) if (lexists(host.resolvePath(c, { link: 'self' })) && !caseOnly) throw new HttpError(409, `${c} already exists`);
+  const commit = await host.serial(async () => {
+    await host.requireWritable();
+    if (isFolder) await host.dropRoomsUnder(from, to);
+    else await host.dropRoom(from, to);
+    for (const [c] of companions) await host.dropRoomsUnder(c);
+    await mkdir(dirname(absTo), { recursive: true });
+    if (caseOnly) {
+      // Through a name of its own, so every file system takes the new case (git.stage and
+      // commitPaths then record it, the old name as gone).
+      const aside = `${absFrom}.kuraa-rename-${randomBytes(4).toString('hex')}`;
+      await renameOver(absFrom, aside);
+      await renameOver(aside, absTo);
+    } else await renameOver(absFrom, absTo);
+    for (const [c, next] of companions) {
+      if (caseOnly) {
+        const aside = `${host.resolvePath(c)}.kuraa-rename-${randomBytes(4).toString('hex')}`;
+        await renameOver(host.resolvePath(c), aside);
+        await renameOver(aside, host.resolvePath(next));
+      } else await renameOver(host.resolvePath(c), host.resolvePath(next));
+    }
+    if (title !== undefined && !isFolder) await host.setTitle(to, title);
+    // Files of spaces stay in their spaces, at their new paths (0069).
+    await host.carrySpaces(from, to, isFolder);
+    for (const [c, next] of companions) await host.carrySpaces(c, next, true);
+    // References follow (0109): to what moved, in every document that names it, and from the document that moved.
+    const mayChange = async (p: string) => !host.peers || (await host.peers.access(p)).canWrite;
+    const refs = await host.rewriteReferences([[from, to], ...companions], mayChange);
+    left = refs.left;
+    // Said in the commit (0222), so a merge takes another device's change to the file to where it went, though the move changed it too.
+    const moves = [[from, to] as const, ...companions].map(([a, b]) => movedTrailer(a, b));
+    const message = o.message ?? (moveOnly ? `Move ${from} to ${dirname(to) === '.' ? 'the top level' : `${dirname(to)}/`}` : `Rename ${from} to ${to}`);
+    return host.commitPaths([from, to, ...companions.flat(), ...refs.changed], message, o.by ?? [], moves);
+  });
+  if (host.peers) await host.peers.moved(from, to, isFolder);
+  // The orders follow (0093): the new name where the old was, or out of one folder's and at the start of another's (0306).
+  await followOrders(host, (orders) => ordersAfterRename(orders, from, to), `Order after renaming ${from}`);
+  void host.features.emit('rename', { from, to, folder: isFolder });
+  return { commit, left };
+}
+
+/**
+ * A file or folder deleted, as the file tree does it: taken into the hold, so it can be undone (0397); its own files
+ * (0109) and the deleter's own companions with it, others' left theirs (0082); its place in its folder's order kept for
+ * the undo, and the order following (0093). One commit (`message` where given; credited to `by`). Its commit and the
+ * undo's id. Throws an `HttpError` where nothing is there.
+ */
+export async function deleteFile(host: Host, path: string, o: { message?: string; by?: PresenceUser[] } = {}): Promise<{ commit: string | null; undo: string | null }> {
+  // A link is deleted itself (never what it points to).
+  const abs = host.resolvePath(path, { link: 'self' });
+  if (!lexists(abs)) throw new HttpError(404, 'No such file');
+  const isFolder = lstatSync(abs).isDirectory();
+  // What is kept beside a file: only the deleter's own goes with it; others' stay, theirs (0082).
+  const companions = isFolder ? [] : await host.features.ownFilesOf(path);
+  // Its own files (0109: `report.md.files/`) are the document's: they go with it, all of them.
+  const own = isFolder ? null : filesFolderOf(path);
+  const ownFiles = own && lexists(host.resolvePath(own, { link: 'self' })) ? own : null;
+  // A folder: everything in it but others' own files, which stay where they are, theirs.
+  const me = host.features.person();
+  const theirs = isFolder ? (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && ownerOf(p) !== null && ownerOf(p) !== me) : [];
+  // Where it stood in its folder's order (0093), to be put back there by an undo (0397).
+  const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+  const name = path.slice(folder ? folder.length + 1 : 0);
+  const order = (await readOrders(host, [orderFileOf(folder)])).get(folder);
+  const place = order?.includes(name) ? { folder, name, after: order[order.indexOf(name) - 1] ?? null } : null;
+  // Taken away into the hold rather than removed, so it can be undone (0397); moved, so retried while Windows says
+  // busy (another program has a file open, for a moment) as a removal was.
+  const holding = await host.deleted.begin(path, place);
+  let undo: string | null = null;
+  const commit = await host.serial(async () => {
+    await host.requireWritable();
+    try {
+      // A folder's open rooms go with it.
+      if (isFolder) await host.dropRoomsUnder(path);
+      else await host.dropRoom(path);
+      let commit: string | null;
+      if (theirs.length) {
+        const gone = (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && !theirs.includes(p));
+        for (const p of gone) await holding.take(p);
+        await removeEmptyFolders(abs);
+        commit = await host.commitPaths(gone, o.message ?? `Delete ${path} (but others’ own files in it)`, o.by ?? []);
+      } else {
+        await holding.take(path);
+        for (const c of companions) {
+          await holding.take(c);
+          await holding.tidyAbove(c);
+        }
+        if (ownFiles) {
+          await host.dropRoomsUnder(ownFiles);
+          await holding.take(ownFiles);
+        }
+        commit = await host.commitPaths([path, ...companions, ...(ownFiles ? [ownFiles] : [])], o.message ?? `Delete ${path}`, o.by ?? []);
+      }
+      undo = await holding.keep();
+      return commit;
+    } catch (e) {
+      // Not deleted after all: what was taken is put back, as it was.
+      await holding.giveBack();
+      throw e;
+    }
+  });
+  await followOrders(host, (orders) => ordersAfterDelete(orders, path), `Order after deleting ${path}`);
+  void host.features.emit('delete', { path, folder: isFolder });
+  return { commit, undo };
+}

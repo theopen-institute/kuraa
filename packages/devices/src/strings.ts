@@ -35,6 +35,20 @@ export const S = {
   newFolderAsk: (where: string) => `Name of the new folder in ${where}:`,
   newFolderOk: 'Make',
   top: (label: string) => `your ${label}`,
+  // A folder linked whole, or the whole device (0465).
+  linkFolderTitle: (name: string) => `Link ${name} to a folder of this workspace, kept as it is on the device`,
+  linkAllTitle: (label: string) => `Link all of your ${label} to a folder of this workspace, kept as it is on the device`,
+  linkAllName: (label: string) => `My ${label}`,
+  linkFolderAsk: (what: string, label: string) =>
+    `Link ${what} to a folder of this workspace. What is in it comes in, and is renamed, moved and taken away as it is on your ${label}: notebooks as documents, PDFs and EPUBs as documents naming them. Everyone who reads this workspace will see them.\n\nThe folder here:`,
+  linkFolderWhat: (name: string | null, label: string) => (name ? `the folder ${name}` : `all of your ${label}`),
+  linkFolderOk: 'Link',
+  linkedFolder: (path: string) => `Linked to ${path}/. What is in it comes in over the next minutes.`,
+  linkedAt: (path: string) => `↔ ${path}/`,
+  linkedAtTitle: (path: string, label: string) => `Linked to ${path}/ in this workspace, kept as it is on your ${label}`,
+  unlinkFolder: 'Unlink',
+  unlinkFolderTitle: (path: string) => `Stop keeping ${path}/ as it is on the device`,
+  unlinkFolderAsk: (path: string) => `Unlink ${path}/? Its documents stay, as this workspace’s own copies, and are no longer changed by the device. Nothing is removed, here or there.`,
   trash: 'Move to trash',
   trashTitle: (label: string) => `Move it to your ${label}’s trash, where you can take it out again`,
   trashAsk: (label: string, what: string, inside: string) =>

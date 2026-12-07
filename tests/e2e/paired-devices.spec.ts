@@ -136,6 +136,11 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
           for (const id of ids) BINNED.add(id);
           return { trashed: ids.length };
         },
+        // What each document is (0465: a folder linked whole).
+        async formats(ids: string[]) {
+          const of = (id: string) => (id === 'lib-nb' || id === 'drawn-nb' ? 'notebook' as const : id === 'lib-pdf' || id === 'drawn-pdf' || SENT.some((x) => x.item.id === id) ? 'pdf' as const : null);
+          return Object.fromEntries(ids.flatMap((id) => (of(id) && !BINNED.has(id) ? [[id, of(id)!]] : [])));
+        },
         async open(id: string) {
           if (id === 'lib-pdf') return { name: 'A book of my own', format: 'pdf' as const, bytes: new Uint8Array(onePagePdf()) };
           if (id === 'drawn-pdf') return { name: 'A field note, marked', format: 'pdf' as const, bytes: new Uint8Array(NOTE_PDF) };
@@ -940,4 +945,43 @@ test('typing on a notebook’s page from the Devices view (0392): its typed text
   } finally {
     await writes(false);
   }
+});
+
+test('a folder of the tablet linked whole from the Devices view (0465): its documents brought in, said beside it, copies once unlinked', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  // Paired (as the first test pairs it), so that this one runs on its own too.
+  const paired = await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: PAIRING, secret: CODE }) });
+  expect(paired.ok).toBe(true);
+  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+  await expect(page.getByTestId('file:paper.md')).toBeVisible();
+  await showView(page, 'devices:devices');
+  const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
+  const library = tablet.getByTestId('devices-library');
+  const books = library.getByTestId('devices-entry:Books');
+  await expect(books).toBeVisible();
+  // Offered for the whole tablet beside its name, and on each folder's row, whether or not it may be changed from here.
+  await expect(tablet.getByTestId('devices-link-all')).toBeVisible();
+  await books.hover();
+  await books.getByTestId('devices-link-folder').click();
+  const ask = page.getByTestId('ask');
+  await expect(ask).toContainText('Link the folder Books to a folder of this workspace.');
+  await expect(ask).toContainText('Everyone who reads this workspace will see them.');
+  await expect(ask.locator('input')).toHaveValue('Books');
+  await ask.locator('input').fill('From my tablet');
+  await ask.locator('input').press('Enter');
+  await expect(books.getByTestId('devices-linked-at')).toHaveText('↔ From my tablet/');
+
+  // Brought in a moment after: the notebook as a linked document, the PDF as one naming it.
+  await expect.poll(() => existsSync(join(dir, 'From my tablet/thursday.md')), { timeout: 30_000 }).toBe(true);
+  await expect.poll(() => existsSync(join(dir, 'From my tablet/a-book-of-my-own.md')), { timeout: 30_000 }).toBe(true);
+  expect(readFileSync(join(dir, 'From my tablet/thursday.md'), 'utf8')).toContain('kuraa-tablet-folder: "books"');
+
+  // Unlinked from its row, asked first: its documents stay, as copies.
+  await books.hover();
+  await books.getByTestId('devices-unlink-folder').click();
+  await expect(ask).toContainText('Unlink From my tablet/?');
+  await ask.getByRole('button', { name: 'Unlink' }).click();
+  await expect(books.getByTestId('devices-linked-at')).toHaveCount(0);
+  await expect.poll(() => existsSync(join(dir, 'From my tablet/.kuraa-link'))).toBe(false);
+  expect(readFileSync(join(dir, 'From my tablet/thursday.md'), 'utf8')).not.toContain('kuraa-tablet-folder');
 });

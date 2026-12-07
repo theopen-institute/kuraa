@@ -138,6 +138,12 @@ export interface LibraryEntry {
   folder: boolean;
   /** When it last changed (ISO), where the device says. */
   modified: string | null;
+  /**
+   * Its version there, where the device says: another once anything of it changed (its name, its folder, a document's
+   * pages), so that a folder linked whole (0465) reads again only what changed.
+   * @since devices.kinds 1.1
+   */
+  version?: string;
 }
 
 /**
@@ -157,7 +163,7 @@ export type OpenedDocument =
 /**
  * The device's whole library, to browse (0181, the Devices view): listed, and a document read when it is opened,
  * never otherwise. Nothing of it is written anywhere but the component's own place on this computer, unless the person
- * makes a folder there or moves something to its trash (0390).
+ * makes a folder there or moves something to its trash (0390), or changes a folder linked whole (0465, step 2).
  */
 export interface DeviceLibrary {
   /** Every folder and document (none in the trash); `own`, the folder Kuraa keeps to, where there is one. */
@@ -176,6 +182,33 @@ export interface DeviceLibrary {
    * were moved. Absent where the device cannot; given as `makeFolder` is (0390).
    */
   trash?(ids: string[]): Promise<{ trashed: number }>;
+  /**
+   * What each of the library's documents named is (0465: a folder linked whole brings a notebook in as a document, a
+   * PDF or an EPUB as one naming it): by id, those gone or folders left out. Reads no more than it must: a document's
+   * small file saying what it is, kept by its version where the device can.
+   * @since devices.kinds 1.1
+   */
+  formats?(ids: string[]): Promise<Record<string, 'pdf' | 'epub' | 'notebook'>>;
+  /**
+   * Folders and documents anywhere in the library moved into the folder `parent` ('' at the top), as the person moves
+   * them in a folder linked whole (0465, step 2): those gone already, or in the trash, let be; a folder never into one
+   * in it. How many were moved. Absent where the device cannot; given as `makeFolder` is.
+   * @since devices.kinds 1.1
+   */
+  move?(ids: string[], parent: string): Promise<{ moved: number }>;
+  /**
+   * A folder or document renamed, as the person renames it in a folder linked whole (0465, step 2): it, as listed.
+   * Throws, in words, where it is gone. Absent where the device cannot; given as `makeFolder` is.
+   * @since devices.kinds 1.1
+   */
+  rename?(id: string, name: string): Promise<LibraryEntry>;
+  /**
+   * A notebook made, named `name`, in the folder `parent` ('' at the top), with `pages` blank pages (at least one), for
+   * a document made in a folder linked whole (0465, step 2) to be typed into (`DevicePages.edit`): it, as listed, with
+   * its version. Absent where the device cannot; given as `makeFolder` is.
+   * @since devices.kinds 1.1
+   */
+  makeNotebook?(name: string, parent: string, pages: number): Promise<LibraryEntry>;
 }
 
 /**
@@ -396,8 +429,8 @@ export interface DeviceConnections {
   /** That switch set; throws, in words, where it cannot be (not paired). */
   setWrites(device: string, on: boolean): Promise<void>;
   /**
-   * The device opened, once for every workspace; without what changes it (its pages' `edit`, its library's `makeFolder`
-   * and `trash`) while the person's switch is off; null where it is not paired or no provider gives it.
+   * The device opened, once for every workspace; without what changes it (its pages' `edit`, its library's `makeFolder`,
+   * `trash`, `move`, `rename` and `makeNotebook`) while the person's switch is off; null where it is not paired or no provider gives it.
    */
   connection(device: string): Promise<DeviceConnection | null>;
   /** Be told when a paired device says it changed (a tablet synced), or its pairing changed. Returns how to stop. */

@@ -614,6 +614,31 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    * @may workspace.move
    */
   move(from: string, to: string): Promise<void>;
+  /**
+   * Any file or folder this host's person may change renamed or moved, as the file tree does it (0465): its own files
+   * and companions with it, references to it following, its folder's order following, one commit (`message`, else said
+   * as a move or a rename; credited to `by`). `title`: a document's title set in the same commit (`to` the same as
+   * `from`: only that). Not the repository's, nor the core's own files. Rejects, in words for people, where it cannot be
+   * (nothing there, something at `to`, a name some computer could not hold, may not be changed).
+   * @may workspace.move
+   * @since kuraa.host 6.1
+   */
+  rename(from: string, to: string, o?: { title?: string; message?: string; by?: Person | null }): Promise<void>;
+  /**
+   * Any file or folder this host's person may change deleted, as the file tree does it (0465, 0397): its own files with
+   * it, undoable, its folder's order following, one commit (`message`, else *Delete …*; credited to `by`). Not the
+   * repository's, nor the core's own files. Rejects, in words for people, where it cannot be.
+   * @may workspace.delete
+   * @since kuraa.host 6.1
+   */
+  remove(path: string, o?: { message?: string; by?: Person | null }): Promise<void>;
+  /**
+   * Fields of several documents' headers set, each as `setHeader` sets one, in one commit (0465: a folder's links
+   * undone together). Rejects, in words for people, before changing any, where one may not be changed or has no header.
+   * @may workspace.header
+   * @since kuraa.host 6.1
+   */
+  setHeaders(changes: { path: string; fields: { [field: string]: Json } }[], o?: { message?: string; by?: Person | null }): Promise<void>;
   /** The workspace's files this device holds. */
   list(): Promise<string[]>;
   /**

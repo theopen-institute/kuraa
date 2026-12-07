@@ -12,8 +12,9 @@
 // library touched. Another, since 0390: a folder made anywhere, and folders and
 // documents moved to the trash (`makeFolderIn`, `trash`), as the person asks in the
 // Devices view, given what changes the library (`LibraryWriter`) only for those, and
-// only while the person allows changing the device from Kuraa. Nothing is renamed,
-// moved elsewhere or deleted for good.
+// only while the person allows changing the device from Kuraa; and, for a folder
+// linked whole (0465, step 2), items moved and renamed and notebooks made
+// (`moveInto`, `renameItem`, `makeNotebookIn`). Nothing is deleted for good.
 //
 // Since 0277 the library (rmapi-js 15) keeps a time limit on every request, tries
 // again what may be tried again, and keeps at most so many requests in flight: the
@@ -333,9 +334,23 @@ export class KuraaFolder {
     const items = await this.list(true);
     const entries = items.filter(alive(items)).map((e): LibraryEntry => {
       const ms = Number(e.modified);
-      return { id: e.id, name: e.name, parent: e.parent, folder: e.folder, modified: e.modified && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null };
+      return { id: e.id, name: e.name, parent: e.parent, folder: e.folder, modified: e.modified && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null, version: e.hash };
     });
     return { entries, own: this.top(items, (await this.remembered()).top)?.id ?? null };
+  }
+
+  /**
+   * What each document named is, by its `.content` (0465: a folder linked whole), read several at once: the library's
+   * copy keeps each small file by its hash, so a document read once is not asked for again until it changes. Those
+   * gone, in the trash, or folders left out.
+   */
+  async formats(ids: string[]): Promise<Record<string, 'pdf' | 'epub' | 'notebook'>> {
+    const items = await this.list(true);
+    const live = alive(items);
+    const wanted = new Set(ids);
+    const docs = items.filter((e) => wanted.has(e.id) && !e.folder && live(e));
+    const read = await pool(docs, this.limits.concurrency, async (e) => [e.id, KuraaFolder.formatOf(await this.cloud.content(e))] as const);
+    return Object.fromEntries(read);
   }
 
   /** A document anywhere in the library, as it is now: the item, or an error in words where it is gone. */
@@ -477,6 +492,87 @@ export class KuraaFolder {
         throw e;
       }
     }
+  }
+
+  /**
+   * Folders and documents anywhere in the library moved into the folder `parent` ('' at the top) as the person moves
+   * them in a folder linked whole (0465, step 2), in one write; as `trash` moves them: what is in a folder asked for goes
+   * with it, those gone or in the trash let be, one changed meanwhile moved as it is now. Never a folder into itself or
+   * one in it. How many were moved.
+   */
+  async moveInto(ids: string[], parent: string, writer: LibraryWriter): Promise<{ moved: number }> {
+    const asked = new Set(ids);
+    let moved = 0;
+    for (let attempt = 1; ; attempt++) {
+      const items = await this.list(true);
+      const byId = new Map(items.map((e) => [e.id, e]));
+      const live = alive(items);
+      let to: At | null = null;
+      if (parent) {
+        const p = byId.get(parent);
+        if (!p || !p.folder || !live(p)) throw new Error('That folder is no longer in your reMarkable’s library.');
+        to = { id: p.id, hash: p.hash };
+        for (let at: Item | undefined = p, n = 0; at && n < 64; at = byId.get(at.parent), n++) {
+          if (asked.has(at.id)) throw new Error('A folder cannot be moved into itself, or into a folder in it.');
+        }
+      }
+      const within = (e: Item) => {
+        for (let at = byId.get(e.parent), n = 0; at && n < 64; at = byId.get(at.parent), n++) if (asked.has(at.id)) return true;
+        return false;
+      };
+      const moving = [...asked].map((id) => byId.get(id)).filter((e): e is Item => !!e && live(e) && !within(e) && e.parent !== parent);
+      if (!moving.length) return { moved };
+      try {
+        const r = await writer.move(moving.map((e) => ({ id: e.id, hash: e.hash })), to);
+        moved += r.done.length;
+        if (!r.changed.length) return { moved };
+        if (attempt >= this.limits.tries) throw new Error('Something changed on your reMarkable while it was being moved. Try again.');
+        asked.clear();
+        for (const id of r.changed) asked.add(id);
+      } catch (e) {
+        if ((e instanceof HashChangedError || e instanceof GenerationConflictError) && attempt < this.limits.tries) continue;
+        throw e;
+      }
+    }
+  }
+
+  /** A folder or document anywhere in the library renamed (0465, step 2): it, as listed. Throws, in words, where it is gone. */
+  async renameItem(id: string, name: string, writer: LibraryWriter): Promise<LibraryEntry> {
+    const named = name.trim();
+    if (!named) throw new Error('It needs a name.');
+    if (named.length > MOST_NAME) throw new Error(`A name can be at most ${MOST_NAME} characters.`);
+    for (let attempt = 1; ; attempt++) {
+      const items = await this.list(true);
+      const e = items.find((x) => x.id === id);
+      if (!e || !alive(items)(e)) throw new Error('That is no longer in your reMarkable’s library.');
+      if (e.name === named) return { id: e.id, name: e.name, parent: e.parent, folder: e.folder, modified: null, version: e.hash };
+      try {
+        const at = await writer.rename({ id: e.id, hash: e.hash }, named);
+        return { id: e.id, name: named, parent: e.parent, folder: e.folder, modified: null, version: at.hash };
+      } catch (err) {
+        if ((err instanceof HashChangedError || err instanceof GenerationConflictError) && attempt < this.limits.tries) continue;
+        throw err;
+      }
+    }
+  }
+
+  /**
+   * A notebook made in the folder `parent` ('' at the top), `pages` blank pages in it (at least one), for a document made
+   * in a folder linked whole (0465, step 2) to be typed into: it, as listed, with its version.
+   */
+  async makeNotebookIn(name: string, parent: string, pages: number, writer: LibraryWriter): Promise<LibraryEntry> {
+    const named = name.trim();
+    if (!named) throw new Error('A notebook needs a name.');
+    if (named.length > MOST_NAME) throw new Error(`A notebook’s name can be at most ${MOST_NAME} characters.`);
+    let at: At | null = null;
+    if (parent) {
+      const items = await this.list(true);
+      const p = items.find((x) => x.id === parent && x.folder);
+      if (!p || !alive(items)(p)) throw new Error('That folder is no longer in your reMarkable’s library.');
+      at = { id: p.id, hash: p.hash };
+    }
+    const made = await writer.makeNotebook(named, at, Math.min(Math.max(1, Math.floor(pages) || 1), 100));
+    return { id: made.id, name: named, parent, folder: false, modified: null, version: made.hash };
   }
 
   /** Each page about to be written, as it is now, kept on this computer (the last few of each). */

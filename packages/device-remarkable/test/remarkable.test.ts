@@ -377,6 +377,26 @@ describe('reMarkable, as a device (0181)', () => {
     expect(cloud.requests(written).filter((r) => r.method === 'PUT')).toEqual([]);
   });
 
+  it('says each entry’s version and what each document is (0465), reading no document’s file and nothing twice at one version', async () => {
+    const books = cloud.folder('Books');
+    const pdf = cloud.pdf('A book', PDF, books);
+    const binned = cloud.pdf('Thrown away', PDF, 'trash');
+    cloud.seed(fileURLToPath(new URL('./fixtures/notebook', import.meta.url)), books);
+    const c = await open();
+    const { entries } = await c.library!.list();
+    const nb = entries.find((e) => e.name === 'Notebook 3')!;
+    for (const e of entries) expect(e.version).toMatch(/^[0-9a-f]{64}$/);
+    const from = cloud.requests().length;
+    expect(await c.library!.formats!([pdf, nb.id, books, binned, 'nothing'])).toEqual({ [pdf]: 'pdf', [nb.id]: 'notebook' });
+    const files = (n: number) => cloud.requests(n).map((r) => new URL(r.url).pathname);
+    // Their small files, not their own: no PDF, no page.
+    expect(cloud.requests(from).map((r) => r.headers.find(([k]) => k === 'rm-filename')?.[1] ?? '').filter((f) => /\.(pdf|epub|rm)$/.test(f))).toEqual([]);
+    // Asked again at the same versions: nothing more of the cloud's files read.
+    const again = cloud.requests().length;
+    expect(await c.library!.formats!([pdf, nb.id])).toEqual({ [pdf]: 'pdf', [nb.id]: 'notebook' });
+    expect(files(again).filter((f) => f.startsWith('/sync/v3/files/') && !f.endsWith('/root'))).toEqual([]);
+  });
+
   it('makes a folder anywhere and moves folders and documents to the trash as the person asks (0390): never deleted for good, nothing else written', async () => {
     const books = cloud.folder('Books');
     const inBooks = cloud.pdf('A book', PDF, books);
@@ -675,6 +695,52 @@ describe('reMarkable, as a device (0181)', () => {
       expect(t.chars).toBe(Page.fromBlocks(pageFile(note, page.id)).text()!.text);
       expect(t.ids!.every((id) => id.startsWith('2:'))).toBe(true);
     }
+  });
+
+  it('moves and renames anything in the library and makes a notebook to type into (0465, step 2): nothing deleted, no other document written', async () => {
+    const books = cloud.folder('Books');
+    const later = cloud.folder('Later', books);
+    const book = cloud.pdf('A book', PDF, books);
+    const kept = cloud.pdf('Kept', PDF);
+    const c = await open();
+    const before = cloud.requests().length;
+    const meta = (id: string) => cloud.cloud.metadata(id);
+
+    // Renamed: as listed after, its version another.
+    const renamed = await c.library!.rename!(book, '  A better book ');
+    expect(renamed).toMatchObject({ id: book, name: 'A better book', parent: books, folder: false });
+    expect(meta(book)?.name).toBe('A better book');
+    await expect(c.library!.rename!(book, '   ')).rejects.toThrow(/needs a name/);
+    await expect(c.library!.rename!('no-such-thing', 'x')).rejects.toThrow(/no longer in your reMarkable’s library/);
+
+    // Moved into a folder, then to the top; one already there let be; a folder never into one in it.
+    expect(await c.library!.move!([book], later)).toEqual({ moved: 1 });
+    expect(meta(book)?.parent).toBe(later);
+    expect(await c.library!.move!([book], later)).toEqual({ moved: 0 });
+    expect(await c.library!.move!([later], '')).toEqual({ moved: 1 });
+    expect(meta(later)?.parent ?? '').toBe('');
+    expect(meta(book)?.parent).toBe(later);
+    await expect(c.library!.move!([books], books)).rejects.toThrow(/into itself/);
+    await expect(c.library!.move!([book], 'no-such-folder')).rejects.toThrow(/no longer in your reMarkable’s library/);
+
+    // A notebook made in a folder, with blank pages: listed, read as a notebook, its pages typed into.
+    const nb = await c.library!.makeNotebook!('Plans', books, 2);
+    expect(nb).toMatchObject({ name: 'Plans', parent: books, folder: false });
+    expect(nb.version).toBeTruthy();
+    expect((await c.library!.list()).entries.find((e) => e.id === nb.id)).toMatchObject({ name: 'Plans', parent: books, version: nb.version });
+    expect(await c.library!.formats!([nb.id])).toEqual({ [nb.id]: 'notebook' });
+    const pages = (await c.pages!.read(nb.id)).pages;
+    expect(pages).toHaveLength(2);
+    expect(pages.every((p) => !p.text && !p.strokes.length)).toBe(true);
+    await c.pages!.edit!(nb.id, [{ kind: 'text', page: pages[1]!.id, inserts: [{ after: null, text: 'Second page' }], deletes: [], styles: [] }]);
+    expect((await c.pages!.read(nb.id)).pages[1]!.text!.paragraphs).toEqual([{ style: 'plain', text: 'Second page' }]);
+    const found = await c.captures!.find!(nb.id);
+    expect(found).toMatchObject({ id: nb.id, name: 'Plans' });
+    expect((await c.captures!.take(found!, 'plans.md.files')).markdown).toContain('Second page');
+
+    // Nothing deleted, and no other document's files written.
+    for (const id of [books, later, book, kept]) expect(cloud.cloud.item(id)).toBeTruthy();
+    expect(cloud.written(before).has(kept)).toBe(false);
   });
 
   it('eases off when the cloud asks (0287): a 429 said in words and logged once, and nothing asked of the cloud until the pause ends', async () => {

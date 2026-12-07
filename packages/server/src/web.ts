@@ -128,6 +128,8 @@ interface Asked {
   shared?: boolean;
   /** Their passkey asked for again, by a session of this seat (`/confirm`): not a question a passkey is made by. */
   confirm?: true;
+  /** A recovery in the browser, checked and waiting for its passkey (0453, H3): taken only once that is made. */
+  recovery?: { events: unknown; seatVouch: unknown; present: unknown };
 }
 
 /** The app's icon as the web client's build carries it (0141), shown before anyone is signed in. */
@@ -568,11 +570,14 @@ export class Web {
         const { events, seatVouch, present, shared } = await readJson(req);
         let seat;
         try {
-          seat = await this.o.seats.recoverInBrowser({ events, seatVouch, present });
+          // Checked, not taken (0453, H3): its passkeys, sessions and vault go only once the new passkey is made, so a
+          // page closed or a passkey refused before then leaves the recovery key it used as good as it was.
+          seat = await this.o.seats.recoverInBrowser({ events, seatVouch, present }, { check: true });
         } catch (e) {
           return send(res, 400, { error: (e as Error).message });
         }
         const r = await this.registration(seat.name, seat, shared === true);
+        Object.assign(this.asked.get(r.id)!, { recovery: { events, seatVouch, present } });
         return send(res, 200, { ask: r.id, options: r.options, name: seat.name });
       }
       if (path === '/recover/finish' && method === 'POST') {
@@ -580,7 +585,13 @@ export class Web {
         if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
         const { asked, passkey } = await this.registered(ask, response, req);
         const seat = asked.seat ? this.o.seats.get(asked.seat) : null;
-        if (!seat) return send(res, 400, { error: 'Start again' });
+        if (!seat || !asked.recovery) return send(res, 400, { error: 'Start again' });
+        // The passkey made: now the recovery is taken, checked again as it is (another may have come first).
+        try {
+          await this.o.seats.recoverInBrowser(asked.recovery);
+        } catch (e) {
+          return send(res, 400, { error: (e as Error).message });
+        }
         await this.o.seats.addPasskey(seat.id, passkey);
         await this.signIn(res, seat, req, asked.shared === true, { credential: passkey.id, made: true });
         return send(res, 200, { name: seat.name, credential: passkey.id });

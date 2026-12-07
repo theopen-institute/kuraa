@@ -408,14 +408,16 @@ describe('a server’s web side (0170)', () => {
     expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
-    // Blocked under her computers, by Ada: the seat is removed, and signed out.
-    const seatDevice = (await a.host.peers!.status()).devices.find((d) => d.name === 'On Test server')!;
-    await a.host.peers!.removeDevice(seatDevice.key);
+    // Removed by Cy, from her app (Remove… beside it in Settings › You, 0433): its key revoked, the seat is removed and
+    // signed out, as one blocked is (0453, M1), not left signed in with its copies.
+    process.env.KURAA_PERSON = cyFile;
+    expect((await api(c, '/api/person/revoke', { key: ask.key })).status).toBe(200);
     await until(async () => {
       await s.web!.seats.sweepNow();
       return !s.web!.seats.list().length;
-    }, 30_000, 'the blocked seat removed');
+    }, 30_000, 'the removed seat ended');
     expect((await other.call('/hub/api/workspaces')).status).toBe(401);
+    await until(() => !otherFeed.open(), 20_000, 'the removed seat’s WebSocket closed');
   }, 240_000);
 
   it('lets someone with only a browser join from a link, their identity and keys made and sealed in it, sign changes there, and recover there', async () => {
@@ -504,6 +506,11 @@ describe('a server’s web side (0170)', () => {
     const r = await fresh.call<{ ask: string; options: never; name: string }>('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, id, events, 'Bo', seatKey, true), present: { key: pv2.key, proof: pv2.proof, keyProof: pv2.keyProof }, shared: true });
     expect(r.status).toBe(200);
     expect(r.body.options).toMatchObject({ hints: ['hybrid'], authenticatorSelection: { authenticatorAttachment: 'cross-platform' } });
+    // Asked, not yet taken (0453, H3): until the new passkey is made nothing changes, his old sign-in still good, and a
+    // recovery begun again (the page closed, the passkey refused) is taken as the first would have been.
+    expect((await browser.call('/auth/api/me')).status).toBe(200);
+    const begun = await new Browser(s.origin).call('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, id, events, 'Bo', seatKey, true), present: { key: pv2.key, proof: pv2.proof, keyProof: pv2.keyProof } });
+    expect(begun.status).toBe(200);
     const finished = await fresh.call<{ credential: string }>('/auth/api/recover/finish', { ask: r.body.ask, response: fresh.passkeys.create(r.body.options, s.origin) });
     expect(finished.status).toBe(200);
     expect(finished.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);

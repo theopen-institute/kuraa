@@ -1577,6 +1577,18 @@ export class Hub {
   }
 
   /**
+   * Whether a signing key is no longer its person's in a workspace here: revoked by them (Remove…, 0433), or left out
+   * when their identity was recovered (0453, M1: a seat so removed is signed out, as one blocked is).
+   */
+  async keyRevoked(key: string): Promise<boolean> {
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (node && (await node.identity.cutKeys().catch(() => new Map())).has(key)) return true;
+    }
+    return false;
+  }
+
+  /**
    * A workspace this hub holds, by its own id, as its device here knows it (0170):
    * for a seat on this computer to copy (copyFrom). Null if not held, or not open.
    */

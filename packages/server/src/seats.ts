@@ -307,7 +307,7 @@ export class Seats {
    * this server kept (0170) leaves it so: its copy here is deleted, and counts for nothing new. Every passkey,
    * session and sealing of the seat dropped (whoever had the lost passkey is signed out).
    */
-  async recoverInBrowser(o: { events: unknown; seatVouch: unknown; present: unknown }): Promise<SeatEntry> {
+  async recoverInBrowser(o: { events: unknown; seatVouch: unknown; present: unknown }, { check = false }: { check?: boolean } = {}): Promise<SeatEntry> {
     const keys = await personKeys();
     const events = Array.isArray(o.events) ? o.events : [];
     const state = keys.resolveLog(events);
@@ -325,6 +325,8 @@ export class Seats {
     if (!v || !v.held || v.id !== seat.person) throw new Error('Your identity’s word for your place here cannot be read: start again');
     const present = keys.readPresentVouch(o.present, v);
     if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
+    // Only asked whether it would be taken (0453, H3): nothing is written until its new passkey is made.
+    if (check) return seat;
     await this.stop(seat.id);
     await this.inTurn(seat.id, async () => {
       await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
@@ -737,18 +739,25 @@ export class Seats {
       }
     }
     for (const e of [...this.entries]) {
-      if (await this.blocked(e)) {
-        this.log(`${e.name}'s seat was blocked in a workspace: removed, and its sessions ended`);
+      const why = await this.endedWhy(e);
+      if (why) {
+        this.log(`${e.name}'s seat was ${why}: removed, and its sessions ended`);
         await this.remove(e.id);
       }
     }
   }
 
-  /** Whether a workspace on the server has blocked this seat's key (a drop, 0072). */
-  async blocked(e: SeatEntry): Promise<boolean> {
-    if (!existsSync(join(this.dir(e.id), 'signing.json'))) return false;
+  /**
+   * Why this seat's key no longer signs for its person, if it does not: blocked in a workspace (a drop, 0072), or
+   * removed by its person (Remove…, 0433) or left out of their identity's recovery (0453, M1). Either way its sessions
+   * and passkeys must not outlast it.
+   */
+  async endedWhy(e: SeatEntry): Promise<string | null> {
+    if (!existsSync(join(this.dir(e.id), 'signing.json'))) return null;
     const key = (await this.key(e.id)).publicKey.toString('hex');
-    return this.o.server.keyDropped(key);
+    if (await this.o.server.keyDropped(key)) return 'blocked in a workspace';
+    if (await this.o.server.keyRevoked(key)) return 'removed by its person';
+    return null;
   }
 }
 

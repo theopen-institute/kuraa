@@ -306,11 +306,16 @@ function lockKeys(credential: string, keys: Unsealed, then: () => void): void {
   );
 }
 
-/** The recovery key, shown once: kept by the person, never sent. */
-function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], heading: string): void {
+/**
+ * The recovery key, shown once: kept by the person, never sent. `then`: what its button does once it is saved (a
+ * recovery's passkey, made only after: 0453, H3); none, it opens Kuraa.
+ */
+function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], heading: string, then?: { label: string; testid: string; run: () => Promise<void> }): void {
   const line = recoveryLine(name, key, events);
   const saved = el('input', { type: 'checkbox', id: 'saved', dataset: { testid: 'auth-saved' } });
-  const open = button('Open Kuraa', intoApp, { primary: true, testid: 'auth-open' });
+  const err = errorLine();
+  const open = button(then?.label ?? 'Open Kuraa', intoApp, { primary: true, testid: then?.testid ?? 'auth-open' });
+  if (then) open.onclick = busy(open, err, then.run);
   open.disabled = true;
   saved.onchange = () => {
     open.disabled = !saved.checked;
@@ -330,7 +335,7 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
     el('div', { className: 'row' }, copy, download),
     el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity.' }),
     el('label', { className: 'check' }, saved, 'I’ve saved it somewhere safe'),
-    el('div', { className: 'stack' }, open),
+    el('div', { className: 'stack' }, open, err),
   );
 }
 
@@ -342,6 +347,9 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
 
 function recover(o: { heading?: string; about?: string } = {}): void {
   const err = errorLine();
+  // Made once for this page (0453, H3): a recovery begun again (a passkey refused) keeps the recovery key already shown
+  // to save, as nothing is taken until its passkey is made.
+  let made: { next: RecoveryKey; present: Awaited<ReturnType<typeof newKey>> } | null = null;
   const line = el('textarea', { id: 'line', placeholder: 'kuraa-recovery:…', spellcheck: false, dataset: { testid: 'auth-recovery-line' } });
   const go = button('Continue', () => undefined, { primary: true, testid: 'auth-recover-continue' });
   go.onclick = busy(go, err, async () => {
@@ -350,24 +358,23 @@ function recover(o: { heading?: string; about?: string } = {}): void {
     const id = await identityId(was.events[0] as Extract<KeyEvent, { t: 'icp' }>);
     const { seatKey } = await call<{ seatKey: string }>('/recover/seat', { id });
     // The next recovery key, and a new present key, made here like the first: only their public halves are sent.
-    const next = await newKey();
-    const present = await newKey();
+    made ??= { next: await newKey(), present: await newKey() };
+    const { next, present } = made;
     const events = [...was.events, await rotate(was.events, key, next.publicKey, [seatKey])];
     const seatVouch = await vouchFor(key, id, events, was.name, seatKey, true);
     const pv = await vouchPresent(key, id, events, was.name, present);
     const r = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string }>('/recover', { events, seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof }, shared });
-    const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
-    const err2 = errorLine();
-    make.onclick = busy(make, err2, async () => {
-      const response = await createPasskey(r.options);
-      const done = await call<{ credential: string }>('/recover/finish', { ask: r.ask, response });
-      lockKeys(done.credential, { v: 1, id, identity: key.secretKey, present: present.secretKey }, () => saveRecoveryKey(r.name, next, events, 'Recovered'));
+    // The new recovery key saved first (0453, H3): once the passkey is made the recovery is taken, and the key used is
+    // spent, so the next must already be kept wherever this page goes after.
+    saveRecoveryKey(r.name, next, events, 'Almost there', {
+      label: 'Make a passkey',
+      testid: 'auth-make-passkey',
+      run: async () => {
+        const response = await createPasskey(r.options);
+        const done = await call<{ credential: string }>('/recover/finish', { ask: r.ask, response });
+        lockKeys(done.credential, { v: 1, id, identity: key.secretKey, present: present.secretKey }, intoApp);
+      },
     });
-    show(
-      el('h1', { textContent: `Recovered, ${r.name}` }),
-      el('p', { textContent: 'Your old passkeys no longer sign in here, and everywhere you were signed in is signed out. Make a new passkey; then save your new recovery key (the one you used is spent).' }),
-      el('div', { className: 'stack' }, make, err2),
-    );
   });
   show(
     el('h1', { textContent: o.heading ?? 'Use your recovery key' }),

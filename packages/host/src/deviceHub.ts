@@ -112,6 +112,11 @@ export interface DeviceHubOptions {
    * out of sight (a phone's Files app). The window's person signing out is the next hub's start.
    */
   signedOut?(folder: string): void;
+  /**
+   * Who is signed in, or whose hub runs, changed (0479): someone signed in or out beside the window's person, their hub
+   * started or closed, the window switched. For the app to give each their window (`DeviceHub.alongside`).
+   */
+  changed?(): void;
   log(m: string): void;
 }
 
@@ -236,7 +241,9 @@ export class DeviceHub {
         await people.signIn(folder);
         this.o.log(`signed in: ${folder || 'the first person'}`);
       }
-      return this.ensure();
+      const h = await this.ensure();
+      this.tellChanged();
+      return h;
     });
   }
 
@@ -267,6 +274,7 @@ export class DeviceHub {
       if (leaving) await this.letGo(leaving, folder, o);
       await people.signOutAlso(folder);
       this.o.log(`signed out: ${folder || 'the first person'}, beside the others`);
+      this.tellChanged();
       try {
         this.o.signedOut?.(folder);
       } catch (e) {
@@ -310,6 +318,15 @@ export class DeviceHub {
       this.o.log(`forgot someone whose keys were deleted (${folder || 'the first person'})`);
       return null;
     });
+  }
+
+  /** The app told that who is signed in, or whose hub runs, changed (DeviceHubOptions.changed). */
+  private tellChanged(): void {
+    try {
+      this.o.changed?.();
+    } catch (e) {
+      this.o.log(`telling the app who is signed in: ${(e as Error).message}`);
+    }
   }
 
   /** One switch, sign-in or sign-out at a time: another asked meanwhile waits for it. */
@@ -381,6 +398,7 @@ export class DeviceHub {
         if (this.stopped || this.others.has(f) || this.asleep.has(f)) continue;
         await this.startOther(f).catch((e: Error) => this.o.log(`could not start ${f || 'the first person'}’s hub: ${e.message}`));
       }
+      if (!this.stopped) this.tellChanged();
     })();
     return started;
   }
@@ -411,6 +429,7 @@ export class DeviceHub {
       throw new Error('The app is stopping');
     }
     this.others.set(folder, h);
+    this.tellChanged();
     return h;
   }
 
@@ -421,6 +440,7 @@ export class DeviceHub {
     if (!h) return;
     this.others.delete(folder);
     await h.close().catch((e: Error) => this.o.log(`stopping ${folder || 'the first person'}’s hub beside the others: ${e.message}`));
+    this.tellChanged();
   }
 
   /**
@@ -439,6 +459,7 @@ export class DeviceHub {
         await h.close().catch((e: Error) => this.o.log(`closing ${folder || 'the first person'}’s hub for memory: ${e.message}`));
         this.o.log(`memory short: ${folder || 'the first person'}’s hub closed until later, still signed in`);
       }
+      this.tellChanged();
     });
   }
 }

@@ -256,6 +256,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         }
     }
 
+    // Who is signed in (0479), where the device keeps people.
+    if let Some(people) = crate::people::submenu(app)? {
+        menus.push(people);
+    }
+
     let mut window = Items::new();
     window.item(PredefinedMenuItem::minimize(app, None)?).item(PredefinedMenuItem::maximize(app, None)?);
     if mac {
@@ -412,13 +417,17 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     if crate::tray::chose(app, id) {
         return;
     }
+    // The People menu's (0479).
+    if crate::people::chose(app, id) {
+        return;
+    }
     // One of a pop-up menu's (0369, step 4): the page is told which.
     if let Some(chosen) = id.strip_prefix(POPUP_PREFIX) {
         return popup_answer(Some(chosen.to_string()));
     }
     // ⌘W in a window other than the main one (Updates) closes that window, as there is no tab in it (0444): Kuraa's
     // item with the keys (File › Close this tab) is the main page's, and Close Window is the focused window's.
-    if let Some(w) = focused.as_ref().filter(|w| w.label() != "main") {
+    if let Some(w) = focused.as_ref().filter(|w| w.label() != "main" && !crate::people::is_window(w.label())) {
         if id == "close-window" || kuraa_keys(id).as_deref() == Some(CLOSE_KEYS) {
             let _ = w.close();
             return;
@@ -426,10 +435,13 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     }
     // One of Kuraa's (0369, step 4): the page does it.
     if let Some(kuraa) = id.strip_prefix(PREFIX) {
-        let shell = app.state::<Shared>();
-        shell.emit(app, "platform", serde_json::json!({ "service": "menuBar", "event": "choose", "value": kuraa }));
+        // The page of the window in front: a person's (0479), else the main one's.
+        let to = focused.as_ref().map(|w| w.label().to_string()).filter(|l| crate::people::is_window(l)).unwrap_or_else(|| "main".into());
+        crate::people::emit_to(app, &to, "platform", serde_json::json!({ "service": "menuBar", "event": "choose", "value": kuraa }));
         return;
     }
+    // Reload and the developer tools: the window in front's, a person's (0479) or the main one.
+    let page = focused.as_ref().filter(|w| crate::people::is_window(w.label())).cloned().or_else(|| app.get_webview_window("main"));
     let shell = app.state::<Shared>().inner().clone();
     let app = app.clone();
     match id {
@@ -459,12 +471,12 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
             }
         }
         "reload" => {
-            if let Some(w) = app.get_webview_window("main") {
+            if let Some(w) = page {
                 let _ = w.reload();
             }
         }
         "devtools" => {
-            if let Some(w) = app.get_webview_window("main") {
+            if let Some(w) = page {
                 if w.is_devtools_open() {
                     w.close_devtools();
                 } else {

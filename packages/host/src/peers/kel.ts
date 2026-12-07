@@ -70,8 +70,10 @@ export function incept(key: KeyPair, recovery: { publicKey: Buffer }, at = Date.
 export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publicKey: Buffer }, keep: string[], at = Date.now()): Rotation {
   const state = resolve(log);
   if (!state) throw new Error('Not an identity');
-  if (state.disputed) throw new Error('This identity is in dispute: two different changes were made to it');
+  // In dispute, the log ends at the place two changes were made from: a rotation there is followed over moves (0473,
+  // H1); never a third beside two rotations, which only widens the dispute.
   const last = state.events[state.events.length - 1]!;
+  if (state.disputed && log.some((e) => e.t === 'rot' && e.prior === eventHash(last))) throw new Error('This identity is in dispute: two different changes were made to it');
   const key = recovery.publicKey.toString('hex');
   if (nextDigest(key) !== last.next) throw new Error('This is not the recovery key for this identity as it is now');
   const clean = keptKeys(keep);
@@ -203,12 +205,44 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
       if (r.t === 'mov' && r.from === last.key && r.next === last.next && !chain.some((e) => e.key === r.key)) moves.set(eventHash(r), r);
     }
     const next = rotations.size ? rotations : moves;
-    // Two of a kind: settled by the person's devices as witnesses (0453, H2), else a dispute.
-    const r = next.size > 1 ? settle?.([...next.values()], chain) : [...next.values()][0];
+    const candidates = [...next.values()];
+    // Two moves: the one the recovery key has been used after since (0473, H1). A move keeps the recovery key's
+    // commitment, so a rotation further down one branch is that key's word for the branch, which no one holding only
+    // the key moved from can give; and a recovery made after the person's own move then takes the identity back,
+    // even where the device recovering never saw the other move.
+    const recovered = !rotations.size && candidates.length > 1 ? candidates.filter((m) => rotatedBelow(m as Move, which, after)) : [];
+    // Two of a kind otherwise: settled by the person's devices as witnesses (0453, H2), else a dispute.
+    const r = candidates.length > 1 ? (recovered.length === 1 ? recovered[0] : settle?.(candidates, chain)) : candidates[0];
     if (next.size > 1 && !r) return { id: which, events: chain, current: last.key, disputed: true };
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };
     chain.push(r);
   }
+}
+
+/** At most this many events looked at below a move for a rotation (rotatedBelow): more is no log of a person's. */
+const BELOW_MOST = 10_000;
+
+/**
+ * Whether the recovery key was used below `move`: a rotation by the key its commitment names, after it and any moves
+ * that follow it (each keeping that commitment). Moves are signed by the identity's key, so only a holder of it makes a
+ * branch longer; looking stops at BELOW_MOST events, as no person moves their identity so often.
+ */
+function rotatedBelow(move: Move, which: string, after: (prior: string) => (Rotation | Move)[]): boolean {
+  const waiting: KeyEvent[] = [move];
+  const seen = new Set<string>();
+  while (waiting.length && seen.size < BELOW_MOST) {
+    const e = waiting.pop()!;
+    const hash = eventHash(e);
+    if (seen.has(hash)) continue;
+    seen.add(hash);
+    const seq = e.t === 'icp' ? 1 : e.seq + 1;
+    for (const r of after(hash)) {
+      if (r.id !== which || r.seq !== seq) continue;
+      if (r.t === 'rot' && nextDigest(r.key) === e.next) return true;
+      if (r.t === 'mov' && r.from === e.key && r.next === e.next) waiting.push(r);
+    }
+  }
+  return false;
 }
 
 /**

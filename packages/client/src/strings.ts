@@ -402,6 +402,9 @@ export const S = {
     keepAsk: 'Your other devices keep syncing. Untick any you also doubt.',
     blockRecover: (name: string) => `Block ${name} and recover my identity`,
     blockOnly: (name: string) => `Block ${name} only`,
+    /** A lost device that never held your identity (0473, W2): removing it is enough. */
+    keyOnlyWhat: (name: string) => `${name} never held your identity, only a key of its own, so removing it is enough: it can no longer act as you, and each workspace it was in gets a new secret. No recovery is needed.`,
+    recoveredNotRemoved: (name: string, why: string) => `Your identity is recovered, and kept on this device now, but ${name} could not be removed yet: ${why}. Try again.`,
     recoverAgain: 'Recover my identity',
     recovering: 'Recovering…',
     recoverNotYours: 'That recovery key is another identity’s.',

@@ -14,12 +14,12 @@ const props = defineProps<{ hub: HubApi }>();
 const emit = defineEmits<{ copy: [w: YourWorkspace] }>();
 
 /** Null until the hub answers, and where it keeps no settings of yours. */
-const { now } = useYoursNow(() => props.hub);
+const { now, asking, error, ask } = useYoursNow(() => props.hub);
 </script>
 
 <template>
   <fieldset v-if="now" class="pref-group" data-testid="settings-yours">
     <legend>{{ S.settings.yoursLegend }}<HelpTip :text="S.settings.yoursHereAbout" :about="S.settings.yoursLegend" /></legend>
-    <YoursOffered :now="now" none testid="settings-yours" @copy="(w) => emit('copy', w)" />
+    <YoursOffered :now="now" none testid="settings-yours" :asking="asking" :ask-error="error" @copy="(w) => emit('copy', w)" @ask="ask" />
   </fieldset>
 </template>

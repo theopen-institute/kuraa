@@ -3,7 +3,7 @@ import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
 import { Json, AnyTranslation, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, ExtensionPoint, Contributed, Contribution, Anchor } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
-import { EditorView, HelpItem, ProseMirrorRoom, FormatEditor } from '../prosemirror-kit/index.js';
+import { EditorView, ProseMirrorRoom, FormatEditor } from '../prosemirror-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { PopupMenu, PlatformServiceName, PlatformServices } from '../platform-kit/index.js';
 export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
@@ -442,6 +442,26 @@ interface FileMarks {
 /** File marks, version 1: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
 declare const KURAA_FILE_MARKS: _kuraa_writer_feature_kit.ExtensionPoint<FileMarks>;
 
+/**
+ * One line of the Markdown and shortcuts sheet: one thing, with what to type for it and the keys for it side by side
+ * (either, or both). The shell's own (plain data), not ProseMirror's: a format's editor module gives the same shape for
+ * its typing (prosemirror-kit's `HelpItem`), which the sheet lists beside these.
+ * @since shell.menus 2.0
+ */
+interface HelpItem {
+    /** The heading it is listed under: 'Text', 'Paragraphs', 'Editing'. Lines with the same heading are listed together. */
+    group: string;
+    /** What it is, in a word or two: 'Bold', 'Block quote'. */
+    does: string;
+    /** What to type for it, shown as written: '# ', '**bold**'. */
+    type?: string;
+    /** Whether the typed cue takes effect with Enter (``` then Enter), shown after it. */
+    enter?: boolean;
+    /** The keys for it, as key bindings write them ('Mod-b', 'Mod-Alt-1'); the client shows them for the system. */
+    keys?: string[];
+    /** A word more, shown quietly after what it is: 'or paste or drop one'. */
+    note?: string;
+}
 /**
  * Something a feature does, by name (0091): its label and keys said once, for its menus (an item `{ command: id }`),
  * the keys the shell binds (checked against the one keyboard map: keys something else has are refused, and Settings ›
@@ -3287,4 +3307,4 @@ declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
 declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
 
 export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BLOCKS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_ROOMS, KURAA_SYNC_STATE, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

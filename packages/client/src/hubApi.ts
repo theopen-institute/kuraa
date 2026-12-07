@@ -35,6 +35,23 @@ export interface YourServer {
   role: 'owner' | 'admin' | null;
 }
 
+/** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */
+export interface BackupOffer {
+  /** What it is asked for by (`sync-git.git@github.com`). */
+  key: string;
+  site: string;
+  /** What the box says (`Back up to GitHub`). */
+  label: string;
+}
+
+/** How a repository asked for went (0466): its address where it was made, why not where it was not. */
+export interface BackupMade {
+  key: string;
+  label: string;
+  url?: string;
+  error?: string;
+}
+
 /** Someone with a role on a server (0451). */
 export interface ServerPerson {
   id: string;
@@ -73,9 +90,19 @@ export interface YoursNow {
   arriving: boolean;
   /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
+  /**
+   * In a browser signed in to a server (0467), which cannot read your list: `ask`, your computers are to be asked, as
+   * you confirm with your passkey (none listed yet); `asked`, listed as they answered; `no-key`, this browser cannot ask.
+   */
+  ask?: 'ask' | 'asked' | 'no-key';
 }
 
 /** A pairing code shown (0171): waiting for the other computer, or how it ended. */
+/** Your workspaces as the hub answered, what an older one leaves out filled in. */
+const yoursNowOf = (r: Partial<YoursNow> & { workspaces: YourWorkspace[] }): YoursNow => ({
+  workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [], ...(r.ask ? { ask: r.ask } : {}),
+});
+
 export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
 export interface PairingOffer { id: string; code: string; expires: number }
 /** Where a pairing code comes from and is watched: for an invite link, or your identity. */
@@ -267,10 +294,21 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not. */
-  async create(name: string, servers: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[] }> {
-    const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}) }) });
-    return r.servers ? { ...r.workspace, servers: r.servers } : r.workspace;
+  /**
+   * A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not;
+   * backed up to a repository made by each of `backups` (0466), each said made or why not.
+   */
+  async create(name: string, servers: string[] = [], backups: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+    const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>('/hub/api/workspaces', {
+      method: 'POST',
+      body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}) }),
+    });
+    return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
+  }
+
+  /** The repositories that could be made for a new workspace's backups (0466); none where this hub makes none. */
+  async backupOffers(): Promise<BackupOffer[]> {
+    return (await this.json<{ offers: BackupOffer[] }>('/hub/api/backup-offers')).offers;
   }
 
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
@@ -336,12 +374,18 @@ export class HubApi extends HostApi {
   /** The same, with whether your settings are still arriving and when this device last heard from your others (0461). */
   async yoursNow(): Promise<YoursNow | null> {
     try {
-      const r = await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours');
-      return { workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [] };
+      return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours'));
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
+  }
+  /**
+   * In a browser signed in to a server (0467): your computers connected to it asked for your workspaces, as you confirm
+   * with your passkey; the list as they answered. Why not (thrown): none connected, not confirmed, none answered.
+   */
+  async askYours(): Promise<YoursNow> {
+    return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours/ask', { method: 'POST' }));
   }
   /** One of them copied to this computer (0376), from a computer of yours that holds it: answers once it is here. */
   /** One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445). */

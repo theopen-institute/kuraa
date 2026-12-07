@@ -45,7 +45,8 @@ export const POINTS = Object.freeze({
   'kuraa.commit-line': '1.0', // contribution point
   // Personal backups (0422): the kinds a feature contributes (where the core copies a workspace's history, and what it
   // signs in there with); `kuraa.backups` until 0434 §5, which left that id to the page's service of them (page-kit's).
-  'kuraa.backup-kinds': '1.0', // contribution point
+  // 1.1: a kind may make a repository for a new workspace (`make`, 0466).
+  'kuraa.backup-kinds': '1.1', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

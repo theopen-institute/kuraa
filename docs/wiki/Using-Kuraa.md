@@ -53,7 +53,10 @@ offers your libraries too (*From Zotero*; switch off any you do not cite from in
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
 any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
 ([decision 0195](../decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the menu of the sidebar's header, beside the workspaces: it is yours, the same in every workspace) browses them (collections;
+with or without Zotero; the key stays on your computer. A CSL JSON file on your computer, which any reference
+manager exports (Zotero with Better BibTeX keeps one up to date; EndNote and Mendeley export one), is a library too:
+enter its whole path in the *CSL JSON file* row there. Kuraa only reads it, again whenever the library is updated, and
+the path stays on that computer. The sidebar's **Library** (in the menu of the sidebar's header, beside the workspaces: it is yours, the same in every workspace) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](../decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to

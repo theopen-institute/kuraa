@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// Settings › You › Your servers (decision 0442): the servers paired with you, kept in your settings so every device of
-// yours knows them. Each with its New workspaces box (ticked in Add workspace where on) and Remove… (its pairing ended
-// on it where it is reached); Pair a server… takes the three words `kuraa-host server pair` shows on it. Shown where
-// this device keeps your settings, as Your workspaces is; asked of the hub as You opens.
+// Settings › You › Your servers (decisions 0442, 0451, 0456): the servers you are paired with, kept in your settings so
+// every device of yours knows them. Each with your role beside its name, its New workspaces box (ticked in Add
+// workspace where on) and Remove… (you leave it, where it is reached); Pair a server… takes the three words
+// `kuraa-host server pair` shows on it (making you its owner where it has none, else an admin) or its owner passes on.
+// Shown where this device keeps your settings, as Your workspaces is; asked of the hub as You opens.
 //
-// A server's owner and admins (0451): your role beside its name; People… asks the server who they are, and its owner
-// has Add an admin… (words to pass on), Make owner… and Remove… on each admin.
+// People… asks the server who its owner and admins are, and its owner has Add an admin… (words to pass on), Make
+// owner… and Remove… on each admin.
 import { onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -52,7 +53,7 @@ function pair() {
     const s = await props.hub.pairYourServer(words.value.trim());
     words.value = '';
     pairing.value = false;
-    return S.yourServers.paired(s.name, s.role ?? null);
+    return S.yourServers.paired(s.name, s.role ?? 'admin');
   });
 }
 
@@ -61,7 +62,7 @@ function setNew(s: YourServer, on: boolean) {
 }
 
 async function remove(s: YourServer) {
-  if (!(await askConfirm(S.yourServers.removeAsk(s.name), S.yourServers.remove.replace(/…$/, ''), true))) return;
+  if (!(await askConfirm(S.yourServers.removeAsk(s.name, s.role), S.yourServers.remove.replace(/…$/, ''), true))) return;
   if (peopleOf.value?.key === s.key) closePeople();
   void act(async () => S.yourServers.removed(s.name, await props.hub.removeYourServer(s.key)));
 }
@@ -121,7 +122,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
       <template v-for="s in servers" :key="s.key">
         <span class="your-server-name">
           {{ s.name }}
-          <span v-if="s.role" class="device-tag" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
+          <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
         </span>
         <label class="check" :title="S.yourServers.newWorkspacesAbout(s.name)">
           <input type="checkbox" :checked="s.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${s.name}`" @change="setNew(s, ($event.target as HTMLInputElement).checked)">

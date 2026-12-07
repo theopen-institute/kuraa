@@ -1,0 +1,28 @@
+Kuraa-Release: v0.25.1
+
+## New
+
+- **Export styles** (0471). A style says how a document looks to its readers in every format: fonts, sizes, line spacing, page size, margins, columns, page numbers, contents and numbered sections. It reaches PDF, HTML, EPUB and Word. Choose one with **Style** in the Export panel, or in Compile for a book. Kuraa offers four to start from: *Manuscript*, *Book*, *Article* and *Plain*. **Edit…** changes a style and saves as you go, **New style…** makes one from it, and **Make it the default** gives it to every document in the workspace. **None** uses pandoc's plain look. The style is written in the document's header, so everyone who exports it gets the same file.
+- **Styles shared and kept** (0471). **Save as file…** saves a style as one `.kuraa-style` file to send to someone. **Add from file…**, or dropping the file on the Export panel, adds one. Styles from your other workspaces are offered too. **Save to your styles** keeps a style as one of your own, offered in every workspace of yours on all your computers.
+- **Your themes on all your computers** (0471). Themes you made, with their fonts, and the theme you chose, now follow you to your other computers.
+- **DAGitty causal diagrams** (0475). A `dagitty` block is drawn as its diagram, and you can change it in the drawing. Drag a variable to move it, click empty space to add one, and click one variable then another to draw an arrow. With the pointer on a variable, E, O, A and U make it the exposure, the outcome, adjusted or unobserved, R renames it and D deletes it. **Code** switches to the text. DAGitty is downloaded (200 KB) the first time you ask for it.
+- **Drag files out of the sidebar** (0469). On a Mac, files dragged from the sidebar to the Finder or another app are copied there.
+- **A browser approved from any of your devices** (0473). In Settings › You › Add a device… › A browser, any device of yours can now approve a browser on a server, not only the one that keeps your identity. Your servers can also be managed from any device of yours.
+
+## Changed
+
+- **Adding a device says what is asking** (0473). After you type the words on the device that keeps your identity, it shows which device is asking and waits for **It's mine** (or **Move it there**) before it signs anything. **Not mine** refuses it.
+- **A new device's recovery key comes first** (0473). When you join from a new device, your recovery key is shown before your passkey seals your keys.
+- **After a recovery, your servers ask to be looked at** (0473). Each server is marked until you open its People… and check its owner and admins.
+
+## Fixed
+
+- Text copied from a document no longer pastes white in dark mode.
+- The Export preview shows the style you chose last, even when you change styles while the page is still rendering.
+- In Compile, a box you tick while another change is being saved no longer unticks itself.
+
+## Updating
+
+- **This is a whole-app update.**
+- **Servers**: update them to 0.25.1 too. An older server refuses requests from your devices that don't keep your identity, and the app then says to update the server.
+- Devices on 0.25.0 and 0.25.1 still sync.

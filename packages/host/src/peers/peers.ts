@@ -1991,15 +1991,15 @@ export class Peers {
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
    * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation (another device's, which every device takes alike: the latest).
+   * made since the revocation by a device still in (another device's, which every device takes alike: the latest).
    */
   async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'>): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;
     if ((await this.node.me())?.id === r.person) {
       await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
     }
-    const latest = Math.max(0, ...(await this.node.identity.records()).filter((x) => x.kind === 'secret').map((x) => x.at));
-    if (latest >= r.at) return false;
+    // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
+    if (await this.node.identity.secretSince(r.at)) return false;
     return this.secretAnewFor(r.subject);
   }
 

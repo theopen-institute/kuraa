@@ -139,7 +139,8 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
   shows a new code every two minutes; no one from Kuraa ever asks for it). The browser is then listed among their
   devices by what it is and where (*Chrome on Windows, on Field server*);
 - someone with only a browser chooses **I have an invite link** (a link for a workspace the server
-  holds), and keeps the recovery key their browser makes, which the server never has: with it, a lost
+  holds), and keeps the recovery key their browser makes, which the server never has (shown first, before their
+  passkey locks their keys, so a page closed halfway loses nothing it cannot give back): with it, a lost
   passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the
   recovery is taken only once the new passkey is made, so one given up halfway changes nothing);
 - after that, their passkey; another browser, a passkey the platform syncs, or the same code approved

@@ -91,13 +91,13 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await page.getByTestId('auth-invitation').fill(await a.host.peers!.inviteLink({ hours: 1, once: true }));
     await page.getByTestId('auth-name').fill('Bo');
     await page.getByTestId('auth-join-continue').click();
-    // His identity and keys made in his browser (0174, step 2), sealed with his passkey for the server to keep unread.
-    await page.getByTestId('auth-lock-keys').click({ timeout: 60_000 });
-    // His recovery key, shown once: made in his browser.
+    // His recovery key, shown once: made in his browser, and shown first (0473 M5), while his keys are in the page alone.
     await expect(page.getByTestId('auth-recovery-key')).toContainText('kuraa-recovery:', { timeout: 60_000 });
     await expect(page.getByTestId('auth-open')).toBeDisabled();
     await page.getByTestId('auth-saved').check();
     await page.getByTestId('auth-open').click();
+    // His identity and keys made in his browser (0174, step 2), sealed with his passkey for the server to keep unread.
+    await page.getByTestId('auth-lock-keys').click({ timeout: 60_000 });
     // His settings kept on his seat, the same in every browser of his (0384): founded by his browser's key as the page
     // first asks for them, once he confirms with his passkey.
     await expect(page.getByTestId('present-sign-what')).toHaveText('Keep your settings on this server, the same in every browser you sign in from', { timeout: 60_000 });

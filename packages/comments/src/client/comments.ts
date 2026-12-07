@@ -1282,7 +1282,7 @@ export const commentsPage = definePage('comments', (ctx) => {
         group: 'Comments',
         commands: [
           { id: 'comment', label: 'Comment', keys: COMMENT_KEYS, about: 'editor', help: 'Comment on the selected text, in a box beside it (↵ saves)' },
-          { id: 'inline', label: 'Inline comment', keys: INLINE_KEYS, about: 'editor', help: 'Comment on the selected text, or the paragraph the caret is in, as a discussion shown in the text after it (↵ saves)' },
+          { id: 'inline', label: 'Inline comment', keys: INLINE_KEYS, about: 'editor', help: 'Comment on the selected text or the caret’s paragraph, shown in the text after it (↵ saves)' },
         ],
         // The comments' surface, under Show (0192). An inline comment is made at the selection (its actions, its keys);
         // a comment on the document as a whole, under its title (shown while it is pointed at).

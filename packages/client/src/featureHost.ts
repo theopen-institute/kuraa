@@ -66,6 +66,8 @@ export interface FeatureHostOptions {
   /** This device's features as switched here (0417 §10, featureScopes.ts); none switched where not given. */
   device?: DeviceFeatures;
   person(): Person;
+  /** The name a render's file gives as its author where the document names none (0458): yours, unless you turned it off. */
+  author?(): string | null;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   /** The window's primitives (0417): a menu, a popover, a dialog, a choice, the questions. */
   window: ShellWindow;
@@ -339,7 +341,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const info = await api.value.renders(p);
         return { ...info, described: info.described ?? info.formats.map((id) => ({ id, label: STANDARD_LABELS[id] ?? id, extension: `.${id}`, mediaType: '' })) };
       },
-      render: (p, format, compile, opts) => api.value.render(p, format, o.person(), compile, opts?.comments),
+      render: (p, format, compile, opts) => api.value.render(p, format, o.person(), compile, opts?.comments, o.author?.() ?? null),
       output: (p, format) => api.value.renderOutput(p, format),
       madeFrom: (p, format) => api.value.renderMadeFrom(p, format),
     },

@@ -28,7 +28,7 @@ export const S = {
   copyGiven: (path: string, of: string) => `Give ${path} an id of its own: it was a copy of ${of}`,
   /** Settings: rendering outside Kuraa. */
   outside: 'Outside Kuraa',
-  outsideAbout: 'Pandoc and Quarto know nothing of Kuraa’s links between documents. Given this filter (pandoc --lua-filter=kuraa-links.lua), they make each a link to the document’s file, titled.',
+  outsideAbout: 'For Pandoc or Quarto outside Kuraa: this filter (pandoc --lua-filter=kuraa-links.lua) turns links between documents into links to their files.',
   saveFilter: 'Save the Pandoc filter',
   /** Linked from: the documents that link to the open one. */
   linkedFrom: 'Linked from',
@@ -57,5 +57,5 @@ export const S = {
   imported: 'Imported',
   importedFrom: (workspace: string) => `Imported from ${workspace}`,
   importedAbout: (workspace: string, path: string | null) =>
-    `A copy of ${path ? q(path) : 'a document'} in ${workspace}, as it was then. It stays as it is when that changes, and everyone in this workspace can read it`,
+    `A copy of ${path ? q(path) : 'a document'} in ${workspace}, as it was then: it does not change when that does. Everyone in this workspace can read it`,
 };

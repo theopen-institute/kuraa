@@ -25,7 +25,7 @@ export const imageFile: ShownType = {
   id: 'image',
   version: 1,
   label: 'Images',
-  description: 'Images in the workspace (PNG, JPEG, GIF, WebP, AVIF), shown as they are and never changed: seen whole or at their own size, with how large they are',
+  description: 'Seen whole or at their own size; never changed',
   match: (path) => MATCH.test(path),
   mediaType: 'image/*',
   icon: () => imageIcon,

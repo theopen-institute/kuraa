@@ -38,7 +38,7 @@ export const S = {
   trash: 'Move to trash',
   trashTitle: (label: string) => `Move it to your ${label}’s trash, where you can take it out again`,
   trashAsk: (label: string, what: string, inside: string) =>
-    `Move ${what}${inside} to your ${label}’s trash? Nothing is deleted for good: you can take it out of the trash again on your ${label}.`,
+    `Move ${what}${inside} to your ${label}’s trash? You can take it out again there.`,
   trashDocument: (name: string) => `“${name}”`,
   trashFolder: (name: string) => `the folder “${name}”`,
   trashInside: (docs: number, folders: number) => {
@@ -89,7 +89,7 @@ export const S = {
     failed: (why: string) => `Not written: ${why} It is shown again as it is there.`,
     off: (label: string) => `To draw here, switch on Change it from Kuraa for your ${label} in Settings › Components › You.`,
     text: 'Text',
-    textTitle: 'Type on the page: its typed text, as the tablet keeps it',
+    textTitle: 'Type on the page',
     paragraph: 'Paragraph style',
     paragraphFirst: 'Click in the text to choose its paragraph’s style',
     textFixed: (label: string) => `This page’s typed text is not one Kuraa can edit: type on it on your ${label}.`,
@@ -126,7 +126,7 @@ export const S = {
   // Your devices, in Settings (0298: the Devices' settings, below each device's pairing, and as its own panel).
   settingsYou: 'Your devices',
   writes: 'Change it from Kuraa',
-  writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders on it, and move things to its trash, from the Devices view: only what you change there is changed, and what you move to the trash is never deleted for good: take it out again on your ${label}. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
+  writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders and move things to its trash, from the Devices view. Nothing is deleted for good. Off, Kuraa only adds to its own folder.`,
   removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
   pairFirst: (label: string) => `Not paired: pair your ${label} with a one-time code in its row, in Settings › Components › You.`,
   pairIt: (label: string) => `Pair your ${label}`,

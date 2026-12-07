@@ -172,6 +172,38 @@ test('joining says how it is going: looking, a slow network, copying; and why it
   }
 });
 
+test('your workspaces on your other devices are offered with none here and in Add workspace, saying how far this device has heard from them (0461)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  // The hub's answer, as the test sets it: your settings still on their way, then a workspace your laptop holds.
+  let answer: object = { workspaces: [], arriving: true, computers: [] };
+  await page.route('**/hub/api/yours', (route) => route.fulfill({ json: answer }));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    const empty = page.getByTestId('empty-yours');
+    await expect(empty.getByTestId('empty-yours-sync')).toHaveText('Your settings are still coming from your other device. Your workspaces show here once they arrive.');
+    // Asked again while shown: the workspace appears with nothing to do.
+    answer = { workspaces: [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }], arriving: false, computers: [{ name: 'MacBook', online: false, lastSeen: Date.now() - 2 * 3_600_000 }] };
+    await expect(empty.getByTestId('empty-yours:f00dfeedf00dfeed')).toBeVisible({ timeout: 20_000 });
+    await expect(empty).toContainText('Grant on MacBook');
+    await expect(empty.getByTestId('empty-yours-sync')).toHaveText('Not connected to MacBook (last connected 2 hours ago). A workspace added there since shows here once it is on.');
+
+    // In Add workspace too: Copy here… closes it and asks first.
+    await page.getByTestId('add-workspace-button').click();
+    const dialog = page.getByTestId('add-workspace');
+    await expect(dialog.getByTestId('add-workspace-yours-sync')).toContainText('Not connected to MacBook');
+    await dialog.getByTestId('add-workspace-yours:f00dfeedf00dfeed').click();
+    await expect(dialog).toHaveCount(0);
+    const ask = page.getByTestId('ask');
+    await expect(ask).toContainText('Copy “Grant” to this computer from MacBook? It must be on.');
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(ask).toHaveCount(0);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('people are invited from the app: a link for anyone, joined elsewhere, then revoked', async ({ page }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);
@@ -193,7 +225,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     const dialog = page.getByTestId('invite');
     await expect(dialog).toContainText('Making one turns on syncing');
     // As a member, unless the link says admin (0066).
-    await expect(dialog).toContainText('they can read and change everything');
+    await expect(dialog).toContainText('can read and change everything in this workspace');
     await dialog.getByTestId('invite-admin').check();
     await expect(dialog).toContainText('the same say as you');
     // A link for anyone makes no admins (0112): the choice goes, and the link is for members.
@@ -335,6 +367,45 @@ test('a workspace given a key in Settings › You opens by it; none has one at f
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
     await page.keyboard.press('ControlOrMeta+/');
     await expect(page.locator('.help-row', { hasText: 'Open Fieldwork' })).toContainText('⌃⌘3');
+  } finally {
+    await hub.close();
+  }
+});
+
+test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged, and the menu lists them so (0463)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-order-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name }),
+  });
+  for (const name of ['Thesis', 'Fieldwork', 'Letters']) expect((await add(name)).status).toBe(201);
+  const menuOrder = async () => {
+    await page.getByTestId('workspace-switcher').click();
+    const ids = await page.locator('[data-testid^="workspace:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice('workspace:'.length)));
+    await page.keyboard.press('Escape');
+    return ids;
+  };
+  const rows = () => page.locator('[data-testid^="workspace-row:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice('workspace-row:'.length)));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    // As they were added, at first.
+    expect(await menuOrder()).toEqual(['thesis', 'fieldwork', 'letters']);
+
+    await openYourSettings(page);
+    await expect(page.getByTestId('workspace-up:thesis')).toBeDisabled();
+    await page.getByTestId('workspace-up:letters').click();
+    await expect.poll(rows).toEqual(['thesis', 'letters', 'fieldwork']);
+    // Dragged by its name: Fieldwork onto the top of Thesis's row, so first.
+    await page.getByTestId('workspace-row:fieldwork').locator('.workspace-key-name').dragTo(page.getByTestId('workspace-row:thesis'), { targetPosition: { x: 40, y: 3 } });
+    await expect.poll(rows).toEqual(['fieldwork', 'thesis', 'letters']);
+    await page.getByTestId('settings-close').click();
+
+    expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
+    // Kept with your settings: the same after the page is opened again.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
   } finally {
     await hub.close();
   }

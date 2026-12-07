@@ -168,7 +168,7 @@ person [create | export | import | recovery [saved] | recover <recovery key> | r
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
-email and colour, formatting as you type and the features you hid are kept in a workspace of your own,
+email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
 workspace is. Copying your identity to another computer takes them with it. The desktop app and `pnpm
 host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,

@@ -45,6 +45,8 @@ export interface YouSettings {
   personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
+  /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
+  nameInFiles?: boolean;
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
   features?: Record<string, Record<string, Json> | null>;
   /** The workspaces you gave a key to (0394): by number, "1" to "9", each a workspace's ref (workspaceKeys.ts). */
@@ -53,6 +55,8 @@ export interface YouSettings {
   keyNames?: Record<string, string>;
   /** The device keeping your identity (0454), by its signing key: a word your devices say to each other, not a proof. */
   identityHolder?: string;
+  /** The workspaces as you arranged them (0463), the first first: each a workspace's ref (workspaceKeys.ts). */
+  workspaceOrder?: string[];
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {

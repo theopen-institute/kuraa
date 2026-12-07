@@ -20,6 +20,21 @@ any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Googl
 keeps in sync says so, as those services hold back its files while they upload them (it can take
 minutes to open), and **Move it…** moves it into that folder (0103).
 
+**Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
+workspace you are in that another computer of yours holds, and this one does not, is offered as **Open “…”
+here…** in the workspaces' menu, and as **Copy here…** in Settings › You, in Add a workspace and on the page
+shown with no workspace here ([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is
+copied until you ask. One shows once this computer's settings have synced with a computer that holds it:
+under the list, a line says when your settings are still coming from another device, or which of your
+devices are connected, or when one last was. A workspace made on one computer can take a few minutes to
+show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
+
+**Settings › You › Workspace order and keys** arranges the menu: drag a workspace to its place (or move it by its ↑
+and ↓), and give it a number from 1 to 9 to open it by a key, ⌘ with the number in the app (Ctrl on Windows and
+Linux), ⌃⌘ in a browser on a Mac; none has one at first. The menu lists them as they were added until arranged, and
+one added since goes at the bottom. Both are your settings, the same on all your computers, unless **Set differently on
+this device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md)).
+
 **A workspace has one name, the same for everyone in it**
 ([0061](../decisions/0061-one-name-for-a-workspace.md)). Whoever makes it names it; it is kept in
 the workspace itself, in `.kuraa/workspace.json`, so whoever joins sees it by that name and is not

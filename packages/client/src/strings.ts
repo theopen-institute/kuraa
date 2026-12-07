@@ -207,7 +207,7 @@ export const S = {
     releaseNotesPage: 'View on GitHub',
     chooseWorkspace: 'Choose a workspace',
     noWorkspaces: 'No workspaces yet',
-    workspaceIs: 'A workspace is a folder of documents, with every version kept. Make a new one, or join one someone shared with you with their invite link.',
+    workspaceIs: 'A folder of documents, with every version kept. Make one, or join one with an invite link.',
     noneOpen: 'None of this host’s workspaces can be opened now.',
     addWorkspace: 'Add a workspace…',
     openFolder: 'Open a folder…',
@@ -229,12 +229,12 @@ export const S = {
     noEditorSettingsTip: 'Turn an editor on in Settings › Components',
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
-    removeWorkspace: (name: string, path?: string) => `Remove this device from ${quote(name)}? This computer stops syncing it and takes it off its workspaces. Nothing is deleted: the folder stays as it is${path ? ` (${path})` : ''}, and you can add it again. No one else is told, and you stay in the workspace; they see this computer as offline. To leave the workspace, use Leave this workspace instead.`,
+    removeWorkspace: (name: string, path?: string) => `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''}, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.`,
     stopUsing: 'Remove this device',
     /** A workspace whose folder a cloud storage service keeps (0103). */
-    inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} keeps in sync. Workspaces there can take minutes to open and to sync, and ${service} can damage their history. Move it out to keep it safe and quick.`,
+    inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} syncs, which slows it down and can damage its history. Move it out.`,
     moveOutOfCloud: 'Move it…',
-    moveAsk: (name: string, service: string, from: string | undefined, into: string) => `Move ${quote(name)} out of ${service}, into ${into}? It moves${from ? ` from ${from}` : ''}, and its devices go on finding it. R packages its code uses are installed again the next time it runs.`,
+    moveAsk: (name: string, service: string, from: string | undefined, into: string) => `Move ${quote(name)}${from ? ` from ${from}` : ''} into ${into}? R packages its code uses are reinstalled on its next run.`,
     move: 'Move',
     moving: (name: string, service: string) => `Moving ${quote(name)}… This can take a few minutes while ${service} lets go of it.`,
     moved: (name: string, path?: string) => (path ? `Moved ${quote(name)} to ${path}.` : `Moved ${quote(name)}.`),
@@ -255,11 +255,11 @@ export const S = {
 
   versions: {
     restorePaused: (why: string) => `${why} Restore the version once it is done.`,
-    restoreAsk: (date: string) => `Make the document read as it did on ${date}? Everyone editing it will see the change, and you can undo it (${keyLabel('Mod-z')}) like any edit.`,
+    restoreAsk: (date: string) => `Make the document read as it did on ${date}? You can undo it (${keyLabel('Mod-z')}).`,
     restore: 'Restore',
     cannotRestore: 'The document cannot be changed here now, so the version was not restored.',
     restored: (date: string) => `Restored the version of ${date}.`,
-    useOutsideAsk: (name: string) => `Make the document read as the copy saved as ${name}? Everyone editing it will see the change, and you can undo it (${keyLabel('Mod-z')}) like any edit.`,
+    useOutsideAsk: (name: string) => `Make the document read as ${name}? You can undo it (${keyLabel('Mod-z')}).`,
     useOutside: 'Use this version',
     usedOutside: 'The document now reads as the outside edit.',
     date: dateTime,
@@ -281,7 +281,7 @@ export const S = {
     /** Over the panels a document's menu shows (0192). */
     show: 'Show',
     /** The bar over a document while it keeps conflicts (0192: their Next was in the ⋯ menu). */
-    conflicts: (n: number) => `${count(n, 'conflict', 'conflicts')} kept in the text, each side’s words`,
+    conflicts: (n: number) => `${count(n, 'conflict', 'conflicts')} in the text`,
     nextConflict: 'Next',
     nextConflictTitle: 'Go to the next conflict',
     /** The menu's foot: what was typed here has reached the host (it keeps it, and writes it to the file). */
@@ -295,16 +295,16 @@ export const S = {
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
-    removeWorkspaceTitle: 'This computer stops syncing this workspace and takes it off its list; the folder stays, and no one else is told',
+    removeWorkspaceTitle: 'Stop syncing it on this computer; the folder stays',
     removeWorkspaceAbout: 'This computer only: it stops syncing, and the folder stays. You stay in the workspace.',
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
     /** Beside Leave this workspace…, greyed out for the owner (0230): why, and what to do. */
     leaveOwner: 'Make someone else the owner first',
-    leaveOwnerTitle: 'You are the owner: to leave, first make someone else the owner (open them under People)',
+    leaveOwnerTitle: 'You are the owner: first make someone else the owner, under People',
     leave: 'Leave',
-    leaveAsk: (name: string) => `Leave ${quote(name)}? You are taken out of the workspace: your computers stop syncing with everyone here, and everyone is told. You keep your copy of everything up to now, and someone in it can invite you back.`,
+    leaveAsk: (name: string) => `Leave ${quote(name)}? Your computers stop syncing it, and everyone is told. You keep your copy, and someone can invite you back.`,
     help: 'Markdown and shortcuts',
     helpTitle: (key: string) => `Everything you can type, and the keys (${key})`,
   },
@@ -346,11 +346,10 @@ export const S = {
     keepOnly: 'Keep it only here',
     keptOnly: 'Your identity is kept only on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
-    recoveryMissing: 'Your recovery key is not on this device, and Kuraa was never told it is saved elsewhere. If you have it, say so; if not, a lost device cannot be recovered from.',
+    recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',
     saveRecovery: 'Save it…',
     devices: 'Your devices',
-    devicesAbout: 'Each device where you use Kuraa as yourself.',
     thisDevice: 'this device',
     unnamed: (key: string) => `A device of yours (${key})`,
     seen: (ago: string) => `seen ${ago}`,
@@ -362,43 +361,43 @@ export const S = {
     /** What kind of device, chosen in Add a device…: the steps differ (0435). */
     addKind: 'Where you will use Kuraa',
     addDevice: 'Another computer or phone',
-    addDeviceAbout: 'It shows three words; you type them here, and this device vouches for it. Your identity stays here.',
+    addDeviceAbout: 'It shows three words; you type them here. Your identity stays here.',
     /** Adding a device (0454): the words it shows, typed on the device holding your identity. */
-    addDeviceWords: 'On the new device, choose Sign in from another device: it shows three words. Type them here while it stays open. Only words shown on a device you are holding: no one from Kuraa will ever ask you for them.',
+    addDeviceWords: 'On the new device, choose Sign in from another device, and type the three words it shows here while it stays open. No one from Kuraa will ever ask you for them.',
     addDeviceLabel: 'The words your new device shows',
     addDevicePlaceholder: 'three words',
     addDeviceGo: 'Add',
     added: (name: string) => `${name} is one of your devices now. Your identity stays on this one.`,
     addBrowser: 'A browser, on a server',
-    addBrowserAbout: 'The server’s sign-in page shows four words, typed here. The server keeps a key of its own for you, never your identity.',
+    addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
     lost: 'Lost a device, or someone has your identity?',
-    lostAbout: 'Recovering makes your identity’s key new. What the old one signs from now on is no one’s, so a device that may be in someone else’s hands is shut out, even though it holds your identity. Afterwards every other device of yours signs in again, and a new recovery key is made, to save.',
+    lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     signInHere: 'Sign in here as you from another device',
-    signInHereAbout: 'Show three words here and type them on the device holding your identity (Settings › You › Add a device…), so this one counts as you too. Or paste your identity line, to keep your identity on this device.',
-    replaceAsk: (name: string) => `This replaces ${name} on this device with the identity you give. What ${name} signed stays theirs, but this device no longer works as ${name}. To let someone else use Kuraa here, sign out instead: they sign in from Who is using Kuraa?.`,
+    signInHereAbout: 'Show three words here and type them on the device holding your identity (Settings › You › Add a device…). Or paste your identity line, to keep your identity on this device.',
+    replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,
     replace: 'Replace it',
     keys: 'Keys',
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
-    removedHere: 'This device was removed from your workspaces, from another device of yours, so it no longer syncs them. Sign in again to use them here.',
+    removedHere: 'This device was removed from your workspaces on another of your devices. Sign in again to use them here.',
     again: 'Sign in again',
-    againAbout: 'Show three words here and type them on the device holding your identity (Settings › You › Add a device…); or paste your identity line or your recovery key.',
+    againAbout: 'Type the three words shown here on the device holding your identity (Settings › You › Add a device…), or paste your identity line or recovery key.',
     againPlaceholder: 'kuraa-id:…  or kuraa-recovery:…',
     againLabel: 'Your identity, from another device, or your recovery key',
-    againDone: 'Signed in again: this device has a new key, and your workspaces sync here again.',
+    againDone: 'Signed in again: your workspaces sync here again.',
     /** Removing one of your devices (0433): one dialog, from Account and from a workspace's People. */
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
-    removeWhat: 'It stops syncing all your workspaces, and what it signs from now on is not yours. It keeps the copies it has. It can come back by signing in again on it, with the words another device of yours shows or your recovery key.',
+    removeWhat: 'It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.',
     recentlySeen: (ago: string) => `It was in use ${ago}. Is it really gone?`,
-    elsewhere: 'This device is lost or stolen. Block it from accessing your workspaces in the future.',
+    elsewhere: 'It is lost or stolen: block it from my workspaces',
     elsewhereWarning: 'Warning: this alone does not shut it out for good.',
-    elsewhereWhat: 'Each workspace it is in gets a new secret, so it can no longer find the others. But it still holds your identity, so whoever has it can sign in as you again. Recover your identity next, with your recovery key (Settings › You › Lost a device, or someone has your identity?): only then is it blocked for good.',
+    elsewhereWhat: 'It still holds your identity, so whoever has it can sign in as you again. Recover your identity next (Settings › You › Lost a device…) to block it for good.',
     /** Lost or stolen, where your identity is on this device (0435): blocked, then your identity recovered at once. */
-    recoverWhat: (name: string) => `Each workspace it is in gets a new secret, so it can no longer find the others. Your identity is then recovered: it gets a new key, so the copy of it on ${name} counts for nothing. Whoever recovers your identity first keeps it, so do it now.`,
+    recoverWhat: (name: string) => `Your identity also gets a new key, so the copy on ${name} counts for nothing. Whoever recovers your identity first keeps it, so do it now.`,
     recoverKeyHere: 'Your recovery key is on this device, and is used.',
     recoverKeyAsk: 'Paste the recovery key you saved when you made your identity.',
     recoverKeyLabel: 'Your recovery key',
-    recoverNoKey: (name: string) => `Warning: without your recovery key, nothing can stop whoever has ${name} from acting as you. It is blocked from your workspaces only until they sign in as you again.`,
-    keepAsk: 'Your other devices stay yours, and keep syncing. Untick one you also doubt: it stops counting as you, and signs in again to come back.',
+    recoverNoKey: (name: string) => `Warning: without your recovery key, ${name} is blocked only until whoever has it signs in as you again.`,
+    keepAsk: 'Your other devices keep syncing. Untick any you also doubt.',
     blockRecover: (name: string) => `Block ${name} and recover my identity`,
     blockOnly: (name: string) => `Block ${name} only`,
     recoverAgain: 'Recover my identity',
@@ -406,7 +405,7 @@ export const S = {
     recoverNotYours: 'That recovery key is another identity’s.',
     blockedNotRecovered: (name: string, why: string) => `${name} is blocked, but your identity was not recovered: ${why}`,
     recoveredTitle: (name: string) => `${name} is blocked, and your identity recovered`,
-    recoveredWhat: 'Your identity has a new key: what the old one signs from now on is no one’s. A new recovery key was made on this device. Save it somewhere safe, away from your devices.',
+    recoveredWhat: 'A new recovery key was made on this device. Save it somewhere safe, away from your devices.',
     recoveredOthers: (names: string[]) => `${list(names)} ${names.length > 1 ? 'keep' : 'keeps'} syncing, as ${names.length > 1 ? 'devices' : 'a device'} of yours: your identity is kept on this one now.`,
     /** The list a recovery ends with (0454): the credentials the lost device had. */
     lostCredentials: 'The lost device had the credentials your devices share. Kuraa cannot revoke them: change each where it was made.',
@@ -434,13 +433,13 @@ export const S = {
   onDevice: {
     /** The welcome, where others are kept on this device. */
     whoIs: 'Who is using Kuraa?',
-    whoIsAbout: 'Choose yourself to go on where you left off on this device.',
+    whoIsAbout: 'Choose yourself to carry on.',
     switching: (name: string) => `Signing in as ${name}…`,
     /** Settings › You. */
     signOut: 'Sign out…',
     signOutTitle: 'Sign out of Kuraa on this device, so someone else can use it',
     signOutAsk: 'Sign out of this device?',
-    signOutAbout: 'Kuraa stops syncing your workspaces on this device until you sign in again. Anyone using this device can sign back in as you, by choosing your name.',
+    signOutAbout: 'Your workspaces stop syncing here until you sign in again. Anyone using this device can sign back in as you by choosing your name.',
     signOutComputer: 'Your workspaces stay where they are, and anyone using this computer can open their folders.',
     signOutPhone: 'Your workspaces stay on this device, out of the Files app’s sight until you sign in again.',
     remove: 'Remove my workspaces from this device',
@@ -453,20 +452,20 @@ export const S = {
     failed: (why: string) => `Could not sign out: ${why}`,
     /** Deleting your keys as you sign out (step 3): warned of, never refused. */
     deleteKeys: 'Delete my keys from this device',
-    deleteKeysWarning: 'Your identity and its keys are deleted from this device, and this device’s key is revoked. To sign in here again you will need Kuraa on another device (Settings › You › Add a device…), or your recovery key.',
+    deleteKeysWarning: 'To sign in here again you will need another device of yours, or your recovery key.',
     noOtherDevice: 'No other device of yours is known to this one: to sign in again, here or anywhere, you will need your recovery key.',
     recoveryOnlyHere: 'Your recovery key is on this device only, and is deleted with the rest: save it somewhere safe first.',
-    lastCopy: 'This is the only device with your identity, and your recovery key is not saved anywhere else. If you delete your keys, no one can sign in as you again, here or anywhere.',
-    credentialsLost: (names: string[]) => `Kept on this device alone, and lost with your keys: ${list(names)}. Those your other devices share come back when you sign in again.`,
+    lastCopy: 'This is the only device with your identity, and your recovery key is not saved elsewhere. If you delete your keys, no one can sign in as you again.',
+    credentialsLost: (names: string[]) => `Lost with your keys, as only this device has them: ${list(names)}.`,
     showRecovery: 'Show my recovery key',
     recoveryLabel: 'Your recovery key',
     recoverySaved: 'I have saved it',
     deleteAnywayAsk: 'Delete your keys anyway?',
-    deleteAnywayAbout: 'Your work stays yours in your workspaces, but no one can sign in as you again, here or anywhere, or do anything as you in them.',
+    deleteAnywayAbout: 'Your work stays in your workspaces, but no one can sign in as you again.',
     deleteAnyway: 'Delete them anyway',
     /** Signing in again where your keys were deleted. */
     signInAs: (name: string) => `Sign in as ${name}`,
-    signInAsAbout: (name: string) => `${name}’s keys were deleted from this device when they signed out. Type the three words Kuraa shows on another device of ${name}’s (Settings › You › Add a device… › Show as words), or paste ${name}’s identity line or recovery key.`,
+    signInAsAbout: (name: string) => `${name}’s keys were deleted when they signed out. Type the three words another of their devices shows (Settings › You › Add a device… › Show as words), or paste their identity line or recovery key.`,
     signInAsLabel: 'Words, identity line or recovery key',
     signInAsButton: 'Sign in',
     signingInAs: 'Signing in…',
@@ -484,11 +483,14 @@ export const S = {
     title: 'Settings',
     welcome: 'Welcome to Kuraa',
     welcomeQuestion: 'What should we call you?',
-    welcomeAbout: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
+    welcomeAbout: 'Your name and colour show beside what you type; your email credits you as a co-author.',
     name: 'Your name',
     /** Your name changed in Settings, before it is saved (0292). */
-    nameChangeAbout: 'Everyone in your workspaces will see the new name; for a while, People shows the one before beside it.',
+    nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
+    /** Your name as the author of the files you export (0458). */
+    nameInFiles: 'Put my name in files I export',
+    nameInFilesAbout: 'PDF, Word, HTML and EPUB files you export list you as their author in their file details, unless the document names its own authors. Nothing is added to the page itself.',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
     /**
@@ -496,7 +498,7 @@ export const S = {
      * beside the setting as it is pointed at, and once set, said beneath it with a way back (0241).
      */
     setHere: 'Set differently on this device',
-    setHereAbout: 'A change to it here then stays here; your other devices keep what they have.',
+    setHereAbout: 'Changes here then stay on this device.',
     here: 'This device',
     hereAbout: 'Set differently on this device: a change to it here stays here.',
     otherDevicesUse: 'Your other devices use',
@@ -511,9 +513,9 @@ export const S = {
     start: 'Start writing',
     /** Welcome to Kuraa, for someone who uses it on another device already (0386). */
     haveKuraa: 'I use Kuraa on another device',
-    haveKuraaAbout: 'Sign in here as you, with three words from it: your name and settings come with you.',
+    haveKuraaAbout: 'Sign in with three words from it; your name and settings come with you.',
     signInQuestion: 'Sign in from your other device',
-    signInAbout: 'On the device holding your identity, open Settings › You › Add a device… and type the three words shown here, while this stays open.',
+    signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the three words shown here.',
     /** Pasting the identity line instead (0454): it is then held on this device. */
     signInPaste: 'Or paste your identity line',
     signingIn: 'Signing in…',
@@ -521,15 +523,20 @@ export const S = {
     newHere: 'I am new to Kuraa',
     signedInAs: (name: string) => `Signed in as ${name}`,
     bringing: 'Bringing your settings from your other device…',
-    broughtAbout: 'Your name, email and colour are the ones from your other devices, and change there too when you change them here.',
+    broughtAbout: 'Your name, email and colour come from your other devices, and stay in step with them.',
     /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
     yoursLegend: 'Your workspaces',
-    yoursAbout: 'Tick those to copy to this device. Each is copied from a device of yours that holds it, or where none is on, from your backup of it, and syncs here from then on.',
+    yoursAbout: 'Tick those to copy to this device.',
     yoursOn: (on: string[], backups: string[] = []) => (on.length ? `on ${list(on)}` : `in your backup at ${backups[0] ?? ''}`),
     /** The same list in Settings › You, each with its own Copy here… (0376). */
-    yoursHereAbout: 'Workspaces you are in that your other devices or your backups hold and this one does not. Copy one here and it is copied from a device of yours that holds it, or where none is on, from your backup of it, and syncs here from then on.',
+    yoursHereAbout: 'On your other devices or backups, but not on this one. A workspace shows here once this device has synced with one that holds it. One opened from a folder and never shared shows once it syncs.',
     yoursNone: 'Every workspace your devices hold is on this one too.',
     yoursCopy: 'Copy here…',
+    /** How far this device has heard from your others (0461), under the list: why one may be missing. */
+    yoursArriving: 'Your settings are still coming from your other device. Your workspaces show here once they arrive.',
+    yoursConnected: (names: string[]) => `Connected to ${list(names)}. A workspace just added there can take a few minutes to show here.`,
+    yoursNotConnected: (names: string[], ago: string | null) =>
+      `Not connected to ${list(names)}${ago ? ` (last connected ${ago})` : ''}. A workspace added there since shows here once ${names.length > 1 ? 'one of them' : 'it'} is on.`,
   },
 
   help: {
@@ -567,7 +574,7 @@ export const S = {
     noLinkTarget: (href: string) => `${href} is not a file in this workspace, so there is nothing here to open.`,
     outsideMerged: 'A change made outside the app was combined with this document.',
     outsideApplied: 'A change made outside the app is now in this document.',
-    outsideConflict: (name: string) => `Someone changed this file outside the app while it was being edited here. Their version was kept beside it, as ${name}; the document here is unchanged.`,
+    outsideConflict: (name: string) => `This file was changed outside the app while being edited here. That version was kept beside it, as ${name}.`,
     joinedOther: 'Joined the people editing this on another device.',
     /** Who made each side of edits carried into a joined room, should they clash: these edits, and the room's. */
     yourEdits: 'Your edits',
@@ -598,9 +605,9 @@ export const S = {
     renameFolderTo: 'Rename folder to',
     newFolder: 'New folder',
     deleteFolderAsk: (name: string, files: number) =>
-      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it (${keyLabel('Mod-z')}) for a while, and it stays in the workspace’s history.`,
+      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it (${keyLabel('Mod-z')}).`,
     conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
-    conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document, to choose between. Click to go to the first`,
+    conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document. Click to go to the first`,
     noType: (path: string) => `${path}: Kuraa does not open this kind of file. You can rename, move or delete it.`,
     untitled: (path: string) => `${path}: no title yet (Rename… or Document settings… gives it one)`,
   },
@@ -652,7 +659,7 @@ export const S = {
     open: 'Open',
     openTip: (name: string) => `Open ${name} in the app your computer uses for its kind`,
     showIn: (where: string | null) => (where ? `Show in ${where}` : 'Show in its folder'),
-    runsTip: (name: string) => `${name} would run as a program if opened, so Kuraa only shows where it is: it came into the workspace from someone’s device.`,
+    runsTip: (name: string) => `${name} would run as a program if opened, so Kuraa only shows where it is.`,
     download: 'Download',
     downloadTip: (name: string) => `Download ${name}: Kuraa does not show this kind of file`,
     /** Offered to this device's other apps (0369: an iPhone's Open In…). */
@@ -661,8 +668,8 @@ export const S = {
   },
 
   addFiles: {
-    tooLarge: 'it is larger than 50 MB, the most a file added to a folder may be.',
-    tooMany: (most: number) => `Nothing was added: that is more than ${most.toLocaleString()} files, the most added at once. Copy a folder that large into the workspace’s folder on your computer instead.`,
+    tooLarge: 'it is larger than 50 MB.',
+    tooMany: (most: number) => `Nothing was added: more than ${most.toLocaleString()} files at once. Copy a folder that large into the workspace’s folder instead.`,
     title: (n: number) => (n === 1 ? 'Add a large file' : `Add ${n.toLocaleString()} files`),
     add: (n: number) => (n === 1 ? 'Add file' : `Add ${n.toLocaleString()} files`),
     more: (n: number) => `and ${n.toLocaleString()} more`,
@@ -696,14 +703,14 @@ export const S = {
     keptAsIs: 'Kept at its own size: GIFs and SVGs are not made smaller.',
     notImage: 'Not an image that can be added: PNG, JPEG, GIF, WebP or SVG.',
     unreadable: 'This image could not be read: its file may be damaged.',
-    tooLarge: 'Larger than 20 MB, the most an image may be, at every size.',
+    tooLarge: 'Larger than 20 MB, the most an image may be.',
     sourceTooLarge: (max: string) => `Larger than ${max}: too large to add, or to make smaller here.`,
     adds: (bytes: string) => `Adds ${bytes} to the workspace.`,
     history: (bytes: string) => `Its history is ${bytes} on this computer now.`,
-    forGood: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is taken out of the document later.',
+    forGood: 'Everyone in the workspace downloads it, and it stays in the history even if taken out later.',
     large: 'That is large for a document: a smaller size is usually plenty.',
-    largeFile: 'That is large: unless it is to be seen at its full size, a smaller size is usually plenty.',
-    forGoodFiles: 'Everyone in the workspace downloads what is added, and it stays in the workspace’s history even if it is deleted later.',
+    largeFile: 'That is large: a smaller size is usually plenty.',
+    forGoodFiles: 'Everyone in the workspace downloads it, and it stays in the history even if deleted later.',
     sizes: (before: string, after: string) => `${before} → ${after}`,
     /** A number of bytes, as people read them. */
     bytes: (n: number): string => {
@@ -720,9 +727,9 @@ export const S = {
     newFolder: 'A new folder',
     join: 'Join from an invite link',
     folder: 'An existing folder',
-    newAbout: 'A folder of its own. What you write in it is saved as you work, with every version kept. Whoever you invite sees it by the name you give it.',
-    joinAbout: 'Paste the invite link someone gave you, or type the three words they read out. Your copy syncs with everyone else’s: what you do reaches them, and what they do reaches you. It keeps the name it has for everyone.',
-    folderAbout: 'A folder already on this computer, as it is. Every version of its files is kept from now on, inside the folder, and other programs can go on using it.',
+    newAbout: 'A new folder, saved as you work, with every version kept.',
+    joinAbout: 'Paste the invite link someone gave you, or type the three words they read out.',
+    folderAbout: 'A folder already on this computer. Its files stay as they are, and every version is kept from now on.',
     link: 'Invite link, or three words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset',
     name: 'Name',
@@ -735,10 +742,10 @@ export const S = {
       copying: (from?: string) => (from ? `Copying the workspace from ${from}…` : 'Copying the workspace…'),
       opening: 'Opening it…',
     },
-    stillLooking: 'Still looking. The computer that made the link, or another the workspace is on, needs to have Kuraa open.',
+    stillLooking: 'Still looking. The computer that made the link, or another with the workspace, needs Kuraa open.',
     slowNetwork: 'This network makes direct connections take a few tries, so this can take a minute or two.',
     needsName: 'Give the workspace a name.',
-    needsLink: 'Paste the invite link someone gave you (it starts with kuraa-invite:), or type the three words they read out.',
+    needsLink: 'Paste the invite link (kuraa-invite:…), or type the three words.',
     creating: 'Creating…',
     joining: 'Joining…',
     create: 'Create',
@@ -746,7 +753,7 @@ export const S = {
     chooseFolder: 'Choose a folder…',
     /** Your servers, each a box under the name, ticked where new workspaces go to it (0442). */
     addServer: (name: string) => `Add “${name}”`,
-    addServerAbout: 'A server of yours keeps the workspace while your devices are off, and your browsers signed in to it see it there. It reads everything in it.',
+    addServerAbout: 'Keeps the workspace while your devices are off. It can read everything in it.',
     /** Made, but a server ticked was not reached or refused (0442): said before the workspace opens. */
     serversFailed: 'The workspace is made, but not every server took it:',
     serverFailed: (name: string, why: string) => `${name}: ${why}`,
@@ -757,17 +764,17 @@ export const S = {
   /** Your servers (0442, 0456): paired once, as their owner or an admin, they take your new workspaces with nothing typed on them. */
   yourServers: {
     legend: 'Your servers',
-    about: 'Servers you are paired with, as their owner or an admin. Any device of yours can hand them a workspace, ticked under its name as you make it, or from Workspace settings › People. A server reads everything in each workspace it holds.',
+    about: 'Servers you own or administer. They can hold your workspaces, and read everything in them.',
     none: 'No servers yet.',
     newWorkspaces: 'New workspaces',
     newWorkspacesAbout: (name: string) => `Tick “Add ${name}” when you make a workspace`,
     remove: 'Remove…',
     removeAsk: (name: string, role: 'owner' | 'admin' | null) =>
-      `Remove ${name} from your servers? Your devices can no longer hand it workspaces${role === 'owner' ? ', and it is left with no owner: its admins stay, and whoever runs it changes the rest from its command line' : ''}. The workspaces it holds stay there: take it out of each under Workspace settings › People.`,
+      `Remove ${name} from your servers? Your devices can no longer hand it workspaces${role === 'owner' ? ', and it is left with no owner' : ''}. Workspaces it holds stay there until you take it out of each under Workspace settings › People.`,
     removed: (name: string, r: { left: boolean }) =>
-      r.left ? `${name} is off your list.` : `${name} is off your list, but was not reached to take you off it there: its owner can, or kuraa-host server unadmin on it.`,
+      r.left ? `${name} is off your list.` : `${name} is off your list, but could not be reached to take you off it there.`,
     pair: 'Pair a server…',
-    pairAbout: 'On the server, run kuraa-host server pair: whoever pairs first becomes its owner, and later ones admins. Or ask its owner for words. Type the three words.',
+    pairAbout: 'Run kuraa-host server pair on the server, or ask its owner for words, and type the three words. The first to pair becomes its owner.',
     words: 'Three words',
     wordsPlaceholder: 'maple guitar sunset',
     pairing: 'Pairing…',
@@ -778,7 +785,7 @@ export const S = {
     noRoleAbout: 'This server no longer counts you as its owner or an admin: pair it again to hand it workspaces.',
     people: 'People…',
     peopleHide: 'Hide people',
-    peopleAbout: 'Its owner and admins can hand it workspaces from any of their devices. Only the owner changes who is an admin.',
+    peopleAbout: 'Only the owner changes who is an admin.',
     peopleLoading: 'Asking the server…',
     owner: 'Owner',
     admin: 'Admin',
@@ -799,9 +806,9 @@ export const S = {
   invite: {
     title: (workspace: string) => `Invite people to ${workspace}`,
     label: 'Invite people',
-    about: 'Whoever joins gets a copy of this workspace that syncs with yours: they can read and change everything. Share a link only with people you trust with that.',
+    about: 'Whoever joins can read and change everything in this workspace. Share links only with people you trust.',
     asAdmin: 'They can invite and remove people too (an admin)',
-    adminAbout: 'An admin has the same say as you: they can invite others, make them admins, and remove anyone.',
+    adminAbout: 'They can invite others, make admins, and remove anyone.',
     turnsOn: ' Making one turns on syncing for this workspace.',
     forWhom: 'Who it is for',
     one: 'One person',
@@ -812,12 +819,11 @@ export const S = {
     week: 'a week',
     never: 'never',
     oneAbout: 'The first person to use it joins; after that it lets no one else in.',
-    anyoneAbout: 'Anyone with the link can join, as often as it is used, until it expires or you revoke it.',
-    anyDevice: 'Any of the workspace’s devices that is running can let them in.',
+    anyoneAbout: 'Anyone with the link can join, until it expires or you revoke it.',
     until: (when: string) => `until ${when}`,
     noExpiry: 'with no expiry',
     linkFor: (once: boolean, until: string) => (once ? `The link, for one person, ${until}` : `The link, for anyone with it, ${until}`),
-    howToUse: 'They add it in kuraa: Add a workspace…, then Join from an invite link.',
+    howToUse: 'They add it under Add a workspace… › Join from an invite link.',
     made: 'Links made here',
     linkRow: (once: boolean, made: string) => `${once ? 'For one person' : 'For anyone'}, made ${made}, `,
     used: 'used',
@@ -829,7 +835,7 @@ export const S = {
     make: 'Make the link',
     another: 'Make another',
     showWords: 'Show as words',
-    wordsAbout: 'Or read these words out, or let them be typed in, while both computers have Kuraa open. They add them in Add a workspace…, under Join from an invite link.',
+    wordsAbout: 'Or read these words out while both computers have Kuraa open. They type them under Add a workspace… › Join from an invite link.',
   },
 
   // Pairing words (0171): a line shown as three words for another computer to type, while both are online.
@@ -856,7 +862,7 @@ export const S = {
 
   present: {
     title: 'Confirm with your passkey',
-    about: 'Changes to who is in the workspace and who reads what are signed by a key of yours that only your passkey unlocks, here in your browser. The server cannot make them for you.',
+    about: 'Changes to who is in the workspace are signed with a key only your passkey unlocks.',
     confirm: 'Confirm with passkey',
   },
 
@@ -870,52 +876,52 @@ export const S = {
     separate: 'separate copy',
     separateTitle: 'A separate copy made from this workspace: its work does not come in on its own.',
     sameComputer: 'on this computer',
-    sameComputerTitle: 'Another copy of this workspace on this computer. It signs with this computer’s key, so it cannot be removed from here: that would block this computer too. To stop it syncing, take it off the list where it is; if its folder is gone, it does no harm.',
+    sameComputerTitle: 'Another copy of this workspace on this computer. To stop it syncing, take it off the list where it is.',
     otherVersion: 'other version',
-    otherVersionTitle: 'It runs another version of Kuraa, which combines work differently. Work done apart still comes together: one of the two combines it, and the other takes the result.',
+    otherVersionTitle: 'It runs another version of Kuraa; work done apart still comes together.',
     isOnline: 'online',
     isOffline: 'offline',
     newer: 'newer Kuraa',
-    newerTitle: 'It runs a newer version of Kuraa, and the two do not sync until this one is updated. The desktop app updates itself: restart it when it says an update is ready.',
+    newerTitle: 'It runs a newer Kuraa: the two do not sync until this one is updated.',
     older: 'older Kuraa',
-    olderTitle: 'It runs an older version of Kuraa, and the two do not sync until it is updated. Restarting Kuraa there updates it.',
+    olderTitle: 'It runs an older Kuraa: the two do not sync until it is updated.',
     releaseTitle: (version: string) => `Kuraa ${version}, as it said when it last connected`,
     ownReleaseTitle: (version: string) => `This computer runs Kuraa ${version}`,
     through: (via: string) => `online, through ${via}`,
-    throughTitle: (via: string) => `Online, but not connected to this computer yet. Its saved work reaches you through ${via}; if the two computers cannot connect directly, they connect through ${via} in a few seconds.`,
+    throughTitle: (via: string) => `Online, but not connected to this computer yet. Its work reaches you through ${via}.`,
     viaLan: 'online, on this network',
     viaLanTitle: 'Connected over the network you are both on, without the internet.',
     viaTcp: 'online, by its address',
-    viaTcpTitle: 'Connected to it at the address it gave (a server), for networks that block the usual way of connecting.',
+    viaTcpTitle: 'Connected at the address it gave.',
     viaTunnel: 'online, through another device',
-    viaTunnelTitle: 'The two computers cannot connect directly (their networks are in the way), so they connect through another device of the workspace, which passes on what it cannot read.',
+    viaTunnelTitle: 'Connected through another device of the workspace, as their networks block a direct connection.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
     /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
     runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
     /** The formats it renders to. */
     renders: (formats: string) => `Renders to ${formats}.`,
-    offersTitle: 'What this device can do, as it said when it last connected. Another device can do for you what yours cannot, once it offers to.',
+    offersTitle: 'What this device can do, as it said when it last connected.',
     network: {
       starting: '',
       open: '',
       router: '',
-      hard: 'This computer’s network makes direct connections slow (a phone hotspot, or an office or campus network): connecting may take a minute, or go through another device.',
-      unreachable: 'This computer cannot reach other computers over the internet now (no network, or one that blocks how Kuraa connects). Devices on the same network, and servers that take connections at an address, still sync.',
+      hard: 'This network makes direct connections slow (a phone hotspot, or an office or campus network): connecting may take a minute.',
+      unreachable: 'This computer cannot reach others over the internet now. Devices on the same network, and servers, still sync.',
     },
-    tooLarge: 'This workspace’s history of permissions has become too large to work out: someone in it made far more changes than people do. This device has stopped taking changes to who is in the workspace and what they may do, and work that depends on them. Everything here is still here, and can still be edited.',
-    removed: 'This device was removed from the workspace, so it no longer syncs with the others. Everything here up to then is still here. To work with them again, ask someone there for a new invite link.',
+    tooLarge: 'This workspace’s permission history has grown too large to work out, so this device no longer takes changes to who is in it and what they may do. Everything here can still be edited.',
+    removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
-    removedComeBack: 'This device was removed from your workspaces, from another device of yours, so it no longer syncs. Everything here is still here. Sign in again to sync it with the others.',
+    removedComeBack: 'This device was removed from your workspaces on another of your devices. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
     startAfresh: 'Start afresh…',
-    startAfreshAbout: 'Or go on with this copy as a workspace of your own, you its owner: everything here stays, history and all, and you can invite people to it. If this computer was blocked, or no one is left there to invite you back, this is the way on.',
-    startAfreshAsk: 'Start afresh with this copy, as a workspace of your own? Everything here stays, history and all, and you become its owner, with no one else in it until you invite them. It never syncs with the workspace it was again: the devices there keep this one out.',
+    startAfreshAbout: 'Or carry on with this copy as your own workspace, history and all.',
+    startAfreshAsk: 'Start afresh with this copy as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
     startAfreshButton: 'Start afresh',
-    noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed from the workspace while it was offline (it is not told then): someone on another device can tell you.`,
+    noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed while it was offline.`,
     renameAsk: 'What should this device be called? Your other devices and everyone in your workspaces will see it.',
     rename: 'Rename this computer…',
     notAdmin: 'Only the workspace’s admins invite and remove people.',
-    heldHere: 'Signed in on a server, which keeps the key that signs for you here: who is in the workspace, their roles, who reads and changes what, and invitations are changed in the Kuraa app.',
+    heldHere: 'Signed in on a server: people, roles, permissions and invitations are changed in the Kuraa app.',
     thisComputer: 'this computer',
     others: 'Not known to be anyone’s',
     renameShort: 'Rename…',
@@ -926,38 +932,40 @@ export const S = {
     lost: 'Block…',
     lostTitle: 'Stop this computer syncing with this workspace, for good: for one lost, stolen or no longer used',
     blockButton: 'Block it',
-    blockAsk: (who: string) => `Block ${who}? It stops syncing with everyone here, for good: it can never join this workspace again, not even by a new invite link, and what it signs from now on counts for nothing here. Whoever has it keeps their copy of everything up to now. To take a person out and be able to invite them back, remove them instead.`,
-    blockServerAsk: (name: string) => `Block the server ${name}’s access? Use this only if someone else may have its key. That key can never join this workspace again, by any link. The server deletes its copy of the workspace once it hears, if it is working as it should: someone who has its key may keep one. To bring the server back, it needs a new key, and to join each of its workspaces again with it. Its other workspaces are not told: their owners block it there too.`,
-    blockedNotRevoked: (name: string) => `${name} is blocked here. Its key is not revoked in your other workspaces: your identity is not on this computer. Remove it from a computer that has it (Settings › You › Your devices).`,
+    blockAsk: (who: string) => `Block ${who}? It stops syncing here for good, and can never rejoin, even by a new invite link. Whoever has it keeps their copy up to now. To take a person out and be able to invite them back, remove them instead.`,
+    blockServerAsk: (name: string) => `Block the server ${name}’s access? Use this only if someone else may have its key: that key can never join this workspace again. Whoever has it may keep a copy of the workspace. Its other workspaces are not told.`,
+    blockedNotRevoked: (name: string) => `${name} is blocked here, but not in your other workspaces, as your identity is not on this computer. Remove it from a computer that has it (Settings › You › Your devices).`,
   },
 
   // Servers (0099): always-on computers in the workspace as themselves, with no person.
   servers: {
     title: 'Servers',
-    about: 'A server is a computer that is always on, working for the workspace’s owner: it keeps everyone’s work and passes it on while you are apart. Like the owner, it reads everything in the workspace; it changes nothing.',
+    about: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. It reads everything in the workspace, and changes nothing.',
     add: 'Add a server…',
     linkFor: 'An invite link for one server, for a week:',
-    howToUse: 'On the server, run kuraa-host server join with this link (from the repository: pnpm server join). It joins as a server, not as anyone.',
+    howToUse: 'On the server, run kuraa-host server join with this link.',
     copy: 'Copy',
     copied: 'Copied',
     done: 'Done',
-    youAre: 'This computer is a server here: it keeps and passes on the workspace’s work, and changes nothing.',
+    youAre: 'This computer is a server here.',
     remove: 'Remove…',
-    removeAsk: (name: string) => `Remove the server ${name} from this workspace? It stops syncing with everyone here, and deletes its copy of the workspace as soon as it hears. You can invite it back later with Add a server…; it then copies the workspace again.`,
+    removeAsk: (name: string) => `Remove the server ${name} from this workspace? It stops syncing and deletes its copy. You can invite it back later.`,
     removeFromWorkspace: 'Remove from workspace…',
     removeAbout: 'It stops syncing here and deletes its copy; you can invite it back later.',
     holdsMine: 'Holds your latest work.',
+    /** It lacks your latest work, for a moment only: on its way (0459). */
+    takingMine: 'Taking in your latest work…',
     /** How it says it stands (0121): room on its disk, when it last took in work. */
     health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
     lowOnSpace: 'It has stopped taking in work: less than 1 GB is free on its disk. Make room there, or move it to a larger disk.',
-    behind: (since: string) => `Has not taken in your latest work since ${since}. Your work reaches others directly where it can; if this goes on, see that the server runs, and is up to date.`,
+    behind: (since: string) => `Has not taken in your latest work since ${since}. Check that the server is running and up to date.`,
     behindTag: 'behind',
     behindTitle: 'It has not taken in your latest work for a while: see its view',
     block: 'Block this server’s access…',
-    blockAbout: 'Only if its key may be in someone else’s hands: that key can never sync with this workspace again, and a server with a new key is added as a new one.',
+    blockAbout: 'Only if its key may be in someone else’s hands: that key can never sync with this workspace again.',
     blockButton: 'Block access',
     former: 'Removed servers',
-    formerAbout: 'Servers taken out of this workspace. Block one only if its key may now be in someone else’s hands.',
+    formerAbout: 'Block one only if its key may be in someone else’s hands.',
     onlyOwner: 'Only the workspace’s owner adds and removes servers.',
   },
 
@@ -979,13 +987,13 @@ export const S = {
       // there (step 3) from a device that holds both workspaces.
       if (pinned) {
         const comments = from
-          ? `Your comments on it go to the document in ${from} too, as yours there; codings stay here.`
-          : 'Your comments on it go to the document it is from too, from a device of yours that holds both workspaces; codings stay here.';
+          ? `Your comments on it also go to the document in ${from}; codings stay here.`
+          : 'Your comments on it also go to the document it came from; codings stay here.';
         return `${which}. Read only here. ${comments}`;
       }
       const way = both
-        ? `Kept in step both ways: what changes here goes to ${source}, and what changes there comes here.`
-        : `It comes from your ${source}: read only here. Unlink it to edit it here, as the workspace’s own.`;
+        ? `Kept in step both ways with ${source}.`
+        : `It comes from your ${source}: read only here. Unlink it to edit it here.`;
       return `${which}. ${way}`;
     },
     readOnly: 'Read only',
@@ -1005,12 +1013,12 @@ export const S = {
     /** An import changed in its workspace since (0415, step 2). */
     newer: (workspace: string, at: string | null) => (at ? `Changed in ${workspace} ${new Date(at).toLocaleDateString([], { dateStyle: 'medium' })}` : `Changed in ${workspace} since`),
     newerTitle: (workspace: string, path: string, may: boolean) =>
-      `${path} in ${workspace} has changed since this copy was taken. ${may ? 'Update takes it again, as it is there now, for everyone here.' : 'Someone who may change this copy can update it.'}`,
+      `${path} in ${workspace} has changed since this copy was taken.${may ? '' : ' Someone who may change this copy can update it.'}`,
     update: 'Update',
     updating: 'Updating…',
     takeOver: 'Keep in step here',
     unlink: 'Unlink…',
-    unlinkSure: (source: string) => `Unlink it? The document stays, as the workspace’s own, and so does what is in ${source}; neither changes the other again.`,
+    unlinkSure: (source: string) => `Unlink it? Both the document and ${source} stay; neither changes the other again.`,
     unlinkYes: 'Unlink',
     cancel: 'Cancel',
   },
@@ -1024,7 +1032,7 @@ export const S = {
     inherit: 'As its folder or the workspace says',
     anyone: 'anyone in the workspace',
     fromRule: (path: string, who: string[]) => `${list(who)}, by the rule for ${path === '' ? 'everything' : path}`,
-    writeAbout: 'Anyone else sees it read only. Folders have permissions too (right-click one); all of them are listed in Workspace settings.',
+    writeAbout: 'Everyone else sees it read only. Folders have permissions too (right-click one).',
     adminsSay: 'Only the workspace’s admins say who can change what.',
     admins: 'The workspace’s admins',
     you: ' (you)',
@@ -1034,7 +1042,7 @@ export const S = {
     writersTitle: (words: string) => `Who can change it: ${words}`,
     titleFolder: (name: string) => `Permissions for the folder ${name}`,
     titleEverything: 'Permissions for everything in the workspace',
-    folderReadAbout: 'Who reads what is in this folder: new files made in it, and those in it that read as it says. Only those chosen get them on their devices, and the workspace’s owner. Changing who reads it later moves nothing: whoever is added gets its files and their history; whoever is taken out keeps what they had, and gets nothing new.',
+    folderReadAbout: 'Only those chosen, and the workspace’s owner, get this folder’s files on their devices. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
     asAbove: 'As the folder above says',
     readFromRule: (path: string, who: string[]) => `${list(who)}, as ${path} says`,
     anyoneChoice: 'Anyone in the workspace',
@@ -1048,7 +1056,7 @@ export const S = {
   readers: {
     title: (words: string) => `Who can read it: ${words}`,
     line: (words: string) => (words === 'Only you' ? 'Only you can read this document.' : `Only ${words.replace(/^You/, 'you')} can read this document.`),
-    about: 'Only the people chosen, and the workspace’s owner, get this file on their devices; no one else’s device is sent it. Once it has readers of its own, whoever is added later gets its history too; whoever is taken out keeps what they had.',
+    about: 'Only those chosen, and the workspace’s owner, get this file on their devices. Whoever is added later gets its history too; whoever is taken out keeps what they had.',
     everyone: 'Everyone in the workspace',
     onlyMe: 'Only you',
     /** Who reads everything in the workspace besides each file's readers (0110). */
@@ -1059,13 +1067,13 @@ export const S = {
     locked: 'Who reads it is for whoever chose that, or the workspace’s owner, to change.',
     chosen: 'These people and groups:',
     save: 'Save',
-    notShared: 'Who reads what is for a workspace you share with other people: invite someone first.',
+    notShared: 'Invite someone first: permissions are for a shared workspace.',
     saved: (words: string) => (words ? `${words} can read it now.` : 'Everyone in the workspace can read it now.'),
   },
 
   rules: {
     title: 'Permissions',
-    about: 'Who can read and who can change files and folders. Each says its own, or follows the folder it is in: set them from a file’s or folder’s Permissions… (right-click it), or here. Anyone else sees what they cannot change read only.',
+    about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it).',
     change: 'Change…',
     private: 'A file or folder you cannot read',
     says: (read: string[] | null, write: string[] | null) => [read ? `read by ${list(read)}` : '', write ? `changed by ${list(write)}` : ''].filter(Boolean).join('; '),
@@ -1081,7 +1089,7 @@ export const S = {
     add: 'Add',
     remove: 'Remove',
     groups: 'Groups',
-    groupsAbout: 'Groups name several people at once, in rules. Admins of a group can change who is in it.',
+    groupsAbout: 'A group names several people at once. Its admins change who is in it.',
     noGroups: 'No groups yet.',
     newGroup: 'New group’s name, e.g. editors',
     newGroupWho: 'Its first admin',
@@ -1090,10 +1098,10 @@ export const S = {
     admin: 'admin',
     takeOut: 'Take out',
     clashes: 'Changes made at the same time',
-    clashesAbout: 'Two changes made at the same time, before either had heard of the other, that could not both count: the one that gives less counted. Nothing was settled for you silently: each is here.',
-    clashesAboutAdmin: 'Two changes made at the same time, before either had heard of the other, that could not both count: the one that gives less counted. Make the other again to have it count after both.',
+    clashesAbout: 'Two changes made at the same time could not both count: the one that gives less counted.',
+    clashesAboutAdmin: 'Two changes made at the same time could not both count: the one that gives less counted. Make the other again to have it count.',
     redo: 'Make it again',
-    redoTitle: 'Make the change that did not count again, now, as yours: it comes after both.',
+    redoTitle: 'Make the change that did not count again, now.',
   },
 
   people: {
@@ -1106,12 +1114,12 @@ export const S = {
     formerly: (name: string) => `formerly ${name}`,
     formerlyTitle: 'They changed their name lately; this is what it was.',
     /** The start of someone's identity ID, beside their name where another here has the same one (0292). */
-    tagTitle: 'Someone else here goes by the same name: this, the start of their identity’s ID, tells them apart.',
+    tagTitle: 'Someone else here has the same name: this tells them apart.',
     roleOf: (name: string) => `${name}’s role`,
     /** The choices in a person's role menu: the owner's hands the role over, so it asks first. */
     roleChoice: { member: 'Member', admin: 'Admin', owner: 'Owner…' } as Record<'member' | 'admin' | 'owner', string>,
     removeFromWorkspace: 'Remove from workspace…',
-    removeAbout: 'Their computers stop syncing here; you can invite them back later. For a lost or stolen computer, use Lost or stolen… beside it instead: they stay in.',
+    removeAbout: 'Their computers stop syncing here; you can invite them back. For a lost or stolen computer, use Lost or stolen… beside it instead.',
     memberTitle: 'Members read and change what the workspace’s permissions let them.',
     role: 'Role',
     server: 'server',
@@ -1128,9 +1136,9 @@ export const S = {
       `Make ${name} the workspace’s owner? You give up the role: you stay an admin, but only ${name} will make and unmake admins` +
       (servers.length ? `, and add, remove and block its servers (${servers.join(', ')}), which keep running where they are` : ', and add and remove servers') +
       `. ${name} will read every space; you, only those whose readers include you.`,
-    removeAsk: (who: string) => `Remove ${who} from this workspace? Their computers stop syncing with everyone here; they keep their copy of everything up to now. You can invite them back later.`,
+    removeAsk: (who: string) => `Remove ${who} from this workspace? Their computers stop syncing; they keep their copy up to now. You can invite them back later.`,
     removals: 'Recent removals',
-    removalsAbout: 'A removal counts at once on each device that has it. Until the others have it too, a device that has not heard of it may still sync with whoever was removed.',
+    removalsAbout: 'A removal takes effect on each device as it hears of it.',
     removal: (kind: 'person' | 'computer' | 'server' | 'server-out', who: string, by: string | null) => (kind === 'person' ? `${who} removed` : kind === 'server-out' ? `The server ${who} removed` : kind === 'server' ? `The server ${who}’s access blocked` : `A computer of ${who}’s blocked`) + (by ? ` by ${by}` : ''),
 
     confirmed: (names: string[]) => (names.length ? `confirmed by ${list(names)}` : 'not confirmed by anyone else yet'),
@@ -1141,25 +1149,25 @@ export const S = {
     yours: (what: string, credential: string) => `Your ${what} ${lowered(credential)}`,
     kept: (name: string) => `Added: ${name}.`,
     remove: (credential: string) => `Remove ${lowered(credential)}`,
-    removeAsk: (what: string, credential: string) => `Remove your ${what} ${lowered(credential)} from this computer? What was kept with it here goes too. What your workspaces already hold stays.`,
+    removeAsk: (what: string, credential: string) => `Remove your ${what} ${lowered(credential)} from this computer? What your workspaces already hold stays.`,
     add: 'Add',
     adding: 'Checking…',
-    about: 'Kept on this computer alone, with your settings: never in a workspace, and never shown again. Others add their own.',
+    about: 'Kept on this computer only, never in a workspace. Others add their own.',
     /** In a seat on a server (0382, 0385): kept there, where whoever runs the server can read it. */
-    aboutOnServer: 'Kept on this server, for you alone: never in a workspace, and never shown again. Whoever runs the server can read it, as they can your workspaces there. Others add their own.',
+    aboutOnServer: 'Kept on this server for you only, never in a workspace. Whoever runs the server can read it. Others add their own.',
     notHere: 'Added on the computer running this host, while it is not open to the network.',
   },
 
   /** A key or a pairing on all your computers (0206). */
   sharing: {
     onAll: 'Use on all my computers',
-    about: 'On unless you turn it off: sealed in your settings for your own computers alone, which use it without asking, so a workspace you copy onto one of them backs up from the start. A server that keeps a copy of your settings cannot read it. Off, your other computers forget it; this one keeps it.',
+    about: 'Your other computers use it too; only they can read it. Off, they forget it and this one keeps it.',
     allow: (label: string) => `Allow this ${label} pairing on all my computers`,
-    allowAbout: (label: string) => `${label} may count each computer as a device of your account, and refuse a pairing used on several: off until you allow it, to try.`,
+    allowAbout: (label: string) => `${label} may count each computer as a separate device, and refuse a pairing used on several.`,
   },
   pairedDevices: {
     writes: 'Change it from Kuraa',
-    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders on it, and move things to its trash, from the Devices view: only what you change there is changed, and what you move to the trash is never deleted for good: take it out again on your ${label}. Off, Kuraa changes nothing on your ${label} but adding to its own folder.`,
+    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders and move things to its trash, from the Devices view. Nothing is deleted for good. Off, Kuraa only adds to its own folder on it.`,
     removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
     sendTo: (label: string) => `Send to ${label}`,
     sendToTitle: (label: string) => `Render the document as a PDF, and send it to your ${label}`,
@@ -1170,9 +1178,9 @@ export const S = {
   person: {
     markedHelp: 'What you save on this computer is marked as yours.',
     signing: 'This computer’s signing key, for you: ',
-    signingAbout: '. It was made here, never leaves, and signs what you save here.',
+    signingAbout: '. It was made here and never leaves.',
     identity: 'Your identity ',
-    identityAbout: ' vouches for your signing keys, so your work counts as yours from each of your computers.',
+    identityAbout: ' vouches for your signing keys on each of your computers.',
     serverIntro: 'On the server’s sign-in page, choose “I use the Kuraa app”. Enter the server’s address and the code it shows.',
     serverAddress: 'The server’s address',
     serverAddressPlaceholder: 'https://kuraa.example.org',
@@ -1181,54 +1189,54 @@ export const S = {
     serverConfirm: (server: string, domain: string, you: string) => `${server} (${domain}) asks to sign you in there as ${you}.`,
     serverKey: 'Its key: ',
     serverRelease: (release: string, yours: string | null) => `It runs Kuraa ${release}${yours ? `; this app, ${yours}` : ''}.`,
-    serverOlder: (release: string, yours: string) => `This server runs Kuraa ${release}, older than this app (${yours}). If signing in is refused, ask whoever runs it to update it (kuraa-host update), then start again.`,
-    serverBrowser: (browser: string, minutes: number) => `The browser waiting: ${browser}, ${minutes < 1 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`}. Approve only a browser you are holding right now: never a code someone gave you. No one from Kuraa will ever ask you for these words.`,
+    serverOlder: (release: string, yours: string) => `This server runs Kuraa ${release}, older than this app (${yours}). If signing in is refused, ask whoever runs it to update it.`,
+    serverBrowser: (browser: string, minutes: number) => `The browser waiting: ${browser}, ${minutes < 1 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`}. Approve only a code you see in a browser you are using yourself, now: never one someone gave you. No one from Kuraa will ever ask you for these words.`,
     /** A browser's own key among your devices (0454): what it is, and on which server. */
     browserKeyName: (browser: string, server: string) => `${browser}, on ${server}`,
     aBrowser: 'A browser',
-    serverTrust: 'Approve only a server you trust. It keeps a key that signs as you there, so whoever runs it could make changes in your name. You can block it any time under your computers.',
+    serverTrust: 'Approve only a server you trust: whoever runs it could make changes in your name. You can block it any time.',
     serverApprove: 'Approve',
     serverApproved: 'Approved. Finish in your browser: make a passkey there, and you are signed in.',
     serverCancel: 'Cancel',
     signedInTo: (server: string, name: string) => `Signed in to ${server} as ${name}, from this browser.`,
-    signedInAbout: 'Your workspaces here are a computer of yours on the server. It keeps a key that signs as you, and your passkeys sign you in.',
-    signedInShared: 'Signed in as on a shared computer: nothing of yours is kept in this browser, and you are signed out after 30 minutes unused. Edits not yet sent are lost if the page is closed.',
+    signedInAbout: 'Your workspaces here live on the server, which keeps a key that signs as you. Your passkeys sign you in.',
+    signedInShared: 'Signed in as on a shared computer: nothing is kept in this browser, and you are signed out after 30 minutes unused. Unsent edits are lost if the page is closed.',
     yourSignIn: 'Your sign-in…',
     signOut: 'Sign out',
     back: (to: string) => `‹ ${to}`,
-    toUseAnother: 'Your identity’s line, to keep in a password manager: pasted when a device without its key needs it, or to hold your identity on another device. Keep it to yourself: anyone with it can act as you.',
+    toUseAnother: 'Your identity’s line, to keep in a password manager: pasted when a device without its key needs it, or to keep your identity on another device. Anyone with it can act as you.',
     recoverHeading: 'Recover with your recovery key',
     copy: 'Copy identity',
     showWords: 'Show as words',
-    wordsAbout: 'Type these words on the device holding your identity, in Settings › You › Add a device…, while this one stays open. No one from Kuraa will ever ask you for them.',
+    wordsAbout: 'Type these words on the device holding your identity (Settings › You › Add a device…), while this one stays open. No one from Kuraa will ever ask you for them.',
     showWordsHere: 'Show words',
     linePlaceholder: 'kuraa-id:…',
     lineLabel: 'Your identity, from another computer',
     import: 'Sign in',
     imported: (after: string) => `Your identity is here now. ${after}`,
-    copied: 'Copied. Paste it on your other computer, in Settings › You › Sign in here as you from another device. Anyone with it can act as you: send it privately.',
+    copied: 'Copied. Paste it on your other computer under Settings › You › Sign in here as you from another device. Send it privately: anyone with it can act as you.',
     nothing: 'Nothing to copy.',
     afterChangeHost: 'What you save from now on is marked as yours.',
-    recoveryHere: 'Save your recovery key somewhere safe (a password manager, or printed). If this computer is lost or stolen, it gets your identity back, and what was signed as you from then on stops counting.',
+    recoveryHere: 'Save your recovery key somewhere safe (a password manager, or printed). If this computer is lost or stolen, it gets your identity back.',
     copyRecovery: 'Copy recovery key',
     recoverySaved: 'I’ve saved it',
-    recoveryCopied: 'Copied. Keep it somewhere safe, then choose I’ve saved it: it is removed from this computer, so whoever takes this computer cannot take it too.',
+    recoveryCopied: 'Copied. Keep it somewhere safe, then choose I’ve saved it to remove it from this computer.',
     recoveryRemoved: 'Removed from this computer. Keep the copy you saved: it is the only one.',
     recoverPlaceholder: 'kuraa-recovery:…',
     recoverLabel: 'Your recovery key',
     recoverCheck: 'Next',
     recoverWhose: (name: string) => `This recovers ${name}’s identity. Keys still yours (untick any you do not recognise):`,
-    recoverNoKeys: 'Your workspaces here know of none of your other computers’ keys: only this computer’s will be yours. Add your other devices again afterwards (Settings › You › Add a device…).',
+    recoverNoKeys: 'None of your other computers’ keys are known here: only this computer’s will be yours. Add your other devices again afterwards (Settings › You › Add a device…).',
     /** Keys the identity's key revoked, offered back (0454): whoever had that key may have done it. */
     recoverRevoked: 'Removed by your identity’s key before. If you did not remove one, whoever had the key may have: tick it to keep it yours.',
     recover: 'Recover',
-    recovered: 'Your identity is recovered: what the old key signs from now on is no one’s. A new recovery key was made: save it. Copy your identity to your other computers again.',
+    recovered: 'Your identity is recovered, and kept on this device. A new recovery key was made: save it.',
   },
 
   /** Settings › Components, components from elsewhere (0196, step 8): from packages, in the Components folder or named when the host starts. */
   elsewhere: {
     title: 'From elsewhere',
-    about: 'Components from packages, not part of Kuraa: those in the Components folder, loaded as the app starts, and any named when it was started. Each can read every document and act as you: add only what you trust.',
+    about: 'Components from packages, not part of Kuraa. Each can read every document and act as you: add only what you trust.',
     folder: (path: string) => `The Components folder: ${path}`,
     named: 'This host has no Components folder: its components are named when it starts.',
     without: 'Started without components from elsewhere: none of these are in use until the app starts as usual.',
@@ -1273,25 +1281,25 @@ export const S = {
       /** The host's, to its owner. */
       thisComputer: 'This computer',
       thisComputerWho: 'every workspace',
-      thisComputerAbout: 'On for every workspace on this computer, and anyone you let use it. Applied as Settings closes.',
+      thisComputerAbout: 'On for every workspace on this computer. Applied as Settings closes.',
       /** The host's, to anyone else: shown, not switched. */
       host: 'Host',
       hostWho: 'everyone',
-      hostAbout: 'On for everyone using this host, and every workspace on it. Only whoever runs it switches these.',
+      hostAbout: 'On for everyone using this host. Only whoever runs it switches these.',
       workspace: 'Workspace',
       workspaceWho: 'everyone in it',
-      workspaceAbout: 'On for everyone in the open workspace, wherever they open it. Saved in the workspace at once.',
+      workspaceAbout: 'On for everyone in the open workspace.',
       you: 'You',
       youWho: 'this browser',
-      youAbout: 'Shown for you alone, on this device. Hidden, it still works for everyone else.',
+      youAbout: 'Shown for you only, on this device. Hidden, it still works for everyone else.',
       editing: 'Formatting',
       editingWho: 'as you type',
-      editingAbout: 'Formatting as you type, for you alone, on this device. Off, you edit the file’s text as written.',
+      editingAbout: 'Formatting as you type, on this device. Off, you edit the file’s text as written.',
       /** Where your settings follow you (0205), and where a kind of them is set differently on this device (0241). */
       youWhoKept: 'your devices',
       youWhoHere: 'this device',
-      youAboutKept: 'Shown for you alone, on every device of yours. Hidden, it still works for everyone else.',
-      editingAboutKept: 'Formatting as you type, for you alone, on every device of yours. Off, you edit the file’s text as written.',
+      youAboutKept: 'Shown for you only, on all your devices. Hidden, it still works for everyone else.',
+      editingAboutKept: 'Formatting as you type, on all your devices. Off, you edit the file’s text as written.',
       notHere: 'Not switched at this level',
     },
     forLevel: (label: string, level: string) => `${label} · ${level}`,
@@ -1305,7 +1313,7 @@ export const S = {
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
     needs: (labels: string[]) => `Needs ${list(labels)}.`,
     /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
-    otherVersion: (written: string, speaks: string) => `Its part for this page was written for version ${written} of Kuraa’s components, and this Kuraa speaks version ${speaks}: it is not used here until one of the two is updated.`,
+    otherVersion: (written: string, speaks: string) => `Written for another version of Kuraa (${written}; this one is ${speaks}): not used until one of them is updated.`,
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
     /** What a feature needs of the device that this one does not offer (0369): it is not used here, on whatever tier. */
     lacks: (labels: string[]) => `Needs ${list(labels)}, which this device does not offer: not used here.`,
@@ -1325,13 +1333,13 @@ export const S = {
     tiersLabel: 'Who decides',
     tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
     tierAbout: {
-      host: 'What this host has, and what it lets code do: for everyone using it, in every workspace on it.',
-      workspace: 'What the open workspace uses: for everyone in it, wherever they open it.',
+      host: 'What this host has and lets code do, for everyone using it.',
+      workspace: 'What the open workspace uses, for everyone in it.',
       you: 'How it works for you alone.',
     } as Record<'host' | 'workspace' | 'you', string>,
-    tierHostOwner: 'What this host has, and what it lets code do, for everyone using it and every workspace on it. Only you, its owner, change it.',
-    tierHostOther: 'What this host has, and what it lets code do, for everyone using it. Only whoever runs it changes it.',
-    tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it. Saved in the workspace at once.`,
+    tierHostOwner: 'What this host has and lets code do, for everyone using it. Only you, its owner, change it.',
+    tierHostOther: 'What this host has and lets code do, for everyone using it. Only whoever runs it changes it.',
+    tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it.`,
     tierYou: 'How it works for you alone.',
     tierEmpty: 'Nothing is decided here.',
     /** A feature yours to show only once the workspace has it on. */
@@ -1352,7 +1360,7 @@ export const S = {
     },
     /** Settings › This device (0417 §10): its features, on or off here, and their settings for it. */
     deviceFeatures: 'Features',
-    deviceFeaturesAbout: 'On or off for this device alone: another computer or phone of yours has its own.',
+    deviceFeaturesAbout: 'On or off for this device only.',
     deviceKeptHub: 'Kept by this device, with its name.',
     deviceKeptBrowser: 'Kept in this browser.',
     deviceNone: 'No feature here is this device’s to switch.',
@@ -1363,9 +1371,9 @@ export const S = {
      */
     slots: {
       workspace: 'Which does it',
-      workspaceAbout: 'Where more than one feature offers to do the same, which one does it in this workspace, for everyone in it.',
+      workspaceAbout: 'Where several features offer to do the same, which one this workspace uses.',
       device: 'Which does it here',
-      deviceAbout: 'Where more than one feature offers to do the same, which one does it on this device.',
+      deviceAbout: 'Where several features offer to do the same, which one this device uses.',
       mayNot: 'Only someone who may change the workspace’s settings chooses these.',
       failed: (message: string) => `Could not choose it: ${message}`,
       names: {
@@ -1388,9 +1396,9 @@ export const S = {
       features: 'Features',
     },
     kindAbout: {
-      formats: 'The kinds of document the app opens and edits: every one this host has. Formatting as you type is yours: off, you edit the file’s text as written.',
-      blocks: 'Blocks in documents shown as what they describe, a diagram or a chart, by the language their fence names (```mermaid). Drawn in the app from the block’s text, and kept for exports; nothing is added to the document.',
-      features: 'What workspaces, people and devices can do beyond writing, each said under where it is switched: a workspace turns on those it uses, keeping what they make in files beside the documents; you, yours; each device, its own, among them the languages code runs in, where it runs, and the tools it downloads when needed, kept once on this computer.',
+      formats: 'The kinds of document the app opens and edits. Turn formatting as you type off to edit the file’s text as written.',
+      blocks: 'Fenced blocks (```mermaid) shown as the diagram or chart they describe.',
+      features: 'What workspaces, people and devices can do beyond writing, grouped by where each is switched.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
@@ -1398,16 +1406,16 @@ export const S = {
     featureKey: (label: string) => `Your ${lowered(label)}`,
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     /** Shown to whoever may not change the host's settings. */
-    setBy: 'Whoever runs the host decides which components it has, and what it lets code do, in Settings on that computer or with flags as it starts (--engine, --env and --component).',
+    setBy: 'Whoever runs the host decides which components it has, and what it lets code do.',
     /** Shown to its owner. */
-    ownerSets: 'Which components the host has is decided as it starts (--engine, --env and --component). Every format and feature it has is available; each workspace turns features on for itself.',
+    ownerSets: 'Which components the host has is decided as it starts (--engine, --env and --component). Each workspace turns features on for itself.',
     notSandboxed: ' · not sandboxed',
     unavailable: (why: string) => `Not available: ${why}`,
     noEnvironment: 'No environment is loaded, so no code runs here.',
     files: (ext: string) => `${ext} files`,
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
     syncSettings: 'Settings…',
-    toolsOff: 'Downloading tools is turned off in this host’s settings (Let documents install packages and download tools).',
+    toolsOff: 'Downloading tools is off in this host’s settings.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,
     toolParts: (n: number, label: string) => (n ? ` ${n.toLocaleString()} ${label} added since.` : ''),
@@ -1451,7 +1459,7 @@ export const S = {
     // The same words as the desktop app's dialog (apps/tauri/src-tauri/src/strings.rs).
     useAsk: (name: string) => `Use ${quote(name)} as a workspace?`,
     useDetail: (items: number) =>
-      `Kuraa keeps every version of the files in it${items ? `, starting with the ${items === 1 ? 'item' : `${items} items`} already there` : ''}. The history is kept inside the folder (as git does), and the folder stays usable by other programs.`,
+      `Kuraa keeps every version of the files in it${items ? `, starting with the ${items === 1 ? 'item' : `${items} items`} already there` : ''}. Other programs can go on using the folder.`,
     use: 'Use this folder',
     opened: (name: string) => `Opened ${quote(name)}.`,
   },
@@ -1471,7 +1479,7 @@ export const S = {
     /** Said once it has gone to another workspace: where, and what it left behind. */
     moved: (name: string, workspace: string) => `Moved ${quote(name)} to ${workspace}.`,
     linksLeft: (paths: string[]) => ` ${listOf(paths)} ${paths.length === 1 ? 'links' : 'link'} to it here, and now ${paths.length === 1 ? 'leads' : 'lead'} nowhere.`,
-    othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} beside it (their comments and marks) stayed here: they are theirs to move.`,
+    othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} beside it (their comments and marks) stayed here.`,
   },
 
   folderPicker: {
@@ -1489,7 +1497,7 @@ export const S = {
   /** The document's ⋯ menu (decision 0065). */
   docMenu: {
     label: 'Document',
-    title: 'This document: its views and versions, writing in it, its code, and its settings',
+    title: 'This document’s views, versions and settings',
   },
 
   /** Settings › Acknowledgments (0267): what each of the core's projects does in Kuraa (acknowledgments.ts names, links and licenses them; a component's say their own). */
@@ -1504,7 +1512,7 @@ export const S = {
     },
     /** Beneath a group's heading, where it needs one. */
     groupNote: {
-      programs: 'Not part of the app: each is used where it is installed, on the computer running the host. Some can be installed from Components.',
+      programs: 'Not part of the app: each is used where it is installed. Some can be installed from Components.',
     } as { [group: string]: string },
     about: {
       vue: 'The app’s interface: every window, list and form.',
@@ -1550,7 +1558,7 @@ export const S = {
     /** Settings › This device (0417 §10): the features switched on for this device, and their settings. */
     device: 'This device',
     deviceScope: 'Applies to this device alone, whoever uses it. Kept on this device.',
-    deviceHelp: 'Features that are about the device itself: its menu bar, its pop-up menus, its taps and its notifications. Each is on or off here alone: another computer or phone of yours has its own. In a browser on a server, the browser is the device.',
+    deviceHelp: 'Features of the device itself: its menu bar, pop-up menus, taps and notifications. Each is on or off for this device only.',
     /** Beneath This device in the list: how many of its features are on. */
     deviceAbout: (on: number, n: number) => `${on} of ${n} features on`,
     document: 'Document',
@@ -1558,10 +1566,10 @@ export const S = {
     host: 'Host',
     /** Each section's first line: who its settings apply to, and where they are kept (0169). */
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
-    youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save.',
+    youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author.',
     /** Where your settings follow you (0205); a setting can still be set differently on one device (0241). */
     youScopeKept: 'Applies to you, on every device of yours.',
-    youHelpKept: 'Your name and colour show beside what you type; your email credits you as a co-author of what you save. A change here reaches your other devices. Your email, formatting as you type and the features you hid can be set differently on one device: point at the setting. Your theme is chosen on each device.',
+    youHelpKept: 'Your name and colour show beside what you type; your email credits you as a co-author. Changes here reach your other devices; to set one differently on this device, point at it.',
     documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
     workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
     hostScope: 'Applies to everyone using this host, in every workspace on it.',
@@ -1586,14 +1594,14 @@ export const S = {
     acknowledgments: 'Acknowledgments',
     acknowledgmentsAbout: 'Open source',
     acknowledgmentsScope: 'Kuraa is built on the work of these open-source projects, with thanks to everyone who makes them.',
-    acknowledgmentsHelp: 'The larger projects only, by what each does in Kuraa. Each is used under the licence named beside it; its link says more. Many smaller libraries are used too.',
+    acknowledgmentsHelp: 'The larger projects only, each used under the licence named beside it.',
     engines: 'Languages',
   },
 
   /** The Settings window (decision 0060): you, then this computer's host. */
   theme: messages('core', {
     legend: 'Theme',
-    about: 'The colours and fonts of the app, in this browser, for you alone. A theme is colours and font names only, so any theme is safe to add: it cannot run anything, and one that would make text or warnings hard to read is refused.',
+    about: 'The app’s colours and fonts, in this browser, for you only. A theme cannot run anything, so any theme is safe to add.',
     label: 'Theme',
     own: 'Kuraa’s own',
     yours: message('{label} (yours)', 'label'),
@@ -1613,8 +1621,13 @@ export const S = {
   }, 'theme'),
   /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
   workspaceKeys: messages('core', {
-    legend: 'Workspace keys',
-    about: 'A key that opens a workspace, as choosing it from the workspaces’ menu does. None until you give one: a number from 1 to 9, with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Kept with your settings, so a workspace has its number on each of your computers that holds it.',
+    legend: 'Workspace order and keys',
+    about: 'The order the workspaces menu lists your workspaces in, and a number from 1 to 9 that opens one: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Both follow you to your other devices.',
+    intro: 'Drag a workspace to where it goes in the menu. The order and the keys follow you to your other devices.',
+    drag: 'Drag to change where it is in the menu',
+    up: message('Move {name} up', 'name'),
+    down: message('Move {name} down', 'name'),
+    keyOf: message('Key for {name}', 'name'),
     none: 'None',
     notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
     elsewhere: message('{key}: a workspace not on this device', 'key'),
@@ -1623,7 +1636,7 @@ export const S = {
   /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
   language: messages('core', {
     legend: 'Language',
-    about: 'The language of the app’s words, in this browser, for you alone. Kuraa’s own words are English; a language pack gives them in another. A pack is words only, so it cannot run anything, but it can make the app’s words say anything: add one only from someone you trust. Words a pack does not give are shown in English.',
+    about: 'The language of the app’s words, in this browser, for you only. A language pack cannot run anything, but it can make the app say anything: add one only from someone you trust. Words it lacks are shown in English.',
     label: 'Language',
     builtIn: message('{label} (built in)', 'label'),
     yours: message('{label} (yours)', 'label'),
@@ -1637,28 +1650,28 @@ export const S = {
   }, 'language'),
   style: {
     legend: 'Style',
-    about: 'Styles are CSS the host’s owner added. Unlike a theme, a style is not checked: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere, so choose one only from someone you trust. It may also look wrong after Kuraa is updated.',
+    about: 'Styles are CSS the host’s owner added. Unlike a theme, a style can change anything on the page, hide the app’s warnings and send what is shown elsewhere: choose one only from someone you trust.',
     label: 'Style',
     none: 'None',
     chosen: 'This style can change anything on the page, including the app’s warnings. Choose None if something looks wrong.',
     notHad: (why: string) => `That style could not be had: ${why}.`,
     hostLegend: 'Styles',
-    hostOwner: 'You added these styles. Each is CSS with full access: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere. Each person using this host chooses whether to show one, in Settings › You.',
-    hostOthers: 'The host’s owner added these styles. Each is CSS with full access: it can change anything on the page, hide the app’s warnings and send what is shown elsewhere. None is shown unless you choose it, in Settings › You.',
+    hostOwner: 'You added these styles. Each can change anything on the page, hide the app’s warnings and send what is shown elsewhere. Each person chooses whether to show one, in Settings › You.',
+    hostOthers: 'The host’s owner added these styles. Each can change anything on the page, hide the app’s warnings and send what is shown elsewhere. None is shown unless you choose it.',
   },
   preferences: {
     title: 'Settings',
     you: 'You',
     connection: 'Host',
-    connectionAbout: 'The host this app works with, and the access code it lets you in with. Used when you close Settings.',
+    connectionAbout: 'The host this app works with, and its access code.',
     host: 'This computer’s host',
     network: 'Other computers',
-    syncHint: 'A workspace you invited people to, or joined from an invite link, syncs with the other computers it is on: edits and history go directly between them, and through a server where it has one.',
+    syncHint: 'Shared workspaces sync directly with the other computers they are on, and through a server where they have one.',
     advanced: 'Advanced',
     bootstrap: 'Starting points (address:port, one per line)',
     bootstrapHelp: 'Where to start finding other computers. Leave empty to use the public ones; a private network names its own.',
     relays: 'Relays (one key per line)',
-    relaysHelp: 'For computers that cannot connect to each other directly (some office, campus and phone networks). The other computers of a workspace relay for each other already; name one here when a workspace is on only two. Whoever runs one gets its key from kuraa-host relay. A relay passes on what it cannot read.',
+    relaysHelp: 'For a workspace on only two computers that cannot connect directly (some office, campus and phone networks). A relay’s key comes from kuraa-host relay; it cannot read what it passes on.',
     /** Where its settings are not this page's to change, and the hub gives no reason. */
     notYours: 'Other computers, limits on running code, new workspaces and saving: set by whoever runs this host.',
     /** What a host lets code do, to anyone but its owner (0201). */
@@ -1682,14 +1695,14 @@ export const S = {
     installs: 'Let documents install packages and download tools',
     installsHint: 'Installs use the network, apart from your documents; the code in them never gets it this way.',
     runFor: 'Run code for other devices',
-    runForHint: 'A device of the workspace that cannot run a document’s code (a phone, a computer without Podman) can ask this computer to run it, in its sandbox, when this one is on. Always sandboxed, and only documents that device’s person may read.',
+    runForHint: 'Devices of the workspace that cannot run code (a phone, a computer without Podman) can ask this computer to run it, sandboxed, while it is on. Only documents their person may read.',
     runForNobody: 'No one',
     runForOwn: 'My other devices',
     runForMembers: 'Everyone in the workspace',
     renderFor: 'Render for other devices',
-    renderForHint: 'A device of the workspace that cannot render a document to a format (to PDF, say) can ask this computer to, when this one is on: documents that run no code, and only documents that device’s person may read. Those that run code are rendered only for the devices this computer runs code for.',
+    renderForHint: 'Devices of the workspace that cannot render a document (to PDF, say) can ask this computer to, while it is on. Only documents their person may read.',
     renderWhereCodeRuns: 'Render Markdown where code runs',
-    renderWhereCodeRunsHint: 'With the pandoc in Podman, as R Markdown is, rather than the one built in: slower to start, the same as R Markdown’s, and LaTeX for every PDF a header asks it for.',
+    renderWhereCodeRunsHint: 'Use the pandoc in Podman, as R Markdown does, rather than the built-in one: slower to start, with LaTeX for every PDF a header asks for.',
     limits: 'Limits for each document’s code',
     memory: 'Memory',
     cpus: 'CPUs',
@@ -1704,11 +1717,11 @@ export const S = {
     images: 'Other base images for R (one per line)',
     imagesHelp: 'Images a workspace may name for running R, besides the default, which needs none listed.',
     dataDir: 'Packages and tools folder',
-    dataDirHint: 'Where packages and tools are kept, shared by all workspaces. Moving it does not take what is already installed: packages are installed again as documents need them. Choose an empty folder.',
+    dataDirHint: 'Where packages and tools are kept, for all workspaces. Choose an empty folder: what is installed is not moved, but installed again as needed.',
     workspaces: 'New workspaces',
     /** Battery and data (0389): what this device saves, when its system asks, always, or never. */
     batteryAndData: 'Battery and data',
-    batteryAndDataHint: 'Saving battery, Kuraa does less on its own: it looks for your other devices and syncs online copies less often, and opens nothing ahead of time. Saving data, it downloads no updates and fetches nothing it does not need now. Your edits still reach your other devices as soon as they can. When the system asks means Low Power Mode or battery saver, and a costly network such as a phone’s hotspot, or Low Data Mode.',
+    batteryAndDataHint: 'Saving battery, Kuraa syncs and looks for your devices less often. Saving data, it downloads no updates and fetches only what it needs. Your edits still sync as soon as they can. When the system asks: in Low Power Mode or battery saver, or on a costly network.',
     saveBattery: 'Save battery',
     saveData: 'Save data',
     saveWhenAsked: 'When the system asks',
@@ -1722,7 +1735,7 @@ export const S = {
     saveSeconds: 'Write to the file after a pause of (seconds)',
     versionSeconds: 'Save a version after a pause of (seconds)',
     gitProgram: 'Use the git program too',
-    gitProgramHint: 'Kuraa keeps versions with a git of its own. Where this computer has the git program, Kuraa also uses it for what it does better: letting git clone a workspace from here, tidying away old data, online copies that use your own sign-in, and signed versions. Turned off, Kuraa uses its own git alone, as on a phone, and those wait until it can do them itself.',
+    gitProgramHint: 'Where this computer has git installed, Kuraa also uses it for cloning, tidying old data, backups with your own sign-in, and signed versions. Off, Kuraa uses only its own git.',
     gitNoLibgit: 'Kuraa’s own git did not load here, so no workspace can open: see below for why.',
     gitInUse: (what: string) => `In use: ${what}.`,
     fromEnv: (name: string) => `Set by ${name} in the environment Kuraa started in.`,
@@ -1764,15 +1777,15 @@ export const S = {
     elsewhere: (name: string, on: string[], backups: string[] = []) => `Open ${quote(name)} here… (${on.length ? `on ${list(on)}` : `in your backup at ${backups[0] ?? ''}`})`,
     /** Where none of your computers holding it answers, or none holds it, it comes from its backup (0445). */
     openHereAsk: (name: string, on: string[], backups: string[] = []) => {
-      if (!on.length) return `Copy ${quote(name)} to this computer from your backup at ${backups[0] ?? ''}? It syncs here from then on, and with your other computers whenever one is on.`;
+      if (!on.length) return `Copy ${quote(name)} to this computer from your backup at ${backups[0] ?? ''}?`;
       const from = on.length < 2 ? on.join('') : `${on.slice(0, -1).join(', ')} or ${on.at(-1)}`;
-      if (backups.length) return `Copy ${quote(name)} to this computer? It is copied from ${from}, or if ${on.length > 1 ? 'none of them is' : 'it is not'} on, from your backup at ${backups[0]}, and syncs here from then on.`;
-      return `Copy ${quote(name)} to this computer? It is copied from ${from}${on.length > 1 ? ', one of which' : ', which'} must be on, and syncs here from then on.`;
+      if (backups.length) return `Copy ${quote(name)} to this computer? It comes from ${from}, or from your backup at ${backups[0]} if ${on.length > 1 ? 'none of them is' : 'it is not'} on.`;
+      return `Copy ${quote(name)} to this computer from ${from}? ${on.length > 1 ? 'One of them' : 'It'} must be on.`;
     },
     openHere: 'Copy here',
     copying: (name: string, from: string) => `Copying ${quote(name)} from ${from}…`,
     copied: (name: string, backup?: string) => (backup
-      ? `${quote(name)} is on this computer now, copied from your backup at ${backup}: it syncs here, and with your other computers whenever one is on.`
+      ? `${quote(name)} is on this computer now, copied from your backup at ${backup}.`
       : `${quote(name)} is on this computer now, and syncs here.`),
   },
 

@@ -53,6 +53,18 @@ export interface Offered {
   backups?: string[];
 }
 
+/**
+ * What is offered here, with how far this computer has heard from your others (0461): a workspace made or added on one
+ * of them shows here only once your settings have synced with it.
+ */
+export interface YoursNow {
+  workspaces: Offered[];
+  /** Your settings are still being brought from another computer of yours: none of your workspaces are known yet. */
+  arriving: boolean;
+  /** Your other computers, as your settings' syncing knows them: connected now, else when last (ms since 1970; null: never here). */
+  computers: { name: string; online: boolean; lastSeen: number | null }[];
+}
+
 /** Your settings' store, as far as the workspaces go (the hub's YouKeeper): null where it is not open here. */
 export interface WorkspaceStore {
   workspaces(): Promise<Record<string, StoredWorkspace> | null>;

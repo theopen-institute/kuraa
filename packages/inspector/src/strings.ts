@@ -10,7 +10,7 @@ export const S = {
   noDocument: 'Open a document to see what the inspector has on it.',
   writeNotes: 'Write notes on this document…',
   writeProjectNotes: 'Write notes for the whole workspace…',
-  notesAbout: 'Kept with the document, in its own files; not part of its text.',
+  notesAbout: 'Not part of the document’s text.',
   projectNotesAbout: 'For everyone in the workspace; not part of any document.',
   notesCannot: 'Notes cannot be written here.',
   notesDraft: 'Notes can be written once something is written in the document.',

@@ -481,6 +481,11 @@ export class YouKeeper {
     return next;
   }
 
+  /** Being taken from another computer of yours now (join): what it holds is not here yet. */
+  get arriving(): boolean {
+    return !!this.joining;
+  }
+
   /** Its syncing with your other devices, while it is open: renamed with the device (0332). */
   peers(): Peers | null {
     return this.running?.host.peers ?? null;

@@ -22,6 +22,13 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(t).keyNames).toEqual({ [key]: 'Chrome on Windows, on Field server' });
   });
 
+  it('keeps the workspaces’ order as ids, each once, and passes over what is not one (0463)', () => {
+    const t = changeYou('', { workspaceOrder: ['b2', 'a1', 7, '', 'b2', 'notes'] }, 1000);
+    expect(readYou(t).workspaceOrder).toEqual(['b2', 'a1', 'notes']);
+    expect(readYou(changeYou(t, { workspaceOrder: [] }, 2000)).workspaceOrder).toEqual([]);
+    expect(readYou(changeYou(t, { workspaceOrder: { 1: 'a' } }, 2000)).workspaceOrder).toEqual(['b2', 'a1', 'notes']);
+  });
+
   it('reads nothing from what is not its file, and passes over entries that are not settings', () => {
     expect(readYou('not json')).toEqual({});
     expect(readYou('[1]')).toEqual({});

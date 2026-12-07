@@ -12,6 +12,8 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { writeFile, readFile } from 'node:fs/promises';
+import { strFromU8, unzipSync } from 'fflate';
+import { PDFDocument } from 'pdf-lib';
 import type { Renderer, RendererContext, RenderRequest, RenderResult } from '@kuraa-writer/run-kit';
 import type { MadeFrom } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
@@ -47,8 +49,8 @@ async function host(run: RunOptions | undefined, more: { pandoc?: boolean } = {}
 const api = (path: string, init: RequestInit = {}) =>
   fetch(running!.url + path, { ...init, headers: { authorization: `Bearer ${running!.token}`, 'content-type': 'application/json' } });
 
-async function render(path: string, format = 'html'): Promise<{ status: number; state: RenderState }> {
-  const res = await api('/api/renders', { method: 'POST', body: JSON.stringify({ path, format, by: ADA }) });
+async function render(path: string, format = 'html', more: { author?: string } = {}): Promise<{ status: number; state: RenderState }> {
+  const res = await api('/api/renders', { method: 'POST', body: JSON.stringify({ path, format, by: ADA, ...more }) });
   const state = (await res.json()) as RenderState;
   if (res.status !== 202) return { status: res.status, state };
   for (let i = 0; i < 200; i++) {
@@ -221,6 +223,37 @@ describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', 
     expect(ran(await render('notes.md'))).toBe('Rendered to html.');
     // Where the engine cannot make a format, the built-in pandoc still does.
     expect(ran(await render('notes.md', 'epub'))).toBe('Rendered to EPUB.');
+  });
+
+  it('names the person exporting as the author in each file\'s details, where the document names none (0458)', async () => {
+    await host({ engines: [] }, { pandoc: true });
+    writeFileSync(join(dir, 'theirs.md'), '---\nauthor: Grace Hopper\n---\n\nWords.\n');
+    const file = async (path: string, format: string) => new Uint8Array(await (await api(`/api/renders/file?path=${path}&format=${format}`)).arrayBuffer());
+    const entry = (bytes: Uint8Array, name: string) => strFromU8(unzipSync(bytes)[name]!);
+    const opf = (bytes: Uint8Array) => entry(bytes, /full-path="([^"]+)"/.exec(entry(bytes, 'META-INF/container.xml'))![1]!);
+    const formats = ['html', 'docx', 'epub', ...(typstParts() ? ['pdf'] : [])];
+    for (const format of formats) expect((await render('notes.md', format, { author: 'Ada <Lovelace> & co' })).state.state).toBe('done');
+    expect(strFromU8(await file('notes.md', 'html'))).toContain('<meta name="author" content="Ada &lt;Lovelace&gt; &amp; co" />');
+    expect(entry(await file('notes.md', 'docx'), 'docProps/core.xml')).toContain('<dc:creator>Ada &lt;Lovelace&gt; &amp; co</dc:creator>');
+    const book = await file('notes.md', 'epub');
+    expect(opf(book)).toContain('>Ada &lt;Lovelace&gt; &amp; co</dc:creator>');
+    // The mimetype first and stored, as a reader looks for it.
+    expect(strFromU8(book.subarray(30, 38))).toBe('mimetype');
+    expect(strFromU8(book.subarray(38, 58))).toBe('application/epub+zip');
+    if (typstParts()) expect((await PDFDocument.load(await file('notes.md', 'pdf'))).getAuthor()).toBe('Ada <Lovelace> & co');
+    // Nothing on the page: the Word document's text as without it.
+    expect(entry(await file('notes.md', 'docx'), 'word/document.xml')).not.toContain('Ada');
+
+    // The document names its own: that, not the person exporting.
+    for (const format of formats) expect((await render('theirs.md', format, { author: 'Ada' })).state.state).toBe('done');
+    expect(strFromU8(await file('theirs.md', 'html'))).not.toContain('content="Ada"');
+    expect(entry(await file('theirs.md', 'docx'), 'docProps/core.xml')).toContain('<dc:creator>Grace Hopper</dc:creator>');
+    expect(opf(await file('theirs.md', 'epub'))).not.toContain('>Ada<');
+    if (typstParts()) expect((await PDFDocument.load(await file('theirs.md', 'pdf'))).getAuthor()).toBe('Grace Hopper');
+
+    // Asked without (the person turned it off, or a Kuraa from before): no author, as before.
+    expect((await render('notes.md', 'docx')).state.state).toBe('done');
+    expect(entry(await file('notes.md', 'docx'), 'docProps/core.xml')).toContain('<dc:creator></dc:creator>');
   });
 });
 

@@ -25,6 +25,8 @@ export interface YouSettings {
   personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
+  /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
+  nameInFiles?: boolean;
   /**
    * The workspaces you gave a key to (0394): by the number ("1" to "9"), the workspace's own id where it syncs, else
    * its id on the list of the computer that gave it. Absent, or empty: none, as at first.
@@ -40,6 +42,11 @@ export interface YouSettings {
    * *Ada's MacBook*. Written by the app as the identity is made, moved or kept only on one; a word, not a proof.
    */
   identityHolder?: string;
+  /**
+   * The workspaces as you arranged them (0463), the first first: each named as `workspaceKeys` names one. Absent, or
+   * empty: as each computer's list has them.
+   */
+  workspaceOrder?: string[];
   /**
    * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
    * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
@@ -127,6 +134,10 @@ const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
 const keyNames = (v: unknown): Record<string, string> | undefined =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
 
+/** The workspaces' order (0463): ids, each once, at most 500; the rest passed over. */
+const workspaceOrder = (v: unknown): string[] | undefined =>
+  Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 200))].slice(0, 500) : undefined;
+
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
@@ -141,7 +152,9 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   workspaceKeys,
   keyNames,
   identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),
+  workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
+  nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 

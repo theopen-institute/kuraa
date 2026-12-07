@@ -89,7 +89,7 @@ export function zoteroSource(ctx: PersonContext, o: ZoteroOptions = {}): Referen
   return {
     id: 'zotero',
     label: 'Zotero',
-    description: 'Cite from your Zotero library, or a group library you share. What you cite is copied into the workspace’s bibliography, so everyone in it can render the documents, with Zotero or without.',
+    description: 'Cite from your Zotero library or a group library. What you cite is copied into the workspace’s bibliography, so others can render your documents without Zotero.',
     account: async () => {
       const key = await secret();
       if (!key) return null;
@@ -142,7 +142,7 @@ export const zoteroFeature = defineHost({
       name: KEY_NAME,
       label: 'API key',
       placeholder: 'P9NiFoyLeZu2bZNvvuQPDWsd',
-      help: 'Make a key at zotero.org/settings/keys/new with “Allow library access” and “Allow notes access” (and read access to the groups you cite from). Write access is needed only to add notes to Zotero from Kuraa; without it, Kuraa only reads. The key is kept on this computer alone, never in a workspace.',
+      help: 'Make a key at zotero.org/settings/keys/new with “Allow library access” and “Allow notes access”, and read access to any groups you cite from. Allow write access only if Kuraa should add notes to Zotero.',
       reach: 'read your Zotero libraries, and change their notes and annotations where you allow it',
       // A key, the same on any computer: it may go to the person's other computers when they say so (0206).
       travels: true,

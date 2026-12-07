@@ -15,7 +15,7 @@ export const pdfFile: ShownType = {
   id: 'pdf',
   version: 1,
   label: 'PDF',
-  description: 'PDFs in the workspace (.pdf), shown as they are and never changed: read, and their text selected and copied',
+  description: 'Read, their text selected and copied; never changed',
   // A name before the extension: `.pdf` alone is a hidden file, not a PDF.
   match: (path) => /[^/]\.pdf$/i.test(path),
   mediaType: 'application/pdf',

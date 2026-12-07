@@ -20,7 +20,8 @@
 .cover-picker-tabs { display: flex; gap: var(--sp-2, 2px); }
 .cover-picker-tabs button { border: 0; background: none; padding: var(--sp-3, 3px) var(--sp-8, 8px); border-radius: var(--r-5, 5px); color: var(--muted); }
 .cover-picker-tabs button[aria-selected='true'] { color: var(--text); background: var(--selected); }
-.cover-picker-body { display: grid; gap: var(--sp-10, 10px); align-content: start; min-height: 0; overflow: auto; }
+/* Room inside its scrolling edge for a focus ring (3px), given back outside it, so a field's ring is not cut. */
+.cover-picker-body { display: grid; gap: var(--sp-10, 10px); align-content: start; min-height: 0; overflow: auto; padding: 3px; margin: -3px; }
 .cover-picker-body p { margin: 0; }
 .cover-picker-file input { display: block; margin-top: var(--sp-6, 6px); }
 .cover-picker-search { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6, 6px); padding: var(--sp-6, 6px) var(--sp-8, 8px); min-width: 0; }

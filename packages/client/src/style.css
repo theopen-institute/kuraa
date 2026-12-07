@@ -167,6 +167,9 @@ html.keyboard .panes.nav-drawer .nav-show { bottom: 10px; }
 .banner-details { padding: var(--sp-4) var(--sp-12) var(--sp-8); font-size: var(--fs-12); color: var(--muted); border-bottom: 1px solid var(--border); }
 kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-4); padding: 0 var(--sp-4); background: var(--surface); color: var(--text); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* After a click, no ring on a button, a tab or a link (0462, focusRing.ts): WebKit shows one where focus was moved for
+   the person (a dialog's first control) and keeps it there while they click about. A field being typed in keeps its. */
+html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range']), textarea, select, [contenteditable]:not([contenteditable='false'])) { outline: none; }
 
 /* --nav: the first column's width, navigation's (0087, 0424): whichever surface is in the navigation region (the
    sidebar, or another) is drawn in it; what is inside is the surface's, styled by its component. */

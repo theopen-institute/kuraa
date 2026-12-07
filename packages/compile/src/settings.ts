@@ -18,6 +18,7 @@
 //   toc: true               a table of contents
 //   numbering: chapters     Chapter 1: …; or sections: 1, 1.1, …
 //   separator: "#"          between documents with no heading between them
+//   style: manuscript       its export style (0471: .kuraa/styles/manuscript/)
 //   reference-doc: templates/manuscript.docx    a Word book's styles (workspace path)
 //   cover-image: art/cover.jpg                  an EPUB's cover (workspace path)
 //
@@ -38,6 +39,8 @@ export type Numbering = (typeof NUMBERINGS)[number];
 
 /** A Word document a Word book may take its styles from; an image an EPUB may have on its cover (0106). */
 export const isTemplate = (path: string): boolean => /\.docx$/i.test(path);
+/** An export style's id (0471): its folder's name in .kuraa/styles/, as render-pandoc reads it. */
+export const STYLE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const isCoverImage = (path: string): boolean => /\.(png|jpe?g|gif|svg|webp)$/i.test(path);
 
 /** Whether a file is a document a book is made of (as the host's compile has them): its type gives Pandoc's Markdown (0428 §4: `toPandoc`). */
@@ -62,6 +65,8 @@ export interface FolderCompile {
   toc: boolean;
   numbering: Numbering | null;
   separator: string | null;
+  /** Its export style's id (0471), in place of the workspace's default. */
+  style: string | null;
   /** Workspace paths: a Word template, an EPUB's cover. */
   referenceDoc: string | null;
   cover: string | null;
@@ -70,7 +75,7 @@ export interface FolderCompile {
 /** A folder Compile says nothing of. */
 export const emptyCompile = (folder: string): FolderCompile => ({
   folder, title: null, format: null, heading: true, target: null, exclude: [],
-  titles: true, subtitle: null, author: null, toc: false, numbering: null, separator: null, referenceDoc: null, cover: null,
+  titles: true, subtitle: null, author: null, toc: false, numbering: null, separator: null, style: null, referenceDoc: null, cover: null,
 });
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -108,6 +113,7 @@ export function readCompile(folder: string, text: string): FolderCompile {
     toc: o.toc === true,
     numbering: NUMBERINGS.includes(o.numbering as Numbering) ? (o.numbering as Numbering) : null,
     separator: words(o.separator),
+    style: typeof o.style === 'string' && STYLE_ID.test(o.style.trim()) ? o.style.trim() : null,
     referenceDoc: path(o['reference-doc'], isTemplate),
     cover: path(o['cover-image'], isCoverImage),
   };
@@ -123,6 +129,7 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
   if (c.toc) body.toc = true;
   if (c.numbering) body.numbering = c.numbering;
   if (c.separator) body.separator = c.separator;
+  if (c.style) body.style = c.style;
   if (c.referenceDoc) body['reference-doc'] = c.referenceDoc;
   if (c.cover) body['cover-image'] = c.cover;
   if (!c.heading) body.heading = false;
@@ -133,7 +140,7 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
 }
 
 /** The keys Compile writes; any other in the file is whoever wrote it's. */
-const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'numbering', 'separator', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude'] as const;
+const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'numbering', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude'] as const;
 
 /**
  * A folder's Compile file; null (none) where it says nothing.

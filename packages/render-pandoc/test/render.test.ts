@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RenderFormat, RendererContext } from '@kuraa-writer/run-kit';
 import vm from 'node:vm';
+import { inflateSync } from 'node:zlib';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { pandocRenderer, pandocWasm, sealGlue, typstParts } from '../src/index.js';
 import { codeOf } from '../src/typst.js';
 import { localJobs, type LocalJobs } from './local-jobs.js';
@@ -349,6 +351,114 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/#align\(right\)\[\s*= Right/);
   });
 
+  // 0471: export styles, the workspace's, in .kuraa/styles/<id>/style.yml.
+  const FRAKTUR = readFileSync(join(import.meta.dirname, '..', '..', '..', 'tests', 'e2e', 'fixtures', 'fonts', 'KaTeX_Fraktur-Regular.ttf'));
+  const addStyle = (id: string, yaml: string, files: Record<string, Buffer | string> = {}) => {
+    const at = join(ws, '.kuraa', 'styles', id);
+    mkdirSync(join(at, 'fonts'), { recursive: true });
+    writeFileSync(join(at, 'style.yml'), yaml);
+    for (const [name, bytes] of Object.entries(files)) writeFileSync(join(at, name), bytes);
+  };
+  /** A PDF's text with its streams inflated, as far as they inflate. */
+  const pdfText = (file: string) => {
+    const bytes = readFileSync(file);
+    const parts = [bytes.toString('latin1')];
+    for (const m of bytes.toString('latin1').matchAll(/stream\r?\n/g)) {
+      const start = m.index + m[0].length;
+      const end = bytes.indexOf('endstream', start);
+      try {
+        parts.push(inflateSync(bytes.subarray(start, end)).toString('latin1'));
+      } catch { /* not deflated */ }
+    }
+    return parts.join('\n');
+  };
+  const byDefault = (id: string) => writeFileSync(join(ws, '.kuraa', 'styles.yml'), `default: ${id}\n`);
+  const MANUSCRIPT = 'name: Manuscript\nmainfont: KaTeX_Fraktur\nfontsize: 13\nlinestretch: 1.6\nmargin: 2.5cm\npapersize: a5\nfonts: [fonts/Fraktur.ttf]\n';
+
+  it('takes the workspace’s default style, the header’s own settings winning one at a time, its toc and numbering where the header says none', async () => {
+    addStyle('manuscript', `${MANUSCRIPT}toc: true\nnumber-sections: true\n`, { 'fonts/Fraktur.ttf': FRAKTUR });
+    byDefault('manuscript');
+    const html = await render(doc('---\ntitle: The Coast\nfontsize: 10pt\nnumber-sections: false\n---\n\n# Arrival\n\nThe boat.\n'), 'html');
+    expect(html).toMatchObject({ ok: true, message: 'Rendered to HTML. Styled by Manuscript.' });
+    const page = readFileSync(html.file!, 'utf8');
+    expect(page).toContain('font-family: "KaTeX_Fraktur", serif;');
+    expect(page).toContain('line-height: 1.6;');
+    expect(page).toContain('font-size: 10pt;');
+    expect(page).not.toContain('13pt');
+    expect(page).toContain('padding-left: 2.5cm;');
+    expect(page).toMatch(/id="TOC"|role="doc-toc"/);
+    expect(page).not.toMatch(/class="header-section-number"/);
+    // Its font in the page, embedded.
+    expect(page).toMatch(/@font-face \{\s*font-family: "KaTeX_Fraktur";\s*font-weight: 400;\s*font-style: normal;\s*src: url\("?data:font\/[a-z0-9.+-]+;base64,AAEAAA/);
+  });
+
+  it('takes the style its header names in place of the workspace’s, by name or by its YAML file’s path; says what it could not have', async () => {
+    addStyle('manuscript', MANUSCRIPT, { 'fonts/Fraktur.ttf': FRAKTUR });
+    addStyle('plain', 'name: Plain\nlinestretch: 1.1\nmainfont: Not "a" font\nleading: 3\n');
+    byDefault('manuscript');
+    const named = await render(doc('---\nstyle: plain\n---\n\nThe boat.\n'), 'html');
+    expect(named.ok).toBe(true);
+    expect(named.message).toContain('Styled by Plain.');
+    expect(named.message).toContain('Of the style, left out: mainfont is not the name of a font; leading is not a setting a style has.');
+    const page = readFileSync(named.file!, 'utf8');
+    expect(page).toContain('line-height: 1.1;');
+    expect(page).not.toContain('KaTeX_Fraktur');
+    writeFileSync(join(ws, 'novel', 'mine.yml'), 'linestretch: 2\n');
+    const byPath = await render(doc('---\nstyle: mine.yml\n---\n\nThe boat.\n'), 'html');
+    expect(byPath.message).toBe('Rendered to HTML. Styled by mine.');
+    expect(readFileSync(byPath.file!, 'utf8')).toContain('line-height: 2;');
+    const gone = await render(doc('---\nstyle: nowhere\n---\n\nThe boat.\n'), 'html');
+    expect(gone).toMatchObject({ ok: true, message: 'Rendered to HTML. The style nowhere, which the header names, could not be found, and the document was rendered without it.' });
+    const outside = await render(doc('---\nstyle: ../../elsewhere.yml\n---\n\nThe boat.\n'), 'html');
+    expect(outside.message).toMatch(/is neither a style’s name nor a style’s YAML file/);
+  });
+
+  it('gives an EPUB the style as a stylesheet after pandoc’s own, its fonts embedded', async () => {
+    addStyle('manuscript', MANUSCRIPT, { 'fonts/Fraktur.ttf': FRAKTUR });
+    byDefault('manuscript');
+    const epub = await render(doc('---\ntitle: The Coast\n---\n\n# Arrival\n\nThe boat.\n'), 'epub');
+    expect(epub).toMatchObject({ ok: true, message: 'Rendered to EPUB. Styled by Manuscript.' });
+    const files = entries(epub.file!);
+    expect(files).toContain('EPUB/fonts/Fraktur.ttf');
+    const sheets = files.filter((f) => /^EPUB\/styles\/.+\.css$/.test(f)).map((f) => unzip(epub.file!, f)).join('\n');
+    // pandoc's own rules kept, then the style's.
+    expect(sheets).toContain('nav#toc ol');
+    expect(sheets).toMatch(/html \{\s*font-family: "KaTeX_Fraktur", serif;\s*font-size: 13pt;\s*line-height: 1.6;/);
+    expect(sheets).toContain('src: url("../fonts/Fraktur.ttf")');
+  });
+
+  it.skipIf(!typstParts())('makes a PDF in the style: its paper, margins and size, its font given to Typst, its own Typst template', async () => {
+    addStyle('manuscript', MANUSCRIPT, { 'fonts/Fraktur.ttf': FRAKTUR });
+    byDefault('manuscript');
+    const pdf = await render(doc('---\ntitle: The Coast\n---\n\nThe boat.\n'), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF. Styled by Manuscript.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toContain('paper: "a5"');
+    expect(typ).toContain('margin: (x: 2.5cm,y: 2.5cm,)');
+    expect(typ).toContain('font: ("KaTeX_Fraktur",)');
+    expect(typ).toContain('fontsize: 13pt');
+    // The font is in the PDF (in its streams, compressed): Typst had it.
+    expect(pdfText(pdf.file!)).toMatch(/\/BaseFont ?\/[A-Z]{6}\+KaTeX_Fraktur/);
+    if (jobs) expect(Object.keys(jobs.jobs.findLast((j) => j.program === 'typst')!.files)).toContain('work/fonts/Fraktur.ttf');
+    // A Typst template of its own: a file exporting conf, as pandoc's own.
+    addStyle('own', 'name: Own\nformat:\n  pdf:\n    template: page.typ\n', { 'page.typ': '#let conf(..args, doc) = [Own page. #doc]\n' });
+    const own = await render(doc('---\nstyle: own\n---\n\nThe boat.\n'), 'pdf');
+    expect(own).toMatchObject({ ok: true, message: 'Rendered to PDF. Styled by Own.' });
+    expect(readFileSync(join(scratch, 'out', 'document.typ'), 'utf8')).toContain('#import "/work/ws/.kuraa/styles/own/page.typ": conf');
+  });
+
+  it('gives Word the style’s Word template where the header names none', async () => {
+    // A Word template: a Word file whose Normal style is in a font of its own.
+    const made = await render(doc('Words.\n'), 'docx');
+    const parts = unzipSync(new Uint8Array(readFileSync(made.file!)));
+    parts['word/styles.xml'] = strToU8(strFromU8(parts['word/styles.xml']!).replace('<w:style w:type="paragraph" w:default="1" w:styleId="Normal">', '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:rFonts w:ascii="Template Face" w:hAnsi="Template Face"/></w:rPr>'));
+    addStyle('word', 'name: Word\nformat:\n  docx:\n    reference-doc: house.docx\n', { 'house.docx': Buffer.from(zipSync(parts)) });
+    byDefault('word');
+    const docx = await render(doc('Words.\n'), 'docx');
+    expect(docx).toMatchObject({ ok: true, message: 'Rendered to Word. Styled by Word.' });
+    expect(unzip(docx.file!, 'word/styles.xml')).toContain('Template Face');
+  });
+
   it('copies in only what the host gives: nothing outside the workspace, nothing of .git; what cannot be had, its description', async () => {
     const input = doc(`Words.\n\n![Outside](../../outside.png)\n\n![Hosts](/etc/hosts)\n\n![Git](../.git/config)\n\n![Web](https://example.org/x.png)\n\n<img src="../.git/config">\n`);
     const r = await render(input, 'html');
@@ -358,8 +468,8 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(page).not.toContain('SECRET-GIT');
     expect(page).not.toContain(Buffer.from('SECRET-GIT').toString('base64'));
     expect(page).toContain('Outside');
-    // Asked of the host only for what is in the workspace.
-    expect(asked).toEqual(['.git/config']);
+    // Asked of the host only for what is in the workspace: and which style the workspace takes by default (0471).
+    expect(asked).toEqual(['.git/config', '.kuraa/styles.yml']);
   });
 
   it.skipIf(!typstParts())('a document’s own Typst reads nothing but the copies, and gets no package', async () => {

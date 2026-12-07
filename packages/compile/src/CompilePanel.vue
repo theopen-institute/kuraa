@@ -274,6 +274,7 @@ async function compile() {
       toc: toc.value,
       ...(numbering.value !== 'none' ? { numbering: numbering.value } : {}),
       ...(separator.value.trim() ? { separator: separator.value.trim() } : {}),
+      ...(settingsOf(f)?.style ? { style: settingsOf(f)!.style! } : {}),
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
     };

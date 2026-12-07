@@ -35,19 +35,19 @@ describe('Compile’s file in a folder (0093)', () => {
 });
 
 describe('a book’s own settings (0106)', () => {
-  it('says its title page, table of contents, numbering, separator, Word template and cover; and whether a folder’s documents have titles', () => {
+  it('says its title page, table of contents, numbering, separator, export style (0471), Word template and cover; and whether a folder’s documents have titles', () => {
     const c = readCompile('novel', [
-      'subtitle: A novel', 'author: Ada Byron', 'toc: true', 'numbering: chapters', 'separator: "#"',
+      'subtitle: A novel', 'author: Ada Byron', 'toc: true', 'numbering: chapters', 'separator: "#"', 'style: manuscript',
       'reference-doc: templates/manuscript.docx', 'cover-image: art/cover.JPG', 'titles: false', 'format: epub',
     ].join('\n'));
     expect(c).toEqual(folder('novel', {
-      subtitle: 'A novel', author: 'Ada Byron', toc: true, numbering: 'chapters', separator: '#',
+      subtitle: 'A novel', author: 'Ada Byron', toc: true, numbering: 'chapters', separator: '#', style: 'manuscript',
       referenceDoc: 'templates/manuscript.docx', cover: 'art/cover.JPG', titles: false, format: 'epub',
     }));
     expect(readCompile('novel', writeCompile(c)!)).toEqual(c);
     // What it does not say well is passed over.
-    const bad = readCompile('', 'numbering: roman\nreference-doc: notes.md\ncover-image: ../cover.png\ntoc: yes\nsubtitle: 1984\n');
-    expect([bad.numbering, bad.referenceDoc, bad.cover, bad.toc, bad.subtitle]).toEqual([null, null, null, false, '1984']);
+    const bad = readCompile('', 'numbering: roman\nreference-doc: notes.md\ncover-image: ../cover.png\ntoc: yes\nsubtitle: 1984\nstyle: ../My Style\n');
+    expect([bad.numbering, bad.referenceDoc, bad.cover, bad.toc, bad.subtitle, bad.style]).toEqual([null, null, null, false, '1984', null]);
     expect(noTitlesPaths([c, folder('', { titles: false }), folder('other')])).toEqual(['novel', '']);
   });
 

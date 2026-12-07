@@ -1057,14 +1057,14 @@ export class Hub {
   private scoped: { key: readonly [unknown, unknown]; list: FeatureStatus[] } | undefined;
 
   /**
-   * The device's features as switched on or off here (0417 §10: Settings › This device), by id; null where the hub
+   * The device's features as switched on or off here (0417 §10: Settings › This host), by id; null where the hub
    * keeps no settings of its own (the page then keeps them).
    */
   deviceFeatures(): Record<string, boolean> | null {
     return this.o.settings ? { ...this.o.settings.current.deviceFeatures } : null;
   }
 
-  /** What the device chose for its slots here (0417 §7: Settings › This device); null where the hub keeps no settings of its own. */
+  /** What the device chose for its slots here (0417 §7: Settings › This host); null where the hub keeps no settings of its own. */
   deviceSlots(): Record<string, string> | null {
     return this.o.settings ? { ...this.o.settings.current.deviceSlots } : null;
   }

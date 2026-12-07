@@ -55,9 +55,9 @@ What runs and which formats are on are the host's Settings (or its flags); loadi
 turning off the sandbox and naming the Podman program are flags only (`--component`,
 `--allow-unsandboxed`, `--podman`), as they choose code that runs with your rights. The desktop app
 takes `--engine` (`--engine none` for none), `--env`, `--format`, `--feature`, `--component`,
-`--allow-unsandboxed` and `--podman` too. Settings' **Host** section shows what is on, read-only, and its **You** section lets each person turn their own
+`--allow-unsandboxed` and `--podman` too. Settings' **This host** section shows what is on, read-only, and its **You** section lets each person turn their own
 editing behaviour on and off (markdown cues and footnote ordering, chunk fences), kept in their
-browser. The Host section also lists the **tools** the host knows (TeX, as TinyTeX), what each downloads, and
+browser. Settings › Components › Host also lists the **tools** the host knows (TeX, as TinyTeX), what each downloads, and
 where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
 the data folder and used only where code runs ([decision 0045](../decisions/0045-tools.md)). Every
 format the host has is on; a file of one it lacks opens as a Text file, and a PDF on a host without
@@ -90,7 +90,7 @@ contributed to the core's point for it (`contribute(ENGINES, …)`, `ENVIRONMENT
 examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
 [environments](../../packages/host/test/fixtures/environments/) and [a tool](../../packages/host/test/fixtures/tools/),
 loaded with `--component <folder>`. R (`engine-r`), Podman (`env-podman`), Pandoc (`render-pandoc`) and TinyTeX
-(`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › This device, and
+(`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › This host, and
 Settings › Components › Host lists them under *For each device*, each saying what it gives and how it stands (a tool
 with its Download or Remove there). Whether code runs at all, and which languages, stays the host's: the switch at
 the top of that list, and `--engine` and `--env`.
@@ -107,7 +107,7 @@ or a list of them: what `brings` says, all of it and nothing more. A feature's n
 it on until someone turns it off are its manifest's (`label`, `description`, `onByDefault`); a feature whose work is all
 in the page has no host module, and is known by its manifest alone (0417). Where it is switched on is its `scope`:
 `workspace` (the default), `person` (for you, in every workspace and with none open: a host part for the person
-alone) or `device` (for the device it is on, in Settings › This device: a host part only contributing to running
+alone) or `device` (for the device it is on, in Settings › This host: a host part only contributing to running
 code's points), each refused, saying why, where its host module has more (0417 §10). A feature's host part may ask
 the person for a key of theirs as a device does (`credentials`: each a name, what is entered, and a `check`): it is entered in Settings › Components ›
 You, under the feature, kept with the person's other keys and never in a workspace, and its parts have it from

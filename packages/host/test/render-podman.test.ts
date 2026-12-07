@@ -85,7 +85,7 @@ describe.skipIf(!PODMAN_OK)('rendering in Podman', () => {
     writeFileSync(join(dir, 'paper/cites.md'), '---\ntitle: Cites too\n---\n\nAs @hall2017 found.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    // Markdown here too, as Settings › Host's Render Markdown where code runs has it (0107): the R image's pandoc.
+    // Markdown here too, as Settings › This host's Render Markdown where code runs has it (0107): the R image's pandoc.
     running = await startHost({ dir, port: 0, run: { engines: ['r'], renderWhereCodeRuns: true }, ...withCode(STANDARD_CODE, { manifests: standardManifests, features: [linksFeature] }) });
   });
 

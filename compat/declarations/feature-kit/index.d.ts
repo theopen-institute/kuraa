@@ -191,7 +191,7 @@ interface Budget {
 }
 /** A person's choice for this device: follow the system (the default), or save always, or never. */
 type SaveChoice = 'system' | 'always' | 'never';
-/** This device's two choices (Settings › This device). */
+/** This device's two choices (Settings › This host). */
 interface SaveChoices {
     saveBattery: SaveChoice;
     saveData: SaveChoice;
@@ -755,7 +755,7 @@ type FeatureSettings = {
 /**
  * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
  * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components › You, kept with
- * their settings); for this device (Settings › This device, kept on it).
+ * their settings); for this device (Settings › This host, kept on it).
  */
 type FeatureScope = 'workspace' | 'person' | 'device';
 /** A feature as the host says it stands, for the open workspace (GET /api/features). */

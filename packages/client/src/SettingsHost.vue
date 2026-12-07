@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Host (decisions 0064, 0083, 0084): how the host program itself
+// Settings › This host (decisions 0064, 0083, 0084): how the host program itself
 // works, for everyone using it and every workspace on it: other computers,
 // running code's limits and permissions, new workspaces, saving. Its owner's to
 // change (0047), the ones most people need in view and the others under

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › This device (0417 §10): the features that are about the device itself (its menu bar, its pop-up menus, its
+// Settings › This host (0417 §10): the features that are about the device itself (its menu bar, its pop-up menus, its
 // taps, its notifications: `"scope": "device"`), each on or off here alone, kept on this device (featureScopes.ts), with
 // a workspace open or none; under each one on, its settings for this device (`shell.settings`' `device` panels), drawn
 // in its row. What it lacks of this device (0369) and what the shell refused of it are said in its row, as Settings ›

@@ -1,6 +1,6 @@
 // Notices (0391, step 1): what features and the core say the person should hear of while Kuraa is not in front, shown
 // as the system's notifications where the System notifications component is on for this device (a device's feature,
-// 0417 §10: Settings › This device) and the person has not turned the kind off (their settings: `features.notifications`). Shown through the device's own app (the
+// 0417 §10: Settings › This host) and the person has not turned the kind off (their settings: `features.notifications`). Shown through the device's own app (the
 // host's platform `notify`) where there is one; where there is none (a server, a browser's host), the workspace's
 // pages are told, and the component's client half shows it through the page's own. Said and forgotten.
 import { randomBytes } from './crypto.js';

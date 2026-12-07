@@ -24,6 +24,7 @@ import { insertTable, tableEnter, tableKeys, tablePlugins } from './tables.js';
 import { pandocBar } from './bar.js';
 import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.js';
 import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
+import { markerPlugin } from './markers.js';
 
 export { arrangeNotes } from './notes.js';
 export { pandocHeaderFields } from '../header.js';
@@ -357,7 +358,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);
-      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), imagePlacement()];
+      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), markerPlugin(), imagePlacement()];
       const keys = pandocKeys(schema, ctx, ext, notes);
       return [
         pandocDoc(),
@@ -370,6 +371,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         columnsPlugin(ctx),
         ...notes.plugins,
         taskPlugin(false),
+        markerPlugin(),
         // Quotation marks by the document's language, dashes and the ellipsis as typed (0274, step 4), where the person wants them.
         ...smartPunctuation({ language: () => ctx.language?.() ?? null, on: () => ctx.typing?.().smartPunctuation ?? true }),
       ];

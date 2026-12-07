@@ -26,6 +26,39 @@ export function notUnderBare(name: string): (...args: unknown[]) => never {
   };
 }
 
+/**
+ * async_hooks.AsyncLocalStorage, which bare-async-hooks has not (Bare carries no async context): a store held from
+ * `run` until what it ran settles, the latest held the one got. Less than Node's: something else running in that time
+ * gets it too, where Node's gives it only to what `run` started. The host holds in one only an identity line pasted for
+ * the act in hand (person.ts, withIdentityLine, 0454), the person's own on their own device.
+ */
+export class AsyncLocalStorage<T> {
+  #held: { store: T }[] = [];
+
+  getStore(): T | undefined {
+    return this.#held.at(-1)?.store;
+  }
+
+  run<R, A extends unknown[]>(store: T, act: (...args: A) => R, ...args: A): R {
+    const entry = { store };
+    this.#held.push(entry);
+    const drop = () => {
+      const at = this.#held.indexOf(entry);
+      if (at >= 0) this.#held.splice(at, 1);
+    };
+    let r: R;
+    try {
+      r = act(...args);
+    } catch (e) {
+      drop();
+      throw e;
+    }
+    if (r && typeof (r as { then?: unknown }).then === 'function') return Promise.resolve(r).finally(drop) as R;
+    drop();
+    return r;
+  }
+}
+
 interface Handle {
   read(buffer: Buffer, offset: number, length: number, position?: number | null): Promise<number | { bytesRead: number }>;
   write(buffer: Buffer, offset: number, length: number, position?: number | null): Promise<number | { bytesWritten: number }>;

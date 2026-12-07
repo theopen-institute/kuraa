@@ -227,7 +227,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     // As a member, unless the link says admin (0066).
     await expect(dialog).toContainText('can read and change everything in this workspace');
     await dialog.getByTestId('invite-admin').check();
-    await expect(dialog).toContainText('the same say as you');
+    await expect(dialog).toContainText('make admins, and remove anyone');
     // A link for anyone makes no admins (0112): the choice goes, and the link is for members.
     await dialog.getByTestId('invite-anyone').click();
     await expect(dialog.getByTestId('invite-admin')).toHaveCount(0);
@@ -433,7 +433,7 @@ test('a workspace in a folder a cloud service keeps is said to be, and moved out
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await expect(page.getByTestId('workspace-name')).toHaveText('notes');
     const notice = page.getByTestId('notice');
-    await expect(notice).toContainText('in a folder Dropbox keeps in sync');
+    await expect(notice).toContainText('in a folder Dropbox syncs');
     await notice.getByTestId('move-out-of-cloud').click();
     await expect(page.getByTestId('ask')).toContainText(`into ${root}`);
     await page.getByTestId('ask').getByRole('button', { name: 'Move', exact: true }).click();

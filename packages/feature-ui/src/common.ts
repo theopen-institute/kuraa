@@ -115,6 +115,8 @@ button.primary.danger:hover:not(:disabled) { background: var(--warn); }
 .pref-group > .pref-hint { grid-column: auto; }
 .pref-check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-8); align-items: start; }
 .pref-check > input { margin: 3px 0 0; }
+/* The box and its words, one label: a finger's height on a touch screen (0318). */
+@media (pointer: coarse) { .pref-check { min-height: 44px; } }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: var(--fs-12_5); }
 .pref-hint.flag, .pref-hint.warn { color: var(--warn); }
 .pref-note { color: var(--muted); font-size: var(--fs-12_5); margin: 0; }

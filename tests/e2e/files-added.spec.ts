@@ -120,7 +120,7 @@ test('large files are asked about first: cancelled, nothing is added', async ({ 
   await expect(dialog.getByTestId('add-file')).toHaveCount(2);
   await expect(dialog.getByTestId('add-file').first()).toContainText('Recording.wav');
   await expect(dialog.getByTestId('add-files-total')).toContainText('Adds 11 MB');
-  await expect(dialog.getByTestId('add-files-total')).toContainText('even if it is deleted later');
+  await expect(dialog.getByTestId('add-files-total')).toContainText('even if deleted later');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toHaveCount(0);
   expect(existsSync(join(E2E.dir, folder, 'Recording.wav'))).toBe(false);

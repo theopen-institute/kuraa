@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/host-kit",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "The kit a Kuraa component's host half is written against: its context (defineHost, kuraa.host), person parts, credentials, downloads, kept files, the core's host points and the host's services.",
   "private": true,
   "type": "module",

@@ -66,7 +66,8 @@ breaks told. CI's Check workflow runs the same comparison (`pnpm compat`) on eve
 
 Its notes are written first ([0261](../decisions/0261-release-notes-written-before-releasing.md)). The
 first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning
-when devices on the last version and this one no longer work together, the decision records added, and
+when devices on the last version and this one no longer work together (or, where the protocol changed and
+they still sync, says so, for you to say what an older device misses), the decision records added, and
 every merge (`node scripts/release-notes.mjs v0.1.0 v0.2.0` shows the draft for any range). Write them for
 the people who will install it, delete the draft's first line, and run the same command again: the notes go
 in the tag's message, and the Release workflow publishes them, on the release's page and in `latest.json`, so

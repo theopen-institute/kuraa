@@ -453,8 +453,8 @@ const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
   workspaceMenu: (at, more, o) => openWorkspaceMenu(at, more, o),
-  // The sidebar's ⚙ (0304): at You, whatever is open; ⌘, opens at what is in front of you.
-  settings: () => openSettings('you'),
+  // The sidebar's ⚙ (0304): at You, as everywhere a section isn't asked for (0483).
+  settings: () => openSettings(),
   syncTrouble: () => showTrouble(),
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
@@ -714,12 +714,8 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
 });
 if (stopLinks) onBeforeUnmount(stopLinks);
 
-// The Settings window (0060, 0064): opened at what is asked for, or at what is in front of you (settingsWindow.ts).
-const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, openSettingsHere, hostSettingsSaved } = useSettingsWindow({
-  docMenu,
-  documentOpen: () => !!(path.value && type.value && !viewing.value),
-  workspaceOpen: () => !!workspace.value,
-});
+// The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
+const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });
 
 
 /**
@@ -837,7 +833,6 @@ useAppKeys({
   setNavHidden,
   notice,
   showReleaseNotes: (releases) => (releaseNotes.value = releases),
-  openSettingsHere: () => openSettingsHere(),
   openSettings: () => openSettings(),
   toggleHelp,
   newDocument: () => newDocument(),

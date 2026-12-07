@@ -2,7 +2,7 @@
 
 ## Settings
 
-**Settings…** in the menu's **You** section, or ⌥⌘, (Ctrl+Alt+,; ⌘, is the menu's own), opens
+**Settings…** in the menu's **You** section, or ⌘, (Ctrl+,) or ⌥⌘, (Ctrl+Alt+,), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
@@ -395,12 +395,12 @@ here where there is more than one; on this computer, or in this browser), **Docu
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, which feature does what where several
 offer to, and removing it from the list; in the workspace) and **Host** (its settings, only its owner changes them; and every component
-it has; your personal backup is in its You tab, with its settings for the open workspace). **Settings…** at
-the foot of ＋'s menu (▾ beside ＋) opens it at the workspace (with none open, **Settings…** in the
-menu of the workspace's name, at You); in that menu, ⟳ at the right of a workspace's row, where it
-syncs, syncs it now (with how many saves your backup lacks); ⌘, (Ctrl+,) at the open document
-(else the workspace); **Document settings…** and right-clicking a file at the document; ⌥⌘, where you
-left it. A light left of the workspace's name
+it has; your personal backup is in its You tab, with its settings for the open workspace). Settings opens at
+**You**, however it is opened (**Settings…** in the menu of the workspace's name, ⌘, or Ctrl+,, ⌥⌘, or
+Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
+file open it at the document, a component's link at its own settings
+([0483](../decisions/0483-settings-open-at-you.md)). In the menu of the workspace's name, ⟳ at the right
+of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name
 says whether you are connected (green), and its tooltip who else is here. In a document, each other person
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their
 cursor is on (their name on hover); their cursor itself is shown only while they type

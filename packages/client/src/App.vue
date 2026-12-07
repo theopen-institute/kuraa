@@ -8,6 +8,7 @@ import { type DocumentVersion, type DocumentVersionFrame, type OpenIn, type Room
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
+import { followDragsOut } from './dragOut.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { fileTypeChoices } from './tree.js';
 import { workspacePath, type DocumentType } from '@kuraa-writer/kernel';
@@ -673,6 +674,15 @@ async function openIn(id: string, p?: string): Promise<boolean> {
 // A notification clicked (0391): its workspace, and its document.
 const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(({ workspace: id, path: p }) => void openIn(id, p));
 if (stopNoticeOpen) onBeforeUnmount(stopNoticeOpen);
+
+// A workspace file's row dragged out of the page, into the Finder or another app, copies the file there (0469): where
+// the app gives drags files and the workspace is on this computer.
+onBeforeUnmount(
+  followDragsOut({
+    service: () => (workspace.value?.opensFiles ? (props.shell.platform?.get('dragOut') ?? null) : null),
+    where: (p) => api.value.dragOut(p),
+  }),
+);
 
 // Links to Kuraa from other apps (0391, step 2: appLinks.ts), one at a time, in the order they came.
 let following = Promise.resolve();

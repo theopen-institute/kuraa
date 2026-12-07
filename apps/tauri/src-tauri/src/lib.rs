@@ -18,6 +18,8 @@ mod desktop;
 #[cfg(desktop)]
 mod device;
 #[cfg(desktop)]
+mod drag_out;
+#[cfg(desktop)]
 mod haptics;
 #[cfg(desktop)]
 mod host;

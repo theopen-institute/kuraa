@@ -417,6 +417,8 @@ pub fn run() {
             bridge::closing_saved,
             bridge::closing_steps,
             bridge::quit_now,
+            bridge::drag_out,
+            bridge::drag_out_end,
             #[cfg(feature = "test-control")]
             bridge::test_result,
         ])
@@ -498,6 +500,9 @@ pub fn run() {
                 })
                 .on_download(move |_, event| download(&downloads, event))
                 .build()?;
+            // A file's row dragged out of the page, into the Finder or another app, copies the file there (0469).
+            #[cfg(target_os = "macos")]
+            let _ = window.with_webview(|w| crate::drag_out::install(w.inner()));
             // The pages' own background, so nothing flashes white before the first one shows.
             let dark = window.theme().map(|t| t == Theme::Dark).unwrap_or(false);
             let _ = window.set_background_color(Some(if dark { (0x17, 0x17, 0x16, 0xff).into() } else { (0xfb, 0xfa, 0xf8, 0xff).into() }));

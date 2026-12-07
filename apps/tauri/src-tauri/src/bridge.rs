@@ -47,6 +47,10 @@ pub fn platform_report() -> Value {
     }
     // Links to Kuraa from other apps (0391, step 2).
     report.insert("links".into(), json!("1.0"));
+    // Files dragged out of the page into other apps (0469), where the webview's drags can be given them: a Mac's.
+    if crate::drag_out::offered() {
+        report.insert("dragOut".into(), json!("1.0"));
+    }
     // The system's notifications (0391), from the app as it is bundled.
     if crate::notifications::offered() {
         report.insert("notify".into(), json!("1.1"));
@@ -238,6 +242,22 @@ pub async fn notify_allow(app: AppHandle, webview: Webview) -> Result<bool, Stri
 pub fn links_take(app: AppHandle, webview: Webview) -> Result<Vec<String>, String> {
     only(&app, &webview, OWN)?;
     Ok(crate::links::take())
+}
+
+/// The files of the drag under way, for other apps to take a copy of (0469): from this app's own pages alone, as they
+/// are this computer's. Not async, so it and the drag's end are run in the order the page said them.
+#[tauri::command]
+pub fn drag_out(app: AppHandle, webview: Webview, paths: Vec<String>) -> Result<(), String> {
+    only(&app, &webview, OWN)?;
+    crate::drag_out::carry(paths)
+}
+
+/// The drag is over (0469).
+#[tauri::command]
+pub fn drag_out_end(app: AppHandle, webview: Webview) -> Result<(), String> {
+    only(&app, &webview, OWN)?;
+    crate::drag_out::end();
+    Ok(())
 }
 
 /// Take a word as spelled right from now on, in the system's dictionary.

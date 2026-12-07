@@ -497,7 +497,9 @@ jobs:
     environment:
       name: release
       deployment: false
-    runs-on: macos-latest
+    # Xcode 27's image, not macos-latest's Xcode 26: App Store Connect takes only apps built with the iOS 27 SDK or
+    # later from April 2027 (ITMS-90725, on 0.25.0's upload). Its default Xcode is the one used.
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
       TAG: ${{ needs.tag.outputs.tag }}
@@ -536,8 +538,9 @@ jobs:
           path: |
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-ios-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
-          restore-keys: es-git-ios-
+          # The image's Xcode in the key: libgit2 built again with a new iOS SDK, not one built with the last.
+          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-ios-xcode-27-
       - name: libgit2 for iOS
         if: env.IOS_SKIP != '1'
         run: |

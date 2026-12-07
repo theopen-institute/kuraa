@@ -43,7 +43,8 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.build == 'true'
-    runs-on: macos-latest
+    # Xcode 27's image, as the Release workflow's ios job builds on (ITMS-90725: the iOS 27 SDK from April 2027).
+    runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,8 +60,9 @@ jobs:
           path: |
             packages/git-native/build/work/es-git/target
             ~/.cargo/registry
-          key: es-git-ios-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
-          restore-keys: es-git-ios-
+          # The image's Xcode in the key: libgit2 built again with a new iOS SDK, not one built with the last.
+          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-ios-xcode-27-
       - name: libgit2 for iOS
         run: |
           node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios

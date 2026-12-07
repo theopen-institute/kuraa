@@ -233,6 +233,13 @@ admins (M9); then the low findings.
   its code for a new one withdraws it first (`DELETE /pair/<id>`), so an approval in its last seconds is refused, or,
   where it came first, taken. Left of L8: a key kept for a tab is not revoked when the tab is closed (a page cannot
   tell closing from reloading) or when its session ends elsewhere.
+- **Step 11, what asks is said first** (W4). Words typed on the device holding your identity (Add a device…, Move…)
+  open the device's request and stop there: what it is called is said, and nothing is signed for it until its person
+  says it is theirs (**It’s mine**, or **Move it there**; `/api/person/asking`). **Not mine** signs nothing and leaves its
+  words standing on the other device, to be typed again; the panel closed meanwhile says no. The pairing waits for the
+  answer (`ASK_MS`, two minutes, on both sides: the exchange's own 20 seconds no longer run while a person decides). A
+  browser approving another (Approve a browser) says what browser asks and how long ago (`waited`), and approves only
+  on **Approve it**, as the app's approval already did.
 
 ## Order
 
@@ -246,4 +253,5 @@ admins (M9); then the low findings.
 8. M9.
 9. L4, L6, L9, L11.
 10. L3, L5, L7, L8, L10, L12.
-11. W3 and W4.
+11. W4.
+12. W3.

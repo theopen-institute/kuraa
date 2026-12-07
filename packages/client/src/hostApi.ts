@@ -1,6 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
-import type { PersonInfo } from './shell.js';
+import type { DeviceAsking, PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import { IDENTITY_LINE_HEADER, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
@@ -240,10 +240,12 @@ export class HostApi {
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
-  /** Add a device by the words it shows (0454): what it is called, and its signing key. */
-  addDevice(words: string) { return this.json<{ key: string; name: string }>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
-  /** Move your identity to the device showing these words (0454): what it is called, and its signing key. */
-  moveIdentity(words: string) { return this.json<{ key: string; name: string }>('/api/person/move', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
+  addDevice(words: string) { return this.json<DeviceAsking>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer (0473 W4). */
+  moveIdentity(words: string) { return this.json<DeviceAsking>('/api/person/move', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** A device's request answered (0473 W4): yes, what it is called and its signing key once added (or moved to); no, `declined`. */
+  answerAsking(asking: string, yes: boolean) { return this.json<{ key: string; name: string } | { declined: true }>('/api/person/asking', { method: 'POST', body: JSON.stringify({ asking, yes }) }); }
   /** Keep your identity on this device alone (0454), moved to a key made here. */
   keepIdentityHere() { return this.json('/api/person/keep-here', { method: 'POST' }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }

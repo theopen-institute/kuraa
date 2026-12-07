@@ -173,6 +173,9 @@ test('someone with only a browser joins from a link, and someone with the app ap
     if (await boConfirm.isVisible()) await boConfirm.click();
     await page.getByTestId('auth-approve-code').fill(boCode);
     await page.getByTestId('auth-approve').click();
+    // Which browser asks, said first (0473 W4).
+    await expect(page.getByTestId('auth-approve-asking')).toContainText('asks to be signed in as you');
+    await page.getByTestId('auth-approve-yes').click();
     await expect(page.getByText('Approved, with a key of its own')).toBeVisible({ timeout: 30_000 });
     await laptop.getByTestId('auth-make-passkey').click();
     await laptop.getByTestId('auth-lock-keys').click();

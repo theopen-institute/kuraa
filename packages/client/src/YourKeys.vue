@@ -20,7 +20,7 @@ import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
-import type { PersonInfo, PersonShell, Shell } from './shell.js';
+import type { DeviceAsking, PersonInfo, PersonShell, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
@@ -119,6 +119,10 @@ watch(sub, (open) => {
   words.value = false;
   addKind.value = 'device';
   emit('sub', !!open);
+  // A device asking left unanswered as the panel closes (0473 W4): said no, so nothing is signed for it.
+  const a = asking.value;
+  asking.value = null;
+  if (a) void person.value?.answer(a.asking, false);
 });
 
 async function done(error: string | null, what: string) {
@@ -152,12 +156,38 @@ async function moveIt() {
   try {
     const got = await person.value.move(moveWords.value.trim());
     if (typeof got === 'string') return void (await done(got, ''));
-    moveWords.value = '';
-    if (props.hub) await props.hub.changeYou({ identityHolder: got.key }).catch(() => undefined);
-    sub.value = null;
-    await done(null, S.account.moved(got.name));
+    // What asks, said first (0473 W4): moved only once you say it is yours.
+    asking.value = { ...got, kind: 'move' };
   } finally {
     moving.value = false;
+  }
+}
+
+/** A device asking, by the words typed here, to be yours or to keep your identity (0473 W4): answered before anything is signed. */
+const asking = shallowRef<(DeviceAsking & { kind: 'device' | 'move' }) | null>(null);
+const answering = ref(false);
+async function answerAsking(yes: boolean) {
+  const a = asking.value;
+  if (!person.value || !a || answering.value) return;
+  answering.value = true;
+  try {
+    const got = await person.value.answer(a.asking, yes);
+    asking.value = null;
+    if (typeof got === 'string') return void (await done(got, ''));
+    if (a.kind === 'move') {
+      moveWords.value = '';
+      if (!got) return void (await done(null, S.account.notMoved(a.name)));
+      if (props.hub) await props.hub.changeYou({ identityHolder: got.key }).catch(() => undefined);
+      sub.value = null;
+      return void (await done(null, S.account.moved(got.name)));
+    }
+    addWords.value = '';
+    if (!got) return void (await done(null, S.account.notAdded(a.name)));
+    // Its name among your devices at once, before it says it in a workspace (as a browser's is: step 1).
+    await approvedBrowser(got.key, got.name);
+    await done(null, S.account.added(got.name));
+  } finally {
+    answering.value = false;
   }
 }
 /** Kept here now, moved by the device that had it. */
@@ -217,10 +247,8 @@ async function addDevice() {
   try {
     const got = await person.value.addDevice(addWords.value.trim());
     if (typeof got === 'string') return void (await done(got, ''));
-    addWords.value = '';
-    // Its name among your devices at once, before it says it in a workspace (as a browser's is: step 1).
-    await approvedBrowser(got.key, got.name);
-    await done(null, S.account.added(got.name));
+    // What asks, said first (0473 W4): vouched for only once you say it is yours.
+    asking.value = { ...got, kind: 'device' };
   } finally {
     adding.value = false;
   }
@@ -355,7 +383,15 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     <!-- A computer or phone (0454): it shows three words, typed here, and this device vouches for it. -->
     <form v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
       <p class="menu-facts">{{ S.account.addDeviceWords }}</p>
-      <div class="person-row">
+      <div v-if="asking?.kind === 'device'" role="alertdialog" :aria-label="S.account.asks(asking.name)" data-testid="device-asking">
+        <p>{{ S.account.asks(asking.name) }}</p>
+        <p class="menu-facts">{{ S.account.asksAbout }}</p>
+        <div class="menu-actions">
+          <button type="button" class="primary" :disabled="answering" data-testid="device-asking-yes" @click="answerAsking(true)">{{ S.account.asksYes }}</button>
+          <button type="button" :disabled="answering" data-testid="device-asking-no" @click="answerAsking(false)">{{ S.account.asksNo }}</button>
+        </div>
+      </div>
+      <div v-else class="person-row">
         <input v-model="addWords" :placeholder="S.account.addDevicePlaceholder" :aria-label="S.account.addDeviceLabel" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="add-device-words">
         <button type="submit" class="primary" :disabled="!addWords.trim() || adding" data-testid="add-device">{{ S.account.addDeviceGo }}</button>
       </div>
@@ -367,7 +403,15 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     <!-- Moving your identity (0454): the device to keep it shows three words, typed on the one keeping it now. -->
     <form v-if="sub === 'move' && person && me?.identity?.keyHere" class="settings-part" data-testid="subpanel-move" @submit.prevent="moveIt">
       <p class="menu-facts">{{ S.account.moveAbout }}</p>
-      <div class="person-row">
+      <div v-if="asking?.kind === 'move'" role="alertdialog" :aria-label="S.account.movingAsks(asking.name)" data-testid="move-asking">
+        <p>{{ S.account.movingAsks(asking.name) }}</p>
+        <p class="menu-facts">{{ S.account.asksAbout }}</p>
+        <div class="menu-actions">
+          <button type="button" class="primary" :disabled="answering" data-testid="move-asking-yes" @click="answerAsking(true)">{{ S.account.movingYes }}</button>
+          <button type="button" :disabled="answering" data-testid="move-asking-no" @click="answerAsking(false)">{{ S.account.asksNo }}</button>
+        </div>
+      </div>
+      <div v-else class="person-row">
         <input v-model="moveWords" v-focus :placeholder="S.account.movePlaceholder" :aria-label="S.account.moveLabel" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="move-words">
         <button type="submit" class="primary" :disabled="!moveWords.trim() || moving" data-testid="move">{{ S.account.moveGo }}</button>
       </div>

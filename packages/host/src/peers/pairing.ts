@@ -17,7 +17,8 @@
 // carries a request (the new device's signing key; the key it would hold your identity by), and the computer typing
 // the words answers it with a reply (a vouch, or a move signed so far), sealed under the same key; the offering one
 // answers that with a last word (a move signed whole) and the code is spent. Each side does what the other's message
-// asks only once it has it, so either may stop between, and nothing is kept by halves.
+// asks only once it has it, so either may stop between, and nothing is kept by halves. The request is shown to the
+// person typing before it is answered (0473 W4), so both sides wait for them then (ASK_MS), not the exchange's limit.
 //
 // The computer offering the code is OPAQUE's server: it registers the password with
 // itself (the record never leaves it), and each computer that connects is a client
@@ -62,6 +63,11 @@ export const OFFER_MS = 10 * 60_000;
 export const REDEEM_MS = 60_000;
 /** How long one exchange may take once connected. */
 const EXCHANGE_MS = 20_000;
+/**
+ * How long a device's request may wait, once its line is open on the computer that typed the words, for its person to
+ * say it is theirs (0473 W4): what asks is shown there before anything is answered.
+ */
+export const ASK_MS = 2 * 60_000;
 /** After wrong words, how long a redeemer waits for another offer on the nameplate before saying so. */
 const WRONG_GRACE_MS = 5_000;
 /** Offers on the same nameplate a redeemer tries before it stops (another's offer on the same word, or a decoy). */
@@ -221,7 +227,7 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
       conns.add(conn);
       conn.on('error', () => undefined);
       conn.on('close', () => conns.delete(conn));
-      const giveUp = setTimeout(() => conn.destroy(), EXCHANGE_MS);
+      let giveUp = setTimeout(() => conn.destroy(), EXCHANGE_MS);
       giveUp.unref?.();
       let state: string | null = null;
       let keys: ReturnType<typeof keysOf> | null = null;
@@ -245,6 +251,12 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
             state = null;
             keys = keysOf(sessionKey);
             ch.send({ t: 'line', kind, ...seal(keys.box, kind, line) });
+            // A request (0473 W4): its reply waits for a person on the other computer to say this device is theirs.
+            if (o.answer) {
+              clearTimeout(giveUp);
+              giveUp = setTimeout(() => conn.destroy(), ASK_MS + EXCHANGE_MS);
+              giveUp.unref?.();
+            }
           } else if (m?.t === 'reply' && keys && o.answer && typeof m.nonce === 'string' && typeof m.box === 'string') {
             const reply = open(keys.box, `${kind}/reply`, m.nonce, m.box);
             if (reply === null) return void conn.destroy();
@@ -309,7 +321,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
       let busy = false;
       const waiting: SwarmConnection[] = [];
       let grace: NodeJS.Timeout | undefined;
-      const fail = (e: PairError) => {
+      const fail = (e: Error) => {
         clearTimeout(timer);
         clearTimeout(grace);
         reject(e);
@@ -335,6 +347,8 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
           busy = false;
           if (!ok) {
             conn.destroy();
+            // Gone while its request was shown here (0473 W4): the search is over, so said now.
+            if (shown) return fail(new PairError(asked ? 'The other device did not finish: show its words again there, and type them here' : 'The other device stopped waiting before you answered: show its words again there, and type them here', 'nobody'));
             if (tried >= PEERS_TRIED && wrong) fail(new PairError('The words do not match the code: check them, or ask for a new code', 'words'));
             else next();
             // Wrong words, and no other offer on the first word waiting: said soon, not when the search would end.
@@ -347,8 +361,10 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
             }
           }
         };
-        const giveUp = setTimeout(() => done(false), EXCHANGE_MS);
+        let giveUp = setTimeout(() => done(false), EXCHANGE_MS);
         giveUp.unref?.();
+        /** An answered kind's line shown to `respond` (0473 W4): its person deciding, with no limit here but theirs. */
+        let shown = false;
         let keys: ReturnType<typeof keysOf> | null = null;
         let start: Awaited<ReturnType<typeof opaque.clientStartLogin>> | null = null;
         /** An answered kind's line, replied to: waiting for the last word. */
@@ -377,10 +393,26 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
               if (isAnswered(m.kind)) {
                 // Not to be answered here (typed where another kind was asked for): given back, to say so.
                 if (!o.respond) return settle({ kind: m.kind, line });
-                const reply = await o.respond(m.kind, line);
+                // Shown to its person (0473 W4): the search ends here, and `respond` takes as long as they do (ASK_MS
+                // on the other side); refused, or thrown, the redemption ends with its reason.
+                shown = true;
+                clearTimeout(giveUp);
+                clearTimeout(timer);
+                clearTimeout(grace);
+                let reply: string;
+                try {
+                  reply = await o.respond(m.kind, line);
+                } catch (e) {
+                  if (settled) return;
+                  settled = true;
+                  conn.destroy();
+                  return fail(e as Error);
+                }
                 if (settled) return;
                 asked = { kind: m.kind, line };
                 ch.send({ t: 'reply', ...seal(keys.box, `${m.kind}/reply`, reply) });
+                giveUp = setTimeout(() => done(false), EXCHANGE_MS);
+                giveUp.unref?.();
                 return;
               }
               ch.send({ t: 'got', mac: gotMac(keys.got).toString('base64url') });

@@ -36,6 +36,11 @@ export interface ContextItem {
   title?: string;
   /** In italics, standing out as something new (Add a workspace…); the System's menu shows its words plain. */
   emphasis?: boolean;
+  /**
+   * A line to read rather than choose (0461: why a workspace may be missing): its words wrapped to the width the other
+   * items give the menu, in place of widening it to theirs; muted, a size down.
+   */
+  note?: boolean;
 }
 
 /** An action as an icon at the right of an item's row: what it does is its tooltip. */
@@ -199,7 +204,7 @@ function swallowTap(down: PointerEvent) {
           >
             <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, emphasis: item.emphasis }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
+          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, emphasis: item.emphasis, note: item.note }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
             <span v-if="checks" class="context-check" aria-hidden="true" /><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem

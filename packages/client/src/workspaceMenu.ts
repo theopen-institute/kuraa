@@ -92,6 +92,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       label: s.elsewhereNote,
       run: () => undefined,
       disabled: true,
+      note: true,
       testid: 'workspace-yours-note',
       divided: !s.elsewhere?.length && s.workspaces.length > 0,
     }] : []),

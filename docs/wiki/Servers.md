@@ -97,8 +97,12 @@ Your device reaches the server for this over the DHT (as pairing words do), not 
 own computer. A server that could not listen there when it started (no network) shows no words: `server pair` tries
 again, and says why where it still cannot. Being its owner or an admin lets a device hand the server invite links for
 a server, nothing else: the workspace's devices still check that each is the workspace owner's. A device proves who is
-asking by its identity's key, signed over that one connection; no secret for a role is kept, so taking someone off
-ends what all their devices can do at once. The server keeps its owner and admins in `people.json`.
+asking by its identity's key, signed over that one connection; a device of yours that does not keep your identity
+signs with its own key, which your identity vouched for, and the server counts it while your identity still does
+([0473](../decisions/0473-the-second-identity-review.md)): a device you removed from your devices is refused, once a
+workspace the server holds says so or a recovery left it out. Such a device pairs, hands over workspaces, lists the
+people and leaves; making admins, taking them off and handing on the owner's role need the device keeping your
+identity. No secret for a role is kept, so taking someone off ends what all their devices can do at once. The server keeps its owner and admins in `people.json`.
 
 Before running one for others, read [Running a server](../running-a-server.md): what it holds
 (everything, every space too), who can read it, what to back up, and what to do when its key or its

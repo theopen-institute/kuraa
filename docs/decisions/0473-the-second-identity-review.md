@@ -186,11 +186,24 @@ admins (M9); then the low findings.
   its own key: removing it is enough, and no recovery is offered. One that does, or may (not said, or copies from
   before 0454), is recovered as before; where this device has not the identity's key, recovered first (this device then
   keeps it) and removed after, so its removal no longer asks for a line the person does not have. The wiki says so.
+- **Step 5, your servers from any device of yours** (W1). Where the identity's secret is not here, a request to a
+  server is signed by this device's own signing key over the connection (told apart from the identity's word), with
+  the identity's vouch for that key beside its log (`serverAdd.ts`, `identityProof`, `checkIdentity`). The server
+  counts it while the identity's log, as either side knows it, keeps the vouch (`vouchCounts`: a recovery leaving the
+  device out ends it), and refuses a device removed from its person's devices in any workspace it holds
+  (`PairedOptions.keyRevoked`, the hub's `keyRevoked`). A device's word does the routine requests: honour pairing
+  words, list the people, hand over a workspace, leave. Changing the owner or admins (admin words, another's role, the
+  owner) still needs the identity. A key held by a server (a seat) never asks so. A server from before this refuses a
+  device's word; the app then says to update the server or ask from the holder. What this leaves: a device removed
+  from your devices in workspaces the server does not hold, and whose removal no recovery has followed, is still
+  counted there until one does, or until the server holds a workspace that says so.
 
 ## Order
 
 1. Forks: H1, H2, M1, M2, M8.
 2. H3 and M6: a browser one thing, removable.
 3. M3, M4, L1, L2: keys kept.
-4. W1 and W2: servers from any device; the Remove dialog.
-5. M5, M7, M9; then the low findings and W3–W5.
+4. W2: the Remove dialog.
+5. W1: servers from any device.
+6. M6: a browser approved from another.
+7. M5, M7, M9; then the low findings and W3, W4.

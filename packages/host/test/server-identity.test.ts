@@ -2,7 +2,9 @@
 // counts on that connection alone; a log older than the server's (a key a recovery replaced) is refused.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { incept, rotate } from '../src/peers/kel.js';
+import { incept, move, resolve, rotate } from '../src/peers/kel.js';
+import { edSigner } from '../src/peers/keyKinds.js';
+import { IdentityKeyNeeded, vouchFor, type Person } from '../src/peers/person.js';
 import { checkIdentity, identityProof, withKnownLog } from '../src/peers/serverAdd.js';
 
 const hash = () => crypto.randomBytes(32);
@@ -40,5 +42,40 @@ describe('an identity’s word to a server (0451)', () => {
     const now = checkIdentity(identityProof(h, { name: 'Ada', events: [icp, rot], secretKey: r1.secretKey }), h)!;
     expect(now).not.toBeNull();
     expect(withKnownLog(now, [icp])!.events).toHaveLength(2);
+  });
+
+  it('from a device of yours not keeping the identity: its own key signs, counted while the log keeps its vouch (0473 W1)', async () => {
+    const [k0, r1, r2, dev] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const icp = incept(k0, r1);
+    const ada: Person = { name: 'Ada', publicKey: k0.publicKey, secretKey: k0.secretKey, id: resolve([icp])!.id, events: [icp] } as Person;
+    const devHex = dev.publicKey.toString('hex');
+    const vouched = vouchFor(ada, devHex, 'Laptop');
+    // The device: the identity's public half and its vouch, no secret of the identity's.
+    const laptop = { name: 'Ada', events: [icp], secretKey: null, device: { secretKey: dev.secretKey, vouched } };
+    const h = hash();
+    const as = identityProof(h, laptop);
+    expect(as.device).toEqual(expect.objectContaining({ key: devHex, personKey: k0.publicKey.toString('hex') }));
+    const checked = checkIdentity(JSON.parse(JSON.stringify(as)), h)!;
+    expect(checked).toEqual(expect.objectContaining({ id: ada.id, name: 'Ada', key: devHex, device: { personKey: k0.publicKey.toString('hex') } }));
+    expect(withKnownLog(checked, [icp])).not.toBeNull();
+    // Another connection, or the identity's own word read as a device's: nothing.
+    expect(checkIdentity(as, hash())).toBeNull();
+    expect(checkIdentity({ ...identityProof(h, { name: 'Ada', events: [icp], secretKey: k0.secretKey }), device: as.device }, h)).toBeNull();
+    // A vouch for another key, or by a key not the identity's: nothing.
+    expect(checkIdentity({ ...as, device: { ...as.device!, key: crypto.keyPair().publicKey.toString('hex') } }, h)).toBeNull();
+    const stranger = vouchFor({ ...ada, publicKey: crypto.keyPair().publicKey, secretKey: crypto.keyPair().secretKey }, devHex, 'Laptop');
+    expect(checkIdentity(identityProof(h, { ...laptop, device: { secretKey: dev.secretKey, vouched: { ...stranger, personKey: crypto.keyPair().publicKey.toString('hex') } } }), h)).toBeNull();
+    // No device vouched for, or one held by a server (a seat): the identity's key is needed.
+    expect(() => identityProof(h, { ...laptop, device: null })).toThrow(IdentityKeyNeeded);
+    expect(() => identityProof(h, { ...laptop, device: { secretKey: dev.secretKey, vouched: { ...vouched, held: true } } })).toThrow(IdentityKeyNeeded);
+
+    // Moved to another holder keeping the device: still counted.
+    const k1 = crypto.keyPair();
+    const mov = await move([icp], edSigner(k0), edSigner(k1), [devHex]);
+    expect(withKnownLog(checked, [icp, mov])).not.toBeNull();
+    // A recovery leaving it out (it was lost): refused, the server knowing the later log.
+    const rot = rotate([icp, mov], r1, r2, []);
+    expect(withKnownLog(checked, [icp, mov, rot])).toBeNull();
+    expect(checkIdentity(identityProof(h, { ...laptop, events: [icp, mov, rot] }), h)).toBeNull();
   });
 });

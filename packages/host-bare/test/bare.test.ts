@@ -253,14 +253,17 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
     // What the phone's host said, where it fails: a crash under Bare says nothing else.
     try {
-      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', backup]);
+      // The workspace's branch is the one git's settings start with (init.defaultBranch, else main: initWorkspace), master
+      // on GitHub's Windows runners: the backup is made, and looked in, on that.
+      const branch = git(ws!.path, 'symbolic-ref', '--short', 'HEAD');
+      execFileSync('git', ['init', '-q', '--bare', '-b', branch, backup]);
       // Kept in your settings (0422), whose store opens once the workspace's peers have made the phone an identity.
       const backups = await until(async () => (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] }, (b) => b.canManage, 30_000, 'backups to be kept in your settings');
       expect(backups).toMatchObject({ canManage: true, kinds: [{ key: 'sync-git.git' }] });
       expect((await api(w, '/api/backups', { method: 'POST', body: JSON.stringify({ target: backup }) })).status).toBe(201);
       expect((await make(w, 'notes.md', '# Notes\n\nWritten on the phone.\n')).status).toBe(201);
       await until(() => git(ws!.path, 'log', '-1', '--format=%s'), (s) => s.startsWith('Create notes.md'), 15_000, 'the file committed');
-      await until(() => { try { return git(backup, 'log', '-1', '--format=%s', 'main'); } catch { return ''; } }, (s) => s.startsWith('Create notes.md'), 30_000, 'the commit in the backup');
+      await until(() => { try { return git(backup, 'log', '-1', '--format=%s', branch); } catch { return ''; } }, (s) => s.startsWith('Create notes.md'), 30_000, 'the commit in the backup');
 
       // Another computer of theirs pushes there; the phone's Sync brings it in.
       const other = temp('kuraa-phone-other-');
@@ -268,7 +271,7 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       writeFileSync(join(other, 'other.md'), '# From the laptop\n');
       git(other, 'add', '-A');
       git(other, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'From the laptop');
-      git(other, 'push', '-q', 'origin', 'main');
+      git(other, 'push', '-q', 'origin', branch);
       expect((await api(w, '/api/sync', { method: 'POST', body: '{}' })).status).toBeLessThan(300);
       await until(async () => (await api(w, '/api/files?path=other.md')).status, (s) => s === 200, 30_000, 'the laptop’s file on the phone');
     } catch (e) {

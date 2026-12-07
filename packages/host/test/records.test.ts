@@ -539,11 +539,15 @@ describe('recovering an identity', () => {
     const second = file();
     const own = await createPerson('Ada (new laptop)', second);
     const kept = '11'.repeat(32);
-    const p = await recoverPerson(line, [kept], second);
+    // A key this computer revoked, which the workspaces still list as hers (0473, L5): not kept; one she takes back is.
+    const revokedHere = '22'.repeat(32);
+    const takenBack = '33'.repeat(32);
+    writeFileSync(join(dirname(second), 'revoked.json'), JSON.stringify([revokedHere, takenBack].map((key) => ({ key, proof: '00'.repeat(64) }))));
+    const p = await recoverPerson(line, [kept, revokedHere], second, [takenBack]);
     expect(p.id).toBe(made.id);
     expect(p.name).toBe('Ada');
     expect(p.events).toHaveLength(2);
-    expect(p.events[1]).toMatchObject({ t: 'rot', keep: [kept] });
+    expect(p.events[1]).toMatchObject({ t: 'rot', keep: [kept, takenBack] });
     expect((await readPerson(second))?.id).toBe(made.id);
     // The identity made for it, and its unsaved recovery key, are kept aside, not lost.
     const aside = readdirSync(dirname(second));

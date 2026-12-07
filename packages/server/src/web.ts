@@ -418,7 +418,8 @@ export class Web {
   private async registered(id: string, response: unknown, req: IncomingMessage): Promise<{ asked: Asked; passkey: import('./seats.js').Passkey }> {
     const asked = this.asked.get(id);
     this.asked.delete(id);
-    if (!asked || asked.confirm || Date.now() - asked.created > PENDING_MS) throw new Refused(400, 'This took too long: start again');
+    // Each question answered once (0473 L10): a passkey step refused, or tried again, starts again.
+    if (!asked || asked.confirm || Date.now() - asked.created > PENDING_MS) throw new Refused(400, 'This passkey step was tried already, or took too long: start again');
     const v = await verifyRegistrationResponse({ response: response as RegistrationResponseJSON, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false }).catch((e: Error) => {
       throw new Refused(400, `The passkey was not accepted: ${e.message}`);
     });
@@ -462,6 +463,14 @@ export class Web {
           ...(typeof box === 'string' && /^[A-Za-z0-9_-]{40,200}$/.test(box) ? { box } : {}),
         });
         return send(res, 201, { id, code, expires: Date.now() + PENDING_MS });
+      }
+      // A code the page gives up on, for a new one (0473 L12): withdrawn, so an approval of it now is refused, and the
+      // one approving told; where it was approved already, said, and the page takes that approval.
+      if (pair && !pair[2] && method === 'DELETE') {
+        const p = this.pairings.get(pair[1]!);
+        if (p?.seat) return send(res, 409, { error: 'Approved already', approved: true });
+        this.pairings.delete(pair[1]!);
+        return send(res, 200, { ok: true });
       }
       if (pair && !pair[2] && method === 'GET') {
         const p = this.pairings.get(pair[1]!);

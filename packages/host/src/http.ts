@@ -878,7 +878,7 @@ const personRoutes: Route[] = [
     await keysDo(async () => {
       const keys = await personKeys();
       const known = await knownKeys(host, keys.readRecoveryLine(line).id);
-      await keys.recoverPerson(line, [...new Set([...known.filter((k) => !drop.has(k)), ...undo])]);
+      await keys.recoverPerson(line, known.filter((k) => !drop.has(k)), undefined, undo);
       await keys.forgetRevoked(undo);
     });
     // This computer's signing key was made anew (0453, H1): each copy started again, saying it as it starts (one that

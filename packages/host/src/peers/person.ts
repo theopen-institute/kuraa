@@ -538,7 +538,7 @@ export function readRecoveryLine(line: string): { id: string; name: string } {
  * What the old key vouched for and is not kept stops counting, on every device
  * alike. Replaces any other identity on this computer, as importing does.
  */
-export async function recoverPerson(line: string, keep: string[], file = personFile()): Promise<Person> {
+export async function recoverPerson(line: string, keep: string[], file = personFile(), undo: readonly string[] = []): Promise<Person> {
   const { name, key, events } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
   if (!Array.isArray(events)) throw new Error('This recovery key is damaged');
   const known = (events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e);
@@ -552,7 +552,10 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   const oldKey = old?.publicKey.toString('hex') ?? null;
   // Checked before anything here changes (a recovery key already used, or another identity's, is refused).
   const nextRecovery = crypto.keyPair();
-  const log = [...state.events, rotate(state.events, key, nextRecovery, keep.filter((k) => k !== oldKey), Date.now())];
+  // Not a key this device revoked (0473, L5), which the workspaces may not have heard of yet, so still list as theirs;
+  // but those the person takes back (`undo`: what the replaced key revoked).
+  const revoked = new Set((await revokedKeys(revokedFile(file))).map((r) => r.key).filter((k) => !undo.includes(k)));
+  const log = [...state.events, rotate(state.events, key, nextRecovery, [...new Set([...keep, ...undo])].filter((k) => k !== oldKey && !revoked.has(k)), Date.now())];
   const p: Person = { name, ...key, ...logOf(log, key), only: true };
   // The next recovery key kept before the identity that commits to it (0453, M4): stopped between the two, the identity
   // is as it was, or its next key is here (recoveryKeyHere takes it up).

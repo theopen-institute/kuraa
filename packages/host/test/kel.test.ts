@@ -94,6 +94,25 @@ describe('a move (0454): the identity handed to a new key, by its key now', () =
     expect(resolve([icp, mv, rot, again])!.current).toBe(again.key);
   });
 
+  it('signed twice (a retry; a P-256 key signs differently each time) is one move, and what follows either follows it (0473, L3)', async () => {
+    const [k0, k1, k2] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const icp = incept(k0, k1);
+    // As a secure chip signs: each signature with fresh randomness.
+    const soft = p256Signer();
+    const chip = { publicKey: soft.publicKey, sign: (m: Uint8Array) => Buffer.from(p256.sign(m, soft.secretKey, { lowS: true, prehash: true, format: 'compact', extraEntropy: true })) };
+    const at = Date.now();
+    const once = await move([icp], edSigner(k0), chip, [], at);
+    const twice = await move([icp], edSigner(k0), chip, [], at);
+    expect(eventHash(once)).not.toBe(eventHash(twice));
+    for (const log of [[icp, once, twice], [twice, icp, once]]) expect(resolve(log)).toMatchObject({ current: chip.publicKey, disputed: false });
+    // A recovery after either twin goes on from the move.
+    const after = rotate([icp, twice], k1, k2, []);
+    for (const log of [[icp, once, twice, after], [icp, twice, once, after]]) expect(resolve(log)).toMatchObject({ current: hex(k1), disputed: false });
+    // Another move from the same place, to another key: still two changes, a dispute.
+    const other = await move([icp], edSigner(k0), p256Signer(), [], at);
+    expect(resolve([icp, once, twice, other])!.disputed).toBe(true);
+  });
+
   it('is refused but from the identity’s key now, and to a key it never had', async () => {
     const [k0, k1] = [crypto.keyPair(), crypto.keyPair()];
     const icp = incept(k0, k1);

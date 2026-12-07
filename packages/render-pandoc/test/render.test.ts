@@ -323,6 +323,20 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(styles).toMatch(/w:styleId="RedText">[\s\S]*?<w:color w:val="C0352F" \/>/);
     expect(styles).toMatch(/w:styleId="YellowBackground">[\s\S]*?<w:shd w:val="clear" w:color="auto" w:fill="FAEFC2" \/>/);
     expect(styles).toMatch(/w:styleId="TextCentre">[\s\S]*?<w:jc w:val="center" \/>/);
+    // A heading's own alignment on its paragraph, its Heading style kept, as pandoc gives it no custom style.
+    expect(body).toMatch(/<w:p><w:pPr><w:pStyle w:val="Heading1" \/><w:jc w:val="right" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Right/);
+    expect(body).not.toContain('kuraa-align');
+  });
+
+  it('aligns a heading in Word that the Alignment menu put in an aligned div, as HTML and PDF do', async () => {
+    const word = await render(doc('::: text-center\n## Centred heading\n\nCentred words.\n:::\n\n::: text-justify\n### Justified heading\n:::\n\n## Left alone\n'), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toMatch(/<w:pStyle w:val="Heading2" \/><w:jc w:val="center" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Centred heading/);
+    expect(body).toMatch(/<w:pStyle w:val="Heading3" \/><w:jc w:val="both" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Justified heading/);
+    expect(body).toMatch(/<w:pStyle w:val="Heading2" \/><\/w:pPr>(?:(?!<\/w:p>)[\s\S])*Left alone/);
+    expect(body).toContain('<w:pStyle w:val="TextCentre" />');
+    expect(body).not.toContain('kuraa-align');
   });
 
   it.skipIf(!typstParts())('colours and aligns in a PDF: Typst’s text fill, highlight and align', async () => {

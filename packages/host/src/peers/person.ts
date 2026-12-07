@@ -16,8 +16,8 @@ import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { approveMessage, approveWhoMessage, revokeKeyMessage, vouchMessage } from './records.js';
-import { eventHash, incept, move, moveBody, moveText, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
+import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveWhoMessage, revokeKeyMessage, vouchMessage } from './records.js';
+import { eventHash, incept, move, moveBody, moveText, nextDigest, readEvent, resolve, rotate, vouchCounts, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { P256_KEY, ED25519_KEY, edSigner, verifyHex } from './keyKinds.js';
 import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
@@ -129,8 +129,8 @@ const pastedNow = new AsyncLocalStorage<KeyPair[]>();
  */
 export class IdentityKeyNeeded extends HttpError {
   readonly needIdentity = true;
-  constructor() {
-    super(428, 'Your identity’s key is not kept on this device: paste your identity line to do this');
+  constructor(message = 'Your identity’s key is not kept on this device: paste your identity line to do this') {
+    super(428, message);
   }
 }
 
@@ -863,6 +863,57 @@ export function approvalCounts(v: Vouched, approval: unknown, server: string, co
 export function whoFor(p: Person, server: string, code: string): { person: string; personKey: string; proof: string } {
   for (const k of [server, code]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
   return { person: p.id, personKey: p.publicKey.toString('hex'), proof: crypto.sign(approveWhoMessage(server, code, p.id), identityKeyOf(p).secretKey).toString('hex') };
+}
+
+/**
+ * A device's word to a server where the identity's key is not here (0473 W3): its key, the identity's vouch for it and
+ * the identity's log, signed by the device for one code on that server. Refused (IdentityKeyNeeded) for a key a server
+ * holds, or one vouched for by another identity.
+ */
+export interface DeviceWord { person: string; events: KeyEvent[]; device: { key: string; personKey: string; name: string; vouch: string }; proof: string }
+/** This device's key and the identity's vouch for it, as vouchedHere gives it. */
+export interface DeviceSigner { key: KeyPair; vouched: Vouched }
+export function deviceWhoFor(p: Person, d: DeviceSigner, server: string, code: string): DeviceWord {
+  for (const k of [server, code]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  if (d.vouched.held || d.vouched.id !== p.id) throw new IdentityKeyNeeded();
+  const key = d.key.publicKey.toString('hex');
+  return {
+    person: p.id,
+    events: p.events,
+    device: { key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof },
+    proof: crypto.sign(approveWhoDeviceMessage(server, code, p.id, key), d.key.secretKey).toString('hex'),
+  };
+}
+/** A device's approval of one sign-in on a server, into the place its identity has there (0473 W3), hex. */
+export function deviceApproveFor(p: Person, d: DeviceSigner, server: string, code: string, seat: string): string {
+  for (const k of [server, code, seat]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  return crypto.sign(approveDeviceMessage(server, code, seat, p.id, d.key.publicKey.toString('hex')), d.key.secretKey).toString('hex');
+}
+
+/**
+ * A device's word (deviceWhoFor), checked against the identity's log as a server knows it (0473 W3): the log given goes
+ * on from it and is not in dispute, the identity vouched for the device's key and the log still keeps that vouch (a
+ * recovery leaving the device out ends it), and the device signed for this code on this server. The person and the
+ * device's key, or null. Whether the key was revoked since is the server's to see (its workspaces).
+ */
+export function deviceWhoCounts(w: unknown, known: readonly KeyEvent[], server: string, code: string): { person: string; key: string } | null {
+  const x = w as Partial<DeviceWord> | null;
+  const d = x?.device as Partial<DeviceWord['device']> | undefined;
+  if (!x || typeof x.person !== 'string' || typeof x.proof !== 'string' || !/^[0-9a-f]{128}$/.test(x.proof) || !Array.isArray(x.events) || !x.events.length || x.events.length > 1000) return null;
+  if (!d || typeof d.key !== 'string' || !/^[0-9a-f]{64}$/.test(d.key) || typeof d.personKey !== 'string' || !isIdentityKey(d.personKey)
+    || typeof d.name !== 'string' || d.name.length > 200 || typeof d.vouch !== 'string' || !/^[0-9a-f]{128}$/.test(d.vouch)) return null;
+  const events = x.events.map(readEvent);
+  if (events.some((e) => !e) || !logGoesOn(events as KeyEvent[], known)) return null;
+  const state = resolve(events as KeyEvent[]);
+  if (!state || state.disputed || state.id !== x.person) return null;
+  if (!verifyHex(d.personKey, vouchMessage(d.key, state.id, d.name), d.vouch) || !vouchCounts(state, d.personKey, d.key)) return null;
+  if (!verifyHex(d.key, approveWhoDeviceMessage(server, code, state.id, d.key), x.proof)) return null;
+  return { person: state.id, key: d.key };
+}
+
+/** Whether `approval` is a device's (`device`, checked by deviceWhoCounts) approval of this sign-in into `seat`'s place. */
+export function deviceApprovalCounts(device: string, approval: unknown, server: string, code: string, seat: string, person: string): boolean {
+  return typeof approval === 'string' && /^[0-9a-f]{128}$/.test(approval) && verifyHex(device, approveDeviceMessage(server, code, seat, person, device), approval);
 }
 
 /** Whether `who` (whoFor) is the identity whose log is `known`, by its key now, for this code on this server. */

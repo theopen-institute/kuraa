@@ -812,8 +812,28 @@ export class Web {
       return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, code: codeKey, release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
-    const { who, vouched, approval, present, you } = await readJson(req);
+    const { who, vouched, approval, present, you, device } = await readJson(req);
     const keys = await personKeys();
+    if ((who as { device?: unknown } | null)?.device !== undefined) {
+      // A device of theirs without the identity's key (0473 W3): who it is, by its own key, vouched for; then only into
+      // the place their identity approved here before.
+      const placed = await this.placeByDevice(who, codeKey);
+      if ('status' in placed) return send(res, placed.status, placed.body);
+      return send(res, 200, { key: placed.seatKey, byDevice: true });
+    }
+    if (device !== undefined) {
+      const placed = await this.placeByDevice(device, codeKey);
+      if ('status' in placed) return send(res, placed.status, placed.body);
+      if (!keys.deviceApprovalCounts(placed.device, approval, this.o.serverKey, codeKey, placed.seatKey, placed.seat.person)) {
+        return send(res, 400, { error: 'The approval is not signed for this code on this server: update the Kuraa app, and start again in the browser' });
+      }
+      // Approved meanwhile, by another (0473 L9): the first approval stands.
+      if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
+      // Into the seat as it is: its vouch, by the identity, unchanged; no key of the browser's own vouched for.
+      p.seat = placed.seat.id;
+      this.log(`${placed.seat.name} approved a browser from a device of theirs`);
+      return send(res, 200, { ok: true });
+    }
     if (who !== undefined) {
       // Who is approving, signed by their identity's key now for this code: only then whether they are in, and their
       // seat's key (an existing seat's, the same for every code; a new one's, this code's own).
@@ -852,6 +872,27 @@ export class Web {
       return send(res, 409, { error: (e as Error).message });
     }
     return send(res, 200, { ok: true });
+  }
+
+  /**
+   * A device's word for a code (0473 W3), checked: counted by the identity's log as this server's workspaces know it,
+   * not removed in any of them, someone they have in, with a place here their identity approved (not one whose identity
+   * is in a browser or kept here, which signs in by its passkey). That place and its key, or what to answer.
+   */
+  private async placeByDevice(word: unknown, codeKey: string): Promise<{ seat: SeatEntry; seatKey: string; device: string } | { status: number; body: Record<string, unknown> }> {
+    const keys = await personKeys();
+    const person = typeof (word as { person?: unknown } | null)?.person === 'string' ? (word as { person: string }).person : '';
+    const known = /^[0-9a-f]{64}$/.test(person) ? await this.o.server.identityLog(person) : null;
+    const d = known ? keys.deviceWhoCounts(word, known, this.o.serverKey, codeKey) : null;
+    if (!d || (await this.o.server.keyRevoked(d.key))) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now, from this device` } };
+    if (!(await this.o.server.workspacesOf(d.person)).length) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in` } };
+    const seat = this.o.seats.byPerson(d.person);
+    const v = seat?.kind === 'vouched' ? await this.o.seats.vouched(seat.id) : null;
+    const seatKey = seat && v ? (await this.o.seats.key(seat.id)).publicKey.toString('hex') : null;
+    if (!seat || !v || !seatKey || (await this.o.server.keyRevoked(seatKey))) {
+      return { status: 409, body: { error: `Your first sign-in on ${this.o.name} is approved by your identity: approve it from the device keeping your identity, or paste your identity line here`, firstHere: true } };
+    }
+    return { seat, seatKey, device: d.key };
   }
 
   // Passing on to a seat -----------------------------------------------------

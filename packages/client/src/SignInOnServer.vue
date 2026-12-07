@@ -37,7 +37,8 @@ async function approve(): Promise<void> {
   else {
     done.value = true;
     const a = asked.value;
-    if (a.present) emit('approved', a.present, S.person.browserKeyName(a.browser ?? S.person.aBrowser, a.name));
+    // Its own key named among your devices only where your identity vouched for it (not from a device of yours: 0473 W3).
+    if (a.present && !a.byDevice) emit('approved', a.present, S.person.browserKeyName(a.browser ?? S.person.aBrowser, a.name));
   }
 }
 
@@ -58,6 +59,7 @@ function cancel(): void {
       <p v-else-if="asked.release" class="menu-facts" data-testid="server-release">{{ S.person.serverRelease(asked.release, asked.yours ?? null) }}</p>
       <p v-if="asked.browser" class="menu-facts" data-testid="server-browser">{{ S.person.serverBrowser(asked.browser, Math.max(0, Math.round((Date.now() - (asked.asked ?? Date.now())) / 60_000))) }}</p>
       <p class="menu-facts">{{ S.person.serverTrust }}</p>
+      <p v-if="asked.byDevice" class="menu-facts" data-testid="server-by-device">{{ S.person.serverByDevice }}</p>
       <div class="menu-actions">
         <button type="button" class="primary" :disabled="busy" data-testid="server-approve" @click="approve">{{ S.person.serverApprove }}</button>
         <button type="button" :disabled="busy" @click="cancel">{{ S.person.serverCancel }}</button>

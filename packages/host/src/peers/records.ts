@@ -129,6 +129,13 @@ export const approveMessage = (server: string, code: string, seat: string, perso
  * say whether it has them in, and which key their seat has, so no one else learns either.
  */
 export const approveWhoMessage = (server: string, code: string, person: string) => Buffer.from(signedText('kuraa-approve-who', server, code, person));
+/**
+ * What a device of a person's signs instead of their identity (0473 W3), with its own key, vouched for: who it is to a
+ * server for one code there, and its approval of that sign-in into the place the identity approved there before. Told
+ * apart from the identity's own word by what they begin with.
+ */
+export const approveWhoDeviceMessage = (server: string, code: string, person: string, device: string) => Buffer.from(signedText('kuraa-approve-who-device', server, code, person, device));
+export const approveDeviceMessage = (server: string, code: string, seat: string, person: string, device: string) => Buffer.from(signedText('kuraa-approve-device', server, code, seat, person, device));
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(signedText('kuraa-revoke-key', key));
 

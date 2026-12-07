@@ -44,6 +44,12 @@ export interface PeopleOnHub {
    * someone whose keys are here.
    */
   signInAlso?(folder: string): Promise<{ url: string; token: string }>;
+  /** Someone new signed in beside the others (0479, step 5): a folder of their own, their hub's welcome to make them in. */
+  signInNew?(): Promise<{ folder: string; url: string; token: string }>;
+  /** Show the window of someone signed in here (0479, step 5), the app's to do; absent where the app has no such windows. */
+  show?(folder: string): void;
+  /** This hub's person was made or named: who is signed in is told again, by name (step 5). */
+  named?(): void;
   /** This hub is one beside the window's person's (0479): signing out closes it alone, and nothing takes its place. */
   alongside?: boolean;
   /**
@@ -117,6 +123,8 @@ export interface DeviceHubOptions {
    * started or closed, the window switched. For the app to give each their window (`DeviceHub.alongside`).
    */
   changed?(): void;
+  /** Show the window of someone signed in (0479, step 5): a computer's app, a window for each person. */
+  show?(folder: string): void;
   log(m: string): void;
 }
 
@@ -261,6 +269,17 @@ export class DeviceHub {
     });
   }
 
+  /** Someone new signed in beside the others (0479, step 5): their hub started on a folder of their own, for its welcome. */
+  signInNew(): Promise<{ folder: string; hub: RunningHub }> {
+    return this.inTurn(async () => {
+      const people = this.o.people;
+      if (!people) throw new Error('This device keeps one person alone');
+      const folder = await people.signInNew();
+      this.o.log(`someone new signed in beside the others: ${folder}`);
+      return { folder, hub: await this.startOther(folder) };
+    });
+  }
+
   /** Sign out someone signed in beside the window's person (0479): their hub alone closed, as the window's is in a switch. */
   signOutAlso(folder: string, o: SwitchOptions = {}): Promise<void> {
     return this.inTurn(async () => {
@@ -377,6 +396,12 @@ export class DeviceHub {
         const h = await this.signInAlso(to);
         return { url: h.url, token: h.token };
       },
+      signInNew: async () => {
+        const { folder: f, hub: h } = await this.signInNew();
+        return { folder: f, url: h.url, token: h.token };
+      },
+      ...(this.o.show ? { show: this.o.show } : {}),
+      named: () => this.tellChanged(),
       ...(alongside ? { alongside: true } : {}),
       whose: (o) => this.whose(folder, o),
       forget: (f, o) => this.forget(f, o),
@@ -396,6 +421,11 @@ export class DeviceHub {
     this.othersStarting = (async () => {
       for (const f of people.alsoSignedIn()) {
         if (this.stopped || this.others.has(f) || this.asleep.has(f)) continue;
+        // Someone new who left before saying who they are (step 5): signed out, their folder free for the next.
+        if (!people.isSomeone(f)) {
+          await people.signOutAlso(f);
+          continue;
+        }
         await this.startOther(f).catch((e: Error) => this.o.log(`could not start ${f || 'the first person'}’s hub: ${e.message}`));
       }
       if (!this.stopped) this.tellChanged();

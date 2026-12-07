@@ -69,6 +69,11 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
             } else if event == "people" {
                 // Who is signed in changed (0479): a window for each, the menus' lists.
                 people::told(&app, message);
+            } else if event == "show-person" {
+                // A page asked for someone's window (0479, step 5: its header menu).
+                if let Some(folder) = message.get("folder").and_then(serde_json::Value::as_str) {
+                    people::show(&app, folder);
+                }
             } else if event == "newer" {
                 // A device of a workspace runs a newer kuraa: look for an update now.
                 let app = app.clone();

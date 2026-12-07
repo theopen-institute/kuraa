@@ -188,5 +188,19 @@ Each a merge of its own.
    - **Left for later**: a person's window comes back hidden after a restart to update (the main one alone is
      remembered as shown); `--open` and a second launch still go to the window's person; the page's menu items (0384's
      menu bar) are the app's, so the last page to set them wins. None of it tried yet in the app itself.
-5. **The page**: the header menu's people, **Sign in someone else…**, switching on a phone, a window's name and colour.
-   The wiki's page on people and devices updated.
+5. **The page, on computers**. *Built.* Where the app has a window for each person (`GET /hub/api/people`'s
+   `windows`, a computer's):
+   - **The header's menu** (the workspaces', above Settings…) lists everyone signed in where several are, the window's
+     person ticked, each other bringing their window forward (`POST /hub/api/people/show`, the app told
+     `show-person`); then **Sign in someone else…**: those kept here with their keys, or **Someone new**, signed in
+     beside the others (`/people/also`, `/people/new`), their window opened by the app as their hub starts.
+   - **Someone new** (here, and the People menu's **New Window As › Someone New…**): a folder of no one's signed in
+     beside the others (`DevicePeople.signInNew`), never one another person is using or someone new is in, whose hub's
+     welcome makes them (its *Who is using Kuraa?* without those signed in already, who have windows of their own).
+     Someone new who leaves before saying who they are is signed out as the app next starts, their folder free again.
+   - **A window says whose it is**: their name in its title, said again as they are made or named (the hub telling the
+     app, `PeopleOnHub.named`), and a thin band of their colour along the page's top, where several are signed in.
+   - The wiki's page on the desktop app says it.
+6. **Switching on a phone**: its one window shows the page of whoever is chosen from the header's menu, each hub at its
+   address. The iOS plugin answers the platform's calls only from the app's own page (one port, KuraaPlugin.swift), so
+   it is to accept every hub's of the people signed in; built and tried on an iPhone, as the Swift cannot be here.

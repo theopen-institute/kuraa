@@ -18,6 +18,7 @@ pub const PREFIX: &str = "person-";
 /// The menus' items: a person's window brought forward, someone signed in beside the others, and Sign Out….
 const SHOW: &str = "people-show:";
 const ALSO: &str = "people-also:";
+const NEW: &str = "people-new";
 const SIGN_OUT: &str = "people-sign-out";
 
 /// Someone kept on this device: their folder (`""` the first person's) and their name.
@@ -59,6 +60,8 @@ struct State {
     front: Option<String>,
     /// The host has said who is signed in before: those beside the window's person then were there as the app started.
     told: bool,
+    /// Each Kuraa window's own title, as its page last set it: said again with whose it is as names change.
+    titles: HashMap<String, String>,
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
@@ -152,6 +155,7 @@ pub fn told(app: &AppHandle, message: &Value) {
         if let Some(w) = app.get_webview_window(&l) {
             let _ = w.destroy();
         }
+        state().titles.remove(&l);
     }
     for b in open {
         if let Some((url, token)) = &b.hub {
@@ -160,7 +164,18 @@ pub fn told(app: &AppHandle, message: &Value) {
             }
         }
     }
+    retitle(app);
     refresh_menus(app);
+}
+
+/// Each Kuraa window's title said again: who is signed in, or their names, changed.
+fn retitle(app: &AppHandle) {
+    let titles: Vec<(String, String)> = state().titles.iter().map(|(l, t)| (l.clone(), t.clone())).collect();
+    for (l, page) in titles {
+        if let Some(w) = app.get_webview_window(&l) {
+            let _ = w.set_title(&title(&l, &page));
+        }
+    }
 }
 
 /// The menu bar's and the icon's menus made again: who is signed in, or which window is in front, changed.
@@ -360,7 +375,8 @@ pub fn again(app: &AppHandle, label: &str) -> Result<(), String> {
 /// The window's title: the page's, and whose it is where more than one person is signed in.
 pub fn title(label: &str, page: &str) -> String {
     let page = if page.is_empty() { "Kuraa" } else { page };
-    let s = state();
+    let mut s = state();
+    s.titles.insert(label.to_string(), page.to_string());
     if s.signed_in.beside.is_empty() {
         return page.to_string();
     }
@@ -400,14 +416,17 @@ pub fn submenu(app: &AppHandle) -> tauri::Result<Option<Submenu<Wry>>> {
         items.push(Box::new(CheckMenuItem::with_id(app, format!("{SHOW}{}", tag(&p.folder)), &p.name, true, l == front, None::<&str>)?));
     }
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
-    if !kept.is_empty() {
-        let mut also: Vec<MenuItem<Wry>> = Vec::new();
-        for p in &kept {
-            also.push(MenuItem::with_id(app, format!("{ALSO}{}", tag(&p.folder)), &p.name, true, None::<&str>)?);
-        }
-        let refs: Vec<&dyn IsMenuItem<Wry>> = also.iter().map(|i| i as &dyn IsMenuItem<Wry>).collect();
-        items.push(Box::new(Submenu::with_items(app, S::NEW_WINDOW_AS, true, &refs)?));
+    // Those kept here, then someone new (the welcome's other two ways, in their window).
+    let mut also: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
+    for p in &kept {
+        also.push(Box::new(MenuItem::with_id(app, format!("{ALSO}{}", tag(&p.folder)), &p.name, true, None::<&str>)?));
     }
+    if !also.is_empty() {
+        also.push(Box::new(PredefinedMenuItem::separator(app)?));
+    }
+    also.push(Box::new(MenuItem::with_id(app, NEW, S::SOMEONE_NEW, true, None::<&str>)?));
+    let refs: Vec<&dyn IsMenuItem<Wry>> = also.iter().map(|i| i.as_ref()).collect();
+    items.push(Box::new(Submenu::with_items(app, S::NEW_WINDOW_AS, true, &refs)?));
     items.push(Box::new(MenuItem::with_id(app, SIGN_OUT, S::SIGN_OUT, true, None::<&str>)?));
     let refs: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|i| i.as_ref()).collect();
     Ok(Some(Submenu::with_items(app, S::MENU, true, &refs)?))
@@ -432,6 +451,15 @@ pub fn chose(app: &AppHandle, id: &str) -> bool {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(e) = sign_in_beside(&app, &folder).await {
+                shell::error_box(&app, S::SIGN_IN_FAILED, &e).await;
+            }
+        });
+        return true;
+    }
+    if id == NEW {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = sign_in_new(&app).await {
                 shell::error_box(&app, S::SIGN_IN_FAILED, &e).await;
             }
         });
@@ -462,6 +490,18 @@ async fn sign_in_beside(app: &AppHandle, folder: &str) -> Result<(), String> {
     let token = started["token"].as_str().unwrap_or_default();
     let name = state().signed_in.kept.iter().find(|p| p.folder == folder).map(|p| p.name.clone()).unwrap_or_else(|| S::SOMEONE.into());
     open_window(app, &Person { folder: folder.into(), name }, url, token, true)
+}
+
+/// Someone new signed in beside the others: their hub started on a folder of its own, and their window shown at its
+/// welcome.
+async fn sign_in_new(app: &AppHandle) -> Result<(), String> {
+    let shell = app.state::<Shared>().inner().clone();
+    let host = shell.host()?;
+    let started = host.ask("signInNew", json!({})).await?;
+    let folder = started["folder"].as_str().ok_or("The host gave no folder.")?;
+    let url = started["url"].as_str().ok_or("The host gave no address.")?;
+    let token = started["token"].as_str().unwrap_or_default();
+    open_window(app, &Person { folder: folder.into(), name: S::SOMEONE.into() }, url, token, true)
 }
 
 #[cfg(test)]

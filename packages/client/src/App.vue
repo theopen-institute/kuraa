@@ -68,6 +68,8 @@ import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
+import SignInBeside from './SignInBeside.vue';
+import { usePeopleSignedIn } from './peopleSignedIn.js';
 import PresentSign from './PresentSign.vue';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
@@ -947,6 +949,9 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
 // (workspaceSync.ts).
+// Several people signed in at once (0479, step 5): the header menu's people, and the window's colour band.
+const peopleSignedIn = usePeopleSignedIn(hubApi);
+const { several: severalSignedIn, signingIn: signingInBeside, here: peopleHere } = peopleSignedIn;
 const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   hubApi,
   savingBattery,
@@ -965,6 +970,7 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
   addWorkspace: () => (addingWorkspace.value = true),
   openYours: (w) => openYours(w),
   openSettings: (place) => openSettingsAt(place),
+  peopleItems: () => peopleSignedIn.items(),
 });
 
 // Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,
@@ -1430,6 +1436,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
 
 <template>
   <div :class="['app', { 'page-alone': pageAlone }]">
+    <!-- Whose window this is, where several people are signed in, each in a window of their own (0479): their colour. -->
+    <div v-if="severalSignedIn" class="person-band" :style="{ background: settings.color }" :title="settings.name" data-testid="person-band" />
     <!-- The page alone (0120) left on a touch screen (0349): its keyboard has no Escape, and an iPhone no full screen to leave. -->
     <button v-if="pageAlone" type="button" class="page-alone-leave" :aria-label="S.app.leavePageAloneLabel" data-testid="page-alone-leave" @click="fh.setPageAlone(false)">{{ S.app.leavePageAlone }}</button>
     <div v-if="rejected" class="banner warn" role="alert" data-testid="rejected-banner">
@@ -1690,6 +1698,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     />
 
     <AwaySignIn v-if="awayName" :hub="hubApi" :name="awayName" />
+    <SignInBeside v-if="signingInBeside" :hub="hubApi" :here="peopleHere" @done="signingInBeside = false; void peopleSignedIn.load()" @cancel="signingInBeside = false" />
     <SettingsDialog
       v-if="editingSettings && !awayName"
       :initial="settings"

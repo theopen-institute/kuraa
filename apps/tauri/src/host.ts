@@ -222,7 +222,7 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
 }
 
 /** This app's hub: the signed-in person's (0402), one at a time. */
-const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), memory, changed: () => peopleChanged(), log: (m) => console.log(`[desktop] ${m}`) });
+const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), memory, changed: () => peopleChanged(), show: (folder) => tell({ event: 'show-person', folder }), log: (m) => console.log(`[desktop] ${m}`) });
 
 /**
  * Who is signed in (0479): the window's person, those beside them with their hubs' addresses and access codes (none
@@ -341,6 +341,11 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   signInAlso: async (r) => {
     const folder = text(r.folder) ?? '';
     const h = await device.signInAlso(folder);
+    return { folder, url: h.url, token: h.token };
+  },
+  // Someone new signed in beside the others (step 5: the People menu's Someone New…): their hub, for its welcome.
+  signInNew: async () => {
+    const { folder, hub: h } = await device.signInNew();
     return { folder, url: h.url, token: h.token };
   },
   notice: async (r) => {

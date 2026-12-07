@@ -508,6 +508,69 @@ describe('several people signed in at once (0479, step 2)', () => {
   }, 60_000);
 });
 
+describe('signing someone else in from a page (0479, step 5)', () => {
+  it('signs in someone new beside the others, their folder no one else’s, and shows a window asked for', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signIn(FIRST);
+    let port = 0;
+    const shown: string[] = [];
+    let told = 0;
+    const device = new DeviceHub({
+      people,
+      data,
+      start: async (p) => {
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: p.alongside ? `tok-${p.folder}` : 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
+        if (!p.alongside) port = Number(new URL(h.url).port);
+        return h;
+      },
+      show: (folder) => shown.push(folder),
+      changed: () => told++,
+      log: () => undefined,
+    });
+    const api = (url: string, token: string, path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
+    try {
+      const ada = await device.ensure();
+      await device.settled();
+      // The app has a window for each: the page says so, and asks for one of someone signed in alone.
+      expect(((await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { windows?: boolean }).windows).toBe(true);
+      expect((await api(ada.url, 'tok', '/hub/api/people/show', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(404);
+      expect((await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(201);
+      expect((await api(ada.url, 'tok', '/hub/api/people/show', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(200);
+      expect(shown).toEqual([grace]);
+
+      // Someone new: a folder of no one's, signed in beside, their hub started for its welcome; the app told.
+      const before = told;
+      const made = await api(ada.url, 'tok', '/hub/api/people/new', { method: 'POST' });
+      expect(made.status).toBe(201);
+      const n = (await made.json()) as { folder: string; url: string; token: string };
+      expect([FIRST, grace]).not.toContain(n.folder);
+      expect(people.alsoSignedIn()).toEqual([grace, n.folder]);
+      expect(device.alongside.has(n.folder)).toBe(true);
+      expect(told).toBeGreaterThan(before);
+      // Their folder is not given to anyone else meanwhile.
+      const another = await people.signInNew();
+      expect(another).not.toBe(n.folder);
+      await people.signOutAlso(another);
+
+      // The app started again before they said who they are: signed out, their folder free for the next.
+      await device.stop();
+      await device.ensure();
+      await device.settled();
+      expect(people.alsoSignedIn()).toEqual([grace]);
+      expect([...device.alongside.keys()]).toEqual([grace]);
+      expect(await people.signInNew()).toBe(n.folder);
+    } finally {
+      await device.stop();
+    }
+  }, 60_000);
+});
+
 describe('the device’s services by person (0479, step 3)', () => {
   it('says whose a link, a search result or a notification is: this window’s person’s, someone else’s signed in, or no one’s here', async () => {
     const base = temp();

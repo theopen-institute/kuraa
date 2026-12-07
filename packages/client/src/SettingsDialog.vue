@@ -48,8 +48,9 @@ onMounted(async () => {
   if (!welcome.value || part.value !== 'profile' || props.shell.signedIn || !props.api || !props.hub) return;
   const [p, here] = await Promise.all([personShellFor(props.api), props.hub.people().catch(() => null)]);
   person.value = p;
-  // Anyone but whoever is in this window: someone signed in beside them too (0479).
-  others.value = (here?.people ?? []).filter((x): x is PersonHere & { name: string } => !!x.name && x.folder !== here?.signedIn);
+  // Anyone but whoever is in this window: someone signed in beside them too (0479). In a window beside the others'
+  // (someone new's, step 5), not those signed in already: they have windows of their own.
+  others.value = (here?.people ?? []).filter((x): x is PersonHere & { name: string } => !!x.name && x.folder !== here?.signedIn && !(here?.alongside && x.signedIn));
 });
 
 async function choose(p: PersonHere & { name: string }) {

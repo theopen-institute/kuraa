@@ -173,6 +173,28 @@ export class DevicePeople {
     await this.write(r);
   }
 
+  /**
+   * Someone new signed in beside whoever is in the window (0479, step 5): a folder no one is in (one left free, or a new
+   * one), for their hub's welcome to make them in. Its folder.
+   */
+  async signInNew(): Promise<string> {
+    const r = this.read();
+    let folder = r.people.find((p) => p.folder !== r.signedIn && !r.also?.includes(p.folder) && !this.holds(p.folder, r))?.folder;
+    if (folder === undefined) {
+      folder = randomBytes(8).toString('hex');
+      r.people.push({ folder, added: Date.now() });
+    }
+    await mkdir(this.folderOf(folder), { recursive: true, mode: 0o700 });
+    r.also = [...(r.also ?? []), folder];
+    await this.write(r);
+    return folder;
+  }
+
+  /** Whether someone is in a folder: an identity there, or kept for someone away. False for someone new, not yet made. */
+  isSomeone(folder: string): boolean {
+    return this.holds(folder);
+  }
+
   /** Sign out someone signed in beside the window's person (0479); nothing of theirs is touched. Whether they were. */
   async signOutAlso(folder: string): Promise<boolean> {
     const r = this.read();
@@ -274,7 +296,8 @@ export class DevicePeople {
   async signOut(): Promise<string> {
     const r = this.read();
     if (!this.holds(r.signedIn, r)) return r.signedIn;
-    let folder = r.people.find((p) => !this.holds(p.folder, r))?.folder;
+    // Not the folder of someone new signed in beside, still saying who they are (0479).
+    let folder = r.people.find((p) => !this.holds(p.folder, r) && !r.also?.includes(p.folder))?.folder;
     if (folder === undefined) {
       folder = randomBytes(8).toString('hex');
       r.people.push({ folder, added: Date.now() });

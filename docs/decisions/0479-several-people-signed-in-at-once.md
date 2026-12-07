@@ -166,7 +166,27 @@ Each a merge of its own.
      whose, where someone else signed in has it open: step 2), and the app's update notice is the window's person's.
    - **Found on the way**: the page took the first person listed as signed in for its own, wrong once several are; it
      now reads whose its window is (`signedIn`).
-4. **Computers**: a window for each person (`shell.rs`, `tray.rs`), the People menu, the menu-bar icon's list, quit,
-   update and open at login for every hub.
+4. **Computers**. *Built.* The host tells the shell who is signed in as it changes (`DeviceHubOptions.changed`, its
+   `people` event: the window's person, those beside with their hub's address and code, those kept here not signed
+   in), and the shell (`people.rs`) keeps a window for each person beside (`person-<tag>`), loading their hub's page
+   alone (its own origin, the address and code in the page's fragment), made as the main one is
+   (`desktop::kuraa_window`).
+   - **Their windows**: someone signed in from the menus has theirs shown; those signed in as the app starts are shown
+     as the main window is (out of sight when it starts at login in the menu bar). Closing one hides it, its person
+     still signed in and syncing; signing out closes it; quitting and restarting to update close them all, after every
+     hub is stopped and saved (step 2). Its title says whose it is where more than one person is signed in.
+   - **The People menu** in the menu bar: everyone signed in, the person of the window in front ticked, each bringing
+     their window forward; **New Window As** with everyone kept here not signed in, signing them in beside and opening
+     their window; **Sign Out…**, Settings › You (0484) in the window in front.
+   - **The menu-bar icon's menu** (0244) lists everyone signed in where there are several, each opening their window.
+     The app leaves the Dock only once none of its windows is shown.
+   - **To the right window**: a notification clicked and a search result or link saying whose it is (step 3) go to
+     their person's window; the menu bar's page items, reload and developer tools to the window in front; the device's
+     facts and the update notices to every window. A person's window may not quit the app (`leave`), and its *home*
+     loads their hub's page again.
+   - **Left for step 5**: **Someone new…** (the welcome's other two ways, from the page), a window's colour.
+   - **Left for later**: a person's window comes back hidden after a restart to update (the main one alone is
+     remembered as shown); `--open` and a second launch still go to the window's person; the page's menu items (0384's
+     menu bar) are the app's, so the last page to set them wins. None of it tried yet in the app itself.
 5. **The page**: the header menu's people, **Sign in someone else…**, switching on a phone, a window's name and colour.
    The wiki's page on people and devices updated.

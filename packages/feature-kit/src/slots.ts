@@ -1,7 +1,7 @@
 // Slots (0417 §7): the points that take one contribution at a time, and which is chosen. Kuraa's own is used where
 // nothing is chosen, or the one chosen is not in use; a slot with one candidate shows no choice. A workspace's slots are
-// chosen in Settings › Workspace and kept with it, in its .kuraa/features.json (under `$slots`), so everyone in it has
-// the same; a device's (navigation, its pop-up menus) in Settings › This device, kept on the device.
+// chosen in Settings › This workspace and kept with it, in its .kuraa/features.json (under `$slots`), so everyone in it has
+// the same; a device's (navigation, its pop-up menus) in Settings › This host, kept on the device.
 //
 // Plain data: no Node, no DOM, so that both halves and the host read the same names.
 

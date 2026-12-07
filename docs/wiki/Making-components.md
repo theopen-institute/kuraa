@@ -470,8 +470,8 @@ page's providers but the theme editor (`shell.popup-menus`, `shell.citing`, `she
 `shell.folder-text`; a choice kept as `popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
 one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
 `kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
-workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
-(navigation, popup menus) in Settings › This device. Kuraa's own fills it where nothing is chosen, or what is chosen is
+workspace in Settings › This workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
+(navigation, popup menus) in Settings › This host. Kuraa's own fills it where nothing is chosen, or what is chosen is
 not in use; a slot only one feature fills offers no choice. Only the one chosen is asked: its `null` is the core's
 own answer, not the next feature's turn.
 
@@ -553,10 +553,10 @@ page part's too, or in its host half's code.
 
 A feature's `scope` says who switches it on, and where it runs:
 
-- `"workspace"` (the default): on or off for everyone in a workspace, in Settings › Workspace.
+- `"workspace"` (the default): on or off for everyone in a workspace, in Settings › This workspace.
 - `"person"`: on for you in every workspace, and with none open, in Settings › You. Its host part, if any, is a
   `person` part alone.
-- `"device"`: on for this device, in Settings › This device (a menu bar, haptics, a language code runs in). Its host
+- `"device"`: on for this device, in Settings › This host (a menu bar, haptics, a language code runs in). Its host
   part, if any, only contributes to the core's points for running code (`contributes`) and says what it rests on
   (`acknowledges`).
 

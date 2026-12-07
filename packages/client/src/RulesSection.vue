@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Workspace's groups and permissions (0066, 0069), a tile each: its
+// Settings › This workspace's groups and permissions (0066, 0069), a tile each: its
 // groups first (who is in each, as admin or member), then its permissions (a file or folder,
 // and who may read and change it: people, groups, or its admins), which name
 // the groups. Everyone sees them; admins change them. Where there is no policy

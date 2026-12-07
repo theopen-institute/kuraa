@@ -14,6 +14,8 @@ use tauri::{AppHandle, LogicalSize, Manager, Webview};
 fn page(app: &AppHandle, webview: &Webview) -> Page {
     let shell = app.state::<Shared>();
     match webview.url() {
+        // A person's window (0479): their hub's page alone, at its own port.
+        Ok(url) if crate::people::is_window(webview.label()) => crate::people::page_of(webview.label(), &url),
         Ok(url) => shell.page_of(&url),
         Err(_) => Page::Other,
     }
@@ -85,9 +87,9 @@ pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<V
     }
 }
 
-/// Only from the main window's pages, and those of `allowed`.
+/// Only from the main window's pages (or a person's window's, 0479: their hub's), and those of `allowed`.
 fn only(app: &AppHandle, webview: &Webview, allowed: &[Page]) -> Result<(), String> {
-    if webview.label() == "main" && allowed.contains(&page(app, webview)) {
+    if (webview.label() == "main" || crate::people::is_window(webview.label())) && allowed.contains(&page(app, webview)) {
         Ok(())
     } else {
         Err(S::errors::NOT_ALLOWED.into())
@@ -111,6 +113,10 @@ pub async fn open_folder(app: AppHandle, webview: Webview) -> Result<(), String>
 #[tauri::command]
 pub async fn leave(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, ANY)?;
+    // Not from a person's window (0479): it stops every hub.
+    if crate::people::is_window(webview.label()) {
+        return Err(S::errors::NOT_ALLOWED.into());
+    }
     let shell = app.state::<Shared>().inner().clone();
     shell.leave(&app).await
 }
@@ -119,6 +125,10 @@ pub async fn leave(app: AppHandle, webview: Webview) -> Result<(), String> {
 #[tauri::command]
 pub async fn home(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, ANY)?;
+    // A person's window (0479): their hub's page again.
+    if crate::people::is_window(webview.label()) {
+        return crate::people::again(&app, webview.label());
+    }
     let shell = app.state::<Shared>().inner().clone();
     shell.show_workspaces(&app, None, None).await
 }

@@ -876,7 +876,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
   .settings-nav { border-radius: 0; padding-right: var(--sp-32); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 }
 .settings-done { align-items: center; }
-/* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
+/* Settings › This host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
 .settings-host > form, .settings-components > form { display: grid; gap: var(--sp-4); min-width: 0; }
 .components-part { gap: var(--sp-10); }
 /* A tab for each kind it has, with how many (0104): kept in view against the top of the scrolling content (its padding, 20px, above, covered),

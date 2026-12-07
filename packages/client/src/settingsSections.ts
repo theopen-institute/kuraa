@@ -1,7 +1,7 @@
 // The Settings window's sections (decisions 0064, 0084, 0095), by who they apply
-// to and where they are kept: you (this browser), this device (its features, 0417
-// §10: kept on it), the open document (its file),
-// the open workspace (the workspace), and the host (its settings file); then
+// to and where they are kept: you (this browser), the open document (its file),
+// the open workspace (the workspace), and this host: this device's features (0417 §10: kept on it) and the host's
+// settings (its settings file), one section (0485); then
 // every component, with a column for each of the host, the workspace and you.
 // Each place that opens Settings opens it at one of them, or at a place in
 // Components: a kind's tab, and one component's own settings (0183). Last, the
@@ -13,7 +13,8 @@ export type { ComponentKind, SettingsPlace } from '@kuraa-writer/page-kit';
 
 export type SettingsSection = SettingsPlace['section'] | 'acknowledgments';
 
-export const SETTINGS_SECTIONS: SettingsSection[] = ['you', 'device', 'document', 'workspace', 'host', 'components', 'acknowledgments'];
+/** The sections the window lists: a place naming `device` opens This host (0485). */
+export const SETTINGS_SECTIONS: Exclude<SettingsSection, 'device'>[] = ['you', 'document', 'workspace', 'host', 'components', 'acknowledgments'];
 
 /** Where in Components to open, of a place: its kind's tab, and the component. */
 export type ComponentsPlace = Omit<Extract<SettingsPlace, { section: 'components' }>, 'section'>;

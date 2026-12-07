@@ -133,7 +133,7 @@ export const SHELL_MENUS = contributionPoint<ShellMenus1>('shell.menus', 1);
 
 /**
  * Where a settings panel is drawn (0417 §1): Settings › Components, the workspace's tier (its settings, while it is on
- * there), or yours; or Settings › This device (`device`, 0417 §10), under its feature's switch there, for a setting
+ * there), or yours; or Settings › This host (`device`, 0417 §10), under its feature's switch there, for a setting
  * this device keeps. @since shell.settings 1.0
  */
 export type SettingsPanelPlace = 'workspace' | 'you' | 'device';
@@ -574,7 +574,7 @@ export interface NavigationView {
 export const SHELL_VIEWS = contributionPoint<NavigationView>('shell.views', 1);
 
 // ── The page's providers (0417 §7): a point each (0434 §5), each a slot that one contribution fills at a time: the one
-// chosen in Settings (`shell.popup-menus` in Settings › This device, kept on the device; the rest in Settings ›
+// chosen in Settings (`shell.popup-menus` in Settings › This host, kept on the device; the rest in Settings ›
 // Workspace, kept in the workspace for everyone in it), or, none chosen or the chosen not in use, the first feature in
 // use that provides it (Kuraa's own first). A slot only one feature fills offers no choice. The theme editor is no slot:
 // each in use is offered. A feature giving one names its point (`"requires": { "shell.citing": "1.0" }`); what it gives

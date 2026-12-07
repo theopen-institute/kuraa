@@ -23,7 +23,7 @@
 // runs on, until Quit; `Kuraa --background` (at login) starts with the window hidden.
 use crate::host::Host;
 use crate::shell::{self, Shared, Shell};
-use crate::{bridge, code, device, links, memory, menu, notifications, spelling, spotlight, strings, testing, tray, updates};
+use crate::{bridge, code, device, links, memory, menu, notifications, people, spelling, spotlight, strings, testing, tray, updates};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
@@ -66,6 +66,9 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
                 // A workspace's step as the app quits (0412): the closing page shows it.
                 let shell = app.state::<Shared>().inner().clone();
                 shell.closing_step(&app, message);
+            } else if event == "people" {
+                // Who is signed in changed (0479): a window for each, the menus' lists.
+                people::told(&app, message);
             } else if event == "newer" {
                 // A device of a workspace runs a newer kuraa: look for an update now.
                 let app = app.clone();
@@ -224,6 +227,82 @@ fn not_started(app: &AppHandle, why: &str) {
 /// one download at a time: never by a dialog shown while the webview waits on the answer. A modal dialog there runs the
 /// event loop inside the webview's callback, and a second download asked for meanwhile re-entered it, which wry's
 /// handler cannot take: the app aborted (2026-12-06).
+/// A window of Kuraa's pages: the main one (the window's person's, 0479), or the window of someone signed in beside
+/// them (`person-<tag>`, people.rs), each with the bridge, kept to the pages it may show, its title the page's.
+pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool) -> tauri::Result<tauri::WebviewWindow> {
+    let shell = app.state::<Shared>().inner().clone();
+    let handle = app.clone();
+    let navigating = shell.clone();
+    let loading = shell.clone();
+    let downloads = app.clone();
+    let outside = app.clone();
+    let mut window = WebviewWindowBuilder::new(app, label, url);
+    if let Some(dir) = shell::webview_data(app) {
+        window = window.data_directory(dir);
+    }
+    // A page's second download with no click since the first (two renders saved at once, 0446) is held by
+    // WebView2, as Chromium is, behind its own question, "download multiple files?", which the person never
+    // asked for: the page is the app's own, and each download is asked where by the app anyway. Allowed;
+    // every other request as before. Windows alone: elsewhere the webview asks nothing of the kind.
+    #[cfg(windows)]
+    {
+        window = window.on_permission_request(|_, kind| match kind {
+            PermissionKind::AutomaticDownloads => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        });
+    }
+    let own = label.to_string();
+    let window = window
+        .title("Kuraa")
+        .inner_size(1280.0, 820.0)
+        .min_inner_size(640.0, 480.0)
+        .visible(visible)
+        .devtools(true)
+        .initialization_script(format!("window.__kuraaPlatform={};\n{}", bridge::platform_report(), shell::BRIDGE_JS))
+        // Files dropped on the page are the page's (images into the editor), not the shell's.
+        .disable_drag_drop_handler()
+        .on_navigation(move |url| {
+            // A person's window, their hub's pages alone (0479); the main one, its hub's or a joined host's.
+            let may = if people::is_window(&own) { people::may_show(&own, url) } else { navigating.may_show(url) };
+            if may {
+                return true;
+            }
+            shell::open_outside(&handle, url);
+            false
+        })
+        .on_new_window(move |url, _| {
+            shell::open_outside(&outside, &url);
+            NewWindowResponse::Deny
+        })
+        // The client sets the window's title itself, from the workspace and file open; whose it is, where several
+        // people are signed in (0479).
+        .on_document_title_changed(|w, title| {
+            let _ = w.set_title(&people::title(w.label(), &title));
+        })
+        .on_page_load(move |w, payload| {
+            let label = w.label().to_string();
+            match payload.event() {
+                PageLoadEvent::Started if people::is_window(&label) => people::loading(&label),
+                PageLoadEvent::Finished if people::is_window(&label) => people::loaded(w.app_handle(), &label),
+                PageLoadEvent::Started => {
+                    loading.page_loading();
+                    // Kuraa's items in the menu bar were the page's that is leaving (0369, step 4).
+                    crate::menu::clear_kuraa(w.app_handle());
+                }
+                PageLoadEvent::Finished => loading.page_loaded(w.app_handle(), payload.url()),
+            }
+        })
+        .on_download(move |_, event| download(&downloads, event))
+        .build()?;
+    // A file's row dragged out of the page, into the Finder or another app, copies the file there (0469).
+    #[cfg(target_os = "macos")]
+    let _ = window.with_webview(|w| crate::drag_out::install(w.inner()));
+    // The pages' own background, so nothing flashes white before the first one shows.
+    let dark = window.theme().map(|t| t == Theme::Dark).unwrap_or(false);
+    let _ = window.set_background_color(Some(if dark { (0x17, 0x17, 0x16, 0xff).into() } else { (0xfb, 0xfa, 0xf8, 0xff).into() }));
+    Ok(window)
+}
+
 fn download(app: &AppHandle, event: DownloadEvent) -> bool {
     match event {
         DownloadEvent::Requested { url, destination } => {
@@ -446,66 +525,8 @@ pub fn run() {
             if updates::why_not(app.handle()).is_none() {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             }
-            let handle = app.handle().clone();
-            let navigating = shell.clone();
-            let loading = shell.clone();
-            let downloads = app.handle().clone();
-            let outside = app.handle().clone();
-            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("starting.html".into()));
-            if let Some(dir) = shell::webview_data(app.handle()) {
-                window = window.data_directory(dir);
-            }
-            // A page's second download with no click since the first (two renders saved at once, 0446) is held by
-            // WebView2, as Chromium is, behind its own question, "download multiple files?", which the person never
-            // asked for: the page is the app's own, and each download is asked where by the app anyway. Allowed;
-            // every other request as before. Windows alone: elsewhere the webview asks nothing of the kind.
-            #[cfg(windows)]
-            {
-                window = window.on_permission_request(|_, kind| match kind {
-                    PermissionKind::AutomaticDownloads => PermissionResponse::Allow,
-                    _ => PermissionResponse::Default,
-                });
-            }
-            let window = window
-                .title("Kuraa")
-                .inner_size(1280.0, 820.0)
-                .min_inner_size(640.0, 480.0)
-                .visible(!hidden && !background)
-                .devtools(true)
-                .initialization_script(format!("window.__kuraaPlatform={};\n{}", bridge::platform_report(), shell::BRIDGE_JS))
-                // Files dropped on the page are the page's (images into the editor), not the shell's.
-                .disable_drag_drop_handler()
-                .on_navigation(move |url| {
-                    if navigating.may_show(url) {
-                        return true;
-                    }
-                    shell::open_outside(&handle, url);
-                    false
-                })
-                .on_new_window(move |url, _| {
-                    shell::open_outside(&outside, &url);
-                    NewWindowResponse::Deny
-                })
-                // The client sets the window's title itself, from the workspace and file open.
-                .on_document_title_changed(|w, title| {
-                    let _ = w.set_title(if title.is_empty() { "Kuraa" } else { &title });
-                })
-                .on_page_load(move |w, payload| match payload.event() {
-                    PageLoadEvent::Started => {
-                        loading.page_loading();
-                        // Kuraa's items in the menu bar were the page's that is leaving (0369, step 4).
-                        crate::menu::clear_kuraa(w.app_handle());
-                    }
-                    PageLoadEvent::Finished => loading.page_loaded(w.app_handle(), payload.url()),
-                })
-                .on_download(move |_, event| download(&downloads, event))
-                .build()?;
-            // A file's row dragged out of the page, into the Finder or another app, copies the file there (0469).
-            #[cfg(target_os = "macos")]
-            let _ = window.with_webview(|w| crate::drag_out::install(w.inner()));
-            // The pages' own background, so nothing flashes white before the first one shows.
-            let dark = window.theme().map(|t| t == Theme::Dark).unwrap_or(false);
-            let _ = window.set_background_color(Some(if dark { (0x17, 0x17, 0x16, 0xff).into() } else { (0xfb, 0xfa, 0xf8, 0xff).into() }));
+            let window = kuraa_window(app.handle(), "main", WebviewUrl::App("starting.html".into()), !hidden && !background)?;
+            let _ = window;
             testing::start(app.handle());
             tray::start(app.handle());
             if let Err(e) = start_host(app.handle()) {
@@ -538,7 +559,10 @@ pub fn run() {
             }
             // The other windows (Check for Updates…) go; the main one stays, saying so, until the app has quit.
             for (label, w) in app.webview_windows() {
-                if label != "main" {
+                if people::is_window(&label) {
+                    // Each person's (0479): their hub stops with the host, which the main window says.
+                    let _ = w.destroy();
+                } else if label != "main" {
                     let _ = w.close();
                 }
             }
@@ -563,6 +587,19 @@ pub fn run() {
                 }
             }
         }
+        // A person's window closed (0479): hidden, they staying signed in and syncing; shown again from the People
+        // menu or the icon's. Quitting closes it.
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } if people::is_window(&label) => {
+            let shell = app.state::<Shared>().inner().clone();
+            if !shell.quitting.load(Ordering::SeqCst) && !shell.stopped.load(Ordering::SeqCst) {
+                api.prevent_close();
+                if let Some(w) = app.get_webview_window(&label) {
+                    let _ = w.hide();
+                }
+            }
+        }
+        // A Kuraa window in front: the People menu ticks its person (0479).
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(true), .. } => people::fronted(app, &label),
         // The Dock's icon clicked, or the app opened again from the Finder, its window hidden (0244): shown.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { has_visible_windows: false, .. } => {

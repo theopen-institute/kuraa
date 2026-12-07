@@ -532,7 +532,11 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .workspace-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */
-.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.your-server-people { display: grid; gap: var(--sp-6); }
+.your-server-people ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.your-server-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }
+.your-server-people li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .your-server-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .your-servers .check { display: flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .your-servers-pair { display: grid; gap: var(--sp-8); }

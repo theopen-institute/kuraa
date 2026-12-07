@@ -63,7 +63,7 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
 export function serverAdds() {
   return import('./peers/serverAdd.js');
 }
-export type { AddAnswer, AddRequest, ServerLine } from './peers/serverAdd.js';
+export type { AddAnswer, AddRequest, CheckedIdentity, IdentitySigner, ServerLine, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
 
 /** Pairing words (0171): a line offered as three words, or fetched by them (loaded only when called). */
 export function pairingWords() {

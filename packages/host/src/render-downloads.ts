@@ -5,7 +5,9 @@
 // anyone's runs with them, so they are downloadable whether or not code runs
 // here. Kept once per computer: one download (or removal) of each at a time, for
 // every host in this process, whoever asks for one under way joining it.
-import type { Download, DownloadState, GivenDownload } from '@kuraa-writer/host-kit';
+import { readFile } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { DOWNLOAD_ID, SERVED_FILE, type Download, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
 import type { ToolInfo, ToolResult } from './tools.js';
 
 interface Busy {
@@ -107,4 +109,49 @@ export function givenDownload(f: { id: string; downloads?: Download[] }, id: str
       if (!r.ok) throw new Error(r.message);
     },
   };
+}
+
+const SERVED_TYPES: { [ext: string]: string } = {
+  js: 'text/javascript; charset=utf-8',
+  mjs: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  wasm: 'application/wasm',
+  json: 'application/json; charset=utf-8',
+};
+
+/**
+ * A file of a download that pages may load (0475: `Download.served`, kuraa.host.downloads 1.1), at
+ * `/downloads/<id>/<file>`: answered where the request is for one, false where it is not (another path). Without the
+ * workspace's token, as a component's page files are: only what a download says pages may load, public code. Not kept
+ * by the browser without asking again: a newer version takes its place at the same address.
+ */
+export async function serveDownloadFile(downloads: (id: string) => Download | undefined, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  const m = /^\/downloads\/([^/]+)\/([^/]+)$/.exec(new URL(req.url ?? '/', 'http://x').pathname);
+  if (!m) return false;
+  const notFound = () => {
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('Not found');
+    return true;
+  };
+  if (req.method !== 'GET' && req.method !== 'HEAD') return notFound();
+  let id: string, file: string;
+  try {
+    [id, file] = [decodeURIComponent(m[1]!), decodeURIComponent(m[2]!)];
+  } catch {
+    return notFound();
+  }
+  const d = DOWNLOAD_ID.test(id) && SERVED_FILE.test(file) ? downloads(id) : undefined;
+  // Not while it is being fetched or removed: half there.
+  if (!d?.served || busy.has(d.id)) return notFound();
+  const path = await d.served(file).catch(() => null);
+  if (!path) return notFound();
+  let body: Buffer;
+  try {
+    body = await readFile(path);
+  } catch {
+    return notFound();
+  }
+  res.writeHead(200, { 'content-type': SERVED_TYPES[file.slice(file.lastIndexOf('.') + 1)]!, 'content-length': body.length, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+  res.end(req.method === 'HEAD' ? undefined : body);
+  return true;
 }

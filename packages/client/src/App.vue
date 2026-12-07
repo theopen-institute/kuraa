@@ -53,7 +53,7 @@ import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
-import { addBlockRenderer, blocksService } from './blockDrawings.js';
+import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
@@ -1008,6 +1008,13 @@ function openLink(href: string, from: string | null = path.value) {
 // The blocks drawn in documents (0423 step 2: `kuraa.blocks`): the renderers the client holds, a render's drawing kept at
 // the open workspace's host.
 const blocks = blocksService((d) => api.value.keepDrawing(d));
+// What renderers need downloaded first (0475), from the open workspace's host, and where it serves their files.
+onBeforeUnmount(useBlockDownloads({
+  list: () => api.value.tools(),
+  download: (id) => api.value.downloadTool(id),
+  onChanged: (fn) => watch(toolsKey, fn),
+  base: () => api.value.baseUrl,
+}));
 
 // Documents' rooms as a page part is given them (`kuraa.rooms`): one opened for a document tab held by the pane it is
 // drawn in (its standing, its access, its edits on their way, as the pane shows them), any other by none.

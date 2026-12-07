@@ -1460,6 +1460,13 @@ export const S = {
     cannotRun: 'Code cannot run here now.',
   },
 
+  /** Blocks a renderer draws (0196 §8), with what it needs downloaded first (0475). */
+  blocks: messages('core', {
+    needs: message('{renderer} draws this once {what} is downloaded.', 'renderer', 'what'),
+    noHost: 'Nothing can be downloaded here now.',
+    unknownDownload: message('{renderer} needs {id}, which nothing here offers to download.', 'renderer', 'id'),
+  }, 'blocks'),
+
 
 
 

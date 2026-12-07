@@ -343,8 +343,11 @@ An editor of yours has the rest of what Kuraa's own editor uses the same way. `k
 editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off;
 `kuraa.prosemirror` 1.2's, as ProseMirror's shape), a format's page half (`format(type)`: its header's form, languages, Source view's look and styles, whether or not
 its editing is on), a document type by its id (`type(id)`: for text that is no file), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
-which renderer `claims` a fenced block, the block drawn as the person sees it (checked before you have it), one `keep`
-for renders, and `onChange` as the theme or the renderers change. `kuraa.code`'s `runner(room)` (1.1) gives a document's
+which renderer `claims` a fenced block (and whether it `edits` it), the block drawn as the person sees it (checked before you have it), one `keep`
+for renders, and `onChange` as the theme or the renderers change; 1.1 adds what a renderer `needs` downloaded first
+(`needs(claim)`, each with why it can't be here) and fetching it (`fetch(claim)`), and the block changed in its drawing
+(`edit(claim, el, text, width, change)`: the renderer's editor in `el`, each change given back as the block's new text,
+`update(text)` as the text changes elsewhere, `destroy()`). `kuraa.code`'s `runner(room)` (1.1) gives a document's
 runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
 through the component that draws chunks (`drawer()`); what the host runs and where stays Kuraa's.
 
@@ -420,7 +423,10 @@ A broker and its providers are features, and what they share is the person's, so
   downloadBytes, present, fetch, remove }]` on `defineHost`: listed in its feature's row in Settings › Components ›
   Host, fetched
   once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`); its manifest
-  names `kuraa.host.downloads`.
+  names `kuraa.host.downloads`. A download the page loads (a script library) says which of its files are served
+  (`served(file)`, 1.1: a path, or null), each then at `/downloads/<id>/<file>` on the host's own origin, so the
+  page's content policy lets it run; a block renderer names it in `needs` (`kuraa.block` 1.2) and is given where it
+  is (`downloads[id]`), as DAGitty's does ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md)).
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
   host keeps nobody's.

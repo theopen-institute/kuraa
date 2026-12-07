@@ -561,6 +561,23 @@ export class HubApi extends HostApi {
    * theirs on this address. `remove`: your workspaces taken off this device as you go; refused while some have work no
    * other device holds (those returned), unless `force`.
    */
+  /**
+   * Whose a link, a search result or a notification is (0479), by whose it says it is (`person`), else by the workspace
+   * it names: `mine` (this window's person's, or the device keeps one person), someone else's signed in here (their
+   * name), or null: no one's signed in here.
+   */
+  async whose(o: { workspace?: string; person?: string }): Promise<'mine' | { name: string | null } | null> {
+    const q = new URLSearchParams({ ...(o.workspace ? { workspace: o.workspace } : {}), ...(o.person ? { person: o.person } : {}) });
+    try {
+      const r = await this.json<{ mine?: boolean; name?: string | null }>(`/hub/api/people/whose?${q}`);
+      return r.mine ? 'mine' : { name: r.name ?? null };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return (e.body as { error?: string } | undefined)?.error?.startsWith('No one signed in') ? null : 'mine';
+      if (e instanceof ApiError && e.status === 403) return 'mine';
+      throw e;
+    }
+  }
+
   /** What deleting your keys here would cost (0402, step 3). */
   keysHere(): Promise<KeysHere> {
     return this.json<KeysHere>('/hub/api/people/keys');

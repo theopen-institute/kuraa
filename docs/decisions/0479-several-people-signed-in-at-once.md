@@ -5,7 +5,7 @@ narrows [0136](0136-what-a-review-of-the-whole-application-found.md)'s *one app 
 with a hub for each person signed in. Keeps 0402's option A (nothing sealed) and
 [0454](0454-one-place-holds-your-identity.md) (one place holds your identity).
 
-**Status: decided by the owner (2026-12-07); being built, in the steps below: steps 1 and 2 built.**
+**Status: decided by the owner (2026-12-07); being built, in the steps below: steps 1 to 3 built.**
 
 ## Why
 
@@ -143,8 +143,29 @@ Each a merge of its own.
    at quitting and suspending. **The git program** (0283) is each hub's own (`HostOptions.gitProgram`, from its
    person's settings; `repositoryAt`'s `program`), no longer set for the whole process as a hub starts.
    - **Left for step 3**: the key store's log is still the process's, as the last hub set it.
-3. **The device's services by person**: the system's search tagged, notifications, links, Shortcuts and `--open`
-   routed, a phone's rounds and push wake for everyone signed in, the Files app.
+3. **The device's services by person**. *Built.* Whose a thing is, as the system is told, is a word: the person's
+   folder, the first person's `first` (`personTag`).
+   - **The system's search**: each person's record in their own data (the first person's where the device's was), its
+     documents given as theirs (`SearchItem.person`; their domain in the index `<person>.<workspace>`, their link
+     `kuraa://open?…&person=`), and theirs alone cleared as they sign out or their folder becomes another's
+     (`clear(person)`, `forget` and `remove` by person: platform.searchIndex 1.1, on a Mac and an iPhone). A record from
+     before (version 1) has each of its workspaces taken out as it was given, by its id, once.
+   - **Notifications**: each says whose it is (`SystemNotification.person`, and in what a click opens), known in the
+     system's centre by its person's (`kuraa-tag:<person>:<tag>`, so a tag is theirs alone), and theirs alone taken away
+     as they sign out (`clear(person)`, as the centre lists them: platform.notify 1.2).
+   - **Links, search results and notifications clicked** go to the page in the window, which asks its hub whose they
+     are (`GET /hub/api/people/whose`, by the person they say, else by the workspace they name): this window's person's
+     open as before; someone else's signed in here is not opened in this person's (a workspace of the same id or name)
+     but said to be theirs. Opening it in their window is step 4's, as their window is.
+   - **A phone**: a background round (0327) and a push's wake (0400) sync everyone signed in, side by side in the time
+     given; everyone signed in keeps their workspaces in the Files app, those signed out none, and someone signed out
+     beside the window's person has theirs put out of sight at once (`DeviceHubOptions.signedOut`).
+   - **The key store's log** is each person's: their hub's, where what the store does with theirs is said
+     (`personHere`'s log, `systemKeyStore(path)`).
+   - **Left for step 4**: `--open` and a second launch add a folder to the window's person's list (refused, naming
+     whose, where someone else signed in has it open: step 2), and the app's update notice is the window's person's.
+   - **Found on the way**: the page took the first person listed as signed in for its own, wrong once several are; it
+     now reads whose its window is (`signedIn`).
 4. **Computers**: a window for each person (`shell.rs`, `tray.rs`), the People menu, the menu-bar icon's list, quit,
    update and open at login for every hub.
 5. **The page**: the header menu's people, **Sign in someone else…**, switching on a phone, a window's name and colour.

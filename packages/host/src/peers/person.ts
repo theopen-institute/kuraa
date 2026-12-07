@@ -71,15 +71,18 @@ export function severalPeople(on = true): void {
   several = on;
 }
 
-/** This device's own people (0402, 0479), by their folder: what their names in the key store begin with. */
-const peopleHere = new Map<string, string>();
+/**
+ * This device's own people (0402, 0479), by their folder: what their names in the key store begin with, and where what
+ * the store does with theirs is said (their hub's log).
+ */
+const peopleHere = new Map<string, { prefix: string; log?: (m: string) => void }>();
 
 /**
  * The person kept at `file` is one of this device's own (DeviceHub), whose names in the key store begin with `prefix`
  * (`people/<folder>/`, nothing for the first person): their identity's key goes in the store, not a seat's file.
  */
-export function personHere(file: string, prefix: string): void {
-  peopleHere.set(dirname(file), prefix);
+export function personHere(file: string, prefix: string, log?: (m: string) => void): void {
+  peopleHere.set(dirname(file), { prefix, ...(log ? { log } : {}) });
 }
 
 /**
@@ -87,12 +90,12 @@ export function personHere(file: string, prefix: string): void {
  * person's prefix, and its path from their folder; null where it is no person's of this device's (a seat's, a file
  * elsewhere).
  */
-export function keyStorePlace(path: string): { prefix: string; rel: string } | null {
+export function keyStorePlace(path: string): { prefix: string; rel: string; log?: (m: string) => void } | null {
   // The nearest person's folder: the first person's holds everyone else's (`people/<folder>/` beside their keys).
-  let found: { prefix: string; rel: string } | null = null;
-  for (const [dir, prefix] of peopleHere) {
+  let found: { prefix: string; rel: string; log?: (m: string) => void } | null = null;
+  for (const [dir, { prefix, log }] of peopleHere) {
     const rel = relative(dir, path);
-    if (rel && !rel.startsWith('..') && !isAbsolute(rel) && (!found || rel.length < found.rel.length)) found = { prefix, rel };
+    if (rel && !rel.startsWith('..') && !isAbsolute(rel) && (!found || rel.length < found.rel.length)) found = { prefix, rel, ...(log ? { log } : {}) };
   }
   if (found) return found;
   if (several) return null;
@@ -226,14 +229,14 @@ async function keptAt(file: string): Promise<Kept | null> {
 }
 
 /** The secret half of `current`, from wherever it is: pasted for this act, the file, memory, the key store. */
-async function secretOf(kept: Kept, current: string): Promise<Buffer | null> {
+async function secretOf(kept: Kept, current: string, file?: string): Promise<Buffer | null> {
   const pasted = pastedNow.getStore()?.find((k) => k.publicKey.toString('hex') === current);
   if (pasted) return pasted.secretKey;
   const inFile = keyFromSecret(kept.secretKey);
   if (inFile && inFile.publicKey.toString('hex') === current) return inFile.secretKey;
   const held = heldHere.get(current);
   if (held) return held;
-  const ks = systemKeyStore();
+  const ks = systemKeyStore(file);
   if (ks && typeof kept.keyStore === 'string') {
     try {
       const k = keyFromSecret(await ks.store.get(kept.keyStore));
@@ -252,11 +255,11 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
   if (p.events === undefined) return k ? upgrade(file, p.name, k) : null;
   const log = checkLog(p.events, k);
   if (!log) return null;
-  const person: Person = { name: p.name, id: log.id, events: log.events, publicKey: Buffer.from(log.current, 'hex'), secretKey: await secretOf(p, log.current), ...(p.only === true ? { only: true } : {}) };
+  const person: Person = { name: p.name, id: log.id, events: log.events, publicKey: Buffer.from(log.current, 'hex'), secretKey: await secretOf(p, log.current, file), ...(p.only === true ? { only: true } : {}) };
   // Kept in its file from before, where a key store is to keep it now: moved, and the file written without it. Never
   // to memory alone (an app with no key store): that would lose the only copy when Kuraa closes.
   if (k && identityHome(file) === 'store') {
-    await write(file, person).catch((e: Error) => systemKeyStore()?.log(`identity: not yet moved to the key store: ${e.message}`));
+    await write(file, person).catch((e: Error) => systemKeyStore(file)?.log(`identity: not yet moved to the key store: ${e.message}`));
   }
   return person;
 }

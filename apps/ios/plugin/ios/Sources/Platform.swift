@@ -64,9 +64,10 @@ enum PlatformServices {
     case ("notify", "allow"):
       DispatchQueue.main.async { SystemNotifications.shared.allow { reply($0, nil) } }
     case ("notify", "clear"):
-      // Someone signing out of the phone (0402): theirs taken away, shown and waiting.
+      // Someone signing out of the phone (0402): theirs taken away, shown and waiting; one person's alone (0479).
+      let person = personOf(args.first)
       DispatchQueue.main.async {
-        SystemNotifications.shared.clear()
+        SystemNotifications.shared.clear(person)
         reply(NSNull(), nil)
       }
     case ("device", "facts"):
@@ -74,11 +75,11 @@ enum PlatformServices {
     case ("searchIndex", "put"):
       SystemSearch.put(args.first as? [[String: Any]] ?? []) { onMain(nil, $0) }
     case ("searchIndex", "remove"):
-      SystemSearch.remove(args.first as? String ?? "", args.dropFirst().first as? [String] ?? []) { onMain(nil, $0) }
+      SystemSearch.remove(args.first as? String ?? "", args.dropFirst().first as? [String] ?? [], personOf(args.dropFirst(2).first)) { onMain(nil, $0) }
     case ("searchIndex", "forget"):
-      SystemSearch.forget(args.first as? String ?? "") { onMain(nil, $0) }
+      SystemSearch.forget(args.first as? String ?? "", personOf(args.dropFirst().first)) { onMain(nil, $0) }
     case ("searchIndex", "clear"):
-      SystemSearch.clear { onMain(nil, $0) }
+      SystemSearch.clear(personOf(args.first)) { onMain(nil, $0) }
     case ("wake", "registration"):
       DispatchQueue.main.async { Wake.shared.registration { reply($0 ?? NSNull(), nil) } }
     case ("keyStore", let method):
@@ -292,6 +293,15 @@ final class DeviceWatch {
 private let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
 /** A `kuraa:` link of an action and its words (0391), each given only where it says something. */
+/**
+ * Whose a document or notification is, as the host says it (0479): a word of letters and digits naming a person on the
+ * phone; nil where it says none (or anything else).
+ */
+func personOf(_ said: Any?) -> String? {
+  guard let p = said as? String, !p.isEmpty, p.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.alphanumerics.contains($0) }) else { return nil }
+  return p
+}
+
 func kuraaLink(_ action: String, _ items: [(String, String?)]) -> URL? {
   var c = URLComponents()
   c.scheme = "kuraa"
@@ -307,37 +317,47 @@ func kuraaLink(_ action: String, _ items: [(String, String?)]) -> URL? {
  * The system's search (0391, step 3: `searchIndex`): CoreSpotlight's index of the app's own, each document given by
  * the host (its title, a line, its words), known by its `kuraa://open` link and kept with its workspace (its domain),
  * so that a workspace's are taken out together. A result chosen opens the app with that link (`opened`), followed as
- * another app's would be. Each call answered once the index has it: nil, or why not.
+ * another app's would be. Each call answered once the index has it: nil, or why not. On a phone several people are
+ * signed in on at once (0479), each document is its person's: in their domain (`<person>.<workspace>`), its link saying
+ * whose it is, so that one person's are taken out alone.
  */
 enum SystemSearch {
-  /** What a document is known by: the link that opens it. */
-  static func id(_ workspace: String, _ path: String) -> String? {
-    kuraaLink("open", [("workspace", workspace), ("path", path)])?.absoluteString
+  /** What a document is known by: the link that opens it, and whose it is where it is someone's (0479). */
+  static func id(_ workspace: String, _ path: String, _ person: String? = nil) -> String? {
+    kuraaLink("open", [("workspace", workspace), ("path", path), ("person", person)])?.absoluteString
+  }
+
+  /** The domain a workspace's documents are kept in: their person's within it, where they are someone's (0479). */
+  static func domain(_ workspace: String, _ person: String?) -> String {
+    person.map { "\($0).\(workspace)" } ?? workspace
   }
 
   static func put(_ items: [[String: Any]], done: @escaping (String?) -> Void) {
     let searchable: [CSSearchableItem] = items.compactMap { i in
-      guard let ws = i["workspace"] as? String, let path = i["path"] as? String, let title = i["title"] as? String, let id = id(ws, path) else { return nil }
+      let person = personOf(i["person"])
+      guard let ws = i["workspace"] as? String, let path = i["path"] as? String, let title = i["title"] as? String, let id = id(ws, path, person) else { return nil }
       let a = CSSearchableItemAttributeSet(contentType: .text)
       a.title = title
       a.displayName = title
       a.contentDescription = i["description"] as? String
       a.textContent = i["text"] as? String
-      return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: ws, attributeSet: a)
+      return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: domain(ws, person), attributeSet: a)
     }
     CSSearchableIndex.default().indexSearchableItems(searchable) { done($0?.localizedDescription) }
   }
 
-  static func remove(_ workspace: String, _ paths: [String], done: @escaping (String?) -> Void) {
-    CSSearchableIndex.default().deleteSearchableItems(withIdentifiers: paths.compactMap { id(workspace, $0) }) { done($0?.localizedDescription) }
+  static func remove(_ workspace: String, _ paths: [String], _ person: String?, done: @escaping (String?) -> Void) {
+    CSSearchableIndex.default().deleteSearchableItems(withIdentifiers: paths.compactMap { id(workspace, $0, person) }) { done($0?.localizedDescription) }
   }
 
-  static func forget(_ workspace: String, done: @escaping (String?) -> Void) {
-    CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [workspace]) { done($0?.localizedDescription) }
+  static func forget(_ workspace: String, _ person: String?, done: @escaping (String?) -> Void) {
+    CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain(workspace, person)]) { done($0?.localizedDescription) }
   }
 
-  static func clear(done: @escaping (String?) -> Void) {
-    CSSearchableIndex.default().deleteAllSearchableItems { done($0?.localizedDescription) }
+  /** All of Kuraa's taken out; one person's alone, by their domain (0479). */
+  static func clear(_ person: String?, done: @escaping (String?) -> Void) {
+    guard let person else { return CSSearchableIndex.default().deleteAllSearchableItems { done($0?.localizedDescription) } }
+    CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [person]) { done($0?.localizedDescription) }
   }
 
   /** A result chosen in the system's search: its link followed. */
@@ -581,18 +601,50 @@ final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
     UNUserNotificationCenter.current().delegate = self
   }
 
-  /** Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the phone). */
-  func clear() {
+  /**
+   * Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the phone); `person`,
+   * theirs alone (0479), as the centre lists them.
+   */
+  func clear(_ person: String? = nil) {
     let center = UNUserNotificationCenter.current()
-    center.removeAllDeliveredNotifications()
-    center.removeAllPendingNotificationRequests()
+    guard let person else {
+      center.removeAllDeliveredNotifications()
+      center.removeAllPendingNotificationRequests()
+      return
+    }
+    center.getDeliveredNotifications { list in
+      let theirs = list.map(\.request.identifier).filter { Self.persons($0, person) }
+      if !theirs.isEmpty { center.removeDeliveredNotifications(withIdentifiers: theirs) }
+    }
+    center.getPendingNotificationRequests { list in
+      let theirs = list.map(\.identifier).filter { Self.persons($0, person) }
+      if !theirs.isEmpty { center.removePendingNotificationRequests(withIdentifiers: theirs) }
+    }
   }
 
-  /** What a click opens, as the contract says it: `{ workspace, path? }`, or nil. */
+  /**
+   * What a notification is known by in the centre: a tag's takes the last one's place, any other is its own; each its
+   * person's where it is someone's (0479), so that a tag is theirs alone and theirs are taken away alone.
+   */
+  static func requestId(_ tag: String?, _ person: String?) -> String {
+    let whose = person.map { "\($0):" } ?? ""
+    return tag.map { "kuraa-tag:\(whose)\($0)" } ?? "kuraa:\(whose)\(UUID().uuidString)"
+  }
+
+  /** Whether a notification, by what it is known by, is this person's (requestId). */
+  static func persons(_ id: String, _ person: String) -> Bool {
+    for start in ["kuraa-tag:", "kuraa:"] where id.hasPrefix(start) {
+      return id.dropFirst(start.count).hasPrefix("\(person):")
+    }
+    return false
+  }
+
+  /** What a click opens, as the contract says it: `{ workspace, path?, person? }` (whose, 0479), or nil. */
   static func opened(_ said: Any?) -> [String: String]? {
     guard let o = said as? [String: Any], let workspace = o["workspace"] as? String, !workspace.isEmpty else { return nil }
     var out = ["workspace": workspace]
     if let path = o["path"] as? String, !path.isEmpty { out["path"] = path }
+    if let person = personOf(o["person"]) { out["person"] = person }
     return out
   }
 
@@ -617,8 +669,8 @@ final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
       let tag = n["tag"] as? String
       if let tag { content.threadIdentifier = tag }
       if let open = Self.opened(n["open"]) { content.userInfo = [Self.openKey: open] }
-      // A tag's takes the last one's place; any other is its own.
-      let id = tag.map { "kuraa-tag:\($0)" } ?? "kuraa:\(UUID().uuidString)"
+      // A tag's takes the last one's place; any other is its own; each its person's (0479).
+      let id = Self.requestId(tag, personOf(n["person"]))
       center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in reply(error == nil) }
     }
   }

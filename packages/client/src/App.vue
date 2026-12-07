@@ -163,7 +163,8 @@ const importElsewhere = computed(() => {
 const awayName = ref<string | null>(null);
 watch(hubApi, (h) => {
   void h.people().then((p) => {
-    const me = p?.people.find((x) => x.signedIn);
+    // The window's person, not another signed in beside them (0479).
+    const me = p?.people.find((x) => x.folder === p.signedIn);
     awayName.value = me?.name && !me.keys ? me.name : null;
   }, () => undefined);
 }, { immediate: true });
@@ -671,8 +672,15 @@ async function openIn(id: string, p?: string): Promise<boolean> {
   return true;
 }
 
-// A notification clicked (0391): its workspace, and its document.
-const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(({ workspace: id, path: p }) => void openIn(id, p));
+// A notification clicked (0391): its workspace, and its document; someone else's signed in here not opened in this
+// window's person's (0479).
+const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(({ workspace: id, path: p, person }) => {
+  void (async () => {
+    const w = person ? await hubApi.value.whose({ person }).catch(() => 'mine' as const) : 'mine';
+    if (w === 'mine') return void (await openIn(id, p));
+    if (w) notify(S.links.theirs(w.name), 'warn');
+  })();
+});
 if (stopNoticeOpen) onBeforeUnmount(stopNoticeOpen);
 
 // A workspace file's row dragged out of the page, into the Finder or another app, copies the file there (0469): where
@@ -691,6 +699,7 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
     followLink(url, {
       workspaces: () => hub.value ?? [],
       current: () => chosen.value,
+      whose: (o) => hubApi.value.whose(o),
       openIn,
       exists: (p) => files.value.some((f) => f.path === p),
       createFile: async (p, content) => {

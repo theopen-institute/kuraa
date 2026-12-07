@@ -1,6 +1,9 @@
 // Links to Kuraa from other apps (0391, step 2): what the app's `links` service tells the page, done here.
 //
 //   kuraa://open?workspace=…&path=…            a workspace (by its id or its name; else the one open), a document in it
+//
+// Each may say whose it is (`&person=`, a search result's on a device several people are signed in on, 0479): one of
+// someone else's is not opened in this window's person's, nor one of a workspace another person signed in here has.
 //   kuraa://new?workspace=…&folder=…&title=…&text=…   a new document, opened
 //   kuraa://add?workspace=…&path=…&text=…      text added at a document's end, a paragraph of its own (made if not there)
 //   kuraa://command?workspace=…&path=…&id=…    a command run (a component's, by `feature:id` or its id), a document open first
@@ -11,11 +14,12 @@ import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/sto
 import type { BoundCommand } from './commands.js';
 import { S } from './strings.js';
 
-export type KuraaLink =
+export type KuraaLink = { person?: string } & (
   | { action: 'open'; workspace?: string; path?: string }
   | { action: 'new'; workspace?: string; folder?: string; title?: string; text?: string }
   | { action: 'add'; workspace?: string; path: string; text: string }
-  | { action: 'command'; workspace?: string; path?: string; id: string };
+  | { action: 'command'; workspace?: string; path?: string; id: string }
+);
 
 /** A link as given (`kuraa://open?…`, `kuraa:open?…`), or null: not Kuraa's, or not one it knows. */
 export function parseLink(url: string): KuraaLink | null {
@@ -32,7 +36,8 @@ export function parseLink(url: string): KuraaLink | null {
     return v === null || v === '' ? undefined : v;
   };
   const workspace = q('workspace');
-  const at = (o: object) => ({ ...(workspace ? { workspace } : {}), ...o });
+  const person = q('person');
+  const at = (o: object) => ({ ...(workspace ? { workspace } : {}), ...(person ? { person } : {}), ...o });
   const path = q('path')?.replace(/^\/+/, '');
   switch (action) {
     case 'open':
@@ -89,6 +94,11 @@ export interface LinksContext {
   appendToFile(path: string, text: string): Promise<unknown>;
   commands(): readonly BoundCommand[];
   run(command: BoundCommand): void;
+  /**
+   * Whose what a link names is (0479, hubApi.whose): `mine`, someone else's signed in on this device (their name), or
+   * null, no one's here. None: this window's person's.
+   */
+  whose?(o: { workspace?: string; person?: string }): Promise<'mine' | { name: string | null } | null>;
   /** Asked before a link changes something, unless the person said not to on this device. */
   confirm(message: string, ok: string): Promise<boolean>;
   notify(text: string, kind?: 'info' | 'warn'): void;
@@ -102,7 +112,19 @@ export async function followLink(url: string, ctx: LinksContext): Promise<void> 
   const link = parseLink(url);
   if (!link) return ctx.notify(S.links.notUnderstood, 'warn');
   const list = ctx.workspaces();
+  const whose = (o: { workspace?: string; person?: string }) => (ctx.whose ? ctx.whose(o).catch(() => 'mine' as const) : Promise.resolve('mine' as const));
+  // Saying whose it is (0479): someone else's signed in here is theirs, not opened in this window's person's.
+  if (link.person) {
+    const w = await whose({ person: link.person });
+    if (w === null) return ctx.notify(link.workspace ? S.links.noWorkspace(link.workspace) : S.links.noneOpen, 'warn');
+    if (w !== 'mine') return ctx.notify(S.links.theirs(w.name), 'warn');
+  }
   const ws = workspaceFor(link.workspace, list, ctx.current());
+  if (!ws && link.workspace && !link.person) {
+    // Not this window's person's: another's signed in here, perhaps (0479).
+    const w = await whose({ workspace: link.workspace });
+    if (w && w !== 'mine') return ctx.notify(S.links.theirs(w.name), 'warn');
+  }
   if (!ws) return ctx.notify(link.workspace ? S.links.noWorkspace(link.workspace) : S.links.noneOpen, 'warn');
   const wsName = list.find((w) => w.id === ws)?.name ?? '';
   try {

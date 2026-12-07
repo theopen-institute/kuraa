@@ -178,6 +178,7 @@ export const S = {
     added: (doc: string) => `Added to “${doc}”.`,
     notUnderstood: 'A link from another app was not understood.',
     noWorkspace: (name: string) => `A link from another app names a workspace that is not here: ${name}.`,
+    theirs: (name: string | null) => `That is ${name ? `${name}’s` : 'someone else’s'}, who is signed in on this device too: it is not opened in yours.`,
     noneOpen: 'A link from another app names no workspace, and none is open.',
     noDocument: (path: string) => `A link from another app names a document that is not here: ${path}.`,
     noCommand: (id: string) => `A link from another app names a command there is not here: ${id}.`,

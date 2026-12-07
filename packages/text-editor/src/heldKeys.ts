@@ -1,6 +1,8 @@
 // What is typed while a document is opened again under the person (0136: a feature turned on or off, its format's
 // editing changed): for a moment there is no editor, and the keys went nowhere, a letter of a word or a whole title
 // typed fast (0307). They are held as it opens again, and typed into it once it is there, where the person is.
+import type { Node } from 'prosemirror-model';
+import { type EditorState, TextSelection, type Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
 /** A key held: one that types (a character, Enter, Backspace, Delete), with what changes it. */
@@ -60,9 +62,57 @@ export function typeHeld(view: EditorView, keys: HeldKey[]): void {
       continue;
     }
     if (view.someProp('handleKeyDown', (f) => f(view, event))) continue;
-    if (EDITING.has(k.key)) continue;
+    if (EDITING.has(k.key)) {
+      const tr = deleteHeld(view.state, k);
+      if (tr) view.dispatch(tr.scrollIntoView());
+      continue;
+    }
     const { from, to } = view.state.selection;
     const plain = () => view.state.tr.insertText(k.key, from, to);
     if (!view.someProp('handleTextInput', (f) => f(view, from, to, k.key, plain))) view.dispatch(plain().scrollIntoView());
   }
+}
+
+/** A textblock's inline content as a string, one UTF-16 unit to a position in it: an inline node not text as U+FFFC, as many as its size. */
+function lineText(block: Node): string {
+  let s = '';
+  block.forEach((child) => {
+    s += child.isText ? child.text! : '￼'.repeat(child.nodeSize);
+  });
+  return s;
+}
+
+/**
+ * How far Backspace (`back`) or Delete reaches from `at` in `text`: a character as it is read (a grapheme: an emoji,
+ * a letter with its accents), or with ⌥ a word and the spaces and punctuation between it and the cursor.
+ */
+function reach(text: string, at: number, back: boolean, word: boolean): number {
+  const part = back ? text.slice(0, at) : text.slice(at);
+  const segments = [...new Intl.Segmenter(undefined, { granularity: word ? 'word' : 'grapheme' }).segment(part)];
+  if (back) segments.reverse();
+  if (!word) return segments[0]?.segment.length ?? 0;
+  let n = 0;
+  for (const s of segments) {
+    n += s.segment.length;
+    if (s.isWordLike) break;
+  }
+  return n;
+}
+
+/**
+ * A held Backspace or Delete the editor's keys left alone (inside a line, nothing selected), done as the browser
+ * would have done it had the text been there to take it: the character before the cursor, or after it, gone (with ⌥
+ * the word). Held keys are not the browser's to do once the editor is back, so without this they were lost, while
+ * the letters around them were typed. Null where there is nothing to delete, as at a line's edge, which is the
+ * editor's keys' to decide (they had it first).
+ */
+export function deleteHeld(state: EditorState, k: HeldKey): Transaction | null {
+  const back = k.key === 'Backspace';
+  if (!back && k.key !== 'Delete') return null;
+  const sel = state.selection;
+  if (!(sel instanceof TextSelection) || !sel.empty || !sel.$from.parent.isTextblock) return null;
+  const { $from } = sel;
+  const n = reach(lineText($from.parent), $from.parentOffset, back, k.altKey);
+  if (!n) return null;
+  return back ? state.tr.delete($from.pos - n, $from.pos) : state.tr.delete($from.pos, $from.pos + n);
 }

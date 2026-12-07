@@ -64,12 +64,17 @@
       "theme.schemes.system": "As the system has it",
       "theme.yours": "{label} (yours)",
       "theme.yoursGroup": "Yours, in this browser",
-      "workspaceKeys.about": "A number from 1 to 9 that opens a workspace: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac.",
+      "workspaceKeys.about": "The order the workspaces menu lists your workspaces in, and a number from 1 to 9 that opens one: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Both follow you to your other devices.",
+      "workspaceKeys.down": "Move {name} down",
+      "workspaceKeys.drag": "Drag to change where it is in the menu",
       "workspaceKeys.elsewhere": "{key}: a workspace not on this device",
       "workspaceKeys.free": "Free it",
-      "workspaceKeys.legend": "Workspace keys",
+      "workspaceKeys.intro": "Drag a workspace to where it goes in the menu. The order and the keys follow you to your other devices.",
+      "workspaceKeys.keyOf": "Key for {name}",
+      "workspaceKeys.legend": "Workspace order and keys",
       "workspaceKeys.none": "None",
-      "workspaceKeys.notHere": "In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them."
+      "workspaceKeys.notHere": "In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.",
+      "workspaceKeys.up": "Move {name} up"
     },
     "editor": {
       "code.copyTitle": "Copy all of this code",

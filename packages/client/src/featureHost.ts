@@ -18,7 +18,7 @@ import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, tabsOf } from './pointsInUse.js';
+import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, slotProvided, tabsOf, type Slot } from './pointsInUse.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
@@ -256,7 +256,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       // may be another version than its host, the app's showing a server's; 0434 §2): its module not used, saying which.
       const unserved = unservedOnPage(requires);
       if (unserved.length) {
-        console.warn(`[kuraa] the component ${id}'s page part was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_SERVED.offered[p]}`).join(', ')}: not used`);
+        console.warn(`[kuraa] the component ${id}'s page part was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_SERVED.offered[p] ?? `${PAGE_SERVED.served[p]?.join(', ')} alone`}`).join(', ')}: not used`);
         continue;
       }
       if (new URL(href).origin !== location.origin) {
@@ -466,7 +466,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     rooms: () => o.rooms?.() ?? null,
     formats: () => o.formatsService?.() ?? null,
     blocks: () => o.blocksService?.() ?? null,
-    provider: (slot) => (provider(slot)?.given[slot] ?? null) as never,
+    provider: (slot) => slotProvided(slot, provider(slot)?.given ?? null) as never,
     // The layer over an editor (0417 §2), in the element it gives: its frames the shell's (editorLayer.ts).
     overEditor: (element, view) => editorLayer(view, element).stop,
     openLink: (href, from) => o.followLink?.(href, from),
@@ -494,9 +494,9 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** What is chosen for a slot: the device's for its own (navigation, pop-up menus), else the workspace's. */
   const chosenFor = (slot: WorkspaceSlot | DeviceSlot): string | undefined => (isDeviceSlot(slot) ? o.device?.slots()[slot] : workspaceSlots.value[slot]);
   /** The one provider of a page's slot used now (0417 §7). */
-  const provider = <K extends 'popupMenus' | 'citing' | 'search' | 'openLink' | 'folderText'>(slot: K) => providerFor(features.value, slot, chosenFor(slot));
+  const provider = <K extends Exclude<Slot, 'themeEditor'>>(slot: K) => providerFor(features.value, slot, chosenFor(slot));
   /** Citing (0177) as the slot's provider gives it, for the editors: none where none does. */
-  const citing = computed(() => provider('citing')?.given.citing ?? null);
+  const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
   /** Every page part on for the workspace, hidden or not, and for you and this device as switched: for their parts of Settings. */
   const forSettings = computed(() => activeFeatures(clients(), statusNow.value, [], contexts, choices.value));
   /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components › You and Settings › This device. */
@@ -777,7 +777,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** The workspace's search (0156): the slot's provider (0417 §7). Navigation draws its field, and shows what it finds. */
   const search = computed(() => {
     const p = provider('search');
-    return p ? { active: p.active, spec: p.given.search } : null;
+    return p ? { active: p.active, spec: p.given } : null;
   });
   const searchAskedListeners = new Set<() => void>();
   /** Its keys pressed (⇧⌘F): navigation puts the cursor in its field. */
@@ -824,7 +824,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Commands (0091): each feature's, and one for each of its surfaces with keys and its views, with their keys bound
   // once (the first to claim keys has them; keys the app or a format has are never taken), filling menu items that name
   // them, and on the sheet. Each feature's from the shell's points (0417 §1: `shell.menus`, its search from
-  // `shell.providers`).
+  // `shell.search`).
   const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, groupOf(f) ?? f.status.label, {
     menus: ownTo(f, SHELL_MENUS),
     // Only the slot's search has its keys (0417 §7).
@@ -919,7 +919,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     const p = provider('popupMenus');
     if (!p) return null;
     try {
-      return p.given.popupMenus.draw(menu) ?? null;
+      return p.given.draw(menu) ?? null;
     } catch (e) {
       console.error(`[kuraa] the feature ${p.active.feature.id} could not draw a menu`, e);
       return null;
@@ -1295,7 +1295,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const folderViews = computed(() => tabs.value.folders);
   /** The pages features show in the main area (0179), each by its feature's id and its own. */
   const pages = computed(() => tabs.value.pages);
-  /** The surfaces features give to open documents in a tab (0423 §2: `shows: 'document'`), after Kuraa's own editor. */
+  /** The surfaces features give to open documents in a tab (0423 §2, 0434 §5: `shell.document-surface`), after Kuraa's own editor. */
   const documentTabs = computed(() => tabs.value.documents.map((d) => d.tab));
   /** The features whose surfaces open documents: the only one may not be turned off (0423 §2). */
   const documentSurfaceOwners = computed(() => [...new Set(tabs.value.documents.map((d) => d.active.feature.id))]);

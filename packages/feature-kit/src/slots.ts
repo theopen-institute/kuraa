@@ -6,8 +6,8 @@
 // Plain data: no Node, no DOM, so that both halves and the host read the same names.
 
 /**
- * A workspace's slots, by name: the page's providers (`shell.providers`' `citing`, `search`, `openLink`, and
- * `folderText`) and the host's one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`,
+ * A workspace's slots, by name: the page's providers (`citing`, `search`, `openLink` and `folderText`: `shell.citing`,
+ * `shell.search`, `shell.open-link`, `shell.folder-text`, 0434 §5) and the host's one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`,
  * `kuraa.render-links`; `folderText` is `kuraa.folder-text` too, one choice for both halves, as one feature says which
  * file is a folder's text on both).
  */

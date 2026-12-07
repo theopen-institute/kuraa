@@ -13,12 +13,14 @@
       "features": ["composition"]
     },
     "requires": {
-      "kuraa.page": "5.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.window": "1.0",
+      "kuraa.prosemirror": "1.2",
       "editor.plugins": "1.0",
       "shell.menus": "1.0",
       "shell.settings": "1.0",
       "shell.surfaces": "1.0",
-      "shell.tabs": "1.0"
+      "shell.document-surface": "1.0"
     }
   },
   "exports": {
@@ -29,6 +31,7 @@
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9"

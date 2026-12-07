@@ -146,7 +146,7 @@ export const MANIFEST = {
   onByDefault: true,
   host: './src/index.ts',
   brings: { features: ['references-file'] },
-  requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' },
+  requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'references.sources': '1.0' },
 };
 
 export default fileFeature;

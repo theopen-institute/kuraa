@@ -70,7 +70,7 @@ const tabletFeature = defineHost({
     })],
   }),
 });
-const tabletManifest = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '5.0', 'devices.kinds': '1.0' } };
+const tabletManifest = { id: 'test-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-tablet'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'devices.kinds': '1.0' } };
 const PAIRING = 'features.test-tablet/pairing';
 const PAIRING_Q = encodeURIComponent(PAIRING);
 

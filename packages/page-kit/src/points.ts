@@ -2,16 +2,32 @@
 // `major.minor`: the one place a version of them is written, and where it goes up.
 //
 // Each member added within a major is marked `@since` with its point, which kuraa-component check reads (0403, step 6):
-// `@since page 5.1`, `@since shell.tabs 1.1`. A point's .0 members carry none.
+// `@since page 6.1`, `@since shell.tabs 1.1`. A point's .0 members carry none, but those of a point split out of
+// another (0434 §5: `kuraa.drag`, `kuraa.page.files`, `kuraa.page.window`), so that `check` sees their use.
 //
 // Plain data: no Node, no DOM, nothing imported but a type, so that every module of the kit may read it.
 import type { PointVersion } from '@kuraa-writer/feature-kit';
 
 /** page-kit's points, by id. */
 export const POINTS = Object.freeze({
-  // A feature's page part (0417 §3): its base context, `files`, `window` and `styles` (definePage). Its members are marked
-  // `@since page 5.1` from its first minor on.
-  'kuraa.page': '5.0',
+  // A feature's page part (0417 §3): its base context (who, how it stands, its settings for the workspace and for you, its
+  // routes, notices, the services and providers it names, the device's budget and moments) and `styles` (definePage).
+  // Its members are marked `@since page 6.1` from its first minor on. 6.0 (0434 §5): without `ctx.drag` (`kuraa.drag`),
+  // `ctx.files` (`kuraa.page.files`) and `ctx.window` (`kuraa.page.window`), each a point of its own, and without the
+  // window's ProseMirror view (`kuraa.prosemirror`); 5.0 served (SERVED), a component naming it given all of them as
+  // before (src/translate/kuraa-page-5.ts).
+  'kuraa.page': '6.0',
+  // The workspace's files as a page part has them (0434 §5: `ctx.files`, its tree, files opened, moved, made, file drags
+  // within the page, what was dropped from the computer), apart from `kuraa.page`. Its members are marked
+  // `@since kuraa.page.files 1.n`, its .0 ones too; the page gives `ctx.files` only to a part whose manifest names it.
+  'kuraa.page.files': '1.0',
+  // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
+  // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
+  'kuraa.page.window': '1.0',
+  // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
+  // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
+  // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
+  'kuraa.drag': '1.0',
   // The shell's (0417 §1, 0418 §4): a surface, in a region of the window or in its layer (0417 §2). Its members are
   // marked `@since shell.surfaces 1.n`.
   // shell.surfaces 1.1: navigation told of a workspace chosen from the core's menu of them (`workspaceMenu`'s
@@ -28,13 +44,27 @@ export const POINTS = Object.freeze({
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0',
   // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked
-  // `@since shell.<point> 1.n`.
+  // `@since shell.<point> 1.n`. The providers a point each (0434 §5), each a slot (0417 §7): the page's pop-up menus,
+  // the editors' citing, the workspace's search, links followed, a folder's text, and the theme editor (no slot: each
+  // offered), split from `shell.providers` 1 (retired: SERVED, below).
   'shell.menus': '1.0',
   'shell.settings': '1.0',
-  'shell.tabs': '1.0',
+  // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
+  // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts).
+  'shell.tabs': '2.0',
+  // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
+  // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
+  // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
+  // component whose manifest names it.
+  'shell.document-surface': '1.0',
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429).
   'shell.views': '1.1',
-  'shell.providers': '1.0',
+  'shell.popup-menus': '1.0',
+  'shell.citing': '1.0',
+  'shell.search': '1.0',
+  'shell.open-link': '1.0',
+  'shell.folder-text': '1.0',
+  'shell.theme-editor': '1.0',
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2).
   'kuraa.documents': '1.0',
@@ -45,12 +75,15 @@ export const POINTS = Object.freeze({
   // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name.
   'kuraa.sync-state': '1.0',
   // A document's live state, its room over the session (0423 §4, rooms.ts): a page part's, by name, `workspace.live` in
-  // its manifest's `may`.
-  'kuraa.rooms': '1.0',
+  // its manifest's `may`. 2.0 (0434 §6): without ProseMirror's binding (`prosemirror`), now `kuraa.prosemirror`'s; 1.0
+  // served, a component naming it given the binding as before (src/translate/kuraa-rooms-1.ts).
+  'kuraa.rooms': '2.0',
   // What a document's format does in an editor (its editor module, the languages formats give), and the blocks block
   // renderers draw in it (0423 §4, formats.ts): page parts', by name; 1.1 a page half by its type (`format(type)`, 0428
-  // step 3). The host's service of a document type by its id is host-kit's `kuraa.document-types` (0434 §5).
-  'kuraa.formats': '1.1',
+  // step 3). The host's service of a document type by its id is host-kit's `kuraa.document-types` (0434 §5). 2.0 (0434
+  // §6): without a type's editor module (`editor`, ProseMirror's), now `kuraa.prosemirror`'s; 1.1 served, a component
+  // naming it given the module as before (src/translate/kuraa-formats-1.ts).
+  'kuraa.formats': '2.0',
   'kuraa.blocks': '1.0',
   // Your personal backups of the open workspace (0422: `BackupService`), a panel's; the kinds contributed to the core
   // are host-kit's `kuraa.backup-kinds` (0434 §5).
@@ -59,7 +92,24 @@ export const POINTS = Object.freeze({
 
 /**
  * The older majors of page-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
- * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ *
+ * `kuraa.page` 5.0: the context before `ctx.drag`, `ctx.files` and `ctx.window` left it (0434 §5), the shape v0.24.0
+ * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6).
+ *
+ * `shell.tabs` 1.0: a folder's view, a page and a document's surface through the one point, before the surface was
+ * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
+ * (src/translate/shell-tabs-1.ts).
+ *
+ * `shell.providers` 1.0 is retired (0434 §5): offered no more (not in POINTS), its six slots each a point of its own,
+ * served for a component built against it, whose contribution is read as one to each point it gives to (its
+ * retirement, src/translate/shell-providers-1.ts).
  */
-export const SERVED = Object.freeze({} as const satisfies { readonly [id: string]: readonly PointVersion[] });
+export const SERVED = Object.freeze({
+  'kuraa.page': ['5.0'],
+  'kuraa.rooms': ['1.0'],
+  'kuraa.formats': ['1.1'],
+  'shell.providers': ['1.0'],
+  'shell.tabs': ['1.0'],
+} as const satisfies { readonly [id: string]: readonly PointVersion[] });

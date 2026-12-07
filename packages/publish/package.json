@@ -16,8 +16,10 @@
       "features": ["publish"]
     },
     "requires": {
-      "kuraa.host": "5.0",
-      "kuraa.page": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
       "shell.menus": "1.0",
       "shell.surfaces": "1.0"
     },

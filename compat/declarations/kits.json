@@ -5,7 +5,10 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.host.person": "1.0",
+      "kuraa.host.credentials": "1.0",
+      "kuraa.host.downloads": "1.0",
       "kuraa.linked-documents": "1.0",
       "kuraa.workspace-index": "1.0",
       "kuraa.runs": "1.0",
@@ -21,11 +24,18 @@
       "kuraa.commit-line": "1.0",
       "kuraa.backup-kinds": "1.0"
     },
-    "served": {}
+    "served": {
+      "kuraa.host": [
+        "5.0"
+      ]
+    }
   },
   "page-kit": {
     "points": {
-      "kuraa.page": "5.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
+      "kuraa.drag": "1.0",
       "shell.surfaces": "1.2",
       "editor.footer": "1.0",
       "shown.places": "1.0",
@@ -33,21 +43,43 @@
       "kuraa.file-marks": "1.0",
       "shell.menus": "1.0",
       "shell.settings": "1.0",
-      "shell.tabs": "1.0",
+      "shell.tabs": "2.0",
+      "shell.document-surface": "1.0",
       "shell.views": "1.1",
-      "shell.providers": "1.0",
+      "shell.popup-menus": "1.0",
+      "shell.citing": "1.0",
+      "shell.search": "1.0",
+      "shell.open-link": "1.0",
+      "shell.folder-text": "1.0",
+      "shell.theme-editor": "1.0",
       "kuraa.documents": "1.0",
       "kuraa.renders": "1.0",
       "kuraa.tools": "1.0",
       "kuraa.code": "1.1",
       "kuraa.publications": "1.0",
       "kuraa.sync-state": "1.0",
-      "kuraa.rooms": "1.0",
-      "kuraa.formats": "1.1",
+      "kuraa.rooms": "2.0",
+      "kuraa.formats": "2.0",
       "kuraa.blocks": "1.0",
       "kuraa.backups": "1.0"
     },
-    "served": {}
+    "served": {
+      "kuraa.page": [
+        "5.0"
+      ],
+      "kuraa.rooms": [
+        "1.0"
+      ],
+      "kuraa.formats": [
+        "1.1"
+      ],
+      "shell.providers": [
+        "1.0"
+      ],
+      "shell.tabs": [
+        "1.0"
+      ]
+    }
   },
   "theme-kit": {
     "points": {
@@ -84,7 +116,7 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.1"
+      "kuraa.prosemirror": "1.2"
     },
     "served": {}
   },

@@ -13,7 +13,7 @@
 // commands (`ctx.window`), citing (`ctx.provider`); and what components add to it, its own points, read as a part reads
 // the points it provides (`ctx.contributions`).
 //
-// The shell gives it what it shows as a document's surface (0423 §3, step 3: `shell.tabs`' DocumentTabFrame): the
+// The shell gives it what it shows as a document's surface (0423 §3, step 3: `shell.document-surface`'s DocumentTabFrame): the
 // document, where the person was in its tab, its pane's Source view and formatting bar, the band over the text and the
 // pane's foot; and it gives the shell back the document once it is open (`OpenDocument`), which everything else reads,
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
@@ -59,7 +59,7 @@ const props = defineProps<{
   /** What it reaches the app by: its part's context (0423 step 4: the editor's feature's, `definePage`'s). */
   ctx: PageContext;
   /**
-   * What the shell gives it as a document's surface (0423 §3: `shell.tabs`' DocumentTabFrame), a document's tab's; one
+   * What the shell gives it as a document's surface (0423 §3: `shell.document-surface`'s DocumentTabFrame), a document's tab's; one
    * made for it by embed.ts inside a component's view.
    */
   frame: DocumentTabFrame;

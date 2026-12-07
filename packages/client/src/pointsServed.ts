@@ -18,15 +18,19 @@ export const PAGE_SERVED: PointsServed = pointsServed([pageKit, themeKit, langua
 
 /** The points a page half's manifest names of the core's that this page serves in neither the newest nor an older major. */
 export function unservedOnPage(requires: { readonly [point: string]: string } | undefined, served: PointsServed = PAGE_SERVED): [string, string][] {
-  return Object.entries(requires ?? {}).filter(([p, v]) => p in served.offered && !servedBy(served.offered[p], served.served[p], v));
+  return Object.entries(requires ?? {}).filter(([p, v]) => (p in served.offered || p in served.served) && !servedBy(served.offered[p], served.served[p], v));
 }
 
-/** Whether a manifest names any of the core's points in an older major than the newest (one served through translations). */
+/**
+ * Whether a manifest names any of the core's points in an older major than the newest (one served through translations),
+ * or a retired point (0434 §5: `shell.providers`, served alone).
+ */
 const namesOlder = (named: { readonly [point: string]: string }, served: PointsServed) =>
   Object.entries(named).some(([p, v]) => {
     const newest = served.offered[p];
     const at = /^(\d+)\.\d+$/.exec(v);
-    return newest !== undefined && !!at && Number(at[1]) < versionParts(newest).major;
+    if (newest === undefined) return p in served.served;
+    return !!at && Number(at[1]) < versionParts(newest).major;
   });
 
 /**

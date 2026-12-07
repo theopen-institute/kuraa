@@ -191,7 +191,7 @@ const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
 const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
   standing: (group) => roomsLate.value?.standing(group) ?? null,
 });
-// Each pane's document, drawn by the surface that opens it (0423 §3: `shell.tabs`' `shows: 'document'`; Kuraa's own
+// Each pane's document, drawn by the surface that opens it (0423 §3, 0434 §5: `shell.document-surface`; Kuraa's own
 // editor a component's contribution, 0423 step 4), given its tab's frame and giving the shell back the document once it
 // is open; what the core asks of a document before it is open, held for it (documentTabs.ts).
 const docs = useDocumentTabs({
@@ -380,9 +380,9 @@ const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
 watch(() => status.value?.runner, () => fh.codeChanged());
-// Theme editors (0212): a part of You, a provider's (0417 §7: `shell.providers`), from the features in use. The theme
+// Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
-const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given.themeEditor })));
+const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
 const features = fh.features;
 const sidePanel = fh.sidePanel;
 const inspectorPanel = fh.inspectorPanel;
@@ -970,7 +970,7 @@ const roomsService: RoomsService = {
   open: (p, o) => rooms.serviceFor(o?.tab ? docs.groupOf(o.tab) : null).open(p, { draft: !!o?.draft }),
   opens: (p) => rooms.serviceFor(null).opens(p),
 };
-/** What a pane's past version is drawn with (`shell.tabs`' DocumentVersionFrame): what was fetched, and what is done with it. */
+/** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
 function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
   const { commit } = seen;
   return {

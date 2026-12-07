@@ -28,25 +28,27 @@ describe('the versions its sources use', () => {
   });
 
   it('is content with a manifest that says what its code uses', () => {
-    const m = { requires: { 'kuraa.host': '5.0', 'kuraa.page': '5.0', 'shell.surfaces': '1.0', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
+    const m = { requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'shell.surfaces': '1.0', 'platform.notify': '1.1' }, uses: { 'kuraa.runs': '1.0' }, may: ['workspace.delete'] };
     expect(checkSources(FIXTURE, m)).toEqual([]);
   });
 
-  it('reads a page part (kuraa.page 5.0, 0417 §3): the point it is written for, and what its files may do', () => {
+  it('reads a page part (kuraa.page 6.0, 0417 §3): the point it is written for, and what its files may do', () => {
     const dir = join(import.meta.dirname, 'fixtures/acme-page');
     const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: object }).kuraa;
     expect(checkSources(dir, m)).toEqual([
-      expect.stringMatching(/uses definePage \(kuraa\.page 5\.0, .*src\/client\.ts:2\), but its manifest names no kuraa\.page/),
+      expect.stringMatching(/uses definePage \(kuraa\.page 6\.0, .*src\/client\.ts:2\), but its manifest names no kuraa\.page/),
+      // The workspace's files a point of their own (0434 §5).
+      expect.stringMatching(/uses files \(kuraa\.page\.files 1\.0, .*src\/client\.ts:5\), but its manifest names no kuraa\.page\.files/),
       expect.stringMatching(/uses create \(.*src\/client\.ts:6\), which needs "workspace\.create" in its manifest's "may"/),
       expect.stringMatching(/uses place \(.*src\/client\.ts:7\), which needs "workspace\.edit" in its manifest's "may"/),
       'its manifest\'s "may" says "workspace.move", but its code never needs it: leave it out',
     ]);
-    expect(checkSources(dir, { requires: { 'kuraa.page': '5.0' }, may: ['workspace.create', 'workspace.edit'] })).toEqual([]);
+    expect(checkSources(dir, { requires: { 'kuraa.page': '6.0', 'kuraa.page.files': '1.0' }, may: ['workspace.create', 'workspace.edit'] })).toEqual([]);
   });
 
   it('says that its part’s fetch needs "network", and so does the platform’s own, which the host cannot check (0417 §9)', () => {
     const through = join(import.meta.dirname, 'fixtures/acme-network');
-    const m = { requires: { 'kuraa.host': '5.0' } };
+    const m = { requires: { 'kuraa.host': '6.0' } };
     // The part's fetch: its kit's member, refused by the host without it. A type of the platform's fetch asks nothing.
     expect(checkSources(through, m)).toEqual([expect.stringMatching(/uses fetch \(.*src\/host\.ts:11\), which needs "network" in its manifest's "may": the host refuses it otherwise/)]);
     expect(checkSources(through, { ...m, may: ['network'] })).toEqual([]);
@@ -56,12 +58,18 @@ describe('the versions its sources use', () => {
     expect(checkSources(past, { ...m, may: ['network'] })).toEqual([]);
   });
 
-  it('reads a broker on the core’s hooks for it (0427 §5): kuraa.host 5.0’s, and kuraa.rendered a service of the core’s', () => {
+  it('reads a broker on the core’s hooks for it (0427 §5): kuraa.host 6.0’s, its person part, credential and download their points’, and kuraa.rendered a service of the core’s', () => {
     const dir = join(import.meta.dirname, 'fixtures/acme-broker');
     const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: { requires: { [p: string]: string }; uses: { [p: string]: string } } }).kuraa;
     // A person part's services and contributions, a seat's credential, a download, a file kept beside the person's
-    // keys: all kuraa.host 5.0, nothing more to say.
+    // keys: kuraa.host 6.0's and the three points that left it (0434 §5), nothing more to say.
     expect(checkSources(dir, m)).toEqual([]);
+    // Without them, each said by its point.
+    const unnamed = checkSources(dir, { ...m, requires: { 'kuraa.host': '6.0' } });
+    expect(unnamed).toHaveLength(3);
+    for (const point of ['kuraa.host.person', 'kuraa.host.credentials', 'kuraa.host.downloads']) expect(unnamed).toContainEqual(expect.stringContaining(`its manifest names no ${point}: "requires"`));
+    // Named through kuraa.host 5, which gave them (namedAs): told only to build against the newest.
+    expect(checkSources(dir, { ...m, requires: { 'kuraa.host': '5.0' } })).toEqual([expect.stringContaining('kuraa.host 5.0, a major this Kuraa serves only through a translation')]);
     // The core's service asked for by name, and named, as any of the host's.
     expect(checkSources(dir, { ...m, uses: {} })).toEqual([expect.stringMatching(/asks for the service kuraa\.rendered \(.*src\/host\.ts:\d+\), but its manifest names no kuraa\.rendered/)]);
     expect(versionProblems({ uses: { 'kuraa.rendered': '1.0' } }, { since: {}, asked: {}, askedUnknown: false, may: {} })).toEqual(['its manifest names the service kuraa.rendered, but its code never asks for it: leave it out']);
@@ -91,6 +99,14 @@ describe('the versions its sources use', () => {
       `its code uses greet (test.example 2.1, a.ts:1), a member of test.example 2, but its manifest's "uses" says test.example 1.3: use test.example 1's members, or name the major it uses`,
       served.replace('1.2', '1.3'),
     ]);
+  });
+
+  it('takes an older major named to name the points its members left for (0434 §5: kuraa.page 5 and kuraa.drag)', () => {
+    const drags = { since: { 'kuraa.drag': { version: '1.0' as const, member: 'drag', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
+    expect(versionProblems({ requires: { 'kuraa.page': '6.0', 'kuraa.drag': '1.0' } }, drags)).toEqual([]);
+    expect(versionProblems({ requires: { 'kuraa.page': '6.0' } }, drags)).toEqual(['its code uses drag (kuraa.drag 1.0, a.ts:1), but its manifest names no kuraa.drag: "requires" (or "uses", where it does without) { "kuraa.drag": "1.0" }']);
+    // kuraa.page 5 gave `ctx.drag`: its code is given it still, and told only to build against the newest.
+    expect(versionProblems({ requires: { 'kuraa.page': '5.0' } }, drags)).toEqual(['its manifest names kuraa.page 5.0, a major this Kuraa serves only through a translation: build it against kuraa.page 6.0, the newest']);
   });
 
   it('reads the tags of an older major still served as that major’s members, and any other older major’s as nothing', () => {
@@ -181,7 +197,7 @@ describe('the packages its points are declared in (0426, H3)', () => {
     label: 'Sections',
     page: './dist/client.js',
     brings: { features: ['acme.sections'] },
-    requires: { 'kuraa.page': '5.0', 'inspector.sections': '1.0', 'editor.plugins': '1.0' },
+    requires: { 'kuraa.page': '6.0', 'inspector.sections': '1.0', 'editor.plugins': '1.0' },
     uses: { 'files.rows': '1.0', 'shown.places': '1.0', 'acme.marks': '1.0' },
   };
   async function check(peerDependencies: { [name: string]: string }): Promise<string[]> {
@@ -195,7 +211,7 @@ describe('the packages its points are declared in (0426, H3)', () => {
     expect((await check({})).sort()).toEqual([
       'it names files.rows 1.0, but no "@kuraa-writer/files" in its peerDependencies (">=" the major it is built with)',
       'it names inspector.sections 1.0, but no "@kuraa-writer/inspector" in its peerDependencies (">=" the major it is built with)',
-      'it names kuraa.page 5.0, but no "@kuraa-writer/page-kit" in its peerDependencies (">=" the major it is built with)',
+      'it names kuraa.page 6.0, but no "@kuraa-writer/page-kit" in its peerDependencies (">=" the major it is built with)',
       // The views of shown files' points, declared in the editor's contract: named once for both.
       'it names shown.places 1.0, but no "@kuraa-writer/editor" in its peerDependencies (">=" the major it is built with)',
     ]);

@@ -34,7 +34,7 @@ export interface BoundCommand {
 export interface CommandSources {
   /** Its contributions to `shell.menus` (0417 §1): their commands, done as each says. */
   menus?: readonly ShellMenus[];
-  /** The search it provides (`shell.providers`, 0156): its keys put the cursor in navigation's field. */
+  /** The search it provides (`shell.search`, 0156): its keys put the cursor in navigation's field. */
   search?: ShellSearch | null;
   /** Its surfaces (0417 §2): one command for each opened by keys. */
   surfaces?: readonly Surface[];

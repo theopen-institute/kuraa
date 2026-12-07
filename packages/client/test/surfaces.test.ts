@@ -96,7 +96,8 @@ describe('surfaces in the shell', () => {
       quick: surfacesPage('quick', quick),
       other: surfacesPage('other', other),
     };
-    const { h, closed } = host(clients, [status('quick'), status('other')]);
+    // `other` opens it through its window (0434 §5: `kuraa.page.window`).
+    const { h, closed } = host(clients, [status('quick'), status('other', points({ requires: { 'shell.surfaces': '1.0', 'kuraa.page.window': '1.0' } }))]);
     await h.load();
     await nextTick();
     expect(h.commands.value.map((c) => [c.feature, c.id, c.keys, c.surface])).toEqual([['quick', 'open', 'Mod-Alt-y', 'quick']]);

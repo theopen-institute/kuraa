@@ -86,7 +86,9 @@ describe('a page part (definePage)', () => {
   });
 
   it('moves, deletes, makes and arranges files only as its manifest says it may (0417 §9)', async () => {
-    let list = [status('acme.page', { may: ['workspace.move'] })];
+    // Its files named (0434 §5: `kuraa.page.files`), each write as its `may` says.
+    const files = { 'kuraa.page.files': '1.0' } as const;
+    let list = [status('acme.page', { requires: files, may: ['workspace.move'] })];
     const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
     const done: string[] = [];
     let given: PageContext | null = null;
@@ -107,7 +109,7 @@ describe('a page part (definePage)', () => {
     await expect(given!.files.create('Inbox')).rejects.toThrow('"may": ["workspace.create"]');
     await expect(given!.files.place('b.md', '', ['b.md'])).rejects.toThrow('"may": ["workspace.edit"]');
     // Read as the host says it stands now: given them, it may.
-    list = [status('acme.page', { may: ['workspace.move', 'workspace.delete', 'workspace.create', 'workspace.edit'] })];
+    list = [status('acme.page', { requires: files, may: ['workspace.move', 'workspace.delete', 'workspace.create', 'workspace.edit'] })];
     await host.load();
     await given!.files.delete('b.md');
     expect(await given!.files.create('Inbox')).toBe('Inbox/a.md');

@@ -15,14 +15,16 @@
       ]
     },
     "requires": {
-      "kuraa.page": "5.0",
-      "kuraa.prosemirror": "1.1",
-      "shell.settings": "1.0",
-      "shell.tabs": "1.0"
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
+      "kuraa.prosemirror": "1.2",
+      "shell.document-surface": "1.0",
+      "shell.settings": "1.0"
     },
     "uses": {
-      "kuraa.rooms": "1.0",
-      "kuraa.formats": "1.1",
+      "kuraa.rooms": "2.0",
+      "kuraa.formats": "2.0",
       "kuraa.blocks": "1.0",
       "kuraa.code": "1.1",
       "platform.spelling": "1.0"

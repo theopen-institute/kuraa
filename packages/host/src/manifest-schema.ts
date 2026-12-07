@@ -5,7 +5,7 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { FEATURE_ID, pointOwner, pointsServed, publisherOf, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -84,7 +84,7 @@ const points = (field: string, example: string) => {
 /** Feature 4's page half (defineClientFeature), gone with feature 5.0 (0417 step 4): refused by name, saying what took its place. */
 const FEATURE_4 = 'kuraa.feature';
 const FEATURE_4_GONE =
-  'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "5.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "shell.views", …)';
+  'it names "kuraa.feature", feature 4’s page half, which Kuraa no longer offers (0417): a page part (definePage) requires "kuraa.page" ("requires": { "kuraa.page": "6.0" }) and names each point it contributes to ("shell.surfaces", "shell.menus", "editor.plugins", "shell.views", …)';
 /** The sidebar's views, the shell's point since 0424: refused by name, saying what it is now. */
 const SIDEBAR_VIEWS = 'sidebar.views';
 const SIDEBAR_VIEWS_GONE =
@@ -97,7 +97,7 @@ const SYNCS_GONE =
 const CODE = 'kuraa.run.code';
 const CODE_KINDS = ['engines', 'environments', 'tools', 'renderers'] as const;
 const CODE_GONE =
-  'it brings engines, environments, tools or renderers as a run component ("kuraa.run.code"), which Kuraa no longer takes (0427): a feature contributes each to the core\'s point for it from its host module (contribute(ENGINES, …), the points from @kuraa-writer/run-kit; "scope": "device", "brings": { "features": [its id] }, "requires": { "kuraa.host": "5.0", "kuraa.run.engines": "1.0" }, or "kuraa.run.environments", "kuraa.run.tools", "kuraa.run.renderers")';
+  'it brings engines, environments, tools or renderers as a run component ("kuraa.run.code"), which Kuraa no longer takes (0427): a feature contributes each to the core\'s point for it from its host module (contribute(ENGINES, …), the points from @kuraa-writer/run-kit; "scope": "device", "brings": { "features": [its id] }, "requires": { "kuraa.host": "6.0", "kuraa.run.engines": "1.0" }, or "kuraa.run.environments", "kuraa.run.tools", "kuraa.run.renderers")';
 /** A run component's format services, gone with format 4.0 (0428 §6): refused by name, saying what took their place. */
 const FORMAT_SERVICES = 'kuraa.run.formats';
 const FORMAT_SERVICES_GONE =
@@ -105,7 +105,7 @@ const FORMAT_SERVICES_GONE =
 /** A run component's devices (0181's `kuraa.run.devices`), gone with 0427 §4: refused by name, saying what took their place. */
 const DEVICES = 'kuraa.run.devices';
 const DEVICES_GONE =
-  'it brings devices as a run component ("kuraa.run.devices"), which Kuraa no longer takes (0427): a kind of device is a provider\'s of the Devices feature, a person\'s feature contributing it from its person part (contribute(DEVICE_KINDS, …) from @kuraa-writer/devices/contract) with its pairing its own credential; "scope": "person", "brings": { "features": [its id] }, "requires": { "kuraa.host": "5.0", "devices.kinds": "1.0" }';
+  'it brings devices as a run component ("kuraa.run.devices"), which Kuraa no longer takes (0427): a kind of device is a provider\'s of the Devices feature, a person\'s feature contributing it from its person part (contribute(DEVICE_KINDS, …) from @kuraa-writer/devices/contract) with its pairing its own credential; "scope": "person", "brings": { "features": [its id] }, "requires": { "kuraa.host": "6.0", "kuraa.host.person": "1.0", "kuraa.host.credentials": "1.0", "devices.kinds": "1.0" }';
 
 const HOSTS = 'its "hosts" are the hosts it reaches besides its credentials\' own, each a host name in lower case ("api.example.org", "*.example.org" for any below it)';
 const HEADER = 'its "header" says which header fields its feature keeps for itself ("own") and which a restored version keeps ("kept"), each a list of names';
@@ -159,7 +159,7 @@ export const manifestSchema = z
         })
         .optional()
         .describe('What its code brings, by kind, each a list of ids: { "features": ["acme.cloud"] }.'),
-      requires: points('requires', '"kuraa.page": "5.0"').describe('Points it is nothing without, each major.minor: off where one is missing or too old.'),
+      requires: points('requires', '"kuraa.page": "6.0"').describe('Points it is nothing without, each major.minor: off where one is missing or too old.'),
       uses: points('uses', '"files.rows": "1.0"').describe('Points it uses where they are there, each major.minor: still on where one is missing.'),
       provides: points('provides', '"acme.cloud.shapes": "1.0"').describe('Its own points (extension points and services), each major.minor.'),
       may: z
@@ -184,7 +184,7 @@ export const manifestSchema = z
     { error: 'its "kuraa" field in package.json is not an object' },
   )
   .refine((m) => !('client' in m) && !('contracts' in m), {
-    error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.page": "5.0"), with "brings" saying what it brings (0403)',
+    error: 'its manifest is of the old shape: "client" is now "page", and "contracts" are "requires", each a point ("kuraa.page": "6.0"), with "brings" saying what it brings (0403)',
   })
   .refine((m) => !(FEATURE_4 in (m.requires ?? {})) && !(FEATURE_4 in (m.uses ?? {})), { error: FEATURE_4_GONE })
   .refine((m) => ![m.requires, m.uses, m.provides].some((p) => SIDEBAR_VIEWS in (p ?? {})), { error: SIDEBAR_VIEWS_GONE })
@@ -256,6 +256,12 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
   for (const [point, version] of Object.entries(v.requires ?? {})) {
     const offered = points.offered[point];
     if (offered === undefined) {
+      // A retired point (0434 §5: `shell.providers`, split into a point per provider), still served at its last major.
+      const served = points.served[point];
+      if (served) {
+        if (!servedBy(undefined, served, version)) return `it requires ${point} ${version}; this Kuraa serves ${point} ${served.join(', ')} alone (it was split into ${retiredInto(points, point)?.join(', ') ?? 'points of its own'})`;
+        continue;
+      }
       if (/^(kuraa|shell|shown|platform)\./.test(point)) return `it requires "${point}", which this Kuraa does not offer (its own points are ${Object.keys(points.offered).join(', ')})`;
       continue;
     }

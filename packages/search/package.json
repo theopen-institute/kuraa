@@ -15,11 +15,13 @@
       "features": ["search"]
     },
     "requires": {
-      "kuraa.host": "5.0",
-      "kuraa.page": "5.0",
+      "kuraa.host": "6.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
+      "kuraa.page.window": "1.0",
       "shell.menus": "1.0",
-      "shell.providers": "1.0",
-      "shell.tabs": "1.0"
+      "shell.search": "1.0",
+      "shell.tabs": "2.0"
     },
     "provides": {
       "search.properties": "1.0"

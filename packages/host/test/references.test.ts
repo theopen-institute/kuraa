@@ -163,7 +163,7 @@ const testRefs = defineHost({
   }],
   person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, testSource(ctx))] }),
 });
-const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '5.0', 'references.sources': '1.0' } };
+const TEST_REFS = { id: 'test-refs', label: 'Refs', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'references.sources': '1.0' } };
 /** What a host is given for the person's libraries: References, its providers, the Library. */
 const libraryHost = (...providers: { feature: ReturnType<typeof defineHost>; manifest: { id: string } }[]) => ({
   features: [referencesFeature, ...providers.map((p) => p.feature), libraryFeature],

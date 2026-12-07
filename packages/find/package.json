@@ -15,7 +15,9 @@
     },
     "requires": {
       "editor.plugins": "1.0",
-      "kuraa.page": "5.0",
+      "kuraa.page": "6.0",
+      "kuraa.page.window": "1.0",
+      "kuraa.prosemirror": "1.2",
       "shell.menus": "1.0",
       "shell.surfaces": "1.0"
     }
@@ -28,6 +30,7 @@
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-search": "1.1.1",
     "prosemirror-state": "^1.4.4",

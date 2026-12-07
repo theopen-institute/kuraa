@@ -27,7 +27,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
   type Contribution, type Extending,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, contributionsAsNewest, givenAs, isStandardSchema, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -263,6 +263,16 @@ export const FeatureShape = z.looseObject({
   const problem = extendingProblem(f as unknown as HostFeature);
   if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
 });
+
+/** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
+export const KURAA_HOST_PERSON = 'kuraa.host.person';
+export const KURAA_HOST_CREDENTIALS = 'kuraa.host.credentials';
+export const KURAA_HOST_DOWNLOADS = 'kuraa.host.downloads';
+
+/** What a host half declares of them, by its member, and its point. */
+const HOST_SPLIT = { person: KURAA_HOST_PERSON, credentials: KURAA_HOST_CREDENTIALS, downloads: KURAA_HOST_DOWNLOADS } as const;
+/** Each, as the log says it. */
+const HOST_SPLIT_SAID: { readonly [member in keyof typeof HOST_SPLIT]: string } = { person: 'part for you (person)', credentials: 'credentials', downloads: 'downloads' };
 
 /**
  * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
@@ -512,6 +522,16 @@ export class HostFeatures {
         if (v.hosts) this.manifestHosts.set(id, [...v.hosts]);
       }
     }
+    // What left kuraa.host at 6.0 for points of its own (0434 §5), given only to a feature whose manifest names each (or
+    // names kuraa.host 5, which gave them): declared without, it is left out, said in the log, as though not declared.
+    for (const f of [...this.loaded.values()]) {
+      const unnamed = Object.entries(HOST_SPLIT).filter(([member, point]) => f[member as keyof typeof HOST_SPLIT] !== undefined && !this.gives(f.id, point));
+      if (!unnamed.length) continue;
+      for (const [member, point] of unnamed) port.log(`${f.id}: its ${HOST_SPLIT_SAID[member as keyof typeof HOST_SPLIT]} left out, as its manifest does not name ${point} ("requires": { "${point}": "${this.served.offered[point] ?? '1.0'}" })`);
+      const kept: KnownFeature = { ...f };
+      for (const [member] of unnamed) delete kept[member as keyof typeof HOST_SPLIT];
+      this.loaded.set(f.id, kept);
+    }
     for (const f of this.loaded.values()) {
       for (const [point, version] of Object.entries(this.pointsOf(f.id).requires)) {
         if (isCorePoint(point, this.served)) continue;
@@ -543,10 +563,27 @@ export class HostFeatures {
       });
   }
 
-  /** Whether a feature's manifest names a point as one it requires, uses or provides (0403). */
+  /**
+   * Whether a feature's manifest names a point as one it requires, uses or provides (0403); or one an older major it
+   * names left members to (0434 §5: `kuraa.host` 5 names `kuraa.host.person`, `.credentials` and `.downloads`, which it
+   * gave), as the page's `namesPoint` reads it.
+   */
   names(id: string, point: string): boolean {
     const p = this.pointsOf(id);
-    return point in p.requires || point in p.uses || point in p.provides;
+    return point in p.provides || point in namedAs(this.served, { ...p.uses, ...p.requires });
+  }
+
+  /**
+   * Whether a feature is given a point's members (0434 §5: what left `kuraa.host` at 6.0): its manifest names it
+   * (`names`); a host half the host has no manifest for (a test's, given none) is given them, as it is given the rest.
+   */
+  gives(id: string, point: string): boolean {
+    return !this.points.has(id) || this.names(id, point);
+  }
+
+  /** Refused, saying so, where a feature uses a member of a point its manifest does not name (gives, 0434 §5). */
+  refuseUnnamed(id: string, point: string, doing: string): void {
+    if (!this.gives(id, point)) throw new Error(`The feature ${id} ${doing} without its manifest saying so ("requires": { "${point}": "${this.served.offered[point] ?? '1.0'}" }).`);
   }
 
   /** Every loaded feature's file types (registered on or off: merging must not depend on it). */
@@ -1515,7 +1552,10 @@ export class HostFeatures {
         if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${f.id} (${KEPT_NAME})`);
         return this.port.keptYours?.(f.id, name) ?? null;
       }) as WorkspaceContext['kept'],
-      download: (id) => givenDownload(f, id, (m) => this.port.log(m)),
+      download: (id) => {
+        this.refuseUnnamed(f.id, KURAA_HOST_DOWNLOADS, `asks for its download "${id}"`);
+        return givenDownload(f, id, (m) => this.port.log(m));
+      },
       deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
       convert: (name, bytes, o) => {
         may('workspace.create', `converts ${name} to add it`);
@@ -1563,10 +1603,12 @@ export class HostFeatures {
       serial: () => sched.serial(),
       // Its credentials (0417's credentials step), the person's, kept where this host keeps them; told as they change.
       credential: async (name) => {
+        this.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, `asks for its credential "${name}"`);
         if (!(f.credentials ?? []).some((c) => c.name === name)) throw new Error(`The feature ${f.id} asks for a credential "${name}" it does not declare (credentials: [{ name: "${name}", … }]).`);
         return (await this.port.credential?.(f.id, name)) ?? null;
       },
       onCredentialsChange: (fn) => {
+        this.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, 'listens for its credentials');
         const stop = this.port.onCredentialsChange?.(f.id, fn) ?? (() => undefined);
         stops.push(stop);
         return stop;

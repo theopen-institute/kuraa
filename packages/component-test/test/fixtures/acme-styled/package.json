@@ -11,7 +11,7 @@
       "features": ["acme.styled"]
     },
     "requires": {
-      "kuraa.page": "5.0",
+      "kuraa.page": "6.0",
       "shell.surfaces": "1.0"
     }
   },

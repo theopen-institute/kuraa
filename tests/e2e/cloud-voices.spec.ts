@@ -44,7 +44,7 @@ const acme = defineProvider({
 
 /** The provider feature, a person's, its key `features.test-cloud-voices/acme`. */
 const FEATURE = cloudFeature('test-cloud-voices', [acme]);
-const MANIFEST = { id: 'test-cloud-voices', label: 'Test cloud voices', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-cloud-voices'] }, requires: { 'kuraa.host': '5.0', 'read-aloud.voices': '1.0' } };
+const MANIFEST = { id: 'test-cloud-voices', label: 'Test cloud voices', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-cloud-voices'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'read-aloud.voices': '1.0' } };
 const KEY_NAME = 'features.test-cloud-voices/acme';
 
 test.beforeAll(async () => {

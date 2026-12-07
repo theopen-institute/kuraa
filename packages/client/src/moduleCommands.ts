@@ -1,5 +1,5 @@
 // Every command a set of page parts gives, bound as the shell binds them (0417 step 4: from the points): each part
-// started with a context given, its commands read from `shell.menus`, its search from `shell.providers`, its surfaces'
+// started with a context given, its commands read from `shell.menus`, its search from `shell.search`, its surfaces'
 // and its views' keys, then stopped. For a check of what ships, apart from a running page (keys.test: each command's
 // keys its own).
 import { SHELL_MENUS, SHELL_SURFACES, SHELL_VIEWS, type FeatureStatus, type Page, type PageContext } from '@kuraa-writer/page-kit';
@@ -25,7 +25,7 @@ export function moduleCommands(pages: readonly Page[], ctx: PageContext): { comm
       const requires = Object.fromEntries(feature.contributes.map((c) => [c.point.id, `${c.point.version}.0`]));
       const active: ActiveFeature = { feature, status: { id: feature.id, label: feature.id, points: { requires, uses: {}, provides: {}, may: [] } } as unknown as FeatureStatus, ctx };
       const menus = ownTo(active, SHELL_MENUS);
-      const search = providersFor([active], 'search')[0]?.given.search ?? null;
+      const search = providersFor([active], 'search')[0]?.given ?? null;
       const surfaces = ownTo(active, SHELL_SURFACES);
       const views = contributedTo([active], SHELL_VIEWS).map((x) => x.value);
       const group = menus.find((m) => m.group)?.group ?? feature.id;

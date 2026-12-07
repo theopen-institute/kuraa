@@ -7,7 +7,7 @@
 // none of them in the document's ⋯ menu, which is about the document as a whole.
 //
 // Its parts are contributions (0417 §3): its group, commands and a file's menu to `shell.menus`, a folder's text to
-// `shell.providers`, what it does in each live document to `editor.plugins`, and the tree's rows and the Text view's
+// `shell.folder-text`, what it does in each live document to `editor.plugins`, and the tree's rows and the Text view's
 // seams to their points, each closing over its context.
 //
 // Sealed (0426): it imports only what the page shares (the kit, the editor's, the tree's and the Text view's contracts,
@@ -16,7 +16,7 @@
 // notes, headings and header's block: `semantics`, `header`, in split.ts), never Pandoc's node names, and works in
 // ProseMirror's view, which its plugin is given (`editor.plugins`): a split and a merge are changes made there.
 import type { DocumentType } from '@kuraa-writer/feature-kit';
-import { contribute, definePage, SHELL_MENUS, SHELL_PROVIDERS, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_FOLDER_TEXT, SHELL_MENUS, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -229,7 +229,7 @@ export const subdocumentsClient = definePage('subdocuments', (ctx) => {
         },
       }),
       // A folder's own text (0147), for every view through the core.
-      contribute(SHELL_PROVIDERS, { folderText: (_folder, names) => folderTextName(names) }),
+      contribute(SHELL_FOLDER_TEXT, { folderText: (_folder, names) => folderTextName(names) }),
       contribute(EDITOR_PLUGINS, {
         open: (document) => ({
           // Each live document's editor kept by its path, while it is there, for a merge asked for from the tree.

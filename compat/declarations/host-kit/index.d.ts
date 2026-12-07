@@ -505,13 +505,19 @@ interface HeaderField {
     initial?: unknown;
 }
 
-/** Whose account a credential reaches, as people know it; and whatever more the component keeps with it. */
+/**
+ * Whose account a credential reaches, as people know it; and whatever more the component keeps with it.
+ * @since kuraa.host.credentials 1.0
+ */
 interface CredentialAccount {
     name: string;
     /** What the account's plan keeps from what Kuraa does there, in words, where that matters (a tablet's: 0181), kept with it and shown in its row. */
     limits?: string;
 }
-/** What the host gives a component checking a credential. */
+/**
+ * What the host gives a component checking a credential.
+ * @since kuraa.host.credentials 1.0
+ */
 interface CredentialContext {
     /** A folder of its own on this computer for what it keeps with the credential (made before it is given), removed with it. */
     cacheDir: string;
@@ -524,7 +530,10 @@ interface CredentialContext {
      */
     fetch?(input: string | URL, init?: RequestInit): Promise<Response>;
 }
-/** What a component asks the person for (0298). */
+/**
+ * What a component asks the person for (0298).
+ * @since kuraa.host.credentials 1.0
+ */
 interface CredentialDeclaration<A extends CredentialAccount = CredentialAccount> {
     /** What is entered ('API key', 'One-time code', 'Token'), an example of one, and how to get one (with which permissions). */
     label: string;
@@ -566,7 +575,10 @@ interface CredentialDeclaration<A extends CredentialAccount = CredentialAccount>
         account: A;
     }>;
 }
-/** A credential's name among a feature's (`credential(name)`): lowercase letters, digits and dashes. */
+/**
+ * A credential's name among a feature's (`credential(name)`): lowercase letters, digits and dashes.
+ * @since kuraa.host.credentials 1.0
+ */
 declare const CREDENTIAL_NAME: RegExp;
 /**
  * A host that a component's `hosts` list (or a credential's) names: a host name in lower case (`api.unsplash.com`), with
@@ -577,7 +589,10 @@ declare const HOST_PATTERN: RegExp;
 /** Whether an address's host (`URL.host`: its name, and its port where it names one) is one a list of HOST_PATTERNs names. */
 declare function hostListed(host: string, patterns: readonly string[]): boolean;
 
-/** Something a component fetches when it is first needed (0135), kept once per computer. */
+/**
+ * Something a component fetches when it is first needed (0135), kept once per computer.
+ * @since kuraa.host.downloads 1.0
+ */
 interface Download {
     /** A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. */
     id: string;
@@ -601,9 +616,15 @@ interface Download {
     /** Remove what was fetched (a copy something else carries stays). */
     remove(): Promise<void>;
 }
-/** A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes. */
+/**
+ * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes.
+ * @since kuraa.host.downloads 1.0
+ */
 declare const DOWNLOAD_ID: RegExp;
-/** How a download stands on this computer (`GivenDownload.state`). */
+/**
+ * How a download stands on this computer (`GivenDownload.state`).
+ * @since kuraa.host.downloads 1.0
+ */
 interface DownloadState {
     /** `absent`: not on this computer; `downloading` or `removing`: under way; `ready`: on this computer. */
     state: 'absent' | 'downloading' | 'removing' | 'ready';
@@ -616,7 +637,10 @@ interface DownloadState {
     /** Roughly how much it fetches, in bytes (its `downloadBytes`): what a part says it would download. */
     bytes: number;
 }
-/** One of its downloads as a feature's part has it (`ctx.download(id)`): how it stands, and fetching it. */
+/**
+ * One of its downloads as a feature's part has it (`ctx.download(id)`): how it stands, and fetching it.
+ * @since kuraa.host.downloads 1.0
+ */
 interface GivenDownload {
     readonly id: string;
     /** How it stands on this computer now. */
@@ -630,7 +654,10 @@ interface GivenDownload {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "5.0";
+    readonly 'kuraa.host': "6.0";
+    readonly 'kuraa.host.person': "1.0";
+    readonly 'kuraa.host.credentials': "1.0";
+    readonly 'kuraa.host.downloads': "1.0";
     readonly 'kuraa.linked-documents': "1.0";
     readonly 'kuraa.workspace-index': "1.0";
     readonly 'kuraa.runs': "1.0";
@@ -648,18 +675,22 @@ declare const POINTS: Readonly<{
 }>;
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
- * through its translations (src/translate/): none yet. A point's new major keeps its old declarations beside the new
+ * through its translations (src/translate/). A point's new major keeps its old declarations beside the new
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
+ * `kuraa.host` 5.0: the context before its person part, credentials and downloads left it (0434 §5), the shape v0.24.0
+ * shipped.
  */
-declare const SERVED: Readonly<{}>;
+declare const SERVED: Readonly<{
+    readonly 'kuraa.host': readonly ["5.0"];
+}>;
 
-/** Every step of host-kit's translations. */
+/** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 type MemoryLevel = 'low' | 'critical';
 /**
- * A feature's host part (0417 §4, `kuraa.host` 5.0): what it brings to every host that loads it, read without running
+ * A feature's host part (0417 §4, `kuraa.host` 6.0): what it brings to every host that loads it, read without running
  * anything (its data), and what it does in the background (its parts): `workspace`, made for each workspace where it is
  * on, and `person`, made once for its person. Its name, its description and whether it is on by default are its
  * manifest's (`label`, `description`, `onByDefault`); a feature with no work in the background has no host part. The
@@ -687,6 +718,7 @@ interface HostFeature<Settings = FeatureSettings> {
      * system's key store where there is one), never in a workspace; on their other computers where they say so and it
      * `travels` (0206). Its parts have it from `credential(name)`, its page never. A credential's `hosts` are hosts its
      * parts may reach (`fetch`), beside its manifest's.
+     * @since kuraa.host.credentials 1.0
      */
     credentials?: FeatureCredential[];
     /**
@@ -694,6 +726,7 @@ interface HostFeature<Settings = FeatureSettings> {
      * declares one (0135): listed with the tools in Settings › Components while the feature is loaded, on or off; fetched
      * by the core when the person or one of its parts asks (`download(id)`), one download of each id at a time for the
      * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID).
+     * @since kuraa.host.downloads 1.0
      */
     downloads?: Download[];
     /**
@@ -759,6 +792,7 @@ interface HostFeature<Settings = FeatureSettings> {
      * are theirs. What it keeps is kept beside them (`kept`), never in a workspace. Its routes are served on every such
      * host, at the same place as a workspace part's (`/api/features/<id>/<route>`), before it. Closed when the last such
      * host stops, and made again when the host it reaches the person's things through stops while another runs.
+     * @since kuraa.host.person 1.0
      */
     person?(ctx: PersonContext): PersonPart;
 }
@@ -1041,7 +1075,10 @@ interface NewFile {
     text?: string;
     bytes?: Uint8Array;
 }
-/** A credential a feature declares (`HostFeature.credentials`): a device's declaration, with its name. */
+/**
+ * A credential a feature declares (`HostFeature.credentials`): a device's declaration, with its name.
+ * @since kuraa.host.credentials 1.0
+ */
 interface FeatureCredential<A extends CredentialAccount = CredentialAccount> extends CredentialDeclaration<A> {
     /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
     name: string;
@@ -1053,7 +1090,10 @@ interface FeatureCredential<A extends CredentialAccount = CredentialAccount> ext
      */
     seat?: boolean;
 }
-/** A credential as a part is given it (`credential(name)`): what was kept (the key, the token), and whose account it is. */
+/**
+ * A credential as a part is given it (`credential(name)`): what was kept (the key, the token), and whose account it is.
+ * @since kuraa.host.credentials 1.0
+ */
 interface GivenCredential {
     secret: string;
     account: CredentialAccount;
@@ -1139,13 +1179,18 @@ interface BaseContext {
      * One of its credentials (`HostFeature.credentials`) by its name, as the person entered it in Settings (or as it came
      * from their other computers): its secret and whose account it is; null where none is kept, or where this host keeps
      * none of its person's (a server, a seat). Throws for a name it does not declare.
+     * @since kuraa.host.credentials 1.0
      */
     credential(name: string): Promise<GivenCredential | null>;
-    /** Told when one of its credentials is entered, changed or removed, until the part closes. Returns how to stop. */
+    /**
+     * Told when one of its credentials is entered, changed or removed, until the part closes. Returns how to stop.
+     * @since kuraa.host.credentials 1.0
+     */
     onCredentialsChange(fn: () => void): () => void;
     /**
      * One of its downloads (`HostFeature.downloads`) by its id (0427 §5): how it stands on this computer, and fetching it,
      * as the person does from Settings › Components. Throws for an id it does not declare.
+     * @since kuraa.host.downloads 1.0
      */
     download(id: string): GivenDownload;
     /**
@@ -1375,6 +1420,14 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      */
     folderText(folder: string, names: readonly string[]): string | null;
 }
+/**
+ * A host part's context in `kuraa.host` 5 (0434 §2, §5): the same shape as 6's, but its credentials (`credential`,
+ * `onCredentialsChange`) and downloads (`download`) given whatever its manifest names, and its person part made, where 6
+ * gives each only to a feature naming `kuraa.host.credentials`, `.downloads` or `.person`. What a feature whose manifest
+ * names `kuraa.host` 5 is given, through its translation (translate/kuraa-host-5.ts).
+ * @since kuraa.host 5.0
+ */
+type WorkspaceContext5<Settings = FeatureSettings> = WorkspaceContext<Settings>;
 /** A service's name (0196 §5): lowercase words, each joined by a dot or a dash (`references`, `library.cite`). */
 declare const SERVICE_NAME: RegExp;
 /** What a typed route's handler is given (0417 §8): its params, query and body, checked; who asked; and a signal. */
@@ -1444,16 +1497,26 @@ type ResolvedLinks = {
         text: string | null;
     };
 };
-/** What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions. */
+/**
+ * What a feature's person part is given (0298, step 1): the base, what the person's formats read, and its points' contributions.
+ * @since kuraa.host.person 1.0
+ */
 interface PersonContext extends BaseContext {
-    /** The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is. */
+    /**
+     * The shown type a file of that name is (`ShownType`: what a format reads of it, as a PDF's `glyphs`); undefined where none here is.
+     * @since kuraa.host.person 1.0
+     */
     shownType(name: string): ShownType | undefined;
     /**
      * Its settings for the person (0205, part 4: what its page part has from `ctx.you`), as their settings keep them, on
      * every computer of theirs where the hub keeps their settings; none where it keeps none.
+     * @since kuraa.host.person 1.0
      */
     settings(): FeatureSettings;
-    /** Told when its settings for the person change, here or on another computer of theirs. Returns how to stop. */
+    /**
+     * Told when its settings for the person change, here or on another computer of theirs. Returns how to stop.
+     * @since kuraa.host.person 1.0
+     */
     onSettings(fn: (settings: FeatureSettings) => void | Promise<void>): () => void;
     /**
      * What the features in use for the person contribute to one of its own points (0427 §2: a broker's providers), in
@@ -1461,19 +1524,25 @@ interface PersonContext extends BaseContext {
      * (`PersonPart.contributes`), never a workspace part's; each function guarded, as a workspace part's are. A feature is
      * in use for the person where it is loaded here and so are the features it requires (0403 step 3b: a provider is off
      * while its broker is). Throws if its manifest does not provide the point (`provides`).
+     * @since kuraa.host.person 1.0
      */
     contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
     /**
      * Be told when what is contributed to its points may have changed: once every person part has started (one made
      * before another has none of that one's yet). Returns how to stop.
+     * @since kuraa.host.person 1.0
      */
     onContributions(fn: () => void): () => void;
 }
-/** A feature's person part, as made (0298, step 1). */
+/**
+ * A feature's person part, as made (0298, step 1).
+ * @since kuraa.host.person 1.0
+ */
 interface PersonPart {
     /**
      * Its routes, served at `/api/features/<id>/<route>` on every host that manages its person. A workspace part's route
      * that could be the same path, on the same method, is refused.
+     * @since kuraa.host.person 1.0
      */
     routes?: PartRoute[];
     /**
@@ -1481,6 +1550,7 @@ interface PersonPart {
      * (`references.libraries`) that its manifest provides (0403): what any part of a feature whose manifest names it has
      * from `ctx.service(name)`, its own feature's workspace part among them, while the part runs. A name not under its id
      * is logged and left out.
+     * @since kuraa.host.person 1.0
      */
     services?: {
         [name: string]: object;
@@ -1490,6 +1560,7 @@ interface PersonPart {
      * what the part holds (its credential, its cache): read by the features providing those points (`ctx.contributions`),
      * from their person parts and their workspace parts alike. Its manifest names each point it contributes to (`uses`
      * or `requires`, 0403), or it is not asked.
+     * @since kuraa.host.person 1.0
      */
     contributes?: Contribution[];
     close?(): void | Promise<void>;
@@ -1585,7 +1656,7 @@ declare const OUTSIDE_LINKS: ExtensionPoint<OutsideLinks>;
 /**
  * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
  * its name among `names` (what is directly in the folder); null for none. The core asks the one that fills the slot
- * (`folderText`, the same choice as the page's `shell.providers` `folderText`), and gives it to every view and every host half (`folderText`), so a folder with text is
+ * (`folderText`, the same choice as the page's `shell.folder-text`), and gives it to every view and every host half (`folderText`), so a folder with text is
  * the same thing in the file tree, the corkboard and Compile.
  */
 interface FolderText {
@@ -1814,4 +1885,4 @@ interface DocumentTypesService {
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
 export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupKind, BaseContext, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceIndexService, WorkspacePart };
+export type { BackupKind, BaseContext, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };

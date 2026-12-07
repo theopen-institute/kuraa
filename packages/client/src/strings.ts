@@ -1572,6 +1572,7 @@ export const S = {
     drag: 'Drag to change where it is in the menu',
     up: message('Move {name} up', 'name'),
     down: message('Move {name} down', 'name'),
+    keyOf: message('Key for {name}', 'name'),
     none: 'None',
     notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
     elsewhere: message('{key}: a workspace not on this device', 'key'),

@@ -117,12 +117,12 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
         :data-testid="`workspace-row:${w.id}`"
       >
         <svg class="workspace-grip" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.4" /><circle cx="15" cy="6" r="1.4" /><circle cx="9" cy="12" r="1.4" /><circle cx="15" cy="12" r="1.4" /><circle cx="9" cy="18" r="1.4" /><circle cx="15" cy="18" r="1.4" /></svg>
-        <label :for="`workspace-key:${w.id}`" class="workspace-key-name" :title="S.workspaceKeys.drag">{{ w.name }}</label>
+        <span class="workspace-key-name" :title="S.workspaceKeys.drag">{{ w.name }}</span>
         <span class="workspace-move">
           <button type="button" :disabled="i === 0" :title="S.workspaceKeys.up(w.name)" :aria-label="S.workspaceKeys.up(w.name)" :data-testid="`workspace-up:${w.id}`" @click="nudge(w, -1)">↑</button>
           <button type="button" :disabled="i === wk.workspaces.value.length - 1" :title="S.workspaceKeys.down(w.name)" :aria-label="S.workspaceKeys.down(w.name)" :data-testid="`workspace-down:${w.id}`" @click="nudge(w, 1)">↓</button>
         </span>
-        <select v-if="wk.available" :id="`workspace-key:${w.id}`" :value="String(numberOf(w))" :data-testid="`workspace-key:${w.id}`" @change="choose(w, ($event.target as HTMLSelectElement).value)">
+        <select v-if="wk.available" :id="`workspace-key:${w.id}`" :aria-label="S.workspaceKeys.keyOf(w.name)" :value="String(numberOf(w))" :data-testid="`workspace-key:${w.id}`" @change="choose(w, ($event.target as HTMLSelectElement).value)">
           <option value="0">{{ S.workspaceKeys.none }}</option>
           <option v-for="n in WORKSPACE_NUMBERS" :key="n" :value="String(n)">{{ label(n) }}</option>
         </select>

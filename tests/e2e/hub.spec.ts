@@ -364,8 +364,8 @@ test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged
     await expect(page.getByTestId('workspace-up:thesis')).toBeDisabled();
     await page.getByTestId('workspace-up:letters').click();
     await expect.poll(rows).toEqual(['thesis', 'letters', 'fieldwork']);
-    // Dragged: Fieldwork onto the top of Thesis's row, so first.
-    await page.getByTestId('workspace-row:fieldwork').dragTo(page.getByTestId('workspace-row:thesis'), { targetPosition: { x: 40, y: 3 } });
+    // Dragged by its name: Fieldwork onto the top of Thesis's row, so first.
+    await page.getByTestId('workspace-row:fieldwork').locator('.workspace-key-name').dragTo(page.getByTestId('workspace-row:thesis'), { targetPosition: { x: 40, y: 3 } });
     await expect.poll(rows).toEqual(['fieldwork', 'thesis', 'letters']);
     await page.getByTestId('settings-close').click();
 

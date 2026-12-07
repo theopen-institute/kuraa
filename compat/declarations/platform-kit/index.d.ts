@@ -17,6 +17,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.searchIndex': "1.0";
     readonly 'platform.keyStore': "1.0";
     readonly 'platform.wake': "1.0";
+    readonly 'platform.dragOut': "1.0";
 }>;
 /**
  * The older majors of platform-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -219,6 +220,18 @@ interface HapticsService {
     notice(kind: HapticNotice): void;
 }
 /**
+ * Files dragged out of the page into other apps (0469): the Finder, the desktop, a mail being written. A drag the page
+ * began says, as it starts, the files of this computer it is of; let go of in another app, they are copied there, as
+ * the system copies files dragged out of an app (never moved: they stay where they are). Within the page the drag is
+ * the page's own, as before. Said and forgotten: nothing comes back.
+ */
+interface DragOutService {
+    /** The drag under way is of these files (or folders) of this computer, each by its full path. */
+    carry(paths: string[]): void;
+    /** The drag is over: it is of none. */
+    end(): void;
+}
+/**
  * What the device says of its power and its network (0389), each fact only where it tells it (a browser tells little),
  * never guessed.
  */
@@ -374,6 +387,7 @@ interface PlatformServices {
     searchIndex: SearchIndexService;
     keyStore: KeyStoreService;
     wake: WakeService;
+    dragOut: DragOutService;
 }
 /** A service by its name: 'spelling'. */
 type PlatformServiceName = keyof PlatformServices;
@@ -471,4 +485,4 @@ declare function platformLacks(requires: {
 declare const platformServiceLabel: (name: string) => string;
 
 export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
-export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, WakeRegistration, WakeService };
+export type { DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, WakeRegistration, WakeService };

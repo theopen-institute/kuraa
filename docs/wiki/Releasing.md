@@ -1,32 +1,31 @@
 # Releasing
 
 ```sh
-node scripts/ci-main.mjs        # first: how CI stands on main as merged here (ci/main), and since which merges it fails
+node scripts/ci-main.mjs        # first: how CI stands on main (as last pushed), and since which merges it fails
 pnpm release --candidate 0.2.0  # candidate/v0.2.0 at main's tip here, pushed: CI tests it
 pnpm release 0.2.0              # released on green: at once if it passed, else by GitHub once it does; 0.3.0-beta.1 for a pre-release
 pnpm release 0.2.0 --at <commit>  # a commit of origin's main that passed, other than main's tip; --dry-run says what it would do
 ```
 
-**Main between releases** ([0470](../decisions/0470-ci-between-releases-and-one-way-to-release.md)). Chats merge into
-`main` here and do not push it; after each merge, merge-to-main runs `git config claude.afterMerge`, which here is `node
-scripts/ci-main.mjs --push`: `main` as it is here, pushed to origin's `ci/main`, a branch that only follows it.
-**Check**, **Tauri**, **Browsers** and **iOS** run there (and on candidates, and pull requests; not on `main`, which is
-pushed as a release starts, and brought to the release commit once it is published). A run on `ci/main` is not cancelled by the next push: it goes on to its end, and the
-newest push waits. `node scripts/ci-main.mjs` says how each stands there, and for one failing, the merges between the
-commit it last passed on and the first it failed on: where to look, before a candidate fails on it. Once, in the main
-checkout: `git config claude.afterMerge "node scripts/ci-main.mjs --push"`.
+**Main between releases** ([0470](../decisions/0470-ci-between-releases-and-one-way-to-release.md),
+[0478](../decisions/0478-ci-on-main-pushed-by-the-owner.md)). Chats merge into `main` here and push nothing; nothing
+pushes it after a merge. Push `main` when you want it tested: **Check**, **Tauri**, **Browsers** and **iOS** run on
+each push to `main` (and on candidates, and pull requests). A run on `main` is not cancelled by the next push: it goes
+on to its end, and the newest push waits. `node scripts/ci-main.mjs` says how each stands there, and for one failing,
+the merges between the commit it last passed on and the first it failed on: where to look, before a candidate fails on
+it.
 
 Every release goes out from its candidate branch, `candidate/v0.2.0`
 ([0228](../decisions/0228-against-a-main-that-moves.md),
 [0272](../decisions/0272-every-release-from-its-candidate.md)). `pnpm release --candidate 0.2.0` makes
 it at `main`'s tip here (`--at` names another commit of `main`), in a worktree of its own
-(`.claude/worktrees/candidate-v0.2.0`), and pushes it, saying first how CI stands on `ci/main`. It first pushes `main`
-itself, as it is here, so that GitHub has it: the Release workflow runs as `main` on GitHub has it
+(`.claude/worktrees/candidate-v0.2.0`), and pushes it, saying first how CI stands on `main`. It first pushes `main`
+itself, as it is here, where a push after a merge was refused or held, so that GitHub has it: the Release workflow runs as `main` on GitHub has it
 ([0416](../decisions/0416-a-release-starts-by-pushing-main.md)). Only forward: if GitHub's `main` has commits this
 one lacks, it stops (a release this `main` lacks: `pnpm release <its version>` brings it here, for `merge-to-main`),
 but for the merge a published release made there, of commits this `main` has (0476), which the push replaces. Check, Tauri and Browsers run on the candidate, in runs of its own. If something fails, commit the
 fix there and push it ([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
-pushed until its fix is; one that passed all three already (on `ci/main`) needs no candidate: `pnpm release 0.2.0`
+pushed until its fix is; one that passed all three already (on `main`) needs no candidate: `pnpm release 0.2.0`
 releases it.
 
 `pnpm release 0.2.0` releases the candidate's tip **on green** ([0452](../decisions/0452-a-release-made-on-green.md),
@@ -91,7 +90,7 @@ the release once it passes.
    pushed, or a merge where `main` was pushed again since. A released commit is always on `main`. If a build fails,
    the release stays a draft, and `main` is not moved: fix, and release the next version (or publish the draft by hand).
 
-Every push to `ci/main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and
+Every push to `main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and
 the Tauri workflow rehearses the release's build (unsigned, with an updater key made for the run).
 
 **Setting up the repository, once:**

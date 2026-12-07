@@ -16,6 +16,12 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(changeYou(t, { workspaceKeys: ['a'] }, 2000)).workspaceKeys).toEqual({ 1: 'a1b2', 9: 'notes' });
   });
 
+  it('keeps names for keys no device names, each a key and a name, the rest passed over (0454)', () => {
+    const key = 'ab'.repeat(32);
+    const t = changeYou('', { keyNames: { [key]: 'Chrome on Windows, on Field server', short: 'x', ['cd'.repeat(32)]: '', ['ef'.repeat(32)]: 7 } }, 1000);
+    expect(readYou(t).keyNames).toEqual({ [key]: 'Chrome on Windows, on Field server' });
+  });
+
   it('keeps the workspaces’ order as ids, each once, and passes over what is not one (0463)', () => {
     const t = changeYou('', { workspaceOrder: ['b2', 'a1', 7, '', 'b2', 'notes'] }, 1000);
     expect(readYou(t).workspaceOrder).toEqual(['b2', 'a1', 'notes']);

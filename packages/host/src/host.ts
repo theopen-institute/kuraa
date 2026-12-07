@@ -297,6 +297,8 @@ export interface HostOptions {
    */
   youSource?: () => Promise<unknown>;
   youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string }; seal?: string }) => Promise<void>;
+  /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
+  deviceName?: () => Promise<string>;
   /**
    * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
    * Devices is the device's. Else this workspace's alone.
@@ -321,6 +323,15 @@ export interface HostOptions {
    * be in someone else's hands): a hub's, each of its workspaces and your settings' store; else this one.
    */
   secretsAnew?: (key: string, except?: Host) => Promise<void>;
+  /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
+  recovered?: () => Promise<void>;
+  /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace of a hub (Peers.lostHere). */
+  lostKey?: (r: import('./peers/records.js').MemberRecord) => Promise<void>;
+  /**
+   * Make your settings key anew (0454): a device of yours removed as lost or stolen (`except`, its signing keys), or a
+   * recovery; sealed to each computer of yours but those. A hub's; none elsewhere (no settings store kept).
+   */
+  settingsKeyAnew?: (except: string[]) => Promise<void>;
   /** Start every workspace's syncing again, as this device now signs (0433: signed in again, Host.comeBack): a hub's, all; else this one. */
   comeBack?: () => Promise<void>;
   timings?: Partial<HostTimings>;

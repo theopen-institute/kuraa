@@ -503,6 +503,7 @@ test('the welcome on a hub with no workspace signs you in from another device (0
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
     await expect(welcome.getByLabel('Your name')).toBeVisible();
     await welcome.getByTestId('welcome-other-device').click();
+    await welcome.getByTestId('welcome-paste').locator('summary').click();
     await welcome.getByTestId('welcome-line').fill(exportPerson(ada));
     await welcome.getByTestId('welcome-sign-in-button').click();
     await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');

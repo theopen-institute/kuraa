@@ -327,6 +327,24 @@ export const S = {
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
     recoveryHere: 'Your recovery key is on this device only.',
     recoverySaved: 'Your recovery key is saved elsewhere.',
+    /** Where this device keeps your identity's key (0454). */
+    identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes. Copy your identity now and keep it in a password manager: you paste it when something needs it.',
+    identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there, or here with your identity line, pasted when you are asked for it.`,
+    /** The device keeping your identity, in its row (0454). */
+    keeps: 'keeps your identity',
+    move: 'Move your identity…',
+    moveTitle: 'Move your identity',
+    moveAbout: 'On the device that is to keep your identity, open Settings › You and choose Keep your identity on this device…, then type the three words it shows here. This device then goes on as one of your devices, vouched for.',
+    moveLabel: 'The three words the other device shows',
+    movePlaceholder: 'three words',
+    moveGo: 'Move',
+    moved: (name: string) => `Your identity is kept on ${name} now. If you keep its line in a password manager, copy it again from there: the old line no longer works.`,
+    keepHereInstead: 'Keep your identity on this device…',
+    keepHereAbout: 'Type these three words on the device keeping your identity now, in Settings › You › Move your identity…. Your identity is then kept here, with a key made here.',
+    keptHereNow: 'Your identity is kept on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
+    onlyAsk: 'Your identity may also be kept on other devices of yours, copied there before. Keep it only on this device: it moves to a key made here, and your other devices go on as devices vouched for.',
+    keepOnly: 'Keep it only here',
+    keptOnly: 'Your identity is kept only on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',
@@ -343,21 +361,27 @@ export const S = {
     /** What kind of device, chosen in Add a device…: the steps differ (0435). */
     addKind: 'Where you will use Kuraa',
     addDevice: 'Another computer or phone',
-    addDeviceAbout: 'It signs in as you, as this one does.',
+    addDeviceAbout: 'It shows three words; you type them here. Your identity stays here.',
+    /** Adding a device (0454): the words it shows, typed on the device holding your identity. */
+    addDeviceWords: 'On the new device, choose Sign in from another device, and type the three words it shows here while it stays open. No one from Kuraa will ever ask you for them.',
+    addDeviceLabel: 'The words your new device shows',
+    addDevicePlaceholder: 'three words',
+    addDeviceGo: 'Add',
+    added: (name: string) => `${name} is one of your devices now. Your identity stays on this one.`,
     addBrowser: 'A browser, on a server',
     addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
     lost: 'Lost a device, or someone has your identity?',
     lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     signInHere: 'Sign in here as you from another device',
-    signInHereAbout: 'Type the three words your other device shows (Settings › You › Add a device…), or paste the identity you copied there.',
+    signInHereAbout: 'Show three words here and type them on the device holding your identity (Settings › You › Add a device…). Or paste your identity line, to keep your identity on this device.',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,
     replace: 'Replace it',
     keys: 'Keys',
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your workspaces on another of your devices. Sign in again to use them here.',
     again: 'Sign in again',
-    againAbout: 'Type the three words another device of yours shows (Settings › You › Add a device… › Show as words), or paste your identity or recovery key.',
-    againPlaceholder: 'three words, kuraa-id:…  or kuraa-recovery:…',
+    againAbout: 'Type the three words shown here on the device holding your identity (Settings › You › Add a device…), or paste your identity line or recovery key.',
+    againPlaceholder: 'kuraa-id:…  or kuraa-recovery:…',
     againLabel: 'Your identity, from another device, or your recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
     /** Removing one of your devices (0433): one dialog, from Account and from a workspace's People. */
@@ -382,7 +406,20 @@ export const S = {
     blockedNotRecovered: (name: string, why: string) => `${name} is blocked, but your identity was not recovered: ${why}`,
     recoveredTitle: (name: string) => `${name} is blocked, and your identity recovered`,
     recoveredWhat: 'A new recovery key was made on this device. Save it somewhere safe, away from your devices.',
-    recoveredOthers: (names: string[]) => `${list(names)} ${names.length > 1 ? 'keep' : 'keeps'} syncing. To manage devices from ${names.length > 1 ? 'them' : 'it'} again, sign in on each once more (Settings › You › Sign in here as you from another device).`,
+    recoveredOthers: (names: string[]) => `${list(names)} ${names.length > 1 ? 'keep' : 'keeps'} syncing, as ${names.length > 1 ? 'devices' : 'a device'} of yours: your identity is kept on this one now.`,
+    /** The list a recovery ends with (0454): the credentials the lost device had. */
+    lostCredentials: 'The lost device had the credentials your devices share. Kuraa cannot revoke them: change each where it was made.',
+    /** What to do about one credential (its name as kept: `features.references-zotero/key`, `online/github.com`), and whose account it reaches. */
+    credentialAdvice: (name: string, account: string | null) => {
+      const who = account ? ` (${account})` : '';
+      const [folder = '', id = ''] = name.split('/');
+      const feature = folder.replace(/^features\./, '');
+      if (feature === 'device-remarkable') return `reMarkable${who}: on my.remarkable.com, remove the device Kuraa paired, then pair it again in Devices.`;
+      if (feature === 'references-zotero') return `Zotero${who}: on zotero.org, Settings › Security, delete the API key Kuraa uses, and enter a new one.`;
+      if (folder === 'online') return `Your backup on ${id}${who}: revoke the token you gave Kuraa there, and give a new one.`;
+      if (feature === 'voice-cloud') return `${id}${who}: delete the API key Kuraa uses in your account there, and enter a new one.`;
+      return `${id ? `${feature} (${id})` : feature}${who}: change it where it was made, and enter the new one in Kuraa.`;
+    },
     removedRecovered: (name: string) => `${name} is blocked, and your identity recovered.`,
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
@@ -478,9 +515,11 @@ export const S = {
     haveKuraa: 'I use Kuraa on another device',
     haveKuraaAbout: 'Sign in with three words from it; your name and settings come with you.',
     signInQuestion: 'Sign in from your other device',
-    signInAbout: 'On your other device, open Settings › You › Add a device… › Show as words, and type the three words here. Or paste the identity you copied there.',
+    signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the three words shown here.',
+    /** Pasting the identity line instead (0454): it is then held on this device. */
+    signInPaste: 'Or paste your identity line',
     signingIn: 'Signing in…',
-    signInNone: 'Nothing arrived that signs you in. Try again with new words from your other device.',
+    signInNone: 'Nothing arrived that signs you in. Try again with new words.',
     newHere: 'I am new to Kuraa',
     signedInAs: (name: string) => `Signed in as ${name}`,
     bringing: 'Bringing your settings from your other device…',
@@ -812,6 +851,15 @@ export const S = {
   },
 
   // Confirming a change with the passkey, signed in on a server (0174, step 2).
+  /** Your identity's line, asked for one act on a device that keeps its key nowhere (0454). */
+  identityLine: {
+    title: 'Paste your identity',
+    about: 'Your identity’s key is not kept on this device, and this needs it. Paste your identity line (kuraa-id:…): it is used for this alone and kept nowhere.',
+    label: 'Your identity line',
+    placeholder: 'kuraa-id:…',
+    use: 'Use it',
+  },
+
   present: {
     title: 'Confirm with your passkey',
     about: 'Changes to who is in the workspace are signed with a key only your passkey unlocks.',
@@ -1142,7 +1190,10 @@ export const S = {
     serverKey: 'Its key: ',
     serverRelease: (release: string, yours: string | null) => `It runs Kuraa ${release}${yours ? `; this app, ${yours}` : ''}.`,
     serverOlder: (release: string, yours: string) => `This server runs Kuraa ${release}, older than this app (${yours}). If signing in is refused, ask whoever runs it to update it.`,
-    serverBrowser: (browser: string, minutes: number) => `The browser waiting: ${browser}, ${minutes < 1 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`}. Approve only a code you see in a browser you are using yourself, now: never one someone gave you.`,
+    serverBrowser: (browser: string, minutes: number) => `The browser waiting: ${browser}, ${minutes < 1 ? 'just now' : minutes === 1 ? 'a minute ago' : `${minutes} minutes ago`}. Approve only a code you see in a browser you are using yourself, now: never one someone gave you. No one from Kuraa will ever ask you for these words.`,
+    /** A browser's own key among your devices (0454): what it is, and on which server. */
+    browserKeyName: (browser: string, server: string) => `${browser}, on ${server}`,
+    aBrowser: 'A browser',
     serverTrust: 'Approve only a server you trust: whoever runs it could make changes in your name. You can block it any time.',
     serverApprove: 'Approve',
     serverApproved: 'Approved. Finish in your browser: make a passkey there, and you are signed in.',
@@ -1153,18 +1204,15 @@ export const S = {
     yourSignIn: 'Your sign-in…',
     signOut: 'Sign out',
     back: (to: string) => `‹ ${to}`,
-    toUseAnother: 'Copy your identity, then paste it on the other computer under Settings › You › Sign in here as you from another device. Anyone with it can act as you.',
+    toUseAnother: 'Your identity’s line, to keep in a password manager: pasted when a device without its key needs it, or to keep your identity on another device. Anyone with it can act as you.',
     recoverHeading: 'Recover with your recovery key',
     copy: 'Copy identity',
     showWords: 'Show as words',
-    wordsAbout: 'Type these words on the other computer under Settings › You › Sign in here as you from another device, while this one stays open. Whoever types them becomes you there.',
-    linePlaceholder: 'kuraa-id:…  or the three words shown on your other computer',
+    wordsAbout: 'Type these words on the device holding your identity (Settings › You › Add a device…), while this one stays open. No one from Kuraa will ever ask you for them.',
+    showWordsHere: 'Show words',
+    linePlaceholder: 'kuraa-id:…',
     lineLabel: 'Your identity, from another computer',
     import: 'Sign in',
-    /** Whose identity a pairing code's words carried, asked before it is kept (0453, L2). */
-    arrived: (name: string, id: string) => `Those words carried the identity of ${name} (${id.slice(0, 8)}…). Sign in only if it is yours: mistyped words can reach someone else’s.`,
-    arrivedKeep: (name: string) => `Sign in as ${name}`,
-    arrivedNot: 'Not mine',
     imported: (after: string) => `Your identity is here now. ${after}`,
     copied: 'Copied. Paste it on your other computer under Settings › You › Sign in here as you from another device. Send it privately: anyone with it can act as you.',
     nothing: 'Nothing to copy.',
@@ -1178,9 +1226,11 @@ export const S = {
     recoverLabel: 'Your recovery key',
     recoverCheck: 'Next',
     recoverWhose: (name: string) => `This recovers ${name}’s identity. Keys still yours (untick any you do not recognise):`,
-    recoverNoKeys: 'None of your other computers’ keys are known here: only this computer’s will be yours. Copy your identity to your other computers again afterwards.',
+    recoverNoKeys: 'None of your other computers’ keys are known here: only this computer’s will be yours. Add your other devices again afterwards (Settings › You › Add a device…).',
+    /** Keys the identity's key revoked, offered back (0454): whoever had that key may have done it. */
+    recoverRevoked: 'Removed by your identity’s key before. If you did not remove one, whoever had the key may have: tick it to keep it yours.',
     recover: 'Recover',
-    recovered: 'Your identity is recovered. A new recovery key was made: save it. Copy your identity to your other computers again.',
+    recovered: 'Your identity is recovered, and kept on this device. A new recovery key was made: save it.',
   },
 
   /** Settings › Components, components from elsewhere (0196, step 8): from packages, in the Components folder or named when the host starts. */

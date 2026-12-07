@@ -1,6 +1,6 @@
 // Your servers (decisions 0442, 0451, 0456): each server paired with you, kept in your settings' store (0205) so every
-// computer of yours knows it, sealed with a key made from your identity's secret key (as 0376's workspaces are with
-// theirs: each computer of yours holds it, and no seat, server or backup does). Each holds the server's line (its name,
+// computer of yours knows it, sealed with your settings key (0454, sealing.ts: each computer of yours holds it, and no
+// seat, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
 // where to reach it), your role there, and whether new workspaces go to it.
 //
 // - Paired by the words `kuraa-host server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
@@ -15,14 +15,14 @@ import { HttpError } from './errors.js';
 import type { Person } from './peers/person.js';
 import type { AddAnswer, AddRequest, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
 import { checkLine, readServerLine, type ServerLine } from './peers/serverLine.js';
-import { seal, unseal } from './sealing.js';
+import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 
 /** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
 const talk = () => import('./peers/serverAdd.js');
 
-/** The key the entries are sealed with: made from your identity's secret key, the same on each computer of yours. */
-export function serversKey(person: Pick<Person, 'secretKey'>): Buffer {
+/** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
+export function serversKey(person: { secretKey: Buffer }): Buffer {
   return hkdf('sha256', person.secretKey, 'kuraa-your-servers', 'seal/1', 32);
 }
 
@@ -60,16 +60,20 @@ export interface ServerStore {
   changeServers(change: Record<string, string | null>): Promise<void>;
 }
 
-/** An entry opened, or null where it does not open with this key (another identity's key, or changed). */
-export function openServer(key: Buffer, serverKey: string, sealed: string): YourServer | null {
-  const v = unseal(key, sealed, serverSetting(serverKey)) as Partial<YourServer> | null;
+/**
+ * An entry opened, or null where it opens with none of the keys (another identity's, or changed); `stale` where it opened
+ * only with a key before the first, to be sealed again.
+ */
+export function openServer(keys: Buffer | readonly Buffer[], serverKey: string, sealed: string): (YourServer & { stale?: true }) | null {
+  const o = unsealAny(Buffer.isBuffer(keys) ? [keys] : keys, sealed, serverSetting(serverKey));
+  const v = (o?.value ?? null) as Partial<YourServer> | null;
   if (!v || typeof v !== 'object' || v.key !== serverKey) return null;
   const line = checkLine(v);
   if (!line) return null;
   // A claim is used once, as it is paired: never kept. (A pairing, 0442's, checkLine leaves out.)
   const { claim, ...kept } = line;
   void claim;
-  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}) };
+  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
 }
 
 export const sealServer = (key: Buffer, s: YourServer) => seal(key, s, serverSetting(s.key));
@@ -100,9 +104,23 @@ export class YourServers {
     const person = await this.o.person();
     const stored = await store?.servers();
     if (!store || !person || !stored) return null;
-    const key = serversKey(person);
-    const servers = Object.entries(stored).map(([k, v]) => openServer(key, k, v)).filter((s): s is YourServer => !!s);
+    // Your settings key (made where this computer has none), those it replaced, and the key made from your identity's
+    // before 0454: what opens only with one but the first is sealed again with it.
+    const key = await ensureSealKey();
+    const keys = [key, ...(await sealKeys()).filter((k) => !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
+    const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
+    const stale = opened.filter((s) => s.stale);
+    const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);
+    if (stale.length) {
+      await store.changeServers(Object.fromEntries(servers.filter((s) => stale.some((x) => x.key === s.key)).map((s) => [s.key, sealServer(key, s)])))
+        .catch((e: Error) => this.o.log(`your servers: could not seal them again with your settings key: ${e.message}`));
+    }
     return { store, key, person, servers: servers.sort((a, b) => a.name.localeCompare(b.name) || (a.key < b.key ? -1 : 1)) };
+  }
+
+  /** What opens only with a settings key before the one now (or from before 0454) sealed again with it (0454). */
+  async reseal(): Promise<void> {
+    await this.open();
   }
 
   private async opened() {
@@ -235,6 +253,28 @@ export class YourServers {
     if (a.t !== 'people') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
     await this.keepRole(o, o.s, a.you);
     return { owner: a.owner, admins: a.admins, you: a.you, me: o.person.id };
+  }
+
+  /**
+   * Each server of yours told your identity's log as it is now (0454: a recovery's clean-up): it takes the log as it
+   * checks who asks (any request), and refuses the key the recovery replaced from then on. By name, those told and
+   * those not reached (told the next time).
+   */
+  async tellAll(): Promise<{ told: string[]; missed: string[] }> {
+    const o = await this.open();
+    const out = { told: [] as string[], missed: [] as string[] };
+    if (!o) return out;
+    await Promise.all(o.servers.map(async (s) => {
+      try {
+        await this.ask(s, o.person, { t: 'people' });
+        out.told.push(s.name);
+      } catch (e) {
+        // Refused for want of a role there: the log was taken all the same, as it checked who asked.
+        if (e instanceof HttpError && e.status < 500) out.told.push(s.name);
+        else out.missed.push(s.name);
+      }
+    }));
+    return out;
   }
 
   /** Words making whoever types them an admin of a server of yours (0451): its owner's, to pass on. */

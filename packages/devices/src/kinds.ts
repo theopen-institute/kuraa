@@ -367,7 +367,7 @@ export interface DeviceKind {
   onAccount(fn: () => void): () => void;
 }
 
-/** The kinds of device, a provider contract passed on by the service point `devices.connections` (and so `devices.devices`), as a provider contributes one: `contribute(DEVICE_KINDS, { id, label, account, open, onAccount })`. */
+/** `devices.kinds` 1.x, a contribution point and provider contract, passed on by the service point `devices.connections` (and so `devices.devices`): the kinds of device, as a provider contributes one: `contribute(DEVICE_KINDS, { id, label, account, open, onAccount })`. */
 export const DEVICE_KINDS = contributionPoint<DeviceKind>('devices.kinds', 1);
 
 /** A device as Devices lists it: its kind's id and name, and the feature that gives it (whose row holds its pairing). */
@@ -404,5 +404,5 @@ export interface DeviceConnections {
   onChange(device: string, fn: () => void): () => void;
 }
 
-/** Devices' service point: `ctx.service(DEVICE_CONNECTIONS)`, its manifest naming it. */
+/** `devices.connections` 1.x, a service point: Devices' service: `ctx.service(DEVICE_CONNECTIONS)`, its manifest naming it. */
 export const DEVICE_CONNECTIONS = servicePoint<DeviceConnections>('devices.connections', 1);

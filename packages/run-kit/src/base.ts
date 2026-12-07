@@ -43,13 +43,13 @@ export function versionParts(version: PointVersion): { major: number; minor: num
 // [contribute(ENGINES, rEngine)] })`, its manifest saying `"scope": "device"` and requiring the point. The core is their
 // broker: it reads each from the features loaded and on for the device, and calls them with the contexts it makes.
 
-/** Languages: how to run a chunk's code, and report what it produced. */
+/** `kuraa.run.engines` 1.x, a contribution point: languages, how to run a chunk's code, and report what it produced. */
 export const ENGINES: ContributionPoint<Engine> = contributionPoint<Engine>('kuraa.run.engines', versionParts(POINTS['kuraa.run.engines']).major);
-/** Places processes run, and what they may touch there. */
+/** `kuraa.run.environments` 1.x, a contribution point: places processes run, and what they may touch there. */
 export const ENVIRONMENTS: ContributionPoint<Environment> = contributionPoint<Environment>('kuraa.run.environments', versionParts(POINTS['kuraa.run.environments']).major);
-/** Toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
+/** `kuraa.run.tools` 1.x, a contribution point, partly passed on, by `kuraa.tools` (`list()`): toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
 export const TOOLS: ContributionPoint<Tool> = contributionPoint<Tool>('kuraa.run.tools', versionParts(POINTS['kuraa.run.tools']).major);
-/** Renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
+/** `kuraa.run.renderers` 1.x, a contribution point: renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
 export const RENDERERS: ContributionPoint<Renderer> = contributionPoint<Renderer>('kuraa.run.renderers', versionParts(POINTS['kuraa.run.renderers']).major);
 
 /** The code points, each with what one contribution to it is called. */

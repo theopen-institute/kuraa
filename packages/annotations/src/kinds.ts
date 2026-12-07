@@ -130,5 +130,5 @@ export interface ClientKind {
   shown?(ctx: AnnotatedFile): ShownParts | (() => void) | void;
 }
 
-/** The base's point, on the page. */
+/** `annotations.kinds` 1.x, a contribution point: the base's point, on the page. */
 export const KINDS = contributionPoint<ClientKind>('annotations.kinds', 1);

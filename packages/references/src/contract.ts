@@ -298,10 +298,10 @@ export interface ReferenceSource {
   onAccount(fn: () => void): () => void;
 }
 
-/** References' provider contract (`references.sources` 1.0), passed on by its service point `references.libraries`: a provider's manifest requires it, so it is off while References is. */
+/** `references.sources` 1.x, a contribution point and provider contract, passed on by the service point `references.libraries`: References' sources of reference libraries; a provider's manifest requires it, so it is off while References is. */
 export const REFERENCE_SOURCES = contributionPoint<ReferenceSource>('references.sources', 1);
 
-/** References' service point (`references.libraries` 1.0): `ctx.service(REFERENCE_LIBRARIES)`. */
+/** `references.libraries` 1.x, a service point: the person's reference libraries, every source's: `ctx.service(REFERENCE_LIBRARIES)`. */
 export const REFERENCE_LIBRARIES = servicePoint<ReferenceLibraries>('references.libraries', 1);
 
 /** One of the person's libraries switched on, opened: its source, what it is, and its copy. */

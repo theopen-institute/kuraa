@@ -6,7 +6,7 @@
 // Plain data: no Node, no DOM.
 import { coreServicePoint } from './services.js';
 
-/** The sync state's service point (0468: a token), a point of the core's (POINTS). @since kuraa.sync-state 1.0 */
+/** `kuraa.sync-state` 1.x, a service point of the core's, always given: the sync state's service, the core's. @since kuraa.sync-state 1.0 */
 export const KURAA_SYNC_STATE = coreServicePoint<SyncStateService>('kuraa.sync-state', 1);
 
 /** How one stands, in a word. @since kuraa.sync-state 1.0 */

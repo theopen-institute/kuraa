@@ -18,7 +18,7 @@ import type { FeatureState } from './index.js';
 import type { DocumentTabFrame } from './shell.js';
 import { coreServicePoint } from './services.js';
 
-/** The documents' rooms' service point (0468: a token, `ctx.service(KURAA_ROOMS)`), a point of the core's (POINTS). @since kuraa.rooms 2.0 */
+/** `kuraa.rooms` 2.x, a service point of the core's, always given: the documents' rooms: `ctx.service(KURAA_ROOMS)`. @since kuraa.rooms 2.0 */
 export const KURAA_ROOMS = coreServicePoint<RoomsService>('kuraa.rooms', 2);
 
 /** The documents' rooms (`kuraa.rooms` 2.0). @since kuraa.rooms 2.0 */

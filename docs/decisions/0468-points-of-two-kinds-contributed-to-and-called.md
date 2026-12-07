@@ -273,5 +273,10 @@ On `worktree-points-two-kinds`, the day the owner decided, with the amendment:
   is made with `contributionPoint`, and the contracts' tokens say "by its service point", not "by name". A lint rule
   (`no-restricted-syntax`, over `packages/*/src` and `apps/*/src`) refuses asking by a string, offering a map of names
   and the old names; tests may still try the old forms, which are kept for components made before 0468.
+- **Each token's doc comment says its kind**, as §1 asked and step 1 left to this step (done after the merge, with the
+  specs it found stale): its first line opens with the point, its major and its kind (`` `references.libraries` 1.x, a
+  service point: … ``; `` `shell.menus` 2.x, a contribution point and provider contract, passed on by
+  `kuraa.page.window` … ``), on all 73 tokens of the kits and the contracts, so an editor's hover says it where the
+  `POINTS` table is not at hand. The host's eight one-answer and backup points had none, and have one now.
 - **The wiki** (*Making components*) shows only tokens and `offer(…)`, says how a format makes its tokens, and says
   the old forms still work until each kit's next major.

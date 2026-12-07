@@ -296,7 +296,7 @@ export interface Surface {
   mount: SurfaceMount;
 }
 
-/** The shell's surfaces (0417 §2), version 2: a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
+/** `shell.surfaces` 2.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
 export const SHELL_SURFACES_2 = contributionPoint<Surface>('shell.surfaces', 2);
 
 /**
@@ -308,7 +308,7 @@ export const SHELL_SURFACES_2 = contributionPoint<Surface>('shell.surfaces', 2);
 export type Surface1 = Surface;
 
 /**
- * The shell's surfaces (0417 §2), version 1: `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
+ * `shell.surfaces` 1.x, a contribution point and provider contract, passed on by the navigation frame and `kuraa.page.window`: the shell's surfaces (0417 §2): `contribute(SHELL_SURFACES, …)`. Served, through its translation (0434
  * §4); new code contributes to `SHELL_SURFACES_2`.
  * @since shell.surfaces 1.0
  */

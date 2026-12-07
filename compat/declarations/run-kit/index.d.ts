@@ -47,13 +47,13 @@ declare function versionParts(version: PointVersion): {
     major: number;
     minor: number;
 };
-/** Languages: how to run a chunk's code, and report what it produced. */
+/** `kuraa.run.engines` 1.x, a contribution point: languages, how to run a chunk's code, and report what it produced. */
 declare const ENGINES: ContributionPoint<Engine>;
-/** Places processes run, and what they may touch there. */
+/** `kuraa.run.environments` 1.x, a contribution point: places processes run, and what they may touch there. */
 declare const ENVIRONMENTS: ContributionPoint<Environment>;
-/** Toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
+/** `kuraa.run.tools` 1.x, a contribution point, partly passed on, by `kuraa.tools` (`list()`): toolchains processes may use, downloaded on request and kept once per computer (decision 0045). */
 declare const TOOLS: ContributionPoint<Tool>;
-/** Renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
+/** `kuraa.run.renderers` 1.x, a contribution point: renderers of documents that need no environment (decision 0107), and converters of files into Markdown (0116). */
 declare const RENDERERS: ContributionPoint<Renderer>;
 /** The code points, each with what one contribution to it is called. */
 declare const CODE_POINTS: readonly [{

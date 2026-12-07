@@ -6,9 +6,10 @@
 // scripts/kit-versions.mjs, 0403 step 7) and changes nothing else, tags it v<version>, and pushes those two alone: the
 // commit to candidate/v<version>, and the tag. The push runs the Check workflow on the release commit (Tauri and
 // Browsers skip a commit that changes versions alone: its parent passed them); once Check passes, the Release workflow
-// (.github/workflows/release.yml) builds, signs and publishes it, and installed apps update to it within hours. Main
-// gets the version, with any fix made on the candidate, by merge-to-main in the candidate's worktree
-// (.claude/worktrees/candidate-v<version>), as any branch does.
+// (.github/workflows/release.yml) builds, signs and publishes it, installed apps update to it within hours, and origin's
+// main is brought to the release commit (0476: a released commit is on main). Main here gets the version, with any fix
+// made on the candidate, by merge-to-main in the candidate's worktree (.claude/worktrees/candidate-v<version>), as any
+// branch does.
 //
 // Its notes are written before it is released (0261). The first run drafts them from what changed since the
 // last release (scripts/release-notes.mjs) into release-notes/v<version>.md in the main checkout, and stops.
@@ -41,7 +42,8 @@
 //                                            merge-to-main
 //
 // A release starts by pushing main here to origin as it is (--candidate, or the first run with no candidate): GitHub runs
-// the Release workflow as origin's main has it. Only forward: where origin's main has commits main here lacks, it stops.
+// the Release workflow as origin's main has it. Only forward: where origin's main has commits main here lacks, it stops,
+// but for a merge the last release made there (0476) of commits main here has.
 //
 // Each run deletes the candidate branches on origin that its main has already: done with (0228, 0237, 0272).
 //
@@ -206,7 +208,9 @@ if (tagOnOrigin && onGreen) {
 // main, as after a release made here.
 const releasedAt = tagOnOrigin ? sha(`refs/tags/${tag}`) : null;
 const candidateHere = sha(`refs/heads/${branch}`);
-if (releasedAt && !candidating && !at && !askedWhenGreen && (releasedAt === pushedCandidate || (candidateHere && ok('merge-base', '--is-ancestor', candidateHere, releasedAt)))) {
+// Or one main here lacks with no candidate here nor on origin (published, its branch gone there, and released elsewhere).
+const lackedHere = (c) => !ok('merge-base', '--is-ancestor', c, 'refs/heads/main');
+if (releasedAt && !candidating && !at && !askedWhenGreen && (releasedAt === pushedCandidate || (candidateHere && ok('merge-base', '--is-ancestor', candidateHere, releasedAt)) || (!candidateHere && !pushedCandidate && lackedHere(releasedAt)))) {
   if (dry) {
     console.log(`release: ${tag} is out (released on green, or from another checkout); would bring ${branch} here to it (${short(releasedAt)}), for merge-to-main`);
     process.exit(0);
@@ -295,10 +299,24 @@ if (candidating || !pushedCandidate) {
   const here = sha('refs/heads/main');
   const there = sha('refs/remotes/origin/main');
   if (here && here !== there) {
-    if (there && !ok('merge-base', '--is-ancestor', there, here)) fail(`origin's main has commits main here lacks: bring them into main first (git pull, in the main checkout), then run this again`);
+    // What origin's main has that main here lacks. A release brings origin's main to its commit once published (0476),
+    // by a merge where main had been pushed again since: such a merge, of commits main here has, goes (its parents
+    // stay); a release commit main here lacks is brought in first, by its candidate (pnpm release <version>, then
+    // merge-to-main there), as anything else is.
+    const lacking = there && !ok('merge-base', '--is-ancestor', there, here) ? git('rev-list', `${here}..${there}`).split('\n').filter(Boolean) : [];
+    const own = lacking.filter((c) => git('rev-list', '--parents', '-n', '1', c).split(' ').length < 3);
+    if (own.length) {
+      const released = own.flatMap((c) => git('tag', '--points-at', c, 'v*').split('\n').filter(Boolean));
+      fail(
+        released.length
+          ? `origin's main has ${released.join(', ')}, which main here lacks: pnpm release ${released[0].slice(1)} brings it here, for merge-to-main there; then run this again`
+          : `origin's main has commits main here lacks (${own.slice(0, 3).map(short).join(', ')}${own.length > 3 ? ', …' : ''}): bring them into main first (a branch at them, merged by merge-to-main), then run this again`,
+      );
+    }
     const n = there ? git('rev-list', '--count', `${there}..${here}`) : 'all its';
-    if (dry) console.log(`release: would push main (${n} commits) to origin, as a release starts`);
-    else if (ok('push', '--quiet', 'origin', `${here}:refs/heads/main`)) {
+    const lease = lacking.length ? [`--force-with-lease=refs/heads/main:${there}`] : [];
+    if (dry) console.log(`release: would push main (${n} commits) to origin, as a release starts${lacking.length ? `, over the merge${lacking.length > 1 ? 's' : ''} a release made there (of commits main here has)` : ''}`);
+    else if (ok('push', '--quiet', ...lease, 'origin', `${here}:refs/heads/main`)) {
       ok('fetch', '--quiet', 'origin', 'main');
       console.log(`release: pushed main (${n} commits) to origin, as a release starts`);
     } else fail(`could not push main to origin (git says why, above): push it, then run this again`);

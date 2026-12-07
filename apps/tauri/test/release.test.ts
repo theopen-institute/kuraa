@@ -539,6 +539,39 @@ describe('pnpm release, its notes (0261)', () => {
     expect(git(origin, 'rev-parse', 'v0.3.0^{commit}^')).toBe(later);
   });
 
+  it('stops at a release origin’s main has and main here lacks, bringing it here; pushes over a merge a release made there (0476)', async () => {
+    const { dir, origin } = repository();
+    expect((await release(dir, '0.2.0')).status).toBe(0);
+    const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');
+    // Published: origin's main brought to the release commit (release.yml), its candidate deleted there and, here, gone.
+    git(origin, 'update-ref', 'refs/heads/main', released);
+    git(origin, 'update-ref', '-d', 'refs/heads/candidate/v0.2.0');
+    git(dir, 'worktree', 'remove', join(dir, '.claude/worktrees/candidate-v0.2.0'));
+    git(dir, 'branch', '-D', 'candidate/v0.2.0');
+    const next = commit(dir, 'Next');
+    const lacking = await release(dir, '--candidate', '0.3.0');
+    expect(lacking.said).toContain("origin's main has v0.2.0, which main here lacks: pnpm release 0.2.0 brings it here");
+    expect(lacking.status).toBe(1);
+    expect(git(origin, 'rev-parse', 'main')).toBe(released);
+    // With no candidate left anywhere: a worktree at it, for merge-to-main.
+    const here = await release(dir, '0.2.0');
+    expect(here.said).toContain('release: v0.2.0 is out');
+    expect(here.status).toBe(0);
+    expect(git(join(dir, '.claude/worktrees/candidate-v0.2.0'), 'rev-parse', 'HEAD')).toBe(released);
+    git(dir, 'merge', '-q', '--no-edit', released); // merge-to-main's
+    // A merge the next release's publishing made on origin's main, of commits main here has: pushed over.
+    const merged = git(dir, 'commit-tree', 'HEAD^{tree}', '-p', released, '-p', next, '-m', 'Merge v0.2.0 into main');
+    git(dir, 'push', '-q', 'origin', `${merged}:refs/heads/main`);
+    git(dir, 'fetch', '-q', 'origin');
+    const c = await release(dir, '--candidate', '0.3.0', '--dry-run');
+    expect(c.said).toContain('over the merge a release made there');
+    expect(c.status).toBe(0);
+    const pushed = await release(dir, '--candidate', '0.3.0');
+    expect(pushed.said).toContain('release: pushed main');
+    expect(pushed.status).toBe(0);
+    expect(git(origin, 'rev-parse', 'main')).toBe(git(dir, 'rev-parse', 'HEAD'));
+  });
+
   it('takes notes written already with --notes, drafting nothing, and leaves the file', async () => {
     const { dir, origin } = repository();
     const r = await release(dir, '0.2.0');

@@ -11,7 +11,7 @@ pnpm release 0.2.0 --at <commit>  # a commit of origin's main that passed, other
 `main` here and do not push it; after each merge, merge-to-main runs `git config claude.afterMerge`, which here is `node
 scripts/ci-main.mjs --push`: `main` as it is here, pushed to origin's `ci/main`, a branch that only follows it.
 **Check**, **Tauri**, **Browsers** and **iOS** run there (and on candidates, and pull requests; not on `main`, which is
-pushed only as a release starts). A run on `ci/main` is not cancelled by the next push: it goes on to its end, and the
+pushed as a release starts, and brought to the release commit once it is published). A run on `ci/main` is not cancelled by the next push: it goes on to its end, and the
 newest push waits. `node scripts/ci-main.mjs` says how each stands there, and for one failing, the merges between the
 commit it last passed on and the first it failed on: where to look, before a candidate fails on it. Once, in the main
 checkout: `git config claude.afterMerge "node scripts/ci-main.mjs --push"`.
@@ -23,7 +23,8 @@ it at `main`'s tip here (`--at` names another commit of `main`), in a worktree o
 (`.claude/worktrees/candidate-v0.2.0`), and pushes it, saying first how CI stands on `ci/main`. It first pushes `main`
 itself, as it is here, so that GitHub has it: the Release workflow runs as `main` on GitHub has it
 ([0416](../decisions/0416-a-release-starts-by-pushing-main.md)). Only forward: if GitHub's `main` has commits this
-one lacks, it stops. Check, Tauri and Browsers run on the candidate, in runs of its own. If something fails, commit the
+one lacks, it stops (a release this `main` lacks: `pnpm release <its version>` brings it here, for `merge-to-main`),
+but for the merge a published release made there, of commits this `main` has (0476), which the push replaces. Check, Tauri and Browsers run on the candidate, in runs of its own. If something fails, commit the
 fix there and push it ([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
 pushed until its fix is; one that passed all three already (on `ci/main`) needs no candidate: `pnpm release 0.2.0`
 releases it.
@@ -85,10 +86,12 @@ the release once it passes.
    tells installed copies (`latest.json`, and the Electron app's `.yml` files); **server**: the server
    on its own ([above](Servers.md#a-server-that-updates-itself)), signed with the release key.
 4. **publish**: once everything is in it, the release is published, and installed apps and servers
-   update to it within hours. If a build fails, the release stays a draft: fix, and release the next version
-   (or publish the draft by hand).
+   update to it within hours. Then origin's `main` is brought to the release commit
+   ([0476](../decisions/0476-a-release-ends-on-main.md)): a fast-forward, as the candidate starts at `main` as
+   pushed, or a merge where `main` was pushed again since. A released commit is always on `main`. If a build fails,
+   the release stays a draft, and `main` is not moved: fix, and release the next version (or publish the draft by hand).
 
-Every push to `main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and
+Every push to `ci/main`, and every pull request, runs the same checks (`.github/workflows/check.yml`), and
 the Tauri workflow rehearses the release's build (unsigned, with an updater key made for the run).
 
 **Setting up the repository, once:**

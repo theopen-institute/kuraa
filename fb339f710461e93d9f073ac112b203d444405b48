@@ -1,0 +1,41 @@
+Kuraa-Release: v0.25.0
+
+## Update every device
+
+**Your identity is now kept on one device** (0454). After updating, Settings › You asks once on each device that has a copy of your identity whether to keep it only there (*Keep it only here*). Your other devices then sign with their own keys, which your identity vouches for, so losing one of them no longer means recovering your identity. Update all your devices: a device still on 0.24 stops following your identity once it has moved, and can't be added as one of your devices. Devices on 0.24 and 0.25 still sync each other's workspaces.
+
+## New
+
+- **Your identity in one place** (0454). To add a device, the new device now shows three words, and you type them on the device that keeps your identity. **Move your identity…** in Settings › You hands it to another device. Where there's a key store (the Keychain on a Mac or an iPhone, Credential Manager on Windows), your identity's key is kept there, not in a file. Approving a device says which device is asking and where, and old codes are refused.
+- **EPUB books** (0460). An EPUB in your workspace opens as a book. Read it a page at a time or scrolled, and go through it by its contents. Nothing in a book runs or is fetched from the web.
+- **A whole reMarkable folder, or the whole tablet, linked to a folder** (0465). In Devices, use the link button beside the tablet's name, or on one of its folders. What's added, renamed, moved or deleted on the tablet happens in the workspace too. With *Change it from Kuraa* on, changes you make in Kuraa go back to the tablet.
+- **A GitHub backup made with each new workspace** (0466). Where you've given Kuraa a GitHub token, *Add a workspace* offers *Back up to GitHub*, ticked, and makes a private repository for it.
+- **A server's owner and admins** (0451, 0456). Pairing with a server makes you its owner, or an admin if it has one already. Owners and admins can add workspaces to it from the app. The owner manages its admins in Settings › You › Your servers.
+- **Workspaces in the order you choose** (0463). In Settings › You › Workspace order and keys, drag the rows or move them with ↑ and ↓. The order follows you to your other computers.
+- **Your workspaces from a browser** (0467). In a browser signed in to a server, *Ask your other devices…* under Your workspaces asks your computers for your workspaces.
+- **Your name in the files you export** (0458). PDF, Word, HTML and EPUB files name you as their author, unless the document's header names one. Turn it off with *Put my name in files I export* in Settings › You.
+- **A CSL JSON file as a reference library.** Beside Zotero, a CSL JSON file on your computer can be a reference library.
+
+## Changed
+
+- **Your workspaces, offered where you'd look** (0461, 0464). The page with no workspace and *Add a workspace* list your workspaces on your other devices, and say how recently this device heard from them. Workspaces are offered only from devices still in use, as a copy from a named device.
+- **Dialogs and settings say less** (0457). Explanations that didn't help you act were cut.
+- **No focus ring after a click** (0462). The green outline now shows only when you use the keyboard.
+- **The theme editor's sizes** are in two groups, Document and Interface.
+- In composition mode, a header picture reaches the very top of the page.
+- **A server's view tells the truth** (0459). It no longer says a server holds your latest work when it doesn't.
+
+## Fixed
+
+- A Backspace or Delete pressed while a document is reopening is no longer lost.
+- The caret beside an image is no longer hidden under the picture.
+- **Windows**: two downloads at once are both saved (0446).
+- **Close Window** and ⌘W act on the window in front (0444).
+- Aligned headings keep their alignment in Word exports.
+- Copying a workspace from your other computers waits long enough for a slow one before trying the backup.
+
+## Updating
+
+- **This is a whole-app update.**
+- **Servers**: update them to 0.25.0 too. Pairings made with 0.24.1 stop working, and the server shows *not paired* in Your servers. Pair it again with `kuraa-host server pair` to become its owner.
+- Devices on 0.24 and 0.25 still sync. Update every device so that your identity, adding devices and the new features work everywhere.

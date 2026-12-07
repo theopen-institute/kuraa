@@ -3,7 +3,7 @@
 // host's own tests ask of it under Node, these ask of it under Bare, where a difference of the runtime's would show.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -249,18 +249,21 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) })).status).toBe(201);
     const [ws] = ((await (await api(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; path: string }[] }).workspaces;
     const w = { url: `${h.url}/w/${ws!.id}`, token: h.token };
+    // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
+    const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
     // What the phone's host said, where it fails: a crash under Bare says nothing else.
     try {
-      // The backup a folder here (an https site with a token is the same to it, but for the sign-in).
-      const backup = join(temp('kuraa-phone-copy-'), 'notes.git');
-      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', backup]);
+      // The workspace's branch is the one git's settings start with (init.defaultBranch, else main: initWorkspace), master
+      // on GitHub's Windows runners: the backup is made, and looked in, on that.
+      const branch = git(ws!.path, 'symbolic-ref', '--short', 'HEAD');
+      execFileSync('git', ['init', '-q', '--bare', '-b', branch, backup]);
       // Kept in your settings (0422), whose store opens once the workspace's peers have made the phone an identity.
       const backups = await until(async () => (await (await api(w, '/api/backups')).json()) as { canManage: boolean; kinds: { key: string }[] }, (b) => b.canManage, 30_000, 'backups to be kept in your settings');
       expect(backups).toMatchObject({ canManage: true, kinds: [{ key: 'sync-git.git' }] });
       expect((await api(w, '/api/backups', { method: 'POST', body: JSON.stringify({ target: backup }) })).status).toBe(201);
       expect((await make(w, 'notes.md', '# Notes\n\nWritten on the phone.\n')).status).toBe(201);
       await until(() => git(ws!.path, 'log', '-1', '--format=%s'), (s) => s.startsWith('Create notes.md'), 15_000, 'the file committed');
-      await until(() => { try { return git(backup, 'log', '-1', '--format=%s', 'main'); } catch { return ''; } }, (s) => s.startsWith('Create notes.md'), 30_000, 'the commit in the backup');
+      await until(() => { try { return git(backup, 'log', '-1', '--format=%s', branch); } catch { return ''; } }, (s) => s.startsWith('Create notes.md'), 30_000, 'the commit in the backup');
 
       // Another computer of theirs pushes there; the phone's Sync brings it in.
       const other = temp('kuraa-phone-other-');
@@ -268,11 +271,17 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       writeFileSync(join(other, 'other.md'), '# From the laptop\n');
       git(other, 'add', '-A');
       git(other, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'From the laptop');
-      git(other, 'push', '-q', 'origin', 'main');
+      git(other, 'push', '-q', 'origin', branch);
       expect((await api(w, '/api/sync', { method: 'POST', body: '{}' })).status).toBeLessThan(300);
       await until(async () => (await api(w, '/api/files?path=other.md')).status, (s) => s === 200, 30_000, 'the laptop’s file on the phone');
     } catch (e) {
-      throw new Error(`${(e as Error).message}\n${h.output()}`, { cause: e });
+      // And where the backup stands, as the host says (never synced, still busy, or why not) and as git has it.
+      const said = (f: () => string | Promise<string>) => Promise.resolve().then(f).catch((x: Error) => `(${x.message.split('\n')[0]})`);
+      const standing = await said(async () => JSON.stringify(await (await api(w, '/api/backups')).json()));
+      const remotes = await said(() => git(ws!.path, 'config', '--get-regexp', '^remote\\.'));
+      const tracking = await said(() => git(ws!.path, 'for-each-ref', 'refs/remotes', 'refs/heads'));
+      const there = await said(() => `refs: ${git(backup, 'for-each-ref')} | files: ${readdirSync(join(backup, 'refs', 'heads'), { recursive: true }).join(', ')} | packed-refs: ${existsSync(join(backup, 'packed-refs')) ? readFileSync(join(backup, 'packed-refs'), 'utf8') : 'none'} | ${git(backup, 'count-objects', '-v').replace(/\n/g, ' ')}`);
+      throw new Error(`${(e as Error).message}\nbackups: ${standing}\nremotes: ${remotes}\nhere: ${tracking}\nthe backup: ${there}\n${h.output()}`, { cause: e });
     }
     await h.stop();
     // Longer than any one of its waits (30 s each, twice that with KURAA_TEST_SLOW=2) with time for the rest, so a wait

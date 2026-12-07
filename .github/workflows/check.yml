@@ -58,7 +58,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The browser specs' wording against what the push (or pull request) took out of the sources (0472,
+      # scripts/stale-specs.mjs): with no main checked out here, its base is the run's.
       - run: pnpm lint
+        env:
+          KURAA_STALE_SPECS_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
       - run: pnpm typecheck
       # The kits against the last release's (0434 §7): compat/declarations/ is the kits' own, and nothing in them breaks
       # an old component without the point's major and its translation. pnpm release asks it again of the commit.

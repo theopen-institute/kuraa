@@ -57,7 +57,8 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
 - **Cheap checks, always, before a merge** (and after resolving a conflict): `pnpm typecheck` and
   `pnpm lint`, about 10 and 17 seconds on the whole repository (lint checks the made files too: sizes from the
   page's scale, the shared lists, the authors' JSON Schemas, the manifests' "may";
-  [0470](docs/decisions/0470-ci-between-releases-and-one-way-to-release.md)); while working, `pnpm exec eslint
+  [0470](docs/decisions/0470-ci-between-releases-and-one-way-to-release.md); and the browser specs' test ids, classes
+  and wording, as the app has them, [0472](docs/decisions/0472-stale-specs-checked-by-lint.md)); while working, `pnpm exec eslint
   <changed files>` takes under a second. Not through the test gate, as they are not tests, but
   through the machine's check gate, one at a time (`~/.claude/bin/check-gate pnpm typecheck`, in
   the foreground: it waits at most 100 s for its turn), as a whole-repo typecheck takes ~2.5 GB and

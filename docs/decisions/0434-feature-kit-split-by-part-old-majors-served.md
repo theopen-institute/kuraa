@@ -256,7 +256,8 @@ Where the code still breaks the rule, to be fixed in the point splits above:
   is `kuraa.prosemirror` 1.2's (the window's, the rooms' and the formats' by `kuraa.page`'s split; the open document's
   by `shell.tabs`'; a surface's frame's, the open document's beside it and the ⋯ menu's by the split of `shell.surfaces`
   and `shell.menus`), and page-kit imports nothing of ProseMirror's packages. Left naming prosemirror-kit: `shell.menus`'
-  `help` (`HelpItem`, a line of the shortcuts sheet, plain data of the kit's own, not ProseMirror's).
+  `help` (`HelpItem`, a line of the shortcuts sheet, plain data of the kit's own, not ProseMirror's), until page-kit
+  took a `HelpItem` of its own ("`HelpItem`, the shell's own, as built", at the end).
 - **host-kit**: a parsed document's `doc` (`prosemirror-model`'s `Node`), as format-kit's.
 - **feature-kit**: `/workspace` re-exports the kernel's `proseWords` and `liveWords`, which count a ProseMirror `Node`'s
   words, so the base names `prosemirror-model` too (a peer). The same reason as format-kit's: what a workspace's
@@ -772,3 +773,19 @@ move", 7 December), with these particulars:
   as 1's declarations kept their shape.
 - **One major per release**: a later change before the next release amends `shell.surfaces` 2.0, `shell.menus` 2.0 and
   their steps.
+
+## `HelpItem`, the shell's own, as built
+
+The last of page-kit's shell points naming prosemirror-kit for anything but `kuraa.prosemirror`'s members was
+`ShellMenus.help`, a list of prosemirror-kit's `HelpItem` (plain data: a heading, what it is, what to type, keys, a
+note). page-kit now declares its own `HelpItem`, of the same shape, in `src/shell.ts`, `@since shell.menus 2.0`, and
+exports it; prosemirror-kit keeps its own for `FormatEditor.help` (`kuraa.prosemirror`'s), each saying the other's is
+the same shape. The client's shortcuts sheet takes both as they are (a structural type), so nothing else changed.
+
+- **No major of its own**: `shell.menus` 2.0 is in no release yet (v0.24.1 carries 1.0), so it takes the type, as it took
+  the views' move. 1.0, served, keeps its shape: a 1.0 component's lines are the same plain data.
+- **Why two, not one in a kit both use**: a point's types are its own, so that a change to one point's shape majors that
+  point alone (§5). One `HelpItem` in format-kit or feature-kit would tie `shell.menus` to a point it has nothing to do
+  with, which is what this ends.
+- **page-kit still depends on prosemirror-kit**, for `kuraa.prosemirror`'s members alone (the editor's views).
+- **`pnpm compat`**: the declarations written again; nothing new told.

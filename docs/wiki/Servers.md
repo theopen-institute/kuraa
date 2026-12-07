@@ -118,7 +118,8 @@ takes it out from its view under **People** (**Remove from workspace…**), and 
 new link; **Block this server's access…**, there too, shuts its key out for good (a server with a new
 key may join again). Either way, the server deletes its copy as soon as it hears. A server blocks
 its own key in every workspace it holds with `server new-key`, run while it runs; run again once it
-is stopped, it puts the old key aside and starts afresh. One
+is stopped, it puts the old key aside and starts afresh, with no one signed in to it from a browser: each
+person signs in again (its owner and admins keep their roles, and pair it again for its new key). One
 service per computer: installing one as a server replaces a host's.
 
 ### Signing in from a browser
@@ -133,7 +134,8 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
   it shows in the app, in **Settings › You › Add a device… › A browser, on a server**;
 - someone with only a browser chooses **I have an invite link** (a link for a workspace the server
   holds), and keeps the recovery key their browser makes, which the server never has: with it, a lost
-  passkey is replaced (**Use your recovery key**);
+  passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the
+  recovery is taken only once the new passkey is made, so one given up halfway changes nothing);
 - after that, their passkey; another browser, a passkey the platform syncs, or the same code approved
   from the app or a browser signed in.
 

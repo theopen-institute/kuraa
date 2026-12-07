@@ -561,8 +561,8 @@ export async function retireServerKey(data = defaultServerData()): Promise<{ id:
 
 /**
  * Its second step, the server stopped (0112): the old key put aside
- * (keys-retired/), and every workspace's copy and device key deleted, so the
- * next start makes a new key and holds nothing; each workspace's owner then
+ * (keys-retired/), and every workspace's copy and device key deleted, with its
+ * seats (0453, L5), so the next start makes a new key and holds nothing; each workspace's owner then
  * invites it again. `force`: though its key was not given up first (the old
  * key is then blocked only where an owner blocks it). Returns the workspaces it
  * held, by name.
@@ -586,6 +586,10 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
     // The copies first, the key last (0121): stopped halfway, the next start is still the old server, which holds less.
     await rm(join(dir, 'workspaces'), { recursive: true, force: true });
     await rm(join(dir, 'devices'), { recursive: true, force: true });
+    // Its seats too, their keys, sessions and passkeys with them (0453, L5): a server given a new key because its
+    // computer may be in other hands starts with no one signed in. Its owner and admins (people.json, 0456) stay: their
+    // identities are no secret, and the first to pair again must not take it.
+    await rm(join(dir, 'seats'), { recursive: true, force: true });
     if (key) {
       const aside = join(dir, 'keys-retired');
       await mkdir(aside, { recursive: true, mode: 0o700 });

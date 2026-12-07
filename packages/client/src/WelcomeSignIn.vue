@@ -4,10 +4,10 @@
 // new identity, then replaced in Settings › You. The name is the identity's (0292), and the email and colour come
 // with your settings (0205), taken from the other device as the identity arrives; this device's name is still asked
 // (0332), suggested from the name. Your workspaces on your other devices are offered too (0376, 0387), each copied
-// here only if ticked.
+// here only if ticked. An identity brought by words is shown, whose it is, before it is kept (0453, L2).
 import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
-import type { PersonShell } from './shell.js';
+import type { IdentityArrived, PersonShell } from './shell.js';
 import type { Settings } from './settings.js';
 import { suggestDeviceName } from './deviceName.js';
 import { S } from './strings.js';
@@ -21,6 +21,8 @@ const id = useId();
 const line = ref('');
 const importing = ref(false);
 const error = ref<string | null>(null);
+/** The identity the words carried, shown before it is kept (0453, L2). */
+const arrived = shallowRef<IdentityArrived | null>(null);
 /** Signed in: the identity's name, and the email and colour your settings brought, as they arrive. */
 const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
 /** Your settings still on their way from the other device. */
@@ -44,22 +46,50 @@ async function signIn() {
   if (!typed || importing.value) return;
   importing.value = true;
   error.value = null;
+  arrived.value = null;
   try {
-    const failed = await props.person.import(typed);
-    if (failed) {
-      error.value = failed;
-      return;
-    }
-    const me = await props.person.get();
-    if (!me.identity) {
-      error.value = S.settings.signInNone;
-      return;
-    }
-    signedIn.value = { name: me.identity.name };
-    void bringSettings();
+    // A line pasted is kept as it is; words are first read, and whose identity they carried shown.
+    if (/^kuraa-/i.test(typed)) return await keep(typed);
+    const got = await props.person.arrived(typed);
+    if (typeof got === 'string') error.value = got;
+    else arrived.value = got;
   } finally {
     importing.value = false;
   }
+}
+
+/** The identity the words carried, kept once it is said to be yours. */
+async function keepArrived() {
+  const a = arrived.value;
+  if (!a || importing.value) return;
+  importing.value = true;
+  error.value = null;
+  try {
+    arrived.value = null;
+    await keep(a.line);
+  } finally {
+    importing.value = false;
+  }
+}
+
+async function keep(identity: string) {
+  const failed = await props.person.import(identity);
+  if (failed) {
+    error.value = failed;
+    return;
+  }
+  const me = await props.person.get();
+  if (!me.identity) {
+    error.value = S.settings.signInNone;
+    return;
+  }
+  signedIn.value = { name: me.identity.name };
+  void bringSettings();
+}
+
+function notMine() {
+  arrived.value = null;
+  line.value = '';
 }
 
 /**
@@ -111,10 +141,18 @@ function start() {
           autocorrect="off"
           autocomplete="off"
           data-testid="welcome-line"
+          @input="arrived = null"
         >
         <button type="submit" class="primary" :disabled="!line.trim() || importing" data-testid="welcome-sign-in-button">{{ importing ? S.settings.signingIn : S.person.import }}</button>
       </div>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="welcome-sign-in-error">{{ error }}</p>
+      <div v-if="arrived" class="welcome-arrived" role="alert" data-testid="welcome-arrived">
+        <p class="menu-facts">{{ S.person.arrived(arrived.name, arrived.id) }}</p>
+        <div class="menu-actions">
+          <button type="button" data-testid="welcome-arrived-not" @click="notMine">{{ S.person.arrivedNot }}</button>
+          <button type="button" class="primary" :disabled="importing" data-testid="welcome-arrived-keep" @click="keepArrived">{{ S.person.arrivedKeep(arrived.name) }}</button>
+        </div>
+      </div>
       <div class="modal-actions">
         <button type="button" data-testid="welcome-new" @click="emit('back')">{{ S.settings.newHere }}</button>
       </div>
@@ -144,3 +182,7 @@ function start() {
     </form>
   </div>
 </template>
+
+<style scoped>
+.welcome-arrived { border-left: 3px solid var(--warn); padding-left: 0.75rem; margin: 0.25rem 0 0.75rem; }
+</style>

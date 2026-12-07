@@ -69,13 +69,29 @@ export class ServerPeople {
     this.claims = Array.isArray(v.claims) ? (v.claims as Claim[]).filter((c) => c && typeof c.hash === 'string' && (c.role === 'owner' || c.role === 'admin' || c.role === 'person') && typeof c.until === 'number') : [];
   }
 
-  /** Written as it is now; waited for by `close`. */
+  /**
+   * Written as it is now, in turn; waited for by `close`. Refused to whoever awaits it where it could not be (0453, L5),
+   * so a claim or a role not written is never said to be made (said in the log too).
+   */
   save(): Promise<void> {
     const now = Date.now();
     this.claims = this.claims.filter((c) => c.until > now);
     const text = `${JSON.stringify({ owner: this.owner, admins: this.admins, claims: this.claims }, null, 1)}\n`;
-    this.writing = this.writing.then(() => writePrivate(this.file, text)).catch((e: Error) => this.o.log?.(`people: could not write ${this.file}: ${e.message}`));
-    return this.writing;
+    const written = this.writing.then(() => writePrivate(this.file, text));
+    this.writing = written.catch((e: Error) => this.o.log?.(`people: could not write ${this.file}: ${e.message}`));
+    return written;
+  }
+
+  /** A change kept, or undone where it could not be written: what is here stays what the file says. */
+  private async changed(change: () => void): Promise<void> {
+    const before = { owner: this.owner, admins: [...this.admins], claims: [...this.claims] };
+    change();
+    try {
+      await this.save();
+    } catch (e) {
+      Object.assign(this, before);
+      throw e;
+    }
   }
 
   close(): Promise<void> {
@@ -106,22 +122,21 @@ export class ServerPeople {
     if (!now) throw new Error('your identity’s key has been replaced since this computer last heard (a recovery): use a computer of yours that has it as it is now');
     if (k && (k.events.length !== now.events.length || k.name !== now.name)) {
       Object.assign(k, { events: now.events, name: now.name });
-      await this.save();
+      // Its log kept as it now is where it can be; not written, it is still checked against the one it was.
+      await this.save().catch(() => undefined);
     }
     return now;
   }
 
   /** A claim's token offered (pairing words), good until `until`. */
   async offerClaim(token: string, role: ClaimRole, until: number): Promise<void> {
-    this.claims.push({ hash: hashOf(token), role, until });
-    await this.save();
+    await this.changed(() => this.claims.push({ hash: hashOf(token), role, until }));
   }
 
   /** A claim taken back (its words not taken). */
   async dropClaim(token: string): Promise<void> {
     const hash = hashOf(token);
-    this.claims = this.claims.filter((c) => c.hash !== hash);
-    await this.save();
+    await this.changed(() => (this.claims = this.claims.filter((c) => c.hash !== hash)));
   }
 
   /**
@@ -133,16 +148,17 @@ export class ServerPeople {
     const now = Date.now();
     const c = this.claims.find((x) => x.until > now && sameSecret(Buffer.from(x.hash, 'hex'), got));
     if (!c) throw new Error('those words’ claim has ended, or was used: ask for new words');
-    this.claims = this.claims.filter((x) => x !== c);
     const k: Kept = { id: who.id, name: who.name, events: who.events, since: now };
-    if (c.role === 'owner' || (c.role === 'person' && !this.owner)) {
-      if (this.owner?.id !== who.id) {
-        this.admins = this.admins.filter((a) => a.id !== who.id);
-        if (this.owner) this.admins.push(this.owner);
-        this.owner = k;
-      }
-    } else if (!this.roleOf(who.id)) this.admins.push(k);
-    await this.save();
+    await this.changed(() => {
+      this.claims = this.claims.filter((x) => x !== c);
+      if (c.role === 'owner' || (c.role === 'person' && !this.owner)) {
+        if (this.owner?.id !== who.id) {
+          this.admins = this.admins.filter((a) => a.id !== who.id);
+          if (this.owner) this.admins.push(this.owner);
+          this.owner = k;
+        }
+      } else if (!this.roleOf(who.id)) this.admins.push(k);
+    });
     this.o.log?.(`people: ${who.name} (${who.id.slice(0, 8)}) is ${this.roleOf(who.id) === 'owner' ? 'the owner' : 'an admin'}`);
     return this.roleOf(who.id)!;
   }
@@ -152,19 +168,21 @@ export class ServerPeople {
     if (this.owner?.id === id) return;
     const a = this.admins.find((x) => x.id === id);
     if (!a) throw new Error('only an admin can be made the owner: make them one first');
-    this.admins = this.admins.filter((x) => x !== a);
-    if (this.owner) this.admins.push(this.owner);
-    this.owner = a;
-    await this.save();
+    await this.changed(() => {
+      this.admins = this.admins.filter((x) => x !== a);
+      if (this.owner) this.admins.push(this.owner);
+      this.owner = a;
+    });
     this.o.log?.(`people: ${a.name} (${id.slice(0, 8)}) made the owner`);
   }
 
   /** Someone taken off: an admin, or the owner (by the shell, or leaving: the server then has none). False where they had no role. */
   async remove(id: string): Promise<boolean> {
-    if (this.owner?.id === id) this.owner = null;
-    else if (this.admins.some((a) => a.id === id)) this.admins = this.admins.filter((a) => a.id !== id);
-    else return false;
-    await this.save();
+    if (!this.roleOf(id)) return false;
+    await this.changed(() => {
+      if (this.owner?.id === id) this.owner = null;
+      else this.admins = this.admins.filter((a) => a.id !== id);
+    });
     this.o.log?.(`people: ${id.slice(0, 8)} no longer has a role here`);
     return true;
   }

@@ -22,13 +22,13 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
-import { eventHash, revocationCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type DevicesInOut, type Who } from './who.js';
+import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { Inviting } from './inviting.js';
 import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
@@ -297,14 +297,15 @@ export class Identity {
   /**
    * Whether a secret a server handed a device joining is the workspace's (0099):
    * the latest a person's device made, as the records it sent say; where they say
-   * none (never made anew since the workspace began), any.
+   * none (never made anew since the workspace began), the one the link's maker had.
+   * A link that says none (from before 0121) is refused (0453, L6): it would take any.
    */
   async secretMatches(list: unknown[], workspace: string, secret: string, link?: InviteLink): Promise<boolean> {
     const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
     const people = await this.devicesIn(list, workspace, { people: true });
     const made = records.filter((r) => r.kind === 'secret' && people.has(r.by));
-    // None sent (0121): as the link's maker had it, where the link says (a server that leaves the records out gains nothing).
-    if (!made.length) return link?.secretHash ? secretHashOf(secret) === link.secretHash : true;
+    // None sent (0121): as the link's maker had it (a server that leaves the records out gains nothing).
+    if (!made.length) return !!link?.secretHash && secretHashOf(secret) === link.secretHash;
     const latest = made.reduce((a, b) => (b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a));
     return latest.subject === secret;
   }
@@ -610,10 +611,8 @@ export class Identity {
       const p = now.get(key) ?? w.formerly.get(key);
       if (p) out.set(key, { person: p.key, heads: [...heads].sort() });
     }
-    for (const r of list) {
-      if (r.kind !== 'revoke-key') continue;
-      const state = ids.get(r.person!);
-      if (!state || !revocationCounts(state, r.personKey!, r.subject) || now.has(r.subject)) continue;
+    for (const r of revocationsCounting(list, ids)) {
+      if (now.has(r.subject)) continue;
       const had = out.get(r.subject);
       out.set(r.subject, { person: r.person!, heads: [...new Set([...(had?.heads ?? []), ...(r.heads ?? [])])].sort() });
     }

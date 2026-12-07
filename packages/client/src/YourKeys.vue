@@ -19,7 +19,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
-import type { PersonInfo, PersonShell, Shell } from './shell.js';
+import type { IdentityArrived, PersonInfo, PersonShell, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
@@ -158,18 +158,41 @@ async function signInAgain() {
 
 const line = ref('');
 const importing = ref(false);
-/** Asked: it would replace the identity here. */
+/** Asked: it would replace the identity here, or words brought it (whose, shown before it is kept). */
 const replacing = ref(false);
+/** The identity the words carried, not yet kept (0453, L2). */
+const arrived = shallowRef<IdentityArrived | null>(null);
+/** Whom what is given replaces here: the identity here, unless the words brought the same. */
+const replaces = computed(() => (arrived.value ? arrived.value.replaces : me.value?.identity?.name ?? null));
+function notAsked() {
+  replacing.value = false;
+  arrived.value = null;
+}
 async function importIdentity(asked = false) {
   if (!person.value || !line.value.trim() || importing.value) return;
+  const typed = line.value.trim();
+  // Words: the identity they carried fetched and shown, whose it is, before it is kept (0453, L2).
+  if (!asked && !/^kuraa-/i.test(typed)) {
+    importing.value = true;
+    try {
+      const got = await person.value.arrived(typed);
+      if (typeof got === 'string') return void (await done(got, ''));
+      arrived.value = got;
+      replacing.value = true;
+    } finally {
+      importing.value = false;
+    }
+    return;
+  }
   if (me.value?.identity && !asked) {
     replacing.value = true;
     return;
   }
-  replacing.value = false;
+  const identity = arrived.value?.line ?? typed;
+  notAsked();
   importing.value = true;
   try {
-    const error = await person.value.import(line.value.trim());
+    const error = await person.value.import(identity);
     if (!error) line.value = '';
     await done(error, S.person.imported(person.value.afterChange));
   } finally {
@@ -275,6 +298,10 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                 </div>
               </template>
             </div>
+            <p v-else-if="me.identity.recovery === 'missing'" class="menu-facts" data-testid="recovery-missing">
+              {{ S.account.recoveryMissing }}
+              <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
+            </p>
             <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
           </template>
         </section>
@@ -343,14 +370,16 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
             <div class="person-row">
-              <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line" @input="replacing = false">
+              <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line" @input="notAsked">
               <button type="submit" :disabled="!line.trim() || importing" data-testid="person-import">{{ S.person.import }}</button>
             </div>
-            <div v-if="replacing && me.identity" class="account-warning" role="alert" data-testid="person-replace-ask">
-              <p class="menu-facts">{{ S.account.replaceAsk(me.identity.name) }}</p>
+            <div v-if="replacing && (arrived || replaces)" class="account-warning" role="alert" data-testid="person-replace-ask">
+              <p v-if="arrived" class="menu-facts" data-testid="person-arrived">{{ S.person.arrived(arrived.name, arrived.id) }}</p>
+              <p v-if="replaces" class="menu-facts">{{ S.account.replaceAsk(replaces) }}</p>
               <div class="menu-actions">
-                <button type="button" @click="replacing = false">{{ S.common.cancel }}</button>
-                <button type="button" class="danger" :disabled="importing" data-testid="person-replace" @click="importIdentity(true)">{{ S.account.replace }}</button>
+                <button type="button" @click="notAsked">{{ arrived ? S.person.arrivedNot : S.common.cancel }}</button>
+                <button v-if="replaces" type="button" class="danger" :disabled="importing" data-testid="person-replace" @click="importIdentity(true)">{{ S.account.replace }}</button>
+                <button v-else type="button" class="primary" :disabled="importing" data-testid="person-arrived-keep" @click="importIdentity(true)">{{ S.person.arrivedKeep(arrived!.name) }}</button>
               </div>
             </div>
           </form>

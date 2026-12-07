@@ -1,5 +1,7 @@
 # 0431 · Your identity kept on a server, under a password
 
+*Taken into [0455](0455-your-identity-in-a-server-vault.md): the vault as the one place that holds the identity ([0454](0454-one-place-holds-your-identity.md)), not a copy of it beside the devices.*
+
 A way back into Kuraa with nothing but a server's address and a password, beside the ways there are: another device
 of yours ([0171](0171-pairing-words.md), [0386](0386-welcome-signs-you-in-from-another-device.md)) and the recovery key
 ([0035](0035-identities-and-signing-keys.md)). Fills the gap [0402](0402-signing-out-of-a-device.md)'s option C names

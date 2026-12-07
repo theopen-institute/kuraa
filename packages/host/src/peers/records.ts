@@ -108,6 +108,18 @@ export const signsMessage = (device: string) => Buffer.from(signedText('kuraa-si
 export const vouchMessage = (key: string, person: string, name: string, held = false) => Buffer.from(vouchText(key, person, name, held));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
 export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
+/**
+ * What a person's identity signs to approve one sign-in on a server (0453, C1): that server (its key), the code a browser
+ * there waits with (the key the server made for that code alone), and the seat's key. A vouch says a key is theirs, and
+ * is published in every workspace the seat is in; this says *this* approval is theirs, so a vouch read from the records
+ * signs no one in.
+ */
+export const approveMessage = (server: string, code: string, seat: string, person: string) => Buffer.from(signedText('kuraa-approve', server, code, seat, person));
+/**
+ * What a person's identity signs to say who it is to a server, for one code there (0453, L1): only then does the server
+ * say whether it has them in, and which key their seat has, so no one else learns either.
+ */
+export const approveWhoMessage = (server: string, code: string, person: string) => Buffer.from(signedText('kuraa-approve-who', server, code, person));
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(signedText('kuraa-revoke-key', key));
 

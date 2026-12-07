@@ -1518,6 +1518,22 @@ export class Hub {
   }
 
   /**
+   * An identity's log as the workspaces here know it, the longest of them (0453, C1: what an approval's log may not
+   * fall short of); null where none knows it.
+   */
+  async identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
+    await this.opened();
+    let longest: import('./peers/kel.js').KeyEvent[] | null = null;
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const state = await node.identity.identityState(person).catch(() => null);
+      if (state && !state.disputed && state.events.length > (longest?.length ?? 0)) longest = state.events;
+    }
+    return longest;
+  }
+
+  /**
    * A page published from a workspace this hub holds (0268), by its publication's ID: as its policy has it now, made
    * from this device's own copy; null where no workspace here has it published, or it is not to be served.
    */
@@ -1556,6 +1572,18 @@ export class Hub {
     for (const e of this.entries) {
       const node = this.hosts.get(e.id)?.host.peers?.node;
       if (node && (await node.policy()).policy.dropped.has(key)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether a signing key is no longer its person's in a workspace here: revoked by them (Remove…, 0433), or left out
+   * when their identity was recovered (0453, M1: a seat so removed is signed out, as one blocked is).
+   */
+  async keyRevoked(key: string): Promise<boolean> {
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (node && (await node.identity.cutKeys().catch(() => new Map())).has(key)) return true;
     }
     return false;
   }
@@ -2763,7 +2791,7 @@ export class Hub {
    * them), how many other devices or seats are known to hold the identity's keys, and the credentials kept here that do
    * not come back from the person's other devices (not taken from their settings' store).
    */
-  private async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | null; others: number; credentials: { name: string; account: string | null }[] }> {
+  private async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | 'missing' | null; others: number; credentials: { name: string; account: string | null }[] }> {
     const p = await readPerson();
     if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
     const mine = (await signingKey()).publicKey.toString('hex');

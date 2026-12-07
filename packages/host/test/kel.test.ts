@@ -48,8 +48,20 @@ describe('an identity’s log', () => {
     expect(vouchCounts(s, hex(k0), a)).toBe(true);
     expect(vouchCounts(s, hex(k0), b)).toBe(false);
     expect(vouchCounts(s, hex(k2), b)).toBe(false); // not (yet) one of its keys
-    expect(revocationCounts(s, hex(k0), a)).toBe(false);
-    expect(revocationCounts(s, hex(k0), b)).toBe(true);
-    expect(revocationCounts(s, hex(k1), a)).toBe(true);
+    expect(revocationCounts(s, hex(k0), a, [hex(k0)])).toBe(false);
+    expect(revocationCounts(s, hex(k0), b, [hex(k0)])).toBe(true);
+    expect(revocationCounts(s, hex(k1), a, [hex(k0)])).toBe(true);
+  });
+
+  it('counts no revocation by a key replaced of a key vouched for after it (0453, H1)', () => {
+    const [k0, k1, k2] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const c = 'cc'.repeat(32);
+    const icp = incept(k0, k1);
+    const s = resolve([icp, rotate([icp], k1, k2, [])])!;
+    // c, vouched for by the identity's key now: whoever kept the key it replaced cannot revoke it, its person can.
+    expect(revocationCounts(s, hex(k0), c, [hex(k1)])).toBe(false);
+    expect(revocationCounts(s, hex(k1), c, [hex(k1)])).toBe(true);
+    // A key no key of the identity's vouched for is no one's to revoke but by the key now.
+    expect(revocationCounts(s, hex(k0), c, [])).toBe(false);
   });
 });

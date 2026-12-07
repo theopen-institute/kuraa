@@ -111,7 +111,16 @@ describe('pairing words in the app', () => {
     process.env.KURAA_PERSON = join(homeB, 'person.json');
     const b = await startHost({ dir: temp('kuraa-pair-other-'), init: true, managePerson: true, peers });
     running.push(b);
-    const imported = await post(b, '/api/person/import', { line: code });
+    // Words are not kept unseen (0453, L2): read first, whose identity they carried said, then its line kept.
+    expect((await post(b, '/api/person/import', { line: code })).status).toBe(400);
+    const before = ((await (await api(b, '/api/person')).json()) as { person: { identity: { name: string } | null } }).person.identity;
+    const arrived = await post(b, '/api/person/arrived', { line: code });
+    expect(arrived.status).toBe(200);
+    const got = (await arrived.json()) as { line: string; id: string; name: string; replaces: string | null };
+    // Whom it replaces here: the identity this host made for its computer as it started, if it did.
+    expect(got).toMatchObject({ id: me.person.identity.id, name: 'Ada', replaces: before?.name ?? null });
+    expect(got.line).toMatch(/^kuraa-id:/);
+    const imported = await post(b, '/api/person/import', { line: got.line });
     expect(imported.status).toBe(200);
     expect(((await imported.json()) as { person: { identity: { id: string; name: string } } }).person.identity).toMatchObject({ id: me.person.identity.id, name: 'Ada' });
     await expect.poll(() => stateOf(a, id)).toBe('paired');

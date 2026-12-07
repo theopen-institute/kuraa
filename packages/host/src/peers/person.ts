@@ -15,10 +15,10 @@ import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { revokeKeyMessage, vouchMessage } from './records.js';
-import { incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
+import { approveMessage, approveWhoMessage, revokeKeyMessage, vouchMessage } from './records.js';
+import { eventHash, incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import type { PresentVouch } from './present.js';
-import { createOnly, keptKey, keyFromSecret, keyJson, type KeyPair } from '../keys.js';
+import { createOnly, keptKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver } from '../files.js';
 
 export interface Person {
@@ -40,6 +40,30 @@ export function personFile(): string {
 /** Where this computer keeps the identity's recovery key until the person says it is saved elsewhere. */
 export function recoveryFile(person = personFile()): string {
   return join(dirname(person), 'recovery.json');
+}
+
+/**
+ * The person's word that the recovery key is kept elsewhere (0453, M4): the digest it was committed to by, so a key
+ * missing here reads as missing, not saved, unless they said it was saved (and a recovery since asks again).
+ */
+function savedMarkFile(person: string): string {
+  return join(dirname(person), 'recovery-saved.json');
+}
+
+/**
+ * That the recovery key was made on this computer (0453, M4), by the digest it was committed to by: only here can it be
+ * missing; elsewhere it is wherever the identity was made.
+ */
+function madeMarkFile(person: string): string {
+  return join(dirname(person), 'recovery-made.json');
+}
+
+const markOf = (f: string) => readFile(f, 'utf8').then((t) => (JSON.parse(t) as { next?: unknown }).next, () => null);
+const lastNext = (p: Person) => p.events[p.events.length - 1]!.next;
+
+/** The next recovery key, written before the identity that commits to it (0453, M4), until it takes recovery.json's place. */
+function nextRecoveryFile(person: string): string {
+  return join(dirname(person), 'recovery.next.json');
 }
 
 /** A log, checked: its events, its ID, and that `key` is its key now. Null if not. */
@@ -77,10 +101,13 @@ async function upgrade(file: string, name: string, k: KeyPair): Promise<Person> 
   return p;
 }
 
+/** The identity written beside its file and renamed over it (0453, M5): the only copy of its key is never half written. */
 async function write(file: string, p: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, keyJson(p, { name: p.name, id: p.id, events: p.events }), { mode: 0o600 });
-  await chmod(file, 0o600);
+  const tmp = `${file}.${process.pid}-${crypto.randomBytes(6).toString('hex')}.tmp`;
+  await writeFile(tmp, keyJson(p, { name: p.name, id: p.id, events: p.events }), { mode: 0o600 });
+  await chmod(tmp, 0o600);
+  await renameOver(tmp, file);
 }
 
 /**
@@ -121,7 +148,13 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   // Written only once the identity is this one's (two made at once: the other's is refused above).
   // A recovery key left by an identity no longer here: kept aside, never lost.
   await aside(recoveryFile(file));
-  await createOnly(recoveryFile(file), keyJson(recovery));
+  // Its recovery key written, or the identity not kept (0453, M4): one committed to a key kept nowhere could never be recovered.
+  const kept = await createOnly(recoveryFile(file), keyJson(recovery)).catch(() => false);
+  if (!kept) {
+    await rm(file, { force: true });
+    throw new Error('The recovery key could not be kept beside the identity, so no identity was made: try again');
+  }
+  await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   return p;
 }
 
@@ -235,20 +268,34 @@ export async function importPerson(code: string, file = personFile()): Promise<P
 }
 
 /** Whether the identity's recovery key is still on this computer ('here': to copy somewhere safe) or not ('saved'). */
-export async function recoveryState(file = personFile()): Promise<'here' | 'saved'> {
-  return (await recoveryKeyHere(file)) ? 'here' : 'saved';
+export async function recoveryState(file = personFile()): Promise<'here' | 'saved' | 'missing'> {
+  if (await recoveryKeyHere(file)) return 'here';
+  const p = await readPerson(file);
+  if (!p) return 'saved';
+  // Made elsewhere (imported, or before this was kept): it is wherever the identity was made.
+  if ((await markOf(madeMarkFile(file))) !== lastNext(p)) return 'saved';
+  return (await markOf(savedMarkFile(file))) === lastNext(p) ? 'saved' : 'missing';
 }
 
 /** The recovery key on this computer, if it is the one the identity committed to. */
 async function recoveryKeyHere(file: string): Promise<KeyPair | null> {
   const p = await readPerson(file);
   if (!p) return null;
-  try {
-    const k = keyFromSecret((JSON.parse(await readFile(recoveryFile(file), 'utf8')) as { secretKey?: unknown }).secretKey);
-    return k && nextDigest(k.publicKey.toString('hex')) === p.events[p.events.length - 1]!.next ? k : null;
-  } catch {
-    return null;
-  }
+  const next = p.events[p.events.length - 1]!.next;
+  const at = async (f: string) => {
+    try {
+      const k = keyFromSecret((JSON.parse(await readFile(f, 'utf8')) as { secretKey?: unknown }).secretKey);
+      return k && nextDigest(k.publicKey.toString('hex')) === next ? k : null;
+    } catch {
+      return null;
+    }
+  };
+  const here = await at(recoveryFile(file));
+  if (here) return here;
+  // A recovery stopped after its identity was written and before its next key took recovery.json's place (M4).
+  const waiting = await at(nextRecoveryFile(file));
+  if (waiting) await renameOver(nextRecoveryFile(file), recoveryFile(file)).catch(() => undefined);
+  return waiting;
 }
 
 /**
@@ -266,7 +313,10 @@ export async function recoveryLine(file = personFile()): Promise<string | null> 
 
 /** The person has kept the recovery key elsewhere: remove it from this computer. */
 export async function recoverySaved(file = personFile()): Promise<void> {
-  if (!(await recoveryKeyHere(file))) throw new Error('The recovery key is not on this computer');
+  const p = await readPerson(file);
+  if (!p) throw new Error('No identity is kept on this computer');
+  // Their word, kept first (M4): where the key is not here (saved before this was asked, or lost), it is what they say.
+  await writePrivate(savedMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   await rm(recoveryFile(file), { force: true });
 }
 
@@ -301,14 +351,28 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   const now = await readPerson(file);
   const state = resolve(now ? [...known, ...now.events] : known);
   if (!state) throw new Error('This recovery key is damaged');
+  // This computer's signing key, where it is this identity's: made anew below (0453, H1), as whoever had the key
+  // replaced may have revoked it, and a revocation by that key stands for the keys it vouched for. Not kept as theirs.
+  const signing = signingFile(file);
+  const old = now?.id === state.id ? await readFile(signing, 'utf8').then(() => signingKey(signing), () => null) : null;
+  const oldKey = old?.publicKey.toString('hex') ?? null;
   // Checked before anything here changes (a recovery key already used, or another identity's, is refused).
   const nextRecovery = crypto.keyPair();
-  const log = [...state.events, rotate(state.events, key, nextRecovery, keep, Date.now())];
+  const log = [...state.events, rotate(state.events, key, nextRecovery, keep.filter((k) => k !== oldKey), Date.now())];
   const p: Person = { name, ...key, ...checkLog(log, key)! };
+  // The next recovery key kept before the identity that commits to it (0453, M4): stopped between the two, the identity
+  // is as it was, or its next key is here (recoveryKeyHere takes it up).
+  await writePrivate(nextRecoveryFile(file), keyJson(nextRecovery));
+  await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   await replace(file, p);
   // A recovery key left here by another identity: kept aside (replace). This identity's was the key just used.
-  await rm(recoveryFile(file), { force: true });
-  await createOnly(recoveryFile(file), keyJson(nextRecovery));
+  await renameOver(nextRecoveryFile(file), recoveryFile(file));
+  if (oldKey) {
+    // The old key's revocation, by the identity's key now: kept, and said in each workspace as it syncs; then a new key.
+    await keepRevoked({ key: oldKey, proof: crypto.sign(revokeKeyMessage(oldKey), key.secretKey).toString('hex'), by: key.publicKey.toString('hex') }, revokedFile(file));
+    await rm(signing, { force: true });
+    await signingKey(signing);
+  }
   return p;
 }
 
@@ -359,6 +423,42 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
   const held = o.held === true;
   return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), p.secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
+}
+
+/** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
+export function approveFor(p: Person, server: string, code: string, seat: string): string {
+  for (const k of [server, code, seat]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  return crypto.sign(approveMessage(server, code, seat, p.id), p.secretKey).toString('hex');
+}
+
+/** Whether `approval` is the approval of a vouch's identity, by its key now, of this sign-in. */
+export function approvalCounts(v: Vouched, approval: unknown, server: string, code: string, seat: string): boolean {
+  return typeof approval === 'string' && /^[0-9a-f]{128}$/.test(approval)
+    && crypto.verify(approveMessage(server, code, seat, v.id), Buffer.from(approval, 'hex'), Buffer.from(v.personKey, 'hex'));
+}
+
+/** Who this identity is, to a server, for one code there (records.ts, approveWhoMessage; 0453, L1). */
+export function whoFor(p: Person, server: string, code: string): { person: string; personKey: string; proof: string } {
+  for (const k of [server, code]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  return { person: p.id, personKey: p.publicKey.toString('hex'), proof: crypto.sign(approveWhoMessage(server, code, p.id), p.secretKey).toString('hex') };
+}
+
+/** Whether `who` (whoFor) is the identity whose log is `known`, by its key now, for this code on this server. */
+export function whoCounts(who: unknown, known: readonly KeyEvent[], server: string, code: string): who is { person: string; personKey: string; proof: string } {
+  const w = who as { person?: unknown; personKey?: unknown; proof?: unknown } | null;
+  if (!w || typeof w.person !== 'string' || typeof w.personKey !== 'string' || typeof w.proof !== 'string' || !/^[0-9a-f]{64}$/.test(w.personKey) || !/^[0-9a-f]{128}$/.test(w.proof)) return false;
+  const state = resolve([...known]);
+  if (!state || state.disputed || state.id !== w.person || state.current !== w.personKey) return false;
+  return crypto.verify(approveWhoMessage(server, code, w.person), Buffer.from(w.proof, 'hex'), Buffer.from(w.personKey, 'hex'));
+}
+
+/**
+ * Whether a log given (an approval's, 0453 C1) goes on from one known: each known event in it, in place, and none
+ * fewer. A log cut short (before a recovery) is a way a superseded key would still pass for the identity's key now.
+ */
+export function logGoesOn(given: readonly KeyEvent[], known: readonly KeyEvent[]): boolean {
+  if (given.length < known.length) return false;
+  return known.every((e, i) => eventHash(e) === eventHash(given[i]!));
 }
 
 /** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */
@@ -443,21 +543,41 @@ export interface Revoked {
   by?: string;
 }
 
+const isRevoked = (r: Partial<Revoked> | null): r is Revoked => !!r && typeof r.key === 'string' && typeof r.proof === 'string' && (r.by === undefined || typeof r.by === 'string');
+
 export async function revokedKeys(file = revokedFile()): Promise<Revoked[]> {
   try {
-    const list = JSON.parse(await readFile(file, 'utf8')) as Partial<Revoked>[];
-    return list.filter((r): r is Revoked => !!r && typeof r.key === 'string' && typeof r.proof === 'string' && (r.by === undefined || typeof r.by === 'string'));
+    return (JSON.parse(await readFile(file, 'utf8')) as Partial<Revoked>[]).filter(isRevoked);
   } catch {
     return [];
   }
 }
 
+/** Each revoked list's changes in turn (0453, M5): two at once in this process would each write back what it read. */
+const revoking = new Map<string, Promise<unknown>>();
+
 export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise<void> {
-  const list = await revokedKeys(file);
-  if (list.some((r) => r.key === entry.key)) return;
-  list.push(entry);
-  await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify(list, null, 1), { mode: 0o600 });
+  const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    let text: string | null = null;
+    try {
+      text = await readFile(file, 'utf8');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    }
+    let list: Revoked[] = [];
+    if (text !== null) {
+      // A damaged list is not written over (its revocations would be lost): said, for someone to look at.
+      try {
+        list = (JSON.parse(text) as Partial<Revoked>[]).filter(isRevoked);
+      } catch {
+        throw new Error(`${file} is damaged, so this revocation was not kept: move it aside and try again`);
+      }
+    }
+    if (list.some((r) => r.key === entry.key)) return;
+    await writePrivate(file, JSON.stringify([...list, entry], null, 1));
+  });
+  revoking.set(file, turn);
+  await turn;
 }
 
 /**
@@ -500,7 +620,7 @@ export function keysTogether(all: KeysKnown[]): KeysKnown {
 export interface PersonInfo {
   /** This computer's signing key. */
   signing: string;
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' } | null;
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing' } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
@@ -548,11 +668,11 @@ export async function signInAgain(line: string, known: string[], file = personFi
   const recovering = typed.startsWith('kuraa-recovery:');
   const who = recovering ? readRecoveryLine(typed) : readIdentityLine(typed);
   if (who.id !== now.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${now.name}’s: sign in again with ${now.name}’s`);
+  // Recovered: this computer's signing key made anew in the recovery, its old one revoked there.
+  if (recovering) return recoverPerson(typed, known, file);
   const signing = signingFile(file);
   const had = await readFile(signing, 'utf8').then(() => true, () => false);
-  const old = had ? (await signingKey(signing)).publicKey.toString('hex') : null;
-  if (recovering) await recoverPerson(typed, known.filter((k) => k !== old), file);
-  else await importPerson(typed, file);
+  await importPerson(typed, file);
   // The old key's revocation, as the identity says it now: kept here, and said in each workspace as it syncs.
   const revocation = had ? await ownRevocation(file) : null;
   if (revocation) await keepRevoked(revocation, revokedFile(file));

@@ -120,7 +120,7 @@ export class Paired {
     this.offers.set(id, entry);
     void offer.done.then(async (end) => {
       if (end === 'paired') this.o.log?.(`people: pairing words taken (${role === 'owner' ? 'for the owner' : role === 'admin' ? 'for an admin' : 'the owner where there is none, else an admin'})`);
-      else await this.people.dropClaim(claim);
+      else await this.people.dropClaim(claim).catch(() => undefined);
       Object.assign(entry, { state: end, at: Date.now() });
     });
     await offer.ready;

@@ -256,6 +256,24 @@ describe('a server’s web side (0170)', () => {
     expect(tree.map((f) => f.path)).toContain('notes.md');
     // Her seat is one of her computers, to Ada.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s seat, on Ada’s computer');
+    // Her seat's vouch is in the workspace's records, for Ada (or anyone in it) to read (0453, C1): with it alone, a code
+    // of Ada's own approves nothing, as the approval signs this server and this code.
+    const records = await a.host.peers!.node.identity.records();
+    const vouch = records.find((r) => r.kind === 'vouch' && r.person === cy.id && r.subject === ask.key)!;
+    expect(vouch).toBeTruthy();
+    const replayed = { id: cy.id, name: vouch.name, personKey: vouch.personKey, proof: vouch.proof, held: true, events: records.filter((r) => r.kind === 'key-event' && r.subject === cy.id).map((r) => r.event) };
+    const mallory = new Browser(s.origin);
+    const mp = await mallory.call<{ id: string; code: string }>('/auth/api/pair', {});
+    const approveAs = (body: unknown) => fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect((await approveAs({ vouched: replayed })).status).toBe(400);
+    expect((await approveAs({ vouched: replayed, approval: '0'.repeat(128) })).status).toBe(400);
+    expect((await mallory.call<{ state: string }>(`/auth/api/pair/${mp.body.id}`)).body.state).toBe('waiting');
+    // Nor does a code of one's own tell whom the server has in, or their seat's key (0453, L1): only an identity's own
+    // word for that code does.
+    const told = (await (await fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}?person=${cy.id}`)).json()) as { key?: string; code?: string };
+    expect(told.key).toBeUndefined();
+    expect(told.code).toMatch(/^[0-9a-f]{64}$/);
+    expect((await approveAs({ who: { person: cy.id, personKey: vouch.personKey, proof: '0'.repeat(128) } })).status).toBe(403);
     // No owner's features in a seat; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);
@@ -396,14 +414,16 @@ describe('a server’s web side (0170)', () => {
     expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
-    // Blocked under her computers, by Ada: the seat is removed, and signed out.
-    const seatDevice = (await a.host.peers!.status()).devices.find((d) => d.name === 'On Test server')!;
-    await a.host.peers!.removeDevice(seatDevice.key);
+    // Removed by Cy, from her app (Remove… beside it in Settings › You, 0433): its key revoked, the seat is removed and
+    // signed out, as one blocked is (0453, M1), not left signed in with its copies.
+    process.env.KURAA_PERSON = cyFile;
+    expect((await api(c, '/api/person/revoke', { key: ask.key })).status).toBe(200);
     await until(async () => {
       await s.web!.seats.sweepNow();
       return !s.web!.seats.list().length;
-    }, 30_000, 'the blocked seat removed');
+    }, 30_000, 'the removed seat ended');
     expect((await other.call('/hub/api/workspaces')).status).toBe(401);
+    await until(() => !otherFeed.open(), 20_000, 'the removed seat’s WebSocket closed');
   }, 240_000);
 
   it('lets someone with only a browser join from a link, their identity and keys made and sealed in it, sign changes there, and recover there', async () => {
@@ -492,6 +512,11 @@ describe('a server’s web side (0170)', () => {
     const r = await fresh.call<{ ask: string; options: never; name: string }>('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, id, events, 'Bo', seatKey, true), present: { key: pv2.key, proof: pv2.proof, keyProof: pv2.keyProof }, shared: true });
     expect(r.status).toBe(200);
     expect(r.body.options).toMatchObject({ hints: ['hybrid'], authenticatorSelection: { authenticatorAttachment: 'cross-platform' } });
+    // Asked, not yet taken (0453, H3): until the new passkey is made nothing changes, his old sign-in still good, and a
+    // recovery begun again (the page closed, the passkey refused) is taken as the first would have been.
+    expect((await browser.call('/auth/api/me')).status).toBe(200);
+    const begun = await new Browser(s.origin).call('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, id, events, 'Bo', seatKey, true), present: { key: pv2.key, proof: pv2.proof, keyProof: pv2.keyProof } });
+    expect(begun.status).toBe(200);
     const finished = await fresh.call<{ credential: string }>('/auth/api/recover/finish', { ask: r.body.ask, response: fresh.passkeys.create(r.body.options, s.origin) });
     expect(finished.status).toBe(200);
     expect(finished.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);

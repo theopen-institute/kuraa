@@ -831,6 +831,20 @@ async function askServer(address: string, code: string, query: string, body?: un
   return answer;
 }
 
+/**
+ * A server's word about a code (askServer, GET), and then, with this identity's word for this code there (0453, L1),
+ * whether it has you in and your seat's key. Refused where the server is too old to say its code's key.
+ */
+async function askServerAs(p: import('./peers/person.js').Person, address: string, code: string): Promise<Record<string, unknown> & { server: string; code: string; key: string }> {
+  const answer = await askServer(address, code, '');
+  const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+  if (!hex(answer.server) || !hex(answer.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
+  const keys = await personKeys();
+  const { key } = await askServer(address, code, '', { who: keys.whoFor(p, answer.server, answer.code) });
+  if (!hex(key)) throw new HttpError(502, 'The server did not say which key your place there has');
+  return { ...answer, server: answer.server, code: answer.code, key };
+}
+
 /** A body with a line of keys (an identity's, or its recovery key). */
 const LineIn = body({ line: given('line') });
 
@@ -843,11 +857,28 @@ const personRoutes: Route[] = [
     await personChanged(host);
     send(res, 201, { person: await hostPerson(host) });
   }),
-  route('POST', '/api/person/import', async ({ host, req, res }) => {
+  // An identity arriving by a pairing code's words (0171), fetched and said, not kept (0453, L2): words can come from
+  // an offer someone else put up, so whose it is, and whether it replaces the one here, is shown before it is kept.
+  route('POST', '/api/person/arrived', async ({ host, req, res }) => {
     await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
-    // The line, or a pairing code's words (0171): the line fetched from the computer showing them.
-    const line = isPairCode(typed) ? await redeemed(host, typed, 'identity') : typed;
+    if (!isPairCode(typed)) throw new HttpError(400, 'The words your other device shows (a line is kept as it is)');
+    const line = await redeemed(host, typed, 'identity');
+    const keys = await personKeys();
+    let who: { id: string; name: string };
+    try {
+      who = keys.readIdentityLine(line);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    const here = await keys.readPerson();
+    send(res, 200, { line, ...who, replaces: here && here.id !== who.id ? here.name : null });
+  }),
+  route('POST', '/api/person/import', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { line } = await readChecked(req, LineIn);
+    // A line, pasted or as its words brought it once shown (/api/person/arrived): words are never kept unseen (0453, L2).
+    if (isPairCode(line)) throw new HttpError(400, 'Words are read first, to show whose identity they carry: type them again');
     await keysDo(async () => (await personKeys()).importPerson(line));
     // Your settings' workspace, where the line carries it (0205): taken from the other computer, in the background,
     // before the identity's change could found another here.
@@ -918,6 +949,10 @@ const personRoutes: Route[] = [
       const known = await knownKeys(host, keys.readRecoveryLine(line).id);
       await keys.recoverPerson(line, known.filter((k) => !drop.has(k)));
     });
+    // This computer's signing key was made anew (0453, H1): each copy started again, saying it as it starts (one that
+    // took itself out, its key revoked by whoever had the identity's old key, comes back), as signing in again does.
+    if (host.options.comeBack) await host.options.comeBack();
+    else await host.comeBack();
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
   }),
@@ -928,7 +963,7 @@ const personRoutes: Route[] = [
     const { address, code } = await readChecked(req, body({ address: given('address'), code: given('code') }));
     const p = await (await personKeys()).readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    const answer = await askServer(address, code, `?person=${p.id}`);
+    const answer = await askServerAs(p, address, code);
     // The server's release beside this app's, and whether it is older: an approval an older server cannot read is
     // refused once signed, so said before it is (none from a server that does not say, or not a release).
     const { compareVersions, isVersion, kuraaVersion } = await import('./peers/versions.js');
@@ -942,22 +977,26 @@ const personRoutes: Route[] = [
     const keys = await personKeys();
     const p = await keys.readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    let vouched;
+    // This approval, for this server and this code alone (0453, C1): a vouch for the seat's key says it is yours, and is
+    // read in every workspace the seat is in, so it alone must sign no one in.
+    const asked = await askServerAs(p, address, code);
+    if (asked.key !== key) throw new HttpError(409, 'The server names another key for you now: start again in the browser');
+    let vouched, approval;
     try {
       // Held by the server (0174): marked in what the identity signs, so the seat changes nothing about the workspace.
       vouched = keys.vouchFor(p, key, p.name, { held: true });
+      approval = keys.approveFor(p, asked.server, asked.code, key);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
     // The browser's own key for changes to the workspace (0174, step 3), made there as it asked: vouched for too, so
     // that browser changes the workspace, once its person confirms with their passkey, as any of theirs does.
-    const asked = await askServer(address, code, `?person=${p.id}`);
     const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
     const presentProof = present ? keys.vouchFor(p, present).proof : null;
     // Your settings' store (0384), for the seat to take from this computer: never what is sealed, nor this computer's
     // own loopback address. None where this computer keeps none: the seat keeps none until approved from one that does.
     const you = forSeat(await youSource(host));
-    await askServer(address, code, '', { vouched, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}), ...(you ? { you } : {}) });
+    await askServer(address, code, '', { vouched, approval, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}), ...(you ? { you } : {}) });
     send(res, 200, { ok: true });
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {

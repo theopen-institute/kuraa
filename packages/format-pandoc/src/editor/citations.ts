@@ -29,7 +29,7 @@ const CITE = 'citation';
  * Citing from reference libraries (0177), as the editor gives it: the Library's, the service its contract names
  * (0428 §1: citing's types are its provider's); null where nothing cites, and @ searches the bibliography alone.
  */
-const references = (ctx: EditorContext): EditorReferences | null => ctx.service<EditorReferences>(CITING_SERVICE);
+const references = (ctx: EditorContext): EditorReferences | null => ctx.service(CITING_SERVICE);
 
 // ---------------------------------------------------------------------------
 // The document's bibliography

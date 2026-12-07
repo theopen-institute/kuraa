@@ -1,7 +1,7 @@
 import { Schema, Node } from 'prosemirror-model';
 import { Command, Transaction, Plugin, EditorState } from 'prosemirror-state';
 import { NodeViewConstructor, EditorView as EditorView$1 } from 'prosemirror-view';
-import { EditorUi, WorkspaceFiles, Format } from '../format-kit/index.js';
+import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/index.js';
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
@@ -60,8 +60,11 @@ interface EditorContext {
      * something in use offers it; null where none does, or the manifest names none. Citing (the Library's contract's
      * `CITING_SERVICE`, its `EditorReferences`: what @ searches and puts in the bibliography) is the editor's to hand on,
      * from the provider the workspace has chosen (0417 §7), and absent where nothing cites (a component's own editor of
-     * a note gives its own). Asked each time: what is in use may change.
+     * a note gives its own). Asked each time: what is in use may change. By its point's token (0468),
+     * `ctx.service(CITING_SERVICE)`, which gives the service's type; by name until prosemirror-kit's next planned major.
      */
+    service<T extends object>(point: ServiceToken<T>): T | null;
+    /** @deprecated Since 0468: by its point's token. */
     service<T = unknown>(name: string): T | null;
 }
 /**
@@ -201,7 +204,9 @@ interface FormatEditor {
 }
 /**
  * One line of the Markdown and shortcuts sheet: one thing, with what to type for
- * it and the keys for it side by side (either, or both).
+ * it and the keys for it side by side (either, or both). The shell's `shell.menus`
+ * has its own of the same shape (page-kit's `HelpItem`), so that it names nothing
+ * of this kit's.
  */
 interface HelpItem {
     /** The heading it is listed under: 'Text', 'Paragraphs', 'Editing'. Lines with the same heading are listed together. */

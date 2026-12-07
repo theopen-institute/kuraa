@@ -90,9 +90,13 @@ const CONTROL = 'kuraa/control/1';
  * signed wrongly and `held` as no known kind, and would count what they sign);
  * 16: 0268 (pages published, `publish` and `unpublish` in the policy, under rules
  * 16: an older device reads neither, and every operation after one would wait for
- * it for ever).
+ * it for ever); 17: 0454 (an identity moved to a new key, `mov` in its log, and
+ * identities' keys of P-256 as well as Ed25519: an older device drops a record
+ * with either as unreadable, so it follows the identity no further than the move
+ * and counts nothing its new key vouches for, and nothing counts that it would
+ * not: it sees less, never more, and needs no later rules).
  */
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -356,6 +360,10 @@ export type ControlMessage =
   | { type: 'worked'; id: string; ok: boolean; why?: string; record?: unknown }
   /** Stop what runs for a document that this device asked for (0368). */
   | { type: 'work-stop'; path: string }
+  /** A seat asking a computer of its person's for their workspaces (0467, yoursAsk.ts): signed by a present key. */
+  | { type: 'yours'; id: string; ask: unknown }
+  /** The answer (0467): what was asked, or why not. */
+  | { type: 'yours-answer'; id: string; ok: boolean; why?: string; answer?: unknown }
   | { type: 'bye'; reason: string }
   /** Rooms: what this device has open, and changes to them (see rooms.ts). */
   | { type: 'room'; [k: string]: unknown }

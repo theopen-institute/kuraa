@@ -27,9 +27,9 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
   type Contribution, type Extending,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, serviceName, servicesByName, type ServicePoint, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ExtensionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -752,7 +752,7 @@ export class HostFeatures {
    * an older major still served, wrapped into the newest's contract (0434 §4). Not guarded: each caller says what a
    * failure is.
    */
-  toCore<T>(point: ExtensionPoint<T>): { from: string; value: T }[] {
+  toCore<T>(point: ContributionPoint<T>): { from: string; value: T }[] {
     const out: { from: string; value: T }[] = [];
     for (const f of this.loaded.values()) {
       if (!this.isOn(f.id) || !this.names(f.id, point.id)) continue;
@@ -1365,9 +1365,11 @@ export class HostFeatures {
 
   /** A part as made: its services only those named under its feature's id (0196 §5), as its points are; any other logged and left out. */
   private partOf(f: HostFeature, made: unknown): WorkspacePart {
-    const part = (made as WorkspacePart | undefined) ?? {};
+    const given = (made as WorkspacePart | undefined) ?? {};
+    // Its services by name, given as offers (0468) or as before; an offer of another major than its manifest provides, left out.
+    const part: WorkspacePart = given.services ? { ...given, services: this.offered(f.id, given.services) } : given;
     const services = Object.entries(part.services ?? {});
-    const stray = strayServices(f.id, part.services);
+    const stray = strayServices(f.id, part.services as { [name: string]: object } | undefined);
     if (stray.length) this.port.log(`${f.id}: the services it provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
     // A route its person part has too (0417 §8): refused, not left for the person's to shadow.
     const twice = overlapping(this.port.personRoutes?.(f.id), part.routes);
@@ -1377,6 +1379,19 @@ export class HostFeatures {
       ...(stray.length ? { services: Object.fromEntries(services.filter((e) => !stray.includes(e))) } : {}),
       ...(twice.length ? { routes: part.routes!.filter((r) => !twice.includes(r)) } : {}),
     };
+  }
+
+  /** A part's services by name, given as offers (0468) or by name; an offer of another major than its manifest provides, logged and left out. */
+  offered(id: string, given: NonNullable<WorkspacePart['services']>): { [name: string]: object } {
+    const provides = this.pointsOf(id).provides;
+    const out = servicesByName(given) ?? {};
+    for (const o of offersOf(given)) {
+      const problem = serviceMajorProblem(o.point, provides[o.point.id]);
+      if (!problem) continue;
+      this.port.log(`${id}: its service ${o.point.id} is left out: ${problem}`);
+      delete out[o.point.id];
+    }
+    return out;
   }
 
   /** A feature that could not open: on, saying so, but told nothing (0189), where what it listened to before failing went on being told. */
@@ -1687,22 +1702,26 @@ export class HostFeatures {
       folderText: (folder, names) => this.folderText(folder, names),
       // Services (0196 §5, step 10): only those its manifest names (0403), each a point: the core's (`kuraa.runs`), else
       // a feature's on whose workspace part provides it, its manifest at a version serving the one named (`library.references`).
-      service: <T extends object>(name: string): T | null => {
+      // By its point's token (0468) or, as before it, by name (the core's by its short name: `rendered`).
+      service: (<T extends object>(token: string | ServicePoint<T>): T | null => {
+        const name = serviceName(token);
         const point = name.includes('.') ? name : `kuraa.${name}`;
         const p = this.pointsOf(f.id);
         const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
         if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
+        const wrongMajor = serviceMajorProblem(token, asked);
+        if (wrongMajor) throw new Error(`The feature ${f.id}: ${wrongMajor}.`);
         // The core's in the major its manifest names (0434 §4): the newest's, translated where that is older.
-        const core = this.port.coreService(name);
+        const core = this.port.coreService(point);
         if (core !== undefined) return core === null ? null : givenAs<T>(this.served, point, asked, core);
         const providers = this.providersOf(point, asked);
         for (const x of providers) {
-          const s = this.isOn(x) ? this.open.get(x)?.session.services?.[name] : undefined;
+          const s = this.isOn(x) ? (this.open.get(x)?.session.services as { [name: string]: object } | undefined)?.[point] : undefined;
           if (s) return s as T;
         }
         // Else a person part's (0427 §5): where it runs for this host's person, whatever this workspace has on.
-        return (this.port.personService?.(name, providers) as T | undefined) ?? null;
-      },
+        return (this.port.personService?.(point, providers) as T | undefined) ?? null;
+      }) as WorkspaceContext['service'],
       edit: async (path, change, o) => {
         may('workspace.edit', `changes ${path}`);
         if (/^\.git(\/|$)/.test(path)) throw new HttpError(403, `${f.label} may not change ${path}`);

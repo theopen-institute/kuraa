@@ -11,7 +11,7 @@
 // is sent as is the core's `kuraa.rendered`; what is kept beside the pairing is Devices' own). Members added within 1.x
 // say `@since devices.kinds 1.n` or `@since devices.connections 1.n`. The marks made on a page (`DeviceHighlight`,
 // `DeviceInk`, `InkPlace`) are feature-kit's, as References' contract writes a library's PDF with them too (0251).
-import { extensionPoint, type DeviceHighlight, type DeviceInk, type InkPlace, type SentComment } from '@kuraa-writer/feature-kit';
+import { contributionPoint, servicePoint, type DeviceHighlight, type DeviceInk, type InkPlace, type SentComment } from '@kuraa-writer/feature-kit';
 
 export type { DeviceHighlight, DeviceInk, InkPlace };
 
@@ -400,8 +400,8 @@ export interface DeviceKind {
   onAccount(fn: () => void): () => void;
 }
 
-/** The kinds of device, as a provider contributes one: `contribute(DEVICE_KINDS, { id, label, account, open, onAccount })`. */
-export const DEVICE_KINDS = extensionPoint<DeviceKind>('devices.kinds', 1);
+/** The kinds of device, a provider contract passed on by the service point `devices.connections` (and so `devices.devices`), as a provider contributes one: `contribute(DEVICE_KINDS, { id, label, account, open, onAccount })`. */
+export const DEVICE_KINDS = contributionPoint<DeviceKind>('devices.kinds', 1);
 
 /** A device as Devices lists it: its kind's id and name, and the feature that gives it (whose row holds its pairing). */
 export interface DeviceListed {
@@ -437,5 +437,5 @@ export interface DeviceConnections {
   onChange(device: string, fn: () => void): () => void;
 }
 
-/** Devices' service, by name: `ctx.service<DeviceConnections>(DEVICE_CONNECTIONS)`, its manifest naming it. */
-export const DEVICE_CONNECTIONS = 'devices.connections';
+/** Devices' service point: `ctx.service(DEVICE_CONNECTIONS)`, its manifest naming it. */
+export const DEVICE_CONNECTIONS = servicePoint<DeviceConnections>('devices.connections', 1);

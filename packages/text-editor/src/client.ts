@@ -11,7 +11,7 @@
 // formatting bar, Insert table, Next conflict) stay the shell's menus' (0423 §5), each reading or asking the open
 // document through its frame.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, offer, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS } from '@kuraa-writer/page-kit';
 import { EDITOR_EMBED, type EditorEmbed } from '@kuraa-writer/editor/contract';
 import Editor from './Editor.vue';
 import PastVersion from './PastVersion.vue';
@@ -39,7 +39,7 @@ export const editorPage = definePage('editor', (ctx) => ({
     // Its settings for you (0423 step 5): smart punctuation, kept with your settings (`ctx.you`), where it was this browser's.
     contribute(SHELL_SETTINGS, { place: 'you', label: S.typing.label, mount: (element) => mountTypingSettings(ctx.you, element) }),
   ],
-  services: { [EDITOR_EMBED]: editorEmbed(ctx) satisfies EditorEmbed },
+  services: [offer(EDITOR_EMBED, editorEmbed(ctx) satisfies EditorEmbed)],
   styles: STYLES,
 }), { navigation: true });
 

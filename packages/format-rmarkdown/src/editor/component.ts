@@ -4,7 +4,7 @@
 // format-pandoc draws is bundled here or drawn outside its own prefix.
 import type { HeaderForm } from '@kuraa-writer/format-kit';
 import { defineFormat } from '@kuraa-writer/prosemirror-kit';
-import { PANDOC_PAGE, type PandocPage } from '@kuraa-writer/format-pandoc/editor-contract';
+import { PANDOC_PAGE } from '@kuraa-writer/format-pandoc/editor-contract';
 import { rmarkdown } from '../index.js';
 import { rmarkdownEditor } from './index.js';
 
@@ -14,6 +14,6 @@ const NO_FORM: HeaderForm = { commit: async () => true, escape: () => false, des
 export default defineFormat({
   type: rmarkdown,
   editor: rmarkdownEditor,
-  headerForm: (element, ctx) => ctx.service<PandocPage>(PANDOC_PAGE)?.headerForm(rmarkdown, element, ctx) ?? NO_FORM,
-  source: (ctx) => ctx.service<PandocPage>(PANDOC_PAGE)?.source() ?? null,
+  headerForm: (element, ctx) => ctx.service(PANDOC_PAGE)?.headerForm(rmarkdown, element, ctx) ?? NO_FORM,
+  source: (ctx) => ctx.service(PANDOC_PAGE)?.source() ?? null,
 });

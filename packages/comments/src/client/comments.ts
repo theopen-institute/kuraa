@@ -25,7 +25,7 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { KURAA_RENDERS, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa-writer/devices/contract';
 import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
@@ -679,7 +679,7 @@ function editor(base: Store): KindEditor {
   // Marks made on a device (0181): asked of the host for the live document, as it opens, when a device is paired or
   // unpaired, and when asked again (the Comments panel). Not for a past version, nor where no device can be reached.
   // The Devices feature's (0298), while it is in use: none, and no marks are asked for.
-  const devices: DeviceService | undefined = ctx.state ? (ownCtx ? ownCtx.service<DeviceService>(DEVICE_SERVICE) : ctx.service<DeviceService>(DEVICE_SERVICE)) ?? undefined : undefined;
+  const devices: DeviceService | undefined = ctx.state ? (ownCtx ? ownCtx.service(DEVICE_SERVICE) : ctx.service(DEVICE_SERVICE)) ?? undefined : undefined;
   store.loadMarks = (fresh = false) => {
     if (!devices) return;
     devices.marks(ctx.path, fresh).then((r) => {
@@ -915,7 +915,7 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
   let sendable: DeviceView[] = [];
   let sending: string | null = null;
   const loadSendable = () => {
-    const devices: DeviceService | undefined = ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
+    const devices: DeviceService | undefined = ctx.service(DEVICE_SERVICE) ?? undefined;
     void devices?.list().then((l) => {
       sendable = l.filter((d) => d.formats.includes('pdf'));
       draw();
@@ -932,16 +932,16 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     sending = `Rendering ${path.slice(path.lastIndexOf('/') + 1)} as a PDF…`;
     draw();
     try {
-      let state = await ctx.service('kuraa.renders').render(path, 'pdf');
+      let state = await ctx.service(KURAA_RENDERS).render(path, 'pdf');
       for (let i = 0; state.state === 'rendering' && i < 600; i++) {
         await new Promise((r) => setTimeout(r, 500));
-        state = (await ctx.service('kuraa.renders').info(path)).renders.find((r) => r.format === 'pdf') ?? state;
+        state = (await ctx.service(KURAA_RENDERS).info(path)).renders.find((r) => r.format === 'pdf') ?? state;
       }
       if (state.state !== 'done') throw new Error(state.message || 'The PDF could not be made.');
       const comments = threadsToSend(ctx, s.base.collect(view.state.doc));
       sending = `Sending to your ${d.label}…`;
       draw();
-      const r = await ctx.service<DeviceService>(DEVICE_SERVICE)!.send(d.id, path, comments);
+      const r = await ctx.service(DEVICE_SERVICE)!.send(d.id, path, comments);
       const n = comments.length;
       sending = `Sent to your ${d.label}: ${r.name}, in ${['Kuraa', ...r.folder].join(' / ')}, ${n === 1 ? 'with its comment' : `with ${n} comments`}${r.atEnd ? ` (${r.atEnd} on a page at the end)` : ''}.`;
     } catch (e) {
@@ -961,14 +961,14 @@ function mountComments(root: HTMLElement, ctx: PageContext, opened: NonNullable<
     draw();
     try {
       const comments = threadsToSend(ctx, s.base.collect(view.state.doc));
-      let state = await ctx.service('kuraa.renders').render(path, 'docx', undefined, { comments });
+      let state = await ctx.service(KURAA_RENDERS).render(path, 'docx', undefined, { comments });
       for (let i = 0; state.state === 'rendering' && i < 600; i++) {
         await new Promise((r) => setTimeout(r, 500));
-        state = (await ctx.service('kuraa.renders').info(path)).renders.find((r) => r.format === 'docx') ?? state;
+        state = (await ctx.service(KURAA_RENDERS).info(path)).renders.find((r) => r.format === 'docx') ?? state;
       }
       if (state.state !== 'done') throw new Error(state.message || 'The Word document could not be made.');
       // Saved where the person says (0369): the desktop app's save dialog, an iPhone's share sheet, a browser's downloads.
-      await ctx.platform('save')?.save({ name, data: await ctx.service('kuraa.renders').output(path, 'docx') });
+      await ctx.platform('save')?.save({ name, data: await ctx.service(KURAA_RENDERS).output(path, 'docx') });
       exporting = `Saved ${name}. ${state.message.replace(/^.*?(With \d+ comments?[^.]*\.|No comments to put in\.).*$/s, '$1')}`;
     } catch (e) {
       exporting = ctx.explain(e).text;

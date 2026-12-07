@@ -384,6 +384,24 @@ export class Seats {
     void this.stop(id);
   }
 
+  /**
+   * A browser signed out (0454): its present key revoked by its own word (`proof`, revokeKeyMessage signed by the key),
+   * taken off the seat's list, and kept to be said in each workspace; the seat started again without it. False where
+   * the key is not one of the seat's, or the word is not its own.
+   */
+  async retirePresent(id: string, key: string, proof: string): Promise<boolean> {
+    const { keepRevoked, revokedByItself } = await personKeys();
+    if (!revokedByItself(key, proof)) return false;
+    if (!(await this.present(id)).some((p) => p.key === key)) return false;
+    await this.inTurn(id, async () => {
+      const list = (await this.present(id)).filter((p) => p.key !== key);
+      await writePrivate(join(this.dir(id), 'present.json'), JSON.stringify(list, null, 1));
+      await keepRevoked({ key, proof, by: key }, join(this.dir(id), 'revoked.json'));
+    });
+    void this.stop(id);
+    return true;
+  }
+
   /** Their keys, sealed in their browser by each passkey (0174): by the passkey's credential ID. */
   async vault(id: string): Promise<Record<string, Sealed>> {
     try {
@@ -636,7 +654,8 @@ export class Seats {
       if (!vouched) throw new Error('This seat’s approval cannot be read: sign in again from your computer');
       // Their present keys (0174), one in each browser given one: changes to the workspace signed there, as they confirm.
       const present = await this.present(id);
-      who = { vouched, person: null, ...(present.length ? { present: { signer: new WaitingSigner(present.map((p) => p.key)), vouches: present } } : {}) };
+      // Present keys revoked by their own word (a browser signed out, 0454), said in each workspace.
+      who = { vouched, person: null, revokedFile: join(dir, 'revoked.json'), ...(present.length ? { present: { signer: new WaitingSigner(present.map((p) => p.key)), vouches: present } } : {}) };
     }
     const hub = await startHub({
       root: join(dir, 'workspaces'),

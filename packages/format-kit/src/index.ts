@@ -141,8 +141,44 @@ export interface FormatPageContext {
    * A service by name, as a feature's part asks one: another format's page half's (`FormatPage.services`, under that
    * format's component's id: format-pandoc's `format-pandoc.page`), one the format's manifest names in `uses`; null
    * where no format here offers it. Asked each time it is wanted.
+   *
+   * Asked by its point's token (0468): `ctx.service(PANDOC_PAGE)`, which gives the service's type. By name, as before
+   * 0468, until format-kit's next planned major (0434 §2).
+   * @since kuraa.format 4.1
    */
+  service<T extends object>(point: ServiceToken<T>): T | null;
+  /** @deprecated Since 0468: by its point's token. */
   service<T = unknown>(name: string): T | null;
+}
+
+/**
+ * A service point's token (0468), by its shape: feature-kit's `ServicePoint`, made with `servicePoint<T>(id, major)`.
+ * format-kit names no other kit, so it takes the token as it is shaped.
+ * @since kuraa.format 4.1
+ */
+export interface ServiceToken<T extends object = object> {
+  readonly id: string;
+  readonly version: number;
+  readonly kind: 'service';
+  /** Never set: it carries the service's type. */
+  readonly service?: T;
+}
+
+/**
+ * A service point's token for a format's contract (0468), as feature-kit's `servicePoint` makes one, for a format
+ * package, which names no kit but format-kit: `serviceToken<PandocPage>('format-pandoc.page', 1)`.
+ * @since kuraa.format 4.1
+ */
+export function serviceToken<T extends object>(id: string, version: number): ServiceToken<T> {
+  if (!/^[a-z][a-z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(id)) throw new Error(`"${id}" is not a point's id: its component's id, a dot, and a name.`);
+  if (!Number.isInteger(version) || version < 1) throw new Error(`The point ${id} needs a version, a whole number from 1.`);
+  return Object.freeze({ id, version, kind: 'service' as const });
+}
+
+/** A service offered at a service point (0468), by its shape: feature-kit's `Offer`, made with `offer(POINT, service)`. @since kuraa.format 4.1 */
+export interface ServiceOffer<T extends object = object> {
+  readonly point: ServiceToken<T>;
+  readonly service: T;
 }
 
 /** What a header form is given (`Format.headerForm`): the page's context, and the open document's header. */
@@ -358,9 +394,10 @@ export interface FormatPage {
    * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which draws R
    * Markdown's header form and gives its Source view's look), each by a name under its component's id that its manifest
    * provides, its type published from its contract. Another format has one with its context's `service(name)`, naming
-   * it in its manifest's `uses`. @since 4.0 (no release carrying 4.0)
+   * it in its manifest's `uses`. Given as offers since 4.1 (0468), `[offer(PANDOC_PAGE, page)]`; a map of names is taken
+   * until format-kit's next planned major (0434 §2). @since 4.0 (no release carrying 4.0)
    */
-  services?: { readonly [name: string]: object };
+  services?: readonly ServiceOffer[] | { readonly [name: string]: object };
   /**
    * Its look (0428 §5, 0426 H5): one stylesheet for everything it draws, its editor module's node views, its plugins'
    * decorations, its schema's `toDOM` and its shown view alike, put on the page while the format is in use and taken

@@ -19,7 +19,7 @@
 // or from git. Its pages (the text in step, to send what is typed here) are read only when it changed, or once where
 // they were not kept and Kuraa may write to it. A document linked with its folder (0465: `kuraa-<device>-folder`, its
 // folder link's, folder-links.ts) is kept in step here as any linked notebook; unlinked, its folder leaves it out.
-import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/host-kit';
+import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type OutsideLinks, type OutsideLinkView, type Person } from '@kuraa-writer/host-kit';
 import { byView, fieldIn, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { Capture, DeviceCaptures, DeviceConnections, DrawnDocument, PageTextEdit } from './contract.js';
 import { readBody, textEdit, type Base, type Style } from './notebookText.js';
@@ -99,7 +99,7 @@ const credited = (by: { name: string; email: string } | undefined): Person | nul
 
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
 export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnections | null, folders?: NotebookFolders) {
-  const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
+  const linked = () => ctx.service(LINKED_DOCUMENTS_SERVICE);
   const store = () => ctx.kept('links', { yours: true });
   const readStore = async (): Promise<Record<string, Kept>> => {
     try {

@@ -5,7 +5,7 @@
 // point through it; one built against `shell.tabs` 1 gives its document tabs as surfaces (0434 §5); one built against
 // `shell.menus` 1 gives its menus as 2's, its manifest naming `kuraa.prosemirror` through it (0434 §5).
 import { describe, expect, it } from 'vitest';
-import { contribute, contributionsAsNewest, definePage, extensionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_DOCUMENT_SURFACE, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_TABS_2, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
+import { contribute, contributionsAsNewest, definePage, contributionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_DOCUMENT_SURFACE, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_TABS_2, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
 import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, tabsOf } from '../src/pointsInUse.js';
 import { PAGE_SERVED, pageAsServed } from '../src/pointsServed.js';
@@ -29,9 +29,9 @@ describe('the points the core reads', () => {
 
   it('refuse a feature’s own contributions its manifest does not name, or of another major, and say so', () => {
     const unnamed = active('quiet', [contribute(KURAA_FILE_MARKS, { mark: () => ({ label: 'x' }) })], points());
-    const other = active('later', [contribute(extensionPoint<FileMarks>('kuraa.file-marks', 2), { mark: () => ({ label: 'x' }) })], points({ uses: { 'kuraa.file-marks': '2.0' } }));
+    const other = active('later', [contribute(contributionPoint<FileMarks>('kuraa.file-marks', 2), { mark: () => ({ label: 'x' }) })], points({ uses: { 'kuraa.file-marks': '2.0' } }));
     const hushed = active('hush', [contribute(SHELL_MENUS_2, { commands: [{ id: 'hush', label: 'Hush' }] })], points());
-    const shellLater = active('menus', [contribute(extensionPoint<ShellMenus>('shell.menus', 3), { group: 'Later' })], points({ requires: { 'shell.menus': '3.0' } }));
+    const shellLater = active('menus', [contribute(contributionPoint<ShellMenus>('shell.menus', 3), { group: 'Later' })], points({ requires: { 'shell.menus': '3.0' } }));
     expect(contributedTo([unnamed, other], KURAA_FILE_MARKS)).toEqual([]);
     expect(ownTo(hushed, SHELL_MENUS_2)).toEqual([]);
     expect(ownTo(shellLater, SHELL_MENUS_2)).toEqual([]);

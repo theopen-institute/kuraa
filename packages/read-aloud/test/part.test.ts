@@ -4,7 +4,7 @@
 // commit. What it says is kept by its workspace part (kept-passages.ts).
 import { describe, expect, it } from 'vitest';
 import { fakePersonContext } from '@kuraa-writer/component-fakes';
-import type { Contributed } from '@kuraa-writer/feature-kit';
+import { serviceName, servicesByName, type Contributed } from '@kuraa-writer/feature-kit';
 import type { DownloadState, GivenDownload } from '@kuraa-writer/host-kit';
 import { readAloudFeature } from '../src/index.js';
 import { consentName } from '../src/part.js';
@@ -75,7 +75,7 @@ const from = (...s: VoiceSource[]): Contributed<VoiceSource>[] => s.map((value) 
 function start(o: Parameters<typeof fakePersonContext>[0] = {}) {
   const ctx = fakePersonContext({ feature: readAloudFeature, ...o });
   const part = readAloudFeature.person!(ctx);
-  return { ctx, speech: part.services![SPEECH] as Speech };
+  return { ctx, speech: servicesByName(part.services)![serviceName(SPEECH)] as Speech };
 }
 
 const settled = () => new Promise((r) => setTimeout(r, 10));

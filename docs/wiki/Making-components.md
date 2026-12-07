@@ -25,13 +25,35 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 
 A feature with nothing to do in the background has no host part; one with nothing to show has no page part.
 
-## Contributions to points
+## Points: contribution points and service points
 
-Neither part draws anything of its own accord: it **contributes** to a point, `contribute(POINT, value)`, and the
-manifest's `requires` (or `uses`, where it does without) names each point at the version whose additions it uses.
-A contribution to a point the manifest does not name is refused.
+A component reaches Kuraa, and other components, only through **points**: named, versioned contracts, each owned by
+the core or by a component. A point is one of two kinds ([decision
+0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)):
 
-| Point | Its kit | What a contribution is |
+- **A contribution point** is contributed to: components give it something, a **contribution**, and its owner gathers
+  what they give. `contribute(SHELL_MENUS_2, { commands })` gives the shell a command, which it puts in the menus, the
+  palette and the shortcuts sheet.
+- **A service point** is called: its owner offers a **service**, and components ask for it by its token. `ctx.service(KURAA_ROOMS)`
+  gives a document's live state; the contexts a part is given (`kuraa.page`, `kuraa.host`) are services too, given
+  without being asked for.
+
+Where a contribution point's owner passes what it gathers on to other components, through a service point or a frame of
+its own, the point is a **provider contract**, and its contributors **providers**: those who use what is passed on need
+not know where it came from. Zotero's libraries and a CSL file's reach the Library view through `references.libraries`
+alike, and a command in `shell.menus` reaches a palette through `kuraa.page.window`'s `commandList()` as any other does.
+Where the owner keeps what it gathers to itself (`shell.settings`' panels, which the shell draws; `files.rows`' badges,
+which the file tree draws), the point is a contribution point and no more. Each kit's `POINTS` says, beside a provider
+contract's version, what passes it on.
+
+Both kinds are versioned, named in the manifest and checked alike: the manifest's `requires` (or `uses`, where the
+component does without) names each point at the version whose additions it uses, whichever way it runs. Each kit's
+`POINTS` says each of its points' kind. Neither part draws anything of its own accord: it contributes to a point. A
+contribution to a point the manifest does not name is refused.
+
+The core's contribution points:
+
+| Contribution point | Its kit | What a contribution is |
 |---|---|---|
 | `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) (2.0, `SHELL_SURFACES_2`; 1.x still served) |
 | `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's (2.0, `SHELL_MENUS_2`; 1.0 still served) |
@@ -49,16 +71,28 @@ A contribution to a point the manifest does not name is refused.
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
 
+The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
+
+| Service point | Its kit | What the service is |
+|---|---|---|
+| `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag` | page-kit | A page part's files (`ctx.files`), window (`ctx.window`) and drags (`ctx.drag`) |
+| `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks` | page-kit | A document's live state; what a document's format does in an editor; the blocks drawn in it |
+| `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, a document's code, publications, your backups, how the workspace syncs |
+| `shown.view` | page-kit | A file shown by its format's view |
+| `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
+| `kuraa.document-types`, `kuraa.rendered`, `kuraa.runs`, `kuraa.linked-documents`, `kuraa.workspace-index` | host-kit | Document types by id, what the core renders, runs, linked documents, the workspace's index |
+| `platform.*` | platform-kit | The device's services (`ctx.platform`) |
+
 The editor of text documents is a component of Kuraa's own (`@kuraa-writer/text-editor`, its feature `editor`), and
 offers points of its own, provided by its manifest as any component's are, their tokens and types in
 `@kuraa-writer/editor/contract` (its `POINTS` says their versions):
 
-| Point | What a contribution is |
+| Contribution point | What a contribution is |
 |---|---|
 | `editor.plugins` | What a component does in each open document: ProseMirror plugins, what is shown at the cursor, marks in the margin, the bar beside a selection, its editor commands (and, read only, on a past version) |
 | `editor.overTitle`, `editor.underTitle` | A band over a document's title (and what it offers in the row above it), fields under it |
 
-and one service, `editor.embed` (its types `EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`,
+and one service point, `editor.embed` (its types `EmbeddedEditor`, `EmbedOptions`, `TextEditorOptions`,
 `TextEditorHandle`, there too): a document's live editor inside your view (`document(element, path)`), or an editor of
 text that is no file (`text(element, { type, text, onChange })`). A component that contributes to them or asks for it
 names the point in its manifest as it would another component's; with the editor turned off, it is not used.
@@ -69,7 +103,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 
 | Kit | What it holds | Its points |
 |---|---|---|
-| `@kuraa-writer/feature-kit` | the base both halves share: `extensionPoint`, `contribute`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
+| `@kuraa-writer/feature-kit` | the base both halves share: `contributionPoint`, `contribute`, `servicePoint`, `offer`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
 | `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
 | `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
@@ -82,14 +116,19 @@ copy of each, which a build leaves out and imports by name. Since [decision
 A library's types are only in the kit whose users need them: ProseMirror's editor (`prosemirror-state`,
 `prosemirror-view`) in prosemirror-kit, not format-kit, which a host half imports too.
 
-Components offer points of their own the same way (`extensionPoint(id, major)`, exported from a `/contract` entry),
-and Settings › Components says under each what adds to it.
+Components offer points of their own the same way, exported from a `/contract` entry: a contribution point made
+with `contributionPoint<T>(id, major)`, a service point with `servicePoint<T>(id, major)`, offered from a part's
+`services` (`services: [offer(THINGS, things)]`) and asked for by its token (`ctx.service(THINGS)`, typed by it; its
+major checked against the manifest's). A format, which names no kit but format-kit, makes its tokens with format-kit's
+`serviceToken`. Asking by name (`ctx.service('acme.things')`) and offering a map of names still work, until each kit's
+next major ([0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)).
+Settings › Components says under each contribution point what adds to it.
 
 ### Kuraa's components' contracts
 
 Of Kuraa's own components, these publish their `/contract`, which a component may import as it imports a kit: its
 package named among `peerDependencies`, the page's or the host's copy given at run time, never one of its own
-([decision 0426](../decisions/0426-every-component-sealed.md), H3). Each holds its component's points and services and
+([decision 0426](../decisions/0426-every-component-sealed.md), H3). Each holds its component's contribution points and service points and
 the pure functions over its data (a set's file, an annotation, a document's details), so that the version that reads
 the data is the one that writes it. A point's contract is told by its id: `inspector.sections` is in
 `@kuraa-writer/inspector/contract`, and `kuraa-component check` asks for `@kuraa-writer/inspector` among the peers of a
@@ -100,16 +139,16 @@ component that names it.
 | `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
-| `@kuraa-writer/devices/contract` | `devices.kinds` (a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the services `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
-| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
+| `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
+| `@kuraa-writer/format-pandoc/contract` | `format-pandoc.extension`: a type built on Pandoc's Markdown (`createPandocType`, `PandocExtension`), and a citation's Markdown read (`readCitation`, `citeKey`), for a component that turns citations into another form and back (the Pandoc type itself is asked of the core, `kuraa.formats`); its `/editor-contract` (page): its editor module extended (`createPandocEditor`, `PandocEditorExtension`), and the service point `format-pandoc.page` (`PANDOC_PAGE`, `PandocPage`: the header's form and the Source view's look for a type built on Pandoc's, drawn by format-pandoc's page half) | page and host |
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
-| `@kuraa-writer/library/contract` | The services `library.references` (the person's reference libraries, items, notes and citations) and `library.citing` (an editor's @, as an editor module asks its editor for it), and citing's types | page |
+| `@kuraa-writer/library/contract` | The service points `library.references` (the person's reference libraries, items, notes and citations) and `library.citing` (an editor's @, as an editor module asks its editor for it), and citing's types | page |
 | `@kuraa-writer/links/contract` | How a link names a heading (`pandocIdentifier`), and where each document id is (`IdLookup`) | page and host |
-| `@kuraa-writer/read-aloud/contract` | `read-aloud.voices` (a source of voices, contributed from a provider's person part: its voices, saying a passage, what it fetches first) and the service `read-aloud.speech` (every source's voices, said, with the person's yes for each workspace) | host |
+| `@kuraa-writer/read-aloud/contract` | `read-aloud.voices` (a provider contract: a source of voices, contributed from a provider's person part: its voices, saying a passage, what it fetches first) and the service point `read-aloud.speech` (every source's voices, said, with the person's yes for each workspace) | host |
 | `@kuraa-writer/onetext/contract` | `onetext.seams`: what may be done between two documents in the Text view | page |
-| `@kuraa-writer/references/contract` | `references.sources` (a source of reference libraries, contributed from a provider's person part) and the service `references.libraries` (the person's libraries, as they switched them) | host |
+| `@kuraa-writer/references/contract` | `references.sources` (a provider contract: a source of reference libraries, contributed from a provider's person part) and the service point `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
 
@@ -325,9 +364,14 @@ typed into the component's code. `@kuraa-writer/sync-git` is the example ([decis
 
 ## Brokers and providers
 
-Where several components could do one job interchangeably (a source of references, a voice, a sync), the job has a
-**broker**: the component, or the core, that owns a **provider contract** (a point), gathers the components that
-contribute to it, its **providers**, and offers one service for the rest, its **consumers**, who never see a provider.
+A **broker** is the component, or the core, that owns a **provider contract**: a contribution point whose contributions
+it passes on to other components, through a service point (or a frame) of its own. It gathers the components that
+contribute, its **providers**, and its **consumers** use what it passes on without knowing which provider gave it: an
+abstraction over its providers. The providers need not do the same thing: Zotero and a CSL file are different sources,
+and a person who wants their CSL references gets nothing from Zotero, but the Library view reads both from
+`references.libraries` alike. Nor need they be few: every command in `shell.menus` reaches the palette and the menus
+through `kuraa.page.window`, so the shell is a broker of commands too. A contribution point whose owner keeps what it
+gathers to itself (`shell.settings`, `editor.footer`, `files.rows`) is not a provider contract.
 References is a broker, Zotero a references provider, the Library view and the editor's @ consumers; read aloud a
 broker of voices, Kokoro and Cloud voices its providers; Devices a broker of kinds of device, reMarkable
 (`device-remarkable`) its provider. To add another
@@ -347,8 +391,8 @@ A broker and its providers are features, and what they share is the person's, so
   is).
 - **The broker** reads them with `ctx.contributions(BROKER_POINT)` (the point in its `provides`), and is told by
   `ctx.onContributions` once every person part has started. It offers its one service from its person part:
-  `return { services: { 'acme.broker.things': { … } } }`, the name under its id and in its `provides`. Any part of a
-  feature whose manifest names the service has it from `ctx.service('acme.broker.things')`, the broker's own workspace
+  `return { services: [offer(BROKER_THINGS, { … })] }`, the token's id under its own and in its `provides`. Any part of a
+  feature whose manifest names the service has it from `ctx.service(BROKER_THINGS)`, the broker's own workspace
   part among them; ask for it as you use it, since it is null where its person part does not run (a server).
 - **A provider's functions are guarded**: one that throws is taken as giving nothing, its error in the log alone.
   Where the person must read why (a key refused, a model not fetched yet), the contract has the failure given as a
@@ -567,7 +611,7 @@ decision's §7). It refuses, saying the kit, the declaration and how it no longe
   kit's types, or `@given`;
 - **what components give that an old one no longer satisfies**: a contribution, a provider contract, a theme or a
   language pack whose old type is not assignable to the new (a member a provider must now give). Every type an
-  exported `ExtensionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
+  exported `ContributionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
   provider must give is optional, or it is a major;
 - **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits.
 

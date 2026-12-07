@@ -2,7 +2,7 @@
 // serves, and the translations that serve them. The page speaks the newest inside; a page half whose manifest names an
 // older major is given its context and the services it asks for in that major's shape, and its contributions are
 // wrapped into the newest's contracts, as the host does for host halves (packages/host/src/features.ts).
-import { contributionsAsNewest, givenAs, pointsServed, servedBy, versionParts, type PointsServed } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, givenAs, pointsServed, servedBy, serviceName, versionParts, type PointsServed } from '@kuraa-writer/feature-kit';
 import * as formatKit from '@kuraa-writer/format-kit';
 import * as languageKit from '@kuraa-writer/language-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -46,7 +46,10 @@ export function pageAsServed(page: Page, named: { requires?: { readonly [point: 
     ...page,
     page: (newest: PageContext) => {
       // The newest's context, its own `service` giving each core service in the major named; the rest as it is.
-      const services: PageContext = Object.assign(Object.create(newest) as PageContext, { service: ((name: string) => givenAs(served, point(name), all[point(name)], newest.service(name as never))) as PageContext['service'] });
+      const services: PageContext = Object.assign(Object.create(newest) as PageContext, { service: ((asked: string | { readonly id: string }) => {
+        const name = point(serviceName(asked));
+        return givenAs(served, name, all[name], newest.service(asked as never));
+      }) as PageContext['service'] });
       const part: PagePart = page.page(givenAs<PageContext>(served, 'kuraa.page', all['kuraa.page'], services)) ?? {};
       return part.contributes ? { ...part, contributes: contributionsAsNewest(served, part.contributes) } : part;
     },

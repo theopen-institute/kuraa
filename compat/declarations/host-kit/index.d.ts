@@ -1,5 +1,5 @@
 import { Node, Mark, Schema } from 'prosemirror-model';
-import { AnyTranslation, ExtensionPoint, Json, Budget, Notice, Anchor, FeatureSettings, StandardSchemaV1, Person, Contributed, Contribution, RouteDef, RouteArgs, RouteInput, RouteReply, BytesReply, RouteAnswer } from '../feature-kit/index.js';
+import { AnyTranslation, ContributionPoint, Json, Budget, Notice, ServicePoint, Anchor, FeatureSettings, StandardSchemaV1, Person, Contributed, Contribution, RouteDef, RouteArgs, Offer, RouteInput, RouteReply, BytesReply, RouteAnswer } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 
 /** Who made a version, to label it in a conflict. */
@@ -671,7 +671,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.outside-links': "1.0";
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
-    readonly 'kuraa.backup-kinds': "1.0";
+    readonly 'kuraa.backup-kinds': "1.1";
 }>;
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -1159,7 +1159,13 @@ interface BaseContext {
      * `onContributions` tells as person parts start and stop. A person part has the core's of the person alone, never a
      * workspace's (`kuraa.rendered`: null) nor a workspace part's services, and a member of one that is a workspace's
      * (`DevicesService.rendered`, `workspace`, `kept` for one workspace) throws. Throws for one its manifest does not name.
+     *
+     * Asked by its point's token (0468): `ctx.service(RENDERED_SERVICE)`, `ctx.service(REFERENCE_LIBRARIES)`, which gives
+     * the service's type; refused (it throws) for a token of another major than its manifest names. By name, as before
+     * 0468, until host-kit's next planned major (0434 §2).
      */
+    service<T extends object>(point: ServicePoint<T>): T | null;
+    /** @deprecated Since 0468: by its point's token. */
     service<T extends object = object>(name: string): T | null;
     /**
      * A round on a clock (0417 §4), kept by the host: `due` every `ms`, the first after `first` ms (`ms` where unsaid).
@@ -1432,7 +1438,7 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      * rejects is logged and says nothing (undefined). Throws if its manifest
      * does not provide the point (`provides`, 0403).
      */
-    contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+    contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
     /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
     onContributions(fn: () => void): () => void;
     /**
@@ -1566,7 +1572,7 @@ interface PersonContext extends BaseContext {
      * while its broker is). Throws if its manifest does not provide the point (`provides`).
      * @since kuraa.host.person 1.0
      */
-    contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+    contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
     /**
      * Be told when what is contributed to its points may have changed: once every person part has started (one made
      * before another has none of that one's yet). Returns how to stop.
@@ -1589,10 +1595,11 @@ interface PersonPart {
      * Services it provides for the person (0427 §2: a broker's one service), each by a name under its feature's id
      * (`references.libraries`) that its manifest provides (0403): what any part of a feature whose manifest names it has
      * from `ctx.service(name)`, its own feature's workspace part among them, while the part runs. A name not under its id
-     * is logged and left out.
+     * is logged and left out. Given as offers (0468), `[offer(REFERENCE_LIBRARIES, libraries)]`; a map of names, as
+     * before 0468, is taken until host-kit's next planned major (0434 §2).
      * @since kuraa.host.person 1.0
      */
-    services?: {
+    services?: readonly Offer[] | {
         [name: string]: object;
     };
     /**
@@ -1611,9 +1618,10 @@ interface WorkspacePart {
     /**
      * Services it provides to other features' parts for this workspace, each by a name under its feature's id
      * (`library.cite`) that its manifest provides (0403): what a feature whose manifest names it has from
-     * `ctx.service(name)`, while both are on.
+     * `ctx.service(POINT)`, while both are on. Given as offers (0468), `[offer(POINT, service)]`; a map of names, as before
+     * 0468, is taken until host-kit's next planned major (0434 §2).
      */
-    services?: {
+    services?: readonly Offer[] | {
         [name: string]: object;
     };
     /**
@@ -1643,7 +1651,7 @@ interface WorkspacePart {
 interface CompileFolder {
     compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
 }
-declare const COMPILE_FOLDER: ExtensionPoint<CompileFolder>;
+declare const COMPILE_FOLDER: ContributionPoint<CompileFolder>;
 /**
  * Header fields for a document as it is made here (0182: its `kuraa-document-id`), by its path and its text as it is to
  * be written: asked of every feature in use, in turn, for each new document made with a header (New file, an import,
@@ -1657,7 +1665,7 @@ interface NewDocument {
         [field: string]: Json;
     } | null;
 }
-declare const NEW_DOCUMENT: ExtensionPoint<NewDocument>;
+declare const NEW_DOCUMENT: ContributionPoint<NewDocument>;
 /**
  * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy), as
  * it goes back to the document there: the text for their own file beside it there (null: none), or undefined to leave
@@ -1667,7 +1675,7 @@ declare const NEW_DOCUMENT: ExtensionPoint<NewDocument>;
 interface SendBackTo {
     send(o: SendBack): string | null | undefined;
 }
-declare const SEND_BACK: ExtensionPoint<SendBackTo>;
+declare const SEND_BACK: ContributionPoint<SendBackTo>;
 /**
  * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New
  * document, ＋), by its path, the file not made yet. Asked of the one that fills the slot (`draftText`) as its room
@@ -1678,7 +1686,7 @@ declare const SEND_BACK: ExtensionPoint<SendBackTo>;
 interface DraftText {
     text(path: string): Promise<string | null> | string | null;
 }
-declare const DRAFT_TEXT: ExtensionPoint<DraftText>;
+declare const DRAFT_TEXT: ContributionPoint<DraftText>;
 /**
  * Links of its own in what is about to be rendered (0182: `doc:` links), resolved: each by its address as written, to
  * a section of the book (`#` and its anchor) or to its words alone, and the text an autolink reads as. Asked of the
@@ -1687,12 +1695,12 @@ declare const DRAFT_TEXT: ExtensionPoint<DraftText>;
 interface RenderLinks {
     resolve(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
 }
-declare const RENDER_LINKS: ExtensionPoint<RenderLinks>;
+declare const RENDER_LINKS: ContributionPoint<RenderLinks>;
 /**
  * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
  * a linked document (`OutsideLinks`). Asked of every feature in use.
  */
-declare const OUTSIDE_LINKS: ExtensionPoint<OutsideLinks>;
+declare const OUTSIDE_LINKS: ContributionPoint<OutsideLinks>;
 /**
  * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
  * its name among `names` (what is directly in the folder); null for none. The core asks the one that fills the slot
@@ -1702,7 +1710,7 @@ declare const OUTSIDE_LINKS: ExtensionPoint<OutsideLinks>;
 interface FolderText {
     of(folder: string, names: readonly string[]): string | null;
 }
-declare const FOLDER_TEXT: ExtensionPoint<FolderText>;
+declare const FOLDER_TEXT: ContributionPoint<FolderText>;
 /**
  * A line for an automatic commit that changed one of its files (its companions, or a file by one of its `names`): "2
  * marks added"; null to say nothing (the core says what changed). Asked of the feature whose file it is; quick, and
@@ -1715,7 +1723,7 @@ interface CommitLine {
         after: string | null;
     }): string | null;
 }
-declare const COMMIT_LINE: ExtensionPoint<CommitLine>;
+declare const COMMIT_LINE: ContributionPoint<CommitLine>;
 /**
  * A kind of personal backup (0422, 0418's worked example): a place the core copies a workspace's history to and brings
  * it back from, for one person, at a git address. The core does the copying (each save pushed, fetched and merged every
@@ -1741,8 +1749,54 @@ interface BackupKind {
      * fetch and push there; over SSH, the person's own key, on a computer of theirs.
      */
     credential?: CredentialDeclaration;
+    /**
+     * Make a repository for a workspace on a site, with the token kept for that site (0466): where the person ticks it
+     * as they make a workspace, the core asks for one and keeps it as that workspace's backup. Absent: an address is
+     * always given.
+     * @since kuraa.backup-kinds 1.1
+     */
+    make?: BackupMaker;
 }
-declare const BACKUPS: ExtensionPoint<BackupKind>;
+/**
+ * What makes a repository for a backup on a site (0466): a private, empty one, named after the workspace, in the account
+ * the site's token reaches.
+ * @since kuraa.backup-kinds 1.1
+ */
+interface BackupMaker {
+    /** The sites it makes them on, as tokens are kept by (`github.com`): offered where a token for one is kept. */
+    sites: string[];
+    /** The hosts it reaches to make one (`api.github.com`): its `fetch` reaches them alone, over https. */
+    hosts: string[];
+    /** What is made, as the box offering it says (`'Back up to GitHub'`). */
+    label: string;
+    /**
+     * Make one: its https address, to push to. A name taken is not an error: another is chosen (`notes-2`). Throws, in
+     * words for people, where it could not be made (the token may not make repositories).
+     */
+    make(request: BackupMakeRequest, ctx: BackupMakeContext): Promise<{
+        url: string;
+    }>;
+}
+/** @since kuraa.backup-kinds 1.1 */
+interface BackupMakeRequest {
+    /** The workspace's name, as people gave it ('My novel'): what the repository is named after. */
+    name: string;
+    /** The site it is made on, one of `sites`. */
+    site: string;
+    /** The token kept for that site, and the user name kept with it. */
+    token: string;
+    user: string;
+}
+/** @since kuraa.backup-kinds 1.1 */
+interface BackupMakeContext {
+    /**
+     * The network, to the maker's `hosts` alone.
+     * @may network
+     */
+    fetch(input: string | URL, init?: RequestInit): Promise<Response>;
+    log(message: string): void;
+}
+declare const BACKUPS: ContributionPoint<BackupKind>;
 /** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
 interface OutsideLinks {
     statuses(): Promise<OutsideLinkView[]>;
@@ -1815,7 +1869,7 @@ interface OutsideLinkView {
  * link of one of `fields` (each by its name now or before 0207, `kuraa-` before it or not): each one's path, the field,
  * what it names, and its header's fields; each header read again only when its file changes.
  */
-declare const LINKED_DOCUMENTS_SERVICE = "linked-documents";
+declare const LINKED_DOCUMENTS_SERVICE: ServicePoint<LinkedDocumentsService>;
 /** The core's `linked-documents` service (LINKED_DOCUMENTS_SERVICE). */
 interface LinkedDocumentsService {
     find(fields: string[]): Promise<{
@@ -1831,7 +1885,7 @@ interface LinkedDocumentsService {
  * its text changes (its file's, or its room's where it is open), so that no component parses every document for
  * itself. Every document of a type with a title that this device holds, parsed by its own type.
  */
-declare const WORKSPACE_INDEX_SERVICE = "workspace-index";
+declare const WORKSPACE_INDEX_SERVICE: ServicePoint<WorkspaceIndexService>;
 /** A document as the workspace's index has it (WorkspaceIndexService). */
 interface IndexedDocument {
     path: string;
@@ -1869,7 +1923,7 @@ interface WorkspaceIndexService {
  * tablet: the Devices feature), and the workspace as such a file says where it came from. A workspace part's alone: a
  * person part has none (null).
  */
-declare const RENDERED_SERVICE = "rendered";
+declare const RENDERED_SERVICE: ServicePoint<RenderedService>;
 /** Where a PDF Kuraa made says it came from, in its document information (`KuraaOrigin`, 0181). */
 interface PdfOrigin {
     /** The workspace, by its first commit: the same in every copy of it, shared or not. */
@@ -1911,7 +1965,7 @@ interface RenderedService {
  * reads and writes documents with), for a part that reads or writes text in that type without importing the format
  * (references-zotero's notes, as Pandoc Markdown). Given to every part, a person part's too.
  */
-declare const DOCUMENT_TYPES_SERVICE = "document-types";
+declare const DOCUMENT_TYPES_SERVICE: ServicePoint<DocumentTypesService>;
 /** The core's service of document types on the host (DOCUMENT_TYPES_SERVICE). */
 interface DocumentTypesService {
     /** The document type by its id (`pandoc-markdown`): its `schema`, `parse` and `serialize`; null where this host has none such. */
@@ -1925,4 +1979,4 @@ interface DocumentTypesService {
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
 export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupKind, BaseContext, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };
+export type { BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };

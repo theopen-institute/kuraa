@@ -520,4 +520,4 @@ export function hashText(text: string): string {
 }
 export { ACKNOWLEDGMENT_GROUPS, acknowledgmentProblem, acknowledgmentsOf, type Acknowledgment, type AcknowledgmentGroup } from './acknowledgments.js';
 // What an identity's log and its vouches sign, as text: the host's and the browser's (0339).
-export { eventBody, eventHashText, identityIdText, nextDigestText, signedList, signedText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from './signed.js';
+export { eventBody, eventHashText, identityIdText, nextDigestText, signedList, signedText, vouchText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from './signed.js';

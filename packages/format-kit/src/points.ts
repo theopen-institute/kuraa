@@ -3,6 +3,10 @@
 // is said beside its constant; each member added within a major is marked `@since`, bare (`@since 3.2`) for
 // kuraa.format, `@since kuraa.block 1.1` for a block renderer's (kuraa-component check reads them, 0403 step 6). Plain
 // data, nothing imported.
+//
+// Beside each version, the point's kind (0468): a contribution point or a service point. A contribution point whose
+// owner passes what it gathers on to other components, through a service point or a frame of its own, is a provider
+// contract, and says what passes it on ("passed on by …").
 
 /** A point's version, as people and manifests write it: '3.2'. */
 export type PointVersion = `${number}.${number}`;
@@ -10,9 +14,11 @@ export type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 export const POINTS = Object.freeze({
   // A format: a document type's editor module, or a shown type's view.
-  'kuraa.format': '4.0',
+  // kuraa.format 4.1 (0468): a service asked for by its point's token (`FormatPageContext.service`), and offered as
+  // offers (`FormatPage.services`).
+  'kuraa.format': '4.1', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
-  'kuraa.block': '1.1',
+  'kuraa.block': '1.1', // contribution point, passed on by kuraa.blocks
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

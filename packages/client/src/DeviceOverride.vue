@@ -17,6 +17,8 @@ const props = defineProps<{
   kind?: 'value' | 'colour' | 'choices';
   /** Whether it may be set differently here (0241: not your name or colour). */
   offered?: boolean;
+  /** Settings set differently here with it, and given up with it: one group's (0463: the workspaces' order with their keys). */
+  also?: YouKey[];
 }>();
 /** Set differently here: for the setting to take focus, its value now being this device's. */
 const emit = defineEmits<{ set: [] }>();
@@ -27,8 +29,11 @@ const theirs = computed(() => {
   return typeof v === 'string' ? v : '';
 });
 
+function toggle(on: boolean) {
+  for (const key of [props.setting, ...(props.also ?? [])]) props.overrides.toggle(key, on);
+}
 function set() {
-  props.overrides.toggle(props.setting, true);
+  toggle(true);
   emit('set');
 }
 </script>
@@ -47,6 +52,6 @@ function set() {
     <span v-if="kind === 'choices'">{{ S.settings.otherDevicesChoices }}</span>
     <span v-else-if="!theirs">{{ S.settings.otherDevicesNone }}</span>
     <span v-else>{{ S.settings.otherDevicesUse }} <span v-if="kind === 'colour'" class="device-swatch" :style="{ background: theirs }" /><strong>{{ theirs }}</strong>.</span>
-    <button type="button" class="link" :data-testid="`use-yours-${setting}`" @click="overrides.toggle(setting, false)">{{ kind === 'choices' ? S.settings.useThose : S.settings.useThat }}</button>
+    <button type="button" class="link" :data-testid="`use-yours-${setting}`" @click="toggle(false)">{{ kind === 'choices' ? S.settings.useThose : S.settings.useThat }}</button>
   </p>
 </template>

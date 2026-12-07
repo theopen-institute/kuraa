@@ -9,7 +9,10 @@ your name, email and cursor colour, kept on this device (not synced) and saved a
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**
 (another computer or phone, or a browser on a server), **Sign out of this device…**, and, folded, recovering your identity, signing in here
-from another device, and the keys); and, where the app does not run the host itself, the host address and
+from another device, and the keys; your identity's key is kept in the system's key store, the Keychain, Credential Manager
+or the Secret Service, on that device only, never in a file: where the app has none, it is kept until Kuraa closes,
+so copy your identity and paste it when something asks for it, as a device without the key does,
+[0454](../decisions/0454-one-place-holds-your-identity.md)); and, where the app does not run the host itself, the host address and
 access code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
@@ -50,7 +53,10 @@ offers your libraries too (*From Zotero*; switch off any you do not cite from in
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
 any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
 ([decision 0195](../decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
-with or without Zotero; the key stays on your computer. The sidebar's **Library** (in the menu of the sidebar's header, beside the workspaces: it is yours, the same in every workspace) browses them (collections;
+with or without Zotero; the key stays on your computer. A CSL JSON file on your computer, which any reference
+manager exports (Zotero with Better BibTeX keeps one up to date; EndNote and Mendeley export one), is a library too:
+enter its whole path in the *CSL JSON file* row there. Kuraa only reads it, again whenever the library is updated, and
+the path stays on that computer. The sidebar's **Library** (in the menu of the sidebar's header, beside the workspaces: it is yours, the same in every workspace) browses them (collections;
 an item clicked shows it whole in the main area, its details, abstract, notes and files, its PDF beside them
 ([decision 0179](../decisions/0179-an-item-whole-in-the-main-area.md)); **Cite** or dragging, **Open in Zotero**, an item's notes read, edited in
 place in a window (in Zotero only), copied into the workspace or linked into it, the open document linked to
@@ -137,7 +143,7 @@ until something else is chosen, and where only one feature offers, there is noth
 (0417 §7).
 Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
-on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)); a
+on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a new one, [0454](../decisions/0454-one-place-holds-your-identity.md)); a
 feature reaches only the sites its component names (0417, the credentials step).
 A component may offer **extension points** of its own for others to build on, and Settings › Components
 says under each what it needs, what it adds to and what adds to it; components use each other's code only

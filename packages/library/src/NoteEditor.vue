@@ -10,7 +10,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { EditorReferences } from './contract.js';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
-import { EDITOR_EMBED, type EditorEmbed, type TextEditorHandle } from '@kuraa-writer/editor/contract';
+import { EDITOR_EMBED, type TextEditorHandle } from '@kuraa-writer/editor/contract';
 import { editing } from './store.js';
 import { S } from './strings.js';
 import type { ReferenceNoteEditing, ReferenceService } from './contract.js';
@@ -20,7 +20,7 @@ import { REFERENCE_SERVICE } from './contract.js';
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const SAVE_AFTER_MS = 3000;
 
-const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
+const refs: ReferenceService | undefined = props.ctx.service(REFERENCE_SERVICE) ?? undefined;
 
 const id = editing.value;
 const info = shallowRef<ReferenceNoteEditing | null>(null);
@@ -108,7 +108,7 @@ onMounted(async () => {
     version = i.draft?.version ?? i.note.version;
     state.value = i.draft ? 'unsent' : 'saved';
     // The core's editor of text that is not a file (`editor.embed`, 0417 §3).
-    const embed = props.ctx.service<EditorEmbed>(EDITOR_EMBED);
+    const embed = props.ctx.service(EDITOR_EMBED);
     if (!box.value || !embed) throw new Error(S.noEditor);
     editor = embed.text(box.value, {
       type: 'pandoc-markdown',

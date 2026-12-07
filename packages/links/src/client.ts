@@ -10,7 +10,7 @@
 // (`GET ids`), again whenever it says they changed. The header fields it owns, and those a past version restored
 // keeps, are its manifest's (`header`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_SETTINGS, SHELL_SURFACES_2, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, contribute, definePage, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_SETTINGS, SHELL_SURFACES_2, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
 import { documentHref, documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
@@ -75,7 +75,7 @@ const knownId = (path: string): string | null => {
 };
 
 /** A document's header fields set by the core, as a change of its own (an id given it). */
-const setHeader = (ctx: PageContext) => (path: string, fields: { [key: string]: unknown }) => ctx.service('kuraa.documents').setHeader(path, fields);
+const setHeader = (ctx: PageContext) => (path: string, fields: { [key: string]: unknown }) => ctx.service(KURAA_DOCUMENTS).setHeader(path, fields);
 
 /** The id to bookmark a document by: the one it carries, else one given it now; null where it may not be (by its path). */
 function bookmarkId(ctx: PageContext, file: NavigationFile): Promise<string | null> {

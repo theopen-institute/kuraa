@@ -13,7 +13,7 @@
       "formats": ["rmarkdown"]
     },
     "requires": {
-      "kuraa.format": "4.0",
+      "kuraa.format": "4.1",
       "kuraa.prosemirror": "1.1"
     },
     "uses": {

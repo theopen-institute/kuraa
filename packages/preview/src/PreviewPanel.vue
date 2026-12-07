@@ -8,19 +8,19 @@
 // has paired (decision 0181: a reMarkable), rendered first. A component (0089):
 // the rendering and the sending are the host's, asked through the core.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { browserStorage, type PageContext, type RenderFormat, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { KURAA_RENDERS, KURAA_TOOLS, browserStorage, type PageContext, type RenderFormat, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { megabytes, outputName, previewDocument, time } from './preview.js';
 import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
 import type { DeviceView } from '@kuraa-writer/devices/contract';
-import { DEVICE_SERVICE, type DeviceService } from '@kuraa-writer/devices/contract';
+import { DEVICE_SERVICE } from '@kuraa-writer/devices/contract';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
 /** The open document, as the surface's frame has it (beside the document, it has one). */
 const opened = props.surface.document!;
-const tools = ctx.service('kuraa.tools');
-const renders = ctx.service('kuraa.renders');
+const tools = ctx.service(KURAA_TOOLS);
+const renders = ctx.service(KURAA_RENDERS);
 
 /** The open document as the client follows it: its path, when it was last written to its file, edits not yet at the host. */
 const doc = shallowRef(opened.sync());
@@ -69,7 +69,7 @@ onBeforeUnmount(() => {
 
 // ── Devices (0181): those paired here that take a PDF, each a button beside the formats. A core from before them has none.
 // The Devices feature's (0298), while it is in use: none, and nothing is sent from here.
-const deviceService = ctx.service<DeviceService>(DEVICE_SERVICE);
+const deviceService = ctx.service(DEVICE_SERVICE);
 const devices = shallowRef<DeviceView[]>([]);
 async function loadDevices() {
   try {

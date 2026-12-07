@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { z } from 'zod';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { contribute, defineRoute, extensionPoint, pointsServed, servedProblems, translation, type PointsServed } from '@kuraa-writer/feature-kit';
+import { contribute, defineRoute, contributionPoint, pointsServed, servedProblems, translation, type PointsServed } from '@kuraa-writer/feature-kit';
 import { defineHost, route, type BaseContext, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { CORE_POINTS, manifestProblem, startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
@@ -20,8 +20,8 @@ interface Example1 { greet(name: string): string }
 interface Example2 { hello(who: { name: string }): string }
 interface Provider1 { id: string; say(): string }
 interface Provider2 { id: string; say(o: { loud: boolean }): string; icon: string }
-const EXAMPLE_1 = extensionPoint<Provider1>('test.example', 1);
-const EXAMPLE_2 = extensionPoint<Provider2>('test.example', 2);
+const EXAMPLE_1 = contributionPoint<Provider1>('test.example', 1);
+const EXAMPLE_2 = contributionPoint<Provider2>('test.example', 2);
 
 /**
  * The kits' tables, with test.example 2.0 serving 1.3, and a step of kuraa.host 5 of the test's own, which marks what it

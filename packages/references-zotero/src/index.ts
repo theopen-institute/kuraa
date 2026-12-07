@@ -8,7 +8,7 @@
 //
 // Sealed (0426 §3): it imports only what the host shares, and its own files and dependencies. It runs under Node only
 // (`runtimes`), so the programs that start a host under Node pass it (@kuraa-writer/run-components), not the phone's.
-import { contribute, defineHost, DOCUMENT_TYPES_SERVICE, type DocumentTypesService, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, DOCUMENT_TYPES_SERVICE, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { REFERENCE_SOURCES, type ReferenceAccount, type ReferenceLibraryInfo, type ReferenceSource } from '@kuraa-writer/references/contract';
 import { ZoteroApi, type ApiOptions } from './api.js';
 import { ZoteroLibrary } from './library.js';
@@ -80,7 +80,7 @@ export function zoteroSource(ctx: PersonContext, o: ZoteroOptions = {}): Referen
   let known: { mark: string; account: ReferenceAccount } | null = null;
   const kept = ctx.kept('account');
   const type = () => {
-    const t = ctx.service<DocumentTypesService>(DOCUMENT_TYPES_SERVICE)?.type('pandoc-markdown');
+    const t = ctx.service(DOCUMENT_TYPES_SERVICE)?.type('pandoc-markdown');
     if (!t) throw new Error('Notes are read and written as Pandoc Markdown, and this host has no such format on.');
     return t;
   };

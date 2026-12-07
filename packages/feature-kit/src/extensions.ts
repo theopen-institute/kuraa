@@ -16,16 +16,24 @@
 // A manifest's `requires` is for a component that is nothing without another's point.
 
 /**
- * An extension point: its id (the offering component's id, a dot, a name:
- * `files.rows`) and its version, carrying the type of what is contributed to
- * it. Made with extensionPoint(); compared by id and version, never by identity.
+ * A contribution point (0468): its id (the offering component's id, a dot, a name: `files.rows`) and its version,
+ * carrying the type of what is contributed to it. Made with contributionPoint(); compared by id and version, never by
+ * identity. A service point (`ServicePoint`) is the other kind of point: called, not contributed to.
  */
-export interface ExtensionPoint<T = unknown> {
+export interface ContributionPoint<T = unknown> {
   readonly id: string;
   readonly version: number;
   /** Never set: it carries the contributions' type. */
   readonly contribution?: T;
+  /** Never set: what keeps a service point's token from being taken for one (0468). */
+  readonly kind?: 'contribution';
 }
+
+/**
+ * A contribution point, by its name before 0468.
+ * @deprecated Since 0468: `ContributionPoint`. Kept until feature-kit's next planned major (0434 §2).
+ */
+export type ExtensionPoint<T = unknown> = ContributionPoint<T>;
 
 /**
  * A point's id: the offering component's id (FEATURE_ID: 'files', or one from elsewhere, 'acme.wordcloud'), a dot,
@@ -34,11 +42,84 @@ export interface ExtensionPoint<T = unknown> {
  */
 export const POINT_ID = /^([a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?)\.([a-z][a-zA-Z0-9-]{0,40})$/;
 
-/** A point's token, for its /contract entry: `extensionPoint<RowExtension>('files.rows', 1)`. */
-export function extensionPoint<T>(id: string, version: number): ExtensionPoint<T> {
-  if (!POINT_ID.test(id)) throw new Error(`"${id}" is not an extension point's id: its component's id, a dot, and a name (files.rows).`);
-  if (!Number.isInteger(version) || version < 1) throw new Error(`The extension point ${id} needs a version, a whole number from 1.`);
+/** A contribution point's token, for its /contract entry: `contributionPoint<RowExtension>('files.rows', 1)`. */
+export function contributionPoint<T>(id: string, version: number): ContributionPoint<T> {
+  if (!POINT_ID.test(id)) throw new Error(`"${id}" is not a point's id: its component's id, a dot, and a name (files.rows).`);
+  if (!Number.isInteger(version) || version < 1) throw new Error(`The point ${id} needs a version, a whole number from 1.`);
   return Object.freeze({ id, version });
+}
+
+/**
+ * A contribution point's token, by its name before 0468.
+ * @deprecated Since 0468: `contributionPoint`. Kept until feature-kit's next planned major (0434 §2).
+ */
+export const extensionPoint: <T>(id: string, version: number) => ContributionPoint<T> = contributionPoint;
+
+/**
+ * A service point (0468): its id (the offering component's id, a dot, a name: `references.libraries`; the core's under
+ * `kuraa.`) and its major, carrying the type of the service offered at it. Made with servicePoint(); asked for with
+ * `ctx.service(POINT)`, which gives that type, and offered from a part's `services` with `offer(POINT, service)`.
+ * Compared by id and version, never by identity: a part is given the major its manifest names (0434 §4), and a token of
+ * another major than the manifest's is refused.
+ */
+export interface ServicePoint<T extends object = object> {
+  readonly id: string;
+  readonly version: number;
+  readonly kind: 'service';
+  /** True on the core's own page services, which the page always gives: `ctx.service` gives them, never null. */
+  readonly always?: boolean;
+  /** Never set: it carries the service's type. */
+  readonly service?: T;
+}
+
+/** A service point's token, for its /contract entry: `servicePoint<ReferenceLibraries>('references.libraries', 1)`. */
+export function servicePoint<T extends object>(id: string, version: number): ServicePoint<T> {
+  if (!POINT_ID.test(id)) throw new Error(`"${id}" is not a point's id: its component's id, a dot, and a name (references.libraries).`);
+  if (!Number.isInteger(version) || version < 1) throw new Error(`The point ${id} needs a version, a whole number from 1.`);
+  return Object.freeze({ id, version, kind: 'service' as const });
+}
+
+/** A service offered at a service point (a part's `services`). */
+export interface Offer<T extends object = object> {
+  readonly point: ServicePoint<T>;
+  readonly service: T;
+}
+
+/** A service offered, its type checked against the point's: `services: [offer(REFERENCE_LIBRARIES, libraries)]`. */
+export function offer<T extends object>(point: ServicePoint<T>, service: T): Offer<T> {
+  return { point, service };
+}
+
+/**
+ * A part's services as it gives them: a list of offers (0468), or, as before it, a map of name to service (kept until
+ * the kits' next planned majors, 0434 §2).
+ */
+export type OfferedServices = readonly Offer[] | { readonly [name: string]: object };
+
+/** A part's services by name, whichever way it gave them (a list of offers, or a map); undefined for none. */
+export function servicesByName(given: OfferedServices | undefined): { [name: string]: object } | undefined {
+  if (!given) return undefined;
+  if (!Array.isArray(given)) return { ...(given as { readonly [name: string]: object }) };
+  const out: { [name: string]: object } = {};
+  for (const o of given as readonly Offer[]) if (o && typeof o === 'object' && o.point && typeof o.point.id === 'string') out[o.point.id] = o.service;
+  return out;
+}
+
+/** The offers among a part's services, each with its point's major (a map gives none). */
+export const offersOf = (given: OfferedServices | undefined): readonly Offer[] => (Array.isArray(given) ? (given as readonly Offer[]).filter((o) => !!o && typeof o === 'object' && !!o.point) : []);
+
+/** The name of a service asked for, by its token or (before 0468) by its name. */
+export const serviceName = (asked: string | { readonly id: string }): string => (typeof asked === 'string' ? asked : asked.id);
+
+/**
+ * Why a service may not be asked for, or offered, with this token: one of another major than the one its manifest names
+ * (`named`, `major.minor`), so that what it is given is not what its code expects. Null for a name (before 0468), for a
+ * point the manifest does not name (refused apart), and for a token of the major named.
+ */
+export function serviceMajorProblem(token: string | { readonly id: string; readonly version: number }, named: string | undefined): string | null {
+  if (typeof token === 'string' || named === undefined) return null;
+  const major = Number(named.split('.')[0]);
+  return major === token.version ? null : `its code is built against ${token.id} ${token.version}, but its manifest names ${token.id} ${named}: build it against the major its manifest names, or name the one it is built against`;
 }
 
 /** What a component brings to another's point: the point it was written for, and what it gives. */

@@ -17,7 +17,7 @@
 // made here after the folder was linked made a notebook there, its typed text sent as any linked notebook's is.
 // Changed on both sides: the device's kept, and said. With the switch off, put back as in step 1. A document moved out
 // of the link's folder leaves the folder link (its notebook still linked, alone), whatever the switch says.
-import { LINKED_DOCUMENTS_SERVICE, type Json, type LinkedDocumentsService, type OutsideLinks, type OutsideLinkView, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { LINKED_DOCUMENTS_SERVICE, type Json, type OutsideLinks, type OutsideLinkView, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { byView, fieldIn, folderName, kuraaField, linkerFields, linkerOf, pathForTitle, slugify, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { DeviceConnection, DeviceConnections, FolderLinkView, LibraryEntry } from './contract.js';
 import { baseOf, folderField, nameable, notebookField, type NotebookKept } from './notebooks.js';
@@ -108,7 +108,7 @@ const stubBody = (format: 'pdf' | 'epub', label: string) =>
 
 /** The folder links of one workspace: kept in step in the notebooks' rounds (`round`), made and undone from the Devices view. */
 export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnections | null, notebooks: FolderNotebooks) {
-  const linked = () => ctx.service<LinkedDocumentsService>(LINKED_DOCUMENTS_SERVICE);
+  const linked = () => ctx.service(LINKED_DOCUMENTS_SERVICE);
   const queue = ctx.serial();
   /** The links as last read, by their folder. */
   let known = new Map<string, FolderLink>();

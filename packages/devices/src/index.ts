@@ -75,14 +75,14 @@ export const devicesFeature = defineHost({
   // their PDFs linked to a library's (0251), in the part that is theirs (0298).
   person: devicesPart,
   workspace(ctx) {
-    const devices = () => ctx.service<DeviceConnections>(DEVICE_CONNECTIONS);
+    const devices = () => ctx.service(DEVICE_CONNECTIONS);
     /** The core's renders (`kuraa.rendered`): the PDF a document is sent as, and this workspace as an origin names it. */
     const rendered = (): RenderedService => {
-      const r = ctx.service<RenderedService>(RENDERED_SERVICE);
+      const r = ctx.service(RENDERED_SERVICE);
       if (!r) throw routeError('not-found', 'This host renders nothing for a workspace.');
       return r;
     };
-    const marks = new SentMarks(devices, async () => (await ctx.service<RenderedService>(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
+    const marks = new SentMarks(devices, async () => (await ctx.service(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
     // The folders linked whole (0465), kept in step first in each of the notebooks' rounds; their notebooks then kept as
     // any linked notebook is.
     let folders: ReturnType<typeof folderLinks> | null = null;

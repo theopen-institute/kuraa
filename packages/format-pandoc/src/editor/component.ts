@@ -8,4 +8,4 @@ import { pandocEditor, PANDOC_PAGE } from '../editor-contract.js';
 import { pandocPage, pandocPageService } from './page.js';
 import STYLES from './styles.css?inline';
 
-export default defineFormat({ type: pandocMarkdown, editor: pandocEditor, ...pandocPage(pandocMarkdown), styles: STYLES, services: { [PANDOC_PAGE]: pandocPageService } });
+export default defineFormat({ type: pandocMarkdown, editor: pandocEditor, ...pandocPage(pandocMarkdown), styles: STYLES, services: [{ point: PANDOC_PAGE, service: pandocPageService }] });

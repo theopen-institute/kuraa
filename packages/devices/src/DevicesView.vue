@@ -20,7 +20,7 @@ import { keepView, keptView, lastShown, type ListedLibrary } from './viewMemory.
 const props = defineProps<{ ctx: PageContext }>();
 
 /** The core's devices; absent in a core from before them. */
-const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
+const devices: DeviceService | undefined = props.ctx.service(DEVICE_SERVICE) ?? undefined;
 
 const was = keptView();
 const overview = shallowRef<DeviceOverview[] | null>(lastShown.overview);
@@ -30,7 +30,7 @@ const paired = computed(() => (overview.value ?? []).filter((d) => d.account));
 const unpaired = computed(() => (overview.value ?? []).filter((d) => !d.account));
 
 /** The person's PDF links (0251), to say that something moved to the trash is linked. */
-const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;
+const pdfLinks: PdfLinkService | undefined = props.ctx.service(PDF_LINKS_SERVICE) ?? undefined;
 
 /** Each device's library, as last listed, and what could not be. */
 type Library = ListedLibrary;

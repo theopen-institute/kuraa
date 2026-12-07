@@ -6,7 +6,10 @@
 // - A provider of References (0427 §3): a person's feature whose person part contributes the file as a source. Its
 //   "credential" is the file's path on this computer (absolute), kept as any key is, the person's alone: a file of
 //   theirs, never one in a workspace. Its one library is the file, read only: it has no notes and takes none.
-// - Not shipped: the tests' second source (packages/host/test/references.test.ts), passed with its manifest (`MANIFEST`).
+// - Shipped since 0426's eleventh question was taken up (7 December 2026): passed by @kuraa-writer/run-components
+//   beside Zotero, under Node alone. Its credential stays on the computer it was given to (no `travels`, no `seat`): a
+//   path means nothing on another computer, and a server's seats never name a file on the server. Still the host
+//   test's second source (packages/host/test/references.test.ts), with its manifest, package.json's `kuraa`.
 // - Its items are the file's entries, each by an address the same in no other library (the file's URL, and the
 //   entry's id after `#`), its citation key the entry's id. The file is read again as the library is brought up to
 //   date (Settings' Update, or as it is searched once stale).
@@ -137,16 +140,5 @@ export const fileFeature = defineHost({
   ],
   person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, fileSource(ctx))] }),
 });
-
-/** Its manifest (0403), as a host is given it beside the feature. */
-export const MANIFEST = {
-  id: 'references-file',
-  label: 'CSL JSON file',
-  scope: 'person',
-  onByDefault: true,
-  host: './src/index.ts',
-  brings: { features: ['references-file'] },
-  requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'references.sources': '1.0' },
-};
 
 export default fileFeature;

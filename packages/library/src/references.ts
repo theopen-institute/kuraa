@@ -71,7 +71,7 @@ export type LibraryAccess = ReturnType<typeof libraryAccess>;
 /** The person's libraries and what the workspace cites from them, for one workspace. */
 export function libraryAccess(ctx: WorkspaceContext) {
   /** The person's libraries service; null on a host that is not theirs. */
-  const service = () => ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES);
+  const service = () => ctx.service(REFERENCE_LIBRARIES);
   /** Their libraries switched on, opened: none on a host that is not theirs. */
   const opened = async (): Promise<OpenedLibrary[]> => (await service()?.opened()) ?? [];
   /** Their libraries switched on, for a route only they may use: refused on a host that is not theirs. */

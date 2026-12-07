@@ -16,7 +16,7 @@
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
 //                each defined once in ./routes.ts, for the host part and its pages
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks, type WorkspaceIndexService } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks } from '@kuraa-writer/host-kit';
 import { documentIdFields, documentIdIn, importOf, isImportPath, IMPORTED_FROM, newDocumentId, type Imported } from '@kuraa-writer/feature-kit/workspace';
 import type { IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -316,7 +316,7 @@ export const linksFeature = defineHost({
           await settled();
           // The workspace's index (0196, step 14), which reads each document once as it changes, for every component:
           // those linking to it by its path or by the id it carries.
-          const index = ctx.service<WorkspaceIndexService>(WORKSPACE_INDEX_SERVICE);
+          const index = ctx.service(WORKSPACE_INDEX_SERVICE);
           if (index) return { documents: (await index.linksTo(path)).map((d) => ({ path: d.path, title: d.title })) };
           // A core without the index (none before 2.14): each document read and parsed here.
           const id = ids.idOf(path);

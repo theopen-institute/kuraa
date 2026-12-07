@@ -24,7 +24,7 @@
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
-import { SHOWN_VIEW, type ShownPageLayer, type ShownView } from '@kuraa-writer/editor/contract';
+import { SHOWN_VIEW, type ShownPageLayer } from '@kuraa-writer/editor/contract';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import InkBar from './InkBar.vue';
 import PageInk from './PageInk.vue';
@@ -46,10 +46,10 @@ const arg = (props.tab.arg() ?? {}) as Arg;
 const workspace = props.tab.navigation.workspaceName();
 const label = arg.label ?? 'device';
 
-const devices: DeviceService | undefined = props.ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
+const devices: DeviceService | undefined = props.ctx.service(DEVICE_SERVICE) ?? undefined;
 
 // Its own service (0298): the same for every view of links in the page, so each hears what another does.
-const pdfLinks: PdfLinkService | undefined = props.ctx.service<PdfLinkService>(PDF_LINKS_SERVICE) ?? undefined;
+const pdfLinks: PdfLinkService | undefined = props.ctx.service(PDF_LINKS_SERVICE) ?? undefined;
 
 const doc = shallowRef<DeviceDocument | null>(null);
 /** Its pages as the device draws them (0252), where it can say. */
@@ -353,7 +353,7 @@ function layerOf(layer: ShownPageLayer) {
 }
 
 /** The page's view of PDFs (`shown.view`): the PDF drawn into its box, the layer over each page, as it comes. */
-const viewer = props.ctx.service<ShownView>(SHOWN_VIEW);
+const viewer = props.ctx.service(SHOWN_VIEW);
 const pdfBox = useTemplateRef<HTMLElement>('pdfBox');
 let unmountPdf: (() => void) | null = null;
 watch([pdf, pdfBox], ([blob, box]) => {

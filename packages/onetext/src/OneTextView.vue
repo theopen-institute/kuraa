@@ -10,7 +10,7 @@
 // (`onetext.seams`, 0192: Join), shown as it is pointed at.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
-import { EDITOR_EMBED, type EditorEmbed, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
+import { EDITOR_EMBED, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { SEAMS, type SeamAction } from './contract.js';
 import { chosenSections, nextDocument, sections, type Section } from './sections.js';
 import { S } from './strings.js';
@@ -68,7 +68,7 @@ const editors = new Map<string, EmbeddedEditor>();
 const targets = new Map<string, HTMLElement>();
 const made = ref(new Set<string>());
 // The editor inside the view (`editor.embed`, 0417 §3; the text editor's, 0423 step 4).
-const embed = ctx.service<EditorEmbed>(EDITOR_EMBED);
+const embed = ctx.service(EDITOR_EMBED);
 const cannot = !embed;
 
 function make(path: string): EmbeddedEditor | null {

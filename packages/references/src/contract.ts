@@ -12,7 +12,7 @@
 // Items are given as CSL JSON, so nothing outside a provider depends on its source's own schema. Plain types, two
 // constants and a pure function: no framework, no state. Members added within 1.x say `@since references.sources 1.n`
 // or `@since references.libraries 1.n`.
-import { extensionPoint, type DeviceHighlight, type DeviceInk, type Json, type ShownGlyphPage } from '@kuraa-writer/feature-kit';
+import { contributionPoint, servicePoint, type DeviceHighlight, type DeviceInk, type Json, type ShownGlyphPage } from '@kuraa-writer/feature-kit';
 
 /** An item as CSL JSON: `type`, `title`, `author`, `issued`, … (only what a source has). */
 export type CslItem = Record<string, unknown>;
@@ -298,11 +298,11 @@ export interface ReferenceSource {
   onAccount(fn: () => void): () => void;
 }
 
-/** References' provider contract (`references.sources` 1.0): a provider's manifest requires it, so it is off while References is. */
-export const REFERENCE_SOURCES = extensionPoint<ReferenceSource>('references.sources', 1);
+/** References' provider contract (`references.sources` 1.0), passed on by its service point `references.libraries`: a provider's manifest requires it, so it is off while References is. */
+export const REFERENCE_SOURCES = contributionPoint<ReferenceSource>('references.sources', 1);
 
-/** References' service (`references.libraries` 1.0), by name: `ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES)`. */
-export const REFERENCE_LIBRARIES = 'references.libraries';
+/** References' service point (`references.libraries` 1.0): `ctx.service(REFERENCE_LIBRARIES)`. */
+export const REFERENCE_LIBRARIES = servicePoint<ReferenceLibraries>('references.libraries', 1);
 
 /** One of the person's libraries switched on, opened: its source, what it is, and its copy. */
 export interface OpenedLibrary {

@@ -2,7 +2,7 @@
 export const S = {
   label: 'Reference libraries',
   about: 'For citing with @ and browsing in the Library. Your choices here follow you to each of your computers; a key stays on the computer it is entered on unless you share it.',
-  noSources: 'No reference library can be reached here: Kuraa reaches Zotero on a computer of yours.',
+  noSources: 'No reference library can be reached here: Kuraa reaches Zotero, or a CSL JSON file, on a computer of yours.',
   noKey: (label: string) => `Add your ${label} key to see its libraries:`,
   addKey: (label: string) => `${label}’s key ›`,
   libraries: 'Searched when you type @',

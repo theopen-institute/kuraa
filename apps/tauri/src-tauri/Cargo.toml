@@ -49,6 +49,8 @@ tar = "0.4"
 reqwest = { version = "0.13", default-features = false }
 # The system's key store (src/keystore.rs, decision 0391, step 4): the Keychain, Credential Manager, the Secret Service.
 keyring = "4"
+# Its entries built with store-specific modifiers (keystore.rs: Windows credentials kept on this machine, not roaming).
+keyring-core = "1"
 
 # The iOS app's own (src/mobile.rs, 0399): its Swift, as a plugin (apps/ios/plugin).
 [target.'cfg(target_os = "ios")'.dependencies]

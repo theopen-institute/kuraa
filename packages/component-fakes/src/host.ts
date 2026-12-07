@@ -4,7 +4,7 @@
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
 import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
 import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
-import type { BaseContext, BroughtExportStyle, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
+import type { BaseContext, BroughtExportStyle, OtherWorkspaceStyle, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
 import { KEPT_NAME } from '@kuraa-writer/host-kit';
 import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal, settingsBySchema } from './base.js';
 
@@ -164,6 +164,11 @@ export interface FakeHostOptions extends FakeBaseOptions {
   live?: { [path: string]: string };
   /** The export styles the host's components bring (0471, step 4): none where unsaid. */
   exportStyles?: BroughtExportStyle[];
+  /**
+   * The person's other workspaces' export styles (0471, step 4: `otherWorkspaces`), each with its files: none where
+   * unsaid. The test may change them (the context's `otherStyles`), as another workspace's commits would.
+   */
+  otherStyles?: (OtherWorkspaceStyle & { files: { name: string; bytes: Uint8Array }[] })[];
   /** Its settings for the workspace, as the workspace keeps them: given as its schema makes them, where it has one. */
   settings?: FeatureSettings;
   /** You: this host's person's identity ID (FAKE_ME where unsaid; null: none yet). */
@@ -198,6 +203,8 @@ export interface FakeHostContext extends WorkspaceContext, FakeBase {
   readonly files: Map<string, string>;
   /** Those of them that are bytes (given as `bytes`, or made by `create` from bytes), as they are. */
   readonly fileBytes: Map<string, Uint8Array>;
+  /** The other workspaces' styles it reads, as given; the test changes them as another workspace's commits would. */
+  readonly otherStyles: (OtherWorkspaceStyle & { files: { name: string; bytes: Uint8Array }[] })[];
   /** What it keeps for the workspace beside the person's keys, by name (0427 §5); null for a host that keeps nobody's. */
   readonly yoursFiles: Map<string, string> | null;
   /** Its commits: writes, header fields set, moves, files made, edits. */
@@ -222,6 +229,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   const suffixes = f?.companions ?? [];
   const files = new Map(Object.entries(o.files ?? {}));
   const fileBytes = new Map(Object.entries(o.bytes ?? {}));
+  const otherStyles = [...(o.otherStyles ?? [])];
   for (const [p, b] of fileBytes) files.set(p, new TextDecoder().decode(b));
   // Its text changed: bytes no longer.
   const asText = (p: string) => void fileBytes.delete(p);
@@ -242,6 +250,17 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
     readBytes: async (path) => fileBytes.get(path) ?? (files.has(path) ? new TextEncoder().encode(files.get(path)) : null),
     live: async (path) => o.live?.[path] ?? null,
     exportStyles: async () => o.exportStyles ?? [],
+    otherWorkspaces: {
+      styles: async () => {
+        check('workspaces.styles', 'reads the export styles of your other workspaces');
+        return otherStyles.map(({ files: _files, ...s }) => s);
+      },
+      styleFiles: async (workspace, styleId) => {
+        check('workspaces.styles', 'reads the export styles of your other workspaces');
+        const s = otherStyles.find((x) => x.workspace === workspace && x.id === styleId);
+        return s ? { version: s.version, files: s.files } : null;
+      },
+    },
     shownText: async (path) => o.shownText?.[path] ?? null,
     write: async (path, text, w) => {
       check(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${path}` : `writes ${path}`);
@@ -319,6 +338,26 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       commit(made.map((x) => x.path), c.message, c.by);
       return { created: made.map((x) => x.path), skipped: [] };
     },
+    // A folder's files made these (kuraa.host 6.2): those there not among them taken away, in the same commit.
+    replaceFolder: async (given, made, c) => {
+      check('workspace.delete', `replaces the files of ${given}`);
+      const folder = given.replace(/\/+$/, '');
+      if (/^\.git(\/|$)/.test(folder) || folder === '.kuraa') throw new Error(`The fake may not replace the files of ${folder}`);
+      const out = made.find((x) => !x.path.startsWith(`${folder}/`));
+      if (out) throw new Error(`${out.path} is not in ${folder}, whose files these replace`);
+      const gone = [...files.keys()].filter((p) => p.startsWith(`${folder}/`) && !made.some((x) => x.path === p));
+      for (const p of gone) {
+        files.delete(p);
+        fileBytes.delete(p);
+      }
+      for (const x of made) {
+        files.set(x.path, x.text ?? new TextDecoder().decode(x.bytes ?? new Uint8Array()));
+        if (x.bytes && x.text === undefined) fileBytes.set(x.path, x.bytes);
+        else fileBytes.delete(x.path);
+      }
+      commit([...made.map((x) => x.path), ...gone], c.message, c.by);
+      return { created: made.map((x) => x.path), skipped: [] };
+    },
     history: o.history ?? { log: async () => [], changes: async () => ({}), read: async (at) => at.map(() => null) },
     edited: async () => o.edited ?? [],
     deviceData: o.deviceData ?? null,
@@ -354,6 +393,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   return Object.assign(ctx, fake, {
     files,
     fileBytes,
+    otherStyles,
     yoursFiles: yours.files,
     commits,
     async emit<E extends keyof FeatureEvents>(event: E, payload: FeatureEvents[E]) {

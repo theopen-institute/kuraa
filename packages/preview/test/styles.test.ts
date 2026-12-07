@@ -8,7 +8,7 @@ import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { callRoute } from '@kuraa-writer/host-kit';
 import { fakeHostContext } from '@kuraa-writer/component-fakes';
 import { previewFeature } from '../src/index.js';
-import { CHOOSE, DEFAULT, SAVE, STYLES } from '../src/routes.js';
+import { CHOOSE, DEFAULT, SAVE, STYLES, UPDATE_STYLE } from '../src/routes.js';
 import { freeId, headerStyle, NO_FIELDS, readDefault, readStyleFile, STARTERS, starterFile, writeDefault, writeStyleFile } from '../src/styles.js';
 
 describe('a style’s file', () => {
@@ -162,6 +162,66 @@ describe('Preview’s style routes', () => {
     await expect(callRoute(routes, CHOOSE, { body: { path: 'a.md', style: 'acme.house/bad' } })).rejects.toThrow(/Acme House’s style bad cannot be used: run.sh is not a file a style brings/);
     await expect(callRoute(routes, CHOOSE, { body: { path: 'a.md', style: 'acme.gone/memo' } })).rejects.toThrow(/No component on this host brings the style acme.gone\/memo/);
     expect(ctx.files.has('.kuraa/styles/bad/style.yml')).toBe(false);
+  });
+
+  it('offers the styles of the person’s other workspaces, imports one when chosen, and brings it up to date from there by hand', async () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const W = 'a1b2c3d4e5f6a7b8';
+    const ctx = fakeHostContext({
+      feature: previewFeature,
+      files: { 'a.md': '---\ntitle: A\n---\n', '.kuraa/styles/memo/style.yml': 'name: Our memo\n' },
+      typeOf: (p) => (p.endsWith('.md') ? markdown : undefined),
+      otherStyles: [
+        { workspace: W, name: 'Thesis', id: 'memo', version: 'aaaaaaa1', yml: 'name: Memo\nfontsize: 11\n', files: [{ name: 'style.yml', bytes: enc('name: Memo\nfontsize: 11\n') }, { name: 'fonts/Old.ttf', bytes: new Uint8Array([1]) }, { name: 'memo.css', bytes: enc('p {}') }] },
+      ],
+    });
+    const routes = (await previewFeature.workspace!(ctx))!.routes!;
+    const listed = await callRoute(routes, STYLES, { query: { path: 'a.md' } });
+    expect(listed.others.map((s) => [s.id, s.name, s.from, s.fields.fontsize])).toEqual([[`@${W}/memo`, 'Memo', 'Thesis', 11]]);
+
+    // Imported under an id of its own (memo is this workspace's), saying where it is from and at which version.
+    expect(await callRoute(routes, CHOOSE, { body: { path: 'a.md', style: `@${W}/memo` } })).toEqual({ style: 'memo-2' });
+    expect(ctx.files.get('.kuraa/styles/memo-2/style.yml')).toBe(`# Thesis’s style (@${W}/memo, version aaaaaaa1), imported: Update from Thesis brings it up to date (0471).\nname: Memo\nfontsize: 11\n`);
+    expect(ctx.fileBytes.get('.kuraa/styles/memo-2/fonts/Old.ttf')).toEqual(new Uint8Array([1]));
+    expect(ctx.commits.at(-2)!.message).toBe('Add Thesis’s style Memo');
+    const after = await callRoute(routes, STYLES, { query: { path: 'a.md' } });
+    expect(after.others).toEqual([]);
+    expect(after.styles.find((s) => s.id === 'memo-2')!.imported).toEqual({ from: 'Thesis', here: true, behind: false });
+    expect(after.styles.find((s) => s.id === 'memo')!.imported).toBeUndefined();
+    expect(await callRoute(routes, UPDATE_STYLE, { body: { id: 'memo-2' } })).toEqual({ id: 'memo-2', changed: false });
+
+    // Changed there: behind, and brought up to date in one commit, files it has no more taken away.
+    ctx.otherStyles[0] = { ...ctx.otherStyles[0]!, version: 'bbbbbbb2', yml: 'name: Memo\nfontsize: 12\n', files: [{ name: 'style.yml', bytes: enc('name: Memo\nfontsize: 12\n') }, { name: 'fonts/New.ttf', bytes: new Uint8Array([2]) }, { name: 'memo.css', bytes: enc('p { margin: 0 }') }] };
+    expect((await callRoute(routes, STYLES, {})).styles.find((s) => s.id === 'memo-2')!.imported).toEqual({ from: 'Thesis', here: true, behind: true });
+    const commits = ctx.commits.length;
+    expect(await callRoute(routes, UPDATE_STYLE, { body: { id: 'memo-2' } })).toEqual({ id: 'memo-2', changed: true });
+    expect(ctx.commits.length).toBe(commits + 1);
+    expect(ctx.commits.at(-1)!.message).toBe('Update the style Memo from Thesis');
+    expect(ctx.files.get('.kuraa/styles/memo-2/style.yml')).toContain('version bbbbbbb2');
+    expect(ctx.files.get('.kuraa/styles/memo-2/style.yml')).toContain('fontsize: 12');
+    expect(ctx.files.get('.kuraa/styles/memo-2/memo.css')).toBe('p { margin: 0 }');
+    expect(ctx.files.has('.kuraa/styles/memo-2/fonts/Old.ttf')).toBe(false);
+    expect(ctx.fileBytes.get('.kuraa/styles/memo-2/fonts/New.ttf')).toEqual(new Uint8Array([2]));
+    expect((await callRoute(routes, STYLES, {})).styles.find((s) => s.id === 'memo-2')!.imported!.behind).toBe(false);
+
+    // That workspace gone from this computer: said so, and nothing to update from.
+    ctx.otherStyles.length = 0;
+    expect((await callRoute(routes, STYLES, {})).styles.find((s) => s.id === 'memo-2')!.imported).toEqual({ from: 'Thesis', here: false, behind: false });
+    await expect(callRoute(routes, UPDATE_STYLE, { body: { id: 'memo-2' } })).rejects.toThrow(/Thesis is not on this computer/);
+    await expect(callRoute(routes, UPDATE_STYLE, { body: { id: 'memo' } })).rejects.toThrow(/not one imported/);
+    await expect(callRoute(routes, CHOOSE, { body: { path: 'a.md', style: `@${W}/gone` } })).rejects.toThrow(/No workspace on this computer has the style/);
+  });
+
+  it('offers no other workspace’s styles where it may not read them', async () => {
+    const ctx = fakeHostContext({
+      feature: previewFeature,
+      may: ['workspace.edit', 'workspace.header', 'workspace.create'],
+      files: { 'a.md': '---\ntitle: A\n---\n' },
+      typeOf: (p) => (p.endsWith('.md') ? markdown : undefined),
+      otherStyles: [{ workspace: 'a1b2c3d4e5f6a7b8', name: 'Thesis', id: 'memo', version: 'aaaaaaa1', yml: 'name: Memo\n', files: [] }],
+    });
+    const routes = (await previewFeature.workspace!(ctx))!.routes!;
+    expect((await callRoute(routes, STYLES, {})).others).toEqual([]);
   });
 
   it('makes a style the workspace’s default, or none', async () => {

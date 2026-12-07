@@ -232,6 +232,7 @@
           "workspace.move",
           "workspace.delete",
           "workspace.live",
+          "workspaces.styles",
           "notify",
           "network"
         ]

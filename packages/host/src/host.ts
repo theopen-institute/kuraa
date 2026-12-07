@@ -10,7 +10,7 @@ import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
 import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
-import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type OtherWorkspaces, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
 import { HostFeatures, keptAs } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
@@ -233,6 +233,8 @@ export interface HostOptions {
   languages?: HostLanguage[];
   /** Export styles the components named bring (0471, step 4), offered to host parts (WorkspaceContext.exportStyles). */
   exportStyles?: BroughtExportStyle[];
+  /** The export styles of the person's other workspaces on this computer (0471, step 4): a hub's own gives them, a server's none. */
+  otherStyles?: OtherWorkspaces;
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
@@ -1695,6 +1697,11 @@ export class Host {
   }
 
   /** New files, all or none, in one commit for each space they go into (0116: importing). */
+  /** A folder's files made these, in one commit, those there not among them taken away (0471, step 4: file-making.ts). */
+  replaceFolder(folder: string, files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by: PresenceUser | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+    return this.making.replaceFolder(folder, files, o);
+  }
+
   createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
   }
@@ -1895,6 +1902,7 @@ export class Host {
       },
       convert: (name, bytes, o) => this.convertFile(name, bytes, o),
       create: (files, o) => this.createFiles(files, o),
+      replaceFolder: (folder, files, o) => this.replaceFolder(folder, files, o),
       setHeader: (path, fields) => this.setHeader(path, fields),
       renameFile: async (from, to, o) => (await renameFile(this, from, to, { ...(o.title !== undefined ? { title: o.title } : {}), ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
       deleteFile: async (path, o) => (await deleteFile(this, path, { ...(o.message ? { message: o.message } : {}), by: creditFor(o.by) })).commit,
@@ -1929,6 +1937,7 @@ export class Host {
       gitDir: () => this.git.gitDir(),
       liveText: (p) => this.liveTextOf(p),
       exportStyles: () => this.options.exportStyles ?? [],
+      ...(this.options.otherStyles ? { otherStyles: this.options.otherStyles } : {}),
       shownText: (p) => this.shownText(p),
       isShown: (p) => !this.typeFor(p) && !!shownTypeFor(this.shown, p),
       // About a document: the pages with it open, through its rooms. About none: every page, through the change feed

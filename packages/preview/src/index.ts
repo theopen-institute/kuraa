@@ -12,25 +12,47 @@
 //   it changes   documents' headers (`style:`), .kuraa/styles.yml, .kuraa/styles/<id>/ (a style's folder, made whole
 //                from a style file)
 import { routeError } from '@kuraa-writer/feature-kit';
-import { defineHost, route, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { CHOOSE, DEFAULT, SAVE, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES } from './routes.js';
-import { checkStyleFiles, isTextFile, nameFromFile, packStyle, STYLE_FILE_EXTENSION, unpackStyle } from './style-file.js';
-import { broughtComment, broughtKey, freeId, headerStyle, NO_STYLE, originOf, readDefault, readStyleFile, STARTERS, starterFile, STYLES_DIR, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
+import { defineHost, route, type OtherWorkspaceStyle, type PartRoute, type Person, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { CHOOSE, DEFAULT, SAVE, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, UPDATE_STYLE } from './routes.js';
+import { checkStyleFiles, isTextFile, nameFromFile, packStyle, STYLE_FILE_EXTENSION, unpackStyle, type StyleFileEntry } from './style-file.js';
+import { broughtComment, broughtKey, freeId, headerStyle, importedComment, importedFrom, NO_STYLE, originOf, withFirstLine, workspaceStyleKey, type ImportedFrom, readDefault, readStyleFile, STARTERS, starterFile, STYLES_DIR, STYLES_FILE, styleFile, styleIdOf, writeDefault, writeStyleFile, type StyleSummary } from './styles.js';
 
-/** The workspace's styles, by id, in their names' order; and, of those copied from a component's, the key each came from. */
-async function workspaceStyles(ctx: WorkspaceContext): Promise<{ styles: StyleSummary[]; copied: Map<string, string> }> {
-  const styles: StyleSummary[] = [];
+/**
+ * The workspace's styles, by id, in their names' order (each imported one with where it is from); of those copied from a
+ * component's or another workspace's, the key each came from.
+ */
+async function workspaceStyles(ctx: WorkspaceContext): Promise<{ styles: (StyleSummary & { from?: ImportedFrom })[]; copied: Map<string, string> }> {
+  const styles: (StyleSummary & { from?: ImportedFrom })[] = [];
   const copied = new Map<string, string>();
   for (const p of await ctx.list()) {
     const id = styleIdOf(p);
     if (id === null) continue;
     const text = await ctx.read(p);
     if (text === null) continue;
-    styles.push(readStyleFile(id, text));
-    const from = originOf(text);
-    if (from && !copied.has(from)) copied.set(from, id);
+    const from = importedFrom(text);
+    styles.push({ ...readStyleFile(id, text), ...(from ? { from } : {}) });
+    const key = originOf(text);
+    if (key && !copied.has(key)) copied.set(key, id);
   }
   return { styles: styles.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), copied };
+}
+
+/** The person's other workspaces' styles, where it may read them and this host gives them; none otherwise. */
+const otherStyles = (ctx: WorkspaceContext): Promise<OtherWorkspaceStyle[]> => ctx.otherWorkspaces.styles().catch(() => []);
+
+/** Another workspace's style or a component's, checked as a style file is, copied into the workspace under an id none has. */
+async function copyIn(ctx: WorkspaceContext, s: { id: string; files: StyleFileEntry[]; firstLine: string; what: string }, by: Person | null | undefined): Promise<string> {
+  const checked = checkStyleFiles(s.files);
+  if ('problem' in checked) throw routeError('bad-request', `${s.what} ${s.id} cannot be used: ${checked.problem}`);
+  const yml = new TextDecoder().decode(checked.files[0]!.bytes);
+  const name = readStyleFile(s.id, yml).name;
+  const taken = [...(await ctx.list()).map(styleIdOf).filter((id): id is string => id !== null), ...STARTERS.map((x) => x.id)];
+  const id = taken.includes(s.id) ? freeId(name, taken) : s.id;
+  await ctx.create(
+    checked.files.map((f, i) => ({ path: `${STYLES_DIR}/${id}/${f.name}`, ...(i === 0 ? { text: withFirstLine(s.firstLine, yml) } : isTextFile(f.name) ? { text: new TextDecoder().decode(f.bytes) } : { bytes: f.bytes }) })),
+    { message: `Add ${s.what} ${name}`, by },
+  );
+  return id;
 }
 
 /**
@@ -49,19 +71,17 @@ async function have(ctx: WorkspaceContext, key: string, by: Person | null | unde
   }
   const copied = (await workspaceStyles(ctx)).copied.get(key);
   if (copied) return copied;
+  // Another workspace's (@<its key>/<id>), as it last committed it.
+  if (key.startsWith('@')) {
+    const [workspace, id] = key.slice(1).split('/') as [string, string];
+    const other = (await otherStyles(ctx)).find((s) => s.workspace === workspace && s.id === id);
+    const got = other ? await ctx.otherWorkspaces.styleFiles(workspace, id) : null;
+    if (!other || !got) throw routeError('not-found', `No workspace on this computer has the style ${key}`);
+    return copyIn(ctx, { id, files: got.files, firstLine: importedComment(other.name, workspace, id, got.version), what: `${other.name}’s style` }, by);
+  }
   const brought = (await ctx.exportStyles()).find((s) => broughtKey(s.component, s.id) === key);
   if (!brought) throw routeError('not-found', `No component on this host brings the style ${key}`);
-  const checked = checkStyleFiles(brought.files);
-  if ('problem' in checked) throw routeError('bad-request', `${brought.label}’s style ${brought.id} cannot be used: ${checked.problem}`);
-  const yml = new TextDecoder().decode(checked.files[0]!.bytes);
-  const name = readStyleFile(brought.id, yml).name;
-  const taken = [...files.map(styleIdOf).filter((id): id is string => id !== null), ...STARTERS.map((s) => s.id)];
-  const id = taken.includes(brought.id) ? freeId(name, taken) : brought.id;
-  await ctx.create(
-    checked.files.map((f, i) => ({ path: `${STYLES_DIR}/${id}/${f.name}`, ...(i === 0 ? { text: broughtComment(brought.label, key) + yml } : isTextFile(f.name) ? { text: new TextDecoder().decode(f.bytes) } : { bytes: f.bytes }) })),
-    { message: `Add ${brought.label}’s style ${name}`, by },
-  );
-  return id;
+  return copyIn(ctx, { id: brought.id, files: brought.files, firstLine: broughtComment(brought.label, key), what: `${brought.label}’s style` }, by);
 }
 
 export const previewFeature = defineHost({
@@ -80,10 +100,20 @@ export const previewFeature = defineHost({
             return { ...readStyleFile(key, yml ? new TextDecoder().decode(yml.bytes) : ''), from: s.label };
           })
           .filter((s) => !copied.has(s.id));
+        const theirs = await otherStyles(ctx);
+        const others = theirs
+          .map((s) => ({ ...readStyleFile(workspaceStyleKey(s.workspace, s.id), s.yml), from: s.name }))
+          .filter((s) => !copied.has(s.id));
         return {
-          styles,
+          // An imported style says where it is from, and whether it has changed there since (where that workspace is here).
+          styles: styles.map(({ from, ...s }) => {
+            if (!from) return s;
+            const there = theirs.find((t) => t.workspace === from.workspace && t.id === from.id);
+            return { ...s, imported: { from: there?.name ?? from.name, here: !!there, behind: !!there && there.version !== from.version } };
+          }),
           starters: STARTERS.filter((s) => !styles.some((w) => w.id === s.id)),
           brought,
+          others,
           default: readDefault(await ctx.read(STYLES_FILE)),
           named,
         };
@@ -111,6 +141,27 @@ export const previewFeature = defineHost({
         const style = { name: body.name, description: body.description, fields: body.fields };
         await ctx.edit(styleFile(id), (text) => writeStyleFile(text, style), { message: body.id ? `Change the style ${body.name}` : `Add the style ${body.name}`, by: person });
         return { id };
+      })),
+      // A style imported from another workspace brought up to date by hand: its folder replaced by that workspace's, as it
+      // last committed it (what was changed here given up, as an import's update is), where it has changed there.
+      route(UPDATE_STYLE, ({ body, person }) => one(async () => {
+        const text = await ctx.read(styleFile(body.id));
+        const from = text === null ? null : importedFrom(text);
+        if (!from) throw routeError('bad-request', `The style ${body.id} is not one imported from another workspace`);
+        const got = await ctx.otherWorkspaces.styleFiles(from.workspace, from.id).catch(() => null);
+        if (!got) throw routeError('not-found', `${from.name} is not on this computer, or no longer has the style ${from.id}`);
+        if (got.version === from.version) return { id: body.id, changed: false };
+        const checked = checkStyleFiles(got.files);
+        if ('problem' in checked) throw routeError('bad-request', `${from.name}’s style ${from.id} cannot be used: ${checked.problem}`);
+        const yml = new TextDecoder().decode(checked.files[0]!.bytes);
+        const name = readStyleFile(body.id, yml).name;
+        const folder = `${STYLES_DIR}/${body.id}`;
+        await ctx.replaceFolder(
+          folder,
+          checked.files.map((f, i) => ({ path: `${folder}/${f.name}`, ...(i === 0 ? { text: withFirstLine(importedComment(from.name, from.workspace, from.id, got.version), yml) } : isTextFile(f.name) ? { text: new TextDecoder().decode(f.bytes) } : { bytes: f.bytes }) })),
+          { message: `Update the style ${name} from ${from.name}`, by: person },
+        );
+        return { id: body.id, changed: true };
       })),
       // A style's folder, as one file to save.
       route(STYLE_AS_FILE, async ({ query }) => {

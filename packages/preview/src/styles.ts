@@ -197,10 +197,39 @@ export const starterFile = (s: StyleSummary): string => writeStyleFile(null, s).
 
 /** A style a component brings, by its key: the component's id and its folder's name (acme.house/manuscript). */
 export const broughtKey = (component: string, id: string): string => `${component}/${id}`;
-const KEY_IN_COMMENT = /^#[^\n]*\(([A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[a-z0-9][a-z0-9_-]{0,63})\)/;
+const KEY_IN_COMMENT = /^#[^\n]*\((@?[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[a-z0-9][a-z0-9_-]{0,63})[),]/;
 
-/** The component's style a workspace's was copied from, as its first line says ("(acme.house/manuscript)"); null for any other. */
+/**
+ * The style a workspace's was copied from, as its first line says: a component's ("(acme.house/manuscript)"), or
+ * another workspace's ("(@<its key>/memo, version …)"); null for any other.
+ */
 export const originOf = (source: string): string | null => KEY_IN_COMMENT.exec(source)?.[1] ?? null;
+
+/** A style of another of the person's workspaces, by its key: `@`, the workspace's key, and its id there (@3f9a…/memo). */
+export const workspaceStyleKey = (workspace: string, id: string): string => `@${workspace}/${id}`;
+
+/** A style imported from another workspace, as its copy's first line says: from which, what it is called, and its version there. */
+export interface ImportedFrom {
+  key: string;
+  workspace: string;
+  id: string;
+  name: string;
+  version: string;
+}
+const IMPORTED = /^# (.{1,200})’s style \((@([0-9a-z-]{8,80})\/([a-z0-9][a-z0-9_-]{0,63})), version ([0-9a-f]{7,64})\)/;
+
+/** Where a workspace's style was imported from, and its version then; null for one not imported. */
+export function importedFrom(source: string): ImportedFrom | null {
+  const m = IMPORTED.exec(source);
+  return m ? { name: m[1]!, key: m[2]!, workspace: m[3]!, id: m[4]!, version: m[5]! } : null;
+}
+
+/** The first line of another workspace's style imported into this one: where it is from, and its version there. */
+export const importedComment = (name: string, workspace: string, id: string, version: string): string =>
+  `# ${name.replace(/[\n’]/g, ' ')}’s style (${workspaceStyleKey(workspace, id)}, version ${version}), imported: Update from ${name.replace(/\n/g, ' ')} brings it up to date (0471).\n`;
+
+/** A style's style.yml with its first line saying where it is from: in place of the one there, where it said so. */
+export const withFirstLine = (line: string, yml: string): string => line + (KEY_IN_COMMENT.test(yml) ? yml.slice(yml.indexOf('\n') + 1) : yml);
 
 /** The first line of a component's style copied into a workspace, saying where it came from. */
 export const broughtComment = (label: string, key: string): string => `# ${label}’s style (${key}), copied into this workspace when it was first used: yours to change (0471).\n`;

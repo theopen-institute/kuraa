@@ -67,6 +67,7 @@ import SettingsDialog from './SettingsDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
 import PresentSign from './PresentSign.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
+import YoursSection from './YoursSection.vue';
 import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
@@ -1421,6 +1422,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
               <button type="button" class="primary" data-testid="add-workspace-button" @click="addingWorkspace = true">{{ S.app.addWorkspace }}</button>
               <button v-if="canOpenFolder" type="button" data-testid="open-folder-button" @click="openFolder">{{ S.app.openFolder }}</button>
             </div>
+            <!-- Yours on your other devices (0376), offered here too (0458), with how far this device has heard from them. -->
+            <YoursSection v-if="canAdd" :hub="hubApi" testid="empty-yours" @copy="(w) => void openYours(w)" />
           </div>
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
@@ -1545,6 +1548,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @added="workspaceAdded"
       @cancel="addingWorkspace = false"
       @open-folder="addingWorkspace = false; openFolder()"
+      @open-yours="(w) => { addingWorkspace = false; void openYours(w); }"
     />
     <SettingsWindow
       v-if="settingsOpen"

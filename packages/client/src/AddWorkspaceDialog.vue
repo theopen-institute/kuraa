@@ -5,20 +5,22 @@
 // called what it calls itself (0061), or the three words of a pairing code
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
-// openFolder).
+// openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0458), each copied here
+// by the app's Open here…, which asks first.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer } from './api.js';
+import type { HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
+import YoursSection from './YoursSection.vue';
 
 const props = defineProps<{
   hub: HubApi;
   /** A folder of the host's computer can be opened as a workspace (the desktop app, or a host's owner). */
   canOpenFolder?: boolean;
 }>();
-const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: [] }>();
+const emit = defineEmits<{ added: [workspace: HubWorkspace]; cancel: []; openFolder: []; openYours: [w: YourWorkspace] }>();
 
 const mode = ref<'new' | 'join' | 'folder'>('new');
 const name = ref('');
@@ -134,6 +136,7 @@ async function submit() {
   <ModalDialog labelledby="add-workspace-title" @escape="onEscape" @backdrop="onEscape">
     <form class="modal naming add-workspace" data-testid="add-workspace" @submit.prevent="submit">
       <h2 id="add-workspace-title">{{ S.addWorkspace.title }}</h2>
+      <YoursSection v-if="!busy && !made" :hub="hub" testid="add-workspace-yours" @copy="(w) => emit('openYours', w)" />
       <div class="segmented" role="group" :aria-label="S.addWorkspace.how">
         <button type="button" :class="{ active: mode === 'new' }" :aria-pressed="mode === 'new'" data-testid="add-workspace-new" :disabled="busy || !!made" @click="mode = 'new'; error = null">{{ S.addWorkspace.newFolder }}</button>
         <button type="button" :class="{ active: mode === 'join' }" :aria-pressed="mode === 'join'" data-testid="add-workspace-join" :disabled="busy || !!made" @click="mode = 'join'; error = null">{{ S.addWorkspace.join }}</button>

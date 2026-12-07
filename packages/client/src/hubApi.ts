@@ -66,6 +66,15 @@ export interface YourWorkspace {
   backups?: string[];
 }
 
+/** Your workspaces offered here, with how far this device has heard from your others (0458). */
+export interface YoursNow {
+  workspaces: YourWorkspace[];
+  /** Your settings are still being brought from another device of yours: none of your workspaces are known yet. */
+  arriving: boolean;
+  /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
+  computers: { name: string; online: boolean; lastSeen: number | null }[];
+}
+
 /** A pairing code shown (0171): waiting for the other computer, or how it ended. */
 export type PairingState = 'waiting' | 'paired' | 'expired' | 'refused' | 'cancelled';
 export interface PairingOffer { id: string; code: string; expires: number }
@@ -322,8 +331,13 @@ export class HubApi extends HostApi {
    * that hold it, by name; null where the hub keeps no settings of yours.
    */
   async yours(): Promise<YourWorkspace[] | null> {
+    return (await this.yoursNow())?.workspaces ?? null;
+  }
+  /** The same, with whether your settings are still arriving and when this device last heard from your others (0458). */
+  async yoursNow(): Promise<YoursNow | null> {
     try {
-      return (await this.json<{ workspaces: YourWorkspace[] }>('/hub/api/yours')).workspaces;
+      const r = await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours');
+      return { workspaces: r.workspaces, arriving: r.arriving ?? false, computers: r.computers ?? [] };
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;

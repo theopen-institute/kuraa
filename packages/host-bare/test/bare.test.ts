@@ -275,7 +275,10 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       throw new Error(`${(e as Error).message}\n${h.output()}`, { cause: e });
     }
     await h.stop();
-  });
+    // Longer than any one of its waits (30 s each, twice that with KURAA_TEST_SLOW=2) with time for the rest, so a wait
+    // that fails says so with the host's output above, not cut short by the test's limit (on Windows, where the
+    // backup's push never came, the limit came first and said only that time was up).
+  }, 90_000 * SLOW);
 
   describe('with a host under Node', () => {
     let testnet: Testnet;

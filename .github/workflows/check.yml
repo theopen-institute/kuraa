@@ -207,8 +207,14 @@ jobs:
       # this and the other pieces are there), where it has never run: there a failure warns and holds no release up
       # (continue-on-error) until it has passed; then this is to hold it up as on a Mac.
       # A hang a failure too, not six hours of Check held (candidate 0.24.1: Windows' stayed after its backup test failed).
-      - run: pnpm exec vitest run packages/host-bare/test/bare.test.ts
+      - id: bare
+        run: pnpm exec vitest run packages/host-bare/test/bare.test.ts
         continue-on-error: ${{ matrix.name != 'macos' }}
         timeout-minutes: 15
         env:
           KURAA_TEST_SLOW: '2'
+      # The step passes as it fails there (continue-on-error), and the job looks green: said on the run, to be looked at
+      # after each full run and worked on until it passes (the owner, 2026-12-07).
+      - if: steps.bare.outcome == 'failure'
+        shell: bash
+        run: echo "::warning title=The host under Bare failed on ${{ matrix.name }}::Not yet holding a release up (continue-on-error); see the step above for which tests and why."

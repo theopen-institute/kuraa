@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys, readInviteLink, startHub, type Person, type RunningHub } from '@kuraa-writer/host';
-import { listServer, pairedServer, pairServer, startServer, type RunningServer } from '../src/index.js';
+import { listServer, pairedServer, pairServer, peopleServer, startServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 let testnet: Testnet;
@@ -114,6 +114,47 @@ describe('your servers (0442)', () => {
     expect(await pairedServer(s.data)).toEqual([]);
     expect((await laptop.call<{ servers: Shown[] }>('/hub/api/servers')).body.servers).toEqual([]);
     expect((await laptop.call(`/hub/api/servers/${s.key}/add/${notes.body.workspace.id}`, { method: 'POST' })).status).toBe(404);
+  }, 240_000);
+
+  it('its owner and admins (0451): the owner by `pair --owner`, an admin by the owner’s words; the admin’s new workspace held; the role handed on; an admin leaving', async () => {
+    const keys = await personKeys();
+    const ada = await keys.createPerson('Ada', join(tmp('ada'), 'person.json'));
+    const bob = await keys.createPerson('Bob', join(tmp('bob'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const studio = await computer(bob, 'Studio');
+    const s = await server();
+    type WithRole = Shown & { role: 'owner' | 'admin' | null };
+    type People = { owner: { id: string; name: string } | null; admins: { id: string; name: string }[]; you: string | null; me: string };
+
+    // Ada the owner, by the words `server pair --owner` shows, typed in Pair a server…: no pairing, a role.
+    const offer = await pairServer(s.data, 'owner');
+    const paired = await laptop.call<{ server: WithRole }>('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) });
+    expect(paired.status).toBe(201);
+    expect(paired.body.server).toMatchObject({ key: s.key, role: 'owner', newWorkspaces: true });
+    expect(await pairedServer(s.data)).toEqual([]);
+    const people = await laptop.call<People>(`/hub/api/servers/${s.key}/people`);
+    expect(people.body).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', me: ada.id });
+
+    // Her words make Bob an admin; his workspace made with the server ticked is held by it.
+    const words = await laptop.call<{ code: string }>(`/hub/api/servers/${s.key}/admin-words`, { method: 'POST' });
+    expect(words.status).toBe(201);
+    const bobs = await studio.call<{ server: WithRole }>('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: words.body.code }) });
+    expect(bobs.body.server).toMatchObject({ key: s.key, role: 'admin' });
+    // An admin is shown the people, but may not change them.
+    expect((await studio.call<People>(`/hub/api/servers/${s.key}/people`)).body.admins).toEqual([{ id: bob.id, name: 'Bob' }]);
+    expect((await studio.call(`/hub/api/servers/${s.key}/admin-words`, { method: 'POST' })).status).toBe(400);
+    const made = await studio.call<{ servers?: { key: string; error?: string }[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Sketches', servers: [s.key] }) });
+    expect(made.body.servers).toEqual([{ key: s.key, name: bobs.body.server.name }]);
+    await until(async () => (await listServer(s.data)).some((w) => w.name === 'Sketches' && w.in), 90_000, 'the server to hold Sketches');
+
+    // The role handed to Bob: Ada shown as an admin now, on her side too.
+    expect((await laptop.call(`/hub/api/servers/${s.key}/people/${bob.id}/owner`, { method: 'POST' })).status).toBe(200);
+    expect((await laptop.call<{ servers: WithRole[] }>('/hub/api/servers')).body.servers[0]?.role).toBe('admin');
+    expect(await peopleServer(s.data)).toEqual({ owner: { id: bob.id, name: 'Bob' }, admins: [{ id: ada.id, name: 'Ada' }] });
+
+    // Ada removes the server from her list: she leaves its admins.
+    expect((await laptop.call(`/hub/api/servers/${s.key}`, { method: 'DELETE' })).body).toEqual({ unpaired: true, left: true });
+    expect(await peopleServer(s.data)).toEqual({ owner: { id: bob.id, name: 'Bob' }, admins: [] });
   }, 240_000);
 
   it('takes back only its own link where a hand-off fails, not one an admin made meanwhile', async () => {

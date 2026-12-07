@@ -662,8 +662,11 @@ export class Web {
       }
       if (path === '/vault' && method === 'POST') {
         const { credential, sealed } = await readJson(req);
-        // On a shared computer, only for the passkey made as it signed in (joining, recovering there), as it did.
-        if (!(session.shared && session.made && credential === session.credential && fresh(session))) this.mayChange(session);
+        // The passkey made as this session signed in (joining, recovering, approved), sealing its keys the first time:
+        // taken however long ago that was (0473 M5: the page that asks has nothing to confirm with, and the keys it
+        // holds are lost when it closes). Anything else, as any change to how the seat is signed in to.
+        const first = session.made && typeof credential === 'string' && credential === session.credential && !(credential in (await this.o.seats.vault(seat.id)));
+        if (!first) this.mayChange(session);
         if (typeof credential !== 'string' || !(await this.o.seats.present(seat.id)).length) return send(res, 400, { error: 'Your keys are not kept in your browser here' });
         try {
           await this.o.seats.seal(seat.id, credential, sealed);

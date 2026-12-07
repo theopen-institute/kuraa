@@ -1160,6 +1160,18 @@ export class Identity {
   }
 
   /**
+   * Whether the workspace's secret was made anew at or after `at` by a device still in (0473 M7): one a device now out
+   * made, dated ahead before its key's revocation reached the others (a stolen device's), says nothing, as applySecret
+   * passes it over too.
+   */
+  async secretSince(at: number): Promise<boolean> {
+    const ws = await this.workspace();
+    const records = await this.records();
+    const { out } = await this.devices(records);
+    return records.some((r) => r.kind === 'secret' && (!ws || r.workspace === ws.id) && !out.has(r.by) && r.at >= at);
+  }
+
+  /**
    * Make the workspace's secret anew, on record (passed on to the members, never
    * to a removed device): devices find each other by it, so a device removed,
    * which knew the old one, can no longer find them. The new one is the secret

@@ -273,7 +273,10 @@ function join(): void {
     show(el('h1', { textContent: 'Joining…' }), el('p', { className: 'muted', textContent: 'Copying the workspace to your place on this server. This can take a moment.' }));
     try {
       const done = await call<{ name: string; credential: string }>('/join/finish', { ask, response, events: [icp], seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } });
-      lockKeys(done.credential, { v: 1, id, identity: identity.secretKey, present: present.secretKey }, () => saveRecoveryKey(done.name, recovery, [icp], 'Joined'));
+      // The recovery key first (0473 M5): until the passkey seals them, the keys are in this page alone, and with it
+      // a page closed or a sealing refused loses nothing that cannot be recovered.
+      const keys: Unsealed = { v: 1, id, identity: identity.secretKey, present: present.secretKey };
+      saveRecoveryKey(done.name, recovery, [icp], 'Joined', { label: 'Continue', testid: 'auth-open', run: async () => lockKeys(done.credential, keys, intoApp) });
     } catch (e) {
       join();
       document.querySelector('.error')!.textContent = (e as Error).message;

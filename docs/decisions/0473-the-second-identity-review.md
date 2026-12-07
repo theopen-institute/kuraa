@@ -205,6 +205,12 @@ admins (M9); then the low findings.
   step 2 ties the app's approvals. Where the identity is in the app, the browser is approved with no key for changes to
   the workspace, and says to approve it from the app for one. A page from before that seals its own key is still
   taken as before.
+- **Step 7, keys not lost on joining; a lost device's secret** (M5, M7). Joining with only a browser, the recovery key
+  is shown first, while the keys are in the page alone, and the passkey seals them after; and the first sealing for
+  the passkey a session was signed in by as it was made is taken however long after (`/vault`), any other only with
+  the passkey used lately, as before. A lost device's revocation makes the workspace's secret anew unless a device
+  still in made one since (`Identity.secretSince`): one the lost device made, dated ahead before its revocation
+  reached the others, no longer stops it, as `applySecret` already passed it over.
 
 ## Order
 
@@ -214,4 +220,5 @@ admins (M9); then the low findings.
 4. W2: the Remove dialog.
 5. W1: servers from any device.
 6. M6: a browser approved from another.
-7. M5, M7, M9; then the low findings and W3, W4.
+7. M5, M7.
+8. M9; then the low findings and W3, W4.

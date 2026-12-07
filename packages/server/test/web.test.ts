@@ -515,7 +515,15 @@ describe('a server’s web side (0170)', () => {
     const prf = globalThis.crypto.getRandomValues(new Uint8Array(32));
     const sealed = await web.seal(await web.sealingKey(prf), { v: 1, id, identity: identity.secretKey, present: present.secretKey });
     expect((await browser.call('/auth/api/vault', { credential: 'not-his', sealed })).status).toBe(400);
+    // Sealed some minutes after joining (0473 M5: he saved his recovery key first): taken for the passkey he joined with,
+    // the first time; sealed again for it, or for another, only once he confirms it is him.
+    const sessionsFile = join(s.data, 'seats', seat.id, 'sessions.json');
+    const aged = (JSON.parse(readFileSync(sessionsFile, 'utf8')) as { verified?: number }[]).map((x) => ({ ...x, verified: Date.now() - 6 * 60_000 }));
+    writeFileSync(sessionsFile, JSON.stringify(aged));
+    expect((await browser.call('/auth/api/me')).body).toMatchObject({ confirmed: false });
+    expect((await browser.call('/auth/api/vault', { credential: 'not-his', sealed })).status).toBe(403);
     expect((await browser.call('/auth/api/vault', { credential: joined.body.credential, sealed })).status).toBe(200);
+    expect((await browser.call('/auth/api/vault', { credential: joined.body.credential, sealed })).status).toBe(403);
     expect((await browser.call('/auth/api/vault')).body).toEqual({ present: [present.publicKey], sealed: { [joined.body.credential]: sealed } });
 
     // A change to the workspace: built by his seat, signed in his browser by his present key once he confirms it.

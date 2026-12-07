@@ -181,7 +181,11 @@ workspace is. Adding a device of yours takes them to it. The desktop app and `pn
 host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
 `KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
 browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
-where it is kept.
+where it is kept. Some can be kept on one device only, a change made there then staying there: in Settings ›
+Components › You, the menu beside **Document formats** (formatting as you type) and the one beside **Features**
+(which are shown) are each **Default**, the same on all your devices, or **This device**
+([0486](../decisions/0486-component-choices-default-or-this-device.md)); your email and your workspaces' keys by **Set
+differently on this device** beside them, as the pointer is on them ([0241](../decisions/0241-set-differently-on-this-device.md)).
 
 Devices running different versions of kuraa can work together. Each tells the others how it merges
 (a version, and the document types that merge on their own); where two differ, only the one with

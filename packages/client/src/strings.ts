@@ -1361,6 +1361,17 @@ export const S = {
     tierHostOther: 'What this host has and lets code do, for everyone using it. Only whoever runs it changes it.',
     tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it.`,
     tierYou: 'How it works for you alone.',
+    /**
+     * A kind of your choices the same on all your devices, or kept on this one (0486): a menu beside its heading in the
+     * You tab.
+     */
+    deviceChoice: {
+      default: 'Default',
+      here: 'This device',
+      items: { formats: 'Formatting as you type', features: 'Which features are shown' } as Record<'formats' | 'features', string>,
+      label: (what: string) => `${what}: Default or This device`,
+      about: 'Default: the same on all your devices. This device: a change made here stays here. Set back to Default, this device takes your other devices’ choices.',
+    },
     tierEmpty: 'Nothing is decided here.',
     /** A feature yours to show only once the workspace has it on. */
     offForWorkspace: 'Off for this workspace: shown for you once it is on there.',

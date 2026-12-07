@@ -194,6 +194,20 @@ describe('your settings’ workspace (0205)', () => {
       expect((await call('/hub/api/you/themes/own-1/font?file=Other.woff2')).status).toBe(404);
       expect((await call('/hub/api/you/themes/own-1', { method: 'PUT', body: JSON.stringify({ theme: { label: 1 } }) })).status).toBe(400);
       expect(await (await call('/hub/api/you/themes/own-1', { method: 'DELETE' })).json()).toEqual({ themes: [] });
+      // Your own export styles (0471, step 5): kept in the store's styles/, offered to every workspace's host as yours.
+      const ws = await call('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
+      const wid = ((await ws.json()) as { workspace: { id: string } }).workspace.id;
+      const others = h.hub.hostOf(wid)!.host.options.otherStyles!;
+      const kept = await others.keepYours({ id: 'memo', files: [{ name: 'style.yml', bytes: new TextEncoder().encode('name: Memo\n') }], replacing: false });
+      expect(kept.id).toBe('memo');
+      expect(existsSync(join(youDir, 'styles/memo/style.yml'))).toBe(true);
+      const offered = await others.styles();
+      expect(offered).toEqual([{ workspace: kept.workspace, name: 'your styles', id: 'memo', version: kept.version, yml: 'name: Memo\n', yours: true }]);
+      expect((await others.styleFiles(kept.workspace, 'memo'))?.version).toBe(kept.version);
+      // Another by the same id, not in place of it: an id of its own.
+      expect((await others.keepYours({ id: 'memo', files: [{ name: 'style.yml', bytes: new TextEncoder().encode('name: Memo 2\n') }], replacing: false })).id).toBe('memo-2');
+      await others.removeYours('memo');
+      expect((await others.styles()).map((s) => s.id)).toEqual(['memo-2']);
       expect(existsSync(join(youDir, 'settings.json'))).toBe(true);
       // Your name changed: your identity's too (0292), its keys as they were.
       expect((await readPerson(process.env.KURAA_PERSON))?.name).toBe('Ada');

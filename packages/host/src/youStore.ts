@@ -433,6 +433,11 @@ export class YouKeeper {
   }
 
   /** Your personal backups (0422), every workspace's; null where this host does not keep your settings. */
+  /** Your pages told your settings changed: a style of yours kept or taken away here (0471, step 5). */
+  told(): void {
+    this.o.changed?.();
+  }
+
   /** Your own themes (0471, step 5), or null where this host does not keep your settings. */
   async themes(): Promise<NamedTheme[] | null> {
     if (!this.running) return null;

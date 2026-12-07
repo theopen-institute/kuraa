@@ -37,7 +37,7 @@ const Style = z.object({
   name: z.string(),
   description: z.string().nullable(),
   /** A workspace's style imported from another workspace: which, whether it is on this computer, and whether it has changed there since. */
-  imported: z.object({ from: z.string(), here: z.boolean(), behind: z.boolean() }).optional(),
+  imported: z.object({ from: z.string(), yours: z.boolean(), here: z.boolean(), behind: z.boolean() }).optional(),
   fields: FIELDS.extend({
     // As a file has them, which may be what the editor would not save: shown, and checked when the style renders.
     mainfont: z.string().nullable(),
@@ -67,6 +67,10 @@ export const STYLES = defineRoute({
     brought: z.array(Style.extend({ from: z.string() })),
     /** Those of the person's other workspaces on this computer, each by its key (its `id` here), with the workspace's name. */
     others: z.array(Style.extend({ from: z.string() })),
+    /** Your own (0471, step 5), kept with your settings, each by its key as another workspace's is. */
+    yours: z.array(Style.extend({ from: z.string() })),
+    /** Whether a style can be kept as one of yours here (where this host keeps your settings). */
+    keepsYours: z.boolean(),
     default: z.string().nullable(),
     /** What the document's header names (`style:`), as written: an id, a style's file, `none`; null where it names none. */
     named: z.string().nullable(),
@@ -128,4 +132,20 @@ export const UPDATE_STYLE = defineRoute({
   path: 'update-style',
   body: z.object({ id: z.string('id: the style').regex(STYLE_ID, 'id: the style') }),
   reply: z.object({ id: z.string(), changed: z.boolean() }),
+});
+
+/** A style of the workspace kept as one of yours (0471, step 5): its key among yours. */
+export const SAVE_TO_YOURS = defineRoute({
+  method: 'POST',
+  path: 'save-to-yours',
+  body: z.object({ id: z.string('id: the style').regex(STYLE_ID, 'id: the style') }),
+  reply: z.object({ key: z.string() }),
+});
+
+/** The style of yours a workspace's came from taken away from yours (0471, step 5). */
+export const REMOVE_YOURS = defineRoute({
+  method: 'POST',
+  path: 'remove-yours',
+  body: z.object({ id: z.string('id: the style').regex(STYLE_ID, 'id: the style') }),
+  reply: z.object({}),
 });

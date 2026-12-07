@@ -56,7 +56,7 @@ export type Runtime = (typeof RUNTIMES)[number];
  * on this computer (0471, step 4: `otherWorkspaces`), tell the person something, and reach the network (a feature's
  * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials').
  */
-export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'notify', 'network'] as const;
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'you.styles', 'notify', 'network'] as const;
 
 /** A point's id: a word, then dot-separated words (kuraa.page, files.rows, platform.menuBar, acme.wordcloud.shapes). */
 export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;

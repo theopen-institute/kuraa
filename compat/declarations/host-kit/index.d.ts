@@ -1106,6 +1106,8 @@ interface OtherWorkspaceStyle {
     id: string;
     version: string;
     yml: string;
+    /** One of your own styles (0471, step 5), kept with your settings: `workspace` is then your settings' store's key. */
+    yours?: boolean;
 }
 /**
  * A style of another workspace, its files as that workspace last committed them, each by its place in its folder.
@@ -1128,6 +1130,31 @@ interface OtherWorkspaces {
     styles(): Promise<OtherWorkspaceStyle[]>;
     /** One style's files, by its workspace's key and its id; null where it is not there (or is larger than a style may be). */
     styleFiles(workspace: string, id: string): Promise<OtherWorkspaceStyleFiles | null>;
+    /** Whether your own styles are kept here (0471, step 5): where this host keeps your settings. */
+    keepsYours(): Promise<boolean>;
+    /**
+     * A style kept as one of your own (0471, step 5), with your settings, offered in every workspace of yours: its files,
+     * in place of the one of yours by its id where `replacing`, else under its id or one like it that none of yours has.
+     * Its key (your settings' store's), its id there, and its version. Rejects where your settings are not kept here.
+     * @may you.styles
+     */
+    keepYours(style: {
+        id: string;
+        files: {
+            name: string;
+            bytes: Uint8Array;
+        }[];
+        replacing: boolean;
+    }): Promise<{
+        workspace: string;
+        id: string;
+        version: string;
+    }>;
+    /**
+     * One of your own styles taken away (0471, step 5); the copies workspaces made of it stay as they are.
+     * @may you.styles
+     */
+    removeYours(id: string): Promise<void>;
 }
 interface NewFile {
     path: string;

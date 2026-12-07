@@ -13,6 +13,9 @@ type ShownText = NonNullable<Awaited<ReturnType<WorkspaceContext['shownText']>>>
 type ShownType = NonNullable<ReturnType<PersonContext['shownType']>>;
 
 /** What a fake base context is told. */
+/** Your settings' store's key, in a fake: the workspace your own styles are from (0471, step 5). */
+export const YOURS_KEY = 'f0f0f0f0f0f0f0f0';
+
 export interface FakeBaseOptions {
   /** Its feature's id: `test` where unsaid. */
   id?: string;
@@ -169,6 +172,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
    * unsaid. The test may change them (the context's `otherStyles`), as another workspace's commits would.
    */
   otherStyles?: (OtherWorkspaceStyle & { files: { name: string; bytes: Uint8Array }[] })[];
+  /** Whether your own styles are kept (0471, step 5): yes where unsaid. */
+  keepsYours?: boolean;
   /** Its settings for the workspace, as the workspace keeps them: given as its schema makes them, where it has one. */
   settings?: FeatureSettings;
   /** You: this host's person's identity ID (FAKE_ME where unsaid; null: none yet). */
@@ -230,6 +235,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   const files = new Map(Object.entries(o.files ?? {}));
   const fileBytes = new Map(Object.entries(o.bytes ?? {}));
   const otherStyles = [...(o.otherStyles ?? [])];
+  let yourVersions = 0;
   for (const [p, b] of fileBytes) files.set(p, new TextDecoder().decode(b));
   // Its text changed: bytes no longer.
   const asText = (p: string) => void fileBytes.delete(p);
@@ -259,6 +265,29 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
         check('workspaces.styles', 'reads the export styles of your other workspaces');
         const s = otherStyles.find((x) => x.workspace === workspace && x.id === styleId);
         return s ? { version: s.version, files: s.files } : null;
+      },
+      // Your own styles (kuraa.host 6.2): among `otherStyles`, `yours`, under the key YOURS_KEY; each kept a new version.
+      keepsYours: async () => {
+        check('workspaces.styles', 'reads the export styles of your other workspaces');
+        return o.keepsYours ?? true;
+      },
+      keepYours: async ({ id, files: given, replacing }) => {
+        check('you.styles', 'keeps an export style as one of yours');
+        const yml = given.find((x) => x.name === 'style.yml');
+        if (!yml) throw new Error('A style has its style.yml');
+        let at = id;
+        if (!replacing) for (let n = 2; otherStyles.some((x) => x.yours && x.id === at); n++) at = `${id}-${n}`;
+        const version = `${(++yourVersions).toString(16).padStart(7, '0')}`;
+        const kept = { workspace: YOURS_KEY, name: 'your styles', id: at, version, yml: new TextDecoder().decode(yml.bytes), yours: true, files: given };
+        const i = otherStyles.findIndex((x) => x.yours && x.id === at);
+        if (i < 0) otherStyles.push(kept);
+        else otherStyles[i] = kept;
+        return { workspace: YOURS_KEY, id: at, version };
+      },
+      removeYours: async (styleId) => {
+        check('you.styles', 'takes away an export style of yours');
+        const i = otherStyles.findIndex((x) => x.yours && x.id === styleId);
+        if (i >= 0) otherStyles.splice(i, 1);
       },
     },
     shownText: async (path) => o.shownText?.[path] ?? null,

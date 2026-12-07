@@ -41,6 +41,11 @@ export interface ContextItem {
    * workspace is copied from, offline). Not to be pressed: the item is.
    */
   status?: { icon: 'offline'; label: string; testid?: string };
+  /**
+   * A line to read rather than choose (0461: your settings still arriving): its words wrapped to the width the other
+   * items give the menu, in place of widening it to theirs; muted, a size down.
+   */
+  note?: boolean;
 }
 
 /** An action as an icon at the right of an item's row: what it does is its tooltip. */
@@ -204,7 +209,7 @@ function swallowTap(down: PointerEvent) {
           >
             <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" class="context-status" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, emphasis: item.emphasis }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
+          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, emphasis: item.emphasis, note: item.note }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
             <span v-if="checks" class="context-check" aria-hidden="true" /><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" class="context-status" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem

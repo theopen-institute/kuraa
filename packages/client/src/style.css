@@ -535,6 +535,10 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
 .context-menu button.emphasis { font-style: italic; }
+/* A line to read (0461), wrapped: no width of its own (0, then the menu's), so the menu is as wide as its items make it,
+   though at least wide enough for a few words a line. */
+.context-menu:has(button.note) { min-width: 240px; }
+.context-menu button.note { width: 0; min-width: 100%; white-space: normal; color: var(--muted); font-size: var(--fs-12); line-height: 1.4; }
 .context-menu .context-divider { height: 1px; margin: 4px 6px; background: var(--border); }
 /* An item's button spans the menu's width, so the whole row takes the pointer, not only its words. */
 .context-menu .context-item { display: grid; }

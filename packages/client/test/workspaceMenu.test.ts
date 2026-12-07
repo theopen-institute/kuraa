@@ -97,7 +97,7 @@ describe('the workspaces menu', () => {
     const items = menu([], { elsewhere, elsewhereNote: note });
     const line = items.find((i) => i.testid === 'workspace-yours-note')!;
     expect(items.indexOf(line)).toBe(workspaces.length + 1);
-    expect(line).toMatchObject({ label: note, disabled: true, divided: false });
+    expect(line).toMatchObject({ label: note, disabled: true, note: true, divided: false });
     // With none offered, the line starts the group itself.
     expect(menu([], { elsewhereNote: note }).find((i) => i.testid === 'workspace-yours-note')!.divided).toBe(true);
     expect(menu([], { elsewhere, elsewhereNote: note, canAdd: false }).some((i) => i.testid === 'workspace-yours-note')).toBe(false);

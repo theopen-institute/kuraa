@@ -307,11 +307,20 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 .app.page-alone .format-bar-place:hover, .app.page-alone .format-bar-place:focus-within { opacity: 1; }
 /* Where the formatting bar is not over the text (a phone's, or turned off), the ⋯ menu, Back and Forward and the way
    back to a set float over the document's top: the first bar over it (who may write, an outside link, conflicts) starts
-   below them, not around them, as they are no part of it. On a touch screen they are a finger's size (0318). */
-.centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--sp-40); }
+   below them, not around them, as they are no part of it, and so do the buttons over a document's header art (0414).
+   How far they reach is `--page-top-clear`, read by what is drawn at the document's top. On a touch screen they are a
+   finger's size (0318). */
+.centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: var(--sp-40); }
 @media (pointer: coarse) {
-  .centre-stack:not(:has(> .format-bar-place > *)) > div > :is(.banner, .conflicts-bar):first-child { margin-top: 56px; }
+  .centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: 56px; }
 }
+/* The page alone (0120): its formatting bar floats over the document's top too, faded as the rest is, so the document
+   begins at the very top, its header art at the edge rather than under an empty band. */
+.app.page-alone .centre-stack { position: relative; }
+.app.page-alone .format-bar-place { position: absolute; top: 0; left: 0; right: 0; z-index: 14; }
+.app.page-alone .centre-stack:has(> .format-bar-place > *) { --page-top-clear: 44px; }
+.app.page-alone .centre-stack:has(> .document-crumbs):has(> .format-bar-place > *) { --page-top-clear: 82px; }
+.centre-stack > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--page-top-clear, 0px); }
 /* While a surface's bar is at the pane's foot (the editor's formatting bar on a touch screen, over the keyboard: at
    the foot of what the surface draws, or of its frame's `foot()` where it is part of a page of several), the drawer's
    button is not, over the text being written; the keyboard put away, it is back. */

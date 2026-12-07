@@ -447,16 +447,44 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(readFileSync(join(scratch, 'out', 'document.typ'), 'utf8')).toContain('#import "/work/ws/.kuraa/styles/own/page.typ": conf');
   });
 
+  it('styles Word from the style’s settings where no Word template is named: fonts, sizes, spacing, page, columns, page numbers', async () => {
+    addStyle('manuscript', 'name: Manuscript\nmainfont: KaTeX_Fraktur\nmonofont: Courier Prime\nfontsize: 13\nlinestretch: 2\npapersize: a5\nmargin: { top: 2cm, x: 1.5in }\ncolumns: 2\npage-numbering: "i"\n');
+    byDefault('manuscript');
+    const docx = await render(doc('---\ntitle: The Coast\n---\n\n# Arrival\n\nThe `boat`.\n'), 'docx');
+    expect(docx).toMatchObject({ ok: true, message: 'Rendered to Word. Styled by Manuscript.' });
+    const styles = unzip(docx.file!, 'word/styles.xml');
+    // The theme's fonts named instead, for Latin text, the theme's kept for other scripts.
+    expect(styles).not.toMatch(/w:(asciiTheme|hAnsiTheme)=/);
+    expect(styles).toMatch(/<w:rPrDefault>\s*<w:rPr>\s*<w:rFonts w:ascii="KaTeX_Fraktur" w:hAnsi="KaTeX_Fraktur" w:eastAsiaTheme="minorEastAsia" w:cstheme="minorBidi" \/>\s*<w:sz w:val="26" \/>/);
+    expect(styles).toMatch(/w:styleId="Heading1">[\s\S]*?<w:rFonts w:ascii="KaTeX_Fraktur"[\s\S]*?<w:sz w:val="43" \/>/);
+    expect(styles).toMatch(/w:styleId="VerbatimChar">[\s\S]*?<w:rFonts w:ascii="Courier Prime" w:hAnsi="Courier Prime" \/>/);
+    expect(styles).toMatch(/<w:pPrDefault>\s*<w:pPr>\s*<w:spacing w:after="200" w:line="480" w:lineRule="auto" \/>/);
+    const body = unzip(docx.file!, 'word/document.xml');
+    const section = /<w:sectPr>([\s\S]*?)<\/w:sectPr>\s*<\/w:body>/.exec(body)?.[1] ?? '';
+    expect(section).toMatch(/^<w:footerReference w:type="default" r:id="rIdKuraaFooter" \/>\s*<w:footnotePr>[\s\S]*<\/w:footnotePr>\s*<w:pgSz w:w="8391" w:h="11906" \/><w:pgMar w:top="1134" w:right="2160" w:bottom="1440" w:left="2160" w:header="720" w:footer="720" w:gutter="0" \/><w:cols w:num="2" w:space="720" \/>/);
+    expect(unzip(docx.file!, 'word/footer-kuraa.xml')).toContain('<w:fldSimple w:instr=" PAGE \\* roman ">');
+    expect(unzip(docx.file!, 'word/_rels/document.xml.rels')).toContain('Id="rIdKuraaFooter" Target="footer-kuraa.xml"');
+    expect(unzip(docx.file!, '[[]Content_Types].xml')).toContain('<Override PartName="/word/footer-kuraa.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml" />');
+    // A paper Word is not given is said, the rest kept.
+    addStyle('other', 'name: Other\npapersize: b4\nmargin: 1in\n');
+    const other = await render(doc('---\nstyle: other\n---\n\nWords.\n'), 'docx');
+    expect(other.message).toMatch(/Of the style, left out of Word: papersize b4, which Word is not given/);
+    expect(unzip(other.file!, 'word/document.xml')).toMatch(/<w:pgMar w:top="1440" w:right="1440"/);
+  });
+
   it('gives Word the style’s Word template where the header names none', async () => {
     // A Word template: a Word file whose Normal style is in a font of its own.
     const made = await render(doc('Words.\n'), 'docx');
     const parts = unzipSync(new Uint8Array(readFileSync(made.file!)));
     parts['word/styles.xml'] = strToU8(strFromU8(parts['word/styles.xml']!).replace('<w:style w:type="paragraph" w:default="1" w:styleId="Normal">', '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:rPr><w:rFonts w:ascii="Template Face" w:hAnsi="Template Face"/></w:rPr>'));
-    addStyle('word', 'name: Word\nformat:\n  docx:\n    reference-doc: house.docx\n', { 'house.docx': Buffer.from(zipSync(parts)) });
+    addStyle('word', 'name: Word\nmainfont: KaTeX_Fraktur\npapersize: a5\nformat:\n  docx:\n    reference-doc: house.docx\n', { 'house.docx': Buffer.from(zipSync(parts)) });
     byDefault('word');
     const docx = await render(doc('Words.\n'), 'docx');
     expect(docx).toMatchObject({ ok: true, message: 'Rendered to Word. Styled by Word.' });
     expect(unzip(docx.file!, 'word/styles.xml')).toContain('Template Face');
+    // The template's look is Word's own: the style's settings are not put over it.
+    expect(unzip(docx.file!, 'word/styles.xml')).not.toContain('KaTeX_Fraktur');
+    expect(unzip(docx.file!, 'word/document.xml')).not.toContain('<w:pgSz w:w="8391"');
   });
 
   it('copies in only what the host gives: nothing outside the workspace, nothing of .git; what cannot be had, its description', async () => {

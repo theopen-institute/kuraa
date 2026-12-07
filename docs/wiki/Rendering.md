@@ -33,9 +33,11 @@ A document takes the style its header names (`style: manuscript`, or the path of
 workspace's default, named in `.kuraa/styles.yml` (`default: manuscript`); a book takes the one its folder's
 `.kuraa-compile.yml` names (`style: manuscript`). Its header's own settings win, one at a time. The settings reach a
 PDF (Typst, given the style's fonts as well as its own), an HTML page (its fonts embedded) and an EPUB (a stylesheet
-after pandoc's own, its fonts embedded); Word takes the style's Word template. A setting a style has wrong, or one it
-does not know, is left out, and the render says so. Choosing a style in the Export panel, editing one, Word styled
-from the settings themselves, and sharing styles as files are to come. R Markdown takes no style yet.
+after pandoc's own, its fonts embedded) and a Word file (its styles' fonts, sizes and line spacing, its page's size,
+margins and columns, page numbers in its footer; the fonts named, not embedded). A style or header that names a Word
+template gives Word that template's look instead. A setting a style has wrong, or one it does not know, is left out,
+and the render says so. Choosing a style in the Export panel, editing one, and sharing styles as files are to come.
+R Markdown takes no style yet.
 
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as

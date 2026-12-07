@@ -32,8 +32,9 @@ import type { Programs } from './programs.js';
 import { resolveLinks } from './links.js';
 import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
-import { defaultStyle, fontFaces, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style } from './style.js';
+import { defaultStyle, fontFaces, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style, type StyleSettings } from './style.js';
 import { fontFace, fontKind } from './fonts.js';
+import { FOOTER_PART, styleWordPage, styleWordStyles, withFooterRelationship, withFooterType } from './word-style.js';
 
 const NAMES: Record<RenderFormat, string> = { html: 'HTML', docx: 'Word', pdf: 'PDF', epub: 'EPUB' };
 /** What a render's log keeps. */
@@ -282,8 +283,12 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   if (wrote) return { ok: false, message: `The document could not be rendered: ${wrote}`, log: await log() };
 
   // Word: the placement styles pandoc made, aligned; the looks' styles given their colours and alignment, and headings
-  // theirs (0439).
-  if (ext === 'docx') await alignWordFile(join(out, 'document.docx'));
+  // theirs (0439); the style's settings, where no Word template is named, the template's look being Word's own (0471).
+  if (ext === 'docx') {
+    const styledWord = style && !o.referenceDoc && !styled?.referenceDoc ? style.settings : null;
+    const left = await alignWordFile(join(out, 'document.docx'), styledWord);
+    if (left.length) notes.push(`Of the style, left out of Word: ${left.join('; ')}.`);
+  }
 
   // 4. A PDF: Typst, on what pandoc wrote.
   if (ext === 'pdf') {
@@ -409,18 +414,35 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
  * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look and its headings
  * their alignment (looks.ts), if pandoc made any, and its images cropped by Word's own crop (crop.ts).
  */
-async function alignWordFile(file: string): Promise<void> {
+async function alignWordFile(file: string, styled: StyleSettings | null): Promise<string[]> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
   let changed = false;
+  let left: string[] = [];
   for (const [name, bytes] of Object.entries(files)) {
     if (!/^word\/[^/]+\.xml$/.test(name)) continue;
     const before = strFromU8(bytes);
-    const after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : lookWordHeadings(cropWordImages(before));
+    let after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : lookWordHeadings(cropWordImages(before));
+    // An export style's settings, where no Word template is named (0471, step 2).
+    if (styled && name === 'word/styles.xml') after = styleWordStyles(after, styled);
+    if (styled && name === 'word/document.xml') {
+      const page = styleWordPage(after, styled);
+      after = page.document;
+      left = page.left;
+      if (page.footer) {
+        files[FOOTER_PART] = strToU8(page.footer);
+        const rels = files['word/_rels/document.xml.rels'];
+        const types = files['[Content_Types].xml'];
+        if (rels) files['word/_rels/document.xml.rels'] = strToU8(withFooterRelationship(strFromU8(rels)));
+        if (types) files['[Content_Types].xml'] = strToU8(withFooterType(strFromU8(types)));
+        changed = true;
+      }
+    }
     if (after === before) continue;
     files[name] = strToU8(after);
     changed = true;
   }
   if (changed) await writeFile(file, zipSync(files, { level: 6 }));
+  return left;
 }
 
 /** A picture's size in pixels as it is shown (a JPEG turned on its side by its orientation, the other way), or null. */

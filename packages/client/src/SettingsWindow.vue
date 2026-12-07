@@ -3,11 +3,11 @@
 // applies to and where it is kept:
 //
 // - You (SettingsYou): yours alone, in this browser.
-// - This device (SettingsDevice, 0417 §10): the features switched on for this
-//   device, and their settings for it, kept on it.
-// - Document (SettingsDocument): the open document's, in its file.
-// - Workspace (SettingsWorkspace): the open workspace's, in the workspace.
-// - Host (SettingsHost): the host's, for everyone using it.
+// - This document (SettingsDocument): the open document's, in its file.
+// - This workspace (SettingsWorkspace): the open workspace's, in the workspace.
+// - This host (0485): the features switched on for this device, and their settings for it, kept on it (SettingsDevice,
+//   0417 §10); then the host's (SettingsHost), for everyone using it, changed by whoever runs it. One section, on a
+//   computer running its own host and in a browser on a server alike.
 // - Components (SettingsComponents, 0095): every component, with a column for
 //   each of those it is switched at: the host, the workspace and you.
 // - Acknowledgments (SettingsAcknowledgments, 0267): the open-source projects
@@ -16,7 +16,7 @@
 // Each place that opens it opens it at one (`section`); the list on the left
 // goes to the others. Each section says first who it applies to. A section that
 // does not apply now (no document open, say) says why, and stays in the list,
-// so the window is always the same seven. All four stay as they are while
+// so the window is always the same six. All four stay as they are while
 // another is shown, so going between them loses nothing.
 //
 // Nothing changed here is lost by closing it (Done, Escape, a click outside, all
@@ -129,7 +129,8 @@ const emit = defineEmits<{
   hiddenFeatures: [ids: string[]];
 }>();
 
-const section = ref<SettingsSection>(props.section);
+/** This device's features are This host's since 0485: a place asking for them (a component's) opens it there. */
+const section = ref<SettingsSection>(props.section === 'device' ? 'host' : props.section);
 
 const you = useTemplateRef<InstanceType<typeof SettingsYou>>('you');
 const documentPart = useTemplateRef<InstanceType<typeof SettingsDocument>>('documentPart');
@@ -149,14 +150,13 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   id,
   label: S.sections[id],
   about: id === 'you' ? props.settings.name
-    : id === 'device' ? (deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : '')
     : id === 'document' ? props.docName ?? S.sections.noDocumentOpen
     : id === 'workspace' ? props.workspace?.name ?? ''
-    : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : S.sections.elsewhere)
+    : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : S.sections.elsewhere)
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
     : available.value ? S.sections.componentsAvailable(available.value.n, available.value.level) : '',
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */
-  idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings),
+  idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings && !deviceFeatures.value.length),
 })));
 
 /** The section's heading, who it applies to, and what more there is to say of that, behind a (?) (0152). */
@@ -164,12 +164,11 @@ const heading = computed((): { title: string; scope: string; help?: string } => 
   switch (section.value) {
     // Where your settings follow you (0205), they apply on every device of yours, but for your theme (0241).
     case 'you': return props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
-    case 'device': return { title: S.sections.device, scope: S.sections.deviceScope, help: S.sections.deviceHelp };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
     case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
     case 'acknowledgments': return { title: S.sections.acknowledgments, scope: S.sections.acknowledgmentsScope, help: S.sections.acknowledgmentsHelp };
-    default: return { title: props.canChangeSettings ? S.preferences.host : S.sections.host, scope: props.canChangeSettings ? S.sections.hostScope : S.sections.hostElsewhere };
+    default: return { title: S.sections.host, scope: props.canChangeSettings ? S.sections.hostScope : S.sections.hostElsewhere, help: S.sections.hostHelp };
   }
 });
 
@@ -262,17 +261,6 @@ function onEscape() {
             @save-settings="(s) => emit('saveSettings', s)"
             @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
-          <SettingsDevice
-            v-show="section === 'device'"
-            :features="deviceFeatures"
-            :feature-parts="featureParts ?? []"
-            :feature-relations="featureRelations ?? new Map()"
-            :choices="featureChoices ?? { person: {}, device: {} }"
-            :kept-by-hub="deviceKeptByHub ?? false"
-            :set-feature="setDeviceFeature ?? (async () => undefined)"
-            :slot-offers="slotOffers ?? []"
-            :set-slot="setSlot ?? (async () => undefined)"
-          />
           <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" :open-header="documentHeader" />
           <SettingsWorkspace
             v-show="section === 'workspace'"
@@ -288,6 +276,18 @@ function onEscape() {
             @remove="thenClose(() => emit('removeWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
+          />
+          <!-- This host (0485): this device's features first, as they are changed here whoever runs the host; then the host's. -->
+          <SettingsDevice
+            v-show="section === 'host'"
+            :features="deviceFeatures"
+            :feature-parts="featureParts ?? []"
+            :feature-relations="featureRelations ?? new Map()"
+            :choices="featureChoices ?? { person: {}, device: {} }"
+            :kept-by-hub="deviceKeptByHub ?? false"
+            :set-feature="setDeviceFeature ?? (async () => undefined)"
+            :slot-offers="slotOffers ?? []"
+            :set-slot="setSlot ?? (async () => undefined)"
           />
           <SettingsHost
             v-show="section === 'host'"

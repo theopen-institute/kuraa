@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Workspace (decision 0064): the open workspace's own settings, kept
+// Settings › This workspace (decision 0064): the open workspace's own settings, kept
 // in the workspace, for everyone in it: its people and servers, and inviting
 // people (DevicesSection), each opening a view of their own in this one's place
 // (MemberView, 0111: their role, their computers, removing them, a computer lost

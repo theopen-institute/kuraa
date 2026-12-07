@@ -36,7 +36,7 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 //   shown or hidden), the host's owner too; and a person's feature (0417 §10),
 //   on or off for you in every workspace and with none open, kept with your
 //   settings (your personal backup's among them, its panel the open workspace's
-//   backups, 0422). A device's feature is in Settings › This device, not here; and
+//   backups, 0422). A device's feature is in Settings › This host, not here; and
 //   neither is listed where the workspace decides.
 //
 // A level a kind is not switched at shows a dash. A feature's own settings, for
@@ -59,8 +59,8 @@ import type { FeatureScope } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
-import type { DeviceOverrides } from './you.js';
-import DeviceOverride from './DeviceOverride.vue';
+import type { DeviceOverrides, YouKey } from './you.js';
+import DeviceChoice from './DeviceChoice.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
@@ -71,7 +71,7 @@ import { useForApi } from './forApi.js';
 
 const props = defineProps<{
   api: HostApi;
-  /** The host's settings, as its owner changes them (shared with Settings › Host). */
+  /** The host's settings, as its owner changes them (shared with Settings › This host). */
   form: HostSettingsForm;
   /** The host's settings may be changed here (its owner, decision 0047). */
   canChangeSettings: boolean;
@@ -100,7 +100,7 @@ const props = defineProps<{
   editorsOff: string[];
   /**
    * Your settings kept in step among your computers (0205): which are set differently on this device (0201, step 2,
-   * as 0241 shows it), and setting one so or giving that up; in the You tab, for formatting as you type and the
+   * as 0486 shows it here), and setting one so or giving that up; in the You tab, for formatting as you type and the
    * features you hid. Absent where they are this device's alone anyway.
    */
   here?: DeviceOverrides | null;
@@ -229,7 +229,7 @@ const featureRows = computed<FeatureRow[]>(() => {
 });
 /**
  * The features a tier lists (0417 §10): the host every one it has; the workspace those it turns on; you those you hide
- * or show and those for you. A device's is in Settings › This device.
+ * or show and those for you. A device's is in Settings › This host.
  */
 const rowsOf = (t: ComponentsTier) => featureRows.value.filter((x) => t === 'host' || x.scope === 'workspace' || (t === 'you' && x.scope === 'person'));
 /** The host's features by where each is switched (0427): for a workspace, for each person, for each device; other tiers' in one. */
@@ -305,7 +305,7 @@ watch(tier, (t) => emit('tier', t), { immediate: true });
 const tierKinds = computed(() => {
   const has = new Map(kinds.value.map((k) => [k.id, k]));
   // The host lists what it has: features it lacks are the workspace's to say. A tier lists only the features it
-  // switches (0417 §10: a device's in Settings › This device).
+  // switches (0417 §10: a device's in Settings › This host).
   return TIER_KINDS[tier.value].filter((k) => has.has(k) && !(k === 'features' && !rowsOf(tier.value).length && !(tier.value === 'workspace' && missingFeatures.value.length)));
 });
 const panelTestId = (kind: Kind) => `components-${kind}`;
@@ -381,6 +381,9 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
   you: { label: L.you, who: !props.here ? L.youWho : props.here.on.includes('featuresHidden') ? L.youWhoHere : L.youWhoKept, about: props.here && !props.here.on.includes('featuresHidden') ? L.youAboutKept : L.youAbout },
   editing: { label: L.editing, who: L.editingWho, about: props.here && !props.here.on.includes('editorsOff') ? L.editingAboutKept : L.editingAbout },
 }));
+// ── Your choices on all your devices or this one only (0201, step 2, as 0486 shows it): formatting as you type, and
+// the features you hid, each beside its kind's heading.
+const DEVICE_CHOICE: Partial<Record<Kind, YouKey>> = { formats: 'editorsOff', features: 'featuresHidden' };
 /** What a feature's settings for you say they apply to: on every device of yours where your settings follow you (0205). */
 const featureSettingsYou = computed(() => (props.here ? S.components.featureSettingsYouKept : S.components.featureSettingsYou));
 </script>
@@ -401,7 +404,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
         <FeatureMount :key="`${sub.kind}:${sub.id}`" :mount="subPanel.mount" />
       </section>
     </template>
-    <!-- The owner's switches in the Host tab are the host's settings: applied with Settings › Host's, as the window closes. -->
+    <!-- The owner's switches in the Host tab are the host's settings: applied with Settings › This host's, as the window closes. -->
     <form v-show="!sub" :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
       <section class="settings-part components-part" data-testid="components">
         <ErrorBanner v-if="componentsError" :error="componentsError" inline />
@@ -442,7 +445,13 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                   <h4>{{ S.components.kinds[kind] }}<HelpTip :key="`${tier}:${kind}`" :text="S.components.kindAbout[kind]" :about="S.components.kinds[kind]" /></h4>
                   <span v-if="tier === 'workspace' && kind === 'features' && workspaceName" class="component-kind-state">{{ S.components.onOf(rowsOf('workspace').filter((x) => x.status?.workspace).length, rowsOf('workspace').length) }}</span>
 
-                  <DeviceOverride v-if="tier === 'you' && here && (kind === 'formats' || kind === 'features')" :setting="kind === 'formats' ? 'editorsOff' : 'featuresHidden'" :overrides="here" part="offer" offered />
+                  <!-- Default (the same on all your devices) or This device (0486), where your settings follow you (0205). -->
+                  <DeviceChoice
+                    v-if="tier === 'you' && here && DEVICE_CHOICE[kind]"
+                    :overrides="here"
+                    :setting="DEVICE_CHOICE[kind]!"
+                    :label="S.components.deviceChoice.items[kind as 'formats' | 'features']"
+                  />
                 </div>
                 <!-- Whether documents' code runs at all, and where (its owner's), with the features once one gives a language (0427 §6). -->
                 <div v-if="tier === 'host' && kind === 'features' && runsCode && editable" class="component-switches" data-testid="components-run">
@@ -466,8 +475,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                   <ErrorBanner v-if="toolError" :error="toolError" inline />
                   <p v-if="tools && tools.tools.some((t) => !t.always) && !tools.allowInstalls" class="muted components-note">{{ S.components.toolsOff }}</p>
                 </template>
-                <!-- Yours, set differently on this device (0201, step 2, as 0241 shows it), where your settings follow you (0205). -->
-                <DeviceOverride v-if="tier === 'you' && here && (kind === 'formats' || kind === 'features')" :setting="kind === 'formats' ? 'editorsOff' : 'featuresHidden'" :overrides="here" part="note" kind="choices" />
               </header>
 
               <table class="component-table">

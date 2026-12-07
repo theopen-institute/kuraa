@@ -1,4 +1,4 @@
-// Scope (0417 §10, step 5a): a device's features switched in Settings › This device, kept by the hub where the page is
+// Scope (0417 §10, step 5a): a device's features switched in Settings › This host, kept by the hub where the page is
 // its owner's, else by the browser (one browser's choice not another's); a person's in Settings › Components › You, on
 // for you with no workspace open too; neither listed for a workspace to switch.
 import { expect, test, type Page } from '@playwright/test';
@@ -42,13 +42,13 @@ async function openSettingsAnyhow(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-window')).toBeVisible();
 }
 
-test('Settings › This device: its features, each with its settings here, kept by the hub; not a workspace’s to switch', async ({ page }) => {
+test('Settings › This host: its features, each with its settings here, kept by the hub; not a workspace’s to switch', async ({ page }) => {
   const hub = await ownHub();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
-    await page.getByTestId('settings-tab-device').click();
+    await page.getByTestId('settings-tab-host').click();
     const device = page.getByTestId('settings-device');
     for (const id of ['notifications', 'menu-bar', 'popup-menus', 'haptics']) await expect(device.getByTestId(`component:device-feature:${id}`)).toBeVisible();
     const on = device.getByTestId('device-feature-notifications');
@@ -66,13 +66,13 @@ test('Settings › This device: its features, each with its settings here, kept 
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
-    await page.getByTestId('settings-tab-device').click();
+    await page.getByTestId('settings-tab-host').click();
     await expect(page.getByTestId('device-feature-notifications')).not.toBeChecked();
 
     // Not the workspace's to switch: listed in Components for the host, with where each is switched; not for the workspace.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('tier:host').click();
-    await expect(page.getByTestId('feature-scope-notifications')).toContainText('This device');
+    await expect(page.getByTestId('feature-scope-notifications')).toContainText('Settings › This host');
     await page.getByTestId('tier:workspace').click();
     await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
     await expect(page.getByTestId('component:feature:notifications')).toHaveCount(0);
@@ -99,7 +99,7 @@ test('a device’s feature where no hub keeps them: on in one browser, off in an
       await p.goto(`${host.url}/?token=${host.token}&name=Owner`);
       await p.getByTestId('file:notes.md').waitFor();
       await openSettingsAnyhow(p);
-      await p.getByTestId('settings-tab-device').click();
+      await p.getByTestId('settings-tab-host').click();
       return p.getByTestId('settings-device');
     };
     const first = await open(await one.newPage());

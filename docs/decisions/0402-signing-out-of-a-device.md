@@ -8,7 +8,8 @@
 
 **Status: decided by the owner (2026-12-05): option A, with deleting your keys (C) offered on signing out. Built:
 steps 1 to 3 (the device made for several people; signing out and in; deleting your keys).** The server's seats
-are unchanged.
+are unchanged. *One person signed in at a time* is changed by [0479](0479-several-people-signed-in-at-once.md):
+several at once, each with a hub of their own.
 
 ## What there is today
 

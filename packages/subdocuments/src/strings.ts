@@ -25,7 +25,7 @@ export const S = {
   mergeNotOpen: 'The document could not be opened to merge into it. Try again once it is open.',
   /** At a seam between two documents in the Text view (0192). */
   join: 'Join',
-  joinTitle: 'Join this document to the one above: one document, the one above',
+  joinTitle: 'Join this document to the one above',
   joinNotNext: 'These two are not next to each other in their folder: merge from the file tree instead.',
   folderHasText: (folder: string) => `${folder} has a text of its own already.`,
   nested: (title: string) => `${q(title)} has documents in it now.`,

@@ -193,7 +193,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     const dialog = page.getByTestId('invite');
     await expect(dialog).toContainText('Making one turns on syncing');
     // As a member, unless the link says admin (0066).
-    await expect(dialog).toContainText('they can read and change everything');
+    await expect(dialog).toContainText('can read and change everything in this workspace');
     await dialog.getByTestId('invite-admin').check();
     await expect(dialog).toContainText('the same say as you');
     // A link for anyone makes no admins (0112): the choice goes, and the link is for members.

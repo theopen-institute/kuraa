@@ -284,7 +284,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   await sub.getByTestId('credential-secret').fill(CODE);
   await sub.getByTestId('credential-keep').click();
   await expect(sub.getByTestId('credential-account')).toHaveText('Added: ana@example.org.');
-  await expect(sub).toContainText('Kept on this computer alone');
+  await expect(sub).toContainText('Kept on this computer only');
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Added: ana@example.org.');
@@ -624,7 +624,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await page.getByTestId('open-feature-you-devices').click();
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
-  await expect(sub.getByTestId('devices-writes-about')).toContainText('only what you change there is changed');
+  await expect(sub.getByTestId('devices-writes-about')).toContainText('Off, Kuraa only adds to its own folder');
   await sub.getByTestId('devices-writes').check();
   await expect(sub.getByTestId('devices-writes')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -834,7 +834,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await openComponents(page, 'features', 'you');
     await page.getByTestId('open-feature-you-devices').click();
     const sub = page.getByTestId('feature-you-devices');
-    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders on it, and move things to its trash');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders and move things to its trash');
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
     await page.keyboard.press('Escape');
@@ -857,7 +857,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await books.hover();
     await books.getByTestId('devices-trash').click();
     await expect(ask).toContainText('Move the folder “Books” and the 4 documents and 1 folder in it to your Tablet’s trash?');
-    await expect(ask).toContainText('Nothing is deleted for good');
+    await expect(ask).toContainText('You can take it out again there.');
     await page.keyboard.press('Escape');
     await expect(ask).toBeHidden();
     expect(BINNED.has('books')).toBe(false);

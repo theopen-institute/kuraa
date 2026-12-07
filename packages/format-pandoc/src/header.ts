@@ -118,7 +118,7 @@ export const pandocHeaderFields: HeaderField[] = [
   { key: 'category', label: 'Category', description: 'Stored in the Word file’s properties.', group: TITLE, kind: 'text' },
   { key: 'thanks', label: 'Thanks', description: 'A footnote on the title (PDF).', group: TITLE, kind: 'text' },
 
-  { key: 'lang', label: 'Language', description: 'An IETF language tag: hyphenation, quotation marks and spell checking in the output.', group: LANGUAGE, kind: 'text', choices: ['en', 'en-US', 'en-GB', 'de', 'de-DE', 'fr', 'fr-FR', 'es', 'it', 'nl', 'pt', 'pt-BR', 'sv', 'da', 'nb', 'fi', 'pl', 'ru', 'ja', 'zh', 'ko', 'ar', 'he'] },
+  { key: 'lang', label: 'Language', description: 'For hyphenation, quotation marks and spell checking in the output.', group: LANGUAGE, kind: 'text', choices: ['en', 'en-US', 'en-GB', 'de', 'de-DE', 'fr', 'fr-FR', 'es', 'it', 'nl', 'pt', 'pt-BR', 'sv', 'da', 'nb', 'fi', 'pl', 'ru', 'ja', 'zh', 'ko', 'ar', 'he'] },
   { key: 'dir', label: 'Text direction', description: 'ltr or rtl.', group: LANGUAGE, kind: 'text', choices: ['ltr', 'rtl'] },
 
   { key: 'bibliography', label: 'Bibliography files', description: 'BibTeX, CSL JSON or other bibliography files, relative to this one.', group: CITATIONS, kind: 'list', choices: ['references.bib'] },

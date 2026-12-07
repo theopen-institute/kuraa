@@ -9,5 +9,5 @@ export const S = {
   summary: (n: number) => `${n.toLocaleString()} ${n === 1 ? 'document' : 'documents'}`,
   open: (title: string) => `Open ${title} on its own`,
   opening: 'Opening…',
-  cannot: 'Documents cannot be written in here: this app cannot draw their editors in a view.',
+  cannot: 'This version of Kuraa cannot show documents to write in here.',
 };

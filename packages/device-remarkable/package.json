@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "device-remarkable",
     "label": "reMarkable",
-    "description": "Your reMarkable paper tablet, through reMarkable’s cloud, paired with a one-time code: documents sent to it to read and mark up, its marks, notebooks and library in Devices.",
+    "description": "Send documents to your reMarkable tablet to read and mark up, and see its marks, notebooks and library in Devices.",
     "scope": "person",
     "onByDefault": true,
     "host": "./src/index.ts",

@@ -4,6 +4,9 @@
 > yours on one device (its step 2) is shown, and which of your settings offer it. What an override is,
 > where it is kept and how it is applied are as 0201 and [0205](0205-your-settings-kept-in-step.md)
 > have them.
+>
+> In Settings › Components' You tab, shown since as [0486](0486-component-choices-follow-you.md) has it: a line and a
+> list of what follows you, not an offer beside each kind's heading.
 
 **Status: built.** The owner, of Settings › You: *"The 'Only on this device' checkboxes everywhere are
 annoying, and they're also unclear. Is there another, better way to allow device-specific overrides

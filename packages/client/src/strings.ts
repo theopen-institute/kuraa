@@ -1361,6 +1361,21 @@ export const S = {
     tierHostOther: 'What this host has and lets code do, for everyone using it. Only whoever runs it changes it.',
     tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it.`,
     tierYou: 'How it works for you alone.',
+    /**
+     * Which of your choices here follow you to every device, and which are kept on this one only (0486): a line at the
+     * You tab's head, opening a list; a choice kept here marked beside its kind's heading.
+     */
+    followYou: {
+      all: 'Your choices here follow you to every device.',
+      someHere: 'Your choices here follow you to every device, except those kept on this device only.',
+      keepSome: 'Keep some on this device only…',
+      change: 'Change…',
+      items: { formats: 'Formatting as you type', features: 'Which features are shown' } as Record<'formats' | 'features', string>,
+      follows: 'Follows you',
+      here: 'This device only',
+      about: 'Kept on this device only, a change made here stays here. Following you again, this device takes your other devices’ choices.',
+      badgeAbout: 'Kept on this device only: changes made here stay here. Click to change.',
+    },
     tierEmpty: 'Nothing is decided here.',
     /** A feature yours to show only once the workspace has it on. */
     offForWorkspace: 'Off for this workspace: shown for you once it is on there.',

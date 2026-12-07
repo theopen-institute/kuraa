@@ -42,13 +42,13 @@ const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revok
 
 /**
  * The most records of who people are a workspace keeps (as 0136 for its operations, OPERATIONS_MOST): their
- * identities' events, vouches, the key each device signs with, servers' marks. Each is taken from whichever device
+ * identities' events, vouches, the key each device signs with, servers' marks, devices' witnesses (0473, M2). Each is taken from whichever device
  * passes it on, before anything shows its maker to be in (records.ts, selfProven), and a device let in can make any
  * number. Past this, none of those last offered is kept, and the device says so. Far more than people make: a
  * workspace has no more people than its operations let in, each with a few of these.
  */
 export const PEOPLE_RECORDS_MOST = 50_000;
-const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'held']);
+const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'held', 'witness']);
 
 /** A workspace's records of who people are, more than are kept (PEOPLE_RECORDS_MOST). */
 export class PeopleTooMany extends Error {

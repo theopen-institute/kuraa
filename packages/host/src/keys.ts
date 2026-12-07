@@ -5,17 +5,23 @@
 // on one key, and a file that cannot be read is never replaced: a key lost that
 // way would be a device or a computer no one recognises.
 import { randomBytes } from './crypto.js';
-import { chmod, link, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { makeFolderIn, writeAtomic } from './files.js';
 
 export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
 
-/** A key pair from its secret key (hex), or null if it is not one. */
+/**
+ * A key pair from its secret key (hex), or null if it is not one. Ed25519's secret key is its seed and its public key:
+ * the public half made from the seed again and compared (0473, L2), so a key whose halves differ is none (it would sign
+ * what no one could check, and halves that differ are what Ed25519's "double public key" attack needs).
+ */
 export function keyFromSecret(secret: unknown): KeyPair | null {
   if (typeof secret !== 'string' || !/^[0-9a-f]{128}$/.test(secret)) return null;
   const secretKey = Buffer.from(secret, 'hex');
+  const made = crypto.keyPair(secretKey.subarray(0, 32));
+  if (!made.publicKey.equals(secretKey.subarray(32))) return null;
   return { secretKey, publicKey: secretKey.subarray(32) };
 }
 
@@ -49,8 +55,15 @@ export async function createOnly(file: string, content: string, o: { parents?: b
   if (o.parents === false) await makeFolderIn(dirname(file));
   else await mkdir(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${randomBytes(4).toString('hex')}.tmp`;
-  await writeFile(tmp, content, { mode: 0o600 });
-  await chmod(tmp, 0o600);
+  // Flushed before it is linked into place (0473, L1): a key file a power cut left empty would be no key at all.
+  const fh = await open(tmp, 'wx', 0o600);
+  try {
+    await fh.chmod(0o600);
+    await fh.writeFile(content);
+    await fh.sync();
+  } finally {
+    await fh.close();
+  }
   try {
     await link(tmp, file);
     return true;

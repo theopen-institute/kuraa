@@ -67,6 +67,11 @@ export interface Passkey {
   lastUsed: number | null;
   /** What made it, as its browser said (the user agent, short). */
   label: string;
+  /**
+   * The present key (0174) of the browser it was made in, as the app's approval named it (0473, H3): that browser,
+   * among your devices; removing it there removes this passkey, and ends the sessions it signed in.
+   */
+  present?: string;
 }
 
 /** A session: the hash of its token (the cookie holds the token), when it began, was last used, and from what browser. */
@@ -86,7 +91,10 @@ export interface Session {
   credential?: string;
   /** That passkey made as it signed in (approved, joining, recovering): its keys sealed for it then, on a shared computer too. */
   made?: true;
-  /** On a shared computer approved by the app, the key its approval named for that browser (0174, step 3): the one it may keep. */
+  /**
+   * The key the app's approval named for that browser (0174, step 3): on a shared computer, the one it may keep; on any,
+   * that browser among your devices, whose removal ends this session (0473, H3).
+   */
   present?: string;
 }
 
@@ -762,8 +770,46 @@ export class Seats {
       if (why) {
         this.log(`${e.name}'s seat was ${why}: removed, and its sessions ended`);
         await this.remove(e.id);
+      } else {
+        const ended = await this.browsersRemoved(e);
+        if (ended) this.log(`${e.name}: ${ended} ${ended === 1 ? 'browser' : 'browsers'} removed by their person, signed out`);
       }
     }
+  }
+
+  /**
+   * Browsers its person removed from their devices (0473, H3): each a present key (0174) revoked, by their identity
+   * (Remove…) or by its own word (signing out). Its passkeys go, even the last (the person signs in again, approved by
+   * the app), with their sealing of the keys; and the sessions it signed in, by those passkeys or as a shared computer.
+   * How many browsers.
+   */
+  async browsersRemoved(e: SeatEntry): Promise<number> {
+    const keys = new Set<string>();
+    for (const p of await this.passkeys(e.id)) if (p.present) keys.add(p.present);
+    for (const s of await this.readList<Session>(e.id, 'sessions.json')) if (s.present) keys.add(s.present);
+    for (const p of await this.present(e.id)) keys.add(p.key);
+    const gone = new Set<string>();
+    for (const k of keys) if (await this.o.server.keyRevoked(k)) gone.add(k);
+    if (!gone.size) return 0;
+    const ended = await this.inTurn(e.id, async () => {
+      const dir = this.dir(e.id);
+      const passkeys = await this.passkeys(e.id);
+      const dropped = new Set(passkeys.filter((p) => p.present && gone.has(p.present)).map((p) => p.id));
+      if (dropped.size) await writePrivate(join(dir, 'passkeys.json'), JSON.stringify(passkeys.filter((p) => !dropped.has(p.id)), null, 1));
+      const v = await this.vault(e.id);
+      if ([...dropped].some((c) => c in v)) {
+        for (const c of dropped) delete v[c];
+        await writePrivate(join(dir, 'vault.json'), JSON.stringify(v, null, 1));
+      }
+      const sessions = await this.readList<Session>(e.id, 'sessions.json');
+      const left = sessions.filter((s) => !(s.present && gone.has(s.present)) && !(s.credential && dropped.has(s.credential)));
+      if (left.length !== sessions.length) await writePrivate(join(dir, 'sessions.json'), JSON.stringify(left, null, 1));
+      const present = await this.present(e.id);
+      if (present.some((p) => gone.has(p.key))) await writePrivate(join(dir, 'present.json'), JSON.stringify(present.filter((p) => !gone.has(p.key)), null, 1));
+      return left.length !== sessions.length;
+    });
+    if (ended) await this.sessionsEnded(e.id);
+    return gone.size;
   }
 
   /**

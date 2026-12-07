@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
 import { joinWorkspace, startHost } from '../../packages/host/src/index.js';
-import { createPerson } from '../../packages/host/src/peers/person.js';
+import { createPerson, identityKeyOf } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/keys.js';
 import { sign, signRecord, signsMessage, vouchMessage } from '../../packages/host/src/peers/records.js';
 import { openSettings } from './settings.js';
@@ -98,7 +98,7 @@ test('people on two devices edit one document; a member made owner renames their
     const vouch = vouchMessage(hexOf(phoneKey), boPerson.id, 'Bo');
     await a.host.peers!.node.identity.takeRecords([
       signRecord({ kind: 'signs', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), proof: sign(signsMessage(phone), phoneKey), name: 'phone' }, phoneDevice),
-      signRecord({ kind: 'vouch', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, boPerson), keyProof: sign(vouch, phoneKey) }, phoneDevice),
+      signRecord({ kind: 'vouch', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, identityKeyOf(boPerson)), keyProof: sign(vouch, phoneKey) }, phoneDevice),
     ]);
     b.host.peers!.node.links.get(a.host.peers!.node.myKey)!.send({ type: 'present', keys: [phone] });
     // Bo's own view: his computers, each with how it is connected.

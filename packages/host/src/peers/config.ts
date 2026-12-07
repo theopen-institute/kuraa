@@ -42,6 +42,15 @@ export function deviceLabel(name: string): string {
   return name.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, DEVICE_NAME_MAX);
 }
 
+/**
+ * What a device is called where its person has not named it (0464): the computer's own name as the system gives it
+ * (KURAA_DEVICE_NAME, which pnpm dev and the iOS app set, else the host name), kept as written ("iPhone", not
+ * "iphone"), as a name its person gives is (0332). A remote is made of it where one is needed (Identity.addRemote).
+ */
+export function unnamedDevice(): string {
+  return deviceLabel(process.env.KURAA_DEVICE_NAME || hostname().replace(/\.local$/, '')) || 'device';
+}
+
 export function remoteName(name: string): string {
   const clean = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
   // None git refuses (0136): two dots together, an ending in `.lock`, more than a folder's name may be
@@ -166,7 +175,7 @@ export class WorkspaceConfig {
    * computer as the app is told apart), or else the computer's name.
    */
   async deviceName(): Promise<string> {
-    return (await this.get('kuraa.devicename')) ?? remoteName(process.env.KURAA_DEVICE_NAME || hostname().replace(/\.local$/, ''));
+    return (await this.get('kuraa.devicename')) ?? unnamedDevice();
   }
 
   /**

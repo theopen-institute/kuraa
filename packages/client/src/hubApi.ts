@@ -619,4 +619,6 @@ export interface ServerAsk {
   /** The browser waiting with the code, as it says (its kind and system), and when it asked: approve only your own. */
   browser?: string;
   asked?: number;
+  /** The browser's own key (0174), which the app vouches for too: named among your devices once approved (0454). */
+  present?: string | null;
 }

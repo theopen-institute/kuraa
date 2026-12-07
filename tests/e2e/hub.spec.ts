@@ -185,7 +185,7 @@ test('your workspaces on your other devices are offered with none here and in Ad
     // Asked again while shown: the workspace appears with nothing to do.
     answer = { workspaces: [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }], arriving: false, computers: [{ name: 'MacBook', online: false, lastSeen: Date.now() - 2 * 3_600_000 }] };
     await expect(empty.getByTestId('empty-yours:f00dfeedf00dfeed')).toBeVisible({ timeout: 20_000 });
-    await expect(empty).toContainText('Grant on MacBook');
+    await expect(empty).toContainText('Grant from MacBook');
     await expect(empty.getByTestId('empty-yours-sync')).toHaveText('Not connected to MacBook (last connected 2 hours ago). A workspace added there since shows here once it is on.');
 
     // In Add workspace too: Copy here… closes it and asks first.
@@ -195,7 +195,7 @@ test('your workspaces on your other devices are offered with none here and in Ad
     await dialog.getByTestId('add-workspace-yours:f00dfeedf00dfeed').click();
     await expect(dialog).toHaveCount(0);
     const ask = page.getByTestId('ask');
-    await expect(ask).toContainText('Copy “Grant” to this computer from MacBook? It must be on.');
+    await expect(ask).toContainText('Copy “Grant” to this device from MacBook? It must be on.');
     await ask.getByRole('button', { name: 'Cancel' }).click();
     await expect(ask).toHaveCount(0);
   } finally {
@@ -503,6 +503,7 @@ test('the welcome on a hub with no workspace signs you in from another device (0
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
     await expect(welcome.getByLabel('Your name')).toBeVisible();
     await welcome.getByTestId('welcome-other-device').click();
+    await welcome.getByTestId('welcome-paste').locator('summary').click();
     await welcome.getByTestId('welcome-line').fill(exportPerson(ada));
     await welcome.getByTestId('welcome-sign-in-button').click();
     await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');

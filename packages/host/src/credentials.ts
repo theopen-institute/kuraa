@@ -34,6 +34,10 @@ export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => 
   storePrefix = prefix;
 }
 
+/** The system's key store as useKeyStore was given it, and what the names of the person signed in begin with; null where there is none. */
+export const systemKeyStore = (): { store: KeyStoreService; prefix: string; log: (m: string) => void } | null =>
+  keyStore ? { store: keyStore, prefix: storePrefix, log: storeLog } : null;
+
 /**
  * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
  * on a device several people use, after their folder's (`people/<folder>/`), so that no one's is another's.

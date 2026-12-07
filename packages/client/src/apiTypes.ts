@@ -51,6 +51,10 @@ export interface YouSettings {
   features?: Record<string, Record<string, Json> | null>;
   /** The workspaces you gave a key to (0394): by number, "1" to "9", each a workspace's ref (workspaceKeys.ts). */
   workspaceKeys?: Record<string, string>;
+  /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
+  keyNames?: Record<string, string>;
+  /** The device keeping your identity (0454), by its signing key: a word your devices say to each other, not a proof. */
+  identityHolder?: string;
   /** The workspaces as you arranged them (0463), the first first: each a workspace's ref (workspaceKeys.ts). */
   workspaceOrder?: string[];
 }

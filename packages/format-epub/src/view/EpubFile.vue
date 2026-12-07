@@ -1,0 +1,241 @@
+<script setup lang="ts">
+// An EPUB of the workspace, read (0458): fetched from the host, opened by foliate-js and laid out a page at a time
+// (in two columns where the pane is wide) or as one scrolled column, in the app's colour, in a size of type chosen.
+// Above it: its title, its contents to go to a heading, ‹ › a page (the arrow keys, Page Up and Down; a swipe on a
+// touch screen), how far through it is, the type smaller or larger, and Pages or Scroll. Where it was left, and how it
+// was read, kept with its tab. Its fetch stopped if it is closed first; a failure said, with Try again; a book that
+// is locked (DRM) or cannot be read said so. Nothing in it runs (./book.ts); a link to the web opens in the browser.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
+import type { FormatViewContext } from '@kuraa-writer/format-kit';
+import type { View } from 'foliate-js/view.js';
+import { type Book, openBook, titleOf, Unreadable } from './book.js';
+import { bookStyles, type ContentsLine, contentsLines, type Flow, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize } from './where.js';
+
+/** What it says. */
+const S = {
+  loading: 'Loading…',
+  failed: (why: string) => `The book could not be had from the host: ${why}`,
+  again: 'Try again',
+  locked: 'This book is locked (DRM): it can be read only in the app it was bought for.',
+  damaged: 'This book could not be read: its file may be damaged, or it may not be an EPUB.',
+  contents: 'Contents',
+  prev: 'Previous page (←)',
+  next: 'Next page (→)',
+  smaller: 'Smaller type',
+  larger: 'Larger type',
+  pages: 'Pages',
+  pagesTitle: 'A page at a time, turned',
+  scroll: 'Scroll',
+  scrollTitle: 'One long column, scrolled',
+};
+
+/** A heading's indent in the contents, a level at a time (spaces a list keeps). */
+const INDENT = '   ';
+
+const props = defineProps<{ ctx: FormatViewContext }>();
+
+const kept = placeOf(props.ctx.place);
+const flow = ref<Flow>(kept.flow);
+const size = ref(kept.size);
+let cfi = kept.cfi;
+
+const failed = shallowRef<string | null>(null);
+const unreadable = ref<'locked' | 'damaged' | null>(null);
+const ready = ref(false);
+const title = ref<string | undefined>();
+const lines = shallowRef<ContentsLine[]>([]);
+/** The heading of the contents being read, by its address; '' where none is. */
+const here = ref('');
+const fraction = ref<number | undefined>();
+/** A book laid out by its maker page by page (fixed layout): its pages as they are, no size of type nor scrolling. */
+const fixed = ref(false);
+
+const root = useTemplateRef<HTMLElement>('root');
+const holder = useTemplateRef<HTMLElement>('holder');
+let view: View | null = null;
+let book: Book | null = null;
+let stop: AbortController | null = null;
+
+const where = computed(() => percentText(fraction.value));
+
+function close() {
+  moving = Promise.resolve();
+  view?.close();
+  view?.remove();
+  view = null;
+  book?.destroy?.();
+  book = null;
+  ready.value = false;
+}
+
+async function load() {
+  stop?.abort();
+  const mine = (stop = new AbortController());
+  failed.value = null;
+  unreadable.value = null;
+  close();
+  let opened: Book;
+  try {
+    const file = await props.ctx.file({ signal: mine.signal });
+    if (mine.signal.aborted) return;
+    opened = await openBook(file);
+  } catch (e) {
+    if (mine.signal.aborted) return;
+    if (e instanceof Unreadable) unreadable.value = e.why;
+    else failed.value = e instanceof Error ? e.message : String(e);
+    return;
+  }
+  if (mine.signal.aborted) return opened.destroy?.();
+  await import('foliate-js/view.js');
+  if (mine.signal.aborted || !holder.value) return opened.destroy?.();
+  book = opened;
+  title.value = titleOf(opened);
+  lines.value = contentsLines(opened.toc);
+  const v = (view = document.createElement('foliate-view') as View);
+  v.className = 'format-epub-view';
+  v.addEventListener('relocate', relocated);
+  v.addEventListener('load', loaded);
+  v.addEventListener('external-link', outside);
+  holder.value.append(v);
+  try {
+    await v.open(opened);
+    if (view !== v) return;
+    fixed.value = v.isFixedLayout;
+    look();
+    // Where it was left; else where its text starts (past a cover and front matter, where the book says so).
+    await v.init({ lastLocation: cfi, showTextStart: !cfi });
+    ready.value = view === v;
+  } catch {
+    if (view === v) {
+      close();
+      unreadable.value = 'damaged';
+    }
+  }
+}
+
+/** The pages laid out as chosen, in the app's colour: again as the flow or the size changes. */
+function look() {
+  const r = view?.renderer;
+  if (!r || fixed.value) return;
+  r.setAttribute('flow', flow.value);
+  r.setAttribute('margin', '32px');
+  r.setAttribute('gap', '6%');
+  r.setAttribute('max-inline-size', '680px');
+  const color = root.value ? getComputedStyle(root.value).color : 'CanvasText';
+  r.setStyles?.(bookStyles({ size: size.value, color, scheme: isLight(color) ? 'dark' : 'light' }));
+}
+
+/** Whether a colour is light (text drawn light is on a dark page). */
+function isLight(color: string): boolean {
+  const [r = 0, g = 0, b = 0] = (color.match(/[\d.]+/g) ?? []).map(Number);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
+}
+
+function keep() {
+  props.ctx.keep?.({ cfi, flow: flow.value, size: size.value });
+}
+
+function relocated(e: Event) {
+  const d = (e as CustomEvent<{ fraction?: number; cfi?: string; tocItem?: { href?: string } | null }>).detail;
+  fraction.value = d.fraction;
+  here.value = d.tocItem?.href && lines.value.some((l) => l.href === d.tocItem!.href) ? d.tocItem.href : '';
+  if (d.cfi) cfi = d.cfi;
+  keep();
+}
+
+/** Each chapter as it is drawn: the keys pressed in it turn the pages, as in the pane around it. */
+function loaded(e: Event) {
+  const { doc } = (e as CustomEvent<{ doc: Document }>).detail;
+  doc.addEventListener('keydown', key);
+}
+
+/** A link to the web, clicked: opened in the browser (as a PDF's are), never in the book's frame; any other kind not at all. */
+function outside(e: Event) {
+  e.preventDefault();
+  const href = (e as CustomEvent<{ href_: string }>).detail.href_;
+  if (/^(https?|mailto):/i.test(href)) window.open(href, '_blank', 'noopener');
+}
+
+/**
+ * Moves through the book, one after another. foliate-js passes over a move asked for while a page is still turning
+ * (for a tenth of a second after each): a heading chosen just after an arrow key would be lost. Each waits for the last.
+ */
+let moving: Promise<unknown> = Promise.resolve();
+function move(how: (v: View) => Promise<unknown>) {
+  const v = view;
+  if (!v) return;
+  moving = moving.then(() => (view === v ? how(v) : undefined)).catch(() => undefined);
+}
+
+function goTo(href: string) {
+  if (href) move((v) => v.goTo(href));
+}
+
+function setFlow(to: Flow) {
+  flow.value = to;
+  look();
+  keep();
+}
+
+function resize(by: 1 | -1) {
+  size.value = stepSize(size.value, by);
+  look();
+  keep();
+}
+
+function key(e: KeyboardEvent) {
+  if (!view || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target as HTMLElement | null;
+  if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName))) return;
+  if (e.key === 'ArrowLeft') move((v) => v.goLeft());
+  else if (e.key === 'ArrowRight') move((v) => v.goRight());
+  else if (e.key === 'PageUp' && flow.value === 'paginated') move((v) => v.prev());
+  else if (e.key === 'PageDown' && flow.value === 'paginated') move((v) => v.next());
+  else return;
+  e.preventDefault();
+}
+
+onMounted(() => void load());
+onBeforeUnmount(() => {
+  stop?.abort();
+  close();
+});
+</script>
+
+<template>
+  <div ref="root" class="format-epub-file" data-testid="epub-file">
+    <div class="format-epub-bar">
+      <span class="format-epub-title" :title="ctx.name" data-testid="epub-file-title">{{ title ?? ctx.name }}</span>
+      <template v-if="ready">
+        <select
+          v-if="lines.length"
+          class="format-epub-contents"
+          :aria-label="S.contents"
+          :value="here"
+          data-testid="epub-file-contents"
+          @change="goTo(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="" disabled>{{ S.contents }}</option>
+          <option v-for="(l, i) in lines" :key="i" :value="l.href">{{ INDENT.repeat(l.depth) + l.label }}</option>
+        </select>
+        <button type="button" :title="S.prev" :aria-label="S.prev" data-testid="epub-file-prev" @click="move((v) => v.goLeft())">‹</button>
+        <button type="button" :title="S.next" :aria-label="S.next" data-testid="epub-file-next" @click="move((v) => v.goRight())">›</button>
+        <span class="muted format-epub-where" data-testid="epub-file-where">{{ where }}</span>
+        <template v-if="!fixed">
+          <button type="button" :aria-label="S.smaller" :title="S.smaller" :disabled="size <= MIN_SIZE" data-testid="epub-file-smaller" @click="resize(-1)">A−</button>
+          <button type="button" :aria-label="S.larger" :title="S.larger" :disabled="size >= MAX_SIZE" data-testid="epub-file-larger" @click="resize(1)">A+</button>
+          <button type="button" :title="S.pagesTitle" :aria-pressed="flow === 'paginated'" data-testid="epub-file-pages" @click="setFlow('paginated')">{{ S.pages }}</button>
+          <button type="button" :title="S.scrollTitle" :aria-pressed="flow === 'scrolled'" data-testid="epub-file-scroll" @click="setFlow('scrolled')">{{ S.scroll }}</button>
+        </template>
+      </template>
+      <span v-else-if="!failed && !unreadable" class="muted">{{ S.loading }}</span>
+    </div>
+    <div v-if="failed" class="format-epub-failed" role="alert">
+      <p>{{ S.failed(failed) }}</p>
+      <button type="button" data-testid="epub-file-again" @click="load">{{ S.again }}</button>
+    </div>
+    <p v-else-if="unreadable" class="format-epub-failed" role="alert" data-testid="epub-file-unreadable">{{ unreadable === 'locked' ? S.locked : S.damaged }}</p>
+    <!-- The book's own element (foliate-js's <foliate-view>) is put in here once it is open. -->
+    <div v-show="!failed && !unreadable" ref="holder" class="format-epub-pane" tabindex="0" :aria-label="title ?? ctx.name" data-testid="epub-file-book" @keydown="key" />
+  </div>
+</template>

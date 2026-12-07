@@ -1,0 +1,13 @@
+/* The EPUB format's look (0458, 0428 §5): its view's, its page half's `styles`; every class format-epub-…. */
+.format-epub-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+/* One line of a height of its own, whatever is on it: the book under it is not laid out again as its controls come. */
+.format-epub-bar { display: flex; align-items: center; gap: var(--sp-8); height: 36px; box-sizing: border-box; flex: none; padding: 0 var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+.format-epub-title { flex: 1; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.format-epub-contents { max-width: 16em; font-size: var(--fs-12); }
+.format-epub-where { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.format-epub-bar button { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
+.format-epub-failed { margin: 0; padding: var(--sp-12) var(--sp-16); font-size: var(--fs-13); color: var(--warn, #b45309); }
+.format-epub-failed p { margin: 0 0 8px; }
+.format-epub-pane { flex: 1; min-height: 0; position: relative; outline: none; }
+.format-epub-pane:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #2563eb); }
+.format-epub-view { display: block; position: absolute; inset: 0; }

@@ -1094,6 +1094,41 @@ interface BroughtExportStyle {
         bytes: Uint8Array;
     }[];
 }
+/**
+ * An export style of another of the person's workspaces on this computer (WorkspaceContext.otherWorkspaces), as that
+ * workspace last committed it: the workspace's key (its own ID, the same on all its devices) and name, the style's id
+ * there, its version (its folder's tree: the same while the style is), and its style.yml's text.
+ * @since kuraa.host 6.2
+ */
+interface OtherWorkspaceStyle {
+    workspace: string;
+    name: string;
+    id: string;
+    version: string;
+    yml: string;
+}
+/**
+ * A style of another workspace, its files as that workspace last committed them, each by its place in its folder.
+ * @since kuraa.host 6.2
+ */
+interface OtherWorkspaceStyleFiles {
+    version: string;
+    files: {
+        name: string;
+        bytes: Uint8Array;
+    }[];
+}
+/**
+ * What a host part may read of the person's other workspaces on this computer (0471, step 4): their export styles
+ * alone, as each last committed them, read only. None where the host is not the person's own (a server's).
+ * @since kuraa.host 6.2
+ */
+interface OtherWorkspaces {
+    /** Every style of the other workspaces open here. */
+    styles(): Promise<OtherWorkspaceStyle[]>;
+    /** One style's files, by its workspace's key and its id; null where it is not there (or is larger than a style may be). */
+    styleFiles(workspace: string, id: string): Promise<OtherWorkspaceStyleFiles | null>;
+}
 interface NewFile {
     path: string;
     text?: string;
@@ -1302,6 +1337,14 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      */
     exportStyles(): Promise<BroughtExportStyle[]>;
     /**
+     * The person's other workspaces on this computer, as far as a part may read them: their export styles (0471, step 4:
+     * a house style kept in a workspace of its own, imported into others), as each last committed them. Refuses, saying
+     * so, where its manifest does not say it may.
+     * @may workspaces.styles
+     * @since kuraa.host 6.2
+     */
+    otherWorkspaces: OtherWorkspaces;
+    /**
      * A document's text as its room here has it now (0124), what was typed a
      * moment ago, before it is written to its file; null where it has no room
      * here (read its file).
@@ -1420,6 +1463,24 @@ interface WorkspaceContext<Settings = FeatureSettings> extends BaseContext {
      * @may workspace.create
      */
     create(files: NewFile[], o: {
+        message: string;
+        by?: Person | null;
+    }): Promise<{
+        created: string[];
+        skipped: {
+            path: string;
+            why: string;
+        }[];
+    }>;
+    /**
+     * A folder's files made these, in one commit (0471, step 4: a style brought up to date from where it came): each
+     * written over the one there or new, those there not among them taken away; all or none. Every file is in the
+     * folder. Not the repository's, nor a folder holding the core's own files, nor one fewer people read (0069). Images
+     * kept as `create` keeps them. Rejects, in words for people, where it cannot be.
+     * @may workspace.delete
+     * @since kuraa.host 6.2
+     */
+    replaceFolder(folder: string, files: NewFile[], o: {
         message: string;
         by?: Person | null;
     }): Promise<{
@@ -2026,4 +2087,4 @@ interface DocumentTypesService {
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
 export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };
+export type { BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };

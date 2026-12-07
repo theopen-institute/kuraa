@@ -29,7 +29,7 @@ import {
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, serviceName, servicesByName, type ServicePoint, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type OtherWorkspaces, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
@@ -108,6 +108,8 @@ export interface FeaturePort {
   liveText(path: string): Promise<string | undefined>;
   /** The export styles the host's components bring (0471, step 4); none where unsaid. */
   exportStyles?(): BroughtExportStyle[];
+  /** The export styles of the person's other workspaces here (0471, step 4): a hub's own, none where unsaid. */
+  otherStyles?: OtherWorkspaces;
   /** Whether a file is one shown as it is (0198: a PDF): no document type claims it, and a shown type does. */
   isShown(path: string): boolean;
   /** A file shown as it is as text, where its format reads one (0213), read on this device and kept. */
@@ -128,6 +130,8 @@ export interface FeaturePort {
   convert(name: string, bytes: Uint8Array, o?: { comments?: boolean }): Promise<ConvertedFile>;
   /** New files, all or none, committed together (0116). */
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
+  /** A folder's files made these, in one commit (0471, step 4); checked as the feature may before. */
+  replaceFolder(folder: string, files: NewFile[], o: { message: string; by: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
   setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
   /** A file or folder renamed or moved as the file tree does it (file-moves.ts, 0465): its commit. */
@@ -1493,6 +1497,16 @@ export class HostFeatures {
       },
       live: async (path) => (await this.port.liveText(path)) ?? null,
       exportStyles: async () => this.port.exportStyles?.() ?? [],
+      otherWorkspaces: {
+        styles: async () => {
+          may('workspaces.styles', 'reads the export styles of your other workspaces');
+          return (await this.port.otherStyles?.styles()) ?? [];
+        },
+        styleFiles: async (workspace, id) => {
+          may('workspaces.styles', 'reads the export styles of your other workspaces');
+          return (await this.port.otherStyles?.styleFiles(workspace, id)) ?? null;
+        },
+      },
       // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
       shownText: async (path) => {
         try {
@@ -1630,6 +1644,16 @@ export class HostFeatures {
       create: (files, o) => {
         may('workspace.create', `adds ${files.map((x) => x.path).join(', ')}`);
         return this.port.create(files, { message: o.message, by: o.by ?? null });
+      },
+      // A folder's files made these (0471, step 4): never the repository's, nor a folder holding the core's own files.
+      replaceFolder: async (given, files, o) => {
+        may('workspace.delete', `replaces the files of ${given}`);
+        const folder = featurePath(given);
+        if (folder === null) throw new HttpError(400, `${given} is not a folder of the workspace`);
+        const stored = asStored(folder);
+        if (/^\.git(\/|$)/.test(folder) || stored === '.kuraa' || [...CORE_STORED].some((c) => c.startsWith(`${stored}/`))) throw new HttpError(403, `${f.label} may not replace the files of ${folder}`);
+        if (!(await this.port.canWrite(folder))) throw new NotAllowed(`You may not change ${folder}`);
+        return this.port.replaceFolder(folder, files, { message: o.message, by: o.by ?? null });
       },
       me: () => this.me,
       companionOf: (doc, o) => ownFile(doc, o?.suffix ?? f.room?.companion ?? f.companions?.[0] ?? `.${f.id}`, o?.person ?? this.me ?? '', o?.extension ?? f.room?.extension ?? '.json'),

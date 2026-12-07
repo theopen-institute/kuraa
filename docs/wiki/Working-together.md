@@ -131,8 +131,9 @@ as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-remo
 lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
 ([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows three
 words (Sign in from another device, in its welcome or Settings › You) and you type them here, on the device holding
-your identity, which vouches for the new one's key and hands it your settings: your identity stays where it is
-([0454](../decisions/0454-one-place-holds-your-identity.md)); for a browser on a server it takes the four words that server's sign-in page shows,
+your identity, which says what the device asking is called and, once you say **It’s mine**, vouches for the new one's
+key and hands it your settings (**Not mine** signs nothing, and its words still stand); your identity stays where it is
+([0454](../decisions/0454-one-place-holds-your-identity.md), [0473](../decisions/0473-the-second-identity-review.md)); for a browser on a server it takes the four words that server's sign-in page shows,
 and vouches for the key the server keeps for you, never giving it your identity; **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
@@ -162,7 +163,8 @@ your identity was moved twice from one place (its key in two hands), the move yo
 and a recovery ends such a dispute ([0473](../decisions/0473-the-second-identity-review.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
 and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
-device…** shows on another of yours, and moves it to a key made there; the device it leaves goes on as one vouched
+device…** shows on another of yours, says what that device is called, and once you say so moves it to a key made
+there; the device it leaves goes on as one vouched
 for, and a line kept from before no longer works (copy it again). An identity copied to several devices before is
 asked, on each, to be **kept only here**: the others let theirs go as they learn of it. **Sign in here
 as you from another device**, folded beside it, shows this device's words (or takes your identity's line

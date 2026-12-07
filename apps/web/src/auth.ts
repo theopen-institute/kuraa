@@ -466,13 +466,35 @@ async function account(note = ''): Promise<void> {
   });
   const code = el('input', { id: 'code', placeholder: 'maple guitar sunset ocean', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
   const approve = button('Approve', () => undefined, { testid: 'auth-approve' });
+  // The browser asking, said before it is approved (0473 W4): its kind and system, and how long ago it asked.
+  const asking = el('div', { className: 'stack', hidden: true, role: 'alertdialog', dataset: { testid: 'auth-approve-asking' } });
+  const stopAsking = () => {
+    asking.hidden = true;
+    asking.replaceChildren();
+  };
+  type Ask = { browser?: string; waited?: number; box: string | null; present: string | null; vouch?: { id: string; name: string; personKey: string } | null };
   approve.onclick = busy(approve, err, async () => {
+    stopAsking();
+    const asked = await call<Ask>('/approve-here/ask', { code: code.value }).catch(unconfirmed);
+    if (!asked) return;
+    const minutes = Math.max(0, Math.round((asked.waited ?? 0) / 60_000));
+    const yes = button('Approve it', () => undefined, { primary: true, testid: 'auth-approve-yes' });
+    yes.onclick = busy(yes, err, () => approveAsked(asked));
+    asking.replaceChildren(
+      el('p', { textContent: `${asked.browser || 'A browser'} asks to be signed in as you (${minutes ? `${minutes} minute${minutes === 1 ? '' : 's'} ago` : 'just now'}).` }),
+      el('p', { className: 'muted', textContent: 'Approve it only if it is a browser you are using now, showing this code.' }),
+      el('div', { className: 'row' }, yes, button('Not mine', () => {
+        stopAsking();
+        code.value = '';
+      }, { testid: 'auth-approve-no' })),
+    );
+    asking.hidden = false;
+    yes.focus();
+  });
+  async function approveAsked(asked: Ask) {
     // Where your identity is in this browser (you use only browsers): it vouches for that browser's own key, and is
     // sealed for it, so it changes the workspace as this one does (0473 M6). This browser's own key is never given:
     // signing one out revokes nothing of the other's. Where your identity is in the Kuraa app, the app approves it.
-    type Ask = { box: string | null; present: string | null; vouch?: { id: string; name: string; personKey: string } | null };
-    const asked = await call<Ask>('/approve-here/ask', { code: code.value }).catch(unconfirmed);
-    if (!asked) return;
     const { box, present, vouch } = asked;
     let keys: Boxed | null = null;
     let proof: string | null = null;
@@ -493,8 +515,9 @@ async function account(note = ''): Promise<void> {
     }
     if (!(await call('/approve-here', { code: code.value, ...(keys && proof ? { keys, present: { proof } } : {}) }).then(() => true, unconfirmed))) return;
     code.value = '';
+    stopAsking();
     err.textContent = keys ? 'Approved, with a key of its own: that browser can make its passkey now.' : `Approved: that browser can make its passkey now. It has no key for changing the workspace${why ? ` (${why})` : ''}: approve it from the Kuraa app for one.`;
-  });
+  }
   // What was kept in this browser for them goes too (0173).
   // A present key kept for this tab alone revoked by its own word as it goes, as the app's Sign out does (0473 L8).
   const out = button('Sign out', () => void retired(makeBrowserStorage({ scope: me.seat, shared: false }).tab)
@@ -524,6 +547,7 @@ async function account(note = ''): Promise<void> {
       el('h2', { textContent: 'Approve a browser' }),
       el('p', { className: 'muted', textContent: 'Signing in on another browser? Choose “I use the Kuraa app” there, and enter the code it shows here.' }),
       el('div', { className: 'row' }, code, approve),
+      asking,
     ] : []),
     err,
     el('hr'),

@@ -674,22 +674,40 @@ async function askServer(address: string, code: string, query: string, body?: un
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }
   const answer = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  // A first sign-in there, asked by a device without the identity's key (0473 W3): its line asked for, as elsewhere.
+  if (r.status === 409 && answer.firstHere === true) throw new (await personKeys()).IdentityKeyNeeded(String(answer.error ?? ''));
   if (!r.ok) throw new HttpError(r.status === 404 || r.status === 403 || r.status === 400 ? r.status : 502, String(answer.error ?? `${origin} answered ${r.status}`));
   return answer;
 }
 
 /**
  * A server's word about a code (askServer, GET), and then, with this identity's word for this code there (0453, L1),
- * whether it has you in and your seat's key. Refused where the server is too old to say its code's key.
+ * whether it has you in and your seat's key. Refused where the server is too old to say its code's key. Where the
+ * identity's key is not here, this device's own word, vouched for (`device`, 0473 W3): the server takes it only into a
+ * place your identity approved there before.
  */
-async function askServerAs(p: import('./peers/person.js').Person, address: string, code: string): Promise<Record<string, unknown> & { server: string; code: string; key: string }> {
+async function askServerAs(p: import('./peers/person.js').Person, address: string, code: string): Promise<Record<string, unknown> & { server: string; code: string; key: string; device: import('./peers/person.js').DeviceSigner | null }> {
+  const keys = await personKeys();
+  const device = p.secretKey ? null : await deviceSigner(p);
   const answer = await askServer(address, code, '');
   const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
   if (!hex(answer.server) || !hex(answer.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
-  const keys = await personKeys();
-  const { key } = await askServer(address, code, '', { who: keys.whoFor(p, answer.server, answer.code) });
+  const who = device ? keys.deviceWhoFor(p, device, answer.server, answer.code) : keys.whoFor(p, answer.server, answer.code);
+  const { key } = await askServer(address, code, '', { who }).catch((e: unknown) => {
+    // A server from before 0473 W3 reads a device's word as no one's: said so, with the identity's line asked for.
+    if (device && e instanceof HttpError && e.status === 403) throw new keys.IdentityKeyNeeded(`${e.message}. Approve it from the device keeping your identity, or paste your identity line here (or update the server)`);
+    throw e;
+  });
   if (!hex(key)) throw new HttpError(502, 'The server did not say which key your place there has');
-  return { ...answer, server: answer.server, code: answer.code, key };
+  return { ...answer, server: answer.server, code: answer.code, key, device };
+}
+
+/** This device's key and your identity's vouch for it, to sign as a device of yours (0473 W3); IdentityKeyNeeded where none. */
+async function deviceSigner(p: import('./peers/person.js').Person): Promise<import('./peers/person.js').DeviceSigner> {
+  const keys = await personKeys();
+  const vouched = await keys.vouchedHere();
+  if (!vouched || vouched.held || vouched.id !== p.id) throw new keys.IdentityKeyNeeded();
+  return { key: await keys.signingKey(), vouched };
 }
 
 /** A body with a line of keys (an identity's, or its recovery key). */
@@ -720,7 +738,8 @@ const personRoutes: Route[] = [
     send(res, 200, { person: await hostPerson(host) });
   }),
   // Adding a device (0454): the words a new device of yours shows, typed on the device holding your identity, which
-  // vouches for the new device's signing key and hands it your settings' workspace. What the device is called comes back.
+  // vouches for the new device's signing key and hands it your settings' workspace. What asks (its name) comes back
+  // first (202), and nothing is signed until its person says it is theirs (0473 W4: /api/person/asking).
   route('POST', '/api/person/devices/add', async ({ host, req, res }) => {
     await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
@@ -730,31 +749,22 @@ const personRoutes: Route[] = [
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     keys.identityKeyOf(p);
-    const { PairError, redeemPairing } = await pairing();
-    let asked: { signing: string; name: string } | null = null;
-    let got;
-    try {
-      got = await redeemPairing(typed, {
-        bootstrap: bootstrapOf(host),
-        opaque: host.options.opaque,
-        respond: async (kind, line) => {
-          if (kind !== 'device') throw new HttpError(400, wrongPlace(kind, 'device'));
-          asked = keys.readDeviceRequest(line);
-          const you = await youSource(host);
-          return JSON.stringify({ vouched: keys.vouchFor(p, asked.signing), ...(you ? { you } : {}) });
-        },
-      });
-    } catch (e) {
-      throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e;
-    }
-    if (got.kind !== 'device' || !asked) throw new HttpError(400, wrongPlace(got.kind, 'device'));
-    const added: { signing: string; name: string } = asked;
-    await personChanged(host);
-    send(res, 200, { key: added.signing, name: added.name });
+    await askByWords(host, res, typed, 'device', {
+      read: (line) => keys.readDeviceRequest(line),
+      reply: async (r) => {
+        const you = await youSource(host);
+        return JSON.stringify({ vouched: keys.vouchFor(p, r.signing), ...(you ? { you } : {}) });
+      },
+      finish: async (r) => {
+        await personChanged(host);
+        return { key: r.signing, name: r.name };
+      },
+    });
   }),
   // Moving your identity to another device of yours (0454: Move…): the words it shows, typed here, on the device
-  // keeping it. The move to the key it made, signed here; signed there too, it comes back, and this device lets the
-  // key go, going on as a device vouched for. Which device keeps it now comes back.
+  // keeping it. What asks comes back first, as for Add a device… (0473 W4); once its person says it is theirs, the move
+  // to the key it made, signed here; signed there too, it comes back, and this device lets the key go, going on as a
+  // device vouched for. Which device keeps it now comes back.
   route('POST', '/api/person/move', async ({ host, req, res }) => {
     await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
@@ -763,31 +773,32 @@ const personRoutes: Route[] = [
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     keys.identityKeyOf(p);
-    const { PairError, redeemPairing } = await pairing();
-    // Set as the words are answered: a box, as a closure's assignment is not followed by the checker.
-    const asked: { r: import('./peers/person.js').MoveRequest | null } = { r: null };
-    let got;
-    try {
-      got = await redeemPairing(typed, {
-        bootstrap: bootstrapOf(host),
-        opaque: host.options.opaque,
-        respond: async (kind, line) => {
-          if (kind !== 'move') throw new HttpError(400, wrongPlace(kind, 'move'));
-          const r = keys.readMoveRequest(line);
-          asked.r = r;
-          return JSON.stringify(keys.moveOffer(p, r.key, await keysKept(host, p.id, [r.signing])));
-        },
-      });
-    } catch (e) {
-      throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+    await askByWords(host, res, typed, 'move', {
+      read: (line) => keys.readMoveRequest(line),
+      reply: async (r) => JSON.stringify(keys.moveOffer(p, r.key, await keysKept(host, p.id, [r.signing]))),
+      finish: async (to, last) => {
+        if (last === undefined) throw new HttpError(400, wrongPlace('device', 'move'));
+        await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
+        await personChanged(host);
+        host.log(`your identity was moved to ${to.name} (0454)`);
+        return { key: to.signing, name: to.name, person: await hostPerson(host) };
+      },
+    });
+  }),
+  // A device's request answered by its person (0473 W4): yes, and it is vouched for (or the identity moved to it), and
+  // what Add a device… or Move… gives comes back; no, and nothing is signed for it (`declined`).
+  route('POST', '/api/person/asking', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { asking, yes } = await readChecked(req, body({ asking: given('asking'), yes: z.boolean({ error: 'Yes or no' }) }));
+    const a = askings.get(asking);
+    if (!a) throw new HttpError(404, 'Nothing is asking now (or it was answered, or waited too long): type the words again');
+    askings.delete(asking);
+    a.answer(yes);
+    if (!yes) {
+      await a.result.catch(() => undefined);
+      return send(res, 200, { declined: true });
     }
-    const to = asked.r;
-    if (got.kind !== 'move' || !to || got.last === undefined) throw new HttpError(400, wrongPlace(got.kind, 'move'));
-    const last = got.last;
-    await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
-    await personChanged(host);
-    host.log(`your identity was moved to ${to.name} (0454)`);
-    send(res, 200, { key: to.signing, name: to.name, person: await hostPerson(host) });
+    send(res, 200, await a.result);
   }),
   // The credentials kept here (0454: a recovery's list to end with): each travels to your devices (0440), so a device
   // lost had them too. By the component that keeps each (its name for people, and what it says to do where the
@@ -918,7 +929,9 @@ const personRoutes: Route[] = [
     const { compareVersions, isVersion, kuraaVersion } = await import('./peers/versions.js');
     const release = typeof answer.release === 'string' && isVersion(answer.release) ? answer.release : null;
     const yours = kuraaVersion();
-    send(res, 200, { ...answer, release, yours, older: !!(release && yours && compareVersions(release, yours) < 0), you: p.name });
+    // Approved by this device, not the identity (0473 W3): said, as that browser gets no key for changes.
+    const { device, ...said } = answer;
+    send(res, 200, { ...said, release, yours, older: !!(release && yours && compareVersions(release, yours) < 0), you: p.name, ...(device ? { byDevice: true } : {}) });
   }),
   route('POST', '/api/person/server/approve', async ({ host, req, res }) => {
     await hostPerson(host);
@@ -930,6 +943,13 @@ const personRoutes: Route[] = [
     // read in every workspace the seat is in, so it alone must sign no one in.
     const asked = await askServerAs(p, address, code);
     if (asked.key !== key) throw new HttpError(409, 'The server names another key for you now: start again in the browser');
+    // From a device of yours without the identity's key (0473 W3): its own approval, into the place your identity
+    // approved there before. It vouches for nothing, so the browser has no key for changes to a workspace.
+    if (asked.device) {
+      const word = keys.deviceWhoFor(p, asked.device, asked.server, asked.code);
+      await askServer(address, code, '', { device: word, approval: keys.deviceApproveFor(p, asked.device, asked.server, asked.code, key) });
+      return send(res, 200, { ok: true, byDevice: true });
+    }
     let vouched, approval;
     try {
       // Held by the server (0174): marked in what the identity signs, so the seat changes nothing about the workspace.
@@ -1013,6 +1033,65 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
 const pairing = () => import('./peers/pairing.js');
 /** The DHT bootstrap servers this host's devices use (none: the public network), for the process's one DHT node. */
 const bootstrapOf = (host: Host) => (typeof host.options.peers === 'object' ? host.options.peers.bootstrap : undefined) ?? host.options.invites?.peers?.bootstrap;
+
+/**
+ * A device's request, opened by the words typed here, waiting for its person to say it is theirs (0473 W4), by id: what
+ * it is called is said to them first, and nothing is signed for it before. Its answer, and what follows it.
+ */
+interface Asking { answer: (yes: boolean) => void; result: Promise<Record<string, unknown>> }
+const askings = new Map<string, Asking>();
+
+/**
+ * Redeem `typed`, a request of `kind`, as far as its person's answer (0473 W4): what asks is sent now (202: `asking`,
+ * its `name` and signing `key`), and once /api/person/asking says yes, `reply` answers it and `finish` gives what
+ * comes back there. Refused (400, 404) where the words are wrong, of another kind, or no one shows them.
+ */
+async function askByWords<R extends { signing: string; name: string }>(host: Host, res: ServerResponse, typed: string, kind: 'device' | 'move', o: {
+  read: (line: string) => R;
+  reply: (r: R) => Promise<string>;
+  finish: (r: R, last: string | undefined) => Promise<Record<string, unknown>>;
+}): Promise<void> {
+  const { ASK_MS, PairError, redeemPairing } = await pairing();
+  const said = (e: unknown) => e instanceof HttpError ? e : e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : new HttpError(400, (e as Error).message);
+  const id = randomBytes(12).toString('base64url');
+  let shown!: (r: R) => void;
+  const asked = new Promise<R>((resolve) => (shown = resolve));
+  let answer!: (how: 'yes' | 'no' | 'late') => void;
+  const answered = new Promise<'yes' | 'no' | 'late'>((resolve) => (answer = resolve));
+  // Set as the request is read: a box, as a closure's assignment is not followed by the checker.
+  const request: { r: R | null } = { r: null };
+  const result = redeemPairing(typed, {
+    bootstrap: bootstrapOf(host),
+    opaque: host.options.opaque,
+    respond: async (got, line) => {
+      if (got !== kind) throw new HttpError(400, wrongPlace(got, kind));
+      const r = o.read(line);
+      request.r = r;
+      shown(r);
+      const late = setTimeout(() => answer('late'), ASK_MS);
+      late.unref?.();
+      const how = await answered;
+      clearTimeout(late);
+      askings.delete(id);
+      if (how === 'late') throw new HttpError(408, 'Not answered in time: show the words again on the other device, and type them here');
+      if (how === 'no') throw new HttpError(409, 'Not added: nothing was signed for it');
+      return o.reply(r);
+    },
+  }).then(async (got) => {
+    if (got.kind !== kind || !request.r) throw new HttpError(400, wrongPlace(got.kind, kind));
+    return o.finish(request.r, got.last);
+  }).catch((e: unknown) => {
+    throw said(e);
+  });
+  // Answered or not, never left unheard.
+  result.catch(() => undefined);
+  const r = await Promise.race([asked, result.then(() => null)]);
+  if (!r) throw new HttpError(400, wrongPlace(kind === 'device' ? 'move' : 'device', kind));
+  askings.set(id, { answer: (yes) => answer(yes ? 'yes' : 'no'), result });
+  // Kept no longer than the other device waits for it.
+  setTimeout(() => askings.delete(id), ASK_MS + 10_000).unref?.();
+  send(res, 202, { asking: id, name: r.name, key: r.signing });
+}
 
 interface Offered { offer: import('./peers/pairing.js').PairOffer; state: 'waiting' | import('./peers/pairing.js').OfferEnd; at: number }
 /** Offers standing or just ended, by id: ended ones kept a while for the app to hear how. */

@@ -141,7 +141,6 @@ export interface PersonInfo {
   removed?: boolean;
 }
 
-/** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */
 /**
  * A credential kept here, as a recovery's list says it (0454): its name as kept (`features.references-zotero/key`,
  * `online/github.com`), whose account it reaches, the component that keeps it by its name for people, the site for one
@@ -155,6 +154,17 @@ export interface LostCredential {
   revoke?: string;
 }
 
+/** A device asking, by the words it shows, to be yours or to keep your identity (0473 W4), until you answer it. */
+export interface DeviceAsking {
+  /** Names the request, for the answer. */
+  asking: string;
+  /** What the device is called, as its person named it. */
+  name: string;
+  /** Its signing key. */
+  key: string;
+}
+
+/** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */
 export interface PersonShell {
   /** What happens once your identity is made or imported. */
   afterChange: string;
@@ -170,15 +180,23 @@ export interface PersonShell {
    * paired, your identity's public half is here, and this device's key vouched for.
    */
   pairing: import('./api.js').PairingSource;
-  /** Add a device by the words it shows, typed on the device holding your identity (0454): what it is called and its key, or an error message. */
-  addDevice(words: string): Promise<{ key: string; name: string } | string>;
+  /**
+   * The device showing these words, typed on the device holding your identity (0454), asking to be yours: what it is
+   * called and its key, for you to answer by `answer` (0473 W4: nothing is signed for it before), or an error message.
+   */
+  addDevice(words: string): Promise<DeviceAsking | string>;
+  /**
+   * A device's request answered (0473 W4): yes, what it is called and its signing key once it is yours (or keeps your
+   * identity); no, null; or an error message.
+   */
+  answer(asking: string, yes: boolean): Promise<{ key: string; name: string } | null | string>;
   /**
    * This device asking to keep your identity (0454: Move…): three words shown here, typed on the device keeping it now,
    * which moves it to a key made here. Once paired, it is kept here.
    */
   moving: import('./api.js').PairingSource;
-  /** Move your identity to the device showing these words (0454): what it is called and its signing key, or an error message. */
-  move(words: string): Promise<{ key: string; name: string } | string>;
+  /** The device showing these words, asking to keep your identity (0454): what it is called, for you to answer by `answer` (0473 W4), or an error message. */
+  move(words: string): Promise<DeviceAsking | string>;
   /** Keep your identity on this device alone (0454: copied to several before), moved to a key made here. An error message, or null. */
   keepHere(): Promise<string | null>;
   /**

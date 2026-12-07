@@ -239,6 +239,31 @@ describe('a server’s web side (0170)', () => {
     const again = await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code });
     expect(again.status).toBe(404);
 
+    // A device of Cy's without her identity's key (0473 W3) approves another browser into her place here, by its own
+    // key, vouched for: said so, and the place's key the same.
+    const personKeysNow = await personKeys();
+    const deviceOf = async (who: Person, name: string) => {
+      const file = join(tmp('person'), 'person.json');
+      const key = crypto.keyPair();
+      await personKeysNow.keepVouched(personKeysNow.vouchFor(who, key.publicKey.toString('hex'), name), { key, pending: true }, file);
+      return file;
+    };
+    process.env.KURAA_PERSON = await deviceOf(cy, 'Laptop');
+    const second = new Browser(s.origin);
+    const pair2 = await second.call<{ id: string; code: string }>('/auth/api/pair', {});
+    const ask2 = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pair2.body.code })).json()) as { key: string; byDevice?: boolean };
+    expect(ask2).toMatchObject({ key: ask.key, byDevice: true });
+    const byDevice = await api(c, '/api/person/server/approve', { address: s.origin, code: pair2.body.code, key: ask2.key });
+    expect(await byDevice.json()).toEqual({ ok: true, byDevice: true });
+    expect((await second.call<{ state: string; name: string }>(`/auth/api/pair/${pair2.body.id}`)).body).toMatchObject({ state: 'approved', name: 'Cy' });
+    // Ada has no place here: her device is asked for her identity's line (428), the first sign-in being her identity's.
+    process.env.KURAA_PERSON = await deviceOf(ada, 'Phone');
+    const pair3 = await new Browser(s.origin).call<{ id: string; code: string }>('/auth/api/pair', {});
+    const first = await api(c, '/api/person/server/ask', { address: s.origin, code: pair3.body.code });
+    expect(first.status).toBe(428);
+    expect(await first.json()).toMatchObject({ needIdentity: true, error: expect.stringContaining('first sign-in') });
+    process.env.KURAA_PERSON = cyFile;
+
     // Signed in: the app, its page saying who; her seat holds the workspace, copied from the server's, with the plan.
     const app = await browser.call<string>('/');
     expect(app.status).toBe(200);
@@ -376,8 +401,11 @@ describe('a server’s web side (0170)', () => {
     // browser's own key (0473 M6: never this browser's key), checked as the app's is, and her identity sealed for it,
     // the server passing it on unread. (Cy keeps hers in the app; a browser-only person's browser does this.)
     expect((await other.call('/auth/api/me')).body).toMatchObject({ shared: false, confirmed: true });
-    const fask = await other.call<{ box: string; present: string; vouch: { id: string; name: string; personKey: string } }>('/auth/api/approve-here/ask', { code: fp.body.code });
+    const fask = await other.call<{ browser: string; waited: number; box: string; present: string; vouch: { id: string; name: string; personKey: string } }>('/auth/api/approve-here/ask', { code: fp.body.code });
     expect(fask.body).toMatchObject({ box: box.publicKey, present: fourthKey.publicKey, vouch: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex') } });
+    // Which browser asks, and how long it has waited, for the person approving it (0473 W4).
+    expect(fask.body.waited).toBeGreaterThanOrEqual(0);
+    expect(typeof fask.body.browser).toBe('string');
     const keys = { v: 1 as const, id: cy.id, identity: 'ab'.repeat(32) };
     const proof = crypto.sign(Buffer.from(web.vouchMessage(fourthKey.publicKey, cy.id, fask.body.vouch.name)), cy.secretKey!).toString('hex');
     // Approved twice at once (0473 L9): the first stands, the other is refused.

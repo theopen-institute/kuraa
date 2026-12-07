@@ -7,7 +7,8 @@ Follows [0453](0453-identity-review-of-2026-12-07.md), whose fixes it checks, an
 [0451](0451-a-servers-owner-and-admins.md).
 
 **Status: reviewed (2026-12-07); the owner, on the findings: *"Write it up as a decision record and start the
-fixes."* Being fixed in the order below, each step a merge of its own.**
+fixes."* Fixed in the order below, each step a merge of its own: all twelve built and merged (2026-12-07), with
+what each leaves said in its step.**
 
 The owner asked for a comprehensive review of identity management, authentication and authorization, *"both in terms
 of workflow convenience and technical robustness"*. Two reviewers read the host's key model and the server's and
@@ -233,6 +234,26 @@ admins (M9); then the low findings.
   its code for a new one withdraws it first (`DELETE /pair/<id>`), so an approval in its last seconds is refused, or,
   where it came first, taken. Left of L8: a key kept for a tab is not revoked when the tab is closed (a page cannot
   tell closing from reloading) or when its session ends elsewhere.
+- **Step 11, what asks is said first** (W4). Words typed on the device holding your identity (Add a device…, Move…)
+  open the device's request and stop there: what it is called is said, and nothing is signed for it until its person
+  says it is theirs (**It’s mine**, or **Move it there**; `/api/person/asking`). **Not mine** signs nothing and leaves its
+  words standing on the other device, to be typed again; the panel closed meanwhile says no. The pairing waits for the
+  answer (`ASK_MS`, two minutes, on both sides: the exchange's own 20 seconds no longer run while a person decides). A
+  browser approving another (Approve a browser) says what browser asks and how long ago (`waited`), and approves only
+  on **Approve it**, as the app's approval already did.
+- **Step 12, a browser approved from any device of yours** (W3). Where the identity's key is not on the device
+  approving a browser's code (Settings › You › Add a device… › A browser, on a server), the device signs for itself,
+  with its own key, the identity's vouch for it and the identity's log beside it (`deviceWhoFor`, `deviceApproveFor`;
+  texts of their own, `kuraa-approve-who-device` and `kuraa-approve-device`), and the server takes it as step 5's
+  servers take a device's word: counted while the log its workspaces know keeps the vouch, refused once the device is
+  removed in any of them (`deviceWhoCounts`, `keyRevoked`). It approves the browser only into the place the person's
+  identity approved there before, unchanged, and the browser has no key for changes to a workspace (its own key is
+  vouched for by no one), as a browser approved from another without the identity has none (step 6); the app says so.
+  A first sign-in on a server, where the person has no place there yet, is the identity's: the device asks for its
+  line (428), as before. So a phone at hand approves the library's browser where the person has used that server
+  before. What this leaves: adding a computer or phone stays the identity's, on the device keeping it or with its
+  line pasted, as a vouch can be signed by nothing else (a device vouching for another would need workspaces to follow
+  chains of vouches, left for a decision of its own).
 
 ## Order
 
@@ -246,4 +267,5 @@ admins (M9); then the low findings.
 8. M9.
 9. L4, L6, L9, L11.
 10. L3, L5, L7, L8, L10, L12.
-11. W3 and W4.
+11. W4.
+12. W3.

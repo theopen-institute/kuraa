@@ -139,14 +139,18 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
 - someone with the Kuraa app chooses **I use the Kuraa app** on the sign-in page, and approves the code
   it shows in the app, in **Settings › You › Add a device… › A browser, on a server**, within two minutes (the page
   shows a new code every two minutes; no one from Kuraa ever asks for it). The browser is then listed among their
-  devices by what it is and where (*Chrome on Windows, on Field server*);
+  devices by what it is and where (*Chrome on Windows, on Field server*). Any device of theirs approves it once the
+  device keeping their identity has approved a first one on that server: from another, the browser signs in and
+  writes as them, with no key for changing who reads what until the device keeping their identity approves it
+  ([0473](../decisions/0473-the-second-identity-review.md));
 - someone with only a browser chooses **I have an invite link** (a link for a workspace the server
   holds), and keeps the recovery key their browser makes, which the server never has (shown first, before their
   passkey locks their keys, so a page closed halfway loses nothing it cannot give back): with it, a lost
   passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the
   recovery is taken only once the new passkey is made, so one given up halfway changes nothing);
 - after that, their passkey; another browser, a passkey the platform syncs, or the same code approved
-  from the app or a browser signed in (its name › **Approve a browser**). Each browser has a key of its own for
+  from the app or a browser signed in (its name › **Approve a browser**, which says what browser asks, and since when,
+  before **Approve it**). Each browser has a key of its own for
   changes to a workspace, so signing one out takes nothing from the others: approved from a browser holding their
   identity (someone with only a browser), it is given one there; approved from a browser of someone with the app, it
   has none until the app approves it ([0473](../decisions/0473-the-second-identity-review.md)).

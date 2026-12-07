@@ -514,8 +514,9 @@ wrong; bytes go as `BYTES`, and every call takes a `signal`.
 | `workspace.header` | host: `setHeader` |
 | `workspace.create` | host: `create`, `convert`; page: `files.create` |
 | `workspace.move` | host: `move`; page: `files.move` |
-| `workspace.delete` | host: `write(path, null)`; page: `files.delete` |
+| `workspace.delete` | host: `write(path, null)`, `remove`, `replaceFolder`; page: `files.delete` |
 | `workspace.live` | page: `kuraa.rooms`' `open` (a document live, every component's state in it) |
+| `workspaces.styles` | host: `otherWorkspaces` (the export styles of the person's other workspaces on this computer, as each last committed them) |
 | `notify` | host: `notice`; page: `notify`, and the platform's `notify` |
 | `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials') |
 

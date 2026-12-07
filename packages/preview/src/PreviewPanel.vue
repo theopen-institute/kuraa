@@ -15,7 +15,7 @@ import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
 import type { DeviceView } from '@kuraa-writer/devices/contract';
 import { DEVICE_SERVICE } from '@kuraa-writer/devices/contract';
-import { CHOOSE, DEFAULT, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, type StyleView } from './routes.js';
+import { CHOOSE, DEFAULT, STYLE_AS_FILE, STYLE_FROM_FILE, STYLES, UPDATE_STYLE, type StyleView } from './routes.js';
 import StyleEditor from './StyleEditor.vue';
 
 const NO_FIELDS: StyleView['fields'] = { mainfont: null, monofont: null, fontsize: null, linestretch: null, papersize: null, margin: null, sides: false, columns: null, pageNumbering: null, toc: null, numbered: null };
@@ -293,7 +293,7 @@ watch(writtenAt, (at, before) => {
 
 // ── Export styles (0471, step 3): the one the document takes, chosen here and written in its header, so its commit says
 // how it is rendered; a style edited here, or a new one, saved into the workspace and the page rendered again.
-type Styles = { styles: StyleView[]; starters: StyleView[]; brought: (StyleView & { from: string })[]; default: string | null; named: string | null };
+type Styles = { styles: StyleView[]; starters: StyleView[]; brought: (StyleView & { from: string })[]; others: (StyleView & { from: string })[]; default: string | null; named: string | null };
 const styles = shallowRef<Styles | null>(null);
 /** R Markdown takes no style yet (0471). */
 const styled = computed(() => !!path.value && !/\.rmd$/i.test(path.value));
@@ -311,7 +311,7 @@ async function loadStyles() {
 }
 /** The select's value: '' the workspace's default, `none`, a style's id, or what the header names as it says it. */
 const chosen = computed(() => styles.value?.named ?? '');
-const named = (id: string | null) => (id ? [...(styles.value?.styles ?? []), ...(styles.value?.starters ?? []), ...(styles.value?.brought ?? [])].find((s) => s.id === id) ?? null : null);
+const named = (id: string | null) => (id ? [...(styles.value?.styles ?? []), ...(styles.value?.starters ?? []), ...(styles.value?.brought ?? []), ...(styles.value?.others ?? [])].find((s) => s.id === id) ?? null : null);
 const defaultStyle = computed(() => named(styles.value?.default ?? null));
 /** The workspace's style the document takes, which Edit… changes: the one it names, or the default. */
 const current = computed(() => {
@@ -339,6 +339,17 @@ async function makeDefault(id: string) {
   try {
     await ctx.route(DEFAULT, { body: { style: id } });
     await loadStyles();
+  } catch (e) {
+    error.value = e;
+  }
+}
+
+/** A style imported from another workspace brought up to date from it, and the page rendered again with it. */
+async function updateStyle(s: StyleView) {
+  try {
+    const r = await ctx.route(UPDATE_STYLE, { body: { id: s.id } });
+    await loadStyles();
+    if (r.changed) void render('html');
   } catch (e) {
     error.value = e;
   }
@@ -483,11 +494,15 @@ const status = computed(() => {
           <optgroup v-if="styles.brought.length" :label="S.brought">
             <option v-for="s in styles.brought" :key="s.id" :value="s.id" :title="S.broughtTitle(s.from, s.description)">{{ S.broughtName(s.name, s.from) }}</option>
           </optgroup>
+          <optgroup v-if="styles.others.length" :label="S.others">
+            <option v-for="s in styles.others" :key="s.id" :value="s.id" :title="S.otherTitle(s.from, s.description)">{{ S.broughtName(s.name, s.from) }}</option>
+          </optgroup>
           <option value="none">{{ S.noStyle }}</option>
           <option v-if="!isKnown(chosen)" :value="chosen">{{ S.asNamed(chosen) }}</option>
         </select>
       </label>
       <template v-if="!editing">
+        <button v-if="current?.imported?.behind" type="button" :title="S.updateFromTitle(current.name, current.imported.from)" data-testid="style-update" @click="updateStyle(current)">{{ S.updateFrom(current.imported.from) }}</button>
         <button v-if="current" type="button" :title="S.editTitle(current.name)" data-testid="style-edit" @click="editStyle(current)">{{ S.edit }}</button>
         <button type="button" :title="S.newStyleTitle" data-testid="style-new" @click="newStyle">{{ S.newStyle }}</button>
         <button v-if="current && current.id !== styles.default" type="button" :title="S.makeDefaultTitle(current.name)" data-testid="style-make-default" @click="makeDefault(current.id)">{{ S.makeDefault }}</button>

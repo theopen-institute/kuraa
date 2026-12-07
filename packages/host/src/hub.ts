@@ -52,7 +52,9 @@ import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
-import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, type ImportedHere, type ImportStanding } from './imports.js';
+import type { OtherWorkspaces } from '@kuraa-writer/host-kit';
+import { stylesOf, styleFilesOf } from './other-styles.js';
+import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, workspaceKeys, type ImportedHere, type ImportStanding } from './imports.js';
 import { body, checked, opaque, personOf } from './input.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { z } from 'zod';
@@ -1298,6 +1300,8 @@ export class Hub {
         ...(this.o.seatBackups ? { seatBackups: this.o.seatBackups } : {}),
         // Only while the store is open: before (no identity yet, or opening), none may be added (canManage says so).
         yourBackups: () => (this.you?.host ? this.you : null),
+        // The export styles of the person's other workspaces here (0471, step 4): never a server's, whose are other people's.
+        ...(this.owner && !this.o.server ? { otherStyles: this.otherStylesFor(e.id) } : {}),
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         personChanged: () => this.personChanged(),
@@ -2861,6 +2865,21 @@ export class Hub {
     if (!source) throw new HttpError(404, 'The workspace it was imported from is not on this device: update it from a device that holds both');
     const to = this.openHost(toId);
     return updateImport(source.host, to.host, path, { names: { from: source.name, to: to.name }, by, me: to.host.features.person() });
+  }
+
+  /** What a workspace may read of the hub's others (0471, step 4): their export styles, as each last committed them. */
+  private otherStylesFor(id: string): OtherWorkspaces {
+    const others = () => this.entries.filter((x) => x.id !== id && !x.removedAt).flatMap((x) => {
+      const h = this.hosts.get(x.id);
+      return h ? [{ host: h.host, name: x.name }] : [];
+    });
+    return {
+      styles: async () => (await Promise.all(others().map((o) => stylesOf(o.host, o.name).catch(() => [])))).flat(),
+      styleFiles: async (workspace, styleId) => {
+        for (const o of others()) if ((await workspaceKeys(o.host)).includes(workspace)) return styleFilesOf(o.host, styleId);
+        return null;
+      },
+    };
   }
 
   /** A workspace of the hub's, open, and its name; refused where it is still opening, or not the hub's. */

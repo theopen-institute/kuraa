@@ -7,8 +7,11 @@ import { z } from 'zod';
 
 /** A style's id: its folder's name in .kuraa/styles/ (as render-pandoc reads it). */
 export const STYLE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
-/** A style as the panel chooses one: a workspace's or Kuraa's by its id, or a component's by its key (acme.house/manuscript). */
-export const STYLE_KEY = /^(?:[a-z0-9][a-z0-9_-]{0,63}|[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[a-z0-9][a-z0-9_-]{0,63})$/;
+/**
+ * A style as the panel chooses one: a workspace's or Kuraa's by its id, a component's by its key (acme.house/manuscript),
+ * another workspace's by its (@<its key>/memo).
+ */
+export const STYLE_KEY = /^(?:[a-z0-9][a-z0-9_-]{0,63}|@?[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[a-z0-9][a-z0-9_-]{0,63})$/;
 const FONT_NAME = /^[\p{L}\p{N}][\p{L}\p{N} .'&+_-]{0,79}$/u;
 /** A length as a style gives one: 2.5cm, 1in, 72pt, 20mm. */
 export const LENGTH = /^\d{1,4}(?:\.\d{1,3})?(?:pt|mm|cm|in)$/;
@@ -33,6 +36,8 @@ const Style = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  /** A workspace's style imported from another workspace: which, whether it is on this computer, and whether it has changed there since. */
+  imported: z.object({ from: z.string(), here: z.boolean(), behind: z.boolean() }).optional(),
   fields: FIELDS.extend({
     // As a file has them, which may be what the editor would not save: shown, and checked when the style renders.
     mainfont: z.string().nullable(),
@@ -60,6 +65,8 @@ export const STYLES = defineRoute({
     starters: z.array(Style),
     /** Those the host's components bring, each by its key (its `id` here), with who brings it. */
     brought: z.array(Style.extend({ from: z.string() })),
+    /** Those of the person's other workspaces on this computer, each by its key (its `id` here), with the workspace's name. */
+    others: z.array(Style.extend({ from: z.string() })),
     default: z.string().nullable(),
     /** What the document's header names (`style:`), as written: an id, a style's file, `none`; null where it names none. */
     named: z.string().nullable(),
@@ -113,4 +120,12 @@ export const STYLE_FROM_FILE = defineRoute({
   query: z.object({ name: z.string('name: the file’s name').min(1, 'name: the file’s name').max(255, 'name: the file’s name') }),
   body: BYTES,
   reply: z.object({ id: z.string(), name: z.string() }),
+});
+
+/** A style imported from another workspace brought up to date (0471, step 4): its files replaced by that workspace's, as it last committed them. */
+export const UPDATE_STYLE = defineRoute({
+  method: 'POST',
+  path: 'update-style',
+  body: z.object({ id: z.string('id: the style').regex(STYLE_ID, 'id: the style') }),
+  reply: z.object({ id: z.string(), changed: z.boolean() }),
 });

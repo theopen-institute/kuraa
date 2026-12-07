@@ -12,7 +12,7 @@
 > [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
 > as they are, but for step 5.
 
-**Status: decided by the owner (2026-12-07); steps 1 to 3 built; of step 4, styles as files and styles brought by components built.**
+**Status: decided by the owner (2026-12-07); steps 1 to 4 built, but for your own styles, which come with step 5.**
 
 ## What was there
 
@@ -227,8 +227,28 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
   (`# Acme House’s style (acme.house/memo), copied …`), so it is not offered again, and choosing it again takes the
   copy. A new version of the component changes no workspace's copy; bringing one up to date is done by hand, as an
   import is.
-- Still to come in this step: your own styles with your settings (with step 5's person settings, so that they are
-  built once), and styles imported from another workspace.
+- Your own styles with your settings come with step 5's person settings, so that they are built once.
+
+## Step 4: styles imported from another workspace
+
+- **The core lists them** (the owner's choice, of a component reading the other workspaces itself or a list the core
+  makes): a hub that is the person's own (never a server's, whose workspaces are other people's) gives each of its
+  workspaces' hosts the export styles of its other open workspaces, each `.kuraa/styles/` **as that workspace last
+  committed it**, read only, a style's version its folder's git tree (the same while the style is), never its working
+  files. Bounded as a component's are (64 files, 32 MB).
+- **Given to host parts** by `WorkspaceContext.otherWorkspaces` (`styles()`, `styleFiles(workspace, id)`, `kuraa.host`
+  6.2), behind a manifest `may` of its own, `workspaces.styles` (Settings says: *read the export styles of your other
+  workspaces on this computer*), which Preview takes.
+- **Preview offers them** under *From your other workspaces*, each by its key (`@<workspace key>/memo`, the key 0415's
+  imports use) and its workspace's name. Chosen, made the default or edited, one is copied in as a component's is,
+  its first line saying where from and at which version (`# Thesis’s style (@…/memo, version <tree>), imported: …`),
+  so it is not offered again.
+- **Updated only by hand**, as an import is: where that workspace has changed the style since, the panel shows
+  **Update from Thesis**, which makes the copy's files that workspace's as it last committed them, in one commit
+  (what was changed here given up, as an import's update gives it up). For that, `WorkspaceContext.replaceFolder`
+  (`kuraa.host` 6.2, `may` *workspace.delete*): a folder's files made these, those there not among them taken away,
+  all or none (never the repository's, a folder holding the core's own files, or one fewer people read). A workspace no longer
+  on this computer leaves its copies as they are, with nothing to update from.
 
 ## Not decided here
 

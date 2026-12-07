@@ -37,7 +37,9 @@
     "may": [
       "workspace.edit",
       "workspace.header",
-      "workspace.create"
+      "workspace.create",
+      "workspace.delete",
+      "workspaces.styles"
     ]
   },
   "exports": {

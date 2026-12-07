@@ -7,7 +7,7 @@ settings are sealed with), [0433](0433-your-devices-and-a-device-removed-comes-b
 [0435](0435-one-add-a-device.md) (adding, removing, recovering). Follows the review in
 [0453](0453-identity-review-of-2026-12-07.md); the server vault is [0455](0455-your-identity-in-a-server-vault.md).
 
-**Status: decided by the owner (2026-12-07); not built. Built after 0453's fixes.**
+**Status: decided by the owner (2026-12-07); being built, in the steps below (0453's fixes merged first).**
 
 ## Why
 
@@ -120,3 +120,24 @@ Asked *"Approving a browser can be phished"*, the owner: *"Okay, do that"*.
   copies and go on with the signing keys they have (already vouched for), and the identity is moved to a new key, so
   any copy left anywhere is worth nothing.
   As merit counts over compatibility (no public use), this is a one-time step, not a path kept.
+
+## Steps
+
+Each a merge of its own, the smallest first, so that what each needs is there before it.
+
+1. **Approvals said plainly** (0453: M6). A code is approved only within two minutes of being shown (410 after,
+   in the app and from another browser); the page waiting shows a new code every hundred seconds; the app and the page
+   say *no one from Kuraa will ever ask you for these words*; a browser's own key (0174) named among your devices by
+   what it is and where (*Chrome on Windows, on Field server*: `keyNames` in your settings, written by the app that
+   approved it), removable there as any. Signing the browser out revoking its key waits for step 5: a browser holds no
+   identity, and a key revoking itself is a record kind of its own, made with the holder's.
+2. **The settings key** (0453: M2, M3): each device's X25519 key; the key sealed to each; credentials, your workspaces
+   and your servers sealed with it; `you-seal.key`, `workspacesKey` and `serversKey` gone; made anew on a device removed
+   as lost or stolen.
+3. **The move event and P-256**: `t: 'mov'` in `kel.ts`, a key of either kind in the log, `PROTOCOL` raised.
+4. **The identity key in the key store**: `person.json` the public half alone; the secret half in the key store, this
+   device only, or pasted when needed; signing and device keys there too where there is one.
+5. **One holder**: devices vouched for, the new device showing the words, **Move…** in Settings › You, existing
+   identities asked once which device holds them.
+6. **A recovery's clean-up** (its five parts) and two recoveries settled by your devices as witnesses (0453: H2).
+

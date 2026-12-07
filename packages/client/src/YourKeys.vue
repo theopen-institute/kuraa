@@ -16,6 +16,7 @@
 // A browser seat on a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
 // the host where it listens only on this computer (0047); where it does not, only a seat's part is shown.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
@@ -51,9 +52,39 @@ const signingOut = ref(false);
 /** What was said last, and whether it went well. */
 const message = ref<{ ok: boolean; text: string } | null>(null);
 
+/**
+ * Names for keys no device names (0454: a browser's present key), from your settings; where the host keeps none
+ * (0205: the page keeps your settings then), this page's own.
+ */
+const keyNames = shallowRef<Record<string, string>>({});
+const LOCAL_KEY_NAMES = 'key-names';
+const localKeyNames = (): Record<string, string> => {
+  try {
+    const v = JSON.parse(browserStorage().local.get(LOCAL_KEY_NAMES) ?? '{}') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+};
+const keptNames = async () => (props.hub ? await props.hub.you().catch(() => null) : null)?.keyNames ?? null;
 const load = async () => {
   if (person.value) me.value = await person.value.get();
+  keyNames.value = { ...localKeyNames(), ...((await keptNames()) ?? {}) };
 };
+
+/** A browser approved here (0454): its present key named among your devices, as it said what it is and where. */
+async function approvedBrowser(key: string, name: string) {
+  const kept = await keptNames();
+  const stored = kept && props.hub ? await props.hub.changeYou({ keyNames: { ...kept, [key]: name } }).then(() => true, () => false) : false;
+  if (!stored) {
+    try {
+      browserStorage().local.set(LOCAL_KEY_NAMES, JSON.stringify({ ...localKeyNames(), [key]: name }));
+    } catch {
+      // Not kept: the key is still listed, by its number.
+    }
+  }
+  await load();
+}
 onMounted(async () => {
   person.value = await personShellFor(props.api);
   if (person.value) {
@@ -101,7 +132,7 @@ const devices = computed<Row[]>(() => {
   const rows = m.keys.map((k): Row => ({
     key: k.key,
     names: k.names ?? [],
-    name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? S.account.unnamed(short(k.key)),
+    name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? keyNames.value[k.key] ?? S.account.unnamed(short(k.key)),
     here: k.thisComputer,
     seat: !!k.held,
     seen: k.seen ?? null,
@@ -262,7 +293,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" />
     </section>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
-      <SignInOnServer :person="person" />
+      <SignInOnServer :person="person" @approved="approvedBrowser" />
     </section>
 
     <template v-if="!sub">

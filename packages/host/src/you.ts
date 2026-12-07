@@ -31,6 +31,11 @@ export interface YouSettings {
    */
   workspaceKeys?: Record<string, string>;
   /**
+   * Names for keys of yours no device names (0454: a browser's present key, 0174, as the app that approved it saw it:
+   * "Chrome on Windows, on field-server"), by key; shown among your devices. One setting, the later change winning whole.
+   */
+  keyNames?: Record<string, string>;
+  /**
    * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
    * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
    * feature's settings apart, each a key of them, lose neither change. Given as null in a change: taken away.
@@ -113,6 +118,10 @@ const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
   return out;
 };
 
+/** Names for keys: each a key (64 hex digits) and a name of at most 200 characters; the rest passed over. */
+const keyNames = (v: unknown): Record<string, string> | undefined =>
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
+
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
@@ -125,6 +134,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   featuresHidden: strings,
   personFeatures: switched,
   workspaceKeys,
+  keyNames,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];

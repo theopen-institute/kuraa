@@ -1,7 +1,7 @@
 // A server's web side (0170): signing in from a browser, to a seat of one's own. Passkeys from a software
 // authenticator (softAuthenticator.ts), as a browser would answer; the server's own page's origin on every request
 // that changes something, as a browser sends it.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -274,6 +274,17 @@ describe('a server’s web side (0170)', () => {
     expect(told.key).toBeUndefined();
     expect(told.code).toMatch(/^[0-9a-f]{64}$/);
     expect((await approveAs({ who: { person: cy.id, personKey: vouch.personKey, proof: '0'.repeat(128) } })).status).toBe(403);
+    // A code over two minutes old is approved by no one (0454): one someone was sent has aged by the time it is typed.
+    const realNow = Date.now.bind(Date);
+    const later = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 3 * 60_000);
+    try {
+      const old = await fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}`);
+      expect(old.status).toBe(410);
+      expect(((await old.json()) as { error: string }).error).toContain('more than two minutes old');
+      expect((await approveAs({ vouched: replayed })).status).toBe(410);
+    } finally {
+      later.mockRestore();
+    }
     // No owner's features in a seat; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);

@@ -60,10 +60,19 @@ export interface WebOptions {
   log?: (m: string) => void;
 }
 
+/** A code too old to approve (APPROVE_MS). */
+const tooOld = (p: { created: number }) => Date.now() - p.created > APPROVE_MS;
+
 /** The session cookie: only ever sent over HTTPS (or to localhost), to this host alone, never to script. */
 const COOKIE = '__Host-kuraa';
 /** How long a code, a passkey's question or a sign-up waits. */
 const PENDING_MS = 10 * 60_000;
+/**
+ * How old a code may be to be approved (0454: approvals said plainly): one someone was sent, or read out, has mostly
+ * aged past it by the time it is typed. The page waiting shows a new one as its code reaches it.
+ */
+const APPROVE_MS = 2 * 60_000;
+const TOO_OLD = 'That code is more than two minutes old. Approve only a browser you are holding now: it shows a new code, type that one';
 /** Requests to the sign-in API that guess or cost (`counted`), from one address, a minute. */
 const TRIES_A_MINUTE = 60;
 /**
@@ -700,6 +709,7 @@ export class Web {
         const { code } = await readJson(req);
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
+        if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
         return send(res, 200, { browser: p.browser, box: p.box ?? null, present: p.present ?? null });
       }
       if (path === '/approve-here' && method === 'POST') {
@@ -707,6 +717,7 @@ export class Web {
         const { code, keys } = await readJson(req);
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
+        if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
         // Keys sealed for it by this browser (ECDH to its one-time key): passed on, never read here.
         if (keys && p.box && JSON.stringify(keys).length < 8000) p.keys = keys;
         p.seat = seat.id;
@@ -759,6 +770,7 @@ export class Web {
   private async approveFromApp(req: IncomingMessage, res: ServerResponse, code: string, method: string): Promise<void> {
     const p = this.pairingByCode(code);
     if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code on this server: check it, or start again there' });
+    if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
     // `code`: the key made for this code alone, which the approval signs with the server's (0453, C1). Nothing about
     // whom the server has in, nor their seats, until an identity says who it is for this code (0453, L1: `who`, below).
     const codeKey = p.pending.publicKey.toString('hex');

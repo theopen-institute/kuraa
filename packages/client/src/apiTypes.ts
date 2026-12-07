@@ -49,6 +49,8 @@ export interface YouSettings {
   features?: Record<string, Record<string, Json> | null>;
   /** The workspaces you gave a key to (0394): by number, "1" to "9", each a workspace's ref (workspaceKeys.ts). */
   workspaceKeys?: Record<string, string>;
+  /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
+  keyNames?: Record<string, string>;
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {

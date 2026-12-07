@@ -1,17 +1,16 @@
-// Your servers (decision 0442): a server paired with you once, by pairing words, takes an invite link for a server
-// from any computer of yours, with nothing typed on it. And its owner and admins (0451): identities it knows, who hand
-// it workspaces the same way, the owner saying who the admins are.
+// Your servers (decisions 0442, 0451, 0456): a server paired with you once, by pairing words, takes an invite link for
+// a server from any computer of yours, with nothing typed on it. Pairing makes you one of its people, its owner or an
+// admin (0451): identities it knows, the owner saying who the admins are.
 //
 // - The line the words carry, `kuraa-server:…` (serverLine.ts): the server's name and key, the DHT key it listens on
-//   for this, and a pairing (an id, and a secret made for it), or a claim to a role.
+//   for this, and a claim to a role.
 // - The server listens on the DHT under a key pair made from its signing key (the same at each start, nothing kept);
 //   a computer connects to it by that key (HyperDHT's connect: Noise, so only the server answers as it, and no one
 //   else reads what is said).
-// - One message each way, JSON on a Protomux channel: `add` (the pairing, or an identity, and the link) answered
-//   `joining` or `refused`; `unpair` answered `unpaired` or `refused`; and 0451's `claim`, `people`, `admin-words`,
-//   `remove-admin` and `owner`.
-// - An identity (`as`, 0451): its name, its log, and its key's signature over this connection's handshake hash, so a
-//   signature taken from one connection says nothing on another.
+// - One message each way, JSON on a Protomux channel, each saying whose it is: `add` (the link) answered `joining` or
+//   `refused`; and 0451's `claim`, `people`, `admin-words`, `remove-admin` and `owner`.
+// - Whose (`as`, 0451): an identity's name, its log, and its key's signature over this connection's handshake hash, so
+//   a signature taken from one connection says nothing on another.
 import c from 'compact-encoding';
 import crypto from 'hypercore-crypto';
 import HyperDHT, { type KeyPair, type NoiseSocket } from 'hyperdht';
@@ -19,9 +18,9 @@ import Protomux from 'protomux';
 import { hkdf } from '../crypto.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { readEvent, resolve, type KeyEvent } from './kel.js';
-import { PAIR_ID, SECRET } from './serverLine.js';
+import { SECRET } from './serverLine.js';
 
-export { checkLine, newClaim, newPairing, readServerLine, serverLine, type ServerLine } from './serverLine.js';
+export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from './serverLine.js';
 
 export const SERVER_ADD_PROTOCOL = 'kuraa-server-add/1';
 /** How long one exchange may take once asked. */
@@ -68,10 +67,9 @@ export interface ServerPerson {
   name: string;
 }
 
-/** A request, as a computer of yours sends it (`as` added as it is sent, where it signs as an identity). */
+/** A request, as a computer of yours sends it (`as` added as it is sent, signed over the connection). */
 export type AddRequest =
-  | { t: 'add'; pair?: string; secret?: string; link: string; by: string; as?: AsIdentity }
-  | { t: 'unpair'; pair: string; secret: string }
+  | { t: 'add'; link: string; by: string; as?: AsIdentity }
   | { t: 'claim'; claim: string; as?: AsIdentity }
   | { t: 'people'; as?: AsIdentity }
   | { t: 'admin-words'; as?: AsIdentity }
@@ -81,14 +79,13 @@ export type AddRequest =
 /** The server's answer. */
 export type AddAnswer =
   | { t: 'joining' }
-  | { t: 'unpaired' }
   | { t: 'claimed'; role: ServerPeopleRole }
   | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }
   | { t: 'words'; code: string; expires: number }
   | { t: 'done' }
   | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'unpaired', 'claimed', 'people', 'words', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -134,21 +131,13 @@ function channelOn(socket: NoiseSocket, onmessage: (m: unknown) => void, onclose
   return { send: (m: unknown) => message.send(m) };
 }
 
-const pairingOf = (r: Record<string, unknown>) => typeof r.pair === 'string' && PAIR_ID.test(r.pair) && typeof r.secret === 'string' && SECRET.test(r.secret);
-
-/** A request as received, or null where it is not one. */
-function requestOf(m: unknown): AddRequest | null {
+/** A request as received, saying whose it is (0456: every one does), or null where it is not one. */
+function requestOf(m: unknown): (AddRequest & { as: AsIdentity }) | null {
   if (!m || typeof m !== 'object') return null;
   const r = m as Record<string, unknown>;
-  const as = r.as && typeof r.as === 'object' ? { as: r.as as AsIdentity } : {};
-  if (r.t === 'add' && typeof r.link === 'string' && r.link.length <= 64 * 1024) {
-    // A pairing, an identity, or both (0451).
-    const pair = pairingOf(r) ? { pair: r.pair as string, secret: r.secret as string } : {};
-    if (!('pair' in pair) && !('as' in as)) return null;
-    return { t: 'add', ...pair, link: r.link, by: typeof r.by === 'string' ? r.by.slice(0, 200) : '', ...as };
-  }
-  if (r.t === 'unpair' && pairingOf(r)) return { t: 'unpair', pair: r.pair as string, secret: r.secret as string };
-  if (!('as' in as)) return null;
+  if (!r.as || typeof r.as !== 'object') return null;
+  const as = { as: r.as as AsIdentity };
+  if (r.t === 'add' && typeof r.link === 'string' && r.link.length <= 64 * 1024) return { t: 'add', link: r.link, by: typeof r.by === 'string' ? r.by.slice(0, 200) : '', ...as };
   if (r.t === 'claim' && typeof r.claim === 'string' && SECRET.test(r.claim)) return { t: 'claim', claim: r.claim, ...as };
   if (r.t === 'people' || r.t === 'admin-words') return { t: r.t, ...as };
   if ((r.t === 'remove-admin' || r.t === 'owner') && typeof r.id === 'string' && ID.test(r.id)) return { t: r.t, id: r.id, ...as };
@@ -159,8 +148,8 @@ export interface ListenOptions {
   /** DHT bootstrap servers (none: the public network), as the server's devices use. */
   bootstrap?: unknown[];
   keyPair: KeyPair;
-  /** What to answer a request: `who`, the identity it was checked to come from (0451), if it said one. */
-  answer: (r: AddRequest, who: CheckedIdentity | null) => Promise<AddAnswer>;
+  /** What to answer a request: `who`, the identity it was checked to come from (0451). */
+  answer: (r: AddRequest, who: CheckedIdentity) => Promise<AddAnswer>;
   log?: (m: string) => void;
 }
 
@@ -191,8 +180,8 @@ export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promis
       if (n.count > PER_MINUTE) a = { t: 'refused', message: 'Too many requests: try again in a minute' };
       else if (!r) a = { t: 'refused', message: 'Not a request this server takes' };
       else {
-        const who = r.t !== 'unpair' && r.as ? checkIdentity(r.as, socket.handshakeHash) : null;
-        if (r.t !== 'unpair' && r.as && !who) a = { t: 'refused', message: 'your identity’s word for this could not be checked: update the app' };
+        const who = checkIdentity(r.as, socket.handshakeHash);
+        if (!who) a = { t: 'refused', message: 'your identity’s word for this could not be checked: update the app' };
         else {
           try {
             a = await o.answer(r, who);
@@ -231,11 +220,11 @@ export interface AskOptions {
   ms?: number;
   name?: string;
   /** Asking as this identity (0451): its word signed over the connection, once it is open. */
-  as?: IdentitySigner;
+  as: IdentitySigner;
 }
 
 /** A computer's side: one request to the server listening under `at`, and its answer. */
-export async function askServer(at: string, request: AddRequest, o: AskOptions = {}): Promise<AddAnswer> {
+export async function askServer(at: string, request: AddRequest, o: AskOptions): Promise<AddAnswer> {
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   const who = o.name ? `“${o.name}”` : 'The server';
   const unreached = () => new ServerAskError(`${who} was not reached: see that it runs, and is up to date`, 'unreached');
@@ -260,15 +249,11 @@ export async function askServer(at: string, request: AddRequest, o: AskOptions =
         else if (a?.t === 'refused' && typeof a.message === 'string') done(new ServerAskError(`${who} refused: ${a.message}`, 'refused'));
         else done(new ServerAskError(`${who} gave an answer this app does not read: update it`, 'refused'));
       }, () => done(new ServerAskError(`${who} closed the connection without answering: update it`, 'unreached')));
-      if (!o.as) ch.send(request);
-      else {
-        const as = o.as;
-        // Signed over the handshake hash: known once the connection is open.
-        void socket.opened.then((open) => {
-          if (!open || !socket.handshakeHash) return done(unreached());
-          ch.send({ ...request, as: identityProof(socket.handshakeHash, as) });
-        }, () => done(unreached()));
-      }
+      // Signed over the handshake hash: known once the connection is open.
+      void socket.opened.then((open) => {
+        if (!open || !socket.handshakeHash) return done(unreached());
+        ch.send({ ...request, as: identityProof(socket.handshakeHash, o.as) });
+      }, () => done(unreached()));
     });
   } finally {
     await dht.destroy().catch(() => undefined);

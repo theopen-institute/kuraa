@@ -1,13 +1,14 @@
-// A server's owner and admins (decision 0451): identities that configure it from the app, as a workspace's owner and
-// admins do theirs (0070). Kept in people.json in its folder:
+// A server's people (decisions 0451, 0456): its owner and admins, identities that hand it workspaces and configure it
+// from the app, as a workspace's owner and admins do theirs (0070). Kept in people.json in its folder:
 //
 // - the owner (at most one) and the admins, each by identity: its id, its name, its log as last seen (so a key replaced
 //   by a recovery is not taken back by an older log), and since when;
-// - claims: the hash of each token words making an owner or an admin carry, its role, and until when it is good.
+// - claims: the hash of each token pairing words carry, what it makes whoever honours it, and until when it is good.
 //
-// None of it is needed: a server with no owner and no admins is 0442's, taking workspaces by `server join` and its
-// pairings. The shell (`server pair --owner|--admin`, `owner`, `unadmin`) may change anything; the owner, from the app,
-// the admins; an admin may leave.
+// Pairing is the one way in (0456): `server pair` makes whoever takes its words the owner where there is none, else an
+// admin; `--owner`, the owner. None of it is needed: a server no one has paired with is run from its shell alone, as
+// it always was. The shell (`server pair`, `owner`, `unadmin`) may change anything; the owner, from the app, the
+// admins; anyone may leave.
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -21,9 +22,12 @@ export interface Kept extends ServerPerson {
   since: number;
 }
 
+/** What a claim makes whoever honours it: the owner, an admin, or (`server pair`, 0456) the owner where there is none, else an admin. */
+export type ClaimRole = ServerPeopleRole | 'person';
+
 interface Claim {
   hash: string;
-  role: ServerPeopleRole;
+  role: ClaimRole;
   until: number;
 }
 
@@ -62,7 +66,7 @@ export class ServerPeople {
     if (!v) return;
     this.owner = keptOf(v.owner);
     this.admins = Array.isArray(v.admins) ? v.admins.map(keptOf).filter((k): k is Kept => !!k && k.id !== this.owner?.id) : [];
-    this.claims = Array.isArray(v.claims) ? (v.claims as Claim[]).filter((c) => c && typeof c.hash === 'string' && (c.role === 'owner' || c.role === 'admin') && typeof c.until === 'number') : [];
+    this.claims = Array.isArray(v.claims) ? (v.claims as Claim[]).filter((c) => c && typeof c.hash === 'string' && (c.role === 'owner' || c.role === 'admin' || c.role === 'person') && typeof c.until === 'number') : [];
   }
 
   /** Written as it is now; waited for by `close`. */
@@ -107,8 +111,8 @@ export class ServerPeople {
     return now;
   }
 
-  /** A claim's token offered (words making an owner or an admin), good until `until`. */
-  async offerClaim(token: string, role: ServerPeopleRole, until: number): Promise<void> {
+  /** A claim's token offered (pairing words), good until `until`. */
+  async offerClaim(token: string, role: ClaimRole, until: number): Promise<void> {
     this.claims.push({ hash: hashOf(token), role, until });
     await this.save();
   }
@@ -120,7 +124,10 @@ export class ServerPeople {
     await this.save();
   }
 
-  /** A claim honoured, once: whoever asks given its role. Throws where there is no such claim, or it has ended. */
+  /**
+   * A claim honoured, once: whoever asks given its role (`person`: the owner where there is none, else an admin; one who
+   * has a role keeps it). Throws where there is no such claim, or it has ended.
+   */
   async claim(token: string, who: CheckedIdentity): Promise<ServerPeopleRole> {
     const got = Buffer.from(hashOf(token), 'hex');
     const now = Date.now();
@@ -128,7 +135,7 @@ export class ServerPeople {
     if (!c) throw new Error('those words’ claim has ended, or was used: ask for new words');
     this.claims = this.claims.filter((x) => x !== c);
     const k: Kept = { id: who.id, name: who.name, events: who.events, since: now };
-    if (c.role === 'owner') {
+    if (c.role === 'owner' || (c.role === 'person' && !this.owner)) {
       if (this.owner?.id !== who.id) {
         this.admins = this.admins.filter((a) => a.id !== who.id);
         if (this.owner) this.admins.push(this.owner);
@@ -152,7 +159,7 @@ export class ServerPeople {
     this.o.log?.(`people: ${a.name} (${id.slice(0, 8)}) made the owner`);
   }
 
-  /** Someone taken off: an admin, or (from the shell alone) the owner. False where they had no role. */
+  /** Someone taken off: an admin, or the owner (by the shell, or leaving: the server then has none). False where they had no role. */
   async remove(id: string): Promise<boolean> {
     if (this.owner?.id === id) this.owner = null;
     else if (this.admins.some((a) => a.id === id)) this.admins = this.admins.filter((a) => a.id !== id);

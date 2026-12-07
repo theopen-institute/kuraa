@@ -64,58 +64,41 @@ loginctl enable-linger "$USER"                                         # to run 
 
 ### Your server: paired once, it takes your new workspaces
 
-Rather than a link given to `server join` for each workspace, a server can be paired with you once
-([decision 0442](../decisions/0442-your-servers-take-your-new-workspaces.md)):
+Rather than a link given to `server join` for each workspace, a server can be paired with you once. Pairing makes you
+one of its people: its **owner** if it has none yet, otherwise an **admin**
+([decisions 0442](../decisions/0442-your-servers-take-your-new-workspaces.md),
+[0451](../decisions/0451-a-servers-owner-and-admins.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)):
 
 ```sh
-~/.kuraa/server/kuraa-host server pair        # shows three words, for ten minutes
-~/.kuraa/server/kuraa-host server paired      # its pairings: when made, when last used and from which computer
-~/.kuraa/server/kuraa-host server unpair <id> # end one
-```
-
-In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
-every device of yours (it is kept, sealed, in your settings), and:
-
-- **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
-  is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server
-  join` would: your browsers signed in to that server see it there.
-- **Workspace settings › People** has *Add “…”* for each server of yours not in the workspace yet (the owner's).
-- **Remove…** in Settings › You ends the pairing on the server too.
-
-Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
-own computer. A server that could not listen there when it started (no network) shows no words: `server pair` tries
-again, and says why where it still cannot. A pairing lets a device hand the server invite links for a server, nothing else: the workspace's
-devices still check that each is the owner's. The server keeps only a hash of each pairing's secret, in
-`paired.json`.
-
-### Its owner and admins
-
-A server can also have an owner and admins, as a workspace does
-([decision 0451](../decisions/0451-a-servers-owner-and-admins.md)). They change nothing about what it does: they
-only let people hand it workspaces from the app as themselves, and let the owner say from the app who may. A server
-with neither works exactly as above.
-
-```sh
+~/.kuraa/server/kuraa-host server pair          # three words, for ten minutes: whoever types them is its owner if it has none, else an admin
 ~/.kuraa/server/kuraa-host server pair --owner  # words making whoever types them the owner (the owner before stays an admin)
-~/.kuraa/server/kuraa-host server pair --admin  # words making whoever types them an admin
 ~/.kuraa/server/kuraa-host server people        # its owner and admins, by identity
 ~/.kuraa/server/kuraa-host server owner <id>    # an admin made the owner
 ~/.kuraa/server/kuraa-host server unadmin <id>  # an admin, or the owner, taken off (the start of the id is enough)
 ```
 
-The words are typed in **Pair a server…**, as any are. Then, in **Settings › You › Your servers**, the server shows
-your role beside its name, and **People…** asks it who its owner and admins are:
+It is opt-in: a server no one has paired with has no owner and no admins, and is run from its command line alone, by
+whoever can reach it, as it always was. Nothing ever makes an owner or an admin but pairing words (or the shell).
 
-- **The owner and every admin** hand it workspaces from any device of theirs (ticked in Add a workspace, or from
-  People), with no pairing of their own.
-- **Only the owner** makes admins (**Add an admin…** shows words to pass on), takes them off (**Remove…**), and hands
-  the role to one of them (**Make owner…**), staying an admin.
-- **Remove…** on the server itself, for an admin, also leaves its admins. The owner stays the owner until they make
-  someone else the owner, or `server unadmin` is run on the server.
+In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
+every device of yours (it is kept, sealed, in your settings), with your role beside its name, and:
 
-A device proves who is asking by its identity's key, signed over that one connection; no secret for a role is kept,
-so taking an admin off ends what all their devices can do at once. The server keeps its owner and admins in
-`people.json`.
+- **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
+  is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server
+  join` would: your browsers signed in to that server see it there.
+- **Workspace settings › People** has *Add “…”* for each server of yours not in the workspace yet (the owner's).
+- **People…** asks the server who its owner and admins are. **Only the owner** makes admins (**Add an admin…** shows
+  words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
+  admin.
+- **Remove…** on the server itself takes you off it there. If you were its owner, it is left with no owner: its
+  admins stay, and its command line changes the rest.
+
+Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
+own computer. A server that could not listen there when it started (no network) shows no words: `server pair` tries
+again, and says why where it still cannot. Being its owner or an admin lets a device hand the server invite links for
+a server, nothing else: the workspace's devices still check that each is the workspace owner's. A device proves who is
+asking by its identity's key, signed over that one connection; no secret for a role is kept, so taking someone off
+ends what all their devices can do at once. The server keeps its owner and admins in `people.json`.
 
 Before running one for others, read [Running a server](../running-a-server.md): what it holds
 (everything, every space too), who can read it, what to back up, and what to do when its key or its

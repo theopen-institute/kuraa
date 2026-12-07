@@ -9,7 +9,9 @@
 > commandline. If the server doesn't have an owner or admins, that's fine. It works just the way it does now. All this
 > adds is some remote configuration."*
 
-**Status: decided by the owner; built.** It adds to [0442](0442-your-servers-take-your-new-workspaces.md) (your
+**Status: decided by the owner; built.** *Changed by [0456](0456-pairing-makes-a-servers-people.md): a plain `server
+pair` makes the owner where there is none, else an admin; `--admin` and 0442's pairings are gone; the owner may
+leave.* It adds to [0442](0442-your-servers-take-your-new-workspaces.md) (your
 servers, paired by words) and borrows [0070](0070-an-owner.md)'s roles (an owner above the admins). `server join`,
 `server pair` and 0442's pairings are unchanged; a server with no owner and no admins behaves exactly as before.
 `PROTOCOL` is unchanged, and so is `kuraa-server-add/1`'s name: its messages gain an identity, and new kinds.

@@ -378,10 +378,8 @@ test('renders after downloading pandoc when first needed, and saves what it rend
 });
 
 test('saves two downloads asked for at once, each where the person says, and none where they cancel (0446)', async () => {
-  // WebView2 is Chromium, which holds a page's second download begun with no gesture since the first behind a question
-  // (multiple automatic downloads) nobody answers here: the second never reaches the app. Not 0446's re-entry, which
-  // was a Mac's; to be answered by the app (WebView2's PermissionRequested), seen on the candidate for 0.24.1.
-  test.skip(process.platform === 'win32', 'WebView2 holds a second automatic download behind its own question.');
+  // On Windows too: WebView2, as Chromium, holds a page's second download begun with no click since the first behind a
+  // question of its own (multiple automatic downloads), which the app answers (desktop.rs, on_permission_request).
   const dir = makeRepo();
   const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS });
   try {

@@ -6,7 +6,9 @@
 //   PDF         Typst: `#text(fill: …)[…]`, `#highlight(fill: …)[…]`, `#align(…)[…]`, `#set par(justify: true)`;
 //   Word        a character style for a span's colours (`Red Text`, `Yellow Background`, `Red Text, Yellow
 //               Background`), a paragraph style for a div's alignment (`Text Centre`), given their look in styles.xml
-//               after pandoc makes them (`lookWordStyles`).
+//               after pandoc makes them (`lookWordStyles`); a heading's alignment, its own or its div's, on the
+//               heading's paragraph itself (`lookWordHeadings`), as pandoc gives a heading its Heading style whatever
+//               it is in or asks for.
 //
 // Exports are not themed: they take Kuraa's light colours, as paper is light.
 import { DEFAULT_COLOURS, TEXT_COLOURS } from '@kuraa-writer/theme-kit';
@@ -113,17 +115,21 @@ function block(b: Node, format: LayoutFormat, push?: Looks): Node[] {
       return [{ t: 'Div', c: [attr, out] }];
     }
     // Word: a paragraph style for the alignment, on the div's paragraphs (pandoc leaves its headings, lists and tables
-    // their own); its colours under each span's, on its text.
-    const pushed: Looks = { text: l.text ?? push?.text ?? null, background: l.background ?? push?.background ?? null, align: null };
-    const out = blocks(inner, format, pushed.text || pushed.background ? pushed : undefined);
+    // their own: its headings are aligned on their own paragraphs, below); its colours under each span's, on its text.
+    const pushed: Looks = { text: l.text ?? push?.text ?? null, background: l.background ?? push?.background ?? null, align: l.align ?? push?.align ?? null };
+    const out = blocks(inner, format, said(pushed) ? pushed : undefined);
     const a = l.align && !kv(attr, 'custom-style') ? withKv(attr, 'custom-style', wordParagraphStyle(l.align)) : attr;
     return [{ t: 'Div', c: [a, out] }];
   }
   if (b.t === 'Header') {
     const [level, attr, content] = b.c as [number, Attr, Node[]];
     const l = looksOf(attr);
-    const header: Node = { t: 'Header', c: [level, l.align && (format === 'html' || format === 'epub') ? withStyle(attr, `text-align:${l.align}`) : attr, colouredText(content, format, push)] };
-    if (format === 'pdf' && l.align) return l.align === 'justify' ? [header] : [rawBlock(`#align(${l.align})[`), header, rawBlock(']')];
+    // Word: its own alignment, else its div's (which pandoc's paragraph style does not reach), marked for
+    // lookWordHeadings to put on its paragraph. HTML and PDF have the div's already, inherited or around it.
+    const align = format === 'docx' ? (l.align ?? push?.align ?? null) : l.align;
+    const text = colouredText(content, format, push);
+    const header: Node = { t: 'Header', c: [level, align && (format === 'html' || format === 'epub') ? withStyle(attr, `text-align:${align}`) : attr, align && format === 'docx' ? [{ t: 'RawInline', c: ['openxml', `<!--${WORD_ALIGN}${align}-->`] }, ...text] : text] };
+    if (format === 'pdf' && align) return align === 'justify' ? [header] : [rawBlock(`#align(${align})[`), header, rawBlock(']')];
     return [header];
   }
   if (b.t === 'Para' || b.t === 'Plain') return [{ t: b.t, c: colouredText(b.c as Node[], format, push) }];
@@ -134,7 +140,7 @@ function block(b: Node, format: LayoutFormat, push?: Looks): Node[] {
 /** A paragraph's inlines, in Word under a span of the div's colours where it has some. */
 function colouredText(list: Node[], format: LayoutFormat, push?: Looks): Node[] {
   const out = inlines(list, format, push);
-  if (format !== 'docx' || !push || !out.length) return out;
+  if (format !== 'docx' || !push || !(push.text || push.background) || !out.length) return out;
   return [{ t: 'Span', c: [['', [], [['custom-style', wordCharacterStyle(push.text, push.background)]]], out] }];
 }
 
@@ -185,4 +191,41 @@ export function lookWordStyles(styles: string): string {
     const rPr = `${text ? `<w:color w:val="${textHex(text).slice(1).toUpperCase()}" />` : ''}${bg ? `<w:shd w:val="clear" w:color="auto" w:fill="${bgHex(bg).slice(1).toUpperCase()}" />` : ''}`;
     return `<w:style w:type="character" w:customStyle="1" w:styleId="${id}"><w:name w:val="${name}" /><w:basedOn w:val="BodyTextChar" /><w:rPr>${rPr}</w:rPr></w:style>`;
   });
+}
+
+/** The mark a heading's alignment leaves in Word's document.xml for lookWordHeadings: `<!--kuraa-align:center-->`. */
+const WORD_ALIGN = 'kuraa-align:';
+const WORD_JC: Record<Align, string> = { left: 'left', center: 'center', right: 'right', justify: 'both' };
+
+/**
+ * Word's document.xml with each heading's alignment (`# Title {.text-center}`, or a heading in `::: text-center`) on
+ * its paragraph (`w:jc` in its `w:pPr`, after its Heading style), the marks applyLooks left in it taken out. A
+ * paragraph aligned already keeps its own.
+ */
+export function lookWordHeadings(xml: string): string {
+  if (!xml.includes(`<!--${WORD_ALIGN}`)) return xml;
+  const marks = [...xml.matchAll(/<!--kuraa-align:(left|center|right|justify)-->/g)];
+  let out = xml;
+  // From the last, so that each place found before it stays where it was.
+  for (const m of marks.reverse()) {
+    const at = m.index!;
+    out = out.slice(0, at) + out.slice(at + m[0].length);
+    // Its paragraph: the last one opened before it (pandoc writes `<w:p>`).
+    const start = Math.max(out.lastIndexOf('<w:p>', at), out.lastIndexOf('<w:p ', at));
+    if (start < 0) continue;
+    const after = out.indexOf('>', start) + 1;
+    const jc = `<w:jc w:val="${WORD_JC[m[1] as Align]}" />`;
+    if (!out.startsWith('<w:pPr>', after)) {
+      out = `${out.slice(0, after)}<w:pPr>${jc}</w:pPr>${out.slice(after)}`;
+      continue;
+    }
+    const end = out.indexOf('</w:pPr>', after);
+    const pPr = out.slice(after, end);
+    if (/<w:jc\b/.test(pPr)) continue;
+    // In the schema's order: after the style, its spacing and indents; before its run properties and section.
+    const before = pPr.search(/<w:(?:textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)\b/);
+    const put = before >= 0 ? after + before : end;
+    out = `${out.slice(0, put)}${jc}${out.slice(put)}`;
+  }
+  return out;
 }

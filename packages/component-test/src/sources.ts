@@ -282,6 +282,24 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
       }
     }
   };
+  /**
+   * A member, and the types its declared type names (`BackupKind.credential?: CredentialDeclaration`): what is written
+   * or read through it is of those types too, so a point a type is tagged with is used where the member is, though its
+   * code writes no name of it (sync-git's `credential: { label, check }` is a `CredentialDeclaration`).
+   */
+  const noteMember = (symbol: ts.Symbol | undefined, node: ts.Node) => {
+    note(symbol, node);
+    if (!symbol) return;
+    if (symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+    for (const decl of symbol.declarations ?? []) {
+      if (!(ts.isPropertySignature(decl) || ts.isPropertyDeclaration(decl)) || !decl.type || !(kitOf(decl) || ownPoints(decl))) continue;
+      const types = (t: ts.Node): void => {
+        if (ts.isTypeReferenceNode(t)) note(checker.getSymbolAtLocation(t.typeName), node);
+        ts.forEachChild(t, types);
+      };
+      types(decl.type);
+    }
+  };
   /** A call of a context's `service` or `platform` (a kit's, CONTEXT_KITS): the point asked for, where its name is known. */
   const asks = (call: ts.CallExpression) => {
     const callee = call.expression;
@@ -313,8 +331,8 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
   };
   const visit = (node: ts.Node) => {
     if (ts.isIdentifier(node)) {
-      note(checker.getSymbolAtLocation(node), node);
-      note(contextualMember(checker, node), node);
+      noteMember(checker.getSymbolAtLocation(node), node);
+      noteMember(contextualMember(checker, node), node);
       platformNetwork(node);
     } else if (ts.isCallExpression(node)) {
       asks(node);

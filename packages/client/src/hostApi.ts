@@ -253,7 +253,7 @@ export class HostApi {
   renders(path: string) { return this.json<RenderInfo>(`/api/renders?path=${encodeURIComponent(path)}`); }
   /**
    * Render a document (or join its render under way); a failure to start comes back as a failed state. `author`: the
-   * name its file gives as its author where the document names none (0457); none, none given.
+   * name its file gives as its author where the document names none (0458); none, none given.
    */
   async render(path: string, format: RenderFormat, by: { name: string; email: string; color: string }, compile?: Json, comments?: SentComment[], author?: string | null): Promise<RenderState> {
     try {

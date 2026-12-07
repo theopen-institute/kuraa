@@ -1,4 +1,4 @@
-// The person exporting, named as the author in the file's own details (0457): what a PDF reader's inspector, Word's
+// The person exporting, named as the author in the file's own details (0458): what a PDF reader's inspector, Word's
 // Properties, a browser's page info or a book reader shows as the author, not printed on the page. Only where the file
 // names no author already (the document's header gave one: `author:`), and only in Kuraa's own formats; a file that
 // cannot be read as its format says is left as it is, never failing the render.

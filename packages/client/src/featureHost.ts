@@ -66,7 +66,7 @@ export interface FeatureHostOptions {
   /** This device's features as switched here (0417 §10, featureScopes.ts); none switched where not given. */
   device?: DeviceFeatures;
   person(): Person;
-  /** The name a render's file gives as its author where the document names none (0457): yours, unless you turned it off. */
+  /** The name a render's file gives as its author where the document names none (0458): yours, unless you turned it off. */
   author?(): string | null;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   /** The window's primitives (0417): a menu, a popover, a dialog, a choice, the questions. */

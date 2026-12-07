@@ -54,7 +54,9 @@
 .format-pandoc-doc p.format-pandoc-image-alone { text-align: center; }
 .format-pandoc-doc p.format-pandoc-image-alone[data-align="left"] { text-align: left; }
 .format-pandoc-doc p.format-pandoc-image-alone[data-align="right"] { text-align: right; }
-.format-pandoc-image { display: inline-block; max-width: 100%; position: relative; vertical-align: bottom; }
+/* A little room on each side, inside its box: the text's caret beside it is drawn at its box's edge, under the picture
+   (positioned, so painted over the line's text and caret), and would not show there. Its width takes the room in. */
+.format-pandoc-image { display: inline-block; box-sizing: border-box; max-width: 100%; padding: 0 2px; position: relative; vertical-align: bottom; }
 .format-pandoc-image img { max-width: 100%; vertical-align: bottom; }
 .format-pandoc-image.format-pandoc-image-sized img { width: 100%; }
 .format-pandoc-image-frame { display: block; position: relative; line-height: 0; }
@@ -83,8 +85,9 @@
 .format-pandoc-image-crop-handle.crop-ne, .format-pandoc-image-crop-handle.crop-sw { cursor: nesw-resize; }
 /* Its handles, at the middle of each side, and its bar above it: while it is selected. */
 .format-pandoc-image-handle { display: none; position: absolute; top: 50%; width: 8px; height: 40px; max-height: 70%; transform: translateY(-50%); border-radius: var(--r-4); background: var(--accent); border: 1px solid var(--surface); cursor: ew-resize; touch-action: none; z-index: 2; }
-.format-pandoc-image-handle-left { left: -4px; }
-.format-pandoc-image-handle-right { right: -4px; }
+/* Over the picture's edges, past the room beside it. */
+.format-pandoc-image-handle-left { left: -2px; }
+.format-pandoc-image-handle-right { right: -2px; }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-handle, .format-pandoc-image.format-pandoc-image-resizing .format-pandoc-image-handle { display: block; }
 .format-pandoc-image-bar { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3; align-items: center; gap: var(--sp-2); padding: var(--sp-3); white-space: nowrap; text-indent: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-7); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); font: 12px var(--font); line-height: 1; }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode:not(.format-pandoc-image-resizing) .format-pandoc-image-bar { display: flex; }

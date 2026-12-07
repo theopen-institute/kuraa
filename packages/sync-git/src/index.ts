@@ -15,15 +15,15 @@ export const TOKEN_USER = 'oauth2';
 export const gitBackup = contribute(BACKUPS, {
   id: 'git',
   label: 'Personal backup',
-  description: 'Your own copy of this workspace on GitHub, GitLab or any git server. Each save goes there, and what is there comes back every few minutes, so your computers stay in step through it. It is yours alone: what comes from it counts as your work, and each of your computers keeps it. To meet other people whose computers cannot reach yours, add a server to the workspace.',
+  description: 'Your own copy of this workspace on GitHub, GitLab or any git server. Your computers stay in step through it. To share with other people, add a server instead.',
   placeholder: 'https://github.com/you/notes-backup.git',
-  help: 'Make an empty repository on GitHub or GitLab, private and shared with no one, and paste its https address; then give Kuraa a token for the site, which it asks for once the address is added. Each of your computers keeps the backup from then on. Anyone who can read it reads all of this workspace’s files except those in spaces, and anyone who can push to it can change whatever you may change, as you. On a computer of yours, an SSH address works too, with your own SSH key, as does your own git sign-in for https.',
+  help: 'Make an empty private repository, shared with no one, and paste its https address; Kuraa then asks for a token. Anyone who can read the repository reads this workspace, and anyone who can push to it can change it as you. On a computer, an SSH address works too, with your own key.',
   // A token for an https address's site (0285), one for each site, given to every backup there; kept by the core as
   // every credential is (0298). Over SSH, the person's SSH key is used.
   credential: {
     label: 'Token',
     placeholder: 'ghp_…',
-    help: 'A personal access token from the site, allowed to read and write its repositories (GitHub: Settings › Developer settings › Personal access tokens; GitLab: Preferences › Access tokens, with read_repository and write_repository).',
+    help: 'A personal access token that can read and write repositories. GitHub: Settings › Developer settings › Personal access tokens. GitLab: Preferences › Access tokens, with read_repository and write_repository.',
     user: { label: 'User name', placeholder: TOKEN_USER },
     travels: true,
     perSite: true,

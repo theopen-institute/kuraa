@@ -292,7 +292,7 @@ const fh = useFeatureHost({
   api,
   ready,
   person,
-  // Your name as the author of the files you export (0457), unless you turned it off.
+  // Your name as the author of the files you export (0458), unless you turned it off.
   author: () => (nameInFiles.value ? settings.value.name.trim() || null : null),
   notify,
   window: windowPrimitives,
@@ -725,7 +725,7 @@ function setFormatBar(shown: boolean) {
   saveFormatBar(shown);
   you.change({ formatBar: shown });
 }
-/** Your name as the author of the files you export (0457): yes unless you said not, on all your devices. */
+/** Your name as the author of the files you export (0458): yes unless you said not, on all your devices. */
 const nameInFiles = ref(loadNameInFiles());
 function setNameInFiles(on: boolean) {
   nameInFiles.value = on;

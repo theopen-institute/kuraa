@@ -22,7 +22,7 @@ export const D = {
     server: (name: string, workspace: string, release: string | null) => `${name} (${workspace}${release ? `, ${release}` : ''})`,
     anyway: 'Update Anyway',
     /** A release not downloaded on its own while the device saves data (0389). */
-    waitingDetail: 'It was not downloaded, as this device is saving data (a costly network, such as a phone’s hotspot, or Low Data Mode). Download it now, or it downloads once the network costs nothing.',
+    waitingDetail: 'It was not downloaded, as this device is saving data (on a hotspot, or in Low Data Mode). Download it now, or it downloads once the network costs nothing.',
     download: 'Download Now',
     failedTitle: 'Could not update Kuraa.',
     off: (why: string) => `This copy of Kuraa does not update itself${why ? ` (${why})` : ''}.`,

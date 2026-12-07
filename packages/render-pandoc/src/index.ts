@@ -59,7 +59,7 @@ export const pandocDownloads: Download[] = [
   {
     id: 'pandoc',
     label: 'pandoc',
-    description: 'Renders Markdown to HTML, Word and EPUB, and imports Word, OpenDocument, RTF, EPUB and HTML documents, on this computer, running no code of theirs.',
+    description: 'Exports Markdown to HTML, Word and EPUB, and imports Word, OpenDocument, RTF, EPUB and HTML documents, on this computer.',
     version: sources.pandoc.version,
     downloadBytes: sources.pandoc.bytes,
     present: () => presence([FOLDERS.pandoc], !!pandocWasm()),
@@ -69,7 +69,7 @@ export const pandocDownloads: Download[] = [
   {
     id: 'typst',
     label: 'Typst',
-    description: 'Makes PDFs from Markdown (with pandoc) on this computer, with the fonts it comes with.',
+    description: 'Makes PDFs from Markdown on this computer.',
     version: sources.typst.typst,
     downloadBytes: sources.typst.bytes + sources.fonts.bytes,
     present: () => presence([FOLDERS.typst, FOLDERS.fonts], !!typstParts()),
@@ -136,7 +136,7 @@ export default defineHost({
   id: 'render-pandoc',
   contributes: [contribute(RENDERERS, pandocRenderer)],
   acknowledges: [
-    { name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Reading and writing documents in other formats, and exporting them; its WebAssembly build runs inside Kuraa.', group: 'documents' },
+    { name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Reading, writing and exporting documents in other formats.', group: 'documents' },
     { name: 'Typst', licence: 'Apache-2.0', url: 'https://github.com/typst/typst', about: 'Typesetting PDFs and their previews, through typst.ts.', group: 'documents' },
   ],
 });

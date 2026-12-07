@@ -59,7 +59,7 @@ pub mod folder {
             1 => ", starting with the item already there".into(),
             n => format!(", starting with the {n} items already there"),
         };
-        format!("Kuraa keeps every version of the files in it{already}. The history is kept inside the folder (as git does), and the folder stays usable by other programs.")
+        format!("Kuraa keeps every version of the files in it{already}. Other programs can go on using the folder.")
     }
     pub const USE: &str = "Use this folder";
     pub const CANCEL: &str = "Cancel";

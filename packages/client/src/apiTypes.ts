@@ -45,7 +45,7 @@ export interface YouSettings {
   personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
-  /** Your name given as the author of the files you export, where a document names none (0457): yes (absent: yes). */
+  /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
   features?: Record<string, Record<string, Json> | null>;

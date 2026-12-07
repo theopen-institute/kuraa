@@ -199,7 +199,7 @@ interface Asked {
   comments?: readonly SentComment[];
   /** Rendered for another device (0368, step 4): by this device's own renderers only, with code only where it may. */
   served?: Served;
-  /** The name to give as the author in what it makes, where that names none (0457): the person's who asked, if they chose to. */
+  /** The name to give as the author in what it makes, where that names none (0458): the person's who asked, if they chose to. */
   author?: string;
 }
 
@@ -432,7 +432,7 @@ export class Renders {
   /**
    * Render a document, or join its render in this format under way. Resolves once it has started; `done` when it has
    * finished. A document's Word render may put in its comments, as Word's (0216). `author`: the name its file gives as
-   * its author where it names none (0457); joining a render under way, that render's.
+   * its author where it names none (0458); joining a render under way, that render's.
    */
   async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json, comments?: readonly SentComment[], served?: Served, author?: string): Promise<{ state: RenderState; done: Promise<RenderState> }> {
     const by = person?.name ?? null;
@@ -664,7 +664,7 @@ export class Renders {
       state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : `${result.message}${without}`;
       if (result.ok && (made || result.output)) {
         const read = made ?? (await readOutput(scratch, result.output!));
-        // The person exporting named as its author, where it names none (0457): whatever made it, here or elsewhere.
+        // The person exporting named as its author, where it names none (0458): whatever made it, here or elsewhere.
         const named = read && asked.author ? await withAuthor(read, format, asked.author) : null;
         const bytes = named?.named ? Buffer.from(named.bytes) : read;
         if (!bytes) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › You: your name as the author of the files you export (decision 0457), in each file's own details where the
+// Settings › You: your name as the author of the files you export (decision 0458), in each file's own details where the
 // document names no author. On unless turned off; one of your settings, kept in step among your computers (0205).
 import { inject } from 'vue';
 import HelpTip from './HelpTip.vue';

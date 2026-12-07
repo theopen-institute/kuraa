@@ -225,7 +225,7 @@ describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', 
     expect(ran(await render('notes.md', 'epub'))).toBe('Rendered to EPUB.');
   });
 
-  it('names the person exporting as the author in each file\'s details, where the document names none (0457)', async () => {
+  it('names the person exporting as the author in each file\'s details, where the document names none (0458)', async () => {
     await host({ engines: [] }, { pandoc: true });
     writeFileSync(join(dir, 'theirs.md'), '---\nauthor: Grace Hopper\n---\n\nWords.\n');
     const file = async (path: string, format: string) => new Uint8Array(await (await api(`/api/renders/file?path=${path}&format=${format}`)).arrayBuffer());

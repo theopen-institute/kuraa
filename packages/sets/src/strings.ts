@@ -26,7 +26,7 @@ export const S = {
   // A folder's menu.
   makeSet: 'Make a document set',
   unmake: 'Stop being a document set…',
-  unmakeAsk: (name: string) => `Make ${name} an ordinary folder again? Its documents, and every field in their headers, stay as they are; only the set’s columns, filters and sort are forgotten.`,
+  unmakeAsk: (name: string) => `Make ${name} an ordinary folder again? Its documents and their fields stay; the set’s columns, filters and sort are forgotten.`,
   unmakeOk: 'Stop',
   made: (name: string) => `${name} is a document set: click it in the files to see its list.`,
   // The list.
@@ -97,7 +97,7 @@ export const S = {
   tagOps: { contains: 'has', 'not-contains': 'does not have' } as Partial<Record<Op, string>>,
   body: 'Text',
   // Columns.
-  columnsHelp: 'Each column is a field of the documents’ headers. A document without it shows the default, which is not written into it; taking a column away leaves every document’s field as it is.',
+  columnsHelp: 'Each column is a field in the documents’ headers. Taking one away leaves the documents’ fields as they are.',
   columnName: 'Column name',
   settingName: 'Name',
   columnType: 'Kind',
@@ -105,7 +105,7 @@ export const S = {
   columnChoices: 'Choices',
   columnChoicesHint: 'A comma between each',
   columnKey: (key: string) => `Field: ${key}`,
-  titleColumn: 'Each document’s own: arranged among the columns, never taken away',
+  titleColumn: 'Can be moved among the columns, not taken away',
   arrangeColumns: 'Drag a column by its grip to arrange them, or press Alt+↑ or Alt+↓ on one. Click one for its settings',
   settingsOf: (name: string) => `${name}: its settings`,
   remove: (name: string) => `Take ${name} away (documents keep their fields)`,

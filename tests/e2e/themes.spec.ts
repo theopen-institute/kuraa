@@ -109,7 +109,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(page.getByTestId('subpanel-title')).toHaveText('Theme editor');
     await expect(page.getByTestId('settings-theme')).toBeHidden();
     // Nothing kept until something is changed.
-    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Your changes are saved as you make them, as one of your themes in this browser.');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Changes are saved as you make them, in this browser.');
     await expect(editor.getByTestId('theme-editor-undo')).toBeDisabled();
     await editor.getByTestId('theme-editor-name').fill('Plum');
 
@@ -234,7 +234,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(2);
     await editor.getByTestId('theme-editor-revert').click();
-    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Your changes are saved as you make them, as one of your themes in this browser.');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Changes are saved as you make them, in this browser.');
     await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option:checked')).toHaveText('Sepia');
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);

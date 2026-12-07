@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "engine-r",
     "label": "R",
-    "description": "Runs the R code in R Markdown documents, one R session per document, in the place code runs on this device.",
+    "description": "Runs the R code in R Markdown documents, one R session per document.",
     "scope": "device",
     "onByDefault": true,
     "host": "./src/index.ts",

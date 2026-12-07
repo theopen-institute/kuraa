@@ -16,7 +16,7 @@ export const S = {
   panel: 'Packages',
   settings: {
     label: 'Packages',
-    about: 'The R packages this workspace’s documents use, recorded in the workspace.',
+    about: 'The R packages this workspace’s documents use.',
     none: 'Open a document that runs code to see the packages its language uses.',
   },
   packages: {
@@ -30,8 +30,8 @@ export const S = {
     noneYet: 'None installed yet. The environment’s own packages are available too.',
     removeTitle: (name: string) => `Remove ${name} from this workspace`,
     fromEnvironment: (n: number) => `From the environment (${n.toLocaleString()})`,
-    environmentAbout: 'Part of the environment itself, and listed because this workspace uses them.',
-    kept: 'The workspace keeps a list of its packages, so everyone who works on it gets the same ones. In a chunk, install.packages() works too.',
+    environmentAbout: 'Already part of the environment.',
+    kept: 'Everyone working in this workspace gets the same packages. install.packages() in a chunk works too.',
     keptDetails: 'The list is .kuraa/r-packages.json, saved with the workspace.',
   },
   common: { close: 'Close', remove: 'Remove', details: 'Details', loading: 'Loading…' },
@@ -71,7 +71,7 @@ export const S = {
     notRun: (name: string) => `ran without ${name}`,
     incomplete: (name: string) => `${name} had not run in full`,
     markerTitle: (name: string, why: 'not-run' | 'changed' | 'incomplete') =>
-      `This output was produced before ${name} ${why === 'not-run' ? 'had run' : why === 'changed' ? 'was last edited' : 'had run in full'}, so it may not match the code above. Run the chunks above and this one again to bring it up to date.`,
+      `Made before ${name} ${why === 'not-run' ? 'had run' : why === 'changed' ? 'was last edited' : 'had run in full'}, so it may not match the code above: run the chunks above and this one again.`,
     runAbove: 'Run above',
     rebuildAbove: 'Rebuild above',
     runAboveTitle: (n: number) => `Nothing has run in this session yet: run ${n === 1 ? 'the chunk above' : `the ${n} chunks above`}, so this chunk has what they define.`,

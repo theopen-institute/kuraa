@@ -91,7 +91,7 @@ defineExpose({ pending });
     <div v-show="!editing" class="settings-you-rest">
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
-      <!-- Your name as the author of the files you export (0457), where a document names none. -->
+      <!-- Your name as the author of the files you export (0458), where a document names none. -->
       <NameInFilesSetting />
       <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
       <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" @named="(n) => (deviceName = n)" />

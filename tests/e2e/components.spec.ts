@@ -107,7 +107,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.getByTestId('tier:you').click();
     await page.getByTestId('open-feature-you-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
-    await expect(page.getByTestId('feature-you-sync-git')).toContainText('which this host doesn’t keep');
+    await expect(page.getByTestId('feature-you-sync-git')).toContainText('add them in the desktop app');
     await expect(page.getByTestId('sync-address')).toHaveCount(0);
   } finally {
     await host.close();

@@ -25,7 +25,7 @@ export interface YouSettings {
   personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
-  /** Your name given as the author of the files you export, where a document names none (0457): yes (absent: yes). */
+  /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /**
    * The workspaces you gave a key to (0394): by the number ("1" to "9"), the workspace's own id where it syncs, else

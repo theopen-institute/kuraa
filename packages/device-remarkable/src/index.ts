@@ -194,7 +194,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
   return {
     id: 'remarkable',
     label: 'reMarkable',
-    description: 'A reMarkable paper tablet, through reMarkable’s cloud: documents sent to read and mark up on it.',
+    description: 'Send documents to your reMarkable tablet to read and mark up, through reMarkable’s cloud.',
     credential: {
       name: 'pairing',
       // A tablet paired in a browser seat is kept in the seat's own folder on its server (0385).
@@ -206,7 +206,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
       // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
       // it travels only where its person allows it first (0206: one computer for now, to be tried).
       travels: 'if-allowed',
-      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable gives no narrower pairing. Kuraa only adds documents to a folder named Kuraa, and changes nothing else unless you switch on changing it from Kuraa, and then only what you change there: the pages you edit, the folders you make, and what you move to its trash, which is never deleted for good. It lists your whole library, to browse in Kuraa, and reads a document only when you open it there, bring it in or link it, or what is in the Kuraa folder. Nothing of it goes into a workspace unless you bring it in or link it.',
+      reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable offers nothing narrower. Kuraa adds documents only to a folder named Kuraa and changes nothing else unless you switch on changing it from Kuraa; even then, nothing is deleted for good. Nothing goes into a workspace unless you bring it in or link it.',
       check: ({ secret }, ctx) => {
         if (!reach && ctx.fetch) reach = ctx.fetch as FetchFunction;
         return pair(secret);

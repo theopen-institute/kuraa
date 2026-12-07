@@ -9,7 +9,8 @@
 //   act, asked, named; no key shown outside Keys); Add a device…, a subpanel with a way back, the rest of You hidden
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
 //   0171), or a browser on a server (its sign-in approved here, 0170);
-// - Sign out of this device… (0402), where the device keeps people;
+//   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
+//   devices are listed);
 // - folded: recovering your identity (what it costs said first), signing in here as you from another device (asked
 //   once more where it would replace an identity here), and the keys themselves.
 //
@@ -497,16 +498,20 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
           <SubpanelLink v-if="me.identity.keyHere !== 'memory'" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
+          <!-- Several people on this device (0402): signing out, so someone else can use it; with your devices (0484). -->
+          <div v-if="people && hub" class="menu-actions account-sign-out" data-testid="settings-sign-out">
+            <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+          </div>
         </section>
       </template>
 
-      <!-- Several people on this device (0402): signing out, so someone else can use it. -->
-      <section v-if="people && hub" class="settings-part" data-testid="settings-sign-out">
+      <!-- Signing out where your devices are not listed (no identity yet): a section of its own. -->
+      <section v-if="people && hub && !(person && me?.identity)" class="settings-part" data-testid="settings-sign-out">
         <div class="menu-actions">
           <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
         </div>
-        <SignOutDialog v-if="signingOut" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
       </section>
+      <SignOutDialog v-if="signingOut && people && hub" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
 
       <section v-if="person && me" class="settings-part account-folded">
         <!-- An emergency: what recovering costs said before the key is asked for. -->
@@ -585,6 +590,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
 <style scoped>
 .account-head { margin-top: 0; }
+.account-sign-out { margin-top: 0.75rem; }
 .add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-8); }
 .add-kind legend { padding: 0; margin-bottom: 4px; }
 .add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); align-items: baseline; }

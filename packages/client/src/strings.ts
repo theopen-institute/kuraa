@@ -497,9 +497,6 @@ export const S = {
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
-    /** Your name as the author of the files you export (0458). */
-    nameInFiles: 'Put my name in files I export',
-    nameInFilesAbout: 'PDF, Word, HTML and EPUB files you export list you as their author in their file details, unless the document names its own authors. Nothing is added to the page itself.',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
     /**
@@ -535,6 +532,8 @@ export const S = {
     broughtAbout: 'Your name, email and colour come from your other devices, and stay in step with them.',
     /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
     yoursLegend: 'Your workspaces',
+    /** Settings › You › Your workspaces, beneath their order (0484): those on your other devices, not here. */
+    yoursElsewhere: 'On your other devices',
     yoursAbout: 'Tick those to copy to this device.',
     /** Where it would be copied from (0464): "from", so that it is not read as on this device already. */
     yoursOn: (on: string[], backups: string[] = []) => (on.length ? `from ${either(on)}` : `from your backup at ${backups[0] ?? ''}`),
@@ -1637,7 +1636,9 @@ export const S = {
   }, 'theme'),
   /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
   workspaceKeys: messages('core', {
-    legend: 'Workspace order and keys',
+    legend: 'Your workspaces',
+    /** The list to arrange, beneath the section's legend (0484). */
+    order: 'Workspace order and keys',
     about: 'The order the workspaces menu lists your workspaces in, and a number from 1 to 9 that opens one: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Both follow you to your other devices.',
     intro: 'Drag a workspace to where it goes in the menu. The order and the keys follow you to your other devices.',
     drag: 'Drag to change where it is in the menu',

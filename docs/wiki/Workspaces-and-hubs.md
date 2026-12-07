@@ -23,7 +23,7 @@ minutes to open), and **Move it…** moves it into that folder (0103).
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
 workspace you are in that another computer of yours holds, and this one does not, is offered as **Copy “…”
 here from …** in the workspaces' menu, naming the devices it would come from, and as **Copy here…** in Settings ›
-You, in Add a workspace and on the page shown with no workspace here
+You › Your workspaces (under *On your other devices*), in Add a workspace and on the page shown with no workspace here
 ([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is copied until you ask. It comes from a
 device connected now if one is, else from the one heard from latest; a device removed in Settings › You is not
 named, and neither is one not heard from in two weeks while another has been, such as the old copy of the app on a
@@ -42,7 +42,7 @@ confirm with your passkey, and lists what they answer, each with **Copy here…*
 same way. One of your computers must have Kuraa open. A computer of yours answers only an ask signed by the key
 your browser keeps with your passkey, so the server cannot ask in your name.
 
-**Settings › You › Workspace order and keys** arranges the menu: drag a workspace to its place (or move it by its ↑
+**Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
 and ↓), and give it a number from 1 to 9 to open it by a key, ⌘ with the number in the app (Ctrl on Windows and
 Linux), ⌃⌘ in a browser on a Mac; none has one at first. The menu lists them as they were added until arranged, and
 one added since goes at the bottom. Both are your settings, the same on all your computers, unless **Set differently on

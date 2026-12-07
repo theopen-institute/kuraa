@@ -443,9 +443,12 @@ test('a set moved into another folder is still a set', async ({ page }) => {
   // set has not moved: WebKit on Linux, let go before a dragover has said where, drops nowhere, and shows no drop target
   // to wait for first (as the row dragged out of a set, below). A drop that landed nowhere moved nothing, so a second try
   // is safe; the set moved is what the test waits on.
+  // The rows in the middle of the tree first: near its edge the tree scrolls itself while something is dragged
+  // (pageDrags' auto-scroll), moving the folder out from under the pointer, as one 27px above the window's foot did.
   const moved = () => page.getByTestId(`folder:${home}/${folder}`).count();
   await expect.poll(async () => {
     if (await moved()) return true;
+    await page.getByTestId(`folder:${home}`).evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const grip = (await page.getByTestId(`folder:${folder}`).boundingBox())!;
     const into = (await page.getByTestId(`folder:${home}`).boundingBox())!;
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);

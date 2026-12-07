@@ -2331,6 +2331,9 @@ importers:
       '@kuraa-writer/env-podman':
         specifier: workspace:*
         version: link:../env-podman
+      '@kuraa-writer/references-file':
+        specifier: workspace:*
+        version: link:../references-file
       '@kuraa-writer/references-zotero':
         specifier: workspace:*
         version: link:../references-zotero

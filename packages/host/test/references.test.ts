@@ -20,7 +20,8 @@ import referencesFeature from '@kuraa-writer/references';
 import referencesPackage from '@kuraa-writer/references/package.json' with { type: 'json' };
 import { startHost, type HostTimings, type RunningHost } from '../src/index.js';
 import { libraryFeature } from '@kuraa-writer/library';
-import { fileFeature, MANIFEST as FILE_MANIFEST } from '@kuraa-writer/references-file';
+import { fileFeature } from '@kuraa-writer/references-file';
+import filePackage from '@kuraa-writer/references-file/package.json' with { type: 'json' };
 import { createPerson, personFile } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa-writer/features';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
@@ -864,7 +865,7 @@ describe('two reference sources, side by side', () => {
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nAs shown.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, managePerson: true, ...libraryHost({ feature: testRefs, manifest: TEST_REFS }, { feature: fileFeature, manifest: FILE_MANIFEST }), run: { engines: [] } });
+    running = await startHost({ dir, timings: FAST, managePerson: true, ...libraryHost({ feature: testRefs, manifest: TEST_REFS }, { feature: fileFeature, manifest: filePackage.kuraa }), run: { engines: [] } });
   });
   afterEach(async () => {
     await running.close();

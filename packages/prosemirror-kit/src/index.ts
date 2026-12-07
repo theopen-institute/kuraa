@@ -190,7 +190,9 @@ export interface FormatEditor {
 
 /**
  * One line of the Markdown and shortcuts sheet: one thing, with what to type for
- * it and the keys for it side by side (either, or both).
+ * it and the keys for it side by side (either, or both). The shell's `shell.menus`
+ * has its own of the same shape (page-kit's `HelpItem`), so that it names nothing
+ * of this kit's.
  */
 export interface HelpItem {
   /** The heading it is listed under: 'Text', 'Paragraphs', 'Editing'. Lines with the same heading are listed together. */

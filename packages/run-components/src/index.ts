@@ -18,6 +18,8 @@
 //
 //   @kuraa-writer/references-zotero  Zotero, a reference library people cite from
 //                       with their own API key: a provider of References (0177, 0427)
+//   @kuraa-writer/references-file  a CSL JSON file on this computer, any reference manager's export,
+//                       cited from as a library is: a provider of References (0196, 0426)
 //   @kuraa-writer/voice-kokoro Kokoro, natural voices that read aloud on this computer,
 //                       its model downloaded on request: a provider of read aloud (0254, 0427)
 //   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
@@ -37,6 +39,8 @@ import tinytexFeature from '@kuraa-writer/tool-tinytex';
 import tinytexPackage from '@kuraa-writer/tool-tinytex/package.json' with { type: 'json' };
 import zoteroFeature from '@kuraa-writer/references-zotero';
 import zoteroPackage from '@kuraa-writer/references-zotero/package.json' with { type: 'json' };
+import cslFileFeature from '@kuraa-writer/references-file';
+import cslFilePackage from '@kuraa-writer/references-file/package.json' with { type: 'json' };
 import remarkableFeature from '@kuraa-writer/device-remarkable';
 import remarkablePackage from '@kuraa-writer/device-remarkable/package.json' with { type: 'json' };
 import kokoroFeature from '@kuraa-writer/voice-kokoro';
@@ -57,7 +61,7 @@ export const deviceKinds = [remarkableFeature];
 export const deviceKindManifests: readonly { readonly id: string }[] = [remarkablePackage.kuraa];
 
 /** Every feature that runs under Node alone, those that run code among them, passed beside @kuraa-writer/features' (`features`). */
-export const nodeFeatures = [...codeFeatures, zoteroFeature, kokoroFeature, cloudVoicesFeature, ...deviceKinds];
+export const nodeFeatures = [...codeFeatures, zoteroFeature, cslFileFeature, kokoroFeature, cloudVoicesFeature, ...deviceKinds];
 
 /** Their manifests (0403), passed beside @kuraa-writer/features' (`manifests`). */
-export const nodeManifests: readonly { readonly id: string }[] = [...codeManifests, zoteroPackage.kuraa, kokoroPackage.kuraa, cloudVoicesPackage.kuraa, ...deviceKindManifests];
+export const nodeManifests: readonly { readonly id: string }[] = [...codeManifests, zoteroPackage.kuraa, cslFilePackage.kuraa, kokoroPackage.kuraa, cloudVoicesPackage.kuraa, ...deviceKindManifests];

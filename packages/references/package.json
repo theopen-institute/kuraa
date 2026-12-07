@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "references",
     "label": "Reference libraries",
-    "description": "Your reference libraries (Zotero), for citing with @ and browsing in the Library: which of them are searched, and what is written back to them.",
+    "description": "Your reference libraries (Zotero, a CSL JSON file), for citing with @ and browsing in the Library: which of them are searched, and what is written back to them.",
     "scope": "person",
     "onByDefault": true,
     "host": "./src/index.ts",

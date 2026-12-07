@@ -9,7 +9,7 @@
 // `definePage`'s.
 import type { DocumentType, FileIcon } from '@kuraa-writer/kernel';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
-import type { EditorView, HelpItem } from '@kuraa-writer/prosemirror-kit';
+import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import { extensionPoint } from '@kuraa-writer/feature-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
@@ -21,6 +21,27 @@ import type { FileMark } from './marks.js';
 // majors that point alone. Its members are marked `@since shell.menus 2.n`; 1's token and type stay beside them
 // (`SHELL_MENUS`, `ShellMenus1`), marked `@since shell.menus 1.0`, until a planned major of page-kit (0434 §2), and 1.0
 // is served (src/translate/shell-menus-1.ts).
+
+/**
+ * One line of the Markdown and shortcuts sheet: one thing, with what to type for it and the keys for it side by side
+ * (either, or both). The shell's own (plain data), not ProseMirror's: a format's editor module gives the same shape for
+ * its typing (prosemirror-kit's `HelpItem`), which the sheet lists beside these.
+ * @since shell.menus 2.0
+ */
+export interface HelpItem {
+  /** The heading it is listed under: 'Text', 'Paragraphs', 'Editing'. Lines with the same heading are listed together. */
+  group: string;
+  /** What it is, in a word or two: 'Bold', 'Block quote'. */
+  does: string;
+  /** What to type for it, shown as written: '# ', '**bold**'. */
+  type?: string;
+  /** Whether the typed cue takes effect with Enter (``` then Enter), shown after it. */
+  enter?: boolean;
+  /** The keys for it, as key bindings write them ('Mod-b', 'Mod-Alt-1'); the client shows them for the system. */
+  keys?: string[];
+  /** A word more, shown quietly after what it is: 'or paste or drop one'. */
+  note?: string;
+}
 
 /**
  * Something a feature does, by name (0091): its label and keys said once, for its menus (an item `{ command: id }`),

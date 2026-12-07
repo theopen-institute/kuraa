@@ -24,7 +24,7 @@ import { basename, dirname, join, posix, relative, resolve, sep } from 'node:pat
 import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from '@kuraa-writer/run-kit';
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
-import { applyLooks, lookWordStyles } from './looks.js';
+import { applyLooks, lookWordHeadings, lookWordStyles } from './looks.js';
 import { cropImages, cropWordImages, type PixelSize } from './crop.js';
 import { imageSize } from 'image-size';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
@@ -254,7 +254,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   const wrote = await pandoc(args);
   if (wrote) return { ok: false, message: `The document could not be rendered: ${wrote}`, log: await log() };
 
-  // Word: the placement styles pandoc made, aligned; the looks' styles given their colours and alignment (0439).
+  // Word: the placement styles pandoc made, aligned; the looks' styles given their colours and alignment, and headings
+  // theirs (0439).
   if (ext === 'docx') await alignWordFile(join(out, 'document.docx'));
 
   // 4. A PDF: Typst, on what pandoc wrote.
@@ -274,8 +275,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
 }
 
 /**
- * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look
- * (looks.ts), if pandoc made any, and its images cropped by Word's own crop (crop.ts).
+ * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look and its headings
+ * their alignment (looks.ts), if pandoc made any, and its images cropped by Word's own crop (crop.ts).
  */
 async function alignWordFile(file: string): Promise<void> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
@@ -283,7 +284,7 @@ async function alignWordFile(file: string): Promise<void> {
   for (const [name, bytes] of Object.entries(files)) {
     if (!/^word\/[^/]+\.xml$/.test(name)) continue;
     const before = strFromU8(bytes);
-    const after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : cropWordImages(before);
+    const after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : lookWordHeadings(cropWordImages(before));
     if (after === before) continue;
     files[name] = strToU8(after);
     changed = true;

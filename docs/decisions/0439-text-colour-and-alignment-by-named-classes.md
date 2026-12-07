@@ -82,7 +82,15 @@ images and columns. Exports are not themed: they take Kuraa's light colours, as 
 |---|---|---|
 | HTML, EPUB | an inline `style` on the span or div (`color`, `background-color`), its classes kept | `text-align` on the div |
 | PDF (Typst) | `#text(fill: …)[…]` and `#highlight(fill: …)[…]` around a span's text; on a div, `#set text(fill: …)` and a `#block(fill: …)` | `#align(…)[…]`; justified, `#set par(justify: true)` |
-| Word | a character style for each span's colours (**Red Text**, **Yellow Background**, **Red Text, Yellow Background**), given its colour and shading in `styles.xml` after pandoc makes it; a div's colours on each of its paragraphs' text | a paragraph style for each (**Text Left**, **Text Centre**, **Text Right**, **Text Justified**) on each paragraph of the div; headings, lists and tables in it keep their own |
+| Word | a character style for each span's colours (**Red Text**, **Yellow Background**, **Red Text, Yellow Background**), given its colour and shading in `styles.xml` after pandoc makes it; a div's colours on each of its paragraphs' text | a paragraph style for each (**Text Left**, **Text Centre**, **Text Right**, **Text Justified**) on each paragraph of the div; a heading's alignment, its own or its div's, on the heading's paragraph itself (`w:jc`), its Heading style kept; lists and tables in it keep their own |
+
+A heading's alignment in Word was at first left out (found by the review after 0.24.0): pandoc gives a heading its
+**Heading N** style whatever it asks for (a `custom-style` on a heading is not read) and whatever div it is in, so
+neither `# Title {.text-center}` nor a heading the Alignment menu put in `::: text-center` was aligned, though HTML and
+PDF had both. Now the renderer marks an aligned heading for Word (a comment in its text, `<!--kuraa-align:center-->`),
+and after pandoc writes the file it puts the alignment on that heading's own paragraph (`w:jc`, after its style) and
+takes the mark out (`lookWordHeadings`). The heading keeps its style, so Word's outline, its contents and pandoc's
+numbering stay as they were; the alignment is the paragraph's own, as Word does when a heading is centred by hand.
 
 ## Imports
 

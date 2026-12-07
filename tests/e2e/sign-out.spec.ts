@@ -26,7 +26,7 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     people,
     data,
     start: async (p) => {
-      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
+      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), personFile: p.file, registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
       port = Number(new URL(h.url).port);
       return h;
     },
@@ -78,7 +78,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     data,
     registryOf: (d) => join(d, 'workspaces.json'),
     start: async (p) => {
-      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
+      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), personFile: p.file, registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
       port = Number(new URL(h.url).port);
       return h;
     },

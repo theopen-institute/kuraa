@@ -55,7 +55,10 @@ async function give(page: Page, items: (Dropped | DroppedFolder)[], how: { drop:
       return (f && folders.get(f.name)) as FileSystemEntry ?? own.call(this);
     };
     if ('paste' in how) {
-      (document.activeElement ?? document.body).dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true, clipboardData: data }));
+      // Given as the event's own: Firefox copies a made event's clipboardData, leaving its files behind.
+      const ev = new ClipboardEvent('paste', { bubbles: true, cancelable: true, composed: true });
+      Object.defineProperty(ev, 'clipboardData', { value: data });
+      (document.activeElement ?? document.body).dispatchEvent(ev);
     } else {
       const at = how.drop;
       const target = document.elementFromPoint(at.x, at.y)!;

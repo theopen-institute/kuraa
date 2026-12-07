@@ -3,7 +3,7 @@
 // edited, saved into its file as it changes, the page rendered again; a new style made from it and chosen; none.
 // Needs only the programs pnpm install fetches.
 import { expect, test } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pandocWasm } from '../../packages/render-pandoc/src/where.js';
 import { E2E } from './env.js';
@@ -22,6 +22,8 @@ test('a style chosen, edited and made in the Export panel, the page rendered in 
   expect(res.status).toBe(201);
   const file = () => readFileSync(join(E2E.dir, path), 'utf8');
   const styleFile = (id: string) => join(E2E.dir, '.kuraa', 'styles', id, 'style.yml');
+  // The styles it makes are the workspace's, not its folder's: a retry starts without the first try's.
+  for (const id of ['book', 'tide-book', 'tide-book-2', 'harbour']) rmSync(join(E2E.dir, '.kuraa', 'styles', id), { recursive: true, force: true });
 
   await page.goto(`/?token=${E2E.token}&name=Styler&email=s%40example.org`);
   await page.getByTestId(`file:${path}`).click();

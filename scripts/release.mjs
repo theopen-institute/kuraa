@@ -27,7 +27,7 @@
 //                                            checked now as far as it can be, the notes left on the candidate
 //                                            (refs/notes/release), and GitHub releases it once all three pass, nothing
 //                                            here needing to be awake. With no candidate: origin's main's tip, once main
-//                                            here is pushed, if it passed Check, Tauri and Browsers (on ci/main, 0470)
+//                                            here is pushed, if it passed Check, Tauri and Browsers (on origin's main, 0470, 0478)
 //   pnpm release 0.2.0 --at <commit>         that commit, of origin's main or of a candidate pushed there (which must
 //                                            have passed them too), released at once
 //   pnpm release 0.2.0 --notes <file>        the notes written already, in that file: no draft
@@ -290,37 +290,26 @@ if (onGreen) {
 }
 if (whenGreen && !pushedCandidate) fail(`origin has no ${branch} to release on green: make it first (pnpm release --candidate ${version}), with any fix pushed there`);
 
-// A release starts by pushing main here to origin, as it is (the owner, 2026-12-05): chats merge into main here and do
-// not push, so origin's main is only as new as the last release. The Release workflow is started by Check's run on a
-// candidate (workflow_run), and GitHub runs it as origin's main has it: release.yml as main had it a release ago (0.23.2's
-// iOS job lacked a step main had added). The candidate is where the release is tested and fixed; main is pushed, not
-// tested for it. Started with --candidate, or with no candidate made yet; only forward (main here has origin's).
+// A release starts by pushing main here to origin, as it is (the owner, 2026-12-05, and 0478: then the candidate is made
+// from that commit). Between releases main is pushed when the owner wants it tested. The Release workflow is started by
+// Check's run on a candidate (workflow_run), and GitHub runs it as origin's main has it (0.23.2's iOS job lacked a step
+// main had added). The candidate is where the release is tested and fixed. Started with --candidate, or with no candidate
+// made yet; only forward (ci-main.mjs's pushMain: over the merge a published release made there, 0476, never past a
+// commit main here lacks).
 if (candidating || !pushedCandidate) {
-  const here = sha('refs/heads/main');
-  const there = sha('refs/remotes/origin/main');
-  if (here && here !== there) {
-    // What origin's main has that main here lacks. A release brings origin's main to its commit once published (0476),
-    // by a merge where main had been pushed again since: such a merge, of commits main here has, goes (its parents
-    // stay); a release commit main here lacks is brought in first, by its candidate (pnpm release <version>, then
-    // merge-to-main there), as anything else is.
-    const lacking = there && !ok('merge-base', '--is-ancestor', there, here) ? git('rev-list', `${here}..${there}`).split('\n').filter(Boolean) : [];
-    const own = lacking.filter((c) => git('rev-list', '--parents', '-n', '1', c).split(' ').length < 3);
-    if (own.length) {
-      const released = own.flatMap((c) => git('tag', '--points-at', c, 'v*').split('\n').filter(Boolean));
-      fail(
-        released.length
-          ? `origin's main has ${released.join(', ')}, which main here lacks: pnpm release ${released[0].slice(1)} brings it here, for merge-to-main there; then run this again`
-          : `origin's main has commits main here lacks (${own.slice(0, 3).map(short).join(', ')}${own.length > 3 ? ', …' : ''}): bring them into main first (a branch at them, merged by merge-to-main), then run this again`,
-      );
-    }
-    const n = there ? git('rev-list', '--count', `${there}..${here}`) : 'all its';
-    const lease = lacking.length ? [`--force-with-lease=refs/heads/main:${there}`] : [];
-    if (dry) console.log(`release: would push main (${n} commits) to origin, as a release starts${lacking.length ? `, over the merge${lacking.length > 1 ? 's' : ''} a release made there (of commits main here has)` : ''}`);
-    else if (ok('push', '--quiet', ...lease, 'origin', `${here}:refs/heads/main`)) {
-      ok('fetch', '--quiet', 'origin', 'main');
-      console.log(`release: pushed main (${n} commits) to origin, as a release starts`);
-    } else fail(`could not push main to origin (git says why, above): push it, then run this again`);
+  const { pushMain } = await import('./ci-main.mjs');
+  const r = pushMain({ dry });
+  if (r.state === 'behind') {
+    fail(
+      r.released.length
+        ? `origin's main has ${r.released.join(', ')}, which main here lacks: pnpm release ${r.released[0].slice(1)} brings it here, for merge-to-main there; then run this again`
+        : `origin's main has commits main here lacks (${r.commits.slice(0, 3).map(short).join(', ')}${r.commits.length > 3 ? ', …' : ''}): bring them into main first (a branch at them, merged by merge-to-main), then run this again`,
+    );
   }
+  const over = r.over ? `, over the merge${r.over > 1 ? 's' : ''} a release made there (of commits main here has)` : '';
+  if (r.state === 'would') console.log(`release: would push main (${r.n} commits) to origin, as a release starts${over}`);
+  else if (r.state === 'pushed') console.log(`release: pushed main (${r.n} commits) to origin, as a release starts${over}`);
+  else if (r.state === 'refused') fail(`could not push main to origin (${r.why}): push it, then run this again`);
 }
 
 // The commit to release: of origin's main, so it is main's history, pushed, and tested there; or of a candidate
@@ -343,8 +332,8 @@ if (at) {
 } else if (pushedCandidate) {
   commit = pushedCandidate;
 } else {
-  // No candidate (0470): main's tip, pushed above, as ci/main tested it after the last merge (the search back through
-  // main's runs for the newest that passed, 0228, went with main's runs: CI runs on ci/main, and a commit of main is
+  // No candidate (0470): main's tip, pushed above, as CI tested it after the last merge (the search back through
+  // main's runs for the newest that passed, 0228, went: CI runs on main's newest push alone, and a commit of main is
   // released only as main here has it last).
   commit = tip;
 }
@@ -427,13 +416,13 @@ if (candidating) {
     process.exit(0);
   }
   const failed = p?.filter((x) => / failed on it/.test(x)) ?? [];
-  // How CI stands on ci/main (0470): what fails there is what will fail on the candidate, and it says since which merges.
+  // How CI stands on origin's main (0470, 0478): what fails there is what will fail on the candidate, and it says since which merges.
   if (repo) {
     const said = await import('./ci-main.mjs').then(
       ({ ciMainReport }) => ciMainReport({ repo, api: API, root: ROOT }),
       () => null,
     ).catch((e) => [`could not ask GitHub (${e.message})`]);
-    if (said) console.log([`release: CI on ci/main, main as merged here (0470):`, ...said.map((l) => `  ${l}`)].join('\n'));
+    if (said) console.log([`release: CI on main, as merged here (0470):`, ...said.map((l) => `  ${l}`)].join('\n'));
   }
   if (dry) {
     console.log([`release: would make ${branch} at ${short(commit)} ${subject(commit)}, in a worktree at ${where}${failed.length ? '' : ', and push it'}`, ...pinSaid].join('\n'));
@@ -464,9 +453,9 @@ if (repo && !untested) {
     console.log([`release: ${tag} not released on green: ${short(commit)} has not passed every workflow:`, ...p.map((x) => `  - ${x}`), '  Fix it on the candidate and push, or re-run what was flaky: it is released once all three pass.'].join('\n'));
     process.exit(0);
   } else if (p.length) {
-    // Main's tip, with no candidate (0470): where it failed on ci/main, or is still being tested there.
+    // Main's tip, with no candidate (0470): where it failed on main, or is still being tested there.
     const instead = !pushedCandidate && !at
-      ? [`  (pnpm release --candidate ${version} makes a candidate of it, to fix and test in runs of its own: node scripts/ci-main.mjs says what failed on ci/main, and since which merges; --untested releases it all the same)`]
+      ? [`  (pnpm release --candidate ${version} makes a candidate of it, to fix and test in runs of its own: node scripts/ci-main.mjs says what failed on main, and since which merges; --untested releases it all the same)`]
       : ['  (--untested releases all the same)'];
     fail([`${short(commit)}, the commit to release, has not passed every workflow:`, ...p.map((x) => `  - ${x}`), ...instead].join('\n'));
   }

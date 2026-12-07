@@ -30,5 +30,5 @@ next release started. So for the whole time between releases, the release's own 
 
 ## What it does not change
 
-Candidates, `ci/main` and release on green stay as they are (0272, 0452, 0470). Releasing straight from `main`, without
+Candidates, `ci/main` and release on green stay as they are (0272, 0452, 0470; CI runs on `main`, pushed by the owner, in place of `ci/main` since [0478](0478-ci-on-main-pushed-by-the-owner.md)). Releasing straight from `main`, without
 candidate branches, was talked about the same day and left for a decision of its own.

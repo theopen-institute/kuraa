@@ -504,7 +504,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : savingBattery() || deviceBudget.budget().data === 'save' ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
-  addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
+  addFiles: (folder, dropped, paths, emptyFolders) => addFiles(folder, dropped, paths, emptyFolders),
   // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
   rename: (p) => (drafts.value.has(p) ? undefined : fileActions.value?.rename(p)),
   renameInPlace: async (p, name) => (drafts.value.has(p) ? null : ((await fileActions.value?.renameInPlace(p, name)) ?? null)),

@@ -849,21 +849,37 @@ const MOST_DROPPED = 10_000;
  * @since kuraa.page.files 1.0
  */
 export async function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]> {
-  const out: DroppedFile[] = [];
+  return (await droppedTree(items)).files;
+}
+
+/**
+ * What was dropped, folders and all: the files, as `droppedFiles` gives them, and the dropped folders with nothing in
+ * them (nothing but hidden files), each by its path from the folder dropped (`Notes`, `Notes/2026`), so that a folder
+ * dropped empty, or an empty folder in one, is kept as a folder. A folder whose only contents are empty folders is
+ * not among them: its empty folders say it.
+ * @since kuraa.page.files 1.1
+ */
+export async function droppedTree(items: readonly DroppedItem[]): Promise<{ files: DroppedFile[]; emptyFolders: string[] }> {
+  const files: DroppedFile[] = [];
+  const emptyFolders: string[] = [];
   const walk = async (dir: FileSystemDirectoryEntry, path: string): Promise<void> => {
+    let held = false;
     for (const e of await entriesOf(dir)) {
-      if (out.length > MOST_DROPPED) return;
+      if (files.length > MOST_DROPPED) return;
       if (e.name.startsWith('.')) continue;
       const at = `${path}/${e.name}`;
       if (e.isDirectory) await walk(e as FileSystemDirectoryEntry, at);
-      else if (e.isFile) out.push({ file: await fileOf(e as FileSystemFileEntry), path: at });
+      else if (e.isFile) files.push({ file: await fileOf(e as FileSystemFileEntry), path: at });
+      else continue;
+      held = true;
     }
+    if (!held) emptyFolders.push(path);
   };
   for (const { file, entry } of items) {
     if (entry?.isDirectory) await walk(entry as FileSystemDirectoryEntry, entry.name);
-    else if (file) out.push({ file, path: '' });
+    else if (file) files.push({ file, path: '' });
   }
-  return out;
+  return { files, emptyFolders };
 }
 
 /** A folder's entries, all of them (a browser gives them a hundred or so at a time), by name. */

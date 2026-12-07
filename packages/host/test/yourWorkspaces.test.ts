@@ -150,6 +150,10 @@ describe('your workspaces between two computers (0376)', () => {
     // Offered by name, held by the laptop's device in it (named as a workspace made there is: not a join's name).
     const there = (await laptop.h.hub.source(offered[0]!.id))!;
     expect(offered[0]).toMatchObject({ name: 'Grant', on: [there.from.name] });
+    // With it, how far the desktop has heard from Ada's other computers (0461): her settings here, the laptop connected (by its device's name in them).
+    const heard = await desktop.call<{ arriving: boolean; computers: { name: string; online: boolean; lastSeen: number | null }[] }>('/hub/api/yours');
+    expect(heard.body.arriving).toBe(false);
+    expect(heard.body.computers).toEqual([expect.objectContaining({ name: laptop.you.peers()!.node.name, online: true })]);
     // The laptop holds it: nothing offered there.
     expect((await laptop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
     // Sealed in the store: its secret is not in the file.

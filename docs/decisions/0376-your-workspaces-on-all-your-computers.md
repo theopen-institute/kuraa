@@ -89,6 +89,8 @@ syncs here from then on.*), then copies it and opens it. Nothing is copied witho
   and copies as the menu's item does (`YourWorkspacesSetting.vue`). Where none is offered, it says every one
   is here already; where the menu offers none (`canAdd`, or no settings of yours here), it is not shown. The
   welcome offers them as well ([0387](0387-welcome-offers-your-workspaces.md)).
+- *Since [0461](0461-your-workspaces-say-how-far-heard.md):* offered also on the page with no workspace and in
+  Add a workspace, and every list says under it how far this device has heard from your others.
 
 ### Copied from your own computers
 

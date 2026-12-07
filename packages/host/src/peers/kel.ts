@@ -145,12 +145,18 @@ export interface IdentityState {
  * event is known. `id`: which identity, if the events are of several; else the
  * one inception among them.
  */
-export function resolve(events: KeyEvent[], id?: string): IdentityState | null {
+/**
+ * Which of two or more changes at one place of an identity's log is its own (0454; 0453, H2), given the log before
+ * them (`chain`); null where none can be told, a dispute. None given: always a dispute.
+ */
+export type Settle = (candidates: (Rotation | Move)[], chain: KeyEvent[]) => Rotation | Move | null;
+
+export function resolve(events: KeyEvent[], id?: string, settle?: Settle): IdentityState | null {
   const icp = events.find((e): e is Inception => e.t === 'icp' && (!id || identityId(e) === id));
   if (!icp) return null;
   const which = identityId(icp);
   const changes = events.filter((e): e is Rotation | Move => e.t !== 'icp' && e.id === which);
-  return follow(icp, which, (prior) => changes.filter((r) => r.prior === prior));
+  return follow(icp, which, (prior) => changes.filter((r) => r.prior === prior), settle);
 }
 
 /**
@@ -160,7 +166,7 @@ export function resolve(events: KeyEvent[], id?: string): IdentityState | null {
  * the events again (0066): thousands of identities, which anyone can make, would
  * cost as many times thousands of hashes.
  */
-export function resolveAll(events: KeyEvent[]): Map<string, IdentityState> {
+export function resolveAll(events: KeyEvent[], settle?: Settle): Map<string, IdentityState> {
   const inceptions = new Map<string, Inception>();
   const after = new Map<string, (Rotation | Move)[]>();
   for (const e of events) {
@@ -174,7 +180,7 @@ export function resolveAll(events: KeyEvent[]): Map<string, IdentityState> {
     }
   }
   const out = new Map<string, IdentityState>();
-  for (const [id, icp] of inceptions) out.set(id, follow(icp, id, (prior) => after.get(prior) ?? []));
+  for (const [id, icp] of inceptions) out.set(id, follow(icp, id, (prior) => after.get(prior) ?? [], settle));
   return out;
 }
 
@@ -183,7 +189,7 @@ export function resolveAll(events: KeyEvent[]): Map<string, IdentityState> {
  * event as the one before them. At one place a rotation (by the recovery key) is taken over any move (by the key it
  * replaces, which a thief may hold too); two of the same kind there leave the identity in dispute.
  */
-function follow(icp: Inception, which: string, after: (prior: string) => (Rotation | Move)[]): IdentityState {
+function follow(icp: Inception, which: string, after: (prior: string) => (Rotation | Move)[], settle?: Settle): IdentityState {
   const chain: KeyEvent[] = [icp];
   for (;;) {
     const last = chain[chain.length - 1]!;
@@ -197,8 +203,9 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
       if (r.t === 'mov' && r.from === last.key && r.next === last.next && !chain.some((e) => e.key === r.key)) moves.set(eventHash(r), r);
     }
     const next = rotations.size ? rotations : moves;
-    if (next.size > 1) return { id: which, events: chain, current: last.key, disputed: true };
-    const r = [...next.values()][0];
+    // Two of a kind: settled by the person's devices as witnesses (0453, H2), else a dispute.
+    const r = next.size > 1 ? settle?.([...next.values()], chain) : [...next.values()][0];
+    if (next.size > 1 && !r) return { id: which, events: chain, current: last.key, disputed: true };
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };
     chain.push(r);
   }

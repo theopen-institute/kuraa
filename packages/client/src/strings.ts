@@ -407,7 +407,20 @@ export const S = {
     blockedNotRecovered: (name: string, why: string) => `${name} is blocked, but your identity was not recovered: ${why}`,
     recoveredTitle: (name: string) => `${name} is blocked, and your identity recovered`,
     recoveredWhat: 'Your identity has a new key: what the old one signs from now on is no one’s. A new recovery key was made on this device. Save it somewhere safe, away from your devices.',
-    recoveredOthers: (names: string[]) => `${list(names)} ${names.length > 1 ? 'keep' : 'keeps'} syncing. To add, remove or recover devices from ${names.length > 1 ? 'them' : 'it'} again, sign in on each once more: there, Settings › You › Sign in here as you from another device, with the words Add a device… shows here.`,
+    recoveredOthers: (names: string[]) => `${list(names)} ${names.length > 1 ? 'keep' : 'keeps'} syncing, as ${names.length > 1 ? 'devices' : 'a device'} of yours: your identity is kept on this one now.`,
+    /** The list a recovery ends with (0454): the credentials the lost device had. */
+    lostCredentials: 'The lost device had the credentials your devices share. Kuraa cannot revoke them: change each where it was made.',
+    /** What to do about one credential (its name as kept: `features.references-zotero/key`, `online/github.com`), and whose account it reaches. */
+    credentialAdvice: (name: string, account: string | null) => {
+      const who = account ? ` (${account})` : '';
+      const [folder = '', id = ''] = name.split('/');
+      const feature = folder.replace(/^features\./, '');
+      if (feature === 'device-remarkable') return `reMarkable${who}: on my.remarkable.com, remove the device Kuraa paired, then pair it again in Devices.`;
+      if (feature === 'references-zotero') return `Zotero${who}: on zotero.org, Settings › Security, delete the API key Kuraa uses, and enter a new one.`;
+      if (folder === 'online') return `Your backup on ${id}${who}: revoke the token you gave Kuraa there, and give a new one.`;
+      if (feature === 'voice-cloud') return `${id}${who}: delete the API key Kuraa uses in your account there, and enter a new one.`;
+      return `${id ? `${feature} (${id})` : feature}${who}: change it where it was made, and enter the new one in Kuraa.`;
+    },
     removedRecovered: (name: string) => `${name} is blocked, and your identity recovered.`,
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
@@ -1205,7 +1218,9 @@ export const S = {
     recoverLabel: 'Your recovery key',
     recoverCheck: 'Next',
     recoverWhose: (name: string) => `This recovers ${name}’s identity. Keys still yours (untick any you do not recognise):`,
-    recoverNoKeys: 'Your workspaces here know of none of your other computers’ keys: only this computer’s will be yours. Copy your identity to your other computers again afterwards.',
+    recoverNoKeys: 'Your workspaces here know of none of your other computers’ keys: only this computer’s will be yours. Add your other devices again afterwards (Settings › You › Add a device…).',
+    /** Keys the identity's key revoked, offered back (0454): whoever had that key may have done it. */
+    recoverRevoked: 'Removed by your identity’s key before. If you did not remove one, whoever had the key may have: tick it to keep it yours.',
     recover: 'Recover',
     recovered: 'Your identity is recovered: what the old key signs from now on is no one’s. A new recovery key was made: save it. Copy your identity to your other computers again.',
   },

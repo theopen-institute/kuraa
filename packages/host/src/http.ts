@@ -954,6 +954,14 @@ const personRoutes: Route[] = [
     host.log(`your identity was moved to ${to.name} (0454)`);
     send(res, 200, { key: to.signing, name: to.name, person: await hostPerson(host) });
   }),
+  // The credentials kept here (0454: a recovery's list to end with): each travels to your devices (0440), so a device
+  // lost had them too. By the component that keeps each, and its account; never the credential itself.
+  route('GET', '/api/person/credentials', async ({ host, res }) => {
+    await hostPerson(host);
+    const { credentialsIn } = await import('./credentials.js');
+    const list = await credentialsIn(dirname((await personKeys()).personFile()));
+    send(res, 200, { credentials: list.map((c) => ({ name: c.name, account: c.account })) });
+  }),
   // Your identity kept on this device and nowhere else (0454: copied to several before): moved to a key made here.
   route('POST', '/api/person/keep-here', async ({ host, res }) => {
     const before = await hostPerson(host);
@@ -968,7 +976,7 @@ const personRoutes: Route[] = [
   route('POST', '/api/person/revoke', async ({ host, req, res }) => {
     await hostPerson(host);
     const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
-    await keysDo(async () => (await personKeys()).revokeKey(key));
+    await keysDo(async () => (await personKeys()).revokeKey(key, undefined, { lost: elsewhere === true }));
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
     await personChanged(host);
@@ -1017,18 +1025,26 @@ const personRoutes: Route[] = [
     await hostPerson(host);
     const { line } = await readChecked(req, LineIn);
     let who: { id: string; name: string } | undefined;
-    await keysDo(async () => { who = (await personKeys()).readRecoveryLine(line); });
-    send(res, 200, { ...who!, keys: await knownKeys(host, who!.id) });
+    const keys = await personKeys();
+    await keysDo(async () => { who = keys.readRecoveryLine(line); });
+    // Keys revoked by the identity's key the recovery replaces (0454; 0453, H1): offered to take back, as whoever had
+    // that key may have revoked them. Where the identity is not here, its key now is not known here: every revocation.
+    const p = await keys.readPerson();
+    const current = p && p.id === who!.id ? p.publicKey.toString('hex') : null;
+    const revoked = ((await keysSeen(host, who!.id)).revoked ?? []).filter((r) => !current || r.by === current).map((r) => ({ key: r.key, names: r.names }));
+    send(res, 200, { ...who!, keys: await knownKeys(host, who!.id), revoked });
   }),
   route('POST', '/api/person/recover', async ({ host, req, res }) => {
     await hostPerson(host);
     // The keys not to keep as theirs, if any.
-    const { line, drop: dropped } = await readChecked(req, body({ line: given('line'), drop: passOver(z.string()) }));
+    // `undo`: keys the identity's replaced key revoked, kept as theirs again (0454: what a thief revoked, undone).
+    const { line, drop: dropped, undo } = await readChecked(req, body({ line: given('line'), drop: passOver(z.string()), undo: passOver(z.string().regex(/^[0-9a-f]{64}$/)) }));
     const drop = new Set(dropped);
     await keysDo(async () => {
       const keys = await personKeys();
       const known = await knownKeys(host, keys.readRecoveryLine(line).id);
-      await keys.recoverPerson(line, known.filter((k) => !drop.has(k)));
+      await keys.recoverPerson(line, [...new Set([...known.filter((k) => !drop.has(k)), ...undo])]);
+      await keys.forgetRevoked(undo);
     });
     // This computer's signing key was made anew (0453, H1): each copy started again, saying it as it starts (one that
     // took itself out, its key revoked by whoever had the identity's old key, comes back), as signing in again does.
@@ -1037,6 +1053,8 @@ const personRoutes: Route[] = [
     await personChanged(host);
     // Your settings key made anew too (0454): a device that may be in someone else's hands had it.
     await settingsKeyAnew(host, [...drop]);
+    // Each server of yours told the identity's log now, so it refuses the key the recovery replaced from then on.
+    if (host.options.recovered) void host.options.recovered().catch((e: Error) => host.log(`your servers: ${e.message}`));
     send(res, 200, { person: await hostPerson(host) });
   }),
   // Signing in on a server (0170): the code a browser there shows, asked about, then approved: this identity vouches

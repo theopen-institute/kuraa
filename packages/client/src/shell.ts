@@ -182,9 +182,11 @@ export interface PersonShell {
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */
   recoverySaved(): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */
-  previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[] } | string>;
+  previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[]; revoked?: { key: string; names: string[] }[] } | string>;
   /** Recover your identity with its recovery key, all its known keys staying yours but `drop`; an error message, or null. */
-  recover(line: string, drop: string[]): Promise<string | null>;
+  recover(line: string, drop: string[], undo?: string[]): Promise<string | null>;
+  /** The credentials kept here, which travel to your devices (0454: a recovery's list to end with). */
+  credentials(): Promise<{ name: string; account: string | null }[]>;
   /** A code a browser on a server shows (0170): which server, and the key to vouch for; or an error message. */
   askServer(address: string, code: string): Promise<import('./api.js').ServerAsk | string>;
   /** Approve it, vouching for that key; an error message, or null. */

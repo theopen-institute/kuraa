@@ -945,9 +945,11 @@ export interface Revoked {
   proof: string;
   /** The identity's key that signed it; none: kept before identities had logs, signed by their first key. */
   by?: string;
+  /** The device may be in someone else's hands (0454): said with the revocation in each workspace. */
+  lost?: true;
 }
 
-const isRevoked = (r: Partial<Revoked> | null): r is Revoked => !!r && typeof r.key === 'string' && typeof r.proof === 'string' && (r.by === undefined || typeof r.by === 'string');
+const isRevoked = (r: Partial<Revoked> | null): r is Revoked => !!r && typeof r.key === 'string' && typeof r.proof === 'string' && (r.by === undefined || typeof r.by === 'string') && (r.lost === undefined || r.lost === true);
 
 export async function revokedKeys(file = revokedFile()): Promise<Revoked[]> {
   try {
@@ -959,6 +961,22 @@ export async function revokedKeys(file = revokedFile()): Promise<Revoked[]> {
 
 /** Each revoked list's changes in turn (0453, M5): two at once in this process would each write back what it read. */
 const revoking = new Map<string, Promise<unknown>>();
+
+/**
+ * Revocations kept here taken back (0454: a recovery undoing what the key it replaced revoked, where the person said
+ * it was not theirs): no longer said from this device. Said already, they count for nothing once the recovery keeps
+ * those keys (kel.ts, revocationCounts).
+ */
+export async function forgetRevoked(keys: string[], file = revokedFile()): Promise<void> {
+  if (!keys.length) return;
+  const gone = new Set(keys);
+  const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
+    const list = await revokedKeys(file);
+    if (list.some((r) => gone.has(r.key))) await writePrivate(file, JSON.stringify(list.filter((r) => !gone.has(r.key)), null, 1));
+  });
+  revoking.set(file, turn);
+  await turn;
+}
 
 /** Whether `proof` is `key`'s own revocation of itself (0454: a browser signed out), as who.ts counts one. */
 export function revokedByItself(key: string, proof: string): boolean {
@@ -995,12 +1013,13 @@ export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise
  * device already has stays theirs. Their identity's signature, kept here; each
  * workspace says so as it next syncs.
  */
-export async function revokeKey(key: string, file = personFile()): Promise<void> {
+export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
   if (key === (await signingKey()).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
-  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), identityKeyOf(p).secretKey).toString('hex'), by: p.publicKey.toString('hex') });
+  // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
+  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), identityKeyOf(p).secretKey).toString('hex'), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) });
 }
 
 /**
@@ -1011,6 +1030,8 @@ export async function revokeKey(key: string, file = personFile()): Promise<void>
 export interface KeysKnown {
   keys: { key: string; names: string[]; held: boolean; seen: number | null }[];
   cut: string[];
+  /** Keys revoked, by which of the identity's keys, with the names of the devices that signed with them (0454). */
+  revoked?: { key: string; by: string; names: string[] }[];
 }
 
 /** What several workspaces know of a person's keys (KeysKnown), as one: names together, held if any says so, the latest seen. */
@@ -1022,7 +1043,12 @@ export function keysTogether(all: KeysKnown[]): KeysKnown {
       ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen) }
       : { ...k, names: [...new Set(k.names)] });
   }
-  return { keys: [...keys.values()], cut: [...new Set(all.flatMap((a) => a.cut))] };
+  const revoked = new Map<string, { key: string; by: string; names: string[] }>();
+  for (const r of all.flatMap((a) => a.revoked ?? [])) {
+    const had = revoked.get(`${r.key}\0${r.by}`);
+    revoked.set(`${r.key}\0${r.by}`, had ? { ...had, names: [...new Set([...had.names, ...r.names])] } : r);
+  }
+  return { keys: [...keys.values()], cut: [...new Set(all.flatMap((a) => a.cut))], revoked: [...revoked.values()] };
 }
 
 /** You on this computer, as the app shows it (personInfo). */

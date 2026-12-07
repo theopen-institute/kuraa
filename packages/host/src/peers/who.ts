@@ -5,7 +5,7 @@
 import { hashing } from '../crypto.js';
 import type { MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
-import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { eventHash, identityId, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent, type Settle } from './kel.js';
 import { add, latestBy, latestEach } from './recordIndex.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
@@ -32,11 +32,40 @@ export interface Who {
   held: Map<string, string[][]>;
 }
 
+/**
+ * Two changes at one place of a person's log, settled by their devices as witnesses (0454; 0453, H2): the one witnessed
+ * by more of the signing keys that were theirs before it, a key of the log up to there having vouched for each and
+ * none of those keys having revoked it. A key that witnessed both counts for neither; even, or none: a dispute. A
+ * thief with the recovery key alone, or one device, cannot outweigh the person's other devices; one with the identity's
+ * key, who could vouch for keys of their own, is the recovery key's to take back (a rotation is taken over a move).
+ */
+export function witnessSettle(list: MemberRecord[]): Settle {
+  const witnesses = new Map<string, string[]>();
+  for (const r of list) if (r.kind === 'witness') add(witnesses, r.subject, r.signer!);
+  if (!witnesses.size) return () => null;
+  const vouches = list.filter((r) => r.kind === 'vouch');
+  const revocations = list.filter((r) => r.kind === 'revoke-key');
+  return (candidates, chain) => {
+    const icp = chain[0]!;
+    if (icp.t !== 'icp') return null;
+    const id = identityId(icp);
+    const keys = new Set(chain.map((e) => e.key));
+    const theirs = (k: string) => vouches.some((v) => v.person === id && v.subject === k && keys.has(v.personKey!))
+      && !revocations.some((x) => x.person === id && x.subject === k && keys.has(x.personKey!));
+    const each = candidates.map((c) => new Set((witnesses.get(eventHash(c)) ?? []).filter(theirs)));
+    const both = new Set([...each.flatMap((s) => [...s])].filter((k) => each.filter((s) => s.has(k)).length > 1));
+    const counts = each.map((s) => [...s].filter((k) => !both.has(k)).length);
+    const most = Math.max(...counts);
+    return most > 0 && counts.filter((n) => n === most).length === 1 ? candidates[counts.indexOf(most)]! : null;
+  };
+}
+
 /** Each identity's log, as the events on record show it (kel.ts), by ID. */
 export function identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
   const events = list.filter((r) => r.kind === 'key-event').map((r) => r.event!);
-  // Every log at once, each event hashed once (kel.ts, resolveAll); in the order the records name them.
-  const all = resolveAll(events);
+  // Every log at once, each event hashed once (kel.ts, resolveAll); in the order the records name them. Two changes at
+  // one place settled by the person's devices as witnesses (0453, H2).
+  const all = resolveAll(events, witnessSettle(list));
   const out = new Map<string, IdentityState>();
   for (const id of new Set(list.filter((r) => r.kind === 'key-event').map((r) => r.subject))) {
     const state = all.get(id);

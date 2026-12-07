@@ -201,4 +201,31 @@ Each a merge of its own, the smallest first, so that what each needs is there be
      never in the browser after it closes, and is the next sign-in's with that passkey: it stays, removable as any
      device among yours.
 6. **A recovery's clean-up** (its five parts) and two recoveries settled by your devices as witnesses (0453: H2).
+   - *Built*, the new settings key: in step 2, made anew in every recovery and sealed to each computer kept.
+   - *Built*, your servers told, in place of pairings made anew: since 0451 a server checks who asks by your identity,
+     with no shared secret the lost device could have read. A recovery asks each server of yours once at once
+     (`tellAll`, in `yourServers.ts`), so each takes the identity's log as it checks who asks and refuses the key the
+     recovery replaced from then on, not only once you next use it; one not reached is told the next time.
+   - *Built*, "lost or stolen" said in the revocation: `lost` in a `revoke-key` record, signed with it. Every device
+     that takes such a record makes the workspace's secret anew where a device signs with that key, unless a secret was
+     made since (`lostHere`); one made later by another device wins everywhere, as any secret does. A hub says it to
+     each of its workspaces where the person is.
+   - *Built*, what the replaced key revoked undone: the recovery lists the keys your identity's key revoked (by the key
+     it replaces, where the identity is on this device; all of them where it is not), none ticked, with the names of the
+     devices that signed with them (*if you did not remove one, whoever had the key may have*). A key ticked is listed
+     among those the recovery keeps, and as a later event keeps it, its revocation counts no more (`revocationCounts`);
+     it is no longer said from this device either (`forgetRevoked`).
+   - *Built*, the list to end with: the credentials kept beside your identity (`/api/person/credentials`, by name and
+     account, never the credential), each with what to do where it was made (`credentialAdvice`: reMarkable, Zotero, a
+     backup's site, a voice service, any other by its name), after a recovery in Settings › You and in Remove…'s last
+     step. The token's name in the decision above was an example: a backup's token is named by the person who made it.
+   - *Built*, two recoveries settled by witnesses (0453: H2): each device witnesses the changes in its person's log as
+     it has it (`witness` records, signed by its signing key over the identity and the event's hash, `witnessMessage`).
+     Where two changes meet at one place, the one witnessed by more of the person's signing keys is followed
+     (`witnessSettle` in `who.ts`, the `Settle` given to `resolveAll`): keys a key of the log before that place vouched
+     for, and none of those revoked. A key that witnessed both counts for neither; an even count, or none, is a dispute,
+     as before. So a thief with the recovery key alone, or with one device, cannot outweigh the person's other devices.
+     Its limit: any key the identity's key vouched for counts, so a thief with the identity's key as well as the
+     recovery key can vouch for keys of their own and outnumber the person's devices; nothing in the log tells those
+     apart from hers. Those two keys are kept apart (the recovery key away from your devices) for that reason.
 

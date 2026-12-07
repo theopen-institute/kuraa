@@ -25,6 +25,7 @@ import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import HelpTip from './HelpTip.vue';
+import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
 import PairingCode from './PairingCode.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
@@ -296,8 +297,12 @@ async function importIdentity(asked = false) {
 
 const recoveryLine = ref('');
 /** The recovery key pasted, checked: whose, and which of their keys stay theirs (ticked). */
-const recovering = shallowRef<{ name: string; keys: string[] } | null>(null);
+const recovering = shallowRef<{ name: string; keys: string[]; revoked?: { key: string; names: string[] }[] } | null>(null);
 const keepKeys = ref<string[]>([]);
+/** Keys the identity's key revoked, kept as yours again by the recovery (0454): none ticked at first. */
+const undoKeys = ref<string[]>([]);
+/** Recovered here: the credentials the lost device had, listed (0454). */
+const recoveredNow = ref(false);
 async function checkRecovery() {
   if (!person.value) return;
   const r = await person.value.previewRecovery(recoveryLine.value.trim());
@@ -308,14 +313,16 @@ async function checkRecovery() {
   message.value = null;
   recovering.value = r;
   keepKeys.value = [...r.keys];
+  undoKeys.value = [];
 }
 async function recover() {
   if (!person.value || !recovering.value) return;
   const drop = recovering.value.keys.filter((k) => !keepKeys.value.includes(k));
-  const error = await person.value.recover(recoveryLine.value.trim(), drop);
+  const error = await person.value.recover(recoveryLine.value.trim(), drop, undoKeys.value);
   if (!error) {
     recovering.value = null;
     recoveryLine.value = '';
+    recoveredNow.value = true;
   }
   await done(error, S.person.recovered);
 }
@@ -476,6 +483,15 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                   <label><input v-model="keepKeys" type="checkbox" :value="k"> {{ keyName(k) ?? '' }} <code :title="k">{{ short(k) }}</code></label>
                 </li>
               </ul>
+              <!-- Removed by the key this recovery replaces (0454): taken back where ticked. -->
+              <template v-if="recovering.revoked?.length">
+                <p class="menu-facts">{{ S.person.recoverRevoked }}</p>
+                <ul class="person-keys" data-testid="recover-revoked">
+                  <li v-for="r in recovering.revoked" :key="r.key">
+                    <label><input v-model="undoKeys" type="checkbox" :value="r.key" :data-testid="`recover-undo:${r.key.slice(0, 8)}`"> {{ r.names.join(', ') }} <code :title="r.key">{{ short(r.key) }}</code></label>
+                  </li>
+                </ul>
+              </template>
               <div class="menu-actions"><button type="button" class="danger" data-testid="recover" @click="recover">{{ S.person.recover }}</button></div>
             </div>
           </form>
@@ -519,6 +535,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     </template>
 
     <p v-if="message" :class="['menu-facts', message.ok ? '' : 'person-error']" data-testid="person-status" role="status">{{ message.text }}</p>
+    <LostCredentials v-if="recoveredNow && person && !sub" :person="person" />
     <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" :device-key="removing.key" :person="person" @cancel="removing = null" @removed="removed" />
   </div>
 </template>

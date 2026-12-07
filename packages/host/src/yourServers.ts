@@ -255,6 +255,28 @@ export class YourServers {
     return { owner: a.owner, admins: a.admins, you: a.you, me: o.person.id };
   }
 
+  /**
+   * Each server of yours told your identity's log as it is now (0454: a recovery's clean-up): it takes the log as it
+   * checks who asks (any request), and refuses the key the recovery replaced from then on. By name, those told and
+   * those not reached (told the next time).
+   */
+  async tellAll(): Promise<{ told: string[]; missed: string[] }> {
+    const o = await this.open();
+    const out = { told: [] as string[], missed: [] as string[] };
+    if (!o) return out;
+    await Promise.all(o.servers.map(async (s) => {
+      try {
+        await this.ask(s, o.person, { t: 'people' });
+        out.told.push(s.name);
+      } catch (e) {
+        // Refused for want of a role there: the log was taken all the same, as it checked who asked.
+        if (e instanceof HttpError && e.status < 500) out.told.push(s.name);
+        else out.missed.push(s.name);
+      }
+    }));
+    return out;
+  }
+
   /** Words making whoever types them an admin of a server of yours (0451): its owner's, to pass on. */
   async adminWords(serverKey: string): Promise<{ code: string; expires: number }> {
     const { s, person } = await this.one(serverKey);

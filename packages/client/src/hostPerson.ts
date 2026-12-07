@@ -64,7 +64,8 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return (e as Error).message;
       }
     },
-    recover: (line, drop) => attempt(() => api.recover(line, drop)),
+    recover: (line, drop, undo) => attempt(() => api.recover(line, drop, undo)),
+    credentials: () => api.personCredentials().catch(() => []),
     askServer: async (address, code) => {
       try {
         return await api.askServer(address, code);

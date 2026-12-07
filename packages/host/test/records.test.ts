@@ -8,9 +8,9 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { HELD_HERE, Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
-import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Standing } from '../src/peers/records.js';
+import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, witnessMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
-import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { eventHash, identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { KNOWN_RULES, makeOp } from '../src/peers/policy.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
@@ -323,6 +323,26 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     expect(readRecord({ ...r, heads: ['ef'.repeat(20)] })).toBeNull();
   });
 
+  it('what the key a recovery replaces revoked is listed, by that key, and counts no more once the recovery keeps it (0454)', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    const ada = identity();
+    const [laptop, phone] = [crypto.keyPair(), crypto.keyPair()];
+    await id.takeRecords([...eventRecords(ws.id, ada), signsWith(ws.id, laptop), vouchFor(ws.id, laptop, ada, 'Ada'), vouchFor(ws.id, phone, ada, 'Ada')]);
+    // Whoever took her identity's key revokes her phone's.
+    await id.takeRecords([revokeFor(ws.id, phone, ada)]);
+    const before = await id.keysOf(ada.id);
+    expect(before.revoked).toEqual([{ key: hex(phone), by: hex(ada.key), names: [] }]);
+    expect(before.keys.map((k) => k.key)).toEqual([hex(laptop)]);
+    // Her recovery keeps the phone's key, as she ticked it: the revocation counts no more, and it is hers again.
+    const next = crypto.keyPair();
+    await id.takeRecords(eventRecords(ws.id, { ...ada, events: [...ada.events, rotate(ada.events, ada.recovery, next, [hex(laptop), hex(phone)])] }));
+    const after = await id.keysOf(ada.id);
+    expect(after.revoked).toEqual([]);
+    expect(after.keys.map((k) => k.key).sort()).toEqual([hex(laptop), hex(phone)].sort());
+  });
+
   it('a key revokes itself by its own word (0454: a browser signed out), and no other by it', async () => {
     const { id } = repo();
     const ws = await id.found();
@@ -338,6 +358,52 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     expect(readRecord(signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(other), person: ada.id, personKey: hex(other), proof: sign(revokeKeyMessage(hex(other)), present), heads }, bo))).toBeNull();
     await id.takeRecords([signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(present), person: ada.id, personKey: hex(present), proof: sign(revokeKeyMessage(hex(present)), present), heads }, bo)]);
     expect(await id.cutKeys()).toEqual(new Map([[hex(present), { person: ada.id, heads }]]));
+  });
+
+  it('says a device lost or stolen in the revocation itself (0454), under the record’s signature', () => {
+    const p = identity();
+    const key = crypto.keyPair();
+    const lost = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key), lost: true }, bo);
+    expect(readRecord(lost)).toMatchObject({ lost: true });
+    // Said or unsaid after it was signed: not a record.
+    expect(readRecord({ ...lost, lost: undefined })).toBeNull();
+    const plain = revokeFor(WS, key, p);
+    expect(readRecord({ ...plain, lost: true })).toBeNull();
+  });
+});
+
+describe('two recoveries at one place (0453, H2; 0454)', () => {
+  /** A signing key's word that it witnessed `e`. */
+  const witnessed = (ws: string, id: string, e: KeyEvent, key: { publicKey: Buffer; secretKey: Buffer }) =>
+    signRecord({ kind: 'witness', workspace: ws, subject: eventHash(e), person: id, signer: hex(key), proof: sign(witnessMessage(id, eventHash(e)), key) }, bo);
+
+  it('are settled by the person’s devices as witnesses: the one more of them witnessed; even, a dispute', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    const ada = identity();
+    const [laptop, phone, tablet, thief] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    await id.takeRecords([...eventRecords(ws.id, ada), ...[laptop, phone, tablet].map((k) => vouchFor(ws.id, k, ada, 'Ada'))]);
+    // Her recovery, and one by whoever took a device with her recovery key on it: two at one place.
+    const keep = [laptop, phone, tablet].map(hex);
+    const hers = rotate(ada.events, ada.recovery, crypto.keyPair(), keep);
+    const theirs = rotate(ada.events, ada.recovery, crypto.keyPair(), [hex(thief)], hers.at + 1);
+    await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
+    expect((await id.identityState(ada.id))?.disputed).toBe(true);
+    // A witness record is the signer's word: another key's signature over it is none.
+    expect(readRecord(signRecord({ kind: 'witness', workspace: ws.id, subject: eventHash(hers), person: ada.id, signer: hex(laptop), proof: sign(witnessMessage(ada.id, eventHash(hers)), phone) }, bo))).toBeNull();
+    // One each: even, still a dispute. A key the thief made counts for nothing (no key of hers vouched for it).
+    await id.takeRecords([witnessed(ws.id, ada.id, hers, laptop), witnessed(ws.id, ada.id, theirs, phone), witnessed(ws.id, ada.id, theirs, thief)]);
+    expect((await id.identityState(ada.id))?.disputed).toBe(true);
+    // A third of her devices: hers.
+    await id.takeRecords([witnessed(ws.id, ada.id, hers, tablet)]);
+    const settled = (await id.identityState(ada.id))!;
+    expect(settled.disputed).toBe(false);
+    expect(settled.current).toBe(hex(ada.recovery));
+    expect(eventHash(settled.events.at(-1)!)).toBe(eventHash(hers));
+    // A key that witnessed both counts for neither: even again.
+    await id.takeRecords([witnessed(ws.id, ada.id, theirs, tablet)]);
+    expect((await id.identityState(ada.id))?.disputed).toBe(true);
   });
 });
 

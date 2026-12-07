@@ -148,7 +148,14 @@ stable ID whose key can change: You shows that its **recovery key** is on this d
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
-signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). One device keeps your identity
+signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). Before it does, it lists
+the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and
+it is yours again. A recovery tells each of your servers at once, so they refuse the old key, and ends with the
+credentials your devices share (reMarkable, Zotero, a backup's token, a voice service), each with what to change where
+it was made, as the lost device had them too. A device removed as lost or stolen is said so in its revocation, so every
+device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
+the recovery key was used twice (a copy of it stolen), your devices settle which recovery is yours: each says which it
+saw, and the one more of them saw counts. One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
 and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
 device…** shows on another of yours, and moves it to a key made there; the device it leaves goes on as one vouched

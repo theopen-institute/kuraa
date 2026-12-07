@@ -166,7 +166,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'settingsKeyAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'lostKey' | 'recovered' | 'settingsKeyAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -1129,6 +1129,7 @@ export class Hub {
       knownKeys: (id) => this.knownKeys(id),
       keysSeen: (id) => this.keysSeen(id),
       secretsAnew: (key, except) => this.secretsAnew(key, except),
+      recovered: () => this.recoveredHere(),
       settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
       comeBack: () => this.comeBack(),
       youSource: async () => (await this.you?.source()) ?? null,
@@ -1178,6 +1179,27 @@ export class Hub {
    */
   private async secretsAnew(key: string, except?: Host): Promise<void> {
     await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
+  }
+
+  /**
+   * Your identity recovered here (0454: a recovery's clean-up): each server of yours told its log now, as it checks who
+   * asks, so the key the recovery replaced is refused there from then on, not only once you next use it.
+   */
+  private async recoveredHere(): Promise<void> {
+    const r = await this.servers?.tellAll();
+    if (r?.missed.length) this.log(`your servers not reached to tell them of your recovery: ${r.missed.join(', ')} (told the next time you use each)`);
+  }
+
+  /**
+   * A key revoked as lost or stolen, said in one of the workspaces here (0454): said in each of them, where this device
+   * is that person's, and each one's secret made anew where a device signs with the key. Your settings' key is made
+   * anew by the device that removed it (settingsKeyAnew), not by each that hears of it.
+   */
+  private lostSaid = new Set<string>();
+  private async lostKey(r: import('./peers/records.js').MemberRecord): Promise<void> {
+    if (this.lostSaid.has(r.subject)) return;
+    this.lostSaid.add(r.subject);
+    await Promise.all(this.allHosts().map((h) => h.peers?.lostHere(r).catch((e: Error) => this.log(`a device lost: ${e.message}`))));
   }
 
   /** Every workspace's syncing started again, and your settings' store's, as this device now signs (0433: signed in again). */
@@ -1239,6 +1261,8 @@ export class Hub {
         knownKeys: (id) => this.knownKeys(id),
         keysSeen: (id) => this.keysSeen(id),
         secretsAnew: (key, except) => this.secretsAnew(key, except),
+        lostKey: (r) => this.lostKey(r),
+        recovered: () => this.recoveredHere(),
         settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
         comeBack: () => this.comeBack(),
         youSource: async () => (await this.you?.source()) ?? null,
@@ -2860,8 +2884,9 @@ export class Hub {
         theirs(readRecoveryLine(typed));
         const gone = new Set(away.revoked.map((r) => r.key));
         await recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
-        // A recovery: your settings key made anew (0454), as your store opens here.
+        // A recovery: your settings key made anew (0454), as your store opens here; your servers told.
         void this.settingsKeys?.anew([...gone]);
+        void this.recoveredHere().catch((e: Error) => this.log(`your servers: ${e.message}`));
       } else {
         // Words are shown on a device now, not typed for an identity (0454): only its line here.
         if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);

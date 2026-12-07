@@ -31,6 +31,7 @@ import { LocalTransport, type Transport } from './transport.js';
 import { isVersion } from './versions.js';
 import { heardNewerProtocol, heardRelease } from './versions.js';
 import { branchTips } from './tips.js';
+import type { MemberRecord } from './records.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
@@ -207,6 +208,8 @@ export interface NodeEvents {
   welcome?(link: PeerLink, m: Extract<ControlMessage, { type: 'welcome' }>, fromServer?: boolean): void;
   /** The members changed (a device paired or removed). */
   members?(): void;
+  /** A key revoked as lost or stolen (0454), the record taken from another device. */
+  lost?(r: MemberRecord): void;
   /** A device turned this one away, saying why. */
   refused?(link: PeerLink, reason: string): void;
   /** Joining, this device is out of the workspace even with its own join counted: why (0099). */
@@ -428,6 +431,7 @@ export class PeerNode {
       dial: (key) => this.dial(key),
       letGo: (link) => this.letGo(link),
       secretChanged: () => this.secretChanged(),
+      lost: (r) => this.events.lost?.(r),
       keyEvents: async () => {
         if (await this.self.followLog()) void this.membersChanged().catch(() => undefined);
       },

@@ -45,7 +45,7 @@ import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 
-export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held';
+export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held' | 'witness';
 
 export interface MemberRecord {
   v: 1;
@@ -76,6 +76,11 @@ export interface MemberRecord {
   keyProof?: string;
   /** vouch: the key is held by a server (0174), as the identity signed it (vouchMessage's held form): it changes nothing about the workspace. */
   held?: true;
+  /**
+   * revoke-key: the device may be in someone else's hands (0454: lost or stolen), as the person's device says, with its
+   * signature over the record: every device of the workspace where a device signs with it makes the secret anew.
+   */
+  lost?: true;
   /** link: the topic the link's holders look the workspace up by, hex. */
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
@@ -99,7 +104,8 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const heads = r.heads !== undefined ? ['heads', signedList(r.heads)] : [];
   const policyHeads = r.policyHeads !== undefined ? ['policyHeads', signedList(r.policyHeads)] : [];
   const held = r.held ? ['held'] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held));
+  const lost = r.lost ? ['lost'] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...lost));
 }
 
 /** What a signing key signs to say a device signs with it. */
@@ -107,6 +113,8 @@ export const signsMessage = (device: string) => Buffer.from(signedText('kuraa-si
 /** What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every workspace). */
 // Held by a server (0174): another message, so the mark is in what the identity signs, and cannot be taken off.
 export const vouchMessage = (key: string, person: string, name: string, held = false) => Buffer.from(vouchText(key, person, name, held));
+/** What a signing key signs to witness one change in a person's log (0454; 0453, H2): the identity, and the event's hash. */
+export const witnessMessage = (person: string, event: string) => Buffer.from(signedText('kuraa-witness', person, event));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
 export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
 /**
@@ -190,8 +198,10 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional() }),
   // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.
   anyRecord.extend({ kind: z.literal('held'), keyProof: signature, policyHeads }),
-  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional() }),
+  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
+  // A device's signing key witnessing one change in a person's log (0454; 0453, H2): the event's hash, the identity.
+  anyRecord.extend({ kind: z.literal('witness'), person: hexKey, signer: hexKey, proof: signature }),
   anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
 ]);
@@ -212,6 +222,7 @@ export function readRecord(v: unknown): MemberRecord | null {
     if (!proven(m, rec.personKey!) || !proven(m, rec.subject, rec.keyProof)) return null;
   }
   if (kind === 'held' && !proven(heldMessage(rec.subject), rec.subject, rec.keyProof)) return null;
+  if (kind === 'witness' && !proven(witnessMessage(rec.person!, rec.subject), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, policyEntry(rec))) return null;
   return rec;
@@ -249,7 +260,7 @@ const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 export const forAdmins = (k: RecordKind) => k === 'remove';
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'held';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'held' || k === 'witness';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in

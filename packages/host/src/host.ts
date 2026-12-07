@@ -323,6 +323,10 @@ export interface HostOptions {
    * be in someone else's hands): a hub's, each of its workspaces and your settings' store; else this one.
    */
   secretsAnew?: (key: string, except?: Host) => Promise<void>;
+  /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
+  recovered?: () => Promise<void>;
+  /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace of a hub (Peers.lostHere). */
+  lostKey?: (r: import('./peers/records.js').MemberRecord) => Promise<void>;
   /**
    * Make your settings key anew (0454): a device of yours removed as lost or stolen (`except`, its signing keys), or a
    * recovery; sealed to each computer of yours but those. A hub's; none elsewhere (no settings store kept).

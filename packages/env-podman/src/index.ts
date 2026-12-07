@@ -347,7 +347,7 @@ async function ensureImageNow(podman: string, tag: string, recipe: ImageRecipe, 
 export const podmanEnvironment: Environment = {
   id: 'podman',
   label: 'in a Podman container',
-  description: 'A container with no network, the workspace read-only and .git hidden, and nothing else of this computer visible.',
+  description: 'No network, the workspace read-only, and nothing else of this computer visible.',
   sandboxed: true,
 
   async check(options) {

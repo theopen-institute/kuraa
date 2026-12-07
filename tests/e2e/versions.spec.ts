@@ -71,7 +71,7 @@ test('a past version is compared with now, and restored as an edit everyone sees
 
   // Restored, after saying what it does; Bo sees it.
   await past.getByTestId('restore-version').click();
-  await expect(ada.getByTestId('ask')).toContainText('Everyone editing it will see the change');
+  await expect(ada.getByTestId('ask')).toContainText('You can undo it');
   await ada.getByTestId('ask').getByRole('button', { name: 'Restore' }).click();
   await expect(past).toHaveCount(0);
   await expect(ada.getByTestId('notice')).toContainText('Restored the version of');

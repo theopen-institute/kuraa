@@ -24,9 +24,9 @@ interface Voice {
 export const elevenlabs = defineProvider({
   id: 'elevenlabs',
   label: 'ElevenLabs',
-  description: 'Lifelike voices from ElevenLabs, in 29 languages, with your own key: the text read is sent to ElevenLabs.',
-  privacy: 'ElevenLabs keeps what it says in your account’s history, and may learn from it to improve its models unless you turn that off in its settings; keeping nothing is for its enterprise customers.',
-  key: { label: 'API key', placeholder: 'sk_…', help: 'Make one at elevenlabs.io: Developers › API Keys (it needs Text to Speech and Voices; User, to show what your plan has left).' },
+  description: 'ElevenLabs’ voices in 29 languages, with your own key. The text read is sent to ElevenLabs.',
+  privacy: 'ElevenLabs keeps what it reads in your account’s history, and may train its models on it unless you turn that off in its settings. Only enterprise accounts can have it keep nothing.',
+  key: { label: 'API key', placeholder: 'sk_…', help: 'Make one at elevenlabs.io: Developers › API Keys, with Text to Speech, Voices and, to show what your plan has left, User.' },
   maxChars: 5000,
   travels: true,
   hosts: ['api.elevenlabs.io'],

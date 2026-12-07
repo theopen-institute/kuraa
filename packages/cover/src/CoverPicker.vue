@@ -156,7 +156,6 @@ onMounted(() => fileInput.value?.focus());
     </div>
 
     <div v-if="tab === 'upload'" class="cover-picker-body">
-      <p class="muted">{{ S.picker.uploadSays }}</p>
       <label class="cover-picker-file">
         <span>{{ S.picker.chooseFile }}</span>
         <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" data-testid="cover-file" @change="uploaded">

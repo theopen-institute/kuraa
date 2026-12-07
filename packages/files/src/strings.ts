@@ -15,7 +15,7 @@ export const S = {
   space: 'New file or folder…',
   conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
   conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document, to choose between. Click to go to the first`,
-  noType: (path: string) => `${path}: Kuraa does not show this kind of file. Opened, its pane opens it in your computer’s own app.`,
+  noType: (path: string) => `${path}: Kuraa does not show this kind of file; opening it uses your computer’s own app.`,
   untitled: (path: string) => `${path}: no title yet (a double-click, Rename… or Document settings… gives it one)`,
   /** The field a row's name is typed in (0310): a document's title, another file's name. */
   titleOf: (name: string) => `Title of ${name}`,

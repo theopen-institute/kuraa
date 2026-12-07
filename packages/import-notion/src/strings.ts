@@ -1,7 +1,7 @@
 // Notion import's words.
 export const S = {
   label: 'a Notion export',
-  about: 'A Notion export (HTML, or Markdown & CSV) becomes a folder of its pages, its databases as document sets and the links between pages kept.',
+  about: 'From Notion (HTML, or Markdown & CSV), databases become document sets.',
   hint: 'a Notion export (HTML, or Markdown & CSV), as its .zip or its folder',
   workspace: 'Notion',
   notOne: 'This has no Notion pages in it (files named with a page’s id, “Plans 1a2b…7f.html” or “….md”).',

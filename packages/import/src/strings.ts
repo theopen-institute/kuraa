@@ -7,7 +7,7 @@ export const S = {
   label: 'Import',
   menu: 'Import…',
   heading: (into: string | null) => (into ? `Import into “${into}”` : 'Import'),
-  intro: 'A Word document becomes a folder of documents, one for each chapter. A Scrivener project becomes a folder as its binder is, with each document’s synopsis, label, status, keywords and comments, and what goes in its book.',
+  intro: 'What you import becomes a folder of documents. From Scrivener, synopses, labels, status, keywords and comments come too.',
   /** What can be dropped, with the kinds other components bring (0194: 'a Notion export'). */
   drop: (more: string[]) => `Drop ${anyOf(['a Word document', 'a Scrivener project', ...more])} here`,
   or: 'or',
@@ -27,7 +27,7 @@ export const S = {
   close: 'Close',
   open: 'Open it',
   sending: (done: number, total: number) => `Sending… ${done.toLocaleString()} of ${total.toLocaleString()}`,
-  importing: 'Making the folder… (each text converted; a long project takes a minute)',
+  importing: 'Making the folder… (a long project takes a minute)',
   made: (folder: string) => `Made “${folder}”`,
   counts: (r: { documents: number; folders: number; images: number; others: number; comments?: number }) => [
     `${r.documents.toLocaleString()} ${r.documents === 1 ? 'document' : 'documents'}`,

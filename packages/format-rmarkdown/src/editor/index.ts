@@ -9,7 +9,7 @@ const chunkAttrs = (header: string) => ({ header, engine: /^\s*([A-Za-z][\w-]*)/
 
 export const rmarkdownEditor: FormatEditor = {
   label: 'R Markdown editing',
-  description: 'Markdown editing, plus fences that make code chunks, ⌥⌘I for a new R chunk, and R Markdown’s header fields.',
+  description: 'Markdown editing, plus code chunks (⌥⌘I for a new R chunk) and R Markdown’s header fields.',
   ...createPandocEditor({
     fence(info, schema) {
       const chunk = schema.nodes.code_chunk;

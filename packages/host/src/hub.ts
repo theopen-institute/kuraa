@@ -88,6 +88,7 @@ import { YourServers, type ServerShown } from './yourServers.js';
 import { importPerson, keepRevoked, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
+import { SettingsKeys } from './settingsKeys.js';
 import { readEveryKept } from './credentialed.js';
 import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
 import { FIRST } from './devicePeople.js';
@@ -165,7 +166,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'settingsKeyAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -398,6 +399,8 @@ export class Hub {
   private yours: YourWorkspaces | null = null;
   /** The servers paired with you (0442), listed in your settings, where this hub keeps them. */
   private servers: YourServers | null = null;
+  /** Your settings key, from one computer of yours to another (0454). */
+  private settingsKeys: SettingsKeys | null = null;
   private yoursTimer: ReturnType<typeof setInterval> | undefined;
   /** Your identity being named as your settings say (nameIdentity): one after another. */
   private naming: Promise<void> = Promise.resolve();
@@ -714,9 +717,23 @@ export class Hub {
           this.nameIdentity();
           // Opened, or changed: it says again what this computer holds, where it does not (0376).
           void this.yours?.note();
+          // Your settings key (0454): taken where another computer of yours made it anew, sealed to any of yours lacking it.
+          void this.settingsKeys?.sync();
         },
       });
       const you = this.you;
+      this.settingsKeys = new SettingsKeys({
+        store: () => (you.host ? you : null),
+        signing: () => signingKey(),
+        mine: () => this.yourKeysNow(),
+        // The key changed here: what this computer opens, sealed again with it.
+        changed: async () => {
+          await Promise.all([...this.hosts.values()].map((h) => takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`))));
+          await this.yours?.note();
+          await this.servers?.reseal().catch((e: Error) => this.log(`your servers: ${e.message}`));
+        },
+        log: (m) => this.log(m),
+      });
       this.yours = new YourWorkspaces({
         store: () => (you.host ? you : null),
         person: async () => {
@@ -1107,6 +1124,7 @@ export class Hub {
       knownKeys: (id) => this.knownKeys(id),
       keysSeen: (id) => this.keysSeen(id),
       secretsAnew: (key, except) => this.secretsAnew(key, except),
+      settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
       comeBack: () => this.comeBack(),
       youSource: async () => (await this.you?.source()) ?? null,
       youJoin: async (src) => this.you?.join(src),
@@ -1125,6 +1143,22 @@ export class Hub {
   /** The running hosts that may sync: every workspace's, and your settings' store's. */
   private allHosts(): Host[] {
     return [...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host);
+  }
+
+  /**
+   * Your signing keys now (0454: whom your settings key is sealed to): this computer's, and those your workspaces know
+   * your identity vouched for, but those revoked or cut, and those a server holds (a seat's). Null without your identity.
+   */
+  private async yourKeysNow(): Promise<Set<string> | null> {
+    const given = this.peerOptions().person;
+    const p = given === null ? null : (given ?? (await readPerson()));
+    if (!p) return null;
+    const seen = await this.keysSeen(p.id);
+    const out = new Set([...(await this.knownKeys(p.id)), (await signingKey()).publicKey.toString('hex')]);
+    for (const k of seen.keys) if (k.held) out.delete(k.key);
+    for (const k of seen.cut) out.delete(k);
+    for (const r of await revokedKeys()) out.delete(r.key);
+    return out;
   }
 
   /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
@@ -1199,6 +1233,7 @@ export class Hub {
         knownKeys: (id) => this.knownKeys(id),
         keysSeen: (id) => this.keysSeen(id),
         secretsAnew: (key, except) => this.secretsAnew(key, except),
+        settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
         comeBack: () => this.comeBack(),
         youSource: async () => (await this.you?.source()) ?? null,
         youJoin: async (src) => this.you?.join(src),
@@ -2818,6 +2853,8 @@ export class Hub {
         theirs(readRecoveryLine(typed));
         const gone = new Set(away.revoked.map((r) => r.key));
         await recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
+        // A recovery: your settings key made anew (0454), as your store opens here.
+        void this.settingsKeys?.anew([...gone]);
       } else {
         const line = isPairCode(typed) ? await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'identity') : typed;
         theirs(readIdentityLine(line));

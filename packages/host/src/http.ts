@@ -776,6 +776,10 @@ const keysSeen = async (host: Host, id: string) => {
  * The secret made anew where a device that signs with `key` is (0433: one removed that may be in someone else's
  * hands): every workspace on a hub (secretsAnew), else this one.
  */
+/** Your settings key made anew (0454: a device removed as lost or stolen, or a recovery), where a hub keeps your store. */
+export const settingsKeyAnew = async (host: Host, except: string[]) => {
+  await host.options.settingsKeyAnew?.(except).catch((e: Error) => host.log(`your settings' key: ${e.message}`));
+};
 export const secretsAnew = async (host: Host, key: string, o: { besides?: boolean } = {}) => {
   // `besides`: in the others only, this one's made anew already (removeDevice).
   if (host.options.secretsAnew) await host.options.secretsAnew(key, o.besides ? host : undefined);
@@ -896,7 +900,11 @@ const personRoutes: Route[] = [
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
     await personChanged(host);
-    if (elsewhere) await secretsAnew(host, key);
+    if (elsewhere) {
+      await secretsAnew(host, key);
+      // What your other devices share, sealed with a key it does not have (0454; 0453, M2).
+      await settingsKeyAnew(host, [key]);
+    }
     send(res, 200, { person: await hostPerson(host) });
   }),
   // Signing in again on this device, removed from another of yours (0433): the words your other device shows, your
@@ -954,6 +962,8 @@ const personRoutes: Route[] = [
     if (host.options.comeBack) await host.options.comeBack();
     else await host.comeBack();
     await personChanged(host);
+    // Your settings key made anew too (0454): a device that may be in someone else's hands had it.
+    await settingsKeyAnew(host, [...drop]);
     send(res, 200, { person: await hostPerson(host) });
   }),
   // Signing in on a server (0170): the code a browser there shows, asked about, then approved: this identity vouches
@@ -1176,7 +1186,10 @@ const peerRoutes: Route[] = [
       if (e instanceof HttpError) throw e;
       throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message);
     }
-    if (revoked && key && secret !== false) await secretsAnew(host, key, { besides: true });
+    if (revoked && key && secret !== false) {
+      await secretsAnew(host, key, { besides: true });
+      await settingsKeyAnew(host, [key]);
+    }
     // One's own computer: its key revoked too, where this computer keeps one's identity (0068).
     send(res, 200, { ok: true, revoked });
   }),

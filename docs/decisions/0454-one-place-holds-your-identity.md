@@ -125,15 +125,21 @@ Asked *"Approving a browser can be phished"*, the owner: *"Okay, do that"*.
 
 Each a merge of its own, the smallest first, so that what each needs is there before it.
 
-1. **Approvals said plainly** (0453: M6). A code is approved only within two minutes of being shown (410 after,
+1. **Approvals said plainly** (0453: M6). *Built.* A code is approved only within two minutes of being shown (410 after,
    in the app and from another browser); the page waiting shows a new code every hundred seconds; the app and the page
    say *no one from Kuraa will ever ask you for these words*; a browser's own key (0174) named among your devices by
    what it is and where (*Chrome on Windows, on Field server*: `keyNames` in your settings, written by the app that
    approved it), removable there as any. Signing the browser out revoking its key waits for step 5: a browser holds no
    identity, and a key revoking itself is a record kind of its own, made with the holder's.
-2. **The settings key** (0453: M2, M3): each device's X25519 key; the key sealed to each; credentials, your workspaces
-   and your servers sealed with it; `you-seal.key`, `workspacesKey` and `serversKey` gone; made anew on a device removed
-   as lost or stolen.
+2. **The settings key** (0453: M2, M3). *Built.* `settings-key.json` keeps it with the keys it replaced (`you-seal.key`
+   taken in as the first); each computer's box key (`box.json`, X25519, libsodium's sealed boxes) said in your store
+   (`box:<signing key>`, signed by that key), the key sealed to each (`settings-key-for:<signing key>`) by any computer
+   that has it, to signing keys your identity vouched for, not revoked or cut, held by no server; which key is sealed
+   with now, `settings-key`. Credentials, your workspaces and your servers open with any key kept and are sealed again
+   with the one now (`workspacesKey` and `serversKey` read once, for entries from before, never sealed with). Made anew
+   when a device is removed as lost or stolen (Remove… with it ticked, or Block from People) and in a recovery, sealed to
+   each computer kept; one asked for while your store is not open is made as it opens. While computers still take your
+   identity whole, the `kuraa-id:` line carries the key too; step 5 takes that away.
 3. **The move event and P-256**: `t: 'mov'` in `kel.ts`, a key of either kind in the log, `PROTOCOL` raised.
 4. **The identity key in the key store**: `person.json` the public half alone; the secret half in the key store, this
    device only, or pasted when needed; signing and device keys there too where there is one.

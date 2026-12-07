@@ -4,7 +4,7 @@
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
 import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
 import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
-import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
+import type { BaseContext, BroughtExportStyle, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
 import { KEPT_NAME } from '@kuraa-writer/host-kit';
 import { budgetOf, clockOf, EVERY_MAY, FAKE_ME, listeners, refusal, settingsBySchema } from './base.js';
 
@@ -162,6 +162,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
   bytes?: { [path: string]: Uint8Array };
   /** Documents open in rooms here, as their rooms have them now (`live`). */
   live?: { [path: string]: string };
+  /** The export styles the host's components bring (0471, step 4): none where unsaid. */
+  exportStyles?: BroughtExportStyle[];
   /** Its settings for the workspace, as the workspace keeps them: given as its schema makes them, where it has one. */
   settings?: FeatureSettings;
   /** You: this host's person's identity ID (FAKE_ME where unsaid; null: none yet). */
@@ -239,6 +241,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
     read: async (path) => files.get(path) ?? null,
     readBytes: async (path) => fileBytes.get(path) ?? (files.has(path) ? new TextEncoder().encode(files.get(path)) : null),
     live: async (path) => o.live?.[path] ?? null,
+    exportStyles: async () => o.exportStyles ?? [],
     shownText: async (path) => o.shownText?.[path] ?? null,
     write: async (path, text, w) => {
       check(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${path}` : `writes ${path}`);

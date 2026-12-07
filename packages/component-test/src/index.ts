@@ -40,7 +40,7 @@ export { checkSources, pointsUsed, sourceFiles, versionProblems, type NamedPoint
 const KIT_OF: { [point: string]: string[] } = Object.fromEntries(
   // A retired point (0434 §5) among its kit's: a component naming it runs, served by that kit's translation.
   Object.entries(KIT_POINTS).flatMap(([kit, points]) => [...Object.keys(points), ...Object.keys(KIT_RETIRED[kit] ?? {})].flatMap((p) => {
-    if (['kuraa.theme', 'kuraa.style', 'kuraa.language'].includes(p)) return [];
+    if (['kuraa.theme', 'kuraa.style', 'kuraa.export-style', 'kuraa.language'].includes(p)) return [];
     // The views of shown files' points (0417 §1): their versions in page-kit's table, their tokens and types in the
     // editor's contract, whose id they do not start with.
     if (/^shown\./.test(p)) return [[p, ['@kuraa-writer/editor']]];

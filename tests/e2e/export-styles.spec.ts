@@ -76,6 +76,17 @@ test('a style chosen, edited and made in the Export panel, the page rendered in 
   await expect(choice).toHaveValue('tide-book-2');
   await expect(choice.locator('option[value="tide-book-2"]')).toHaveText('Tide book');
 
+  // Dropped on the panel from the computer: added, and the document's.
+  await panel.evaluate((el, text) => {
+    const data = new DataTransfer();
+    data.items.add(new File([text], 'Harbour.kuraa-style', { type: 'application/octet-stream' }));
+    const at = el.getBoundingClientRect();
+    const o = { bubbles: true, cancelable: true, dataTransfer: data, clientX: at.left + 20, clientY: at.top + 20 };
+    for (const type of ['dragenter', 'dragover', 'drop']) el.dispatchEvent(new DragEvent(type, o));
+  }, 'name: Harbour\nfontsize: 13\n');
+  await expect.poll(file).toContain('style: harbour');
+  await expect(choice).toHaveValue('harbour');
+
   // None: pandoc's own look, whatever the default.
   await choice.selectOption('none');
   await expect.poll(file).toContain('style: none');

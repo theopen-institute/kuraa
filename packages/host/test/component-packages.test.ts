@@ -111,6 +111,34 @@ describe('components named by package', () => {
     await expect(loadComponents([fixture('acme-sepia'), fixture('acme-sepia')])).rejects.toThrow(/Two components are the theme "acme\.sepia"/);
   });
 
+  it('take export styles as data, each a folder of its package holding a style.yml, bounded (0471)', async () => {
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-export-style-'));
+    const manifest = (exportStyles: string[], requires: Record<string, string> = { 'kuraa.export-style': '1.0' }) =>
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/house', kuraa: { id: 'acme.house', label: 'Acme House', exportStyles, requires } }));
+    try {
+      mkdirSync(join(pkg, 'styles', 'memo', 'fonts'), { recursive: true });
+      writeFileSync(join(pkg, 'styles', 'memo', 'style.yml'), 'name: Memo\nfontsize: 11\n');
+      writeFileSync(join(pkg, 'styles', 'memo', 'fonts', 'Memo.ttf'), new Uint8Array([0, 1, 0, 0]));
+      writeFileSync(join(pkg, 'styles', 'memo', '.DS_Store'), 'x');
+      manifest(['./styles/memo']);
+      const loaded = await loadComponents([pkg]);
+      expect(loaded.exportStyles).toEqual([{ component: 'acme.house', label: 'Acme House', id: 'memo', files: [{ name: 'fonts/Memo.ttf', bytes: new Uint8Array([0, 1, 0, 0]) }, { name: 'style.yml', bytes: new Uint8Array(Buffer.from('name: Memo\nfontsize: 11\n')) }] }]);
+      expect(loaded.components[0]!.brings).toEqual(['export-style']);
+
+      manifest(['./styles/memo', './styles/memo']);
+      await expect(loadComponents([pkg])).rejects.toThrow(/brings two export styles in folders named memo/);
+      manifest(['./styles']);
+      await expect(loadComponents([pkg])).rejects.toThrow(/its export style \.\/styles has no style\.yml/);
+      manifest(['../elsewhere']);
+      await expect(loadComponents([pkg])).rejects.toThrow(/"exportStyles" is not in its package/);
+      manifest(['./styles/memo'], {});
+      await expect(loadComponents([pkg])).rejects.toThrow(/does not require "kuraa\.export-style"/);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
+    expect(manifestProblem({ id: 'acme.house', exportStyles: './styles/memo' }, null)).toMatch(/"exportStyles" are the paths of folders/);
+  });
+
   it('take language packs as data, checked, one for each language (0269)', async () => {
     const loaded = await loadComponents([fixture('acme-french')]);
     expect(loaded.languages).toEqual([{ id: 'acme.french', pack: expect.objectContaining({ locale: 'fr', label: 'Français' }) }]);

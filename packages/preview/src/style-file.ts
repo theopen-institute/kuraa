@@ -79,26 +79,37 @@ export function unpackStyle(bytes: Uint8Array): { files: StyleFileEntry[] } | { 
       if (top && files.some((f) => f.name === `${top}/${STYLE_FILE}`)) files = files.map((f) => ({ ...f, name: f.name.slice(top.length + 1) }));
     }
   } else files = [{ name: STYLE_FILE, bytes }];
+  const checked = checkStyleFiles(files);
+  return 'problem' in checked ? { problem: `It is not a style file: ${checked.problem}.` } : checked;
+}
+
+/**
+ * A style's folder checked, however it came (a style file, a component's folder): a style.yml that is YAML naming
+ * settings, only the kinds of file a style brings, none outside it, text where text is, not too many nor too large.
+ * Its files, style.yml first; or why not.
+ */
+export function checkStyleFiles(files: readonly StyleFileEntry[]): { files: StyleFileEntry[] } | { problem: string } {
+  if (files.length > MOST_FILES || files.reduce((n, f) => n + f.bytes.length, 0) > MOST_BYTES) return { problem: `it holds more than a style may (${MOST_FILES} files, 32 MB)` };
   const yml = files.find((f) => f.name === STYLE_FILE);
-  if (!yml) return { problem: `It is not a style file: it has no ${STYLE_FILE}.` };
+  if (!yml) return { problem: `it has no ${STYLE_FILE}` };
   for (const f of files) {
     const why = badName(f.name);
-    if (why) return { problem: `It is not a style file: ${why}.` };
+    if (why) return { problem: why };
   }
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(yml.bytes);
   } catch {
-    return { problem: `It is not a style file: its ${STYLE_FILE} is not text.` };
+    return { problem: `its ${STYLE_FILE} is not text` };
   }
   const doc = parseDocument(text);
-  if (doc.errors.length || !isMap(doc.contents)) return { problem: `It is not a style file: its ${STYLE_FILE} is not YAML naming the style’s settings.` };
+  if (doc.errors.length || !isMap(doc.contents)) return { problem: `its ${STYLE_FILE} is not YAML naming the style’s settings` };
   for (const f of files) {
     if (!isTextFile(f.name)) continue;
     try {
       new TextDecoder('utf-8', { fatal: true }).decode(f.bytes);
     } catch {
-      return { problem: `It is not a style file: ${f.name} is not text.` };
+      return { problem: `${f.name} is not text` };
     }
   }
   return { files: [yml, ...files.filter((f) => f !== yml).sort((a, b) => a.name.localeCompare(b.name))] };

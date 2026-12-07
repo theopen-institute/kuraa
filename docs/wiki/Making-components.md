@@ -1,7 +1,7 @@
 # Making components
 
 Kuraa is built of components, and anyone may write one: a feature (something you switch on), a format (a kind of
-document), a theme or a language pack. A kind of device people send documents to (a reMarkable) is a feature too, a
+document), a theme, a language pack or export styles. A kind of device people send documents to (a reMarkable) is a feature too, a
 provider of Devices ([below](#brokers-and-providers)); what runs code (a language, where it runs, a tool, a renderer)
 is a feature's, a device's ([below](#running-code-a-devices-feature)). This page
 is the map for a feature's author; the [component template](../../templates/component/README.md) is where to start,
@@ -106,7 +106,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 | `@kuraa-writer/feature-kit` | the base both halves share: `contributionPoint`, `contribute`, `servicePoint`, `offer`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
 | `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
 | `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
-| `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
+| `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks; the point export styles are brought under | `kuraa.theme`, `kuraa.style`, `kuraa.export-style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
 | `@kuraa-writer/platform-kit` | the device's services (`ctx.platform`) | `platform.*` |
 | `@kuraa-writer/format-kit`, `@kuraa-writer/prosemirror-kit` | a format's type, and its editor module (below) | `kuraa.format`, `kuraa.prosemirror` |
@@ -201,6 +201,22 @@ file's lines `editor-lines`, the title `editor-title`): yours may name them besi
 (`.editor-prose .acme-wordcount-mark`), never alone. A document surface of yours that puts a bar in the band over the
 text (its frame's `top()`) keeps clear of the pane's Back and Forward by `--format-bar-start`, which the band sets, as
 Kuraa's editor does.
+
+### Export styles it brings
+
+How a document looks when it is exported (its fonts, size, spacing, page, a Typst or Word template: [Rendering](Rendering.md))
+is an export style, data like a theme ([0471](../decisions/0471-export-styles.md)). A component brings some by naming
+folders of its package in its manifest, each a style as a workspace keeps one in `.kuraa/styles/` (its `style.yml` and
+the files it brings), the folder named as the style is:
+
+```json
+"kuraa": { "id": "acme.house", "label": "Acme House", "exportStyles": ["./styles/memo", "./styles/report"], "requires": { "kuraa.export-style": "1.0" } }
+```
+
+The Export panel offers them under the component's name; one chosen, made the default or changed is copied into the
+workspace, checked as a style file is (only the kinds of file a style brings, at most 64 files and 32 MB), and is the
+workspace's from then on: a new version of the component changes no workspace's copy. A host part reads them with
+`ctx.exportStyles()` (`kuraa.host` 6.2).
 
 ## The workspace's conventions
 

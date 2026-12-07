@@ -62,6 +62,7 @@ const VERSION = /^(\d+)\.(\d+)$/;
 
 const part = (name: string, what: string) => z.string({ error: `its "${name}" is the path of a file in its package` }).min(1, { error: `its "${name}" is the path of a file in its package` }).optional().describe(what);
 const LANGUAGES = 'its "languages" are the paths of files in its package: ["./fr.json"]';
+const EXPORT_STYLES = 'its "exportStyles" are the paths of folders in its package, each a style\'s, holding its style.yml: ["./styles/manuscript"]';
 const LABEL = 'its "label" is its name for people, up to 60 characters';
 const DESCRIPTION = 'its "description" is a sentence on what it does, for Settings, up to 300 characters';
 const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is on where nothing says otherwise (a workspace, you or this device, by its "scope")';
@@ -140,6 +141,11 @@ export const manifestSchema = z
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
       style: part('style', 'Its style: a CSS file, relative to the package. Shown only to those who choose it.'),
       languages: z.array(z.string({ error: LANGUAGES }).min(1, { error: LANGUAGES }), { error: LANGUAGES }).min(1, { error: LANGUAGES }).optional().describe('Its language packs: JSON files of messages, each a language (./fr.json).'),
+      exportStyles: z
+        .array(z.string({ error: EXPORT_STYLES }).min(1, { error: EXPORT_STYLES }), { error: EXPORT_STYLES })
+        .min(1, { error: EXPORT_STYLES })
+        .optional()
+        .describe('Its export styles (0471): folders in its package, each a style (its style.yml and the files it brings, as a workspace keeps one in .kuraa/styles/), the folder named as the style is (./styles/manuscript). Data, never run; offered in the Export panel and copied into a workspace when used.'),
       runtimes: z
         .array(z.enum(RUNTIMES, { error: RUNTIMES_SAID }), { error: RUNTIMES_SAID })
         .min(1, { error: RUNTIMES_SAID })
@@ -192,8 +198,8 @@ export const manifestSchema = z
   .refine((m) => !(CODE in (m.requires ?? {})) && !(CODE in (m.uses ?? {})) && !CODE_KINDS.some((k) => k in ((m.brings as object | undefined) ?? {})), { error: CODE_GONE })
   .refine((m) => !(FORMAT_SERVICES in (m.requires ?? {})) && !(FORMAT_SERVICES in (m.uses ?? {})) && !('formatServices' in ((m.brings as object | undefined) ?? {})), { error: FORMAT_SERVICES_GONE })
   .refine((m) => !(DEVICES in (m.requires ?? {})) && !(DEVICES in (m.uses ?? {})) && !('devices' in ((m.brings as object | undefined) ?? {})), { error: DEVICES_GONE })
-  .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined, {
-    error: 'it names nothing it brings: "host", "page", "theme", "style", "languages"',
+  .refine((m) => m.host !== undefined || m.page !== undefined || m.theme !== undefined || m.style !== undefined || m.languages !== undefined || m.exportStyles !== undefined, {
+    error: 'it names nothing it brings: "host", "page", "theme", "style", "languages", "exportStyles"',
   });
 
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -250,6 +256,7 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
     if (v.page !== undefined && !asked.has('kuraa.page')) return `its page part brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${points.offered['kuraa.page']}" })`;
   }
   if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${points.offered['kuraa.theme']}" })`;
+  if (v.exportStyles !== undefined && !asked.has('kuraa.export-style')) return `it brings export styles but does not require "kuraa.export-style" ("requires": { "kuraa.export-style": "${points.offered['kuraa.export-style']}" })`;
   if (v.languages !== undefined && !asked.has('kuraa.language')) return `it brings language packs but does not require "kuraa.language" ("requires": { "kuraa.language": "${points.offered['kuraa.language']}" })`;
   if (v.runtimes !== undefined && v.host === undefined) return 'it says where its host half runs ("runtimes") but names no "host" module';
   // What it requires of this host's own points, at a version this host offers.
@@ -313,7 +320,7 @@ export function manifestJsonSchema(): Record<string, unknown> {
   return {
     title: 'A Kuraa component’s manifest ("kuraa" in its package.json)',
     ...schema,
-    anyOf: ['host', 'page', 'theme', 'style', 'languages'].map((k) => ({ required: [k] })),
+    anyOf: ['host', 'page', 'theme', 'style', 'languages', 'exportStyles'].map((k) => ({ required: [k] })),
     not: { anyOf: [{ required: ['client'] }, { required: ['contracts'] }] },
   };
 }

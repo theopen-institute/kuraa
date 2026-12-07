@@ -131,6 +131,39 @@ describe('Preview’s style routes', () => {
     await expect(callRoute(routes, CHOOSE, { body: { path: 'gone.md', style: null } })).rejects.toThrow(/No gone.md/);
   });
 
+  it('offers the styles components bring, copies one in when chosen (its folder’s name its id where free), then offers it no more', async () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    const font = new Uint8Array([0, 1, 0, 0]);
+    const ctx = fakeHostContext({
+      feature: previewFeature,
+      files: { 'a.md': '---\ntitle: A\n---\n', 'b.md': '---\ntitle: B\n---\n', '.kuraa/styles/book/style.yml': 'name: Ours\n' },
+      typeOf: (p) => (p.endsWith('.md') ? markdown : undefined),
+      exportStyles: [
+        { component: 'acme.house', label: 'Acme House', id: 'memo', files: [{ name: 'style.yml', bytes: enc('name: Memo\nfontsize: 11\n') }, { name: 'fonts/Memo.ttf', bytes: font }] },
+        { component: 'acme.house', label: 'Acme House', id: 'book', files: [{ name: 'style.yml', bytes: enc('name: House book\n') }] },
+        { component: 'acme.house', label: 'Acme House', id: 'bad', files: [{ name: 'style.yml', bytes: enc('name: Bad\n') }, { name: 'run.sh', bytes: enc('x') }] },
+      ],
+    });
+    const routes = (await previewFeature.workspace!(ctx))!.routes!;
+    const listed = await callRoute(routes, STYLES, { query: { path: 'a.md' } });
+    expect(listed.brought.map((s) => [s.id, s.name, s.from])).toEqual([['acme.house/memo', 'Memo', 'Acme House'], ['acme.house/book', 'House book', 'Acme House'], ['acme.house/bad', 'Bad', 'Acme House']]);
+    expect(listed.brought[0]!.fields.fontsize).toBe(11);
+
+    expect(await callRoute(routes, CHOOSE, { body: { path: 'a.md', style: 'acme.house/memo' } })).toEqual({ style: 'memo' });
+    expect(ctx.files.get('a.md')).toContain('style: memo');
+    expect(ctx.files.get('.kuraa/styles/memo/style.yml')).toBe('# Acme House’s style (acme.house/memo), copied into this workspace when it was first used: yours to change (0471).\nname: Memo\nfontsize: 11\n');
+    expect(ctx.fileBytes.get('.kuraa/styles/memo/fonts/Memo.ttf')).toEqual(font);
+    expect(ctx.commits.at(-2)!.message).toBe('Add Acme House’s style Memo');
+    // Copied once: offered no more, and chosen again, the workspace's copy.
+    expect((await callRoute(routes, STYLES, {})).brought.map((s) => s.id)).toEqual(['acme.house/book', 'acme.house/bad']);
+    expect(await callRoute(routes, CHOOSE, { body: { path: 'b.md', style: 'acme.house/memo' } })).toEqual({ style: 'memo' });
+    // A folder's name the workspace has: an id from its name. One that is not a style: refused, nothing written.
+    expect(await callRoute(routes, DEFAULT, { body: { style: 'acme.house/book' } })).toEqual({ default: 'house-book' });
+    await expect(callRoute(routes, CHOOSE, { body: { path: 'a.md', style: 'acme.house/bad' } })).rejects.toThrow(/Acme House’s style bad cannot be used: run.sh is not a file a style brings/);
+    await expect(callRoute(routes, CHOOSE, { body: { path: 'a.md', style: 'acme.gone/memo' } })).rejects.toThrow(/No component on this host brings the style acme.gone\/memo/);
+    expect(ctx.files.has('.kuraa/styles/bad/style.yml')).toBe(false);
+  });
+
   it('makes a style the workspace’s default, or none', async () => {
     const { ctx, routes } = await start({ '.kuraa/styles.yml': '# ours\ndefault: plain\n' });
     await callRoute(routes, DEFAULT, { body: { style: 'article' } });

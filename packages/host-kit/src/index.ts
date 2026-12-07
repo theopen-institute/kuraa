@@ -376,6 +376,20 @@ export type ConvertedFile =
 export { commentMarks } from '@kuraa-writer/kernel';
 
 /** A new file (WorkspaceContext.create): a workspace path, and its text or its bytes. */
+/**
+ * An export style a component brings (WorkspaceContext.exportStyles): which component, its folder's name in the package
+ * (the style's id there), and the folder's files, style.yml among them, each by its place in the folder.
+ * @since kuraa.host 6.2
+ */
+export interface BroughtExportStyle {
+  /** The component's id, and what people call it (its manifest's label, else its id). */
+  component: string;
+  label: string;
+  /** The folder's name: the style's id in the component. */
+  id: string;
+  files: { name: string; bytes: Uint8Array }[];
+}
+
 export interface NewFile {
   path: string;
   text?: string;
@@ -580,6 +594,14 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    * @since kuraa.host 6.2
    */
   readBytes(path: string, o?: ReadOptions): Promise<Uint8Array | null>;
+  /**
+   * The export styles the components on this host bring (0471, step 4: a manifest's `exportStyles`, under
+   * `kuraa.export-style`), each a style's folder as its package has it, for a part to offer and copy into the workspace
+   * when one is used (Preview's). Bounded as they are loaded (a style.yml, at most 64 files and 32 MB); what they say is
+   * checked by whoever copies one in, and as it renders.
+   * @since kuraa.host 6.2
+   */
+  exportStyles(): Promise<BroughtExportStyle[]>;
   /**
    * A document's text as its room here has it now (0124), what was typed a
    * moment ago, before it is written to its file; null where it has no room

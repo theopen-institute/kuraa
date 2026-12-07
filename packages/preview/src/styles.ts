@@ -194,3 +194,13 @@ export const STARTERS: readonly StyleSummary[] = [
 
 /** A starting style's file, as it is copied into a workspace. */
 export const starterFile = (s: StyleSummary): string => writeStyleFile(null, s).replace(/^#[^\n]*\n/, `# Kuraa’s ${s.name} style, copied into this workspace when it was first used: yours to change (0471).\n`);
+
+/** A style a component brings, by its key: the component's id and its folder's name (acme.house/manuscript). */
+export const broughtKey = (component: string, id: string): string => `${component}/${id}`;
+const KEY_IN_COMMENT = /^#[^\n]*\(([A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[a-z0-9][a-z0-9_-]{0,63})\)/;
+
+/** The component's style a workspace's was copied from, as its first line says ("(acme.house/manuscript)"); null for any other. */
+export const originOf = (source: string): string | null => KEY_IN_COMMENT.exec(source)?.[1] ?? null;
+
+/** The first line of a component's style copied into a workspace, saying where it came from. */
+export const broughtComment = (label: string, key: string): string => `# ${label}’s style (${key}), copied into this workspace when it was first used: yours to change (0471).\n`;

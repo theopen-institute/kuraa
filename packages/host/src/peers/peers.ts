@@ -42,6 +42,7 @@ import { offersHere } from '../offers.js';
 import { runsCode } from '@kuraa-writer/kernel';
 import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
 import { WaitingRuns } from './waiting.js';
+import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/session/server';
 import type { Publications } from '@kuraa-writer/page-kit';
@@ -119,6 +120,8 @@ export interface PeerOptions {
   heldByServer?: boolean;
   /** A seat's person's present key (0174, step 2): changes to the workspace signed by it in their browser, once they confirm. */
   present?: PresentOptions;
+  /** How this computer answers a seat of its person's asking for their workspaces (0462): given only your settings' peers, on a computer that keeps your identity. */
+  yoursAnswer?: YoursAnswerer;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a seat's own, beside its identity. */
@@ -437,6 +440,7 @@ export class Peers {
     },
     closed: (link) => {
       this.rooms.disconnected(link);
+      this.yours.closed(link);
       if (!this.node.links.get(link.key)?.accepted) this.work.gone(link.key);
       this.data?.disconnected(link.key);
       const remote = link.remote;
@@ -472,9 +476,14 @@ export class Peers {
     // A device said what it offers (a hello said again once its offers are made): runs waiting for one, sent (step 5).
     offers: () => void this.waitingRuns?.tryAll(),
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
+    yours: (link, m) => this.yours.received(link, m),
   };
 
+  /** A seat asking its person's computers for their workspaces, and answering such asking (0462, yoursAsk.ts). */
+  readonly yours: YoursAsking;
+
   constructor(private readonly host: Host, private readonly opts: PeerOptions, stateDir: string) {
+    this.yours = new YoursAsking(opts.yoursAnswer ?? null, (m) => this.host.log(m));
     this.node = opts.node ?? new PeerNode({
       dir: host.dir,
       stateDir,
@@ -2042,6 +2051,7 @@ export class Peers {
   /** Stop. The write rules go on judging what syncs bring in until `judging` (a push to the online copies under way) is done. */
   async close(judging?: Promise<unknown>): Promise<void> {
     this.closed = true;
+    this.yours.close();
     clearTimeout(this.announceTimer);
     this.holdingClock.stop();
     this.offersClock?.stop();

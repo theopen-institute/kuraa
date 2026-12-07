@@ -14,6 +14,8 @@
 // - Nothing is copied on its own: the workspace menu offers each workspace this computer does not hold, and copies
 //   one when asked (Hub.copyFrom), from the computers of yours that hold it, the one that wrote itself there latest
 //   first.
+// - A seat of yours on a server (0462) cannot open them: asked from your browser, signed by your present key there,
+//   a computer of yours answers it with the names (forSeat), or one workspace's entry (entryForSeat), and nothing else.
 import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
 import type { Person } from './peers/person.js';
@@ -59,6 +61,47 @@ export interface YoursNow {
   arriving: boolean;
   /** Your other computers, as your settings' syncing knows them: connected now, else when last (ms since 1970; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
+  /**
+   * On a seat (0462), which cannot read your list: `ask`, your computers are to be asked, as you confirm with your
+   * passkey (none listed yet); `asked`, the list is as they answered; `no-key`, this browser cannot confirm, so cannot ask.
+   */
+  ask?: 'ask' | 'asked' | 'no-key';
+}
+
+/** A workspace offered to a seat of yours that asked (0462): by name, and the computers of yours that hold it. */
+export type SeatOffered = Pick<Offered, 'id' | 'name' | 'on'>;
+
+/** What a seat of yours that asked for a workspace copies it by (0462): as a computer of yours would (copySource). */
+export interface SeatEntry {
+  src: DeviceSource;
+  also: { key: string; name: string }[];
+}
+
+const isDevice = (v: unknown): v is { key: string; name: string } =>
+  !!v && typeof v === 'object' && /^[0-9a-f]{64}$/.test(String((v as { key?: unknown }).key)) && typeof (v as { name?: unknown }).name === 'string';
+
+/** A list answered to a seat (0462), as the seat reads it: bounded, of the right shape; null where it is not. */
+export function readSeatOffered(v: unknown): SeatOffered[] | null {
+  if (!Array.isArray(v) || v.length > 2000) return null;
+  const out: SeatOffered[] = [];
+  for (const o of v as Record<string, unknown>[]) {
+    if (!o || typeof o.id !== 'string' || !/^[0-9a-f]{16,128}$/.test(o.id) || typeof o.name !== 'string' || o.name.length > 500) return null;
+    if (!Array.isArray(o.on) || o.on.length > 100 || !o.on.every((n) => typeof n === 'string' && n.length <= 500)) return null;
+    out.push({ id: o.id, name: o.name, on: o.on as string[] });
+  }
+  return out;
+}
+
+/** An entry answered to a seat (0462), as the seat reads it, for the workspace it asked for; null where it is not one. */
+export function readSeatEntry(v: unknown, id: string): SeatEntry | null {
+  if (!v || typeof v !== 'object') return null;
+  const { src, also } = v as { src?: { workspace?: unknown; from?: unknown; name?: unknown }; also?: unknown };
+  if (!src || !isYourWorkspace({ workspace: src.workspace, name: src.name }) || (src.workspace as { id: string }).id !== id) return null;
+  if (!isDevice(src.from) || !Array.isArray(also) || also.length > 100 || !also.every(isDevice)) return null;
+  return {
+    src: { workspace: src.workspace as DeviceSource['workspace'], from: { key: src.from.key, name: src.from.name }, name: src.name as string },
+    also: also.map((d) => ({ key: d.key, name: d.name })),
+  };
 }
 
 /** Your settings' store, as far as the workspaces go (the hub's YouKeeper): null where it is not open here. */
@@ -252,6 +295,32 @@ export class YourWorkspaces {
     const devices = copySource(key, stored, id);
     const backups = (await this.backups(store)).filter((b) => b.workspace === id);
     return devices || backups.length ? { entry, devices, backups } : null;
+  }
+
+  /**
+   * For a seat of yours that asked (0462): the workspaces your list names that a computer of yours holds and the seat
+   * does not (`held`, by their own ids), by name and where; never the backups' addresses, nor anything sealed.
+   */
+  async forSeat(held: string[]): Promise<SeatOffered[]> {
+    const { key, stored } = await this.openedHere();
+    return offered(key, stored, new Set(held)).filter((o) => o.on.length).map(({ id, name, on }) => ({ id, name, on }));
+  }
+
+  /** For a seat of yours that asked for one (0462): what it is copied by, from the computers of yours that hold it. */
+  async entryForSeat(id: string, held: string[]): Promise<SeatEntry> {
+    if (held.includes(id)) throw new Error('that workspace is there already');
+    const { key, stored } = await this.openedHere();
+    const found = copySource(key, stored, id);
+    if (!found) throw new Error('that workspace is on no computer of yours');
+    return found;
+  }
+
+  /** The key and your store's list, where both are here; why not (thrown) where not. */
+  private async openedHere(): Promise<{ key: Buffer; stored: Record<string, StoredWorkspace> }> {
+    const key = await this.key();
+    const stored = await this.o.store()?.workspaces();
+    if (!key || !stored) throw new Error('this computer does not keep your list of workspaces');
+    return { key, stored };
   }
 
   /** Your backups, of the kinds a backup may be copied from here (`backupKinds`). */

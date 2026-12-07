@@ -356,6 +356,10 @@ export type ControlMessage =
   | { type: 'worked'; id: string; ok: boolean; why?: string; record?: unknown }
   /** Stop what runs for a document that this device asked for (0368). */
   | { type: 'work-stop'; path: string }
+  /** A seat asking a computer of its person's for their workspaces (0462, yoursAsk.ts): signed by a present key. */
+  | { type: 'yours'; id: string; ask: unknown }
+  /** The answer (0462): what was asked, or why not. */
+  | { type: 'yours-answer'; id: string; ok: boolean; why?: string; answer?: unknown }
   | { type: 'bye'; reason: string }
   /** Rooms: what this device has open, and changes to them (see rooms.ts). */
   | { type: 'room'; [k: string]: unknown }

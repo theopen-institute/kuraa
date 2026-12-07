@@ -120,7 +120,9 @@ your store.
 - **Servers do not follow you.** A server in a workspace as itself (an always-on device with no person,
   [0099](0099-servers.md)) is not one of your computers, cannot read your store, and is added by the
   owner's invite link for a server, as before. Seats (a browser signed in to a server) copy each workspace
-  of yours the server holds, as before (0170).
+  of yours the server holds, as before (0170). *Since [0462](0462-a-seat-asks-your-computers-for-your-workspaces.md):*
+  a seat cannot open this list, but asks your computers for it, as you confirm with your passkey, and copies one
+  from them.
 - **Not carried in your identity, nor shown to anyone.** 0205 weighed carrying settings with the identity
   and chose the store: an identity has no way of spreading by itself, and its key can change. Here there
   is one reason more: anyone shown your identity (each workspace you are in holds it) would learn which

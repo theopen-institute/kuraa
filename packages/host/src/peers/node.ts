@@ -197,6 +197,8 @@ export interface NodeEvents {
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
   /** Work asked of this device, its answer, or a stop (0368, work.ts). */
   work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
+  /** A seat's ask for its person's workspaces, or its answer (0462, yoursAsk.ts). */
+  yours?(link: PeerLink, m: Extract<ControlMessage, { type: 'yours' | 'yours-answer' }>): void;
   /** A device of this workspace said what it offers to do (0368), in a hello. */
   offers?(link: PeerLink): void;
   /** Work whose result is a file, asked over a stream (0368: a render). */
@@ -1135,6 +1137,10 @@ export class PeerNode {
     else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
       // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
       if (link.accepted && link.hello?.workspace === this.ws.id) this.events.work?.(link, m);
+    }
+    else if (m.type === 'yours' || m.type === 'yours-answer') {
+      // A seat asking a computer of its person's for their workspaces, or answered (0462): only between devices of this workspace (your settings'), let in.
+      if (link.hello?.workspace === this.ws.id) this.events.yours?.(link, m);
     }
     else if (m.type === 'data') {
       if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);

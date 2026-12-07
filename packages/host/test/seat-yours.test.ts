@@ -1,0 +1,193 @@
+// A seat asks its person's computers for their workspaces (0462): it cannot read the list in their settings (sealed with
+// a key from their identity's secret, 0376), so, as they confirm in the browser with the present key only it holds
+// (0174), a computer of theirs answers with the names, then with one workspace's entry, which the seat copies as any
+// device of theirs does. An ask the server could make itself (not signed by a present key), or one answered already,
+// is refused.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
+import { vouchMessage } from '../src/peers/records.js';
+import { WaitingSigner, type PresentVouch } from '../src/peers/present.js';
+import { yoursAskMessage, yoursNonce, type YoursAsk } from '../src/peers/yoursAsk.js';
+import { forSeat, type YouKeeper } from '../src/youStore.js';
+import { startHub, type RunningHub } from '../src/index.js';
+
+const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+
+let testnet: Testnet;
+const dirs: string[] = [];
+const hubs: RunningHub[] = [];
+beforeAll(async () => {
+  testnet = await createTestnet(3);
+});
+afterAll(async () => {
+  await testnet.destroy();
+});
+afterEach(async () => {
+  for (const h of hubs.splice(0)) await h.close().catch(() => undefined);
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const temp = (prefix: string) => {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(d);
+  return d;
+};
+const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+const log = (name: string) => (process.env.PEER_LOG ? (m: string) => console.log(`[${name}] ${m}`) : () => undefined);
+
+async function until(cond: () => boolean | Promise<boolean>, ms: number, what: string): Promise<void> {
+  const end = Date.now() + ms * SLOW;
+  while (Date.now() < end) {
+    if (await cond()) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+function caller(h: RunningHub) {
+  return async <T>(path: string, init: RequestInit = {}): Promise<{ status: number; body: T }> => {
+    const r = await fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+    return { status: r.status, body: (await r.json()) as T };
+  };
+}
+
+/** A computer of Ada's: a hub of its own, keeping her settings and identity. */
+async function computer(ada: Person, name: string) {
+  const home = temp(`kuraa-seat-yours-${name}-`);
+  const h = await startHub({
+    defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
+    hosts: { timings: FAST },
+    peers: { bootstrap: testnet.bootstrap as never, lan: false, person: ada, signing: crypto.keyPair(), computer: name },
+    log: log(name),
+  });
+  hubs.push(h);
+  const you = (h.hub as unknown as { you: YouKeeper }).you;
+  await until(() => !!you.host, 20_000, `${name} to keep Ada's settings`);
+  return { h, call: caller(h), you };
+}
+
+/** A seat of Ada's on a server, approved from her laptop: its key held by the server; a present key in her browser. */
+async function seat(ada: Person, source: Parameters<typeof forSeat>[0]) {
+  const home = temp('kuraa-seat-yours-seat-');
+  const signing = crypto.keyPair();
+  const browser = crypto.keyPair();
+  const present: PresentVouch = {
+    key: hex(browser), person: ada.id, personKey: hex(ada), name: ada.name,
+    proof: vouchFor(ada, hex(browser)).proof,
+    keyProof: crypto.sign(vouchMessage(hex(browser), ada.id, ada.name), browser.secretKey).toString('hex'),
+  };
+  const signer = new WaitingSigner([hex(browser)], 20_000);
+  const h = await startHub({
+    defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
+    you: { dir: join(home, 'you'), seat: { found: false, source: async () => forSeat(source) } }, hosts: { timings: FAST },
+    peers: {
+      bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name, { held: true }),
+      heldByServer: true, present: { signer, vouches: [present] }, lan: false, computer: 'seat:test',
+    } as never,
+    log: log('seat'),
+  });
+  hubs.push(h);
+  const call = caller(h);
+  /** Her page, confirming each signature the seat asks of it with her passkey, as PresentSign does; what each was. */
+  const confirmed: string[] = [];
+  let on = true;
+  const confirming = (async () => {
+    while (on) {
+      const asked = (await call<{ asked: { id: string; messages: Record<string, string>; what: string }[] }>('/hub/api/signing').catch(() => null))?.body.asked ?? [];
+      for (const a of asked) {
+        confirmed.push(a.what);
+        const signature = crypto.sign(Buffer.from(a.messages[hex(browser)]!, 'hex'), browser.secretKey).toString('hex');
+        await call(`/hub/api/signing/${a.id}`, { method: 'POST', body: JSON.stringify({ key: hex(browser), signature }) });
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  })();
+  const stop = async () => {
+    on = false;
+    await confirming;
+  };
+  const you = (h.hub as unknown as { you: YouKeeper }).you;
+  return { h, call, you, signing, browser, confirmed, stop };
+}
+
+describe('a seat asks your computers for your workspaces (0462)', () => {
+  it('lists them as your laptop answers, once you confirm, and copies one from it', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant' }) });
+    expect(made.status).toBe(201);
+    await until(async () => Object.keys((await laptop.you.workspaces()) ?? {}).length === 1, 30_000, 'the laptop to list Grant in Ada’s settings');
+
+    const s = await seat(ada, (await laptop.you.source())!);
+    try {
+      // The seat takes her settings from the laptop; it cannot read the list, so offers nothing until asked.
+      let now: { workspaces: { id: string; name: string; on: string[] }[]; ask?: string; computers: { online: boolean }[] } | undefined;
+      await until(async () => {
+        const r = await s.call<NonNullable<typeof now>>('/hub/api/yours');
+        now = r.status === 200 ? r.body : undefined;
+        return !!now && now.computers.some((c) => c.online);
+      }, 60_000, 'the seat to be connected to the laptop through Ada’s settings');
+      expect(now).toMatchObject({ workspaces: [], ask: 'ask' });
+
+      const asked = await s.call<NonNullable<typeof now>>('/hub/api/yours/ask', { method: 'POST' });
+      expect(asked.status).toBe(200);
+      expect(asked.body.ask).toBe('asked');
+      expect(asked.body.workspaces).toEqual([expect.objectContaining({ name: 'Grant', on: [expect.any(String)] })]);
+      expect(s.confirmed).toEqual(['Ask your other devices which workspaces they have']);
+      // Kept: listed again without asking.
+      expect((await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.workspaces.map((w) => w.name)).toEqual(['Grant']);
+
+      const id = asked.body.workspaces[0]!.id;
+      const copied = await s.call<{ workspace: { id: string; name: string; peers: boolean } }>(`/hub/api/yours/${id}`, { method: 'POST' });
+      expect(copied.status).toBe(201);
+      expect(copied.body.workspace).toMatchObject({ name: 'Grant', peers: true });
+      expect(s.confirmed[1]).toBe('Copy “Grant” here from your other devices');
+      // Here now: offered no more.
+      expect((await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.workspaces).toEqual([]);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  it('refuses an ask the server could make itself, and one answered already', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const s = await seat(ada, (await laptop.you.source())!);
+    try {
+      await until(async () => {
+        const r = await s.call<{ computers: { online: boolean }[] }>('/hub/api/yours');
+        return r.status === 200 && r.body.computers.some((c) => c.online);
+      }, 60_000, 'the seat to be connected to the laptop');
+      const peers = s.you.peers()!;
+      const link = [...peers.node.links.values()].find((l) => l.accepted)!;
+      const base = { op: 'list' as const, workspace: null, held: [], at: Date.now() };
+      const signedBy = (k: { publicKey: Buffer; secretKey: Buffer }, nonce = yoursNonce()): YoursAsk => ({
+        ...base, nonce, key: hex(k), signature: crypto.sign(yoursAskMessage(peers.node.myKey, { ...base, nonce }), k.secretKey).toString('hex'),
+      });
+
+      // Signed by the key the server holds for the seat (vouched for, but marked held): not hers alone.
+      await expect(peers.yours.ask(link, signedBy(s.signing))).rejects.toThrow(/not confirmed with a key only you hold/);
+      // Signed by a key no one vouched for.
+      await expect(peers.yours.ask(link, signedBy(crypto.keyPair()))).rejects.toThrow(/not confirmed with a key only you hold/);
+      // Signed by her present key, but for another device: not this one's to ask.
+      const other = { ...signedBy(s.browser) };
+      other.signature = crypto.sign(yoursAskMessage('ab'.repeat(32), { ...base, nonce: other.nonce }), s.browser.secretKey).toString('hex');
+      await expect(peers.yours.ask(link, other)).rejects.toThrow(/signature/);
+      // Hers, answered once; the same again, refused.
+      const ask = signedBy(s.browser);
+      expect(await peers.yours.ask(link, ask)).toEqual([]);
+      await expect(peers.yours.ask(link, ask)).rejects.toThrow(/answered already/);
+      // Too old.
+      const old = { ...base, at: Date.now() - 10 * 60_000, nonce: yoursNonce() };
+      await expect(peers.yours.ask(link, { ...old, key: hex(s.browser), signature: crypto.sign(yoursAskMessage(peers.node.myKey, old), s.browser.secretKey).toString('hex') })).rejects.toThrow(/too long ago/);
+    } finally {
+      await s.stop();
+    }
+  });
+});

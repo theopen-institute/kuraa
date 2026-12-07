@@ -28,6 +28,14 @@ under the list, a line says when your settings are still coming from another dev
 devices are connected, or when one last was. A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
 
+In a browser signed in to a server ([0462](../decisions/0462-a-seat-asks-your-computers-for-your-workspaces.md)),
+the server cannot see that list: it is sealed with your identity's key, which no server holds. There,
+**Ask your other devices…** (under *Your workspaces* in Add a workspace, and on the page with no workspace;
+the menu's **Workspaces on your other devices…** leads there) asks your computers connected to it, once you
+confirm with your passkey, and lists what they answer, each with **Copy here…**; copying one is confirmed the
+same way. One of your computers must have Kuraa open. A computer of yours answers only an ask signed by the key
+your browser keeps with your passkey, so the server cannot ask in your name.
+
 **A workspace has one name, the same for everyone in it**
 ([0061](../decisions/0061-one-name-for-a-workspace.md)). Whoever makes it names it; it is kept in
 the workspace itself, in `.kuraa/workspace.json`, so whoever joins sees it by that name and is not

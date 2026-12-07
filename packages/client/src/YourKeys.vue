@@ -334,6 +334,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
             </p>
             <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
+            <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
+            <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
+            <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere }}</p>
           </template>
         </section>
 

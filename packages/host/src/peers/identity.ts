@@ -23,7 +23,7 @@ import { serialQueue } from '../serial.js';
 import { judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
-import type { Person, Vouched } from './person.js';
+import { identityKeyOf, type Person, type Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
@@ -563,7 +563,7 @@ export class Identity {
     if ((await this.records()).some((r) => r.kind === 'vouch' && r.person === person.id && r.personKey === pk && r.subject === k && r.name === person.name && (r.held === true) === held)) return;
     // A key held by a server (0174: a seat keeping its person's identity), so marked in what the identity signs.
     const m = vouchMessage(k, person.id, person.name, held);
-    await this.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, person), keyProof: sign(m, key), ...(held ? { held: true as const } : {}) });
+    await this.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, identityKeyOf(person)), keyProof: sign(m, key), ...(held ? { held: true as const } : {}) });
   }
 
   /**

@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import type { Identity } from './identity.js';
-import { createPerson, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import { createPerson, IdentityKeyNeeded, identityKeyOf, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
 import type { Policy } from './policy.js';
 import type { PresentOptions } from './present.js';
 import { revokeKeyMessage } from './records.js';
@@ -157,14 +157,19 @@ export class Self {
     if (person && there && there.events.length > person.events.length) {
       this.ctx.log(`peers: your identity was recovered on another computer; copy it here again for what you save here to be marked as yours`);
     } else if (person) {
-      await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true });
+      // Vouched for once, by the identity's key: where this device has not its secret half (0454: in the app's key store,
+      // beside `pnpm dev`; or pasted when needed), one vouched before stands, and one not yet waits for the device that has it.
+      await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true }).catch((e: unknown) => {
+        if (!(e instanceof IdentityKeyNeeded)) throw e;
+        this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');
+      });
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.ctx.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.
       for (const r of await revokedKeys(revoked)) await this.ctx.identity.revokeKey(person.id, r.by ?? person.events[0]!.key, r.key, r.proof, heads);
       // Keys no longer theirs since their identity was recovered: revoked here too, for their cutoff.
-      for (const k of await this.ctx.identity.droppedKeys(person.id)) {
-        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, crypto.sign(revokeKeyMessage(k), person.secretKey).toString('hex'), heads);
+      for (const k of person.secretKey ? await this.ctx.identity.droppedKeys(person.id) : []) {
+        await this.ctx.identity.revokeKey(person.id, person.publicKey.toString('hex'), k, crypto.sign(revokeKeyMessage(k), identityKeyOf(person).secretKey).toString('hex'), heads);
       }
     }
     this.saidFor = said;

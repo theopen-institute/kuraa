@@ -25,7 +25,7 @@ type Keys = Buffer | readonly Buffer[];
 const ring = (k: Keys): readonly Buffer[] => (Buffer.isBuffer(k) ? [k] : k);
 
 /** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
-export function workspacesKey(person: Pick<Person, 'secretKey'>): Buffer {
+export function workspacesKey(person: { secretKey: Buffer }): Buffer {
   return hkdf('sha256', person.secretKey, 'kuraa-your-workspaces', 'seal/1', 32);
 }
 
@@ -193,7 +193,7 @@ export class YourWorkspaces {
     const person = await this.o.person();
     if (!person) return null;
     const now = await ensureSealKey();
-    return [now, ...(await sealKeys()).filter((k) => !k.equals(now)), workspacesKey(person)];
+    return [now, ...(await sealKeys()).filter((k) => !k.equals(now)), ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
   }
 
   /** The store made to say what this computer holds: once at a time, one more after if asked meanwhile. */

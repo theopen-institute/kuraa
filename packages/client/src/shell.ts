@@ -120,6 +120,11 @@ export interface PersonInfo {
      * said ('saved'), or neither (0453, M4: 'missing').
      */
     recovery: 'here' | 'saved' | 'missing';
+    /**
+     * Where this device keeps the identity's key (0454): the system's key store, its file (development), memory until
+     * Kuraa closes (no key store: copy the line now), or null: nowhere here (asked for when needed). Absent: an older host.
+     */
+    keyHere?: 'store' | 'file' | 'memory' | null;
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names

@@ -85,7 +85,7 @@ import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, shownBackup, type HeldHere, type Offered } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { importPerson, keepRevoked, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
+import { identityUnderApp, importPerson, keepRevoked, pastedFor, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -458,6 +458,8 @@ export class Hub {
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = o.server ? null : this.platform.get('keyStore');
     if (keyStore) useKeyStore(keyStore, (m) => this.log(m), keyStorePrefix(o.people?.folder ?? FIRST));
+    // Under a device's app, the identity's key is kept in its key store, or nowhere (0454); a host with no app, in its file.
+    if (!o.server) identityUnderApp(!!o.platform);
     this.notices = new Notices({
       platform: this.platform,
       you: async () => (this.you ? this.you.read() : null),
@@ -764,7 +766,10 @@ export class Hub {
       this.yoursTimer.unref?.();
       void this.you.start().then(() => this.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
     }
-    this.server = createServer((req, res) => void this.handle(req, res));
+    // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
+    this.server = createServer((req, res) => void pastedFor(req.headers, () => this.handle(req, res)).catch((err: Error) => {
+      if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
+    }));
     this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
       this.server!.once('error', reject);

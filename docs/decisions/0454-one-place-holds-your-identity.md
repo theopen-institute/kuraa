@@ -151,8 +151,17 @@ Each a merge of its own, the smallest first, so that what each needs is there be
    (`lowS` makes a chip's so), as an event's hash is taken over its signature. Recovery keys, signing keys and device
    keys stay Ed25519. `PROTOCOL` 17: an older device drops a move or a P-256 key as unreadable, so sees less, never
    more.
-4. **The identity key in the key store**: `person.json` the public half alone; the secret half in the key store, this
-   device only, or pasted when needed; signing and device keys there too where there is one.
+4. **The identity key in the key store** (the identity key built): `person.json` the public half alone, with the name
+   of its secret half in the key store (`identity/<public key>`, after the person's folder on a device several people
+   use), where the app offers one; moved there from a file as it is first read; the key replaced in a recovery or a
+   move taken out, an identity kept aside left; taken out with the file when signing out. Where the app has no key store,
+   in memory until the host stops (Settings › You says to copy the identity now); one in a file from before stays there
+   until there is a store, as moving it to memory would lose the only copy. A host with no app (a server's, the
+   command line's, `pnpm dev`) and development (`KURAA_PERSON`) keep it in the file. Where a device has it nowhere (beside
+   the app that keeps it, as `pnpm dev` is), an act that needs it is answered 428 (`needIdentity`), and the page asks for
+   the identity line and asks again with it (`x-kuraa-identity`), held for that request alone (`withIdentityLine`).
+   Windows keeps each credential `Local`, not roaming with a domain profile. Not yet: signing and device keys in the
+   store, and Touch ID asked for when the identity signs (the keyring crate cannot; with the secure chip in step 5).
 5. **One holder**: devices vouched for, the new device showing the words, **Move…** in Settings › You, existing
    identities asked once which device holds them.
 6. **A recovery's clean-up** (its five parts) and two recoveries settled by your devices as witnesses (0453: H2).

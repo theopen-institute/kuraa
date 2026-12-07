@@ -20,7 +20,7 @@ import { codeFeature, outputTimings } from '@kuraa-writer/code';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
-import { createPerson, type Person } from '../src/peers/person.js';
+import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
 import { ANOTHER_COPY_HERE, type PeerOptions } from '../src/peers/peers.js';
 import type { RunOptions } from '../src/runner.js';
@@ -142,7 +142,7 @@ async function deviceOfSomeone(owner: RunningHost, name: string, o: { above?: st
   await owner.host.peers!.node.identity.takeRecords([
     ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
     signRecord({ kind: 'signs', workspace: ws, subject: hexOf(key), proof: sign(signsMessage(hexOf(device)), key), name }, device),
-    signRecord({ kind: 'vouch', workspace: ws, subject: hexOf(key), person: person.id, personKey: hexOf(person), name, proof: sign(m, person), keyProof: sign(m, key) }, device),
+    signRecord({ kind: 'vouch', workspace: ws, subject: hexOf(key), person: person.id, personKey: hexOf(person), name, proof: sign(m, identityKeyOf(person)), keyProof: sign(m, key) }, device),
   ]);
   await owner.host.peers!.setRole(person.id, 'member');
   return hexOf(device);
@@ -1115,7 +1115,7 @@ describe('equal members, and forks', () => {
       // identity is given, so Peers.revokeOwn, which reads it from its file, is done here by hand).
       const old = signingKeyFor(dirB).publicKey.toString('hex');
       const node = a.host.peers!.node;
-      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), ada.secretKey).toString('hex'), await node.branchTips());
+      await node.identity.revokeKey(ada.id, ada.publicKey.toString('hex'), old, crypto.sign(revokeKeyMessage(old), identityKeyOf(ada).secretKey).toString('hex'), await node.branchTips());
       await node.membersChanged();
       await until(async () => (await b.host.peers!.status()).removed, 20_000, 'the phone takes its removal');
       return { ada, a, b, dirA, dirB, phone, old };

@@ -327,6 +327,9 @@ export const S = {
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
     recoveryHere: 'Your recovery key is on this device only.',
     recoverySaved: 'Your recovery key is saved elsewhere.',
+    /** Where this device keeps your identity's key (0454). */
+    identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes. Copy your identity now and keep it in a password manager: you paste it when something needs it.',
+    identityKeyElsewhere: 'Your identity’s key is not kept on this device. When something needs it, you are asked to paste your identity line.',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device, and Kuraa was never told it is saved elsewhere. If you have it, say so; if not, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',
@@ -806,6 +809,15 @@ export const S = {
   },
 
   // Confirming a change with the passkey, signed in on a server (0174, step 2).
+  /** Your identity's line, asked for one act on a device that keeps its key nowhere (0454). */
+  identityLine: {
+    title: 'Paste your identity',
+    about: 'Your identity’s key is not kept on this device, and this needs it. Paste your identity line (kuraa-id:…): it is used for this alone and kept nowhere.',
+    label: 'Your identity line',
+    placeholder: 'kuraa-id:…',
+    use: 'Use it',
+  },
+
   present: {
     title: 'Confirm with your passkey',
     about: 'Changes to who is in the workspace and who reads what are signed by a key of yours that only your passkey unlocks, here in your browser. The server cannot make them for you.',

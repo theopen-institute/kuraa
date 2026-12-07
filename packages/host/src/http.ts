@@ -1488,7 +1488,13 @@ export function requestUrl(req: IncomingMessage): URL | null {
 }
 
 export function createRequestHandler(host: Host) {
-  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  // An identity line pasted for this request (0454), held for it alone.
+  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => (req.headers['x-kuraa-identity'] ? personKeys().then((m) => m.pastedFor(req.headers, act)) : act());
+  return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
+    if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
+    return true;
+  });
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const url = requestUrl(req);
     if (!url) {
       send(res, 400, { error: 'Bad request' });
@@ -1540,7 +1546,7 @@ export function createRequestHandler(host: Host) {
       else res.end();
     }
     return true;
-  };
+  }
 }
 
 /**

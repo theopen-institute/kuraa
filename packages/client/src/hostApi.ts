@@ -2,6 +2,7 @@
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
 import type { IdentityArrived, PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
+import { IDENTITY_LINE_HEADER, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
@@ -56,6 +57,12 @@ export class HostApi {
         const b = body as { error?: string | { message?: string }; message?: string };
         msg = (typeof b.error === 'object' ? b.error?.message : b.error) ?? b.message ?? msg;
       } catch { /* not JSON */ }
+      // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
+      const headers = (init.headers ?? {}) as Record<string, string>;
+      if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER]) {
+        const line = await identityLineFor(msg);
+        if (line) return this.req(path, { ...init, headers: { ...headers, [IDENTITY_LINE_HEADER]: line } });
+      }
       throw new ApiError(res.status, msg, body);
     }
     return res;

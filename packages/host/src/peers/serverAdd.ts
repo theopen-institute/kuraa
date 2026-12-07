@@ -19,6 +19,7 @@ import { hkdf } from '../crypto.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { readEvent, resolve, type KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';
+import { IdentityKeyNeeded } from './person.js';
 import { SECRET } from './serverLine.js';
 
 export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from './serverLine.js';
@@ -47,11 +48,11 @@ export interface AsIdentity {
   proof: string;
 }
 
-/** An identity, as a computer of its person holds it: enough to sign for a request. */
+/** An identity, as a computer of its person holds it: enough to sign for a request (its secret half null where not here: 0454). */
 export interface IdentitySigner {
   name: string;
   events: KeyEvent[];
-  secretKey: Buffer;
+  secretKey: Buffer | null;
 }
 
 /** An identity a request was checked to come from (0451): its id, name and log, and the key that signed. */
@@ -93,6 +94,7 @@ const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(
 
 /** An identity's word for a request on the connection whose handshake hash is `hash`. */
 export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
+  if (!who.secretKey) throw new IdentityKeyNeeded();
   return { name: who.name, events: who.events, proof: crypto.sign(proofMessage(hash, who.name), who.secretKey).toString('hex') };
 }
 

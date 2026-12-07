@@ -11,6 +11,7 @@
 //   copied somewhere safe and then removed from this computer (recoverySaved):
 //   while it is here, whoever takes the computer takes both.
 // - Their signing key on each computer (below): what signs their commits there.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -21,12 +22,18 @@ import { P256_KEY, ED25519_KEY, verifyHex } from './keyKinds.js';
 import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver } from '../files.js';
+import { systemKeyStore } from '../credentials.js';
+import { HttpError } from '../errors.js';
 
 export interface Person {
   name: string;
   /** The identity's key now: what it signs with. */
   publicKey: Buffer;
-  secretKey: Buffer;
+  /**
+   * Its secret half, where this computer has it (0454): from the system's key store, the file (development, a host with
+   * no app), held in memory, or a line pasted for this act; null where it has none (identityKeyOf says so).
+   */
+  secretKey: Buffer | null;
   /** The identity's ID: never changes. */
   id: string;
   /** Its log (kel.ts), as this computer knows it. */
@@ -67,26 +74,135 @@ function nextRecoveryFile(person: string): string {
   return join(dirname(person), 'recovery.next.json');
 }
 
-/** A log, checked: its events, its ID, and that `key` is its key now. Null if not. */
-function checkLog(list: unknown, key: KeyPair): { id: string; events: KeyEvent[] } | null {
+/** A log, checked: its events, its ID, and that `key` (where given) is its key now. Null if not. */
+function checkLog(list: unknown, key: KeyPair | null): { id: string; events: KeyEvent[]; current: string } | null {
   if (!Array.isArray(list)) return null;
   const state = resolve(list.map(readEvent).filter((e): e is KeyEvent => !!e));
-  if (!state || state.disputed || state.current !== key.publicKey.toString('hex')) return null;
-  return { id: state.id, events: state.events };
+  if (!state || state.disputed || (key && state.current !== key.publicKey.toString('hex'))) return null;
+  return { id: state.id, events: state.events, current: state.current };
 }
 
-export async function readPerson(file = personFile()): Promise<Person | null> {
-  let p: { name?: unknown; secretKey?: unknown; events?: unknown };
+// Where the identity's secret half is kept (0454) -------------------------------
+//
+// On a device's app: in the system's key store (the Keychain, Credential Manager, the Secret Service; this device only),
+// never in a file: person.json keeps the name and the log, the public half, and the name of its secret in the store.
+// Where the app has no key store, nowhere: the person keeps the identity line and pastes it for an act that needs it
+// (withIdentityLine: held for that act, never written), and one made or brought here is held in memory until the host
+// stops. Development (`KURAA_PERSON`) and a host with no app (a server's, the command line's, `pnpm dev`) keep it in
+// the file, as before; a person kept in a file from before is moved to the store as it is first read (where there is
+// none, it stays in its file until there is: the only copy is never let go of).
+
+/** Where the identity's secret half is kept: the system's key store, its file, or memory alone. */
+export type IdentityHome = 'store' | 'file' | 'memory';
+
+let underApp = false;
+let development = false;
+
+/**
+ * Whether this host runs under a device's app (set by the hub, 0454), where the identity's key is never written to a
+ * file; `dev`, that it is development all the same (`KURAA_PERSON`, the tests'), which keeps it in its file.
+ */
+export function identityUnderApp(app: boolean, dev = !!process.env.KURAA_PERSON): void {
+  underApp = app;
+  development = dev;
+}
+
+/** Where the identity kept at `file` keeps its secret half. Another file than this computer's (a seat's) keeps it there. */
+export function identityHome(file = personFile()): IdentityHome {
+  if (!underApp || development || file !== personFile()) return 'file';
+  return systemKeyStore() ? 'store' : 'memory';
+}
+
+/** Secret halves made or brought here with nowhere to keep them, by public key: until the host stops. */
+const heldHere = new Map<string, Buffer>();
+/** Identity keys pasted for the act in hand (withIdentityLine). */
+const pastedNow = new AsyncLocalStorage<KeyPair[]>();
+
+/**
+ * Said where an act needs the identity's key and this computer has none: the person pastes their identity line, and
+ * the page asks again with it (`x-kuraa-identity`: pastedFor). 428, saying `needIdentity`.
+ */
+export class IdentityKeyNeeded extends HttpError {
+  readonly needIdentity = true;
+  constructor() {
+    super(428, 'Your identity’s key is not kept on this device: paste your identity line to do this');
+  }
+}
+
+/** The header a request carries an identity line pasted in (withIdentityLine), for that request alone. */
+export const IDENTITY_LINE_HEADER = 'x-kuraa-identity';
+
+/** Answer a request with the identity line it carries, if any (IDENTITY_LINE_HEADER); refused (400) where it is not one. */
+export function pastedFor<T>(headers: Record<string, string | string[] | undefined>, act: () => Promise<T>): Promise<T> {
+  const line = headers[IDENTITY_LINE_HEADER];
+  if (typeof line !== 'string' || !line) return act();
   try {
-    p = JSON.parse(await readFile(file, 'utf8')) as typeof p;
+    return withIdentityLine(line, act);
+  } catch (e) {
+    return Promise.reject(new HttpError(400, (e as Error).message));
+  }
+}
+
+/** The identity's key pair, to sign with; IdentityKeyNeeded where this computer has not its secret half. */
+export function identityKeyOf(p: Person): KeyPair {
+  if (!p.secretKey) throw new IdentityKeyNeeded();
+  return { publicKey: p.publicKey, secretKey: p.secretKey };
+}
+
+/**
+ * Do `act` with the identity line pasted (exportPerson's), its key held for that act alone and never written: what
+ * reads the identity in it finds its secret half, where the line's key is the identity's now.
+ */
+export function withIdentityLine<T>(line: string, act: () => Promise<T>): Promise<T> {
+  const { key } = decodeLine(line, 'kuraa-id', 'an identity');
+  return pastedNow.run([...(pastedNow.getStore() ?? []), key], act);
+}
+
+type Kept = { name?: unknown; secretKey?: unknown; events?: unknown; keyStore?: unknown; id?: unknown };
+
+async function keptAt(file: string): Promise<Kept | null> {
+  try {
+    const v = JSON.parse(await readFile(file, 'utf8')) as unknown;
+    return v && typeof v === 'object' ? (v as Kept) : null;
   } catch {
     return null;
   }
+}
+
+/** The secret half of `current`, from wherever it is: pasted for this act, the file, memory, the key store. */
+async function secretOf(kept: Kept, current: string): Promise<Buffer | null> {
+  const pasted = pastedNow.getStore()?.find((k) => k.publicKey.toString('hex') === current);
+  if (pasted) return pasted.secretKey;
+  const inFile = keyFromSecret(kept.secretKey);
+  if (inFile && inFile.publicKey.toString('hex') === current) return inFile.secretKey;
+  const held = heldHere.get(current);
+  if (held) return held;
+  const ks = systemKeyStore();
+  if (ks && typeof kept.keyStore === 'string') {
+    try {
+      const k = keyFromSecret(await ks.store.get(kept.keyStore));
+      if (k && k.publicKey.toString('hex') === current) return k.secretKey;
+    } catch (e) {
+      ks.log(`identity: the key store did not give its key: ${(e as Error).message}`);
+    }
+  }
+  return null;
+}
+
+export async function readPerson(file = personFile()): Promise<Person | null> {
+  const p = await keptAt(file);
+  if (!p || typeof p.name !== 'string') return null;
   const k = keyFromSecret(p.secretKey);
-  if (typeof p.name !== 'string' || !k) return null;
-  if (p.events === undefined) return upgrade(file, p.name, k);
+  if (p.events === undefined) return k ? upgrade(file, p.name, k) : null;
   const log = checkLog(p.events, k);
-  return log ? { name: p.name, ...k, ...log } : null;
+  if (!log) return null;
+  const person: Person = { name: p.name, id: log.id, events: log.events, publicKey: Buffer.from(log.current, 'hex'), secretKey: await secretOf(p, log.current) };
+  // Kept in its file from before, where a key store is to keep it now: moved, and the file written without it. Never
+  // to memory alone (an app with no key store): that would lose the only copy when Kuraa closes.
+  if (k && identityHome(file) === 'store') {
+    await write(file, person).catch((e: Error) => systemKeyStore()?.log(`identity: not yet moved to the key store: ${e.message}`));
+  }
+  return person;
 }
 
 /**
@@ -97,18 +213,52 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
 async function upgrade(file: string, name: string, k: KeyPair): Promise<Person> {
   const recovery = await keptKey(recoveryFile(file));
   const events = [incept(k, recovery, 0)];
-  const p: Person = { name, ...k, ...checkLog(events, k)! };
+  const p: Person = { name, ...k, ...logOf(events, k) };
   await write(file, p);
   return p;
+}
+
+/**
+ * What person.json says of `p`, its secret half kept where it is to be first (identityHome): in the file only there;
+ * in the key store, named by its public key, the file naming it; in memory. `before`: what the file said, whose
+ * key-store name stays where this computer has not the secret half (another program's host, `pnpm dev`, beside the app).
+ */
+async function personBody(file: string, p: Person, before: Kept | null): Promise<{ body: string; stored: string | null }> {
+  const fields = { name: p.name, id: p.id, events: p.events };
+  const pub = p.publicKey.toString('hex');
+  const home = identityHome(file);
+  if (home === 'file' && p.secretKey) return { body: keyJson({ publicKey: p.publicKey, secretKey: p.secretKey }, fields), stored: null };
+  if (home === 'store' && p.secretKey) {
+    const ks = systemKeyStore()!;
+    const name = `${ks.prefix}identity/${pub}`;
+    await ks.store.set(name, p.secretKey.toString('hex'));
+    return { body: JSON.stringify({ ...fields, publicKey: pub, keyStore: name }), stored: name };
+  }
+  if (home === 'memory' && p.secretKey) heldHere.set(pub, p.secretKey);
+  const named = before && before.id === p.id && typeof before.keyStore === 'string' && before.keyStore.endsWith(`/${pub}`) ? { keyStore: before.keyStore } : {};
+  return { body: JSON.stringify({ ...fields, publicKey: pub, ...named }), stored: null };
 }
 
 /** The identity written beside its file and renamed over it (0453, M5): the only copy of its key is never half written. */
 async function write(file: string, p: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
+  const before = await keptAt(file);
+  const { body, stored } = await personBody(file, p, before);
   const tmp = `${file}.${process.pid}-${crypto.randomBytes(6).toString('hex')}.tmp`;
-  await writeFile(tmp, keyJson(p, { name: p.name, id: p.id, events: p.events }), { mode: 0o600 });
+  await writeFile(tmp, body, { mode: 0o600 });
   await chmod(tmp, 0o600);
   await renameOver(tmp, file);
+  // The same identity's key before (moved, recovered) taken out of the store; another identity's stays, kept aside.
+  const ks = systemKeyStore();
+  if (ks && stored && before?.id === p.id && typeof before.keyStore === 'string' && before.keyStore !== stored) await ks.store.remove(before.keyStore).catch(() => undefined);
+}
+
+/** Made only where no identity is kept (createOnly), its secret half kept first where it is kept (personBody): false, and that undone, where one was. */
+async function createOnlyPerson(file: string, p: Person): Promise<boolean> {
+  const { body, stored } = await personBody(file, p, null);
+  if (await createOnly(file, body)) return true;
+  if (stored) await systemKeyStore()?.store.remove(stored).catch(() => undefined);
+  return false;
 }
 
 /**
@@ -121,10 +271,7 @@ export async function renamePerson(name: string, file = personFile()): Promise<P
   const p = await readPerson(file);
   if (!p || p.name === to) return p;
   const renamed: Person = { ...p, name: to };
-  const tmp = `${file}.${process.pid}-${crypto.randomBytes(6).toString('hex')}.tmp`;
-  await writeFile(tmp, keyJson(renamed, { name: to, id: renamed.id, events: renamed.events }), { mode: 0o600 });
-  await chmod(tmp, 0o600);
-  await renameOver(tmp, file);
+  await write(file, renamed);
   return renamed;
 }
 
@@ -144,19 +291,32 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   const k = crypto.keyPair();
   const recovery = crypto.keyPair();
   const events = [incept(k, recovery)];
-  const p: Person = { name: name.trim(), ...k, ...checkLog(events, k)! };
-  if (!(await createOnly(file, keyJson(p, { name: p.name, id: p.id, events: p.events })))) throw new Error(`There is a person's key already: ${file}`);
+  const p: Person = { name: name.trim(), ...k, ...logOf(events, k) };
+  if (!(await createOnlyPerson(file, p))) throw new Error(`There is a person's key already: ${file}`);
   // Written only once the identity is this one's (two made at once: the other's is refused above).
   // A recovery key left by an identity no longer here: kept aside, never lost.
   await aside(recoveryFile(file));
   // Its recovery key written, or the identity not kept (0453, M4): one committed to a key kept nowhere could never be recovered.
   const kept = await createOnly(recoveryFile(file), keyJson(recovery)).catch(() => false);
   if (!kept) {
-    await rm(file, { force: true });
+    await forget(file);
     throw new Error('The recovery key could not be kept beside the identity, so no identity was made: try again');
   }
   await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   return p;
+}
+
+/** A log made here, of `key`: its ID and events. */
+function logOf(events: KeyEvent[], key: KeyPair): { id: string; events: KeyEvent[] } {
+  const log = checkLog(events, key)!;
+  return { id: log.id, events: log.events };
+}
+
+/** An identity's file taken out, and its secret half from the key store where it names one. */
+async function forget(file: string): Promise<void> {
+  const kept = await keptAt(file);
+  await rm(file, { force: true });
+  if (typeof kept?.keyStore === 'string') await systemKeyStore()?.store.remove(kept.keyStore).catch(() => undefined);
 }
 
 /** A public key as hex: 32 bytes. */
@@ -175,8 +335,8 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
   const recovery = publicKeyOf(recoveryPublic);
   const k = crypto.keyPair();
   const events = [incept(k, recovery)];
-  const p: Person = { name: name.trim(), ...k, ...checkLog(events, k)! };
-  if (!(await createOnly(file, keyJson(p, { name: p.name, id: p.id, events: p.events })))) throw new Error(`There is a person's key already: ${file}`);
+  const p: Person = { name: name.trim(), ...k, ...logOf(events, k) };
+  if (!(await createOnlyPerson(file, p))) throw new Error(`There is a person's key already: ${file}`);
   return p;
 }
 
@@ -186,7 +346,7 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
  * computer to take it from this one; an older Kuraa reading the line passes it over.
  */
 export function exportPerson(p: Person, you?: unknown): string {
-  return `kuraa-id:${Buffer.from(JSON.stringify({ name: p.name, secretKey: p.secretKey.toString('hex'), events: p.events, ...(you ? { you } : {}) })).toString('base64url')}`;
+  return `kuraa-id:${Buffer.from(JSON.stringify({ name: p.name, secretKey: identityKeyOf(p).secretKey.toString('hex'), events: p.events, ...(you ? { you } : {}) })).toString('base64url')}`;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -263,7 +423,7 @@ export async function importPerson(code: string, file = personFile()): Promise<P
   if (now && now.id === log.id && now.events.length >= log.events.length) return now;
   // The same identity recovered elsewhere since: the recovery key here was the one used, and is its key now.
   if (now && now.id === log.id) await rm(recoveryFile(file), { force: true });
-  const p: Person = { name, ...key, ...log };
+  const p: Person = { name, ...key, id: log.id, events: log.events };
   await replace(file, p);
   return p;
 }
@@ -360,7 +520,7 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   // Checked before anything here changes (a recovery key already used, or another identity's, is refused).
   const nextRecovery = crypto.keyPair();
   const log = [...state.events, rotate(state.events, key, nextRecovery, keep.filter((k) => k !== oldKey), Date.now())];
-  const p: Person = { name, ...key, ...checkLog(log, key)! };
+  const p: Person = { name, ...key, ...logOf(log, key) };
   // The next recovery key kept before the identity that commits to it (0453, M4): stopped between the two, the identity
   // is as it was, or its next key is here (recoveryKeyHere takes it up).
   await writePrivate(nextRecoveryFile(file), keyJson(nextRecovery));
@@ -391,7 +551,7 @@ export async function recoverPersonFor(line: string, keep: string[], nextRecover
   const state = resolve(now.events);
   if (!state || nextDigest(key.publicKey.toString('hex')) !== state.events[state.events.length - 1]!.next) throw new Error('This recovery key is not the one this identity is waiting for (another identity’s, or one used already)');
   const log = [...state.events, rotate(state.events, key, publicKeyOf(nextRecoveryPublic), keep, Date.now())];
-  const p: Person = { name: now.name || name, ...key, ...checkLog(log, key)! };
+  const p: Person = { name: now.name || name, ...key, ...logOf(log, key) };
   await write(file, p);
   return p;
 }
@@ -423,13 +583,13 @@ export interface Vouched {
 export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean } = {}): Vouched {
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
   const held = o.held === true;
-  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), p.secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
+  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), identityKeyOf(p).secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
 }
 
 /** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
 export function approveFor(p: Person, server: string, code: string, seat: string): string {
   for (const k of [server, code, seat]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
-  return crypto.sign(approveMessage(server, code, seat, p.id), p.secretKey).toString('hex');
+  return crypto.sign(approveMessage(server, code, seat, p.id), identityKeyOf(p).secretKey).toString('hex');
 }
 
 /** An identity's key, of either kind (0454). */
@@ -444,7 +604,7 @@ export function approvalCounts(v: Vouched, approval: unknown, server: string, co
 /** Who this identity is, to a server, for one code there (records.ts, approveWhoMessage; 0453, L1). */
 export function whoFor(p: Person, server: string, code: string): { person: string; personKey: string; proof: string } {
   for (const k of [server, code]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
-  return { person: p.id, personKey: p.publicKey.toString('hex'), proof: crypto.sign(approveWhoMessage(server, code, p.id), p.secretKey).toString('hex') };
+  return { person: p.id, personKey: p.publicKey.toString('hex'), proof: crypto.sign(approveWhoMessage(server, code, p.id), identityKeyOf(p).secretKey).toString('hex') };
 }
 
 /** Whether `who` (whoFor) is the identity whose log is `known`, by its key now, for this code on this server. */
@@ -595,7 +755,7 @@ export async function revokeKey(key: string, file = personFile()): Promise<void>
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
   if (key === (await signingKey()).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
-  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), p.secretKey).toString('hex'), by: p.publicKey.toString('hex') });
+  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), identityKeyOf(p).secretKey).toString('hex'), by: p.publicKey.toString('hex') });
 }
 
 /**
@@ -624,7 +784,8 @@ export function keysTogether(all: KeysKnown[]): KeysKnown {
 export interface PersonInfo {
   /** This computer's signing key. */
   signing: string;
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing' } | null;
+  /** `keyHere` (0454): where this device keeps the identity's key (the key store, its file, memory until the host stops), or null: nowhere. */
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
@@ -652,7 +813,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState() },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(), keyHere: p.secretKey ? identityHome() : null },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null })),
     removed,
   };
@@ -703,7 +864,7 @@ export async function ownRevocation(file = personFile()): Promise<Revoked | null
   const p = await readPerson(file);
   if (!p) return null;
   const key = (await signingKey(signingFile(file))).publicKey.toString('hex');
-  return { key, proof: crypto.sign(revokeKeyMessage(key), p.secretKey).toString('hex'), by: p.publicKey.toString('hex') };
+  return { key, proof: crypto.sign(revokeKeyMessage(key), identityKeyOf(p).secretKey).toString('hex'), by: p.publicKey.toString('hex') };
 }
 
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */
@@ -711,6 +872,7 @@ export async function deleteKeys(file = personFile()): Promise<string[]> {
   const dir = dirname(file);
   const names = await readdir(dir).catch(() => [] as string[]);
   const gone = names.filter((n) => KEY_FILES.some((k) => n === k || n.startsWith(`${k}.replaced-`) || (n.startsWith(`${k}.`) && n.endsWith('.tmp'))));
-  for (const n of gone) await rm(join(dir, n), { force: true });
+  // An identity's secret half in the key store (0454) goes with the file naming it.
+  for (const n of gone) await forget(join(dir, n));
   return gone;
 }

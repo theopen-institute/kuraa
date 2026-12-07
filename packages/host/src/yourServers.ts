@@ -22,7 +22,7 @@ import { SERVER_KEY, serverSetting } from './you.js';
 const talk = () => import('./peers/serverAdd.js');
 
 /** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
-export function serversKey(person: Pick<Person, 'secretKey'>): Buffer {
+export function serversKey(person: { secretKey: Buffer }): Buffer {
   return hkdf('sha256', person.secretKey, 'kuraa-your-servers', 'seal/1', 32);
 }
 
@@ -107,7 +107,7 @@ export class YourServers {
     // Your settings key (made where this computer has none), those it replaced, and the key made from your identity's
     // before 0454: what opens only with one but the first is sealed again with it.
     const key = await ensureSealKey();
-    const keys = [key, ...(await sealKeys()).filter((k) => !k.equals(key)), serversKey(person)];
+    const keys = [key, ...(await sealKeys()).filter((k) => !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
     const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
     const stale = opened.filter((s) => s.stale);
     const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);

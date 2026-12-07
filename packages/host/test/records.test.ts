@@ -219,7 +219,7 @@ describe('records a device makes about itself', () => {
     expect(renamed.name).toBe('Peter Graif');
     const read = (await readPerson(file))!;
     expect(read.name).toBe('Peter Graif');
-    expect(read.secretKey.equals(made.secretKey) && read.id === made.id && read.events.length === made.events.length).toBe(true);
+    expect(!!read.secretKey && !!made.secretKey && read.secretKey.equals(made.secretKey) && read.id === made.id && read.events.length === made.events.length).toBe(true);
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(readdirSync(dirname(file)).filter((f) => f.includes('.kuraa-tmp-') || f.endsWith('.tmp'))).toEqual([]);
     // Said again by one computer alone: the other's key, last vouched for with the old name, goes by the new one too.

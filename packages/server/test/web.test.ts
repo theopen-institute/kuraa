@@ -576,7 +576,7 @@ describe('a server’s web side (0170)', () => {
     expect((await browser.call('/auth/api/recover/finish', { ask: r.body.ask, response: browser.passkeys.create(r.body.options, s.origin) })).status).toBe(200);
     expect((await browser.call('/auth/api/me')).body).toMatchObject({ name: 'Dee', kind: 'browser' });
     expect(existsSync(join(dir, 'person.json'))).toBe(false);
-    expect(filesWith(kept.secretKey.toString('hex').slice(0, 64), join(data, 'seats'))).toEqual([]);
+    expect(filesWith(kept.secretKey!.toString('hex').slice(0, 64), join(data, 'seats'))).toEqual([]);
     expect(s.web!.seats.get(seatId)?.kind).toBe('browser');
   }, 120_000);
 

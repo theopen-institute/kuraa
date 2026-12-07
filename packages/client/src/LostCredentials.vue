@@ -3,11 +3,11 @@
 // to end with): each credential kept here travels to your devices (0440), so the lost one had it too. Listed by the
 // component that keeps it and its account, each with what to do where it was made. Kuraa cannot revoke them; it says which.
 import { onMounted, shallowRef } from 'vue';
-import type { PersonShell } from './shell.js';
+import type { LostCredential, PersonShell } from './shell.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ person: PersonShell }>();
-const list = shallowRef<{ name: string; account: string | null }[]>([]);
+const list = shallowRef<LostCredential[]>([]);
 onMounted(async () => {
   list.value = await props.person.credentials();
 });
@@ -17,7 +17,7 @@ onMounted(async () => {
   <section v-if="list.length" class="lost-credentials" data-testid="lost-credentials">
     <p class="menu-facts">{{ S.account.lostCredentials }}</p>
     <ul>
-      <li v-for="c in list" :key="c.name" class="menu-facts" :data-testid="`lost-credential:${c.name}`">{{ S.account.credentialAdvice(c.name, c.account) }}</li>
+      <li v-for="c in list" :key="c.name" class="menu-facts" :data-testid="`lost-credential:${c.name}`">{{ S.account.credentialAdvice(c) }}</li>
     </ul>
   </section>
 </template>

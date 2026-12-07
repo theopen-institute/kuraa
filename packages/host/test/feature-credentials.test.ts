@@ -14,6 +14,7 @@ import { defineHost, route } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { checkedFetch, refusal, type NetworkRule } from '../src/network.js';
 import { manifestOf } from './manifest-of.js';
+import { withBackups } from './backupStore.js';
 
 const GIVEN = z.object({ secret: z.string(), account: z.object({ name: z.string() }) }).nullable();
 const PERSON_KEY = defineRoute({ method: 'GET', path: 'person-key', reply: GIVEN });
@@ -29,6 +30,7 @@ const keyed = defineHost({
     {
       name: 'key',
       label: 'API key',
+      revoke: 'At example.org, delete the key Kuraa uses, and enter a new one.',
       travels: true,
       hosts: ['api.example.org'],
       async check({ secret }) {
@@ -122,6 +124,25 @@ describe('a feature’s credential (0417’s credentials step)', () => {
     expect((await json(`/api/credentials?name=${encodeURIComponent(NAME)}`, { method: 'DELETE' })).status).toBe(200);
     expect((await json('/api/features/keyed/person-key')).body).toBeNull();
     expect((await json('/api/features/keyed/told')).body).toEqual({ person: 2, workspace: 2 });
+  });
+
+  it('is listed for a recovery with its component and what that component says to do where it was made (0474)', async () => {
+    // A backup's token too, kept by site: its kind's word, and the site it is for.
+    await running.close();
+    const backups = withBackups();
+    running = await startHost({
+      dir,
+      managePerson: true,
+      ...backups,
+      features: [keyed, ...backups.features],
+      manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.1' } }), ...backups.manifests],
+      run: { engines: [], components: [] },
+    });
+    expect((await json('/api/credentials', { method: 'POST', body: JSON.stringify({ name: NAME, secret: 'k-1' }) })).status).toBe(200);
+    expect((await json('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'online/example.invalid', secret: 'a-token' }) })).status).toBe(200);
+    const listed = (await json('/api/person/credentials')).body.credentials as Record<string, unknown>[];
+    expect(listed).toContainEqual({ name: NAME, account: 'ana', label: 'keyed', revoke: 'At example.org, delete the key Kuraa uses, and enter a new one.' });
+    expect(listed).toContainEqual(expect.objectContaining({ name: 'online/example.invalid', label: 'Personal backup', site: 'example.invalid', revoke: 'Revoke the token you gave Kuraa there, and give a new one.' }));
   });
 
   it('is reached by its parts’ fetch only where the manifest says "network"', async () => {

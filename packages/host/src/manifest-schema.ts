@@ -5,6 +5,7 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
+import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel';
 import { FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
@@ -64,6 +65,10 @@ const part = (name: string, what: string) => z.string({ error: `its "${name}" is
 const LANGUAGES = 'its "languages" are the paths of files in its package: ["./fr.json"]';
 const EXPORT_STYLES = 'its "exportStyles" are the paths of folders in its package, each a style\'s, holding its style.yml: ["./styles/manuscript"]';
 const LABEL = 'its "label" is its name for people, up to 60 characters';
+const ACKNOWLEDGES = `its "acknowledges" are the open-source projects it rests on, each { name, licence, url, about, group } (group one of ${ACKNOWLEDGMENT_GROUPS.join(', ')})`;
+const acknowledged = z
+  .object({ name: z.string({ error: ACKNOWLEDGES }), licence: z.string({ error: ACKNOWLEDGES }), url: z.string({ error: ACKNOWLEDGES }), about: z.string({ error: ACKNOWLEDGES }), group: z.enum(ACKNOWLEDGMENT_GROUPS, { error: ACKNOWLEDGES }) }, { error: ACKNOWLEDGES })
+  .refine((a) => acknowledgmentProblem(a) === null, { error: (iss) => acknowledgmentProblem(iss.input) ?? ACKNOWLEDGES });
 const DESCRIPTION = 'its "description" is a sentence on what it does, for Settings, up to 300 characters';
 const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is on where nothing says otherwise (a workspace, you or this device, by its "scope")';
 /** Where a feature is switched on (0417 §10): a workspace (the default), a person, a device. */
@@ -120,6 +125,10 @@ export const manifestSchema = z
         .min(1, { error: EXPORT_STYLES })
         .optional()
         .describe('Its export styles (0471): folders in its package, each a style (its style.yml and the files it brings, as a workspace keeps one in .kuraa/styles/), the folder named as the style is (./styles/manuscript). Data, never run; offered in the Export panel and copied into a workspace when used.'),
+      acknowledges: z
+        .array(acknowledged, { error: ACKNOWLEDGES })
+        .optional()
+        .describe('The open-source projects it rests on (0267), for Settings › Acknowledgments, while it is loaded: a library its page part or host half brings, or a program it runs where it is installed (group "programs"). Data: a page part says its own here (0474), as a host half may in its code.'),
       runtimes: z
         .array(z.enum(RUNTIMES, { error: RUNTIMES_SAID }), { error: RUNTIMES_SAID })
         .min(1, { error: RUNTIMES_SAID })

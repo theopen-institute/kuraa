@@ -2135,7 +2135,8 @@ export class Hub {
 
   /**
    * The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments, beside the core's:
-   * its features' (a tablet's among them) and its formats' services'. Anyone's to see, as the app's own list is.
+   * its features' (a tablet's among them), its formats' services' and what each manifest says (0474: a page part's own,
+   * the editor's emoji picker). Anyone's to see, as the app's own list is.
    */
   async acknowledgments(): Promise<Acknowledgment[]> {
     const out: Acknowledgment[] = [];
@@ -2145,6 +2146,10 @@ export class Hub {
     }
     for (const f of this.o.hosts?.features ?? []) {
       for (const a of acknowledgmentsOf(f.acknowledges, (why) => this.log(`the feature ${f.id}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
+    }
+    for (const m of this.o.hosts?.manifests ?? []) {
+      const { id, acknowledges } = m as { id?: unknown; acknowledges?: unknown };
+      for (const a of acknowledgmentsOf(acknowledges, (why) => this.log(`the component ${String(id)}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
     }
     return out;
   }

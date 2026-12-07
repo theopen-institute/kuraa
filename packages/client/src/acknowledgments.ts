@@ -2,7 +2,8 @@
 // in Kuraa; each with its licence and a link to it. What each does here is said in strings.ts
 // (S.acknowledgments.about). Kept to the projects a part of the app rests on, not every library: a project added or
 // dropped by a change is added or dropped here by it too. A component's are its own (`acknowledges`: Pandoc and
-// Typst the renderer's, R its engine's, Mermaid its block renderer's …), shown beside these while it is loaded. The
+// Typst the renderer's, R its engine's, Mermaid its block renderer's, the emoji picker the editor's manifest's: 0474 …),
+// shown beside these while it is loaded. The
 // programs last are not part of the app: each runs where it is installed.
 //
 // In each group, most important first: by how central a project is to what Kuraa is and does (ProseMirror before
@@ -40,7 +41,7 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: (Acknowledged | Co
       { id: 'reka', name: 'Reka UI', licence: 'MIT', url: 'https://reka-ui.com' },
       { id: 'dragAndDrop', name: 'Pragmatic drag and drop', licence: 'Apache-2.0', url: 'https://atlassian.design/components/pragmatic-drag-and-drop/' },
       { id: 'lucide', name: 'Lucide', licence: 'ISC', url: 'https://lucide.dev' },
-      { id: 'emojiPicker', name: 'emoji-picker-element', licence: 'Apache-2.0', url: 'https://github.com/nolanlawson/emoji-picker-element' },
+      { component: 'emoji-picker-element' },
     ],
   },
   {
@@ -63,7 +64,7 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: (Acknowledged | Co
       { id: 'unified', name: 'micromark and mdast', licence: 'MIT', url: 'https://unifiedjs.com' },
       { component: 'MiniSearch' },
       { component: 'Kokoro' },
-      { id: 'franc', name: 'franc', licence: 'MIT', url: 'https://github.com/wooorm/franc' },
+      { component: 'franc' },
     ],
   },
   {

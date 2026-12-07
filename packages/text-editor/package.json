@@ -38,6 +38,22 @@
     "may": [
       "workspace.live",
       "notify"
+    ],
+    "acknowledges": [
+      {
+        "name": "emoji-picker-element",
+        "licence": "Apache-2.0",
+        "url": "https://github.com/nolanlawson/emoji-picker-element",
+        "about": "Choosing an emoji for a document’s icon.",
+        "group": "editing"
+      },
+      {
+        "name": "franc",
+        "licence": "MIT",
+        "url": "https://github.com/wooorm/franc",
+        "about": "Telling which language a document is in, so that spelling and search suit it.",
+        "group": "documents"
+      }
     ]
   },
   "exports": {

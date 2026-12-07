@@ -529,7 +529,13 @@ other keys, never in a workspace, and given to its parts by `ctx.credential(name
 names `kuraa.host.credentials` (`"requires": { "kuraa.host.credentials": "1.0" }`), or the host leaves the credential
 out. With `seat:
 true`, a person using Kuraa in a browser signed in to a server enters it in their seat there, which keeps it on the
-server (`--no-seat-credentials` turns that off).
+server (`--no-seat-credentials` turns that off). `revoke` (1.1) says, as a sentence, what to do where the credential was
+made should it be in someone else's hands (*On example.org, delete the key Kuraa uses, and enter a new one.*): after a
+lost device is blocked, Kuraa lists each credential the device had with its component's sentence, else one of its own.
+
+What a component rests on, a library it brings or a program it runs, it names in `acknowledges` (each `{ name, licence,
+url, about, group }`), shown in Settings › Acknowledgments while it is loaded: in its manifest, for any component, a
+page part's too, or in its host half's code.
 
 ## Where it is on: scope
 

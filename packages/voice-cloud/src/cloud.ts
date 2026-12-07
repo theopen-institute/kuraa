@@ -65,6 +65,7 @@ export function cloudCredential(provider: CloudProvider, o: { fetchImpl?: typeof
     // Named with its service: one feature asks for a key for each ('API key for ElevenLabs').
     label: `${provider.key.label} for ${provider.label}`,
     reach: `Reading with ${provider.label} sends the passages read to ${provider.label}, from a workspace only once you say yes there. ${provider.privacy}`,
+    revoke: `In your ${provider.label} account, delete the API key Kuraa uses, and enter a new one.`,
     ...(provider.travels !== undefined ? { travels: provider.travels } : {}),
     hosts: provider.hosts,
     check: async ({ secret }, c) => {

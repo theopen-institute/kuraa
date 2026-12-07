@@ -413,17 +413,13 @@ export const S = {
     recoveredOthers: (names: string[]) => `${list(names)} ${names.length > 1 ? 'keep' : 'keeps'} syncing, as ${names.length > 1 ? 'devices' : 'a device'} of yours: your identity is kept on this one now.`,
     /** The list a recovery ends with (0454): the credentials the lost device had. */
     lostCredentials: 'The lost device had the credentials your devices share. Kuraa cannot revoke them: change each where it was made.',
-    /** What to do about one credential (its name as kept: `features.references-zotero/key`, `online/github.com`), and whose account it reaches. */
-    credentialAdvice: (name: string, account: string | null) => {
-      const who = account ? ` (${account})` : '';
-      const [folder = '', id = ''] = name.split('/');
-      const feature = folder.replace(/^features\./, '');
-      if (feature === 'device-remarkable') return `reMarkable${who}: on my.remarkable.com, remove the device Kuraa paired, then pair it again in Devices.`;
-      if (feature === 'references-zotero') return `Zotero${who}: on zotero.org, Settings › Security, delete the API key Kuraa uses, and enter a new one.`;
-      if (folder === 'online') return `Your backup on ${id}${who}: revoke the token you gave Kuraa there, and give a new one.`;
-      if (feature === 'voice-cloud') return `${id}${who}: delete the API key Kuraa uses in your account there, and enter a new one.`;
-      return `${id ? `${feature} (${id})` : feature}${who}: change it where it was made, and enter the new one in Kuraa.`;
-    },
+    /**
+     * What to do about one credential: the component that keeps it (by its name for people, else the name it is kept
+     * by), on which site for one kept by site, whose account it reaches, and what the component says to do where it was
+     * made (its `revoke`, 0474), else the core's sentence.
+     */
+    credentialAdvice: (c: { name: string; account: string | null; label?: string; site?: string; revoke?: string }): string =>
+      `${c.label ?? c.name}${c.site ? ` on ${c.site}` : ''}${c.account ? ` (${c.account})` : ''}: ${c.revoke ?? 'change it where it was made, and enter the new one in Kuraa.'}`,
     removedRecovered: (name: string) => `${name} is blocked, and your identity recovered.`,
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
@@ -1524,7 +1520,6 @@ export const S = {
       codemirror: 'Editing code and plain text, highlighted by its Lezer parsers.',
       dragAndDrop: 'Dragging files, cards and outline items into place.',
       lucide: 'The icons a document can have, beside its title and in the sidebar.',
-      emojiPicker: 'Choosing an emoji for a document’s icon.',
       pdfjs: 'Showing PDFs.',
       pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
       plex: 'The fonts a document is written in: IBM Plex Mono, Serif and Sans, by Mike Abbink at IBM with Bold Monday.',
@@ -1544,7 +1539,6 @@ export const S = {
       opaque: 'Pairing two computers by a short code of words, which cannot be guessed from what passes between them.',
       webauthn: 'Signing in to a server with a passkey.',
       unified: 'Reading Markdown.',
-      franc: 'Telling which language a text is in, so that search suits it.',
       tauri: 'The desktop app, around the system’s own web view.',
       node: 'Running the host, on a computer or a server.',
       bare: 'Running the host on a phone.',

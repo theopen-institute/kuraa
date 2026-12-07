@@ -44,6 +44,14 @@ export interface CredentialDeclaration<A extends CredentialAccount = CredentialA
   help?: string;
   /** What having it lets Kuraa do there, said before it is entered ('read and change everything in your reMarkable cloud'). */
   reach?: string;
+  /**
+   * What to do where it was made should it be in someone else's hands, said whole, as a sentence: how to take it away
+   * there and give Kuraa a new one ('On zotero.org, Settings › Security, delete the API key Kuraa uses, and enter a new
+   * one.'). Shown after a lost device is blocked (0454), beside the component's name and the account. Absent: a
+   * sentence of the core's, to change it where it was made.
+   * @since kuraa.host.credentials 1.1
+   */
+  revoke?: string;
   /** A name entered with it, where the service takes one (a git host's user name); absent: none is asked. */
   user?: { label: string; placeholder?: string };
   /**

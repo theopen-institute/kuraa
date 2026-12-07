@@ -29,6 +29,7 @@ export const gitBackup = contribute(BACKUPS, {
     user: { label: 'User name', placeholder: TOKEN_USER },
     travels: true,
     perSite: true,
+    revoke: 'Revoke the token you gave Kuraa there, and give a new one.',
     async check({ secret, user }) {
       const token = secret.trim();
       if (!token || /\s/.test(token)) throw new Error('A token is one word, as the site gave it.');

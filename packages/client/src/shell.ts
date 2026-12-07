@@ -142,6 +142,19 @@ export interface PersonInfo {
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */
+/**
+ * A credential kept here, as a recovery's list says it (0454): its name as kept (`features.references-zotero/key`,
+ * `online/github.com`), whose account it reaches, the component that keeps it by its name for people, the site for one
+ * kept by site, and what that component says to do where it was made (0474).
+ */
+export interface LostCredential {
+  name: string;
+  account: string | null;
+  label?: string;
+  site?: string;
+  revoke?: string;
+}
+
 export interface PersonShell {
   /** What happens once your identity is made or imported. */
   afterChange: string;
@@ -186,7 +199,7 @@ export interface PersonShell {
   /** Recover your identity with its recovery key, all its known keys staying yours but `drop`; an error message, or null. */
   recover(line: string, drop: string[], undo?: string[]): Promise<string | null>;
   /** The credentials kept here, which travel to your devices (0454: a recovery's list to end with). */
-  credentials(): Promise<{ name: string; account: string | null }[]>;
+  credentials(): Promise<LostCredential[]>;
   /** A code a browser on a server shows (0170): which server, and the key to vouch for; or an error message. */
   askServer(address: string, code: string): Promise<import('./api.js').ServerAsk | string>;
   /** Approve it, vouching for that key; an error message, or null. */

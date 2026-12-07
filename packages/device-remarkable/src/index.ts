@@ -206,6 +206,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
       // reMarkable counts each pairing as one of the account's devices, and may refuse one used on several computers:
       // it travels only where its person allows it first (0206: one computer for now, to be tried).
       travels: 'if-allowed',
+      revoke: 'On my.remarkable.com, remove the device Kuraa paired, then pair it again in Devices.',
       reach: 'Pairing lets Kuraa read and change everything in your reMarkable cloud: reMarkable offers nothing narrower. Kuraa adds documents only to a folder named Kuraa and changes nothing else unless you switch on changing it from Kuraa; even then, nothing is deleted for good. Nothing goes into a workspace unless you bring it in or link it.',
       check: ({ secret }, ctx) => {
         if (!reach && ctx.fetch) reach = ctx.fetch as FetchFunction;

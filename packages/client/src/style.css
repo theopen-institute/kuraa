@@ -914,6 +914,8 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .component-check > input[type='checkbox'] { margin: 0; cursor: pointer; }
 .component-check > input[type='checkbox']:disabled { cursor: default; }
 @media (pointer: coarse) { .component-check { min-height: 44px; } }
+/* A setting's box and its words, one label: a finger's height on a touch screen (0318), the box centred on the words. */
+@media (pointer: coarse) { .pref-check { min-height: 44px; } }
 .component-none { color: var(--muted); opacity: 0.6; cursor: default; }
 .component-action { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
 .component-links { display: flex !important; flex-wrap: wrap; gap: var(--sp-2) var(--sp-12); margin-top: 3px !important; }

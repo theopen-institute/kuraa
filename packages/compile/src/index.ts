@@ -14,7 +14,7 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, COMPILE_FOLDER, contribute, defineHost, route, type WorkspaceContext, type Json, type PartRoute, type Person } from '@kuraa-writer/host-kit';
 import { bookContents, compileFolder as compileFolderBook } from './compiling.js';
 import { CONTENTS, FILES, FOLDERS, HEADING, INCLUDE, SETTINGS, TARGET, TITLES } from './routes.js';
-import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, withIncluded, writeCompile, type FolderCompile } from './settings.js';
+import { afterDelete, afterRename, COMPILE_FILE, compileFileOf, compileFolder, emptyCompile as empty, isBookDocument, isCoverImage, isTemplate, readCompile, STYLE_ID, withIncluded, writeCompile, type FolderCompile } from './settings.js';
 
 export { COMPILE_FILE, emptyCompile, readCompile, writeCompile, type FolderCompile } from './settings.js';
 export type { BookContent, CompileRequest } from './compiling.js';
@@ -95,6 +95,11 @@ export const compileFeature = defineHost({
         if ('toc' in body) now.toc = body.toc === true;
         if ('numbering' in body) now.numbering = body.numbering ?? null;
         if ('separator' in body) now.separator = text(body.separator, 100);
+        if ('style' in body) {
+          const id = body.style?.trim() || null;
+          if (id && !STYLE_ID.test(id)) throw routeError('bad-request', `${id} is not the name of a style`);
+          now.style = id;
+        }
         if ('referenceDoc' in body) now.referenceDoc = file(body.referenceDoc, isTemplate, 'a Word document');
         if ('cover' in body) now.cover = file(body.cover, isCoverImage, 'an image');
         if (writeCompile(now) !== writeCompile(was)) {

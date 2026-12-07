@@ -10,8 +10,9 @@ import type { RenderFormat } from '@kuraa-writer/run-kit';
 export const LATEX = ['pdflatex', 'xelatex', 'lualatex', 'latexmk', 'tectonic'];
 
 export interface HeaderOptions {
-  toc: boolean;
-  numbered: boolean;
+  /** A table of contents, and numbered sections: whether the header asks, or null where it says nothing (a style's then: 0470). */
+  toc: boolean | null;
+  numbered: boolean | null;
   /** Files it names, as written (relative to the document). */
   referenceDoc: string | null;
   cover: string | null;
@@ -27,6 +28,8 @@ export interface HeaderOptions {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+/** Yes or no where it says one (true, false), null where it says nothing. */
+const said = (v: unknown): boolean | null => (v === true ? true : v === false ? false : null);
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((s): s is string => !!s) : str(v) ? [str(v)!] : []);
 
 const HEADER = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
@@ -58,8 +61,8 @@ export function headerOptions(header: Obj, format: RenderFormat): HeaderOptions 
   const top = (key: string) => quarto[key] ?? header[key];
   const wanted = str(opts.latex_engine) ?? str(top('pdf-engine'));
   return {
-    toc: (opts.toc ?? top('toc')) === true,
-    numbered: (opts.number_sections ?? top('number-sections')) === true,
+    toc: said(opts.toc ?? top('toc')),
+    numbered: said(opts.number_sections ?? top('number-sections')),
     referenceDoc: str(opts.reference_docx) ?? str(top('reference-doc')),
     cover: str(top('cover-image')),
     bibliography: strs(header.bibliography),

@@ -7,7 +7,7 @@
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/host-kit';
 import { proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { bookItems, joinBook, type BookPart, type CompileEntry } from './book.js';
-import { isBookDocument, isCoverImage, isTemplate } from './settings.js';
+import { isBookDocument, isCoverImage, isTemplate, STYLE_ID } from './settings.js';
 
 /** How a folder is compiled (0093, 0106), as the panel asks the core's render for it: its `compile`. */
 export interface CompileRequest {
@@ -26,6 +26,8 @@ export interface CompileRequest {
   numbering?: 'chapters' | 'sections';
   /** Between two documents with no heading between them: a rule (`* * *`, `---`), or this text, centred. */
   separator?: string;
+  /** Its export style's id (0470), in place of the workspace's default. */
+  style?: string;
   /** A Word document in the workspace whose styles a Word book takes (path). */
   referenceDoc?: string;
   /** An image in the workspace on an EPUB's cover (path). */
@@ -55,6 +57,7 @@ interface Options {
   toc: boolean;
   numbering: 'chapters' | 'sections' | null;
   separator: string | null;
+  style: string | null;
   referenceDoc: string | null;
   cover: string | null;
 }
@@ -82,6 +85,7 @@ export function optionsOf(folder: string, request: Json): Options {
     toc: r.toc === true,
     numbering: r.numbering === 'chapters' || r.numbering === 'sections' ? r.numbering : null,
     separator: text(r.separator, 100),
+    style: typeof r.style === 'string' && STYLE_ID.test(r.style) ? r.style : null,
     referenceDoc: text(r.referenceDoc, 1000) && bare(text(r.referenceDoc, 1000)!),
     cover: text(r.cover, 1000) && bare(text(r.cover, 1000)!),
   };
@@ -191,6 +195,6 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
     } else parts.push({ kind: 'document', level: i.level, title, text, anchor });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
-  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, numbering: o.numbering, separator: o.separator, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
+  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, numbering: o.numbering, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
   return { text, folders: [...new Set(docs.map(folderOf))], files, anchors };
 }

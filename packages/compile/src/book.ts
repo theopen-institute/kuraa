@@ -156,6 +156,8 @@ export interface BookMeta {
   numbering?: 'chapters' | 'sections' | null;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`, `___`), or this text, centred. */
   separator?: string | null;
+  /** Its export style's id (0470). */
+  style?: string | null;
   /** Files beside the book, by name: a Word template (`reference-doc`), an EPUB's cover (`cover-image`). */
   referenceDoc?: string | null;
   cover?: string | null;
@@ -226,6 +228,7 @@ export function joinBook(book: BookMeta | string, parts: readonly BookPart[]): s
   if (meta.author) header.push(`author: ${yaml(meta.author)}`);
   if (meta.toc) header.push('toc: true');
   if (meta.numbering === 'sections') header.push('number-sections: true');
+  if (meta.style) header.push(`style: ${yaml(meta.style)}`);
   if (meta.referenceDoc) header.push(`reference-doc: ${yaml(meta.referenceDoc)}`);
   if (meta.cover) header.push(`cover-image: ${yaml(meta.cover)}`);
   const text = out.filter(Boolean).join('\n\n');

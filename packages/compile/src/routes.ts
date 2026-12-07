@@ -18,6 +18,7 @@ const FolderCompile = z.object({
   toc: z.boolean(),
   numbering: z.enum(NUMBERINGS).nullable(),
   separator: z.string().nullable(),
+  style: z.string().nullable(),
   referenceDoc: z.string().nullable(),
   cover: z.string().nullable(),
 });
@@ -62,6 +63,7 @@ const Settings = z.object({
   toc: z.boolean().optional(),
   numbering: z.enum(NUMBERINGS).nullable().optional(),
   separator: z.string().nullable().optional(),
+  style: z.string().nullable().optional(),
   referenceDoc: z.string().nullable().optional(),
   cover: z.string().nullable().optional(),
 });

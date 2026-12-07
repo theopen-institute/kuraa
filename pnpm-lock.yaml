@@ -2303,6 +2303,9 @@ importers:
       '@myriaddreamin/typst-ts-web-compiler':
         specifier: 0.8.0-rc4
         version: 0.8.0-rc4
+      '@pdf-lib/fontkit':
+        specifier: 1.1.1
+        version: 1.1.1
       fflate:
         specifier: ^0.8.3
         version: 0.8.3

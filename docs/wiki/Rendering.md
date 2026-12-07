@@ -6,6 +6,37 @@ runs; **Update when saved** renders it again each time it is saved. **Export as*
 renders that format and saves the file (Export… puts the focus on these; [0114](../decisions/0114-export-is-the-one-item.md)). The header's `output:` (or `format:`) settings apply, as do
 `toc`, `number-sections`, `reference-doc` and `cover-image` at its top level.
 
+**Export styles** ([0470](../decisions/0470-export-styles.md)) say how a Markdown document looks to its readers, in
+every format, kept in the workspace so that everyone who exports it gets the same file. A style is a folder in
+`.kuraa/styles/`, its name the style's, with a `style.yml` and the files it names beside it:
+
+```yaml
+# .kuraa/styles/manuscript/style.yml
+name: Manuscript
+mainfont: Literata          # monofont for code
+fontsize: 12pt
+linestretch: 2
+papersize: a4               # a PDF's
+margin: 2.5cm               # or top, bottom, left, right (x, y), each a length in pt, mm, cm or in
+page-numbering: "1"         # a PDF's, as Typst numbers pages; columns: 2 too
+toc: true
+number-sections: false
+fonts: [fonts/Literata-Regular.ttf, fonts/Literata-Italic.ttf]
+format:
+  pdf:  { template: page.typ }         # a Typst template exporting conf, as pandoc's own
+  html: { css: [manuscript.css] }      # in place of none (pandoc's look stays under it)
+  epub: { css: [ebook.css] }           # in place of pandoc's own
+  docx: { reference-doc: house.docx }  # a Word template
+```
+
+A document takes the style its header names (`style: manuscript`, or the path of a style's YAML file), else the
+workspace's default, named in `.kuraa/styles.yml` (`default: manuscript`); a book takes the one its folder's
+`.kuraa-compile.yml` names (`style: manuscript`). Its header's own settings win, one at a time. The settings reach a
+PDF (Typst, given the style's fonts as well as its own), an HTML page (its fonts embedded) and an EPUB (a stylesheet
+after pandoc's own, its fonts embedded); Word takes the style's Word template. A setting a style has wrong, or one it
+does not know, is left out, and the render says so. Choosing a style in the Export panel, editing one, Word styled
+from the settings themselves, and sharing styles as files are to come. R Markdown takes no style yet.
+
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as
 Settings › You has your name, where the document's header names no `author:` (a header's authors are the file's, and

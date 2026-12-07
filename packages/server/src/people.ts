@@ -1,0 +1,172 @@
+// A server's owner and admins (decision 0451): identities that configure it from the app, as a workspace's owner and
+// admins do theirs (0070). Kept in people.json in its folder:
+//
+// - the owner (at most one) and the admins, each by identity: its id, its name, its log as last seen (so a key replaced
+//   by a recovery is not taken back by an older log), and since when;
+// - claims: the hash of each token words making an owner or an admin carry, its role, and until when it is good.
+//
+// None of it is needed: a server with no owner and no admins is 0442's, taking workspaces by `server join` and its
+// pairings. The shell (`server pair --owner|--admin`, `owner`, `unadmin`) may change anything; the owner, from the app,
+// the admins; an admin may leave.
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { sameSecret, writePrivate, type CheckedIdentity, type ServerPerson, type ServerPeopleRole } from '@kuraa-writer/host';
+
+/** Someone with a role, as kept. */
+export interface Kept extends ServerPerson {
+  /** Their identity's log, as last seen (key events, as sent). */
+  events: unknown[];
+  /** Since when they have had a role here, in ms since 1970. */
+  since: number;
+}
+
+interface Claim {
+  hash: string;
+  role: ServerPeopleRole;
+  until: number;
+}
+
+/** The owner and admins, as listed. */
+export interface PeopleShown {
+  owner: ServerPerson | null;
+  admins: ServerPerson[];
+}
+
+const ID = /^[0-9a-f]{64}$/;
+/** How long a claim is good once offered: its words' ten minutes, and an hour for the app that took them to ask. */
+export const CLAIM_MS = 70 * 60_000;
+
+const hashOf = (token: string) => createHash('sha256').update('kuraa-server-claim\0').update(token).digest('hex');
+const shownOf = (k: Kept): ServerPerson => ({ id: k.id, name: k.name });
+
+function keptOf(v: unknown): Kept | null {
+  const k = v as Partial<Kept> | null;
+  if (!k || typeof k.id !== 'string' || !ID.test(k.id) || typeof k.name !== 'string' || !Array.isArray(k.events)) return null;
+  return { id: k.id, name: k.name, events: k.events, since: typeof k.since === 'number' ? k.since : 0 };
+}
+
+export class ServerPeople {
+  private readonly file: string;
+  private owner: Kept | null = null;
+  private admins: Kept[] = [];
+  private claims: Claim[] = [];
+  private writing: Promise<void> = Promise.resolve();
+
+  constructor(private readonly o: { data: string; log?: (m: string) => void }) {
+    this.file = join(o.data, 'people.json');
+  }
+
+  async start(): Promise<void> {
+    const v = await readFile(this.file, 'utf8').then((t) => JSON.parse(t) as Record<string, unknown>, () => null);
+    if (!v) return;
+    this.owner = keptOf(v.owner);
+    this.admins = Array.isArray(v.admins) ? v.admins.map(keptOf).filter((k): k is Kept => !!k && k.id !== this.owner?.id) : [];
+    this.claims = Array.isArray(v.claims) ? (v.claims as Claim[]).filter((c) => c && typeof c.hash === 'string' && (c.role === 'owner' || c.role === 'admin') && typeof c.until === 'number') : [];
+  }
+
+  /** Written as it is now; waited for by `close`. */
+  save(): Promise<void> {
+    const now = Date.now();
+    this.claims = this.claims.filter((c) => c.until > now);
+    const text = `${JSON.stringify({ owner: this.owner, admins: this.admins, claims: this.claims }, null, 1)}\n`;
+    this.writing = this.writing.then(() => writePrivate(this.file, text)).catch((e: Error) => this.o.log?.(`people: could not write ${this.file}: ${e.message}`));
+    return this.writing;
+  }
+
+  close(): Promise<void> {
+    return this.writing;
+  }
+
+  /** The owner and admins. */
+  list(): PeopleShown {
+    return { owner: this.owner ? shownOf(this.owner) : null, admins: this.admins.map(shownOf) };
+  }
+
+  /** The role of an identity here, by id. */
+  roleOf(id: string): ServerPeopleRole | null {
+    return this.owner?.id === id ? 'owner' : this.admins.some((a) => a.id === id) ? 'admin' : null;
+  }
+
+  private kept(id: string): Kept | undefined {
+    return this.owner?.id === id ? this.owner : this.admins.find((a) => a.id === id);
+  }
+
+  /**
+   * An identity a request came from, checked against the log kept for it (0451): `known` merges the two (serverAdd's
+   * withKnownLog). Its log and name kept as they now are. Throws where its key there is no longer its key.
+   */
+  async seen(who: CheckedIdentity, known: (who: CheckedIdentity, log: unknown[] | undefined) => CheckedIdentity | null): Promise<CheckedIdentity> {
+    const k = this.kept(who.id);
+    const now = known(who, k?.events);
+    if (!now) throw new Error('your identity’s key has been replaced since this computer last heard (a recovery): use a computer of yours that has it as it is now');
+    if (k && (k.events.length !== now.events.length || k.name !== now.name)) {
+      Object.assign(k, { events: now.events, name: now.name });
+      await this.save();
+    }
+    return now;
+  }
+
+  /** A claim's token offered (words making an owner or an admin), good until `until`. */
+  async offerClaim(token: string, role: ServerPeopleRole, until: number): Promise<void> {
+    this.claims.push({ hash: hashOf(token), role, until });
+    await this.save();
+  }
+
+  /** A claim taken back (its words not taken). */
+  async dropClaim(token: string): Promise<void> {
+    const hash = hashOf(token);
+    this.claims = this.claims.filter((c) => c.hash !== hash);
+    await this.save();
+  }
+
+  /** A claim honoured, once: whoever asks given its role. Throws where there is no such claim, or it has ended. */
+  async claim(token: string, who: CheckedIdentity): Promise<ServerPeopleRole> {
+    const got = Buffer.from(hashOf(token), 'hex');
+    const now = Date.now();
+    const c = this.claims.find((x) => x.until > now && sameSecret(Buffer.from(x.hash, 'hex'), got));
+    if (!c) throw new Error('those words’ claim has ended, or was used: ask for new words');
+    this.claims = this.claims.filter((x) => x !== c);
+    const k: Kept = { id: who.id, name: who.name, events: who.events, since: now };
+    if (c.role === 'owner') {
+      if (this.owner?.id !== who.id) {
+        this.admins = this.admins.filter((a) => a.id !== who.id);
+        if (this.owner) this.admins.push(this.owner);
+        this.owner = k;
+      }
+    } else if (!this.roleOf(who.id)) this.admins.push(k);
+    await this.save();
+    this.o.log?.(`people: ${who.name} (${who.id.slice(0, 8)}) is ${this.roleOf(who.id) === 'owner' ? 'the owner' : 'an admin'}`);
+    return this.roleOf(who.id)!;
+  }
+
+  /** An admin made the owner; the owner before stays an admin. Throws where `id` is not an admin. */
+  async makeOwner(id: string): Promise<void> {
+    if (this.owner?.id === id) return;
+    const a = this.admins.find((x) => x.id === id);
+    if (!a) throw new Error('only an admin can be made the owner: make them one first');
+    this.admins = this.admins.filter((x) => x !== a);
+    if (this.owner) this.admins.push(this.owner);
+    this.owner = a;
+    await this.save();
+    this.o.log?.(`people: ${a.name} (${id.slice(0, 8)}) made the owner`);
+  }
+
+  /** Someone taken off: an admin, or (from the shell alone) the owner. False where they had no role. */
+  async remove(id: string): Promise<boolean> {
+    if (this.owner?.id === id) this.owner = null;
+    else if (this.admins.some((a) => a.id === id)) this.admins = this.admins.filter((a) => a.id !== id);
+    else return false;
+    await this.save();
+    this.o.log?.(`people: ${id.slice(0, 8)} no longer has a role here`);
+    return true;
+  }
+
+  /** An id said in full, or a part of one at least 8 long that names one person here alone. */
+  idOf(given: string): string | null {
+    const g = given.trim().toLowerCase();
+    if (!/^[0-9a-f]{8,64}$/.test(g)) return null;
+    const all = [...(this.owner ? [this.owner] : []), ...this.admins].filter((k) => k.id.startsWith(g));
+    return all.length === 1 ? all[0]!.id : null;
+  }
+}

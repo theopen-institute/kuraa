@@ -7,11 +7,15 @@
 //   and its secret: `add` joins by the link, as `server join` would (only a link for a server, the workspace's owner's,
 //   lets it in); `unpair` ends the pairing.
 // - `server paired` lists the pairings, `server unpair <id>` ends one.
+// - Its owner and admins (0451, people.ts): identities that hand it workspaces as a pairing does, the owner saying who
+//   the admins are, from the app. Made by words with a claim (`server pair --owner|--admin`, or the owner's
+//   `admin-words`), taken in the app as `server pair`'s are.
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { pairingWords, sameSecret, serverAdds, writePrivate, type AddAnswer, type AddRequest, type KeyPair, type OfferEnd, type PairOffer } from '@kuraa-writer/host';
+import { pairingWords, sameSecret, serverAdds, writePrivate, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerPeopleRole } from '@kuraa-writer/host';
+import { CLAIM_MS, ServerPeople, type PeopleShown } from './people.js';
 
 /** A pairing as kept: its id, its secret's hash, when it was made, and when last used and by which computer. */
 export interface Pairing {
@@ -47,6 +51,18 @@ const ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 const hashOf = (secret: string) => createHash('sha256').update('kuraa-server-pairing\0').update(secret).digest('hex');
 
+/** A small JSON body (at most 4 KB), or {} where there is none. */
+async function readSmallJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = '';
+  for await (const chunk of req) {
+    text += String(chunk);
+    if (text.length > 4096) throw new Error('Too large a request');
+  }
+  if (!text.trim()) return {};
+  const v = JSON.parse(text) as unknown;
+  return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+}
+
 const send = (res: ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -58,19 +74,23 @@ export class Paired {
   private listener: { close(): Promise<void> } | null = null;
   private readonly offers = new Map<string, { offer: PairOffer; state: 'waiting' | OfferEnd; at: number }>();
   private writing: Promise<void> = Promise.resolve();
+  /** Its owner and admins (0451). */
+  readonly people: ServerPeople;
 
   constructor(private readonly o: PairedOptions) {
     this.file = join(o.data, 'paired.json');
+    this.people = new ServerPeople({ data: o.data, ...(o.log ? { log: o.log } : {}) });
   }
 
-  /** Its pairings read, and listening for requests. */
+  /** Its pairings and people read, and listening for requests. */
   async start(): Promise<void> {
     this.pairings = await readFile(this.file, 'utf8').then((t) => {
       const v = JSON.parse(t) as { pairings?: unknown };
       return Array.isArray(v.pairings) ? v.pairings.filter((p): p is Pairing => !!p && typeof p.id === 'string' && ID.test(p.id) && typeof p.hash === 'string' && typeof p.at === 'number') : [];
     }, () => []);
+    await this.people.start();
     const { addKeyPair, listenForAdds } = await serverAdds();
-    this.listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r) => this.answer(r), log: this.o.log });
+    this.listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r, who) => this.answer(r, who), log: this.o.log });
   }
 
   async close(): Promise<void> {
@@ -78,6 +98,7 @@ export class Paired {
     await this.listener?.close();
     this.listener = null;
     await this.writing;
+    await this.people.close();
   }
 
   private save(): Promise<void> {
@@ -100,44 +121,71 @@ export class Paired {
     return true;
   }
 
-  /** A new pairing offered by words, for ten minutes: kept here once its line is taken. */
-  async offer(): Promise<{ id: string; code: string; expires: number }> {
-    const { newPairing, serverLine, addKeyPair } = await serverAdds();
+  /**
+   * A new pairing offered by words, for ten minutes: kept here once its line is taken. With a role (0451), a claim to
+   * it instead: whoever takes the words, and asks as their identity, has it.
+   */
+  async offer(role?: ServerPeopleRole): Promise<{ id: string; code: string; expires: number }> {
+    const { newClaim, newPairing, serverLine, addKeyPair } = await serverAdds();
     const { OFFER_MS, offerPairing } = await pairingWords();
     const now = Date.now();
     for (const [id, o] of this.offers) if (o.state !== 'waiting' && now - o.at > OFFER_KEPT_MS) this.offers.delete(id);
     const { pair, secret } = newPairing();
-    const line = serverLine({ name: this.o.name, key: this.o.signing.publicKey.toString('hex'), at: addKeyPair(this.o.signing.secretKey).publicKey.toString('hex'), pair, secret });
+    const claim = role ? newClaim() : null;
+    const at = addKeyPair(this.o.signing.secretKey).publicKey.toString('hex');
+    const line = serverLine({ name: this.o.name, key: this.o.signing.publicKey.toString('hex'), at, ...(claim ? { claim } : { pair, secret }) });
+    if (claim) await this.people.offerClaim(claim, role!, now + CLAIM_MS);
     const offer = offerPairing('server', line, { bootstrap: this.o.bootstrap });
     const entry = { offer, state: 'waiting' as 'waiting' | OfferEnd, at: now };
+    // Listed by the pairing's id either way: `server pair` asks how its offer ended by it.
     this.offers.set(pair, entry);
     void offer.done.then(async (end) => {
-      if (end === 'paired') {
+      if (end === 'paired' && !claim) {
         this.pairings.push({ id: pair, hash: hashOf(secret), at: Date.now() });
         await this.save();
         this.o.log?.(`pairings: paired (${pair})`);
       }
+      if (end === 'paired' && claim) this.o.log?.(`people: words for ${role === 'owner' ? 'the owner' : 'an admin'} taken`);
+      if (end !== 'paired' && claim) await this.people.dropClaim(claim);
       Object.assign(entry, { state: end, at: Date.now() });
     });
     await offer.ready;
     return { id: pair, code: offer.code, expires: now + OFFER_MS };
   }
 
-  /** What to answer a request from a computer: only with a pairing kept here and its secret. */
-  async answer(r: AddRequest): Promise<AddAnswer> {
-    const p = this.pairings.find((x) => x.id === r.pair);
+  /** The pairing a request names, where its secret is right. */
+  private pairing(pair: string | undefined, secret: string | undefined): Pairing | null {
+    const p = pair ? this.pairings.find((x) => x.id === pair) : undefined;
     const want = p ? Buffer.from(p.hash, 'hex') : Buffer.alloc(32);
-    const got = Buffer.from(hashOf(r.secret), 'hex');
-    if (!p || !sameSecret(want, got)) return { t: 'refused', message: 'this server is not paired with you (or no longer): pair it again (kuraa-host server pair, there)' };
+    const got = Buffer.from(hashOf(secret ?? ''), 'hex');
+    return p && sameSecret(want, got) ? p : null;
+  }
+
+  /**
+   * What to answer a request from a computer: with a pairing kept here and its secret (0442), or as an identity with a
+   * role here (0451; `who`, checked over the connection by serverAdd.ts).
+   */
+  async answer(r: AddRequest, who: CheckedIdentity | null = null): Promise<AddAnswer> {
+    const notPaired: AddAnswer = { t: 'refused', message: 'this server is not paired with you (or no longer): pair it again (kuraa-host server pair, there)' };
     if (r.t === 'unpair') {
+      const p = this.pairing(r.pair, r.secret);
+      if (!p) return notPaired;
       await this.unpair(p.id);
       this.o.log?.(`pairings: ended from a computer of its person (${p.id})`);
       return { t: 'unpaired' };
     }
+    // An identity: with its log as kept here too, so a key a recovery replaced is refused.
+    const me = who ? await this.people.seen(who, (await serverAdds()).withKnownLog) : null;
+    const role = me ? this.people.roleOf(me.id) : null;
+    if (r.t !== 'add') return this.answerAs(r, me, role);
+    const p = this.pairing(r.pair, r.secret);
+    if (!p && !role) return r.pair || !me ? notPaired : { t: 'refused', message: 'you are not this server’s owner or one of its admins (or no longer)' };
     if (!r.link.trim().startsWith('kuraa-invite:')) return { t: 'refused', message: 'that is not an invite link' };
-    Object.assign(p, { used: Date.now(), ...(r.by ? { by: r.by } : {}) });
-    void this.save();
-    this.o.log?.(`pairings: a workspace handed over by ${r.by || 'a computer'} (${p.id})`);
+    if (p) {
+      Object.assign(p, { used: Date.now(), ...(r.by ? { by: r.by } : {}) });
+      void this.save();
+      this.o.log?.(`pairings: a workspace handed over by ${r.by || 'a computer'} (${p.id})`);
+    } else this.o.log?.(`people: a workspace handed over by ${me!.name}, its ${role}${r.by ? `, from ${r.by}` : ''}`);
     const joining = this.o.join(r.link.trim());
     const quick = await Promise.race([
       joining.then(() => null, (e: Error) => e),
@@ -148,11 +196,40 @@ export class Paired {
     return { t: 'joining' };
   }
 
+  /** 0451's requests, each as an identity: a claim honoured; the people listed; the owner's acts; an admin leaving. */
+  private async answerAs(r: Exclude<AddRequest, { t: 'add' | 'unpair' }>, me: CheckedIdentity | null, role: ServerPeopleRole | null): Promise<AddAnswer> {
+    if (!me) return { t: 'refused', message: 'this asks who you are: update the app' };
+    if (r.t === 'claim') return { t: 'claimed', role: await this.people.claim(r.claim, me) };
+    if (!role) return { t: 'refused', message: 'you are not this server’s owner or one of its admins (or no longer)' };
+    if (r.t === 'people') return { t: 'people', ...this.people.list(), you: role };
+    // An admin may leave; the rest is the owner's.
+    if (r.t === 'remove-admin' && r.id === me.id && role === 'admin') {
+      await this.people.remove(me.id);
+      return { t: 'done' };
+    }
+    if (role !== 'owner') return { t: 'refused', message: 'only the server’s owner may do that' };
+    if (r.t === 'admin-words') {
+      const { code, expires } = await this.offer('admin');
+      return { t: 'words', code, expires };
+    }
+    if (r.t === 'remove-admin') {
+      if (r.id === me.id) return { t: 'refused', message: 'the owner stays: make someone else the owner first' };
+      if (this.people.roleOf(r.id) !== 'admin') return { t: 'refused', message: 'they are not an admin here' };
+      await this.people.remove(r.id);
+      return { t: 'done' };
+    }
+    await this.people.makeOwner(r.id);
+    return { t: 'done' };
+  }
+
   /** Its routes, under the server's API (the access code checked): true where it answered. */
   async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const route = `${req.method} ${url.pathname}`;
     if (route === 'POST /hub/api/server/pair') {
-      send(res, 201, await this.offer());
+      // With a role (0451): words making whoever takes them its owner or an admin.
+      const { role } = await readSmallJson(req).catch(() => ({}) as Record<string, unknown>);
+      if (role !== undefined && role !== 'owner' && role !== 'admin') send(res, 400, { error: 'A role is owner or admin' });
+      else send(res, 201, await this.offer(role as ServerPeopleRole | undefined));
       return true;
     }
     const offered = /^\/hub\/api\/server\/pair\/([A-Za-z0-9_-]{8,64})$/.exec(url.pathname);
@@ -173,6 +250,25 @@ export class Paired {
     if (one && req.method === 'DELETE') {
       if (await this.unpair(one[1]!)) send(res, 200, { ok: true });
       else send(res, 404, { error: 'No pairing by that id' });
+      return true;
+    }
+    // Its owner and admins (0451), from its shell: listed, an admin made the owner, anyone taken off.
+    if (route === 'GET /hub/api/server/people') {
+      send(res, 200, this.people.list() satisfies PeopleShown);
+      return true;
+    }
+    const person = /^\/hub\/api\/server\/people\/([0-9a-fA-F]{8,64})(\/owner)?$/.exec(url.pathname);
+    if (person && (req.method === 'DELETE' || (req.method === 'POST' && person[2]))) {
+      const id = this.people.idOf(person[1]!);
+      if (!id) send(res, 404, { error: 'No one with a role here by that id (or a part of it naming two: give more of it)' });
+      else if (req.method === 'POST') {
+        try {
+          await this.people.makeOwner(id);
+          send(res, 200, { ok: true, id });
+        } catch (e) {
+          send(res, 400, { error: (e as Error).message });
+        }
+      } else send(res, 200, { ok: await this.people.remove(id), id });
       return true;
     }
     return false;

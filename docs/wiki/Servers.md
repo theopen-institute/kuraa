@@ -87,6 +87,35 @@ own computer. A pairing lets a device hand the server invite links for a server,
 devices still check that each is the owner's. The server keeps only a hash of each pairing's secret, in
 `paired.json`.
 
+### Its owner and admins
+
+A server can also have an owner and admins, as a workspace does
+([decision 0451](../decisions/0451-a-servers-owner-and-admins.md)). They change nothing about what it does: they
+only let people hand it workspaces from the app as themselves, and let the owner say from the app who may. A server
+with neither works exactly as above.
+
+```sh
+~/.kuraa/server/kuraa-host server pair --owner  # words making whoever types them the owner (the owner before stays an admin)
+~/.kuraa/server/kuraa-host server pair --admin  # words making whoever types them an admin
+~/.kuraa/server/kuraa-host server people        # its owner and admins, by identity
+~/.kuraa/server/kuraa-host server owner <id>    # an admin made the owner
+~/.kuraa/server/kuraa-host server unadmin <id>  # an admin, or the owner, taken off (the start of the id is enough)
+```
+
+The words are typed in **Pair a server…**, as any are. Then, in **Settings › You › Your servers**, the server shows
+your role beside its name, and **People…** asks it who its owner and admins are:
+
+- **The owner and every admin** hand it workspaces from any device of theirs (ticked in Add a workspace, or from
+  People), with no pairing of their own.
+- **Only the owner** makes admins (**Add an admin…** shows words to pass on), takes them off (**Remove…**), and hands
+  the role to one of them (**Make owner…**), staying an admin.
+- **Remove…** on the server itself, for an admin, also leaves its admins. The owner stays the owner until they make
+  someone else the owner, or `server unadmin` is run on the server.
+
+A device proves who is asking by its identity's key, signed over that one connection; no secret for a role is kept,
+so taking an admin off ends what all their devices can do at once. The server keeps its owner and admins in
+`people.json`.
+
 Before running one for others, read [Running a server](../running-a-server.md): what it holds
 (everything, every space too), who can read it, what to back up, and what to do when its key or its
 disk is lost.

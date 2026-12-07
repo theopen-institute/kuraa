@@ -29,6 +29,9 @@ import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
 import { Paired, type PairingShown } from './paired.js';
+import type { PeopleShown } from './people.js';
+import type { ServerPeopleRole } from '@kuraa-writer/host';
+export type { PeopleShown } from './people.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
 export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
@@ -599,9 +602,9 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
  * Pair the running server with a person (0442): three words to type in the app (Settings › You › Your servers), for
  * ten minutes. `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
  */
-export async function pairServer(data = defaultServerData()): Promise<{ code: string; expires: number; until: Promise<string> }> {
+export async function pairServer(data = defaultServerData(), role?: ServerPeopleRole): Promise<{ code: string; expires: number; until: Promise<string> }> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
-  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: {} });
+  const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: role ? { role } : {} });
   const until = (async () => {
     for (;;) {
       await new Promise((r) => setTimeout(r, 1000));
@@ -622,6 +625,24 @@ export async function pairedServer(data = defaultServerData()): Promise<PairingS
 export async function unpairServer(id: string, data = defaultServerData()): Promise<void> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
   await ask(a, `/hub/api/server/paired/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** The running server's owner and admins (0451). */
+export async function peopleServer(data = defaultServerData()): Promise<PeopleShown> {
+  const a = await readAddress(data, { waitMs: STARTING_MS });
+  return ask<PeopleShown>(a, '/hub/api/server/people');
+}
+
+/** An admin of the running server made its owner (0451), by id or a part of it; the owner before stays an admin. Its full id. */
+export async function ownerServer(id: string, data = defaultServerData()): Promise<string> {
+  const a = await readAddress(data, { waitMs: STARTING_MS });
+  return (await ask<{ id: string }>(a, `/hub/api/server/people/${encodeURIComponent(id)}/owner`, { method: 'POST', body: {} })).id;
+}
+
+/** Someone with a role on the running server taken off (0451): an admin, or the owner. Its full id. */
+export async function unadminServer(id: string, data = defaultServerData()): Promise<string> {
+  const a = await readAddress(data, { waitMs: STARTING_MS });
+  return (await ask<{ id: string }>(a, `/hub/api/server/people/${encodeURIComponent(id)}`, { method: 'DELETE' })).id;
 }
 
 /** The workspaces the running server holds. */

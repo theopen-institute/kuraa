@@ -35,9 +35,10 @@ export interface Who {
 /**
  * Two changes at one place of a person's log, settled by their devices as witnesses (0454; 0453, H2): the one witnessed
  * by more of the signing keys that were theirs before it, a key of the log up to there having vouched for each and
- * none of those keys having revoked it. A key that witnessed both counts for neither; even, or none: a dispute. A
- * thief with the recovery key alone, or one device, cannot outweigh the person's other devices; one with the identity's
- * key, who could vouch for keys of their own, is the recovery key's to take back (a rotation is taken over a move).
+ * none of those keys having revoked it, every one of the changes keeping it, and no server holding it (0473). A key
+ * that witnessed both counts for neither; even, or none: a dispute. A thief with the recovery key alone, or one device,
+ * cannot outweigh the person's other devices; nor one with a key moved from, whose keys the person's move does not keep,
+ * and whose move the person's recovery after their own outweighs (kel.ts, rotatedBelow).
  */
 export function witnessSettle(list: MemberRecord[]): Settle {
   const witnesses = new Map<string, string[]>();
@@ -45,14 +46,23 @@ export function witnessSettle(list: MemberRecord[]): Settle {
   if (!witnesses.size) return () => null;
   const vouches = list.filter((r) => r.kind === 'vouch');
   const revocations = list.filter((r) => r.kind === 'revoke-key');
+  // Keys a server holds (0174: a vouch marked so, or the key's own word) change no one, so settle nothing (0473, M1).
+  const held = new Set([...vouches.filter((v) => v.held).map((v) => v.subject), ...list.filter((r) => r.kind === 'held').map((r) => r.subject)]);
   return (candidates, chain) => {
     const icp = chain[0]!;
     if (icp.t !== 'icp') return null;
     const id = identityId(icp);
     const keys = new Set(chain.map((e) => e.key));
-    const theirs = (k: string) => vouches.some((v) => v.person === id && v.subject === k && keys.has(v.personKey!))
+    const theirs = (k: string) => !held.has(k)
+      && vouches.some((v) => v.person === id && v.subject === k && keys.has(v.personKey!))
       && !revocations.some((x) => x.person === id && x.subject === k && keys.has(x.personKey!));
-    const each = candidates.map((c) => new Set((witnesses.get(eventHash(c)) ?? []).filter(theirs)));
+    // Each witness only for a change that keeps its key (0473): the change says the key is still the person's. Between
+    // moves, a key every one of them keeps (H1): a key moved from, which a thief may hold too, vouches for keys of their
+    // own as if before the place, and those are in the thief's move's `keep`, never in the person's. Between
+    // rotations, the one it witnessed: a rotation's key is new, so it vouched for nothing before the place.
+    const moves = candidates[0]!.t === 'mov';
+    const kept = (c: (typeof candidates)[number], k: string) => (moves ? candidates.every((x) => x.keep.includes(k)) : c.keep.includes(k));
+    const each = candidates.map((c) => new Set((witnesses.get(eventHash(c)) ?? []).filter((k) => theirs(k) && kept(c, k))));
     const both = new Set([...each.flatMap((s) => [...s])].filter((k) => each.filter((s) => s.has(k)).length > 1));
     const counts = each.map((s) => [...s].filter((k) => !both.has(k)).length);
     const most = Math.max(...counts);

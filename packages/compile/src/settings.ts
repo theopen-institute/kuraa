@@ -41,6 +41,23 @@ export type Numbering = (typeof NUMBERINGS)[number];
 export const isTemplate = (path: string): boolean => /\.docx$/i.test(path);
 /** An export style's id (0471): its folder's name in .kuraa/styles/, as render-pandoc reads it. */
 export const STYLE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+
+/** The export style whose file this is (`.kuraa/styles/<id>/style.yml`, 0471), by its id; null for any other file. */
+export function styleIdOf(path: string): string | null {
+  const id = /^\.kuraa\/styles\/([^/]+)\/style\.yml$/.exec(path)?.[1];
+  return id && STYLE_ID.test(id) ? id : null;
+}
+
+/** An export style's name, as its file gives it (`name:`), else its id. */
+export function styleName(id: string, text: string): string {
+  try {
+    const doc = parseDocument(text);
+    const name = isMap(doc.contents) ? doc.get('name') : null;
+    return typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : id;
+  } catch {
+    return id;
+  }
+}
 export const isCoverImage = (path: string): boolean => /\.(png|jpe?g|gif|svg|webp)$/i.test(path);
 
 /** Whether a file is a document a book is made of (as the host's compile has them): its type gives Pandoc's Markdown (0428 §4: `toPandoc`). */

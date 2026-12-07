@@ -13,3 +13,17 @@
 .preview-log summary { cursor: pointer; margin-top: 4px; color: var(--muted); }
 .preview-log pre { max-height: 260px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; color: var(--text); background: var(--surface); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4); }
 .preview-frame { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
+/* Export styles (0471, step 3): the document's style, chosen under the formats; its editor, a grid of settings. */
+.preview-style { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); }
+.preview-style-choice { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; }
+.preview-style-choice .muted { font-size: var(--fs-12); }
+.preview-style-choice select { max-width: 18em; }
+.preview-style-editor { display: grid; grid-template-columns: repeat(auto-fill, minmax(10em, 1fr)); gap: var(--sp-8) var(--sp-12); padding: var(--sp-8) var(--sp-12); border-bottom: 1px solid var(--border); background: var(--surface); max-height: 45%; overflow: auto; }
+.preview-style-editor-head { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--sp-8); }
+.preview-style-editor-head .muted { font-size: var(--fs-12); margin-right: auto; }
+.preview-style-field { display: grid; gap: var(--sp-3); min-width: 0; }
+.preview-style-field > span { color: var(--muted); font-size: var(--fs-12); }
+.preview-style-field > input, .preview-style-field > select { min-width: 0; width: 100%; }
+.preview-style-wide { grid-column: 1 / -1; }
+.preview-style-check { display: flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-13); }
+.preview-style-editor > p.muted { margin: 0; font-size: var(--fs-12); }

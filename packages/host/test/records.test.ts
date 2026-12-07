@@ -10,7 +10,9 @@ import { HELD_HERE, Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, witnessMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
-import { eventHash, identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { edSigner } from '../src/peers/keyKinds.js';
+import { keyFromSecret } from '../src/keys.js';
 import { KNOWN_RULES, makeOp } from '../src/peers/policy.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
@@ -387,7 +389,8 @@ describe('two recoveries at one place (0453, H2; 0454)', () => {
     // Her recovery, and one by whoever took a device with her recovery key on it: two at one place.
     const keep = [laptop, phone, tablet].map(hex);
     const hers = rotate(ada.events, ada.recovery, crypto.keyPair(), keep);
-    const theirs = rotate(ada.events, ada.recovery, crypto.keyPair(), [hex(thief)], hers.at + 1);
+    // A thief who keeps her devices too, so that they may count for theirs (0473: a witness counts only where kept).
+    const theirs = rotate(ada.events, ada.recovery, crypto.keyPair(), [...keep, hex(thief)], hers.at + 1);
     await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
     expect((await id.identityState(ada.id))?.disputed).toBe(true);
     // A witness record is the signer's word: another key's signature over it is none.
@@ -404,6 +407,84 @@ describe('two recoveries at one place (0453, H2; 0454)', () => {
     // A key that witnessed both counts for neither: even again.
     await id.takeRecords([witnessed(ws.id, ada.id, theirs, tablet)]);
     expect((await id.identityState(ada.id))?.disputed).toBe(true);
+  });
+
+  it('count a device only for a recovery that keeps it (0473, H2): one it dropped is no witness of it', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    const ada = identity();
+    const [laptop, phone, tablet] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    await id.takeRecords([...eventRecords(ws.id, ada), ...[laptop, phone, tablet].map((k) => vouchFor(ws.id, k, ada, 'Ada'))]);
+    // Her phone was stolen with her recovery key: her recovery drops it, the thief's keeps it alone.
+    const hers = rotate(ada.events, ada.recovery, crypto.keyPair(), [hex(laptop), hex(tablet)]);
+    const theirs = rotate(ada.events, ada.recovery, crypto.keyPair(), [hex(phone)], hers.at + 1);
+    await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
+    // Her laptop saw the thief's first, which drops it: no witness of it. The phone and her tablet: one each, a dispute
+    // (the thief's, before, by two to one).
+    await id.takeRecords([witnessed(ws.id, ada.id, theirs, phone), witnessed(ws.id, ada.id, theirs, laptop), witnessed(ws.id, ada.id, hers, tablet)]);
+    expect((await id.identityState(ada.id))?.disputed).toBe(true);
+  });
+
+  it('count no key a server holds (0473, M1), and each witness once, whoever passes it on (M2)', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    await id.addRemote(hex(cy), 'cy');
+    const ada = identity();
+    const [laptop, seat] = [crypto.keyPair(), crypto.keyPair()];
+    const m = vouchMessage(hex(seat), ada.id, 'Ada', true);
+    const seatVouch = signRecord({ kind: 'vouch', workspace: ws.id, subject: hex(seat), person: ada.id, personKey: hex(ada.key), name: 'Ada', proof: sign(m, ada.key), keyProof: sign(m, seat), held: true }, bo);
+    await id.takeRecords([...eventRecords(ws.id, ada), vouchFor(ws.id, laptop, ada, 'Ada'), seatVouch]);
+    const keep = [hex(laptop), hex(seat)];
+    const hers = rotate(ada.events, ada.recovery, crypto.keyPair(), keep);
+    const theirs = rotate(ada.events, ada.recovery, crypto.keyPair(), keep, hers.at + 1);
+    await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
+    // The server's seat witnesses the thief's: no more than none, so her laptop's settles it.
+    await id.takeRecords([witnessed(ws.id, ada.id, theirs, seat), witnessed(ws.id, ada.id, hers, laptop)]);
+    expect(eventHash((await id.identityState(ada.id))!.events.at(-1)!)).toBe(eventHash(hers));
+    // Her laptop's word passed on again, by another device: not kept twice.
+    const before = (await id.records()).filter((r) => r.kind === 'witness').length;
+    const again = signRecord({ kind: 'witness', workspace: ws.id, subject: eventHash(hers), person: ada.id, signer: hex(laptop), proof: sign(witnessMessage(ada.id, eventHash(hers)), laptop) }, cy);
+    await id.takeRecords([again]);
+    expect((await id.records()).filter((r) => r.kind === 'witness').length).toBe(before);
+  });
+});
+
+describe('two moves at one place (0473, H1)', () => {
+  const witnessed = (ws: string, id: string, e: KeyEvent, key: { publicKey: Buffer; secretKey: Buffer }) =>
+    signRecord({ kind: 'witness', workspace: ws, subject: eventHash(e), person: id, signer: hex(key), proof: sign(witnessMessage(id, eventHash(e)), key) }, bo);
+
+  it('are not taken by a key moved from, vouching for keys of its own; and her recovery after her move takes it back', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    const ada = identity();
+    const [laptop, phone] = [crypto.keyPair(), crypto.keyPair()];
+    await id.takeRecords([...eventRecords(ws.id, ada), ...[laptop, phone].map((k) => vouchFor(ws.id, k, ada, 'Ada'))]);
+    // She moves her identity to her laptop; whoever kept a copy of the key she moved from moves it too, at the same place.
+    const mine = crypto.keyPair();
+    const hers = await move(ada.events, edSigner(ada.key), edSigner(mine), [hex(laptop), hex(phone)]);
+    const stolen = crypto.keyPair();
+    const fresh = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const theirs = await move(ada.events, edSigner(ada.key), edSigner(stolen), [hex(laptop), hex(phone), ...fresh.map(hex)], hers.at + 1);
+    await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
+    // Keys of the thief's, vouched for by the key moved from as if before the move, witness theirs; her devices, hers.
+    await id.takeRecords([...fresh.map((k) => vouchFor(ws.id, k, ada, 'Ada')), ...fresh.map((k) => witnessed(ws.id, ada.id, theirs, k))]);
+    await id.takeRecords([witnessed(ws.id, ada.id, hers, laptop)]);
+    const state = (await id.identityState(ada.id))!;
+    expect(state.disputed).toBe(false);
+    expect(state.current).toBe(hex(mine));
+    // A thief keeping none of her devices leaves it in dispute; her recovery, made after her own move, ends it.
+    const lone = await move(ada.events, edSigner(ada.key), edSigner(crypto.keyPair()), fresh.map(hex), hers.at + 2);
+    await id.takeRecords([signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: lone }, bo), ...fresh.map((k) => witnessed(ws.id, ada.id, lone, k))]);
+    expect((await id.identityState(ada.id))?.disputed).toBe(true);
+    const back = rotate([...ada.events, hers], ada.recovery, crypto.keyPair(), [hex(laptop), hex(phone)]);
+    await id.takeRecords([signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: back }, bo)]);
+    const recovered = (await id.identityState(ada.id))!;
+    expect(recovered.disputed).toBe(false);
+    expect(recovered.current).toBe(hex(ada.recovery));
+    expect(recovered.events.map(eventHash)).toEqual([...ada.events, hers, back].map(eventHash));
   });
 });
 
@@ -478,6 +559,25 @@ describe('recovering an identity', () => {
     const back = await importPerson(exportPerson(p), first);
     expect(back.publicKey.equals(p.publicKey)).toBe(true);
     expect(await importPerson(exportPerson(made), first)).toMatchObject({ id: made.id, events: p.events });
+  });
+
+  it('keeps the recovery key here when the identity’s line after a move is pasted, as it still waits for that key (0473, M3)', async () => {
+    const f = file();
+    const made = await createPerson('Ada', f);
+    expect(await recoveryState(f)).toBe('here');
+    // Moved to a key on another device of hers; its line pasted here: the move keeps the recovery key's commitment.
+    const to = crypto.keyPair();
+    const mv = await move(made.events, edSigner({ publicKey: made.publicKey, secretKey: made.secretKey! }), edSigner(to), []);
+    await importPerson(exportPerson({ ...made, publicKey: to.publicKey, secretKey: to.secretKey, events: [...made.events, mv] }), f);
+    expect(await recoveryState(f)).toBe('here');
+    expect(readdirSync(dirname(f)).some((n) => n.startsWith('recovery.json.replaced-'))).toBe(false);
+  });
+
+  it('takes no key whose public half is not its secret’s (0473, L2)', () => {
+    const k = crypto.keyPair();
+    expect(keyFromSecret(k.secretKey.toString('hex'))?.publicKey.equals(k.publicKey)).toBe(true);
+    const other = crypto.keyPair();
+    expect(keyFromSecret(Buffer.concat([k.secretKey.subarray(0, 32), other.publicKey]).toString('hex'))).toBeNull();
   });
 
   it('gives an identity kept before logs one, the same for every process upgrading it at once', async () => {

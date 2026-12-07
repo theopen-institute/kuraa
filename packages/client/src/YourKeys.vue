@@ -535,7 +535,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
     <p v-if="message" :class="['menu-facts', message.ok ? '' : 'person-error']" data-testid="person-status" role="status">{{ message.text }}</p>
     <LostCredentials v-if="recoveredNow && person && !sub" :person="person" />
-    <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" :device-key="removing.key" :person="person" @cancel="removing = null" @removed="removed" />
+    <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" :device-key="removing.key" :person="person" :holds="holderKey ? removing.key === holderKey : null" @cancel="removing = null" @removed="removed" />
   </div>
 </template>
 

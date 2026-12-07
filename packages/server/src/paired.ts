@@ -26,6 +26,11 @@ export interface PairedOptions {
   bootstrap?: unknown[];
   /** Joins a workspace by an invite link for a server, as `server join` does. */
   join: (link: string) => Promise<unknown>;
+  /**
+   * Whether a signing key was removed from its person's devices in a workspace this server holds (0473 W1): a device
+   * so removed asks nothing more as its person.
+   */
+  keyRevoked?: (key: string) => Promise<boolean>;
   log?: (m: string) => void;
 }
 
@@ -34,6 +39,7 @@ const QUICK_MS = 4_000;
 /** Offers ended, kept a while for `server pair` to hear how. */
 const OFFER_KEPT_MS = 15 * 60_000;
 
+const IDENTITY_ONLY = 'changing this server’s owner or admins needs your identity: do it on the device keeping it';
 const NO_ROLE = 'you are not this server’s owner or one of its admins (or no longer): pair it again (kuraa-host server pair, there)';
 
 /** A small JSON body (at most 4 KB), or {} where there is none. */
@@ -131,6 +137,11 @@ export class Paired {
   async answer(r: AddRequest, who: CheckedIdentity): Promise<AddAnswer> {
     // Its log as kept here too, so a key a recovery replaced is refused.
     const me = await this.people.seen(who, (await serverAdds()).withKnownLog);
+    // A device of the person's (0473 W1): not one they removed, and for routine requests alone.
+    if (me.device) {
+      if (await this.o.keyRevoked?.(me.key).catch(() => false)) return { t: 'refused', message: 'this device was removed from your devices: ask from one still yours' };
+      if (r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me.id)) return { t: 'refused', message: IDENTITY_ONLY };
+    }
     const role = this.people.roleOf(me.id);
     if (r.t !== 'add') return this.answerAs(r, me, role);
     if (!role) return { t: 'refused', message: NO_ROLE };

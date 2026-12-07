@@ -409,6 +409,9 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(readFileSync(byPath.file!, 'utf8')).toContain('line-height: 2;');
     const gone = await render(doc('---\nstyle: nowhere\n---\n\nThe boat.\n'), 'html');
     expect(gone).toMatchObject({ ok: true, message: 'Rendered to HTML. The style nowhere, which the header names, could not be found, and the document was rendered without it.' });
+    const none = await render(doc('---\nstyle: none\n---\n\nThe boat.\n'), 'html');
+    expect(none.message).toBe('Rendered to HTML.');
+    expect(readFileSync(none.file!, 'utf8')).not.toContain('KaTeX_Fraktur');
     const outside = await render(doc('---\nstyle: ../../elsewhere.yml\n---\n\nThe boat.\n'), 'html');
     expect(outside.message).toMatch(/is neither a style’s name nor a style’s YAML file/);
   });

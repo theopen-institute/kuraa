@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, noHeadingPaths, noTitlesPaths, readCompile, withIncluded, writeCompile, type FolderCompile } from '../src/settings.js';
+import { emptyCompile, afterDelete, afterRename, compileFolder, excludedBy, noHeadingPaths, noTitlesPaths, readCompile, styleIdOf, styleName, withIncluded, writeCompile, type FolderCompile } from '../src/settings.js';
 
 const folder = (f: string, more: Partial<FolderCompile> = {}): FolderCompile => ({ ...emptyCompile(f), ...more });
+
+describe('the export styles a book may take (0471)', () => {
+  it('are the workspace’s style files, each by its id, named as it says', () => {
+    expect(styleIdOf('.kuraa/styles/book/style.yml')).toBe('book');
+    expect(styleIdOf('.kuraa/styles/Book/style.yml')).toBeNull();
+    expect(styleIdOf('.kuraa/styles/book/fonts/style.yml')).toBeNull();
+    expect(styleIdOf('styles/book/style.yml')).toBeNull();
+    expect(styleName('book', 'name: Our book\n')).toBe('Our book');
+    expect(styleName('book', 'fontsize: 11\n')).toBe('book');
+    expect(styleName('book', 'name: [\n')).toBe('book');
+  });
+});
 
 describe('Compile’s file in a folder (0093)', () => {
   it('says the book’s title and format, whether its name is a heading, and what in it is left out, by name', () => {

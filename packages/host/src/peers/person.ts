@@ -12,7 +12,7 @@
 //   while it is here, whoever takes the computer takes both.
 // - Their signing key on each computer (below): what signs their commits there.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -21,7 +21,7 @@ import { eventHash, incept, move, moveBody, moveText, nextDigest, readEvent, res
 import { P256_KEY, ED25519_KEY, edSigner, verifyHex } from './keyKinds.js';
 import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
-import { renameOver } from '../files.js';
+import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { HttpError } from '../errors.js';
 
@@ -249,10 +249,9 @@ async function write(file: string, p: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const before = await keptAt(file);
   const { body, stored } = await personBody(file, p, before);
-  const tmp = `${file}.${process.pid}-${crypto.randomBytes(6).toString('hex')}.tmp`;
-  await writeFile(tmp, body, { mode: 0o600 });
-  await chmod(tmp, 0o600);
-  await renameOver(tmp, file);
+  // Beside it, flushed, then renamed over it (0473, L1: writeAtomic), so neither a crash nor a power cut leaves it
+  // half written or empty.
+  await writeAtomic(file, body, { mode: 0o600 });
   // The same identity's key before (moved, recovered) taken out of the store; another identity's stays, kept aside.
   const ks = systemKeyStore();
   if (ks && stored && before?.id === p.id && typeof before.keyStore === 'string' && before.keyStore !== stored) await ks.store.remove(before.keyStore).catch(() => undefined);
@@ -297,6 +296,11 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   const recovery = crypto.keyPair();
   const events = [incept(k, recovery)];
   const p: Person = { name: name.trim(), ...k, ...logOf(events, k), only: true };
+  // Made here, marked before the identity is kept (0473, M4): stopped before its recovery key is, You says the key is
+  // missing, never saved. A mark for an identity another made at once in its place is for no identity here: harmless.
+  // Its folder made first, as createOnly would make it (a person's folder on a device several people use, 0402).
+  await mkdir(dirname(file), { recursive: true });
+  await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   if (!(await createOnlyPerson(file, p))) throw new Error(`There is a person's key already: ${file}`);
   // Written only once the identity is this one's (two made at once: the other's is refused above).
   // A recovery key left by an identity no longer here: kept aside, never lost.
@@ -307,7 +311,6 @@ export async function createPerson(name: string, file = personFile()): Promise<P
     await forget(file);
     throw new Error('The recovery key could not be kept beside the identity, so no identity was made: try again');
   }
-  await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   return p;
 }
 
@@ -439,8 +442,10 @@ export async function importPerson(code: string, file = personFile()): Promise<P
     throw new Error('This line is from before your identity moved or was recovered: copy it again from the device keeping it');
   }
   if (now && now.id === log.id && now.events.length === log.events.length && now.secretKey) return now;
-  // The same identity recovered elsewhere since: the recovery key here was the one used, and is its key now.
-  if (now && now.id === log.id) await rm(recoveryFile(file), { force: true });
+  // The same identity recovered elsewhere since: the recovery key here was the one used, and is its key now. Only that
+  // (0473, M3): after a move the identity waits for the same recovery key, which may be here alone; and even a used one
+  // is kept aside, never deleted.
+  if (now && now.id === log.id && (await recoveryUsed(file, log.events))) await aside(recoveryFile(file));
   const p: Person = { name, ...key, id: log.id, events: log.events };
   await replace(file, p);
   return p;
@@ -454,6 +459,16 @@ export async function recoveryState(file = personFile()): Promise<'here' | 'save
   // Made elsewhere (imported, or before this was kept): it is wherever the identity was made.
   if ((await markOf(madeMarkFile(file))) !== lastNext(p)) return 'saved';
   return (await markOf(savedMarkFile(file))) === lastNext(p) ? 'saved' : 'missing';
+}
+
+/** Whether the recovery key here, if any, is one `events` no longer waits for (used in a recovery, or another's). */
+async function recoveryUsed(file: string, events: KeyEvent[]): Promise<boolean> {
+  try {
+    const k = keyFromSecret((JSON.parse(await readFile(recoveryFile(file), 'utf8')) as { secretKey?: unknown }).secretKey);
+    return !k || nextDigest(k.publicKey.toString('hex')) !== events[events.length - 1]!.next;
+  } catch {
+    return false;
+  }
 }
 
 /** The recovery key on this computer, if it is the one the identity committed to. */

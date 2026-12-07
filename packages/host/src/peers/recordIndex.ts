@@ -22,7 +22,12 @@ export interface Held {
   about: Map<string, MemberRecord[]>;
   /** What a person said of a key, by kind, person, key and the identity's key that signed (records.ts, byPerson). */
   said: Map<string, MemberRecord[]>;
+  /** Who witnessed which change of whose log (witnessKey): each said once, whoever passed it on (0473, M2). */
+  witnessed: Set<string>;
 }
+
+/** A witness's signer, the change it witnessed, and whose log it is in. */
+export const witnessKey = (r: MemberRecord) => `${r.person}\0${r.subject}\0${r.signer}`;
 
 export const saidKey = (r: MemberRecord) => `${r.kind}\0${r.person}\0${r.subject}\0${r.personKey}`;
 
@@ -32,6 +37,7 @@ export function heldAdd(held: Held, r: MemberRecord): void {
   if (r.kind === 'policy') held.ops.add(r.subject);
   if (aboutItself(r.kind)) add(held.about, `${r.kind}\0${r.by}`, r);
   if (byPerson(r.kind)) add(held.said, saidKey(r), r);
+  if (r.kind === 'witness') held.witnessed.add(witnessKey(r));
 }
 
 /** No longer held (a record of a kind only the latest of is kept). */

@@ -14,6 +14,10 @@ import { KEYS, S } from './strings.js';
 import { exportAsked } from './exporting.js';
 import type { DeviceView } from '@kuraa-writer/devices/contract';
 import { DEVICE_SERVICE } from '@kuraa-writer/devices/contract';
+import { CHOOSE, DEFAULT, STYLES, type StyleView } from './routes.js';
+import StyleEditor from './StyleEditor.vue';
+
+const NO_FIELDS: StyleView['fields'] = { mainfont: null, monofont: null, fontsize: null, linestretch: null, papersize: null, margin: null, sides: false, columns: null, pageNumbering: null, toc: null, numbered: null };
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
@@ -286,6 +290,86 @@ watch(writtenAt, (at, before) => {
   if (onSave.value && at && at !== before && !busy.value) void render('html');
 });
 
+// ── Export styles (0471, step 3): the one the document takes, chosen here and written in its header, so its commit says
+// how it is rendered; a style edited here, or a new one, saved into the workspace and the page rendered again.
+type Styles = { styles: StyleView[]; starters: StyleView[]; default: string | null; named: string | null };
+const styles = shallowRef<Styles | null>(null);
+/** R Markdown takes no style yet (0471). */
+const styled = computed(() => !!path.value && !/\.rmd$/i.test(path.value));
+let stylesAsked = 0;
+async function loadStyles() {
+  const p = path.value;
+  const n = ++stylesAsked;
+  if (!styled.value) return void (styles.value = null);
+  try {
+    const r = await ctx.route(STYLES, { query: { path: p } });
+    if (n === stylesAsked) styles.value = r;
+  } catch (e) {
+    if (n === stylesAsked) error.value = e;
+  }
+}
+/** The select's value: '' the workspace's default, `none`, a style's id, or what the header names as it says it. */
+const chosen = computed(() => styles.value?.named ?? '');
+const named = (id: string | null) => (id ? [...(styles.value?.styles ?? []), ...(styles.value?.starters ?? [])].find((s) => s.id === id) ?? null : null);
+const defaultStyle = computed(() => named(styles.value?.default ?? null));
+/** The workspace's style the document takes, which Edit… changes: the one it names, or the default. */
+const current = computed(() => {
+  const s = styles.value;
+  if (!s) return null;
+  const id = s.named === null ? s.default : s.named;
+  return s.styles.find((x) => x.id === id) ?? null;
+});
+const isKnown = (v: string) => v === '' || v === 'none' || !!named(v);
+const editing = shallowRef<{ id: string | null; name: string; description: string | null; fields: StyleView['fields'] } | null>(null);
+let editKey = 0;
+
+async function choose(style: string) {
+  try {
+    await ctx.route(CHOOSE, { body: { path: path.value, style: style || null } });
+    await loadStyles();
+    void render('html');
+  } catch (e) {
+    error.value = e;
+    await loadStyles();
+  }
+}
+
+async function makeDefault(id: string) {
+  try {
+    await ctx.route(DEFAULT, { body: { style: id } });
+    await loadStyles();
+  } catch (e) {
+    error.value = e;
+  }
+}
+
+function editStyle(s: StyleView) {
+  editKey++;
+  editing.value = { id: s.id, name: s.name, description: s.description, fields: s.fields };
+}
+
+function newStyle() {
+  const from = current.value;
+  editKey++;
+  editing.value = { id: null, name: S.newName(from?.name ?? null), description: null, fields: from?.fields ?? { ...NO_FIELDS } };
+}
+
+/** A style saved: a new one is the document's from now on; the page rendered again where it takes it. */
+async function styleSaved(id: string, made: boolean) {
+  if (made) return choose(id);
+  await loadStyles();
+  if (current.value?.id === id) void render('html');
+}
+
+watch(path, () => {
+  editing.value = null;
+  styles.value = null;
+  void loadStyles();
+}, { immediate: true });
+// What another device or panel changed since: asked again each time the panel is shown.
+const stopStylesShown = props.surface.onShown(() => void loadStyles());
+onBeforeUnmount(() => stopStylesShown());
+
 const status = computed(() => {
   const s = shown.value;
   if (fetching.value) return S.downloading(fetching.value.label, fetching.value.progress);
@@ -333,6 +417,28 @@ const status = computed(() => {
       <label class="preview-on-save"><input v-model="onSave" type="checkbox" :disabled="!!info.unavailable" data-testid="render-on-save"> {{ S.onSave }}</label>
     </div>
     <p v-else-if="info" class="muted pad">{{ S.cannot }}</p>
+    <div v-if="styles && info?.formats.length" class="preview-style" data-testid="style-bar">
+      <label class="preview-style-choice" :title="S.styleTitle">
+        <span class="muted">{{ S.style }}</span>
+        <select :value="chosen" :disabled="!!editing" data-testid="style-choice" @change="choose(($event.target as HTMLSelectElement).value)">
+          <option value="">{{ S.byDefault(defaultStyle?.name ?? null) }}</option>
+          <optgroup v-if="styles.styles.length" :label="S.workspaceStyles">
+            <option v-for="s in styles.styles" :key="s.id" :value="s.id" :title="s.description ?? undefined">{{ s.name }}</option>
+          </optgroup>
+          <optgroup v-if="styles.starters.length" :label="S.starters">
+            <option v-for="s in styles.starters" :key="s.id" :value="s.id" :title="s.description ?? undefined">{{ s.name }}</option>
+          </optgroup>
+          <option value="none">{{ S.noStyle }}</option>
+          <option v-if="!isKnown(chosen)" :value="chosen">{{ S.asNamed(chosen) }}</option>
+        </select>
+      </label>
+      <template v-if="!editing">
+        <button v-if="current" type="button" :title="S.editTitle(current.name)" data-testid="style-edit" @click="editStyle(current)">{{ S.edit }}</button>
+        <button type="button" :title="S.newStyleTitle" data-testid="style-new" @click="newStyle">{{ S.newStyle }}</button>
+        <button v-if="current && current.id !== styles.default" type="button" :title="S.makeDefaultTitle(current.name)" data-testid="style-make-default" @click="makeDefault(current.id)">{{ S.makeDefault }}</button>
+      </template>
+    </div>
+    <StyleEditor v-if="editing" :key="editKey" :ctx="ctx" :initial="editing" @saved="styleSaved" @close="editing = null" />
     <div v-if="status" :class="['preview-status', `preview-${fetching ? 'rendering' : shown?.state ?? 'none'}`]" data-testid="render-status" role="status">
       {{ status }}
       <div v-if="shown?.state === 'failed' && shown.needs && !fetching" class="preview-needs">

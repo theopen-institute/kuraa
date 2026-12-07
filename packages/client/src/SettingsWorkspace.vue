@@ -17,7 +17,7 @@
 // close.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, HubApi, PeersInfo, WorkspaceInfo } from './api.js';
-import { askConfirm } from './ask.js';
+import { askConfirm, askTell } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
@@ -66,7 +66,9 @@ const me = computed(() => {
 });
 async function leave() {
   const you = me.value;
-  if (!you || you.role === 'owner' || !props.workspace) return;
+  if (!you || !props.workspace) return;
+  // The owner may not leave (0230): said here, when asked, not on the panel (0484).
+  if (you.role === 'owner') return void (await askTell(S.menu.leaveOwner(props.workspace.name)));
   if (!(await askConfirm(S.menu.leaveAsk(props.workspace.name), S.menu.leave, true))) return;
   leaving.value = true;
   leaveError.value = null;
@@ -90,11 +92,10 @@ async function leave() {
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <section v-if="me || canRemove" class="settings-part settings-danger">
-        <!-- The owner's Leave is greyed out; why, and what to do, sits on its line (0230). -->
+        <!-- The owner may not leave (0230): the dialog it opens says why, and what to do (0484), as it is rare. -->
         <div v-if="me" class="pref-row leave-row">
           <span class="leave-line">
-            <button type="button" class="danger" :disabled="me.role === 'owner' || leaving" :title="me.role === 'owner' ? S.menu.leaveOwnerTitle : S.menu.leaveTitle" :aria-describedby="me.role === 'owner' ? 'leave-owner-note' : undefined" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
-            <span v-if="me.role === 'owner'" id="leave-owner-note" class="pref-note leave-owner" :title="S.menu.leaveOwnerTitle" data-testid="leave-owner">{{ S.menu.leaveOwner }}</span>
+            <button type="button" class="danger" :disabled="leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
           </span>
         </div>
         <div v-if="canRemove" class="pref-row leave-row">
@@ -111,5 +112,4 @@ async function leave() {
 <style scoped>
 .leave-row { display: grid; gap: var(--sp-4); justify-items: start; }
 .leave-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-8); row-gap: var(--sp-4); }
-.leave-owner::before { content: '← ' / ''; }
 </style>

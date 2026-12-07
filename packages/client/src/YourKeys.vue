@@ -2,7 +2,6 @@
 // Your keys, in Settings › You (decision 0433): who you are here and on which devices, and the acts that change that,
 // kept apart from the rest of You. In the order people come to them:
 //
-// - the line at the top: whom you are signed in as, on which device, and your recovery key's state, saved from here;
 // - on a device removed from another of yours: that it was, and Sign in again (the words, your identity or your
 //   recovery key), which gives it a new key and brings its workspaces back;
 // - your devices, by name, this one first, each other with when it was last seen and Remove… (RemoveDeviceDialog: one
@@ -11,8 +10,9 @@
 //   0171), or a browser on a server (its sign-in approved here, 0170);
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
 //   devices are listed);
-// - folded: recovering your identity (what it costs said first), signing in here as you from another device (asked
-//   once more where it would replace an identity here), and the keys themselves.
+// - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
+//   saved from here; then folded, recovering your identity (what it costs said first), signing in here as you from
+//   another device (only where this device has no identity yet), and the keys themselves.
 //
 // A browser seat on a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
 // the host where it listens only on this computer (0047); where it does not, only a seat's part is shown.
@@ -434,41 +434,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </section>
 
       <template v-if="person && me">
-        <!-- Who you are here, and your recovery key's state. -->
-        <section class="settings-part account-top" data-testid="person-key">
-          <p class="menu-facts" data-testid="you-here">
-            <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName ?? null) }}<HelpTip :text="S.person.markedHelp" /></template>
-            <template v-else>{{ S.account.noIdentity }}</template>
-          </p>
-          <template v-if="me.identity">
-            <div v-if="me.identity.recovery === 'here'" class="person-recovery" data-testid="person-recovery">
-              <p class="menu-facts">
-                {{ S.account.recoveryHere }}
-                <button v-if="!saving" type="button" class="link" data-testid="recovery-save" @click="saving = true">{{ S.account.saveRecovery }}</button>
-              </p>
-              <template v-if="saving">
-                <p class="menu-facts">{{ S.person.recoveryHere }}</p>
-                <div class="menu-actions">
-                  <button type="button" data-testid="recovery-copy" @click="copyRecovery">{{ S.person.copyRecovery }}</button>
-                  <button type="button" data-testid="recovery-saved" @click="recoverySaved">{{ S.person.recoverySaved }}</button>
-                </div>
-              </template>
-            </div>
-            <p v-else-if="me.identity.recovery === 'missing'" class="menu-facts" data-testid="recovery-missing">
-              {{ S.account.recoveryMissing }}
-              <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
-            </p>
-            <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
-            <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
-            <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
-            <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
-            <!-- Copied to several devices before (0454): kept only here, once asked. -->
-            <div v-if="me.identity.keyHere && me.identity.only === false" class="account-warning" data-testid="keep-only-ask">
-              <p class="menu-facts">{{ S.account.onlyAsk }}</p>
-              <div class="menu-actions"><button type="button" :disabled="keepingOnly" data-testid="keep-only-here" @click="keepOnlyHere">{{ S.account.keepOnly }}</button></div>
-            </div>
-          </template>
-        </section>
 
         <!-- Removed from another device of yours (0433): signing in again brings this one back. -->
         <form v-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
@@ -513,7 +478,45 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </section>
       <SignOutDialog v-if="signingOut && people && hub" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
 
-      <section v-if="person && me" class="settings-part account-folded">
+      <!-- Your identity (0484): who you are here, your recovery key, where the key is kept, then folded what is rarely
+           needed. Under your devices, as it is read and acted on less often than they are. -->
+      <section v-if="person && me" class="settings-part account-folded" data-testid="your-identity">
+        <h4 class="account-head">{{ S.account.identityHead }}</h4>
+        <!-- Who you are here, and your recovery key's state. -->
+        <div class="account-top" data-testid="person-key">
+          <p class="menu-facts" data-testid="you-here">
+            <template v-if="me.identity">{{ S.account.signedIn(me.identity.name, deviceName ?? null) }}<HelpTip :text="S.person.markedHelp" /></template>
+            <template v-else>{{ S.account.noIdentity }}</template>
+          </p>
+          <template v-if="me.identity">
+            <div v-if="me.identity.recovery === 'here'" class="person-recovery" data-testid="person-recovery">
+              <p class="menu-facts">
+                {{ S.account.recoveryHere }}
+                <button v-if="!saving" type="button" class="link" data-testid="recovery-save" @click="saving = true">{{ S.account.saveRecovery }}</button>
+              </p>
+              <template v-if="saving">
+                <p class="menu-facts">{{ S.person.recoveryHere }}</p>
+                <div class="menu-actions">
+                  <button type="button" data-testid="recovery-copy" @click="copyRecovery">{{ S.person.copyRecovery }}</button>
+                  <button type="button" data-testid="recovery-saved" @click="recoverySaved">{{ S.person.recoverySaved }}</button>
+                </div>
+              </template>
+            </div>
+            <p v-else-if="me.identity.recovery === 'missing'" class="menu-facts" data-testid="recovery-missing">
+              {{ S.account.recoveryMissing }}
+              <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>
+            </p>
+            <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
+            <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
+            <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
+            <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
+            <!-- Copied to several devices before (0454): kept only here, once asked. -->
+            <div v-if="me.identity.keyHere && me.identity.only === false" class="account-warning" data-testid="keep-only-ask">
+              <p class="menu-facts">{{ S.account.onlyAsk }}</p>
+              <div class="menu-actions"><button type="button" :disabled="keepingOnly" data-testid="keep-only-here" @click="keepOnlyHere">{{ S.account.keepOnly }}</button></div>
+            </div>
+          </template>
+        </div>
         <!-- An emergency: what recovering costs said before the key is asked for. -->
         <details data-testid="account-lost">
           <summary>{{ S.account.lost }}</summary>
@@ -544,8 +547,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             </div>
           </form>
         </details>
-        <!-- Being you from another device: the usual way is the welcome's (0386); here, asked where it replaces you. -->
-        <details data-testid="account-sign-in-here">
+        <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
+             identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->
+        <details v-if="!me.identity" data-testid="account-sign-in-here">
           <summary>{{ S.account.signInHere }}</summary>
           <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
@@ -591,6 +595,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 <style scoped>
 .account-head { margin-top: 0; }
 .account-sign-out { margin-top: 0.75rem; }
+.account-top { margin-bottom: var(--sp-8); }
+.account-top .menu-facts { margin: 0 0 var(--sp-6); }
 .add-kind { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-8); }
 .add-kind legend { padding: 0; margin-bottom: 4px; }
 .add-kind .check { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-8); align-items: baseline; }

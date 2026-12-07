@@ -7,9 +7,10 @@ one window in a browser and in the desktop app (where it is also in the app menu
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
-whom you are signed in as, your recovery key, your devices by name with **Remove…**, **Add a device…**
-(another computer or phone, or a browser on a server) and **Sign out of this device…** under them, and, folded, recovering your identity, signing in here
-from another device, and the keys; your identity's key is kept in the system's key store, the Keychain, Credential Manager
+your devices by name with **Remove…**, **Add a device…**
+(another computer or phone, or a browser on a server) and **Sign out of this device…** under them; then **Your identity**: whom you are
+signed in as, your recovery key, and, folded, recovering your identity, signing in here from another device (only on a device with no
+identity yet) and the keys, [0484](../decisions/0484-your-name-chosen-where-you-export.md)); your identity's key is kept in the system's key store, the Keychain, Credential Manager
 or the Secret Service, on that device only, never in a file: where the app has none, it is kept until Kuraa closes,
 so copy your identity and paste it when something asks for it, as a device without the key does,
 [0454](../decisions/0454-one-place-holds-your-identity.md)); and, where the app does not run the host itself, the host address and

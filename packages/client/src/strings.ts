@@ -302,9 +302,8 @@ export const S = {
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
-    /** Beside Leave this workspace…, greyed out for the owner (0230): why, and what to do. */
-    leaveOwner: 'Make someone else the owner first',
-    leaveOwnerTitle: 'You are the owner: first make someone else the owner, under People',
+    /** Leave this workspace… chosen by its owner, who may not leave (0230): why, and what to do (0484). */
+    leaveOwner: (name: string) => `You are the owner of ${quote(name)}, so you can’t leave it yet. First make someone else the owner: choose them in the list above, then Transfer ownership. Then you can leave.`,
     leave: 'Leave',
     leaveAsk: (name: string) => `Leave ${quote(name)}? Your computers stop syncing it, and everyone is told. You keep your copy, and someone can invite you back.`,
     help: 'Markdown and shortcuts',
@@ -380,6 +379,8 @@ export const S = {
     notAdded: (name: string) => `${name} was not added. Nothing was signed for it.`,
     addBrowser: 'A browser, on a server',
     addBrowserAbout: 'Type the four words the server’s sign-in page shows.',
+    /** Settings › You: who you are here, your recovery key and the keys (0484). */
+    identityHead: 'Your identity',
     lost: 'Lost a device, or someone has your identity?',
     lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     signInHere: 'Sign in here as you from another device',

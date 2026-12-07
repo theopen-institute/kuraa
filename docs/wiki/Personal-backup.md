@@ -9,7 +9,7 @@ asks for: a personal access token from the site, kept by Kuraa for that site and
 other computers, unless you untick **Use on all my computers** beside it
 ([decision 0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)).
 
-**Made with the workspace, on GitHub** ([decision 0464](../decisions/0464-a-backup-made-with-the-workspace.md)).
+**Made with the workspace, on GitHub** ([decision 0466](../decisions/0466-a-backup-made-with-the-workspace.md)).
 Once a token for github.com is kept, **Add a workspace** offers **Back up to GitHub** under the new
 workspace's name, ticked: Kuraa makes a private, empty repository in the token's account, named after
 the workspace (`My-novel`, or `My-novel-2` where that is taken), keeps it as the workspace's backup

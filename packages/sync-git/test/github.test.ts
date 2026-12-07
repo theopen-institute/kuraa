@@ -19,7 +19,7 @@ function github(answers: Answer[]) {
 const request = { name: 'My novel', site: 'github.com', token: 'ghp_x', user: 'oauth2' };
 const me: Answer = { status: 200, body: { login: 'ada' } };
 
-describe('a repository made on GitHub for a new workspace (0464)', () => {
+describe('a repository made on GitHub for a new workspace (0466)', () => {
   it('names it after the workspace, in what GitHub takes', () => {
     expect(repositoryName('My novel')).toBe('My-novel');
     expect(repositoryName('Notes: 2026 / drafts')).toBe('Notes-2026-drafts');

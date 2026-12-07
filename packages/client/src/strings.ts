@@ -719,9 +719,9 @@ export const S = {
     serversFailed: 'The workspace is made, but not every server took it:',
     serverFailed: (name: string, why: string) => `${name}: ${why}`,
     serversRetry: 'Try again later from Workspace settings › People › Servers.',
-    /** A repository made for its backup (0464), a box under the name where a token for its site is kept. */
+    /** A repository made for its backup (0466), a box under the name where a token for its site is kept. */
     backupAbout: (site: string) => `A private repository on ${site}, made for this workspace and named after it. Your computers keep it up to date.`,
-    /** Made, but a repository ticked was not (0464): said before the workspace opens. */
+    /** Made, but a repository ticked was not (0466): said before the workspace opens. */
     backupsFailed: 'The workspace is made, but not its backup:',
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
     backupsRetry: 'Add one later from Settings › Components › You › Personal backup.',

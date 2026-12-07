@@ -1,4 +1,4 @@
-// A repository made on GitHub for a new workspace's backup (0464): private, empty, named after the workspace, in the
+// A repository made on GitHub for a new workspace's backup (0466): private, empty, named after the workspace, in the
 // account the token kept for github.com reaches. GitHub's REST API: who the token is (GET /user), then the repository
 // (POST /user/repos), another name tried where that one is taken. The core keeps its address as the workspace's backup
 // and pushes to it, as to one whose address was pasted.

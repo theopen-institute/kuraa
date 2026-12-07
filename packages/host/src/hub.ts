@@ -1304,7 +1304,7 @@ export class Hub {
 
   /**
    * A new workspace: a new folder in the hub's folder, made a git repository, named by whoever makes it (0061). Handed
-   * to `servers` of yours (0442), and backed up to a repository made for it by each of `backups` (0464, `backupOffers`).
+   * to `servers` of yours (0442), and backed up to a repository made for it by each of `backups` (0466, `backupOffers`).
    */
   async create(name: string, servers: readonly string[] = [], backups: readonly string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
     const made = await this.createNow(name);
@@ -1329,7 +1329,7 @@ export class Hub {
         given.push({ key, name: s.name, error: (e as Error).message });
       }
     }
-    // Repositories made for it (0464), each kept as its backup and pushed to; one not made stops none, nor the workspace.
+    // Repositories made for it (0466), each kept as its backup and pushed to; one not made stops none, nor the workspace.
     const backed: BackupMade[] = [];
     if (backups.length && h.backups) {
       const makers = await this.backupMakersHere();
@@ -1350,7 +1350,7 @@ export class Hub {
   }
 
   /**
-   * The repositories a backup's kind could make for a new workspace here (0464): for the owner, where new workspaces are
+   * The repositories a backup's kind could make for a new workspace here (0466): for the owner, where new workspaces are
    * made and your settings kept, of the features on for you, on each site whose token is kept (here or shared, 0440).
    */
   async backupOffers(): Promise<BackupOffer[]> {
@@ -2429,7 +2429,7 @@ export class Hub {
       const { added, backup } = await this.openYours(yours[1]!);
       return send(res, 201, { workspace: this.shown(added), ...(backup ? { backup } : {}) });
     }
-    // The repositories that could be made for a new workspace's backups (0464), as Add a workspace offers them; the owner's.
+    // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them; the owner's.
     if (route === 'GET /hub/api/backup-offers') {
       this.mayOwn();
       return send(res, 200, { offers: await this.backupOffers() });
@@ -2488,7 +2488,7 @@ export class Hub {
     if (route === 'POST /hub/api/workspaces') {
       const b = await readChecked(req, z.discriminatedUnion('kind', [
         // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
-        // backups (0464), by their offers' keys.
+        // backups (0466), by their offers' keys.
         body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional() }),
         joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join') }),
       ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));

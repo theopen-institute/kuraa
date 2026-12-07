@@ -7,7 +7,7 @@
 // its computer, a folder already there (chosen with the folder dialog: App's
 // openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
 // by the app's Open here…, which asks first. Under a new one's name, your servers to hand it to (0442), and a repository
-// to make for its backup where a token for a site that makes them is kept (0464: GitHub's), each ticked at first.
+// to make for its backup where a token for a site that makes them is kept (0466: GitHub's), each ticked at first.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
 import { S } from './strings.js';
@@ -32,7 +32,7 @@ const error = shallowRef<unknown>(null);
 // Your servers (0442): a box for each under the name, ticked where new workspaces go to it; read as the dialog opens.
 const servers = shallowRef<YourServer[]>([]);
 const ticked = ref<string[]>([]);
-// Repositories to make for its backup (0464): a box for each, ticked, so that a new workspace is backed up as it is made.
+// Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
 const offers = shallowRef<BackupOffer[]>([]);
 const backups = ref<string[]>([]);
 onMounted(async () => {
@@ -96,7 +96,7 @@ const slowText = computed(() => {
 });
 
 function onEscape() {
-  // Made already (0442: a server ticked did not take it; 0464: nor a repository): it opens, rather than being left unseen.
+  // Made already (0442: a server ticked did not take it; 0466: nor a repository): it opens, rather than being left unseen.
   if (made.value) emit('added', made.value.workspace);
   else if (!busy.value) emit('cancel');
 }
@@ -197,7 +197,7 @@ async function submit() {
         </label>
         <p class="naming-hint">{{ S.addWorkspace.addServerAbout }}</p>
       </fieldset>
-      <!-- A repository made for its backup (0464): ticked where a token for its site is kept. -->
+      <!-- A repository made for its backup (0466): ticked where a token for its site is kept. -->
       <fieldset v-if="mode === 'new' && offers.length && !made" class="add-workspace-servers" data-testid="add-workspace-backups">
         <template v-for="o in offers" :key="o.key">
           <label class="check">

@@ -996,7 +996,7 @@ export interface BackupKind {
    */
   credential?: CredentialDeclaration;
   /**
-   * Make a repository for a workspace on a site, with the token kept for that site (0464): where the person ticks it
+   * Make a repository for a workspace on a site, with the token kept for that site (0466): where the person ticks it
    * as they make a workspace, the core asks for one and keeps it as that workspace's backup. Absent: an address is
    * always given.
    * @since kuraa.backup-kinds 1.1
@@ -1005,7 +1005,7 @@ export interface BackupKind {
 }
 
 /**
- * What makes a repository for a backup on a site (0464): a private, empty one, named after the workspace, in the account
+ * What makes a repository for a backup on a site (0466): a private, empty one, named after the workspace, in the account
  * the site's token reaches.
  * @since kuraa.backup-kinds 1.1
  */

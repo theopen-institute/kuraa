@@ -1,4 +1,4 @@
-// Repositories made for a new workspace's backups (0464): a kind of personal backup that can make one on a site
+// Repositories made for a new workspace's backups (0466): a kind of personal backup that can make one on a site
 // (`BackupKind.make`, `kuraa.backup-kinds` 1.1: the personal backup's, on GitHub) is offered as a box in Add a workspace
 // wherever a token for that site is kept, here or among your settings' shared ones (0440). Ticked, the workspace is made,
 // then the repository, with the site's token, and its address kept as the workspace's backup (0422) as one pasted is.

@@ -1,4 +1,4 @@
-// A repository made for a new workspace's backup, through the hub (0464): offered once a token for its site is kept,
+// A repository made for a new workspace's backup, through the hub (0466): offered once a token for its site is kept,
 // made as the workspace is (by a stand-in for GitHub's, on a site that never answers), and kept as its backup; one
 // not made said, and the workspace made all the same.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -52,7 +52,7 @@ const maker = defineHost({
 });
 const manifest = { id: 'maker', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['maker'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.credentials': '1.0' }, uses: { 'kuraa.backup-kinds': '1.1' } };
 
-describe('a repository made for a new workspace’s backup (0464)', () => {
+describe('a repository made for a new workspace’s backup (0466)', () => {
   let testnet: Testnet;
   let hub: RunningHub | undefined;
   const was = process.env.KURAA_PERSON;

@@ -1,4 +1,4 @@
-# 0464 · A backup made with the workspace: a repository on GitHub for each new one
+# 0466 · A backup made with the workspace: a repository on GitHub for each new one
 
 > Adds to [0422](0422-the-personal-backup-a-persons-feature.md) (the personal backup, a person's feature) and to
 > [0442](0442-your-servers-take-your-new-workspaces.md) (what Add a workspace hands a new workspace to). `kuraa.backup-kinds`

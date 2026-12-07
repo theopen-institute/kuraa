@@ -35,7 +35,7 @@ export interface YourServer {
   role: 'owner' | 'admin' | null;
 }
 
-/** A repository that could be made for a new workspace's backup (0464): a box in Add a workspace. */
+/** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */
 export interface BackupOffer {
   /** What it is asked for by (`sync-git.git@github.com`). */
   key: string;
@@ -44,7 +44,7 @@ export interface BackupOffer {
   label: string;
 }
 
-/** How a repository asked for went (0464): its address where it was made, why not where it was not. */
+/** How a repository asked for went (0466): its address where it was made, why not where it was not. */
 export interface BackupMade {
   key: string;
   label: string;
@@ -286,7 +286,7 @@ export class HubApi extends HostApi {
 
   /**
    * A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not;
-   * backed up to a repository made by each of `backups` (0464), each said made or why not.
+   * backed up to a repository made by each of `backups` (0466), each said made or why not.
    */
   async create(name: string, servers: string[] = [], backups: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
     const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>('/hub/api/workspaces', {
@@ -296,7 +296,7 @@ export class HubApi extends HostApi {
     return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
   }
 
-  /** The repositories that could be made for a new workspace's backups (0464); none where this hub makes none. */
+  /** The repositories that could be made for a new workspace's backups (0466); none where this hub makes none. */
   async backupOffers(): Promise<BackupOffer[]> {
     return (await this.json<{ offers: BackupOffer[] }>('/hub/api/backup-offers')).offers;
   }

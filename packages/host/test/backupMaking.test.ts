@@ -11,7 +11,7 @@ function feature(id: string, make?: Partial<BackupMaker>) {
 
 const token = async (site: string) => (site === 'example.org' ? { username: 'oauth2', password: 't0k' } : null);
 
-describe('repositories made for a new workspace’s backups (0464)', () => {
+describe('repositories made for a new workspace’s backups (0466)', () => {
   it('offers a kind’s maker on each of its sites whose token is kept, of the features on for you', async () => {
     const features = [feature('backup', { sites: ['example.org', 'other.org'] }), feature('plain')];
     const manifests = [manifest('backup'), manifest('plain')];

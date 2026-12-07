@@ -34,14 +34,14 @@ afterAll(async () => host?.close());
 
 describe('the frozen components (0434 §7)', () => {
   it('are one for each kit with points, at its current major', () => {
-    expect(DIRS.map((d) => d.slice(FROZEN.length + 1))).toEqual(['format-kit-5', 'host-kit-1', 'host-kit-1-person', 'language-kit-1', 'page-kit-1', 'page-kit-1-providers', 'page-kit-1-tabs', 'platform-kit-1', 'prosemirror-kit-1', 'run-kit-1', 'theme-kit-1']);
+    expect(DIRS.map((d) => d.slice(FROZEN.length + 1))).toEqual(['format-kit-5', 'host-kit-1', 'host-kit-1-person', 'language-kit-1', 'page-kit-1', 'page-kit-1-menus', 'page-kit-1-providers', 'page-kit-1-surfaces', 'page-kit-1-tabs', 'platform-kit-1', 'prosemirror-kit-1', 'run-kit-1', 'theme-kit-1']);
   });
 
   it('are each loaded by today’s host, as they were built', async () => {
     // Each given the host as one: none refused (the host started with them all), each by its id.
     const loaded = await loadComponents(DIRS, { tolerant: true, from: 'folder' });
     expect(loaded.components.map((c) => [c.id, c.problem]).sort()).toEqual(
-      ['frozen.edited', 'frozen.format', 'frozen.host', 'frozen.language', 'frozen.page', 'frozen.person', 'frozen.platform', 'frozen.providers', 'frozen.run', 'frozen.tabs', 'frozen.theme'].map((id) => [id, null]),
+      ['frozen.edited', 'frozen.format', 'frozen.host', 'frozen.language', 'frozen.menus', 'frozen.page', 'frozen.person', 'frozen.platform', 'frozen.providers', 'frozen.run', 'frozen.surfaces', 'frozen.tabs', 'frozen.theme'].map((id) => [id, null]),
     );
   });
 
@@ -106,9 +106,11 @@ describe('page-kit 1 and platform-kit 1: page halves', () => {
     const { clients } = await host.json<{ clients: { id: string; requires: { [p: string]: string } }[] }>('/api/component-clients');
     expect(clients.map((c) => [c.id, c.requires]).sort()).toEqual([
       ['frozen.edited', manifest('prosemirror-kit-1').requires],
+      ['frozen.menus', manifest('page-kit-1-menus').requires],
       ['frozen.page', manifest('page-kit-1').requires],
       ['frozen.platform', manifest('platform-kit-1').requires],
       ['frozen.providers', manifest('page-kit-1-providers').requires],
+      ['frozen.surfaces', manifest('page-kit-1-surfaces').requires],
       ['frozen.tabs', manifest('page-kit-1-tabs').requires],
     ]);
   });

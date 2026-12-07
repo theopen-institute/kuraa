@@ -114,6 +114,33 @@ describe('a move (0454): the identity handed to a new key, by its key now', () =
     expect(s.current).toBe(hex(k1));
   });
 
+  it('follows, of two moves at one place, the one the recovery key was used after (0471, H1), wherever that recovery was made', async () => {
+    const [k0, k1, k2, k3] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const icp = incept(k0, k1);
+    const hers = await move([icp], edSigner(k0), p256Signer(), []);
+    const theirs = await move([icp], edSigner(k0), p256Signer(), []);
+    // Made on a device that never saw the thief's move: after hers.
+    const rot = rotate([icp, hers], k1, k2, []);
+    const s = resolve([icp, theirs, hers, rot])!;
+    expect(s.disputed).toBe(false);
+    expect(s.events.map(eventHash)).toEqual([icp, hers, rot].map(eventHash));
+    // The recovery key used below both: still a dispute (whoever holds it is on both sides).
+    const other = rotate([icp, theirs], k1, k3, []);
+    expect(resolve([icp, theirs, hers, rot, other])!.disputed).toBe(true);
+  });
+
+  it('recovers at the place two moves dispute, but never beside two recoveries (0471, H1)', async () => {
+    const [k0, k1, k2, k3] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const icp = incept(k0, k1);
+    const one = await move([icp], edSigner(k0), p256Signer(), []);
+    const two = await move([icp], edSigner(k0), p256Signer(), []);
+    const rot = rotate([icp, one, two], k1, k2, []);
+    expect(rot.prior).toBe(eventHash(icp));
+    expect(resolve([icp, one, two, rot])!.current).toBe(hex(k1));
+    const again = rotate([icp], k1, k3, []);
+    expect(() => rotate([icp, rot, again], k1, crypto.keyPair(), [])).toThrow('in dispute');
+  });
+
   it('takes a P-256 signature only in its low form, the one an event is hashed with', async () => {
     const [k0, k1] = [crypto.keyPair(), crypto.keyPair()];
     const icp = incept(k0, k1);

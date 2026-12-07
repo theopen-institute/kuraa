@@ -12,7 +12,7 @@
 > [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
 > as they are, but for step 5.
 
-**Status: decided by the owner (2026-12-07); step 1 built.**
+**Status: decided by the owner (2026-12-07); steps 1 and 2 built.**
 
 ## What was there
 
@@ -57,7 +57,7 @@ format:
 
 - **Shared settings are pandoc's own variables** (`mainfont`, `monofont`, `fontsize`, `linestretch`, `papersize`,
   `margin`, `columns`, `page-numbering`, `toc`, `number-sections`), which pandoc's HTML and Typst templates already
-  read; EPUB is given them as a stylesheet after pandoc's own, Word (step 2) as its styles. Each is checked as it is
+  read; EPUB is given them as a stylesheet after pandoc's own, Word as its styles and its page. Each is checked as it is
   read (a length is a number and `pt`, `mm`, `cm` or `in`; a font a family's name), and a setting Kuraa does not know is
   left out, saying so: a style is shared, so it is checked data, as a theme is.
 - **Each format may be given a file instead**, for experts: a stylesheet, a Word template, a Typst template. Typst stays
@@ -111,8 +111,8 @@ sealed, and the preview frame runs nothing (0041). So a style needs no owner's l
 1. **The engine** (built): styles in `.kuraa/styles/`, the workspace's default, `style:` in a header and a book, the
    order above; the shared settings reaching HTML, EPUB and PDF; a style's own stylesheets, Typst template and Word
    template; its fonts given to Typst and embedded in HTML and EPUB.
-2. **Word from the shared settings**: the styles of the Word file pandoc writes (as 0439's looks already are) given the
-   style's fonts, sizes, spacing and margins, where no Word template is named.
+2. **Word from the shared settings** (built): the styles of the Word file pandoc writes (as 0439's looks already are)
+   given the style's fonts, sizes, spacing and page, where no Word template is named.
 3. **Choosing and editing**: in the Export and Compile panels (never Settings), the style in use shown and another
    chosen; a style editor (fonts, size, spacing, paper, margins, headings) with the open document shown in it; Kuraa's
    starting styles (a standard manuscript, a book, an article, a plain one).
@@ -126,7 +126,9 @@ sealed, and the preview frame runs nothing (0041). So a style needs no owner's l
 
 - **render-pandoc's `style.ts`**: the style a render takes found (the header's `style:`, else the workspace's
   default), read through `RendererContext.read` as the document's files are, and checked (`readStyle`); its settings
-  put into the document's metadata where its header has none, so the header wins; its files copied into the render
+  given to pandoc as its templates' variables where the header has none of its own, so the header wins (as variables,
+  taken as written: metadata would be written as the format's text, a `_` in a font's name escaped inside Typst's
+  string); its files copied into the render
   beside the document's, its fonts into `work/fonts/`, which Typst is given (here and as a job, 0300) with its own.
 - **HTML**: pandoc's own variables (its `styles.html`), the style's stylesheets after them, its fonts as `@font-face`
   in the page, embedded with the rest. **EPUB**: pandoc's own stylesheet (asked of pandoc as it is), then the shared
@@ -138,6 +140,28 @@ sealed, and the preview frame runs nothing (0041). So a style needs no owner's l
 - **Compile**: `style:` in `.kuraa-compile.yml`, carried in the compile request and written into the book's header.
   The panel carries it as the file says; choosing one there is step 3.
 - The render says which style it took (*Styled by Manuscript.*) and what of it was left out.
+
+## Step 2, as built
+
+render-pandoc's `word-style.ts`, after pandoc writes the Word file and 0439's looks are put in, where a style applies
+and neither the header nor the style names a Word template (a template's look is Word's own, and the style's settings
+are not put over it):
+
+- **Fonts**: every font word/styles.xml takes from the file's theme (its body's, and its headings', Title's and their
+  characters') named as the style's `mainfont` for Latin text, the theme's kept for East Asian and complex scripts,
+  which a Latin face may not have; the code's (`Verbatim Char`) its `monofont`. Named, not embedded.
+- **Sizes**: the text's the style's `fontsize`, every other size the styles give scaled with it (pandoc's are for
+  12pt: a heading 1 of 20pt is 21.5pt under 13pt text), as Typst's and HTML's headings follow their text's size.
+- **Spacing**: `linestretch` the default paragraph's line spacing (auto, 240 × it), which every style without one of
+  its own takes.
+- **The page**, in the body's last section, in the order Word's schema has them: `papersize` (the sizes Typst names
+  that Word has: A3–A6, ISO and JIS B5, US letter, legal and executive; another is said and left out), `margin`
+  (a side not given Word's inch), `columns`.
+- **Page numbers**: `page-numbering` a footer of its own (`word/footer-kuraa.xml`, with its relationship and content
+  type), centred: Typst's pattern read as Typst reads it, its first counter the page's number (`PAGE`), a second the
+  number of pages (`NUMPAGES`), in the counter's kind (1, i, I, a, A), the text between kept: `i / i` is *iii / xvii*.
+
+Tried by hand as well as tested: the file opened in LibreOffice is A5, in the style's fonts, numbered *i / xvii*.
 
 ## Not decided here
 

@@ -3,7 +3,7 @@
 // document, and who made a commit and when.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
@@ -211,6 +211,34 @@ describe('writing: images and files', () => {
     expect(again.added.map((f) => f.path)).toEqual(['chapters/Field notes/day two.md']);
     expect(again.skipped).toMatchObject([{ path: 'Field notes/day one.md', why: expect.stringContaining('there already') }]);
     expect(readFileSync(join(dir, 'chapters/Field notes/day one.md'), 'utf8')).toBe('# Day one\n');
+  });
+
+  it('makes a dropped folder\'s empty folders, and an empty folder dropped alone, with a .gitkeep, in the same commit', async () => {
+    /** Files and empty folders sent together, as the page sends a dropped folder's. */
+    const send = (folder: string, files: { path: string; body: Buffer }[], folders: string[]) => {
+      const head = Buffer.from(`${JSON.stringify({ files: files.map((f) => ({ path: f.path, size: f.body.length })), folders })}\n`);
+      return call(`/api/folder-files?folder=${encodeURIComponent(folder)}&by=Ada&email=ada@example.org`, { method: 'POST', body: new Uint8Array(Buffer.concat([head, ...files.map((f) => f.body)])) });
+    };
+    type Done = { added: { from: string; path: string }[]; skipped: { path: string; why: string }[] };
+    // An empty folder alone: made, its commit saying so.
+    const alone = await send('chapters', [], ['Empty']);
+    expect(alone.status).toBe(201);
+    expect(((await alone.json()) as Done).added).toMatchObject([{ from: 'Empty', path: 'chapters/Empty' }]);
+    expect(existsSync(join(dir, 'chapters/Empty/.gitkeep'))).toBe(true);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Create folder chapters/Empty');
+    // A folder's files and its empty folders: one commit.
+    const both = (await (await send('', [{ path: 'Box/a.txt', body: Buffer.from('a') }], ['Box/drafts', 'Box/old/older'])).json()) as Done;
+    expect(both.added.map((f) => f.path)).toEqual(['Box/a.txt', 'Box/drafts', 'Box/old/older']);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Add 1 file and 2 empty folders to the top of the workspace');
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').trim().split('\n').sort()).toEqual(['Box/a.txt', 'Box/drafts/.gitkeep', 'Box/old/older/.gitkeep']);
+    // The tree has them as folders.
+    const tree = (await (await call('/api/tree')).json()) as { files: { path: string }[] };
+    expect(tree.files.map((f) => f.path)).toEqual(expect.arrayContaining(['chapters/Empty/.gitkeep', 'Box/drafts/.gitkeep']));
+    // One there already: left out, said. Outside the workspace: refused.
+    expect(((await (await send('chapters', [], ['Empty'])).json()) as Done).skipped).toMatchObject([{ path: 'Empty', why: expect.stringContaining('there already') }]);
+    expect((await send('', [], ['../out'])).status).toBe(400);
+    // Neither files nor folders: not said.
+    expect((await send('', [], [])).status).toBe(400);
   });
 
   it('lists a document\'s own image as an image of that document (0109, 0209)', async () => {

@@ -4,7 +4,7 @@
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { droppedFiles, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -505,7 +505,7 @@ const navApp: NavigationApp = {
   prefetch: (p, now) => (p && (shownAt(p) || drafts.value.has(p)) ? undefined : savingBattery() || deviceBudget.budget().data === 'save' ? undefined : prefetcher.prefetch(api.value, p, path.value, now)),
   newFile: async (folder) => (await fileActions.value?.create(folder)) ?? null,
   newFolder: (parent) => void fileActions.value?.newFolder(parent),
-  addFiles: (folder, dropped, paths) => addFiles(folder, dropped, paths),
+  addFiles: (folder, dropped, paths, emptyFolders) => addFiles(folder, dropped, paths, emptyFolders),
   // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
   rename: (p) => (drafts.value.has(p) ? undefined : fileActions.value?.rename(p)),
   renameInPlace: async (p, name) => (drafts.value.has(p) ? null : ((await fileActions.value?.renameInPlace(p, name)) ?? null)),
@@ -887,8 +887,8 @@ onBeforeUnmount(
   takePastedFiles(window, (items) => {
     if (!ready.value || editingSettings.value || !fileActions.value) return false;
     const folder = newDocumentFolder.value;
-    void droppedFiles(items).then((found) => {
-      if (found.length) void addFiles(folder, found.map((f) => f.file), found.map((f) => f.path));
+    void droppedTree(items).then(({ files: found, emptyFolders }) => {
+      if (found.length || emptyFolders.length) void addFiles(folder, found.map((f) => f.file), found.map((f) => f.path), emptyFolders);
     });
     return true;
   }),

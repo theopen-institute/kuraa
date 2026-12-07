@@ -123,6 +123,29 @@ test('a folder dropped on the file list is added with its files where they were,
   expect(errors).toEqual([]);
 });
 
+test('an empty folder dropped on the file list is added as a folder, and a dropped folder\'s empty folders with it', async ({ page }) => {
+  const tag = Date.now().toString(36);
+  const folder = `empty-${tag}`;
+  write(`${folder}/index.txt`, 'Empty things\n');
+  const errors = await open(page);
+  const row = page.getByTestId(`folder:${folder}`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+
+  // Empty but for a hidden file, as a folder on a Mac often is.
+  await drop(row, [{ folder: 'Ideas', in: [{ name: '.DS_Store', text: 'hidden' }] }]);
+  await expect(page.getByTestId(`folder:${folder}/Ideas`)).toBeVisible();
+  expect(existsSync(join(E2E.dir, folder, 'Ideas/.gitkeep'))).toBe(true);
+  expect(existsSync(join(E2E.dir, folder, 'Ideas/.DS_Store'))).toBe(false);
+  await expect.poll(() => git('log', '--format=%s', '--fixed-strings', `--grep=Create folder ${folder}/Ideas`)).not.toBe('');
+
+  // A folder with a file and an empty folder in it: both kept, the name taken numbered.
+  await drop(row, [{ folder: 'Ideas', in: [{ name: 'one.txt', text: 'one\n' }, { folder: 'later', in: [] }] }]);
+  await expect(page.getByTestId(`folder:${folder}/Ideas 2`)).toBeVisible();
+  await expect.poll(() => existsSync(join(E2E.dir, folder, 'Ideas 2/later/.gitkeep'))).toBe(true);
+  expect(readFileSync(join(E2E.dir, folder, 'Ideas 2/one.txt'), 'utf8')).toBe('one\n');
+  expect(errors).toEqual([]);
+});
+
 test('files and a folder pasted on a folder\'s row are added to it; pasted outside the text, where ＋ makes a document', async ({ page }) => {
   const tag = Date.now().toString(36);
   const folder = `pasted-${tag}`;

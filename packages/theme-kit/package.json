@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/theme-kit",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The kit a Kuraa theme is written against: a theme's file (kuraa.theme), a style (kuraa.style), the bundled faces. Depends on no other kit.",
   "private": true,
   "type": "module",

@@ -4,11 +4,12 @@
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedFiles, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { followDragsOut } from './dragOut.js';
+import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { fileTypeChoices } from './tree.js';
 import { workspacePath, type DocumentType } from '@kuraa-writer/kernel';
@@ -880,6 +881,18 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   notice,
   person,
 });
+// Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
+// where ＋ makes a new document (0378), as dropped files are.
+onBeforeUnmount(
+  takePastedFiles(window, (items) => {
+    if (!ready.value || editingSettings.value || !fileActions.value) return false;
+    const folder = newDocumentFolder.value;
+    void droppedFiles(items).then((found) => {
+      if (found.length) void addFiles(folder, found.map((f) => f.file), found.map((f) => f.path));
+    });
+    return true;
+  }),
+);
 // A new document opened with the cursor at the start of its text (0303), once it is open: asked of the shell, which holds it.
 watch(textFocus, (p) => {
   if (!p) return;

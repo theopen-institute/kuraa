@@ -505,6 +505,35 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
   }
 });
 
+test('⌘W closes the tab in the main window, and the focused window elsewhere; Close Window closes the focused window (0444)', async () => {
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  const tabs = () => app.evaluate<number>(`document.querySelectorAll('.tab-strip .tab').length`);
+  try {
+    await openNotes(app);
+    const open = await tabs();
+    expect(open).toBeGreaterThan(0);
+    // ⌘W (File › Close this tab's keys) with Updates focused: Updates closes, and the main window keeps its tabs.
+    await app.menu('updates');
+    await expect.poll(() => app.windows()).toContain('updates');
+    await app.menu('kuraa:core:close-tab', { focused: 'updates' });
+    await expect.poll(() => app.windows()).toEqual(['main']);
+    expect(await tabs()).toBe(open);
+    // Close Window (⇧⌘W) with Updates focused: Updates closes, not the main window.
+    await app.menu('updates');
+    await expect.poll(() => app.windows()).toContain('updates');
+    await app.menu('close-window', { focused: 'updates' });
+    await expect.poll(() => app.windows()).toEqual(['main']);
+    expect(await tabs()).toBe(open);
+    // ⌘W in the main window: its tab closes, and the window stays.
+    await app.menu('kuraa:core:close-tab', { focused: 'main' });
+    await expect.poll(() => tabs()).toBe(open - 1);
+    expect(await app.windows()).toEqual(['main']);
+  } finally {
+    await app.quit();
+  }
+});
+
 /** The platform as latest.json names it. */
 const UPDATER_KEY = `${{ darwin: 'darwin', linux: 'linux', win32: 'windows' }[process.platform as string]}-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}`;
 // On Windows pnpm is a .cmd, run through the shell, where an empty argument (`-p ''`, no password) would vanish: given as "".

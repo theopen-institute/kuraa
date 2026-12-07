@@ -26,8 +26,11 @@
 #           Connect for TestFlight (0308); publish does not wait for it
 #   publish the draft, once everything is in it: installed apps, and servers
 #           run with --auto-update, update to it within hours (they look only
-#           at the latest published release), and deletes candidate/<tag>, done
-#           with (main gets it from the candidate's branch here). If a build fails, the draft stays a draft.
+#           at the latest published release); then brings origin's main to the
+#           release commit (0475: a fast-forward, else a merge), and deletes
+#           candidate/<tag>, done with (main here gets it by merge-to-main from the
+#           candidate's branch). If a build fails, the draft stays a draft, and
+#           main is not moved.
 #   failed  says the release was not published, if a job failed or the run was
 #           cancelled
 #
@@ -620,6 +623,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+      # A release is done once its commit is on origin's main (0475): a fast-forward where main is in its history (as a
+      # release starts by pushing main, 0416, and its candidate starts there), else a merge of it into main (main pushed
+      # again since, by the next release starting). With the owner's token where there is one (0452's, which may push
+      # where the workflow's may not); a push either way starts no workflow, as none runs on main.
+      - name: Main brought to the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN || github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$SHA" -F force=false > /dev/null 2> patch.err; then
+            echo "main is at $TAG ($SHA)." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif gh api "repos/$GITHUB_REPOSITORY/merges" -f base=main -f head="$SHA" -f commit_message="Merge $TAG into main" > merge.json; then
+            merged=$(jq -r '.sha // empty' merge.json 2>/dev/null || true)
+            echo "main had moved since $TAG started: ${merged:+merged it in ($merged)}${merged:-it was in main already}." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            cat patch.err
+            echo "::error::$TAG is published, but main could not be brought to it ($SHA): bring it in by hand (git push origin $SHA:main, or a merge of it)."
+            exit 1
+          fi
       # Its branch (candidate/<tag>) only started this run, which builds from the tag; published, it is done with on
       # origin (main gets it by merge-to-main from the branch where it was released), and the tag keeps the commit. One
       # left (a release never published) goes at the next pnpm release, once in main.

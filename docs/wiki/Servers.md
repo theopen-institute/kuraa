@@ -83,7 +83,8 @@ every device of yours (it is kept, sealed, in your settings), and:
 - **Remove…** in Settings › You ends the pairing on the server too.
 
 Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
-own computer. A pairing lets a device hand the server invite links for a server, nothing else: the workspace's
+own computer. A server that could not listen there when it started (no network) shows no words: `server pair` tries
+again, and says why where it still cannot. A pairing lets a device hand the server invite links for a server, nothing else: the workspace's
 devices still check that each is the owner's. The server keeps only a hash of each pairing's secret, in
 `paired.json`.
 

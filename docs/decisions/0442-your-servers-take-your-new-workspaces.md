@@ -125,6 +125,10 @@ see it there, and your other computers offer it.
   secret, a pairing ended, a link not one, a link for a member refused; kept across a restart, by its hash) and
   `your-servers.test.ts` (two computers of Ada's: paired on one, known on the other; a workspace made there with the
   server ticked held by it; one handed from People; removed, unpaired on the server).
+- Where it was wrong (fixed 2026-12-07): a hand-off that failed took back every link made since it began, an admin's
+  made in People meanwhile too; now only its own (`your-servers.test.ts`). And a server whose listener did not start
+  (no DHT) still offered pairing words, so every hand-off then said it was not reached; now `server pair` tries to
+  listen again and, failing, answers that it is not listening (`paired-listening.test.ts`).
 
 ## Not decided
 

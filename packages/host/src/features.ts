@@ -128,6 +128,10 @@ export interface FeaturePort {
   create(files: NewFile[], o: { message: string; by?: Person | null }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }>;
   /** Fields of a document's header set as the core sets them (its room's edits first, the room told); whether anything changed. Call inside serial(). */
   setHeader(path: string, fields: Record<string, unknown>): Promise<boolean>;
+  /** A file or folder renamed or moved as the file tree does it (file-moves.ts, 0465): its commit. */
+  renameFile(from: string, to: string, o: { title?: string; message?: string; by: Person | null }): Promise<string | null>;
+  /** A file or folder deleted as the file tree does it, undoably (file-moves.ts, 0397, 0465): its commit. */
+  deleteFile(path: string, o: { message?: string; by: Person | null }): Promise<string | null>;
   /**
    * A workspace file changed as its person may change it (0196, step 10: WorkspaceContext.edit): through its room where
    * it is open, made where it is not there (in the space of who reads its folder), committed and credited; whether it
@@ -1436,6 +1440,13 @@ export class HostFeatures {
   }
 
   private contextFor(f: KnownFeature, busOf: () => HookBus, sched: PartScheduler, stops: (() => void)[] = []): WorkspaceContext {
+    /** A workspace path a feature names, to rename or delete (0465): refused where it is none, the repository's, or the core's own. */
+    const workspaceFile = (given: string) => {
+      const p = featurePath(given);
+      if (p === null) throw new HttpError(400, `${given} is not a file in the workspace`);
+      if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || /^\.kuraa(\/|$)/.test(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
+      return p;
+    };
     // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.
     const may = (entry: string, doing: string) => {
       if (!this.pointsOf(f.id).may.includes(entry)) throw new NotAllowed(`The feature ${f.id} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
@@ -1554,6 +1565,40 @@ export class HostFeatures {
           await this.port.writeAtomic(this.port.resolvePath(to), text);
           await this.removeOwn(from);
           await this.port.commitPaths([from, to], `Move ${from} to ${to}`);
+        });
+      },
+      // Any file or folder the person may change (0465), as the file tree renames and deletes (file-moves.ts); not the
+      // repository's, nor the core's own files.
+      rename: async (fromGiven, toGiven, o) => {
+        may('workspace.move', `renames ${fromGiven}`);
+        const [from, to] = [workspaceFile(fromGiven), workspaceFile(toGiven)];
+        for (const p of new Set([from, to])) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
+        await this.port.renameFile(from, to, { ...(o?.title !== undefined ? { title: o.title } : {}), ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
+      },
+      remove: async (given, o) => {
+        may('workspace.delete', `deletes ${given}`);
+        const path = workspaceFile(given);
+        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+        await this.port.deleteFile(path, { ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
+      },
+      // Several documents' headers set as setHeader sets one, in one commit (0465).
+      setHeaders: async (changes, o) => {
+        may('workspace.header', `changes the headers of ${changes.map((c) => c.path).join(', ')}`);
+        const checked: { path: string; fields: { [field: string]: Json } }[] = [];
+        for (const c of changes) {
+          const path = featurePath(c.path);
+          if (path === null) throw new HttpError(400, `${c.path} is not a file in the workspace`);
+          if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
+          if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
+          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
+          checked.push({ path, fields: c.fields });
+        }
+        if (!checked.length) return;
+        await this.port.serial(async () => {
+          await this.port.requireWritable();
+          const changed: string[] = [];
+          for (const c of checked) if (await this.port.setHeader(c.path, c.fields)) changed.push(c.path);
+          if (changed.length) await this.port.commitPaths(changed, o?.message ?? `Change the headers of ${changed.join(', ')}`, creditFor(o?.by));
         });
       },
       list: () => this.port.list(),

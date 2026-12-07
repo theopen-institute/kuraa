@@ -15,7 +15,7 @@
       "features": ["devices"]
     },
     "requires": {
-      "kuraa.host": "6.0",
+      "kuraa.host": "6.1",
       "kuraa.host.person": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.window": "1.0",
@@ -32,12 +32,12 @@
       "platform.save": "1.0"
     },
     "provides": {
-      "devices.kinds": "1.0",
+      "devices.kinds": "1.1",
       "devices.connections": "1.0",
-      "devices.devices": "1.0",
+      "devices.devices": "1.1",
       "devices.pdf-links": "1.0"
     },
-    "may": ["workspace.edit", "workspace.header", "workspace.create", "notify"]
+    "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.move", "workspace.delete", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

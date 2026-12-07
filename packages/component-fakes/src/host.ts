@@ -256,6 +256,35 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       files.set(to, text);
       commit([from, to], `Move ${from} to ${to}`);
     },
+    // A file or folder (all under it), and a document's own files (`a.md.files/`), as the host renames and deletes (0465).
+    rename: async (from, to, w) => {
+      check('workspace.move', `renames ${from}`);
+      const under = (p: string) => p === from || p.startsWith(`${from}/`) || p.startsWith(`${from}.files/`);
+      const moving = [...files.keys()].filter(under);
+      if (!moving.length) throw new Error('No such file or folder');
+      if (from !== to && [...files.keys()].some((p) => p === to || p.startsWith(`${to}/`))) throw new Error(`${to} already exists`);
+      const header = w?.title !== undefined ? o.typeOf?.(to)?.header : undefined;
+      for (const p of moving) {
+        const text = files.get(p)!;
+        files.delete(p);
+        const next = `${to}${p.slice(from.length)}`;
+        files.set(next, header && p === from ? header.write(text, { title: w!.title! }) : text);
+      }
+      commit([from, to], w?.message ?? `Rename ${from} to ${to}`, w?.by);
+    },
+    remove: async (path, w) => {
+      check('workspace.delete', `deletes ${path}`);
+      const gone = [...files.keys()].filter((p) => p === path || p.startsWith(`${path}/`) || p.startsWith(`${path}.files/`));
+      if (!gone.length) throw new Error('No such file');
+      for (const p of gone) files.delete(p);
+      commit([path], w?.message ?? `Delete ${path}`, w?.by);
+    },
+    setHeaders: async (changes, w) => {
+      check('workspace.header', `changes the headers of ${changes.map((c) => c.path).join(', ')}`);
+      for (const c of changes) if (!o.typeOf?.(c.path)?.header || !files.has(c.path)) throw new Error(`${c.path} is not a document with a header`);
+      for (const c of changes) files.set(c.path, o.typeOf!(c.path)!.header!.write(files.get(c.path)!, c.fields));
+      if (changes.length) commit(changes.map((c) => c.path), w?.message ?? 'Change headers', w?.by);
+    },
     list: async () => [...files.keys()],
     typeOf: (path) => o.typeOf?.(path),
     convert: async (name, bytes, c) => {

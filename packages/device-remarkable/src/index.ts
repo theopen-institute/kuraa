@@ -433,6 +433,16 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               throw words(e, 'when opening the document');
             }
           },
+          // What each document is, for a folder linked whole (0465).
+          async formats(ids) {
+            try {
+              return await (await folder()).formats(ids);
+            } catch (e) {
+              throw words(e, 'when reading what your documents are');
+            } finally {
+              void keep();
+            }
+          },
           // A folder made, and folders and documents moved to the trash, as the person asks in the Devices view (0390),
           // which the core lets happen only while the person allows changing the tablet from Kuraa.
           async makeFolder(name, parent) {
@@ -449,6 +459,34 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
               return await (await folder()).trash(ids, clientLibraryWriter(await client()));
             } catch (e) {
               throw words(e, 'when moving it to the trash');
+            } finally {
+              void keep();
+            }
+          },
+          // Moves, renames and notebooks made in a folder linked whole (0465, step 2), let happen as makeFolder is.
+          async move(ids, parent) {
+            try {
+              return await (await folder()).moveInto(ids, parent, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when moving it');
+            } finally {
+              void keep();
+            }
+          },
+          async rename(id, name) {
+            try {
+              return await (await folder()).renameItem(id, name, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when renaming it');
+            } finally {
+              void keep();
+            }
+          },
+          async makeNotebook(name, parent, pages) {
+            try {
+              return await (await folder()).makeNotebookIn(name, parent, pages, clientLibraryWriter(await client()));
+            } catch (e) {
+              throw words(e, 'when making the notebook');
             } finally {
               void keep();
             }

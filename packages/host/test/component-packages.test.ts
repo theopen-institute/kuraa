@@ -254,6 +254,11 @@ describe('components named by package', () => {
     // Both halves: each its contract.
     expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page part brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "6\.0" \}\)/);
     expect(manifestProblem({ ...ok, page: './page.js', requires: { ...FEATURE, 'kuraa.page': '6.0' } }, null)).toBeNull();
+    // A page part of block renderers alone beside a feature's host part (0475): no kuraa.page; with no host part, refused.
+    const drawn = { ...ok, page: './page.js', brings: { ...ok.brings, blocks: ['acme.cloud'] } };
+    expect(manifestProblem({ ...drawn, requires: { ...FEATURE, 'kuraa.block': '1.2' } }, null)).toBeNull();
+    const { host: _host, ...pageOnly } = drawn;
+    expect(manifestProblem({ ...pageOnly, requires: { 'kuraa.block': '1.2' } }, null)).toMatch(/it brings features but does not require/);
     expect(manifestProblem({ ...ok, requires: { ...FEATURE, 'kuraa.sandbox': '1.0' } }, null)).toMatch(/it requires "kuraa\.sandbox", which this Kuraa does not offer/);
     // A device's service at this Kuraa's version; a component's point, the host's to serve as it loads (0403, step 3).
     expect(manifestProblem({ ...ok, requires: { ...FEATURE, 'platform.save': POINTS['platform.save'] }, uses: { 'files.rows': '1.0' } }, null)).toBeNull();

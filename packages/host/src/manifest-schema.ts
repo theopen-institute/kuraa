@@ -221,7 +221,10 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
   // A feature's host part is written for kuraa.host, its page part for kuraa.page (0417 §3, §4), each required where it is.
   if (v.brings?.features?.length) {
     if (v.host !== undefined && !asked.has('kuraa.host')) return `its host part brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${points.offered['kuraa.host']}" })`;
-    if (v.page !== undefined && !asked.has('kuraa.page')) return `its page part brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${points.offered['kuraa.page']}" })`;
+    // A page part beside a host part, bringing block renderers, may be those alone (DAGitty's: 0475): the feature its host
+    // part's. One that gives a page part too (definePage) requires kuraa.page, else the page does not use it (featureHost).
+    const renderersAlone = v.host !== undefined && !!v.brings?.blocks?.length;
+    if (v.page !== undefined && !asked.has('kuraa.page') && !renderersAlone) return `its page part brings features but it does not require "kuraa.page" ("requires": { "kuraa.page": "${points.offered['kuraa.page']}" })`;
   }
   if (v.theme !== undefined && !asked.has('kuraa.theme')) return `it brings a theme but does not require "kuraa.theme" ("requires": { "kuraa.theme": "${points.offered['kuraa.theme']}" })`;
   if (v.exportStyles !== undefined && !asked.has('kuraa.export-style')) return `it brings export styles but does not require "kuraa.export-style" ("requires": { "kuraa.export-style": "${points.offered['kuraa.export-style']}" })`;

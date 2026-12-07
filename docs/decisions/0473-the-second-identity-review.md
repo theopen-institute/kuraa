@@ -211,6 +211,13 @@ admins (M9); then the low findings.
   the passkey used lately, as before. A lost device's revocation makes the workspace's secret anew unless a device
   still in made one since (`Identity.secretSince`): one the lost device made, dated ahead before its revocation
   reached the others, no longer stops it, as `applySecret` already passed it over.
+- **Step 8, your servers looked at after a recovery** (M9). A recovery tells each server of yours your identity's log
+  now, as before, and marks each, in your settings' store (so on every device of yours), with *look at its people*
+  until you open its People list: whoever had the identity's key may have made admins or an owner of their own, which
+  the recovery does not undo there. Where the server no longer counts you, the mark says whoever runs it can make you
+  its owner again from its command line. What this leaves: the server does not know which of its people the old key
+  made, so it is the person's to look; undoing them by itself would need the server to keep who made each role, left
+  for a step of its own.
 
 ## Order
 
@@ -221,4 +228,5 @@ admins (M9); then the low findings.
 5. W1: servers from any device.
 6. M6: a browser approved from another.
 7. M5, M7.
-8. M9; then the low findings and W3, W4.
+8. M9.
+9. The low findings, W3 and W4.

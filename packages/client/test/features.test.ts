@@ -147,7 +147,8 @@ describe('features in the client', () => {
     const list = activeFeatures({ both: page('both'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], [], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
     const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
     // Refused, saying so, as each is used (its file drags with its files), the rest of its context as it was.
-    expect(() => ctx('plain').files.list()).toThrow('The feature plain uses the workspace’s files without its manifest saying so ("requires": { "kuraa.page.files": "1.0" }).');
+    // Its point's version as it is now (1.1 since 0297's empty folders).
+    expect(() => ctx('plain').files.list()).toThrow(/^The feature plain uses the workspace’s files without its manifest saying so \("requires": \{ "kuraa\.page\.files": "1\.\d+" \}\)\.$/);
     expect(() => ctx('plain').files.dragFile({} as HTMLElement, 'a.md')).toThrow(/plain uses the workspace’s files without/);
     expect(() => ctx('plain').window.pageAlone()).toThrow('The feature plain uses the window without its manifest saying so ("requires": { "kuraa.page.window": "1.0" }).');
     expect(() => ctx('plain').window.showFolder('')).toThrow(/plain uses the window without/);

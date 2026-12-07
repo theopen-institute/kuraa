@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/src/index.js';
-import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
+import { createPerson, exportPerson, readPerson, severalPeople } from '../../packages/host/src/peers/person.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openYourSettings } from './sidebar.js';
 
@@ -26,7 +26,7 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     people,
     data,
     start: async (p) => {
-      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
+      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), personFile: p.file, registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
       port = Number(new URL(h.url).port);
       return h;
     },
@@ -58,6 +58,8 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     expect(people.read().people.map((p) => p.folder)).toEqual([FIRST]);
   } finally {
     await device.stop();
+    // The process keeps one person again (0479): the worker's next specs start hosts without a person's file.
+    severalPeople(false);
     if (was === undefined) delete process.env.KURAA_PERSON;
     else process.env.KURAA_PERSON = was;
     rmSync(base, { recursive: true, force: true });
@@ -78,7 +80,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     data,
     registryOf: (d) => join(d, 'workspaces.json'),
     start: async (p) => {
-      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
+      const h = await startHub({ root: join(base, `workspaces-${p.folder || 'first'}`), personFile: p.file, registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, timings: TIMINGS }, ...(p.people ? { people: p.people } : {}) });
       port = Number(new URL(h.url).port);
       return h;
     },
@@ -125,6 +127,8 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     expect(people.awayOf(FIRST)).toBeNull();
   } finally {
     await device.stop();
+    // The process keeps one person again (0479): the worker's next specs start hosts without a person's file.
+    severalPeople(false);
     if (was === undefined) delete process.env.KURAA_PERSON;
     else process.env.KURAA_PERSON = was;
     rmSync(base, { recursive: true, force: true });

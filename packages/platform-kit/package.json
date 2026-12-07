@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/platform-kit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The kit for what the device a Kuraa page runs on offers: each service a point (platform.*), and the catalog made from an app's report.",
   "private": true,
   "type": "module",

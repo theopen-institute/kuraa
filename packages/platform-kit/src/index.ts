@@ -304,7 +304,7 @@ export interface NotifyService {
   onOpen?(fn: (open: { workspace: string; path?: string; person?: string }) => void): () => void;
   /**
    * Every one of Kuraa's taken away, those shown and those waiting (0402: someone signing out of the device, whose
-   * they were); `person`, only theirs (0479: `SystemNotification.person`, @since platform.notify 1.2). An app from
+   * they were); `person`, only theirs (0479: `SystemNotification.person`, since platform.notify 1.2). An app from
    * before does nothing. @since platform.notify 1.1
    */
   clear?(person?: string): Promise<void>;
@@ -356,7 +356,7 @@ export interface SearchIndexService {
   remove(workspace: string, paths: string[], person?: string): Promise<void>;
   /** All of a workspace's taken out: `person`'s, where they were given as theirs. */
   forget(workspace: string, person?: string): Promise<void>;
-  /** All of Kuraa's taken out; `person`, all of theirs alone (0479, @since platform.searchIndex 1.1). */
+  /** All of Kuraa's taken out; `person`, all of theirs alone (0479, since platform.searchIndex 1.1). */
   clear(person?: string): Promise<void>;
 }
 

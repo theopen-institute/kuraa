@@ -467,6 +467,14 @@ test('dialogs keep focus while open, close on Escape, and give focus back; the m
   expect(await menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+Tab');
   expect(await menu.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  // A (?) focused shows its text, and Escape closes that alone (0152): Settings opens at You (0483), where the walk
+  // may end on one.
+  if (await menu.locator('[data-testid="help-tip"]:focus').count()) {
+    await expect(page.getByTestId('help-tip-text')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('help-tip-text')).toHaveCount(0);
+    await expect(menu).toBeVisible();
+  }
   // Escape closes it, and the document has focus again, with the caret where it was (Firefox put it at the top).
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);

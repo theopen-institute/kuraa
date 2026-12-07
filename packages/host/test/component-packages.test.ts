@@ -232,11 +232,11 @@ describe('components named by package', () => {
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0' }, provides: { 'sidebar.views': '1.0' } }, null)).toMatch(/it names "sidebar\.views"/);
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0', 'shell.views': '1.0' } }, null)).toBeNull();
     // A host part built against the feature contract 4, before kuraa.host 5.0 (0417 §4): refused, saying what to require.
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.page': '6.0' } }, null)).toMatch(/its host part brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "5\.0" \}\)/);
-    expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 5\.\d+$/);
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.page': '6.0' } }, null)).toMatch(/its host part brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "6\.0" \}\)/);
+    expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '4.0' } }, null)).toMatch(/offers kuraa\.host 6\.\d+ \(and serves 5\.0\)$/);
     expect(manifestProblem({ ...ok, requires: { 'kuraa.host': '5.99' } }, null)).toMatch(/it needs a newer Kuraa/);
     // Both halves: each its contract.
-    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page part brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "5\.0" \}\)/);
+    expect(manifestProblem({ ...ok, page: './page.js' }, null)).toMatch(/its page part brings features but it does not require "kuraa\.page" \("requires": \{ "kuraa\.page": "6\.0" \}\)/);
     expect(manifestProblem({ ...ok, page: './page.js', requires: { ...FEATURE, 'kuraa.page': '6.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...ok, requires: { ...FEATURE, 'kuraa.sandbox': '1.0' } }, null)).toMatch(/it requires "kuraa\.sandbox", which this Kuraa does not offer/);
     // A device's service at this Kuraa's version; a component's point, the host's to serve as it loads (0403, step 3).

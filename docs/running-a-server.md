@@ -76,14 +76,14 @@ but a copy of the folder elsewhere would not know.
   online and known, and when work last came in. Its API is on this computer only, so a monitor runs
   there too, or reaches it through a tunnel.
 - **Updates:** with `--auto-update` (as its service runs it), it looks every six hours and takes each
-  release as it comes out, restarting to it at night, or at once when a device of its workspaces runs a
-  newer kuraa that no longer syncs with it. A release that changes how devices sync is taken as any
+  release as it comes out, restarting to it at once, after saving everything and once any workspace
+  being joined is in ([0477](decisions/0477-a-server-restarts-to-an-update-at-once.md)). A release that changes how devices sync is taken as any
   other: devices still on an older release update themselves
   ([0284](decisions/0284-a-server-takes-every-release.md)). To keep a server on one version, install its
   service with `--no-auto-update` and update it by hand. `kuraa-host update` takes the latest now, for
   the next start, and says if devices on older releases will not sync with it. If a new version fails to start three times, it goes back to the last one that ran well, and
   never takes that one again. Only the service's own starts count; up to 0.13, each `kuraa-host`
-  command did too (`server join`, `status`, …), so a few run while a new version waited for the night
+  command did too (`server join`, `status`, …), so a few run while a new version waited to be started
   put it back ([0136](decisions/0136-what-a-review-of-the-whole-application-found.md)).
 
 Members see whether the server holds their latest work, in its view under **People**, and which

@@ -169,10 +169,10 @@ admins (M9); then the low findings.
   app's approval named it (or as a browser-only person's join or recovery made it), and so does the session it signs
   in; the seats' sweep each minute ends, for each such key revoked (`Seats.browsersRemoved`), its passkeys (the last
   too: the person signs in again, approved), their sealing of the keys, and its sessions. Passkeys made before carry no
-  key, and go only with their seat, as before. M6 is left to the owner: giving each browser approved from another a key
+  key, and go only with their seat, as before. M6 was left to the owner: giving each browser approved from another a key
   of its own works only where the approving browser holds the identity (someone who uses only browsers); for someone
   with the app, it means either that browser waiting for the app's approval before it changes who is in a workspace,
-  or keeping the copy and not revoking it as the browser signs out.
+  or keeping the copy and not revoking it as the browser signs out (step 6: the first).
 
 - **Step 3, keys kept** (M3 in part, M4, L1, L2): a line pasted puts the recovery key here aside only where the line's
   log no longer waits for it (used in a recovery), never after a move, and never deletes it (`recoveryUsed`); the mark
@@ -186,11 +186,32 @@ admins (M9); then the low findings.
   its own key: removing it is enough, and no recovery is offered. One that does, or may (not said, or copies from
   before 0454), is recovered as before; where this device has not the identity's key, recovered first (this device then
   keeps it) and removed after, so its removal no longer asks for a line the person does not have. The wiki says so.
+- **Step 5, your servers from any device of yours** (W1). Where the identity's secret is not here, a request to a
+  server is signed by this device's own signing key over the connection (told apart from the identity's word), with
+  the identity's vouch for that key beside its log (`serverAdd.ts`, `identityProof`, `checkIdentity`). The server
+  counts it while the identity's log, as either side knows it, keeps the vouch (`vouchCounts`: a recovery leaving the
+  device out ends it), and refuses a device removed from its person's devices in any workspace it holds
+  (`PairedOptions.keyRevoked`, the hub's `keyRevoked`). A device's word does the routine requests: honour pairing
+  words, list the people, hand over a workspace, leave. Changing the owner or admins (admin words, another's role, the
+  owner) still needs the identity. A key held by a server (a seat) never asks so. A server from before this refuses a
+  device's word; the app then says to update the server or ask from the holder. What this leaves: a device removed
+  from your devices in workspaces the server does not hold, and whose removal no recovery has followed, is still
+  counted there until one does, or until the server holds a workspace that says so.
+- **Step 6, a browser approved from another** (M6), as the owner left it to be decided and this chat decided on the
+  owner's *"Keep moving forward with whatever you recommend"*: no browser's present key is given to another. Where the
+  approving browser holds the identity (someone who uses only browsers), the identity signs for the waiting browser's
+  own present key, which the server checks as it checks the app's word (`/approve-here` with `present`), and the
+  identity alone is sealed for it; the browser approved then has a key of its own, and its passkey is tied to it, as
+  step 2 ties the app's approvals. Where the identity is in the app, the browser is approved with no key for changes to
+  the workspace, and says to approve it from the app for one. A page from before that seals its own key is still
+  taken as before.
 
 ## Order
 
 1. Forks: H1, H2, M1, M2, M8.
 2. H3 and M6: a browser one thing, removable.
 3. M3, M4, L1, L2: keys kept.
-4. W1 and W2: servers from any device; the Remove dialog.
-5. M5, M7, M9; then the low findings and W3–W5.
+4. W2: the Remove dialog.
+5. W1: servers from any device.
+6. M6: a browser approved from another.
+7. M5, M7, M9; then the low findings and W3, W4.

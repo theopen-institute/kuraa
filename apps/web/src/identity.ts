@@ -157,7 +157,17 @@ export const isUnsealed = (v: unknown): v is Unsealed => {
 // Sealed for another browser (0174, step 3) ----------------------------------------
 //
 // Approving a browser from one signed in, the keys go to it sealed for a one-time key it made (ECDH P-256, then
-// HKDF-SHA-256 to AES-GCM), the server passing them on unread.
+// HKDF-SHA-256 to AES-GCM), the server passing them on unread. Since 0473 (M6) the identity alone, where the approving
+// browser holds it: the browser approved has a present key of its own, which the identity vouches for, so signing one
+// out revokes nothing of the other's. (A page from before sealed its own present key too: still taken.)
+
+/** Keys sealed for another browser: whose, and the identity's key; a present key only from a page from before 0473. */
+export interface GivenKeys {
+  v: 1;
+  id: string;
+  identity?: string;
+  present?: string;
+}
 
 /** A one-time key pair for keys to be sealed for: its public half to give (raw, base64url). */
 export async function newBox(): Promise<{ publicKey: string; privateKey: CryptoKey }> {
@@ -184,7 +194,7 @@ async function boxKey(mine: CryptoKey, theirs: string): Promise<CryptoKey> {
 }
 
 /** Seal keys for a browser's one-time key (`to`, as it gave it). */
-export async function sealFor(to: string, what: Unsealed): Promise<Boxed> {
+export async function sealFor(to: string, what: GivenKeys): Promise<Boxed> {
   const mine = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveKey', 'deriveBits']);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await boxKey(mine.privateKey, to), utf8(JSON.stringify(what))));
@@ -192,13 +202,16 @@ export async function sealFor(to: string, what: Unsealed): Promise<Boxed> {
 }
 
 /** Open keys sealed for this browser's one-time key. */
-export async function openBox(privateKey: CryptoKey, boxed: Boxed): Promise<Unsealed> {
+export async function openBox(privateKey: CryptoKey, boxed: Boxed): Promise<GivenKeys> {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64url(boxed.iv) }, await boxKey(privateKey, boxed.from), fromBase64url(boxed.ct)).catch(() => {
     throw new Error('The keys sent to this browser could not be opened: approve it again');
   });
   const v = JSON.parse(new TextDecoder().decode(pt)) as unknown;
-  if (!isUnsealed(v)) throw new Error('The keys sent to this browser are damaged');
-  return v;
+  const x = v as Partial<GivenKeys> | null;
+  if (!x || x.v !== 1 || typeof x.id !== 'string' || (x.identity !== undefined && typeof x.identity !== 'string') || (x.present !== undefined && typeof x.present !== 'string')) {
+    throw new Error('The keys sent to this browser are damaged');
+  }
+  return { v: 1, id: x.id, ...(x.identity ? { identity: x.identity } : {}), ...(x.present ? { present: x.present } : {}) };
 }
 
 /** The passkey asked for its PRF secret (it signs nothing here: the secret is all that is wanted). */

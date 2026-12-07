@@ -159,6 +159,50 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(permissions).toBeHidden();
     await expect(page.getByTestId('readers-line')).toContainText('Only you and Ada can read this document.');
 
+    // A second browser of Bo's, approved from his first (0473 M6): his identity there vouches for the new browser's own
+    // key and is sealed for it; his first browser's key is never given, so his seat has two keys, one each.
+    const boLaptop = await browser.newContext();
+    const laptop = await boLaptop.newPage();
+    await withPasskeys(boLaptop, laptop);
+    await laptop.goto(`${origin}/auth/`);
+    await laptop.getByTestId('auth-pair').click();
+    const boCode = (await laptop.getByTestId('auth-code').textContent())!.trim();
+    await page.goto(`${origin}/auth/account`);
+    const boConfirm = page.getByTestId('auth-confirm');
+    await expect(page.getByTestId('auth-approve').or(boConfirm)).toBeVisible();
+    if (await boConfirm.isVisible()) await boConfirm.click();
+    await page.getByTestId('auth-approve-code').fill(boCode);
+    await page.getByTestId('auth-approve').click();
+    await expect(page.getByText('Approved, with a key of its own')).toBeVisible({ timeout: 30_000 });
+    await laptop.getByTestId('auth-make-passkey').click();
+    await laptop.getByTestId('auth-lock-keys').click();
+    await expect(laptop.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+    const presentKeys = () => laptop.evaluate(async () => ((await (await fetch('/auth/api/vault')).json()) as { present: string[] }).present);
+    await expect.poll(async () => (await presentKeys()).length, { timeout: 30_000 }).toBe(2);
+    // The laptop changes who reads what by its own key, confirmed with its own passkey: read by everyone (a file moved
+    // out of its space, which needs no key), then by Ada and him again (a space made: his key's word).
+    await laptop.getByTestId('file:plan.md').click();
+    const laptopPermissions = laptop.getByTestId('permissions-dialog');
+    await laptop.getByTestId('document-menu-button').click();
+    await laptop.getByTestId('menu-permissions').click();
+    await laptopPermissions.getByTestId('read-everyone').check();
+    await laptopPermissions.getByTestId('permissions-save').click();
+    await expect(laptopPermissions).toBeHidden({ timeout: 30_000 });
+    await expect(laptop.getByTestId('readers-line')).toHaveCount(0, { timeout: 30_000 });
+    await laptop.getByTestId('document-menu-button').click();
+    await laptop.getByTestId('menu-permissions').click();
+    await laptopPermissions.getByTestId('read-chosen').check();
+    await laptopPermissions.getByTestId('read-person:Ada').check();
+    await laptopPermissions.getByTestId('permissions-save').click();
+    const laptopConfirm = laptop.getByTestId('present-sign');
+    await expect(laptopConfirm.getByTestId('present-sign-what')).toHaveText('Change who reads a file or folder', { timeout: 30_000 });
+    await laptopConfirm.getByTestId('present-sign-confirm').click();
+    await expect(laptopPermissions).toBeHidden({ timeout: 30_000 });
+    await expect(laptop.getByTestId('readers-line')).toContainText('Only you and Ada can read this document.', { timeout: 30_000 });
+    await boLaptop.close();
+    await page.goto(origin);
+    await expect(page.getByTestId('file:plan.md')).toBeVisible({ timeout: 60_000 });
+
     // Ada, at a browser of her own: the page shows a code, which her app approves (Settings › You › Sign in on a server).
     const adaWeb = await browser.newContext();
     const web = await adaWeb.newPage();

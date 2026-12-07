@@ -2625,7 +2625,13 @@ export class Hub {
       this.mayOwn();
       const people = this.o.people;
       if (!people) return send(res, 404, { error: 'This host is one person’s' });
-      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}), ...(people.show ? { windows: true } : {}) });
+      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}), ...(people.show ? { windows: true } : {}), ...(people.pageOf ? { switches: true } : {}) });
+      // The page of someone signed in (0479, step 6), for a phone's one window to show: the window's person's, no folder given.
+      if (route === 'GET /hub/api/people/page') {
+        const folder = url.searchParams.get('folder') ?? undefined;
+        const page = people.pageOf ? await people.pageOf(folder) : null;
+        return page ? send(res, 200, page) : send(res, 404, { error: 'No one by that folder is signed in on this device' });
+      }
       // Someone new signed in beside the others (0479, step 5): their hub's welcome makes them, in a window of theirs.
       if (route === 'POST /hub/api/people/new') {
         if (!people.signInNew) return send(res, 404, { error: 'Not found' });

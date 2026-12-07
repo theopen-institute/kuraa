@@ -28,6 +28,8 @@ describe('the header menu’s people', () => {
     const one: PeopleHere = { signedIn: '', outOfSight: false, windows: true, people: [person('', 'Ada', true), person('a1', 'Grace', false)] };
     expect(peopleItems(one, { show: () => undefined, signIn: () => undefined }).map((i) => [i.label, !!i.divided])).toEqual([['Sign in someone else…', true]]);
     expect(peopleItems({ ...one, windows: undefined }, { show: () => undefined, signIn: () => undefined })).toEqual([]);
+    // A phone's one window, switching to whoever is chosen (step 6): the same items.
+    expect(peopleItems({ ...one, windows: undefined, switches: true }, { show: () => undefined, signIn: () => undefined }).map((i) => i.label)).toEqual(['Sign in someone else…']);
     expect(peopleItems(null, { show: () => undefined, signIn: () => undefined })).toEqual([]);
   });
 

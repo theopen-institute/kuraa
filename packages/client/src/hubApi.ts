@@ -274,6 +274,19 @@ export interface PeopleHere {
   alongside?: boolean;
   /** The app has a window for each person signed in (0479, step 5: a computer's), shown when asked (`showPerson`). */
   windows?: boolean;
+  /** The app shows everyone's page in its one window (0479, step 6: a phone's), each at their hub's (`personPage`). */
+  switches?: boolean;
+}
+
+/** Someone's hub's page (0479): its address and access code. */
+export interface PersonPage {
+  url: string;
+  token: string;
+}
+
+/** Where a person's page is loaded, at their hub's address with its code (as the app loads the first). */
+export function personPageAddress(p: PersonPage): string {
+  return `${p.url.replace(/\/$/, '')}/?token=${encodeURIComponent(p.token)}`;
 }
 
 /** A workspace with work no other device is known to hold (0402: asked before it is removed from the device). */
@@ -582,14 +595,19 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** Someone kept here signed in beside the others (0479): the app opens their window. */
-  async signInAlso(folder: string): Promise<void> {
-    await this.json('/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder }) });
+  /** Someone kept here signed in beside the others (0479): the app opens their window; their page, for a phone's one. */
+  signInAlso(folder: string): Promise<PersonPage> {
+    return this.json<PersonPage>('/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder }) });
   }
 
-  /** Someone new signed in beside the others (0479, step 5): their window opens at its welcome. */
-  async signInNew(): Promise<void> {
-    await this.json('/hub/api/people/new', { method: 'POST' });
+  /** Someone new signed in beside the others (0479, step 5): their window opens at its welcome; their page, for a phone's one. */
+  signInNew(): Promise<PersonPage> {
+    return this.json<PersonPage>('/hub/api/people/new', { method: 'POST' });
+  }
+
+  /** The page of someone signed in here (0479, step 6), for a phone's one window: the window's person's, none given. */
+  personPage(folder?: string): Promise<PersonPage> {
+    return this.json<PersonPage>(`/hub/api/people/page${folder === undefined ? '' : `?${new URLSearchParams({ folder })}`}`);
   }
 
   /** The window of someone signed in here brought forward (0479, step 5), where the app has one for each. */

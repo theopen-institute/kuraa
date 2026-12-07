@@ -46,6 +46,11 @@ final class KuraaHost {
   private var deviceWatching: DeviceWatch.Token?
   /** Where the host serves its page, once it says (asked again on coming back). */
   private var served: URL?
+  /**
+   * The ports of the pages of everyone signed in (0479, step 6), as the host last said: the window shows whichever of
+   * theirs is chosen, and each is answered as the app's own page is.
+   */
+  private(set) var pagePorts: Set<Int> = []
   private var suspended = false
   private var background: UIBackgroundTaskIdentifier = .invalid
   /** When this start began, for how long the host took to serve (ProcessInfo's uptime, in seconds). */
@@ -218,6 +223,8 @@ final class KuraaHost {
     } else if let why = told["failed"] as? String {
       failed = why
       say(.failed(why))
+    } else if let pages = told["pages"] as? [String] {
+      pagePorts = Set(pages.compactMap { URL(string: $0)?.port })
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
       appLog.info("host serving in \(took) ms: \(Memory.said, privacy: .public)")

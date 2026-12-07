@@ -1998,6 +1998,8 @@ export class Peers {
     if ((await this.node.me())?.id === r.person) {
       await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
     }
+    // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
+    if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
     // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
     if (await this.node.identity.secretSince(r.at)) return false;
     return this.secretAnewFor(r.subject);

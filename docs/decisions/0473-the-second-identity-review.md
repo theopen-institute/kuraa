@@ -218,6 +218,11 @@ admins (M9); then the low findings.
   its owner again from its command line. What this leaves: the server does not know which of its people the old key
   made, so it is the person's to look; undoing them by itself would need the server to keep who made each role, left
   for a step of its own.
+- **Step 9, low findings** (L4, L6, L9, L11). A lost device's revocation makes secrets anew only where it counts
+  (`cutKeys`). `/recover` says alike that a recovery cannot be taken here whether or not the server has a place for
+  that identity. A code approved twice at once is approved by the first, the other refused, whole (`/approve-here`
+  and the app's approval). The identity's line pasted for one request may come from a page at an `--allow-origin`
+  origin (CORS allows `x-kuraa-identity`).
 
 ## Order
 
@@ -229,4 +234,5 @@ admins (M9); then the low findings.
 6. M6: a browser approved from another.
 7. M5, M7.
 8. M9.
-9. The low findings, W3 and W4.
+9. L4, L6, L9, L11.
+10. L3, L5, L7, L8, L10, L12; W3 and W4.

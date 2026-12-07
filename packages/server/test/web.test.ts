@@ -380,7 +380,10 @@ describe('a server’s web side (0170)', () => {
     expect(fask.body).toMatchObject({ box: box.publicKey, present: fourthKey.publicKey, vouch: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex') } });
     const keys = { v: 1 as const, id: cy.id, identity: 'ab'.repeat(32) };
     const proof = crypto.sign(Buffer.from(web.vouchMessage(fourthKey.publicKey, cy.id, fask.body.vouch.name)), cy.secretKey!).toString('hex');
-    expect((await other.call('/auth/api/approve-here', { code: fp.body.code, keys: await web.sealFor(fask.body.box, keys), present: { proof } })).status).toBe(200);
+    // Approved twice at once (0473 L9): the first stands, the other is refused.
+    const approving = { code: fp.body.code, keys: await web.sealFor(fask.body.box, keys), present: { proof } };
+    const twice = await Promise.all([other.call('/auth/api/approve-here', approving), other.call('/auth/api/approve-here', approving)]);
+    expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
     const fin = await fourth.call<{ state: string; keys: web.Boxed; present: { id: string; name: string; personKey: string; proof: string } }>(`/auth/api/pair/${fp.body.id}`);
     expect(fin.body).toMatchObject({ state: 'approved', present: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex'), proof } });
     expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
@@ -640,7 +643,7 @@ describe('a server’s web side (0170)', () => {
     const pv = await web.vouchPresent(key, someone.id, events, 'Eve', await web.newKey());
     const r = await browser.call<{ error: string }>('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, someone.id, events, 'Eve', first.body.seatKey, true), present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } });
     expect(r.status).toBe(400);
-    expect(r.body.error).toContain('does not keep a place for that identity');
+    expect(r.body.error).toContain('This recovery cannot be taken here');
   }, 60_000);
 
   it('counts against an address only what guesses or costs at signing in: a page waiting for its code asks as often as it likes', async () => {

@@ -172,7 +172,7 @@ test('joining says how it is going: looking, a slow network, copying; and why it
   }
 });
 
-test('your workspaces on your other devices are offered with none here and in Add workspace, saying how far this device has heard from them (0458)', async ({ page }) => {
+test('your workspaces on your other devices are offered with none here and in Add workspace, saying how far this device has heard from them (0461)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   // The hub's answer, as the test sets it: your settings still on their way, then a workspace your laptop holds.

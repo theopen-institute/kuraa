@@ -66,7 +66,7 @@ describe('the workspaces menu', () => {
     expect(menu([], { elsewhere, canAdd: false }).some((i) => i.testid?.startsWith('workspace-yours:'))).toBe(false);
   });
 
-  it('says under them, as a line not to be chosen, why one may be missing (0458); none where nothing may be added', () => {
+  it('says under them, as a line not to be chosen, why one may be missing (0461); none where nothing may be added', () => {
     const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }];
     const note = 'Not connected to MacBook (last connected 2 hours ago). A workspace added there since shows here once it is on.';
     const items = menu([], { elsewhere, elsewhereNote: note });

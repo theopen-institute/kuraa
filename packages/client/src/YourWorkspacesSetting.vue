@@ -3,7 +3,7 @@
 // not, each with the devices that hold it, as the workspaces' menu and the welcome (0387) offer them. Copy here… asks
 // first and copies it as the menu's Open here… does (the app's, so Settings closes for it). Shown only where this
 // device keeps your settings (or they are on their way) and workspaces may be added here; asked of the hub as You
-// opens, and again every few seconds while it is open, with how far this device has heard from your others (0458).
+// opens, and again every few seconds while it is open, with how far this device has heard from your others (0461).
 import HelpTip from './HelpTip.vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
 import { S } from './strings.js';

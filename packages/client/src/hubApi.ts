@@ -66,7 +66,7 @@ export interface YourWorkspace {
   backups?: string[];
 }
 
-/** Your workspaces offered here, with how far this device has heard from your others (0458). */
+/** Your workspaces offered here, with how far this device has heard from your others (0461). */
 export interface YoursNow {
   workspaces: YourWorkspace[];
   /** Your settings are still being brought from another device of yours: none of your workspaces are known yet. */
@@ -333,7 +333,7 @@ export class HubApi extends HostApi {
   async yours(): Promise<YourWorkspace[] | null> {
     return (await this.yoursNow())?.workspaces ?? null;
   }
-  /** The same, with whether your settings are still arriving and when this device last heard from your others (0458). */
+  /** The same, with whether your settings are still arriving and when this device last heard from your others (0461). */
   async yoursNow(): Promise<YoursNow | null> {
     try {
       const r = await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours');

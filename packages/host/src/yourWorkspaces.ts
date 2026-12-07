@@ -50,7 +50,7 @@ export interface Offered {
 }
 
 /**
- * What is offered here, with how far this computer has heard from your others (0458): a workspace made or added on one
+ * What is offered here, with how far this computer has heard from your others (0461): a workspace made or added on one
  * of them shows here only once your settings have synced with it.
  */
 export interface YoursNow {

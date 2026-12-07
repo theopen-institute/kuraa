@@ -1640,7 +1640,7 @@ export class Hub {
   }
 
   /**
-   * What is offered here (offered), with how far this computer has heard from your others (0458): whether your
+   * What is offered here (offered), with how far this computer has heard from your others (0461): whether your
    * settings are still being brought from one of them, and each of them by name, connected now or when last. So a
    * list that lacks a workspace can say why it may: not heard from where it is. Null where your settings are not kept
    * here and none are on their way.

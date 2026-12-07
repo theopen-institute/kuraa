@@ -9,6 +9,7 @@
     "./host": "./src/host.ts"
   },
   "dependencies": {
+    "@kuraa-writer/format-epub": "workspace:*",
     "@kuraa-writer/format-image": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/format-office": "workspace:*",

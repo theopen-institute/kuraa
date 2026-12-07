@@ -451,6 +451,9 @@ export const S = {
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
+    /** Your name as the author of the files you export (0458). */
+    nameInFiles: 'Put my name in files I export',
+    nameInFilesAbout: 'PDF, Word, HTML and EPUB files you export list you as their author in their file details, unless the document names its own authors. Nothing is added to the page itself.',
     email: 'Email, for co-author credit',
     colour: 'Cursor colour',
     /**
@@ -490,7 +493,7 @@ export const S = {
     yoursHereAbout: 'On your other devices or backups, but not on this one. A workspace shows here once this device has synced with one that holds it. One opened from a folder and never shared shows once it syncs.',
     yoursNone: 'Every workspace your devices hold is on this one too.',
     yoursCopy: 'Copy here…',
-    /** How far this device has heard from your others (0458), under the list: why one may be missing. */
+    /** How far this device has heard from your others (0461), under the list: why one may be missing. */
     yoursArriving: 'Your settings are still coming from your other device. Your workspaces show here once they arrive.',
     yoursConnected: (names: string[]) => `Connected to ${list(names)}. A workspace just added there can take a few minutes to show here.`,
     yoursNotConnected: (names: string[], ago: string | null) =>
@@ -902,6 +905,8 @@ export const S = {
     removeFromWorkspace: 'Remove from workspace…',
     removeAbout: 'It stops syncing here and deletes its copy; you can invite it back later.',
     holdsMine: 'Holds your latest work.',
+    /** It lacks your latest work, for a moment only: on its way (0459). */
+    takingMine: 'Taking in your latest work…',
     /** How it says it stands (0121): room on its disk, when it last took in work. */
     health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
     lowOnSpace: 'It has stopped taking in work: less than 1 GB is free on its disk. Make room there, or move it to a larger disk.',

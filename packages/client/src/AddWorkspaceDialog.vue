@@ -5,7 +5,7 @@
 // called what it calls itself (0061), or the three words of a pairing code
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
-// openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0458), each copied here
+// openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
 // by the app's Open here…, which asks first.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';

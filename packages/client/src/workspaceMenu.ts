@@ -12,7 +12,7 @@
 // cloud storage service keeps says which (0103).
 // Apart below the workspaces, those you are in that another computer of yours holds and this one does not (0376),
 // each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked. Under them, where
-// this device is not in touch with your others, a line saying so (0458): one added there may not show yet.
+// this device is not in touch with your others, a line saying so (0461): one added there may not show yet.
 import type { HubWorkspace, YourWorkspace } from './api.js';
 import type { ContextIcon, ContextItem } from './ContextMenu.vue';
 import { S } from './strings.js';
@@ -29,7 +29,7 @@ export interface WorkspaceMenuState {
   /** The workspaces on your other computers and not here (0376), where the host keeps your settings and the menu has asked. */
   elsewhere?: YourWorkspace[];
   /**
-   * Under them, why one may be missing (0458): your settings still arriving, or your other devices not connected; a
+   * Under them, why one may be missing (0461): your settings still arriving, or your other devices not connected; a
    * line not to be chosen. None where this device is in touch with them.
    */
   elsewhereNote?: string | null;

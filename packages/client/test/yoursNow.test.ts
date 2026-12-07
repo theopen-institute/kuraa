@@ -1,4 +1,4 @@
-// Your workspaces on your other devices (0376): under the list, how far this device has heard from your others (0458),
+// Your workspaces on your other devices (0376): under the list, how far this device has heard from your others (0461),
 // so a list that lacks a workspace says why it may.
 import { describe, expect, it } from 'vitest';
 import { yoursShown, yoursSyncLine } from '../src/yoursNow.js';

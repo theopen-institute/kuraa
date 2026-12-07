@@ -22,7 +22,7 @@ minutes to open), and **Move it…** moves it into that folder (0103).
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
 workspace you are in that another computer of yours holds, and this one does not, is offered as **Open “…”
 here…** in the workspaces' menu, and as **Copy here…** in Settings › You, in Add a workspace and on the page
-shown with no workspace here ([0458](../decisions/0458-your-workspaces-say-how-far-heard.md)). Nothing is
+shown with no workspace here ([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is
 copied until you ask. One shows once this computer's settings have synced with a computer that holds it:
 under the list, a line says when your settings are still coming from another device, or which of your
 devices are connected, or when one last was. A workspace made on one computer can take a few minutes to

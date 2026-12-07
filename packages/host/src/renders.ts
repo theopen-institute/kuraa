@@ -37,6 +37,7 @@ import { extensionOf, type Runner } from './runner.js';
 import type { SentComment, WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { writeAtomic } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
+import { withAuthor } from './render-author.js';
 
 export type { RenderFormat, RenderFormatInfo };
 /** The most times a render runs again after adding parts its tools lacked. */
@@ -198,6 +199,8 @@ interface Asked {
   comments?: readonly SentComment[];
   /** Rendered for another device (0368, step 4): by this device's own renderers only, with code only where it may. */
   served?: Served;
+  /** The name to give as the author in what it makes, where that names none (0458): the person's who asked, if they chose to. */
+  author?: string;
 }
 
 /** A render made for another device (0368, step 4): whether it may run code for that device. */
@@ -428,9 +431,10 @@ export class Renders {
 
   /**
    * Render a document, or join its render in this format under way. Resolves once it has started; `done` when it has
-   * finished. A document's Word render may put in its comments, as Word's (0216).
+   * finished. A document's Word render may put in its comments, as Word's (0216). `author`: the name its file gives as
+   * its author where it names none (0458); joining a render under way, that render's.
    */
-  async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json, comments?: readonly SentComment[], served?: Served): Promise<{ state: RenderState; done: Promise<RenderState> }> {
+  async render(path: string, format: RenderFormat, person: PresenceUser | null, compile?: Json, comments?: readonly SentComment[], served?: Served, author?: string): Promise<{ state: RenderState; done: Promise<RenderState> }> {
     const by = person?.name ?? null;
     const key = `${path}\0${format}`;
     const under = this.current.get(key);
@@ -449,7 +453,7 @@ export class Renders {
       if (this.current.get(key) === entry) this.current.delete(key);
     };
     // What it was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216): this render's own.
-    const asked: Asked = { ...(path.endsWith('/') ? { compile: compile ?? {} } : comments?.length ? { comments } : {}), ...(served ? { served } : {}) };
+    const asked: Asked = { ...(path.endsWith('/') ? { compile: compile ?? {} } : comments?.length ? { comments } : {}), ...(served ? { served } : {}), ...(author ? { author } : {}) };
     let route: RenderRoute;
     try {
       route = await this.route(path, format, undefined, served);
@@ -659,7 +663,10 @@ export class Renders {
       const without = result.ok && comments?.length && !takes && !renderer?.takesComments?.length ? ' Without its comments: what rendered it puts none in.' : '';
       state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : `${result.message}${without}`;
       if (result.ok && (made || result.output)) {
-        const bytes = made ?? (await readOutput(scratch, result.output!));
+        const read = made ?? (await readOutput(scratch, result.output!));
+        // The person exporting named as its author, where it names none (0458): whatever made it, here or elsewhere.
+        const named = read && asked.author ? await withAuthor(read, format, asked.author) : null;
+        const bytes = named?.named ? Buffer.from(named.bytes) : read;
         if (!bytes) {
           state.state = 'failed';
           state.message = 'The render finished, but what it made could not be read.';

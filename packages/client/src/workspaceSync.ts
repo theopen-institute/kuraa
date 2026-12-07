@@ -157,7 +157,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   // Your workspaces on your other computers and not here (0376): asked as the menu opens, where workspaces may be
   // added here; the menu drawn again with them. Kept between openings, so it does not jump each time.
   const elsewhere = shallowRef<YourWorkspace[]>([]);
-  // Why one may be missing (0458): said where your settings are still arriving or your other devices are not connected.
+  // Why one may be missing (0461): said where your settings are still arriving or your other devices are not connected.
   const elsewhereNote = shallowRef<string | null>(null);
   function loadElsewhere() {
     if (!ctx.canAdd.value) return;

@@ -641,7 +641,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .no-workspace { display: grid; gap: var(--sp-12); justify-items: center; text-align: center; max-width: 380px; }
 .no-workspace p { margin: 0; color: var(--muted); }
 .no-workspace .actions { display: flex; gap: var(--sp-8); }
-/* Your workspaces on your other devices (0376, 0458), where one is added: the empty page and Add workspace. */
+/* Your workspaces on your other devices (0376, 0461), where one is added: the empty page and Add workspace. */
 .yours-section { display: grid; gap: var(--sp-8); width: 100%; text-align: left; }
 .yours-section h3 { margin: 0; font-size: var(--fs-13); font-weight: 600; }
 .no-workspace .yours-section { margin-top: var(--sp-12); padding-top: var(--sp-12); border-top: 1px solid var(--border); }

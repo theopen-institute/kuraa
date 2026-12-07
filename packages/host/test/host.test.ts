@@ -119,7 +119,7 @@ describe('host', () => {
     expect((await fetch(running.url + '/api/workspace')).status).toBe(401);
     const ws = await (await api('/api/workspace')).json();
     expect(ws.branch).toBe('main');
-    expect(ws.types.map((t: { id: string }) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'office']);
+    expect(ws.types.map((t: { id: string }) => t.id)).toEqual(['pandoc-markdown', 'rmarkdown', 'text', 'pdf', 'image', 'epub', 'office']);
     const tree = await (await api('/api/tree')).json();
     expect(tree.files).toContainEqual({ path: 'notes.md', type: 'pandoc-markdown', title: 'Field notes' });
   });

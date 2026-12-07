@@ -1,0 +1,32 @@
+{
+  "name": "@kuraa-writer/format-epub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "format-epub",
+    "label": "EPUB",
+    "host": "./src/component.ts",
+    "page": "./src/view/component.ts",
+    "runtimes": ["node", "bare"],
+    "brings": {
+      "formats": ["epub"]
+    },
+    "requires": {
+      "kuraa.format": "4.0"
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./view": "./src/view/index.ts",
+    "./page-half": "./src/view/component.ts"
+  },
+  "devDependencies": {
+    "@kuraa-writer/kernel": "workspace:*"
+  },
+  "dependencies": {
+    "@kuraa-writer/format-kit": "workspace:*",
+    "foliate-js": "github:johnfactotum/foliate-js#78914aef4466eb960965702401634c2cb348e9b1",
+    "vue": "^3.5.45"
+  }
+}

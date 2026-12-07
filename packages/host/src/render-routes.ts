@@ -8,6 +8,7 @@ import { readChecked, send } from './http.js';
 import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './errors.js';
 import { bookName, Comments, FORMAT_ID, type RenderFormat } from './renders.js';
+import { authorName } from './render-author.js';
 import { STANDARD_FORMATS } from '@kuraa-writer/run-kit';
 import { MAX_DRAWING } from '@kuraa-writer/drawing-check';
 import type { Json } from '@kuraa-writer/feature-kit';
@@ -29,9 +30,10 @@ const pathOf = (c: Context, asked: unknown) => {
 
 /**
  * A render asked for: what of, as what, by whom, how a folder is compiled (0093, 0106; an object, else as Compile does
- * by default), and the comments a document's Word render puts in (0216), as a device is sent them (0181).
+ * by default), the comments a document's Word render puts in (0216), as a device is sent them (0181), and the name its
+ * file gives as its author where it names none (0458: the person's own, if they chose to; else none, as before).
  */
-const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.record(z.string(), z.unknown()).catch({}), comments: Comments });
+const RenderIn = body({ path: opaque, format: opaque, by: opaque, compile: z.record(z.string(), z.unknown()).catch({}), comments: Comments, author: z.string().max(400).optional().catch(undefined) });
 
 /** How a folder is compiled, as asked: the body's `compile`, passed as it is to the feature that compiles folders (0126). */
 const compileOf = (path: string, compile: Record<string, unknown>): Json | undefined => (path.endsWith('/') ? (compile as Json) : undefined);
@@ -59,7 +61,7 @@ export const renderRoutes: Route[] = [
   route('POST', '/api/renders', async (c) => {
     const b = await readChecked(c.req, RenderIn);
     const path = pathOf(c, b.path);
-    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments);
+    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments, undefined, authorName(b.author) || undefined);
     send(c.res, state.state === 'failed' ? 422 : 202, state);
   }),
 

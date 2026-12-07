@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Your workspaces on your other devices and not on this one (0376), each with its Copy here… (the app's, which asks
-// first), and under them how far this device has heard from your others (0458). Shown by Settings › You, the page
+// first), and under them how far this device has heard from your others (0461). Shown by Settings › You, the page
 // with no workspace open, and the Add workspace dialog, each asking for the list as it shows it (yoursNow.ts).
 import { computed } from 'vue';
 import type { YourWorkspace, YoursNow } from './hubApi.js';

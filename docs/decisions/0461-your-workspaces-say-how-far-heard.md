@@ -1,4 +1,4 @@
-# 0458 · Your workspaces offered where one is added, saying how far this device has heard
+# 0461 · Your workspaces offered where one is added, saying how far this device has heard
 
 **Status: asked for by the owner (2026-12-07); built.** It extends
 [0376](0376-your-workspaces-on-all-your-computers.md) (your workspaces offered on your other computers) and

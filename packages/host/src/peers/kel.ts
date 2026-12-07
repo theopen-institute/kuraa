@@ -8,8 +8,16 @@
 //   manager). The identity's ID is the hash of this event, so it never changes.
 // - rotation: reveals the key the event before committed to, names the hash of
 //   the next, and lists the signing keys that are still the person's. Signed by
-//   the key it reveals, so only whoever holds the recovery key can make one: a
+//   key it reveals, so only whoever holds the recovery key can make one: a
 //   stolen identity key cannot. (Pre-rotation, as KERI does it.)
+// - move (0454): hands the identity to a new key, made where its key is now
+//   (the one place that holds it, moving to another). Signed by both keys; the
+//   recovery key's commitment kept as it was, so whoever holds the recovery key
+//   still takes the identity back, from a thief's move too. At one place a
+//   rotation outweighs moves: the recovery key is the stronger.
+//
+// An identity's key is Ed25519 or P-256 (a secure chip's: keyKinds.ts); the
+// recovery key, printed as words, Ed25519.
 //
 // What an identity's key signs (vouching for a computer's signing key, revoking
 // one) counts as the identity's while that key is its key; after a rotation,
@@ -25,8 +33,9 @@ import type { KeyPair } from '../keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 
 // The events, and the texts they sign and are hashed by: the kernel's, the same in the browser (0339).
-import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel';
-export type { Inception, KeyEvent, Rotation };
+import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel';
+import { identityKey, verifyHex, type Signer } from './keyKinds.js';
+export type { Inception, KeyEvent, Move, Rotation };
 
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 
@@ -65,16 +74,45 @@ export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publi
   const last = state.events[state.events.length - 1]!;
   const key = recovery.publicKey.toString('hex');
   if (nextDigest(key) !== last.next) throw new Error('This is not the recovery key for this identity as it is now');
-  const clean = [...new Set(keep)].filter((k) => hexKey.safeParse(k).success).sort();
+  const clean = keptKeys(keep);
   return signed<Rotation>({ v: 1, t: 'rot', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), key, next: nextDigest(nextRecovery.publicKey.toString('hex')), keep: clean, at }, recovery);
 }
 
-const inception = z.object({ v: z.literal(1), t: z.literal('icp'), key: hexKey, next: hexKey, at: z.int().nonnegative(), sig: signature });
-const rotation = inception.extend({ t: z.literal('rot'), id: hexKey, seq: z.int().min(1), prior: hexKey, keep: sortedUnique(hexKey) });
+const keptKeys = (keep: string[]) => [...new Set(keep)].filter((k) => hexKey.safeParse(k).success).sort();
 
-/** An event as it travels (0163): of a kind known, signed by the key it names. A trustee rotation (`trot`, before 0078) is none. */
-export const keyEvent = z.discriminatedUnion('t', [inception, rotation])
-  .refine(({ sig, ...rest }) => crypto.verify(Buffer.from(body(rest)), Buffer.from(sig, 'hex'), Buffer.from(rest.key, 'hex')));
+/**
+ * Hand the identity to `to` (which becomes its key), signed by `from`, its key now, keeping `keep` as the person's
+ * signing keys and the recovery key's commitment as it is. Refused if `from` is not the identity's key now, or `to` was
+ * ever one of its keys (a key's place in the log says what it signed counts for).
+ */
+export async function move(log: KeyEvent[], from: Signer, to: Signer, keep: string[], at = Date.now()): Promise<Move> {
+  const state = resolve(log);
+  if (!state) throw new Error('Not an identity');
+  if (state.disputed) throw new Error('This identity is in dispute: two different changes were made to it');
+  if (from.publicKey !== state.current) throw new Error("This is not the identity's key as it is now");
+  if (state.events.some((e) => e.key === to.publicKey)) throw new Error('That key was this identity’s before');
+  const last = state.events[state.events.length - 1]!;
+  const unsigned: Omit<Move, 'sig' | 'keySig'> = { v: 1, t: 'mov', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), from: from.publicKey, key: to.publicKey, next: last.next, keep: keptKeys(keep), at };
+  const text = Buffer.from(body(unsigned));
+  const [sig, keySig] = await Promise.all([from.sign(text), to.sign(text)]);
+  return { ...unsigned, sig: Buffer.from(sig).toString('hex'), keySig: Buffer.from(keySig).toString('hex') };
+}
+
+const inception = z.object({ v: z.literal(1), t: z.literal('icp'), key: identityKey, next: hexKey, at: z.int().nonnegative(), sig: signature });
+const rotation = inception.extend({ t: z.literal('rot'), key: hexKey, id: hexKey, seq: z.int().min(1), prior: hexKey, keep: sortedUnique(hexKey) });
+const moved = rotation.extend({ t: z.literal('mov'), key: identityKey, from: identityKey, keySig: signature });
+
+/** An event as it travels (0163): of a kind known, signed by the key it names (a move, by the key it leaves too). A trustee rotation (`trot`, before 0078) is none. */
+export const keyEvent = z.discriminatedUnion('t', [inception, rotation, moved])
+  .refine((e) => {
+    if (e.t === 'mov') {
+      const { sig, keySig, ...rest } = e;
+      const text = Buffer.from(body(rest));
+      return verifyHex(rest.from, text, sig) && verifyHex(rest.key, text, keySig);
+    }
+    const { sig, ...rest } = e;
+    return verifyHex(rest.key, Buffer.from(body(rest)), sig);
+  });
 
 /** An event from elsewhere, checked for shape and signature; null if it is not one. */
 export const readEvent = (v: unknown): KeyEvent | null => parsed(keyEvent, v);
@@ -99,8 +137,8 @@ export function resolve(events: KeyEvent[], id?: string): IdentityState | null {
   const icp = events.find((e): e is Inception => e.t === 'icp' && (!id || identityId(e) === id));
   if (!icp) return null;
   const which = identityId(icp);
-  const rotations = events.filter((e): e is Rotation => e.t === 'rot' && e.id === which);
-  return follow(icp, which, (prior) => rotations.filter((r) => r.prior === prior));
+  const changes = events.filter((e): e is Rotation | Move => e.t !== 'icp' && e.id === which);
+  return follow(icp, which, (prior) => changes.filter((r) => r.prior === prior));
 }
 
 /**
@@ -112,7 +150,7 @@ export function resolve(events: KeyEvent[], id?: string): IdentityState | null {
  */
 export function resolveAll(events: KeyEvent[]): Map<string, IdentityState> {
   const inceptions = new Map<string, Inception>();
-  const after = new Map<string, Rotation[]>();
+  const after = new Map<string, (Rotation | Move)[]>();
   for (const e of events) {
     if (e.t === 'icp') {
       const id = identityId(e);
@@ -128,15 +166,25 @@ export function resolveAll(events: KeyEvent[]): Map<string, IdentityState> {
   return out;
 }
 
-/** An identity's log from its inception, as far as each next event is known: `after`, the rotations naming an event as the one before them. */
-function follow(icp: Inception, which: string, after: (prior: string) => Rotation[]): IdentityState {
+/**
+ * An identity's log from its inception, as far as each next event is known: `after`, the rotations and moves naming an
+ * event as the one before them. At one place a rotation (by the recovery key) is taken over any move (by the key it
+ * replaces, which a thief may hold too); two of the same kind there leave the identity in dispute.
+ */
+function follow(icp: Inception, which: string, after: (prior: string) => (Rotation | Move)[]): IdentityState {
   const chain: KeyEvent[] = [icp];
   for (;;) {
     const last = chain[chain.length - 1]!;
     const seq = last.t === 'icp' ? 1 : last.seq + 1;
     const prior = eventHash(last);
-    const next = new Map<string, Rotation>();
-    for (const r of after(prior)) if (r.id === which && r.seq === seq && nextDigest(r.key) === last.next) next.set(eventHash(r), r);
+    const rotations = new Map<string, Rotation>();
+    const moves = new Map<string, Move>();
+    for (const r of after(prior)) {
+      if (r.id !== which || r.seq !== seq) continue;
+      if (r.t === 'rot' && nextDigest(r.key) === last.next) rotations.set(eventHash(r), r);
+      if (r.t === 'mov' && r.from === last.key && r.next === last.next && !chain.some((e) => e.key === r.key)) moves.set(eventHash(r), r);
+    }
+    const next = rotations.size ? rotations : moves;
     if (next.size > 1) return { id: which, events: chain, current: last.key, disputed: true };
     const r = [...next.values()][0];
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };
@@ -147,7 +195,7 @@ function follow(icp: Inception, which: string, after: (prior: string) => Rotatio
 /**
  * Whether what `signer` (one of the identity's keys) vouched for, `subject` (a
  * signing key), counts: the signer is the identity's key now, or an earlier one
- * whose every later rotation lists the subject.
+ * whose every later rotation or move lists the subject.
  */
 export function vouchCounts(state: IdentityState, signer: string, subject: string): boolean {
   if (state.disputed) return false;

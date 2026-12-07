@@ -43,6 +43,7 @@ import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { signedList, signedText, vouchText } from '@kuraa-writer/kernel';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
+import { identityKey, verifyHex } from './keyKinds.js';
 
 export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held';
 
@@ -186,10 +187,10 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
   anyRecord.extend({ kind: z.literal('signs'), proof: signature }),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
-  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: hexKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional() }),
+  anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional() }),
   // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.
   anyRecord.extend({ kind: z.literal('held'), keyProof: signature, policyHeads }),
-  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: hexKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional() }),
+  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
@@ -201,8 +202,8 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (!rec) return null;
   const { sig, ...body } = rec;
   if (!crypto.verify(message(body), Buffer.from(sig, 'hex'), Buffer.from(rec.by, 'hex'))) return null;
-  // Each says what only the key it is about could say.
-  const proven = (message: Buffer, key: string, proof = rec.proof!) => crypto.verify(message, Buffer.from(proof, 'hex'), Buffer.from(key, 'hex'));
+  // Each says what only the key it is about could say (an identity's key, Ed25519 or P-256: 0454).
+  const proven = (message: Buffer, key: string, proof = rec.proof!) => verifyHex(key, message, proof);
   const kind = rec.kind;
   if (kind === 'signs' && !proven(signsMessage(rec.by), rec.subject)) return null;
   // Whether the key that signed is the identity's (and counts) is for whoever reads the records with the identity's log (identity.ts).

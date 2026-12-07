@@ -18,6 +18,7 @@ import Protomux from 'protomux';
 import { hkdf } from '../crypto.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { readEvent, resolve, type KeyEvent } from './kel.js';
+import { verifyHex } from './keyKinds.js';
 import { SECRET } from './serverLine.js';
 
 export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from './serverLine.js';
@@ -107,7 +108,7 @@ export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity 
   if (events.some((e) => !e)) return null;
   const state = resolve(events as KeyEvent[]);
   if (!state || state.disputed) return null;
-  if (!crypto.verify(proofMessage(hash, x.name), Buffer.from(x.proof, 'hex'), Buffer.from(state.current, 'hex'))) return null;
+  if (!verifyHex(state.current, proofMessage(hash, x.name), x.proof)) return null;
   return { id: state.id, name: x.name.trim(), events: state.events, key: state.current };
 }
 

@@ -140,7 +140,17 @@ Each a merge of its own, the smallest first, so that what each needs is there be
    when a device is removed as lost or stolen (Remove… with it ticked, or Block from People) and in a recovery, sealed to
    each computer kept; one asked for while your store is not open is made as it opens. While computers still take your
    identity whole, the `kuraa-id:` line carries the key too; step 5 takes that away.
-3. **The move event and P-256**: `t: 'mov'` in `kel.ts`, a key of either kind in the log, `PROTOCOL` raised.
+3. **The move event and P-256** (built): `t: 'mov'` in `kel.ts`, made by `move(log, from, to, keep)` with the key now
+   and the key it moves to, both signing; it keeps the recovery key's commitment and lists the signing keys still the
+   person's, as a rotation does, so what the key it left vouched for after it counts for nothing, and the recovery key
+   takes the identity back from whoever moved it. At one place a rotation is followed over any move; two moves there
+   (the key in two hands) leave it in dispute until a rotation from that place. A move to a key the identity had before
+   is refused. An identity's key is Ed25519 or P-256 (`keyKinds.ts`, told apart by form: 64 hex digits, or 66 beginning
+   02 or 03), checked by `verifyBy` wherever an identity's signature is (its events, vouches, revocations, approvals, a
+   server's join and a present key's word); P-256 signatures are ECDSA over SHA-256, compact, and taken only with s low
+   (`lowS` makes a chip's so), as an event's hash is taken over its signature. Recovery keys, signing keys and device
+   keys stay Ed25519. `PROTOCOL` 17: an older device drops a move or a P-256 key as unreadable, so sees less, never
+   more.
 4. **The identity key in the key store**: `person.json` the public half alone; the secret half in the key store, this
    device only, or pasted when needed; signing and device keys there too where there is one.
 5. **One holder**: devices vouched for, the new device showing the words, **Move…** in Settings › You, existing

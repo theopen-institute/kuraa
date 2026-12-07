@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { approveMessage, approveWhoMessage, revokeKeyMessage, vouchMessage } from './records.js';
 import { eventHash, incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
+import { P256_KEY, ED25519_KEY, verifyHex } from './keyKinds.js';
 import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver } from '../files.js';
@@ -431,10 +432,13 @@ export function approveFor(p: Person, server: string, code: string, seat: string
   return crypto.sign(approveMessage(server, code, seat, p.id), p.secretKey).toString('hex');
 }
 
+/** An identity's key, of either kind (0454). */
+const isIdentityKey = (k: string) => ED25519_KEY.test(k) || P256_KEY.test(k);
+
 /** Whether `approval` is the approval of a vouch's identity, by its key now, of this sign-in. */
 export function approvalCounts(v: Vouched, approval: unknown, server: string, code: string, seat: string): boolean {
   return typeof approval === 'string' && /^[0-9a-f]{128}$/.test(approval)
-    && crypto.verify(approveMessage(server, code, seat, v.id), Buffer.from(approval, 'hex'), Buffer.from(v.personKey, 'hex'));
+    && verifyHex(v.personKey, approveMessage(server, code, seat, v.id), approval);
 }
 
 /** Who this identity is, to a server, for one code there (records.ts, approveWhoMessage; 0453, L1). */
@@ -446,10 +450,10 @@ export function whoFor(p: Person, server: string, code: string): { person: strin
 /** Whether `who` (whoFor) is the identity whose log is `known`, by its key now, for this code on this server. */
 export function whoCounts(who: unknown, known: readonly KeyEvent[], server: string, code: string): who is { person: string; personKey: string; proof: string } {
   const w = who as { person?: unknown; personKey?: unknown; proof?: unknown } | null;
-  if (!w || typeof w.person !== 'string' || typeof w.personKey !== 'string' || typeof w.proof !== 'string' || !/^[0-9a-f]{64}$/.test(w.personKey) || !/^[0-9a-f]{128}$/.test(w.proof)) return false;
+  if (!w || typeof w.person !== 'string' || typeof w.personKey !== 'string' || typeof w.proof !== 'string' || !isIdentityKey(w.personKey) || !/^[0-9a-f]{128}$/.test(w.proof)) return false;
   const state = resolve([...known]);
   if (!state || state.disputed || state.id !== w.person || state.current !== w.personKey) return false;
-  return crypto.verify(approveWhoMessage(server, code, w.person), Buffer.from(w.proof, 'hex'), Buffer.from(w.personKey, 'hex'));
+  return verifyHex(w.personKey, approveWhoMessage(server, code, w.person), w.proof);
 }
 
 /**
@@ -474,7 +478,7 @@ export function readVouched(v: unknown, key: string): Vouched | null {
 export function checkVouched(v: unknown, key: string): { vouched: Vouched } | { why: string } {
   const x = v as Partial<Vouched> | null;
   if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)
-    || !/^[0-9a-f]{64}$/.test(x.personKey) || !/^[0-9a-f]{128}$/.test(x.proof)) {
+    || !isIdentityKey(x.personKey) || !/^[0-9a-f]{128}$/.test(x.proof)) {
     return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
   }
   const events = x.events.map(readEvent);
@@ -485,7 +489,7 @@ export function checkVouched(v: unknown, key: string): { vouched: Vouched } | { 
   if (state.id !== x.id) return { why: 'The approval names an identity its log is not' };
   if (state.current !== x.personKey) return { why: 'The approval was signed with a key your identity no longer uses: approve again from a computer that has it as it is now' };
   const held = x.held === true;
-  const signed = (h: boolean) => crypto.verify(vouchMessage(key, x.id!, x.name!, h), Buffer.from(x.proof!, 'hex'), Buffer.from(x.personKey!, 'hex'));
+  const signed = (h: boolean) => verifyHex(x.personKey!, vouchMessage(key, x.id!, x.name!, h), x.proof!);
   if (!signed(held)) {
     // Signed, but as held (0174) where this release reads it as not, or the other way: two releases apart.
     if (signed(!held)) return { why: 'The approval is signed as for a key held by a server, which this release reads differently: the app and this one are releases apart (update the older)' };
@@ -510,7 +514,7 @@ export function readPresentVouch(p: unknown, v: Vouched): PresentVouch | null {
   if (!x || typeof x.key !== 'string' || !/^[0-9a-f]{64}$/.test(x.key) || typeof x.proof !== 'string' || typeof x.keyProof !== 'string') return null;
   if (!/^[0-9a-f]{128}$/.test(x.proof) || !/^[0-9a-f]{128}$/.test(x.keyProof)) return null;
   const m = vouchMessage(x.key, v.id, v.name);
-  if (!crypto.verify(m, Buffer.from(x.proof, 'hex'), Buffer.from(v.personKey, 'hex')) || !crypto.verify(m, Buffer.from(x.keyProof, 'hex'), Buffer.from(x.key, 'hex'))) return null;
+  if (!verifyHex(v.personKey, m, x.proof) || !crypto.verify(m, Buffer.from(x.keyProof, 'hex'), Buffer.from(x.key, 'hex'))) return null;
   return { key: x.key, person: v.id, personKey: v.personKey, name: v.name, proof: x.proof, keyProof: x.keyProof };
 }
 

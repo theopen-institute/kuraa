@@ -94,6 +94,16 @@ describe('your servers (0442)', () => {
     // Known on the desktop, from the store.
     await until(async () => (await desktop.call<{ servers: Shown[] }>('/hub/api/servers')).body.servers?.length === 1, 60_000, 'the desktop to know the server');
 
+    // Her identity recovered (0473 M9): each server told, and marked to have its people looked at, on both computers,
+    // until she looks.
+    type Marked = Shown & { recovered: boolean };
+    expect((await laptop.call<{ servers: Marked[] }>('/hub/api/servers')).body.servers[0]?.recovered).toBe(false);
+    expect(await (laptop.h.hub as unknown as { servers: { tellAll(): Promise<unknown> } }).servers.tellAll()).toEqual({ told: [paired.body.server.name], missed: [] });
+    expect((await laptop.call<{ servers: Marked[] }>('/hub/api/servers')).body.servers[0]).toMatchObject({ role: 'owner', recovered: true });
+    await until(async () => (await desktop.call<{ servers: Marked[] }>('/hub/api/servers')).body.servers[0]?.recovered === true, 60_000, 'the desktop to hear it');
+    expect((await desktop.call(`/hub/api/servers/${s.key}/people`)).status).toBe(200);
+    expect((await desktop.call<{ servers: Marked[] }>('/hub/api/servers')).body.servers[0]?.recovered).toBe(false);
+
     // Made on the desktop with the server ticked: the server holds it, with nothing typed on it.
     const made = await desktop.call<{ workspace: { id: string }; servers?: { key: string; name: string; error?: string }[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant', servers: [s.key] }) });
     expect(made.status).toBe(201);

@@ -662,8 +662,11 @@ export class Web {
       }
       if (path === '/vault' && method === 'POST') {
         const { credential, sealed } = await readJson(req);
-        // On a shared computer, only for the passkey made as it signed in (joining, recovering there), as it did.
-        if (!(session.shared && session.made && credential === session.credential && fresh(session))) this.mayChange(session);
+        // The passkey made as this session signed in (joining, recovering, approved), sealing its keys the first time:
+        // taken however long ago that was (0473 M5: the page that asks has nothing to confirm with, and the keys it
+        // holds are lost when it closes). Anything else, as any change to how the seat is signed in to.
+        const first = session.made && typeof credential === 'string' && credential === session.credential && !(credential in (await this.o.seats.vault(seat.id)));
+        if (!first) this.mayChange(session);
         if (typeof credential !== 'string' || !(await this.o.seats.present(seat.id)).length) return send(res, 400, { error: 'Your keys are not kept in your browser here' });
         try {
           await this.o.seats.seal(seat.id, credential, sealed);
@@ -727,11 +730,13 @@ export class Web {
         const p = typeof code === 'string' ? this.pairingByCode(code) : null;
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
         if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
-        // Keys sealed for it by this browser (ECDH to its one-time key): passed on, never read here.
-        if (keys && p.box && JSON.stringify(keys).length < 8000) p.keys = keys;
         // The identity's word for that browser's own key (0473 M6), as the app gives it: checked as the app's is.
         const proof = (present as { proof?: unknown } | null)?.proof;
         const v = await this.o.seats.vouched(seat.id);
+        // Approved meanwhile, by another (0473 L9): the first approval stands, whole.
+        if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
+        // Keys sealed for it by this browser (ECDH to its one-time key): passed on, never read here.
+        if (keys && p.box && JSON.stringify(keys).length < 8000) p.keys = keys;
         if (p.present && v && typeof proof === 'string' && /^[0-9a-f]{128}$/.test(proof) && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof)) p.presentProof = proof;
         p.seat = seat.id;
         this.log(`${seat.name} approved another browser`);
@@ -823,12 +828,15 @@ export class Web {
     if (known && !keys.logGoesOn(v.events, known)) return send(res, 400, { error: 'Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now' });
     // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
     const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
-    if (p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)
-      && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof)) p.presentProof = proof;
+    const presentProof = p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)
+      && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof) ? proof : undefined;
     if (!(await this.o.server.workspacesOf(v.id)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
     try {
       // Their settings' store (0384), for the seat to take from their computer: checked, and nothing sealed in it.
       const seat = await this.o.seats.approve(v, p.pending, forSeat(you));
+      // Approved meanwhile, by another (0473 L9): the first approval stands.
+      if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
+      if (presentProof) p.presentProof = presentProof;
       p.seat = seat.id;
     } catch (e) {
       return send(res, 409, { error: (e as Error).message });

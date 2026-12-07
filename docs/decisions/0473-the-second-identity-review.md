@@ -205,6 +205,24 @@ admins (M9); then the low findings.
   step 2 ties the app's approvals. Where the identity is in the app, the browser is approved with no key for changes to
   the workspace, and says to approve it from the app for one. A page from before that seals its own key is still
   taken as before.
+- **Step 7, keys not lost on joining; a lost device's secret** (M5, M7). Joining with only a browser, the recovery key
+  is shown first, while the keys are in the page alone, and the passkey seals them after; and the first sealing for
+  the passkey a session was signed in by as it was made is taken however long after (`/vault`), any other only with
+  the passkey used lately, as before. A lost device's revocation makes the workspace's secret anew unless a device
+  still in made one since (`Identity.secretSince`): one the lost device made, dated ahead before its revocation
+  reached the others, no longer stops it, as `applySecret` already passed it over.
+- **Step 8, your servers looked at after a recovery** (M9). A recovery tells each server of yours your identity's log
+  now, as before, and marks each, in your settings' store (so on every device of yours), with *look at its people*
+  until you open its People list: whoever had the identity's key may have made admins or an owner of their own, which
+  the recovery does not undo there. Where the server no longer counts you, the mark says whoever runs it can make you
+  its owner again from its command line. What this leaves: the server does not know which of its people the old key
+  made, so it is the person's to look; undoing them by itself would need the server to keep who made each role, left
+  for a step of its own.
+- **Step 9, low findings** (L4, L6, L9, L11). A lost device's revocation makes secrets anew only where it counts
+  (`cutKeys`). `/recover` says alike that a recovery cannot be taken here whether or not the server has a place for
+  that identity. A code approved twice at once is approved by the first, the other refused, whole (`/approve-here`
+  and the app's approval). The identity's line pasted for one request may come from a page at an `--allow-origin`
+  origin (CORS allows `x-kuraa-identity`).
 
 ## Order
 
@@ -214,4 +232,7 @@ admins (M9); then the low findings.
 4. W2: the Remove dialog.
 5. W1: servers from any device.
 6. M6: a browser approved from another.
-7. M5, M7, M9; then the low findings and W3, W4.
+7. M5, M7.
+8. M9.
+9. L4, L6, L9, L11.
+10. L3, L5, L7, L8, L10, L12; W3 and W4.

@@ -123,6 +123,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         <span class="your-server-name">
           {{ s.name }}
           <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
+          <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole" :data-testid="`your-server-recovered:${s.name}`">{{ S.yourServers.recovered }}</span>
         </span>
         <label class="check" :title="S.yourServers.newWorkspacesAbout(s.name)">
           <input type="checkbox" :checked="s.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${s.name}`" @change="setNew(s, ($event.target as HTMLInputElement).checked)">

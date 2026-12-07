@@ -33,6 +33,8 @@ export interface YourServer {
   newWorkspaces: boolean;
   /** Your role there (0451), as it last said: its owner, an admin; null where it said you have none (pair it again). */
   role: 'owner' | 'admin' | null;
+  /** Your identity was recovered since you last looked at its owner and admins (0473 M9): look again. */
+  recovered?: boolean;
 }
 
 /** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */

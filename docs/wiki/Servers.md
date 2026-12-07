@@ -90,6 +90,8 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
 - **People…** asks the server who its owner and admins are. **Only the owner** makes admins (**Add an admin…** shows
   words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
   admin.
+- After your identity is recovered, each server is marked *look at its people* until you open **People…**: whoever
+  had your identity's key before may have changed who runs it, and the recovery does not undo that there.
 - **Remove…** on the server itself takes you off it there. If you were its owner, it is left with no owner: its
   admins stay, and its command line changes the rest.
 
@@ -139,7 +141,8 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
   shows a new code every two minutes; no one from Kuraa ever asks for it). The browser is then listed among their
   devices by what it is and where (*Chrome on Windows, on Field server*);
 - someone with only a browser chooses **I have an invite link** (a link for a workspace the server
-  holds), and keeps the recovery key their browser makes, which the server never has: with it, a lost
+  holds), and keeps the recovery key their browser makes, which the server never has (shown first, before their
+  passkey locks their keys, so a page closed halfway loses nothing it cannot give back): with it, a lost
   passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the
   recovery is taken only once the new passkey is made, so one given up halfway changes nothing);
 - after that, their passkey; another browser, a passkey the platform syncs, or the same code approved

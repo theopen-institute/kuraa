@@ -865,7 +865,7 @@ describe('a device and its records', () => {
         expect(await a.id.removed()).toContain(hex(bo));
         return a.id.newSecret();
       };
-      return { a, ws, another, secretOf, remove };
+      return { a, ws, another, secretOf, remove, b, myKey };
     }
 
     it('does not count, in whichever order it and the removal come: dated after the remover’s, and never shown to the remover', async () => {
@@ -892,6 +892,20 @@ describe('a device and its records', () => {
       expect(await secretOf(third)).toBe('bb'.repeat(32));
       await third.takeRecords(after);
       expect(await secretOf(third)).toBe(made);
+    });
+
+    it('says nothing of whether the secret was made anew since a device was lost: dated ahead, it is passed over once its maker is out (0473 M7)', async () => {
+      const { a, ws, b, myKey } = await shared();
+      const lostAt = Date.now();
+      // Bo's device, stolen, makes a secret dated ahead before its revocation reaches the others.
+      await a.id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: lostAt + 5 * 60_000 }, bo)]);
+      expect(await a.id.secretSince(lostAt)).toBe(true);
+      // Out: his secret no longer counts as one made since, so the others make it anew (Peers.lostHere).
+      await a.id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
+      expect(await a.id.removed()).toContain(hex(bo));
+      expect(await a.id.secretSince(lostAt)).toBe(false);
+      await a.id.newSecret();
+      expect(await a.id.secretSince(lostAt)).toBe(true);
     });
 
     it('made while in and held by all is replaced by the remover’s, as ever, in either order', async () => {

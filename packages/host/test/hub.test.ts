@@ -266,6 +266,8 @@ describe('a hub', () => {
     expect(other.headers['access-control-allow-origin']).toBeUndefined();
     const named = await ask(`/w/${id}/api/tree`, { host: `127.0.0.1:${port}`, origin: 'http://dev.example:5173' }, 'OPTIONS');
     expect(named.headers['access-control-allow-origin']).toBe('http://dev.example:5173');
+    // The identity's line pasted for one request may be sent from it too (0473 L11).
+    expect(named.headers['access-control-allow-headers']).toContain('x-kuraa-identity');
     expect((await ask('/hub/api/workspaces', { host: `127.0.0.1:${port}`, origin: 'http://dev.example:5173' })).headers['access-control-allow-origin']).toBe('http://dev.example:5173');
     // Rooms: from its own origin, one named and the desktop app's files; not from another, nor at another name.
     const opens = (headers: Record<string, string>) => new Promise<boolean>((done) => {

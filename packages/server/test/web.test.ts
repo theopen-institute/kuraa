@@ -380,7 +380,10 @@ describe('a server’s web side (0170)', () => {
     expect(fask.body).toMatchObject({ box: box.publicKey, present: fourthKey.publicKey, vouch: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex') } });
     const keys = { v: 1 as const, id: cy.id, identity: 'ab'.repeat(32) };
     const proof = crypto.sign(Buffer.from(web.vouchMessage(fourthKey.publicKey, cy.id, fask.body.vouch.name)), cy.secretKey!).toString('hex');
-    expect((await other.call('/auth/api/approve-here', { code: fp.body.code, keys: await web.sealFor(fask.body.box, keys), present: { proof } })).status).toBe(200);
+    // Approved twice at once (0473 L9): the first stands, the other is refused.
+    const approving = { code: fp.body.code, keys: await web.sealFor(fask.body.box, keys), present: { proof } };
+    const twice = await Promise.all([other.call('/auth/api/approve-here', approving), other.call('/auth/api/approve-here', approving)]);
+    expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
     const fin = await fourth.call<{ state: string; keys: web.Boxed; present: { id: string; name: string; personKey: string; proof: string } }>(`/auth/api/pair/${fp.body.id}`);
     expect(fin.body).toMatchObject({ state: 'approved', present: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex'), proof } });
     expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
@@ -515,7 +518,15 @@ describe('a server’s web side (0170)', () => {
     const prf = globalThis.crypto.getRandomValues(new Uint8Array(32));
     const sealed = await web.seal(await web.sealingKey(prf), { v: 1, id, identity: identity.secretKey, present: present.secretKey });
     expect((await browser.call('/auth/api/vault', { credential: 'not-his', sealed })).status).toBe(400);
+    // Sealed some minutes after joining (0473 M5: he saved his recovery key first): taken for the passkey he joined with,
+    // the first time; sealed again for it, or for another, only once he confirms it is him.
+    const sessionsFile = join(s.data, 'seats', seat.id, 'sessions.json');
+    const aged = (JSON.parse(readFileSync(sessionsFile, 'utf8')) as { verified?: number }[]).map((x) => ({ ...x, verified: Date.now() - 6 * 60_000 }));
+    writeFileSync(sessionsFile, JSON.stringify(aged));
+    expect((await browser.call('/auth/api/me')).body).toMatchObject({ confirmed: false });
+    expect((await browser.call('/auth/api/vault', { credential: 'not-his', sealed })).status).toBe(403);
     expect((await browser.call('/auth/api/vault', { credential: joined.body.credential, sealed })).status).toBe(200);
+    expect((await browser.call('/auth/api/vault', { credential: joined.body.credential, sealed })).status).toBe(403);
     expect((await browser.call('/auth/api/vault')).body).toEqual({ present: [present.publicKey], sealed: { [joined.body.credential]: sealed } });
 
     // A change to the workspace: built by his seat, signed in his browser by his present key once he confirms it.
@@ -632,7 +643,7 @@ describe('a server’s web side (0170)', () => {
     const pv = await web.vouchPresent(key, someone.id, events, 'Eve', await web.newKey());
     const r = await browser.call<{ error: string }>('/auth/api/recover', { events, seatVouch: await web.vouchFor(key, someone.id, events, 'Eve', first.body.seatKey, true), present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } });
     expect(r.status).toBe(400);
-    expect(r.body.error).toContain('does not keep a place for that identity');
+    expect(r.body.error).toContain('This recovery cannot be taken here');
   }, 60_000);
 
   it('counts against an address only what guesses or costs at signing in: a page waiting for its code asks as often as it likes', async () => {

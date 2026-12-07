@@ -6,7 +6,7 @@
 // Sealed (0426): it imports only the page's kit and its own files; its look is its own (`styles`, from styles.css, every
 // class it draws starting "sync-git-", beside feature-ui's common `muted` and `error-line`).
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
-import { contribute, definePage, SHELL_SETTINGS, type BackupKindView, type Backups, type BackupView, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_BACKUPS, contribute, definePage, SHELL_SETTINGS, type BackupKindView, type Backups, type BackupView, type PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -31,7 +31,7 @@ const state = (b: BackupView) => (b.busy ? S.syncing : b.error ? S.behind : b.la
 
 /** One kind's part of the panel: its backups, and the form that adds one while it has none. */
 function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promise<unknown>, done?: () => void) => void) {
-  const backups = ctx.service('kuraa.backups');
+  const backups = ctx.service(KURAA_BACKUPS);
   const root = el('section', 'sync-git-group');
   root.dataset.testid = `sync:${kind.key}`;
   if (kind.description) root.append(el('p', 'muted sync-git-note', kind.description));
@@ -111,7 +111,7 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
 
 /** The panel, drawn from the backups as they are said, and again each time they change. */
 function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
-  const backups = ctx.service('kuraa.backups');
+  const backups = ctx.service(KURAA_BACKUPS);
   element.classList.add('sync-git-settings');
   const about = el('p', 'muted sync-git-note');
   const parts = el('div');

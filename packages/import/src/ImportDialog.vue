@@ -119,7 +119,7 @@ const devicesWith = ref<string[]>([]);
 const bringing = ref<string | null>(null);
 const brought = ref<string | null>(null);
 // The Devices feature's (0298), while it is in use: none, and nothing is brought in from a device.
-const devices: DeviceService | undefined = ctx.service<DeviceService>(DEVICE_SERVICE) ?? undefined;
+const devices: DeviceService | undefined = ctx.service(DEVICE_SERVICE) ?? undefined;
 void (async () => {
   try {
     const paired = (await devices?.list()) ?? [];

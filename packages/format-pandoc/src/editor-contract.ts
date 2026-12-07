@@ -6,12 +6,12 @@
 // And its page service's name and type (`format-pandoc.page`, 0426 step 6): the header's form and the Source view's look
 // of a type built on Pandoc's (R Markdown's), drawn by format-pandoc's own code (Vue and CodeMirror, which this module
 // does not import), asked for by name from a format's page context (`ctx.service(PANDOC_PAGE)`).
-import type { DocumentType, HeaderForm, HeaderFormContext } from '@kuraa-writer/format-kit';
+import { serviceToken, type DocumentType, type HeaderForm, type HeaderFormContext } from '@kuraa-writer/format-kit';
 
 export { createPandocEditor, insertNode, pandocEditor, pandocViews, type PandocEditorExtension } from './editor/index.js';
 
 /** The name of format-pandoc's page service, which its page half offers (`FormatPage.services`). @since format-pandoc.page 1.0 */
-export const PANDOC_PAGE = 'format-pandoc.page';
+export const PANDOC_PAGE = serviceToken<PandocPage>('format-pandoc.page', 1);
 
 /**
  * format-pandoc's page service (`format-pandoc.page` 1.0): what its page half draws for a type built on Pandoc's

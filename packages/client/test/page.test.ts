@@ -3,14 +3,14 @@
 // `close` and every subscription undone as it goes out of use; what writes refused where its manifest's `may` lacks it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, extensionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, contributionPoint, type FeaturePoints, type FeatureStatus, type PageContext } from '@kuraa-writer/page-kit';
 import { useFeatureHost } from '../src/featureHost.js';
 import type { HostApi } from '../src/api.js';
 
 const points = (o: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: {}, uses: {}, provides: {}, may: [], ...o });
 const status = (id: string, p: Partial<FeaturePoints> = {}, settings = {}): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings, mayChange: true, companions: [], me: null, points: points(p) });
 
-const SHELF = extensionPoint<{ name: string }>('shelf.books', 1);
+const SHELF = contributionPoint<{ name: string }>('shelf.books', 1);
 
 describe('a page part (definePage)', () => {
   afterEach(() => {

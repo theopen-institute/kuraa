@@ -66,7 +66,7 @@ export function worldOf(ctx: PersonContext, devices: DeviceConnections, refsNow:
 
 /** The part, as the person's Kuraa starts it. */
 export function pdfLinksPart(ctx: PersonContext, devices: DeviceConnections): PersonPart {
-  const refsNow = () => ctx.service<ReferenceLibraries>(REFERENCE_LIBRARIES);
+  const refsNow = () => ctx.service(REFERENCE_LIBRARIES);
   const need = () => {
     const refs = refsNow();
     if (!refs) throw new Error(NO_LIBRARIES);

@@ -4,18 +4,18 @@
 //
 // On the host, since 0427 §4, it is Devices' provider contract too (`devices.kinds` 1.0: a kind of device, a provider's)
 // and the service of its person part (`devices.connections` 1.0), in ./kinds.ts: shared by the host and the page.
-import type { SentComment } from '@kuraa-writer/feature-kit';
+import { servicePoint, type SentComment } from '@kuraa-writer/feature-kit';
 
 export * from './kinds.js';
 
-/** The PDF links, by name, as a feature asks for them (`ctx.service<PdfLinkService>(PDF_LINKS_SERVICE)`). */
-export const PDF_LINKS_SERVICE = 'devices.pdf-links';
+/** The PDF links, by name, as a feature asks for them (`ctx.service(PDF_LINKS_SERVICE)`). */
+export const PDF_LINKS_SERVICE = servicePoint<PdfLinkService>('devices.pdf-links', 1);
 
 /**
- * The person's devices (0181), by name, as a feature asks for them (`ctx.service<DeviceService>(DEVICE_SERVICE)`): to
+ * The person's devices (0181), by name, as a feature asks for them (`ctx.service(DEVICE_SERVICE)`): to
  * send a document to, the marks made on what was sent, their libraries and notebooks. `CoreHost.devices` until 0298.
  */
-export const DEVICE_SERVICE = 'devices.devices';
+export const DEVICE_SERVICE = servicePoint<DeviceService>('devices.devices', 1);
 
 /** A PDF on a device linked to a library's file, as it stands (0251). */
 export interface PdfLinkView {

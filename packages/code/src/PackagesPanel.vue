@@ -5,12 +5,12 @@
 // the workspace; everyone sees the result. While one is under way, the dialog
 // stays open.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import type { CodeSession, PackageInfo, PackageResult, PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
+import { KURAA_CODE, type CodeSession, type PackageInfo, type PackageResult, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
-const code = ctx.service('kuraa.code');
+const code = ctx.service(KURAA_CODE);
 
 // The open document's session, followed as it changes, or as another document is opened.
 const session = shallowRef<CodeSession | null>(code.session());

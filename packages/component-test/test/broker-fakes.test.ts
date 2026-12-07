@@ -1,13 +1,13 @@
 // The fakes of the core's hooks for brokers (0427 §5, H8a): a person part's points read and told, a part's downloads,
 // a workspace part's file beside the person's keys, and the core's `kuraa.rendered`, each as the host has them.
 import { describe, expect, it } from 'vitest';
-import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, servicesByName, type RenderedService } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, contributionPoint, RENDERED_SERVICE, servicesByName } from '@kuraa-writer/host-kit';
 import { fakeHostContext, fakePersonContext, fakeRendered } from '../src/fakes.js';
 
 interface Kind {
   id: string;
 }
-const KINDS = extensionPoint<Kind>('acme.kinds', 1);
+const KINDS = contributionPoint<Kind>('acme.kinds', 1);
 
 const broker = defineHost({
   id: 'acme.broker',
@@ -57,7 +57,7 @@ describe('the fakes of the hooks brokers stand on (0427 §5)', () => {
   it('gives a document’s PDF from kuraa.rendered, refused before it is rendered', async () => {
     const rendered = fakeRendered({ pdfs: { 'notes/paper.md': { pdf: new Uint8Array([37, 80, 68, 70]) } }, workspace: 'abc123', name: 'Thesis' });
     const host = fakeHostContext({ services: { [RENDERED_SERVICE.id]: rendered } });
-    const r = host.service<RenderedService>(RENDERED_SERVICE)!;
+    const r = host.service(RENDERED_SERVICE)!;
     expect(await r.pdf('notes/paper.md')).toMatchObject({ title: 'paper', workspace: 'Thesis', origin: { workspace: 'abc123', name: 'Thesis', path: 'notes/paper.md', commit: null } });
     await expect(r.pdf('other.md')).rejects.toThrow('Render it as a PDF first.');
     expect([await r.workspace(), rendered.asked]).toEqual(['abc123', ['notes/paper.md', 'other.md']]);

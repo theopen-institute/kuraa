@@ -164,6 +164,17 @@ export interface ServiceToken<T extends object = object> {
   readonly service?: T;
 }
 
+/**
+ * A service point's token for a format's contract (0468), as feature-kit's `servicePoint` makes one, for a format
+ * package, which names no kit but format-kit: `serviceToken<PandocPage>('format-pandoc.page', 1)`.
+ * @since kuraa.format 4.1
+ */
+export function serviceToken<T extends object>(id: string, version: number): ServiceToken<T> {
+  if (!/^[a-z][a-z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(id)) throw new Error(`"${id}" is not a point's id: its component's id, a dot, and a name.`);
+  if (!Number.isInteger(version) || version < 1) throw new Error(`The point ${id} needs a version, a whole number from 1.`);
+  return Object.freeze({ id, version, kind: 'service' as const });
+}
+
 /** A service offered at a service point (0468), by its shape: feature-kit's `Offer`, made with `offer(POINT, service)`. @since kuraa.format 4.1 */
 export interface ServiceOffer<T extends object = object> {
   readonly point: ServiceToken<T>;

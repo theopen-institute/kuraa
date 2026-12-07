@@ -8,7 +8,7 @@
 // label, a status and a target are edited in place, into the document's
 // header, open or not.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, type Directive } from 'vue';
-import { openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, shownName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 import { DEFAULT_STATUSES, labelColour } from '@kuraa-writer/details/contract';
@@ -144,7 +144,7 @@ async function save(i: Item, field: string, value: unknown) {
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(field, { value: next, n }));
   cards.value = withWriting(cards.value);
   try {
-    await page.service('kuraa.documents').setHeader(i.path, { [key]: next });
+    await page.service(KURAA_DOCUMENTS).setHeader(i.path, { [key]: next });
   } catch (e) {
     page.notify(S.saveFailed(page.explain(e).text), 'warn');
   } finally {

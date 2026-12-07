@@ -5,16 +5,18 @@
 // its own (0428 §1: citing's types left the format contract for the contract of whoever offers citing): an editor module
 // that cites (format-pandoc's) has it from its editor, `ctx.service(CITING_SERVICE)`, naming it in its manifest's `uses`.
 
-/** The person's reference libraries, by name, as a feature asks for them (`ctx.service<ReferenceService>(REFERENCE_SERVICE)`). */
-export const REFERENCE_SERVICE = 'library.references';
+import { servicePoint } from '@kuraa-writer/feature-kit';
+
+/** The person's reference libraries, by name, as a feature asks for them (`ctx.service(REFERENCE_SERVICE)`). */
+export const REFERENCE_SERVICE = servicePoint<ReferenceService>('library.references', 1);
 
 /**
- * Citing, by name, as an editor module that cites asks its editor for it (`ctx.service<EditorReferences>(CITING_SERVICE)`,
+ * Citing, by name, as an editor module that cites asks its editor for it (`ctx.service(CITING_SERVICE)`,
  * format-kit's `EditorContext.service`, 0428 §1): what @ searches and puts in the bibliography, the provider of the
  * shell's `citing` slot the workspace has chosen (the Library's, 0177), handed on by the editor. Absent where nothing
  * cites. @since library.citing 1.0
  */
-export const CITING_SERVICE = 'library.citing';
+export const CITING_SERVICE = servicePoint<EditorReferences>('library.citing', 1);
 
 // ── Citing (0177, 0215): the editors' @, given by the Library (shell.citing) ──────────────────────────────
 

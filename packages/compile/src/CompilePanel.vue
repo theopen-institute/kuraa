@@ -11,14 +11,14 @@
 // are headings) are kept as each is changed.
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { PageContext, RenderInfo, RenderState, SurfaceFrame } from '@kuraa-writer/page-kit';
+import { KURAA_RENDERS, type PageContext, type RenderInfo, type RenderState, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { BookContent, CompileRequest } from './compiling.js';
 import { excludedBy, excludedPaths, FORMATS, NUMBERINGS, noHeadingPaths, noTitlesPaths, type CompileFormat, type Numbering } from './settings.js';
 import { CONTENTS, FILES, HEADING, INCLUDE, SETTINGS, TARGET, TITLES, type CompileSettings } from './routes.js';
 import { known, load, settingsOf, target } from './store.js';
 import { S } from './strings.js';
 import type { DeviceView } from '@kuraa-writer/devices/contract';
-import { DEVICE_SERVICE, type DeviceService } from '@kuraa-writer/devices/contract';
+import { DEVICE_SERVICE } from '@kuraa-writer/devices/contract';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
@@ -219,7 +219,7 @@ async function follow(save: boolean) {
   if (!p) return;
   clearTimeout(timer);
   try {
-    const next = await ctx.service('kuraa.renders').info(p);
+    const next = await ctx.service(KURAA_RENDERS).info(p);
     if (n !== asked) return;
     info.value = next;
     const r = next.renders.find((x) => x.format === format.value) ?? null;
@@ -237,7 +237,7 @@ async function follow(save: boolean) {
 async function saveOutput(f: CompileFormat) {
   try {
     // Saved where the person says (0369).
-    await ctx.platform('save')?.save({ name: outputName(f), data: await ctx.service('kuraa.renders').output(renderPath.value!, f) });
+    await ctx.platform('save')?.save({ name: outputName(f), data: await ctx.service(KURAA_RENDERS).output(renderPath.value!, f) });
     saved.value = S.saved(outputName(f));
   } catch (e) {
     error.value = ctx.explain(e).text;
@@ -277,7 +277,7 @@ async function compile() {
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
     };
-    state.value = await ctx.service('kuraa.renders').render(p, format.value, request as unknown as Json);
+    state.value = await ctx.service(KURAA_RENDERS).render(p, format.value, request as unknown as Json);
     if (state.value.state !== 'failed') await follow(true);
   } catch (e) {
     error.value = ctx.explain(e).text;
@@ -286,7 +286,7 @@ async function compile() {
 
 // ── Devices (0181): the book compiled as a PDF sent to one paired here (a reMarkable), as it was compiled.
 // The Devices feature's (0298), while it is in use: none, and nothing is sent from here.
-const deviceService = ctx.service<DeviceService>(DEVICE_SERVICE);
+const deviceService = ctx.service(DEVICE_SERVICE);
 const devices = shallowRef<DeviceView[]>([]);
 async function loadDevices() {
   try {

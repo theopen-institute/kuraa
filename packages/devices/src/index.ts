@@ -70,14 +70,14 @@ export const devicesFeature = defineHost({
   // their PDFs linked to a library's (0251), in the part that is theirs (0298).
   person: devicesPart,
   workspace(ctx) {
-    const devices = () => ctx.service<DeviceConnections>(DEVICE_CONNECTIONS);
+    const devices = () => ctx.service(DEVICE_CONNECTIONS);
     /** The core's renders (`kuraa.rendered`): the PDF a document is sent as, and this workspace as an origin names it. */
     const rendered = (): RenderedService => {
-      const r = ctx.service<RenderedService>(RENDERED_SERVICE);
+      const r = ctx.service(RENDERED_SERVICE);
       if (!r) throw routeError('not-found', 'This host renders nothing for a workspace.');
       return r;
     };
-    const marks = new SentMarks(devices, async () => (await ctx.service<RenderedService>(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
+    const marks = new SentMarks(devices, async () => (await ctx.service(RENDERED_SERVICE)?.workspace()) ?? null, (p) => ctx.typeOf(p));
     const books = notebooks(ctx, devices);
     // Each device listened to once it is first seen (the host has its devices only once its components are loaded,
     // after its features open): what it sent let go as it says it changed, its marks read afresh when next asked, and

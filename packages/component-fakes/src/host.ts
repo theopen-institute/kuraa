@@ -2,7 +2,7 @@
 // budget and the clock the test's. Its part is made from it as the host makes one (`feature.workspace(ctx)`), and
 // asked by its routes with `callRoute`. What the host checks beyond `may` (which files are a feature's own, who may
 // change a file, a room open) is not checked here: a real host, `startTestHost`, does that.
-import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
+import { documentOf, ownFile, serviceName, SPEND, type Budget, type Contributed, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person } from '@kuraa-writer/feature-kit';
 import { hostListed, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
 import type { BaseContext, GivenCredential, ConvertedFile, DeviceDataShelf, EditedDocument, FeatureEvents, FeatureHistory, HostFeature, Kept, PersonContext, RenderedPdf, RenderedService, WorkspaceContext, WorkspacePart, PersonPart } from '@kuraa-writer/host-kit';
 import { KEPT_NAME } from '@kuraa-writer/host-kit';
@@ -288,7 +288,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       on.set(event, set);
       return () => void set.delete(fn as (p: never) => void);
     },
-    contributions: <T>(point: ExtensionPoint<T>) => (o.contributions?.[point.id] ?? []) as Contributed<T>[],
+    contributions: <T>(point: ContributionPoint<T>) => (o.contributions?.[point.id] ?? []) as Contributed<T>[],
     onContributions: () => () => undefined,
     edit: async (path, change, e) => {
       check('workspace.edit', `changes ${path}`);
@@ -432,7 +432,7 @@ function fakeContributions(given: { [point: string]: Contributed<unknown>[] } = 
   const now = { ...given };
   const told = new Set<() => void>();
   return {
-    contributions: <T>(point: ExtensionPoint<T>) => (now[point.id] ?? []) as Contributed<T>[],
+    contributions: <T>(point: ContributionPoint<T>) => (now[point.id] ?? []) as Contributed<T>[],
     onContributions: (fn: () => void) => (told.add(fn), () => void told.delete(fn)),
     set(point: string, contributed: Contributed<unknown>[]) {
       now[point] = contributed;

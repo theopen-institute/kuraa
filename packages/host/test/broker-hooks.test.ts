@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { defineRoute } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, extensionPoint, RENDERED_SERVICE, route, type RenderedService } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, contributionPoint, RENDERED_SERVICE, route } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
 
@@ -19,7 +19,7 @@ interface Kind {
 interface Things {
   kinds(): string[];
 }
-const KINDS = extensionPoint<Kind>('broker.kinds', 1);
+const KINDS = contributionPoint<Kind>('broker.kinds', 1);
 
 const THINGS = defineRoute({ method: 'GET', path: 'things', reply: z.object({ kinds: z.array(z.string()).nullable(), told: z.number() }) });
 const ASKED = defineRoute({ method: 'GET', path: 'asked', reply: z.array(z.string()).nullable() });
@@ -59,7 +59,7 @@ const broker = defineHost({
           return { was, workspace: await ctx.kept('consent').read() };
         }),
         route(RENDERED, async () => {
-          const r = ctx.service<RenderedService>(RENDERED_SERVICE)!;
+          const r = ctx.service(RENDERED_SERVICE)!;
           return { workspace: await r.workspace(), pdf: await r.pdf('paper.md').then(() => 'rendered', (e: Error) => e.message) };
         }),
         route(DOWNLOAD, async () => {

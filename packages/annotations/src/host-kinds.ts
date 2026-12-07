@@ -1,6 +1,6 @@
 // The base's point on the host, `annotations.kinds` (docs/decisions/0299-comments-and-coding-on-one-base.md): what a
 // type of annotation says there, and what it reads of the base's files. The page's half of the point is ./kinds.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint } from '@kuraa-writer/feature-kit';
 import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import { EXTENSION, SUFFIX, readPage, type Item } from './format.js';
 
@@ -14,7 +14,7 @@ export interface HostKind {
 }
 
 /** The base's point, on the host. */
-export const HOST_KINDS = extensionPoint<HostKind>('annotations.kinds', 1);
+export const HOST_KINDS = contributionPoint<HostKind>('annotations.kinds', 1);
 
 /** The document a file of the base's is beside (one person's annotations), or null: for a type reading them on the host. */
 export function annotationsDocOf(ctx: Pick<WorkspaceContext, 'belongsTo'>, path: string): string | null {

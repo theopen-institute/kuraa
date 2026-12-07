@@ -12,7 +12,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { z } from 'zod';
-import { contribute, contributeOpened, defineHost, extensionPoint, route, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa-writer/host-kit';
+import { contribute, contributeOpened, defineHost, contributionPoint, route, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa-writer/host-kit';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa-writer/feature-example';
 import { MARK_NOTES } from '@kuraa-writer/feature-example/contract';
 import { ASKED_BY, defineRoute } from '@kuraa-writer/feature-kit';
@@ -205,7 +205,7 @@ describe('features', () => {
   });
 
   it('takes ids from elsewhere, with a publisher: turned on, asked by its routes, its points under its id (0196)', async () => {
-    const SHAPES = extensionPoint<{ shape: string }>('acme.cloud.shapes', 1);
+    const SHAPES = contributionPoint<{ shape: string }>('acme.cloud.shapes', 1);
     const cloud = defineHost({
       id: 'acme.cloud',
       workspace: (ctx) => ({
@@ -224,7 +224,7 @@ describe('features', () => {
   });
 
   it('makes a contribution from its component\'s own context, once while it is open, anew once it opens again (0218)', async () => {
-    const LISTS = extensionPoint<{ files(): Promise<number> }>('lister.counts', 1);
+    const LISTS = contributionPoint<{ files(): Promise<number> }>('lister.counts', 1);
     const lister = defineHost({
       id: 'lister',
       workspace: (ctx) => ({
@@ -257,7 +257,7 @@ describe('features', () => {
   });
 
   it('keeps a feature off while a feature it requires is off, and tells those that listen when the features on change (0146)', async () => {
-    const POINT = extensionPoint<{ hello: string }>('listener.hellos', 1);
+    const POINT = contributionPoint<{ hello: string }>('listener.hellos', 1);
     const heard: string[][] = [];
     const listener = defineHost({
       id: 'listener',

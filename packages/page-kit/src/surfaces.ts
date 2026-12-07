@@ -15,7 +15,7 @@
 // (0434 §2), and 1.2 is served (src/translate/shell-surfaces-1.ts).
 import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
-import { extensionPoint, type ExtensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint, type ContributionPoint } from '@kuraa-writer/feature-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { ConnectionInfo, DocumentHeader, DocumentVersion, FeatureState, SearchField, WorkspaceMenuItem } from './index.js';
 import type { OpenDocument } from './shell.js';
@@ -291,13 +291,13 @@ export interface Surface {
    * The points it offers (0418 §5), declared in its feature's `/contract`, which other components contribute to: each
    * provided by its feature's manifest.
    */
-  offers?: readonly ExtensionPoint[];
+  offers?: readonly ContributionPoint[];
   /** Drawn into its frame's element, given the frame: its feature's context is in `definePage`'s closure. */
   mount: SurfaceMount;
 }
 
 /** The shell's surfaces (0417 §2), version 2: a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
-export const SHELL_SURFACES_2 = extensionPoint<Surface>('shell.surfaces', 2);
+export const SHELL_SURFACES_2 = contributionPoint<Surface>('shell.surfaces', 2);
 
 /**
  * A surface in shell.surfaces 1: the same shape as 2's, its frame's editor view (`SurfaceFrame.editor`) and the open
@@ -312,7 +312,7 @@ export type Surface1 = Surface;
  * §4); new code contributes to `SHELL_SURFACES_2`.
  * @since shell.surfaces 1.0
  */
-export const SHELL_SURFACES = extensionPoint<Surface1>('shell.surfaces', 1);
+export const SHELL_SURFACES = contributionPoint<Surface1>('shell.surfaces', 1);
 
 /** Whether an id is one a feature may give a surface: its own, or its own, a dot, and a name. */
 export const surfaceIdOf = (feature: string, id: string): boolean =>

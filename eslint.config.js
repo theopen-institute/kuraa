@@ -387,6 +387,20 @@ export default tseslint.config(
     },
   },
   {
+    // Points of two kinds (0468): Kuraa's own code asks for a service by its service point's token and offers one with
+    // offer(), and names a contribution point by its name since 0468; the old forms stay for components made before it,
+    // until each kit's next planned major (0434 §2). Tests may still try them.
+    files: ['packages/*/src/**', 'apps/*/src/**'],
+    ignores: ['packages/feature-kit/src/extensions.ts'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        { selector: "CallExpression[callee.property.name='service'][arguments.0.type='Literal']", message: 'Ask for a service by its service point’s token (ctx.service(KURAA_DOCUMENTS)), not by its name (0468).' },
+        { selector: "Property[key.name='services'] > ObjectExpression", message: 'Offer services as offers (services: [offer(POINT, service)]), not as a map of names (0468).' },
+        ...['extensionPoint', 'ExtensionPoint'].map((name) => ({ selector: `Identifier[name='${name}']`, message: 'contributionPoint / ContributionPoint: the old names are kept only for components made before 0468.' })),
+      ],
+    },
+  },
+  {
     // Spikes: scripts run by hand to answer a question (in Node, a page, a probe), kept as its evidence, not code
     // the app runs; last, so that the rules above for everything give way here.
     files: ['spikes/**'],

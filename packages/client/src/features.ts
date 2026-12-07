@@ -4,7 +4,7 @@
 // (0417 §10). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, browserStorage, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ExtensionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
+import { POINTS, browserStorage, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
@@ -52,7 +52,7 @@ export const providesPoint = (points: FeaturePoints | undefined, point: { id: st
  * What the page parts in use contribute to one of a feature's own points (0146): only where its manifest provides the
  * point, in the token's major, and from those whose manifests name it (0403); each guarded, its failures told.
  */
-export function contributionsFor<T>(feature: { id: string }, points: FeaturePoints | undefined, point: ExtensionPoint<T>, inUse: readonly { feature: RunningFeature; status: FeatureStatus }[], failed: (from: string, e: unknown) => void): Contributed<T>[] {
+export function contributionsFor<T>(feature: { id: string }, points: FeaturePoints | undefined, point: ContributionPoint<T>, inUse: readonly { feature: RunningFeature; status: FeatureStatus }[], failed: (from: string, e: unknown) => void): Contributed<T>[] {
   if (!providesPoint(points, point)) {
     throw new Error(`The feature ${feature.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
   }
@@ -142,7 +142,7 @@ export interface FeatureApp {
   /** A workspace file's type, as the client opens it (0123). */
   typeOf(path: string): DocumentType | undefined;
   /** What the page parts in use contribute to one of a feature's own points (0146), guarded. */
-  contributions<T>(feature: { id: string }, point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(feature: { id: string }, point: ContributionPoint<T>): Contributed<T>[];
   /** Be told, for a feature, when the page parts in use change (0146). */
   onContributions(feature: string, fn: () => void): () => void;
   /** The name of a folder's own text, as the first provider in use that says (0147). */
@@ -472,7 +472,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       if (kuraa && kuraa in host) return host[kuraa as CoreService];
       // A file shown by its format's view (`shown.view`). The editor inside a contribution (`editor.embed`) is the editor
       // component's service (0423 step 4), as any part's.
-      if (name === SHOWN_VIEW) {
+      if (name === SHOWN_VIEW.id) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
         return app.shownView?.() ?? null;
       }

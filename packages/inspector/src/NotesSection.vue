@@ -5,7 +5,7 @@
 // something is written there is no file: a line to click, which makes it.
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
-import { EDITOR_EMBED, type EditorEmbed, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
+import { EDITOR_EMBED, type EmbeddedEditor } from '@kuraa-writer/editor/contract';
 import { notesOf, PROJECT_NOTES } from './contract.js';
 import { MAKE_NOTES, NOTES } from './routes.js';
 import { S } from './strings.js';
@@ -13,7 +13,7 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: PageContext; document: string | null }>();
 const ctx = props.ctx;
 // The core's editor inside the section (`editor.embed`, 0417 §3).
-const embed = ctx.service<EditorEmbed>(EDITOR_EMBED);
+const embed = ctx.service(EDITOR_EMBED);
 const path = props.document ? notesOf(props.document) : PROJECT_NOTES;
 const which = props.document ? { document: props.document } : {};
 

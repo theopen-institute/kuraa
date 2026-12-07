@@ -14,7 +14,7 @@
 // (pointsServed.ts), and its manifest naming `shell.providers` names those points (namesPoint, through its retirement's
 // `names`). One built against `shell.tabs` 1 has its document tabs read as surfaces (`shell.document-surface`, 0434 §5),
 // and its manifest naming `shell.tabs` 1 names that point (its step's `names`).
-import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentSurface, type ExtensionPoint, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentSurface, type ContributionPoint, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
@@ -45,7 +45,7 @@ export type SlotProvided = { [K in Exclude<ProviderSlot, 'themeEditor'>]: NonNul
 export type SlotContribution<K extends Slot> = NonNullable<(typeof SLOT_POINTS)[K]['contribution']>;
 
 /** The points read here, for what is refused of them (the editor's own its component reads: 0423 step 4). */
-export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS_2, SHELL_SETTINGS, SHELL_TABS_2, SHELL_DOCUMENT_SURFACE, SHELL_VIEWS, ...Object.values(SLOT_POINTS), EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
+export const READ_POINTS: readonly ContributionPoint[] = [SHELL_MENUS_2, SHELL_SETTINGS, SHELL_TABS_2, SHELL_DOCUMENT_SURFACE, SHELL_VIEWS, ...Object.values(SLOT_POINTS), EDITOR_FOOTER, SHOWN_PLACES, KURAA_FILE_MARKS];
 
 /**
  * Why a feature's own contributions to a point are not used, in words, or null: its manifest does not name the point
@@ -53,7 +53,7 @@ export const READ_POINTS: readonly ExtensionPoint[] = [SHELL_MENUS_2, SHELL_SETT
  * were written for another major. A shell's point is named in `requires` (its contributions are nothing without it),
  * another in `uses`.
  */
-export function refusal(active: ActiveFeature, point: ExtensionPoint): string | null {
+export function refusal(active: ActiveFeature, point: ContributionPoint): string | null {
   const own = active.feature.contributes.filter((c) => c.point.id === point.id);
   if (!own.length) return null;
   const points = active.status.points;
@@ -64,18 +64,18 @@ export function refusal(active: ActiveFeature, point: ExtensionPoint): string | 
 }
 
 /** A feature's own contributions to a point that are used, in its order: none where they are refused. */
-export function ownTo<T>(active: ActiveFeature, point: ExtensionPoint<T>): T[] {
+export function ownTo<T>(active: ActiveFeature, point: ContributionPoint<T>): T[] {
   if (refusal(active, point)) return [];
   return active.feature.contributes.filter((c) => c.point.id === point.id && c.contribution !== undefined && c.contribution !== null).map((c) => c.contribution as T);
 }
 
 /** What the features in use contribute to a point, in their order. */
-export function contributedTo<T>(features: readonly ActiveFeature[], point: ExtensionPoint<T>): InUse<T>[] {
+export function contributedTo<T>(features: readonly ActiveFeature[], point: ContributionPoint<T>): InUse<T>[] {
   return features.flatMap((active) => ownTo(active, point).map((value) => ({ active, value })));
 }
 
 /** Whether a feature in use contributes to a point. */
-export const contributes = (active: ActiveFeature, point: ExtensionPoint): boolean => ownTo(active, point).length > 0;
+export const contributes = (active: ActiveFeature, point: ContributionPoint): boolean => ownTo(active, point).length > 0;
 
 /** What is refused of the features' contributions to the points read here, in words. */
 export function pointRefusals(features: readonly ActiveFeature[]): Refusal[] {
@@ -90,7 +90,7 @@ export type Provider<K extends Slot> = { active: ActiveFeature; given: SlotContr
 
 /** The features in use that fill a slot (0417 §7), in their order: its candidates, each by its contribution to its point. */
 export function providersFor<K extends Slot>(inUse: readonly ActiveFeature[], slot: K): Provider<K>[] {
-  return contributedTo(inUse, SLOT_POINTS[slot] as ExtensionPoint<SlotContribution<K>>).map(({ active, value }) => ({ active, given: value }));
+  return contributedTo(inUse, SLOT_POINTS[slot] as ContributionPoint<SlotContribution<K>>).map(({ active, value }) => ({ active, given: value }));
 }
 
 /**

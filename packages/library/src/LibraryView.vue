@@ -30,7 +30,7 @@ const KEPT = 'kuraa:library';
 const ON_THEIR_OWN = '\u0000notes';
 
 /** The core's reference libraries; absent in a core from before them. */
-const refs: ReferenceService | undefined = props.ctx.service<ReferenceService>(REFERENCE_SERVICE) ?? undefined;
+const refs: ReferenceService | undefined = props.ctx.service(REFERENCE_SERVICE) ?? undefined;
 
 type Sort = 'author' | 'year' | 'title' | 'added';
 /**

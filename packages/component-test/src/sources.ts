@@ -314,7 +314,7 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
     const callee = made.expression;
     const fn = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : '';
     const id = made.arguments[0];
-    return (fn === 'servicePoint' || fn === 'coreServicePoint') && id && ts.isStringLiteralLike(id) ? id.text : null;
+    return (fn === 'servicePoint' || fn === 'coreServicePoint' || fn === 'serviceToken') && id && ts.isStringLiteralLike(id) ? id.text : null;
   };
   /** A call of a context's `service` or `platform` (a kit's, CONTEXT_KITS): the point asked for, where its name is known. */
   const asks = (call: ts.CallExpression) => {

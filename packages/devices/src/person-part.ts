@@ -10,7 +10,7 @@
 //
 // And while it runs, each page of the person's is told when a device says it changed (`{ type: 'changed', device }`):
 // what shows its marks or a document of its library asks again.
-import type { PersonContext, PersonPart } from '@kuraa-writer/host-kit';
+import { offer, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { deviceBroker } from './broker.js';
 import { DEVICE_CONNECTIONS } from './contract.js';
 import { pdfLinksPart } from './pdf-link-part.js';
@@ -31,7 +31,7 @@ export function devicesPart(ctx: PersonContext): PersonPart {
   const stopTelling = ctx.onContributions(tellAll);
   tellAll();
   return {
-    services: { [DEVICE_CONNECTIONS]: devices },
+    services: [offer(DEVICE_CONNECTIONS, devices)],
     routes: [
       ...(links.routes ?? []),
       served(PAIRED, async () => ({

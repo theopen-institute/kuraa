@@ -7,7 +7,7 @@
 // host gives each only to a feature whose manifest names it.
 import type { Node } from 'prosemirror-model';
 import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
-import { RouteError, checked, extensionPoint, isBytes, servicePoint, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ExtensionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { RouteError, checked, contributionPoint, isBytes, servicePoint, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
 
@@ -683,7 +683,7 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    * rejects is logged and says nothing (undefined). Throws if its manifest
    * does not provide the point (`provides`, 0403).
    */
-  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed (a component turned on or off). Returns how to stop. */
   onContributions(fn: () => void): () => void;
   /**
@@ -824,7 +824,7 @@ export interface PersonContext extends BaseContext {
    * while its broker is). Throws if its manifest does not provide the point (`provides`).
    * @since kuraa.host.person 1.0
    */
-  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
   /**
    * Be told when what is contributed to its points may have changed: once every person part has started (one made
    * before another has none of that one's yet). Returns how to stop.
@@ -903,7 +903,7 @@ export interface WorkspacePart {
 export interface CompileFolder {
   compile(folder: string, request: Json, format: string): Promise<CompiledFolder | string>;
 }
-export const COMPILE_FOLDER = extensionPoint<CompileFolder>('kuraa.compile-folder', 1);
+export const COMPILE_FOLDER = contributionPoint<CompileFolder>('kuraa.compile-folder', 1);
 
 /**
  * Header fields for a document as it is made here (0182: its `kuraa-document-id`), by its path and its text as it is to
@@ -916,7 +916,7 @@ export const COMPILE_FOLDER = extensionPoint<CompileFolder>('kuraa.compile-folde
 export interface NewDocument {
   fields(path: string, text: string): { [field: string]: Json } | null;
 }
-export const NEW_DOCUMENT = extensionPoint<NewDocument>('kuraa.new-document', 1);
+export const NEW_DOCUMENT = contributionPoint<NewDocument>('kuraa.new-document', 1);
 
 /**
  * A person's own file beside a document imported from another workspace (0415, step 3: their comments on the copy), as
@@ -927,7 +927,7 @@ export const NEW_DOCUMENT = extensionPoint<NewDocument>('kuraa.new-document', 1)
 export interface SendBackTo {
   send(o: SendBack): string | null | undefined;
 }
-export const SEND_BACK = extensionPoint<SendBackTo>('kuraa.send-back', 1);
+export const SEND_BACK = contributionPoint<SendBackTo>('kuraa.send-back', 1);
 
 /**
  * What a new document begins with before anything is typed in it (0211: its folder's template): a draft (0097, New
@@ -939,7 +939,7 @@ export const SEND_BACK = extensionPoint<SendBackTo>('kuraa.send-back', 1);
 export interface DraftText {
   text(path: string): Promise<string | null> | string | null;
 }
-export const DRAFT_TEXT = extensionPoint<DraftText>('kuraa.draft-text', 1);
+export const DRAFT_TEXT = contributionPoint<DraftText>('kuraa.draft-text', 1);
 
 /**
  * Links of its own in what is about to be rendered (0182: `doc:` links), resolved: each by its address as written, to
@@ -949,13 +949,13 @@ export const DRAFT_TEXT = extensionPoint<DraftText>('kuraa.draft-text', 1);
 export interface RenderLinks {
   resolve(of: RenderOf): Promise<ResolvedLinks> | ResolvedLinks;
 }
-export const RENDER_LINKS = extensionPoint<RenderLinks>('kuraa.render-links', 1);
+export const RENDER_LINKS = contributionPoint<RenderLinks>('kuraa.render-links', 1);
 
 /**
  * Its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
  * a linked document (`OutsideLinks`). Asked of every feature in use.
  */
-export const OUTSIDE_LINKS = extensionPoint<OutsideLinks>('kuraa.outside-links', 1);
+export const OUTSIDE_LINKS = contributionPoint<OutsideLinks>('kuraa.outside-links', 1);
 
 /**
  * Which file in a folder is the folder's own text (0147: a document with documents in it, as `chapter/index.md`), by
@@ -966,7 +966,7 @@ export const OUTSIDE_LINKS = extensionPoint<OutsideLinks>('kuraa.outside-links',
 export interface FolderText {
   of(folder: string, names: readonly string[]): string | null;
 }
-export const FOLDER_TEXT = extensionPoint<FolderText>('kuraa.folder-text', 1);
+export const FOLDER_TEXT = contributionPoint<FolderText>('kuraa.folder-text', 1);
 
 /**
  * A line for an automatic commit that changed one of its files (its companions, or a file by one of its `names`): "2
@@ -976,7 +976,7 @@ export const FOLDER_TEXT = extensionPoint<FolderText>('kuraa.folder-text', 1);
 export interface CommitLine {
   line(change: { path: string; before: string | null; after: string | null }): string | null;
 }
-export const COMMIT_LINE = extensionPoint<CommitLine>('kuraa.commit-line', 1);
+export const COMMIT_LINE = contributionPoint<CommitLine>('kuraa.commit-line', 1);
 
 /**
  * A kind of personal backup (0422, 0418's worked example): a place the core copies a workspace's history to and brings
@@ -1051,7 +1051,7 @@ export interface BackupMakeContext {
   fetch(input: string | URL, init?: RequestInit): Promise<Response>;
   log(message: string): void;
 }
-export const BACKUPS = extensionPoint<BackupKind>('kuraa.backup-kinds', 1);
+export const BACKUPS = contributionPoint<BackupKind>('kuraa.backup-kinds', 1);
 
 /** A feature's documents linked to something outside the workspace (`OUTSIDE_LINKS`, 0191). */
 export interface OutsideLinks {

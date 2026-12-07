@@ -11,7 +11,7 @@
 // The system's voices (a Mac's, the browser's) are the page's (`platform.speech`), not a provider's: the player reads
 // with them beside these, as it did. Plain types and two constants: no framework, no state. Members added within 1.x
 // say `@since read-aloud.voices 1.n` or `@since read-aloud.speech 1.n`.
-import { extensionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
 import { type GivenDownload } from '@kuraa-writer/host-kit';
 
 /** One of a voice source's voices. */
@@ -113,10 +113,10 @@ export function passageOf(r: SaidPassage | NotSaid): SaidPassage {
 }
 
 /** Read aloud's provider contract (`read-aloud.voices` 1.0): a provider's manifest requires it, so it is off while read aloud is. */
-export const VOICES = extensionPoint<VoiceSource>('read-aloud.voices', 1);
+export const VOICES = contributionPoint<VoiceSource>('read-aloud.voices', 1);
 
-/** Read aloud's service (`read-aloud.speech` 1.0), by name: `ctx.service<Speech>(SPEECH)`. */
-export const SPEECH = 'read-aloud.speech';
+/** Read aloud's service (`read-aloud.speech` 1.0), by name: `ctx.service(SPEECH)`. */
+export const SPEECH = servicePoint<Speech>('read-aloud.speech', 1);
 
 /** A voice source as the player shows it: whether it can speak, and what it would fetch first. */
 export interface VoiceSourceState {

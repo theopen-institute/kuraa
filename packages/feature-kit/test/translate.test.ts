@@ -2,7 +2,7 @@
 // asked for, the steps composed in each direction, a contribution wrapped into the newest's contract, and what is wrong
 // with a kit's tables. Over a test point, `test.example`, at three majors.
 import { describe, expect, it } from 'vitest';
-import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, extensionPoint, givenAs, namedAs, pointsServed, retiredInto, retirement, servedBy, servedProblems, translation, type Contribution, type PointsServed } from '../src/index.js';
+import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionPoint, givenAs, namedAs, pointsServed, retiredInto, retirement, servedBy, servedProblems, translation, type Contribution, type PointsServed } from '../src/index.js';
 
 // What the host gives at each major (a service), and what a provider gives (its contract).
 interface Given1 { greet(name: string): string }
@@ -56,8 +56,8 @@ describe('what the host gives, in the major a manifest names (0434 §4)', () => 
 });
 
 describe('what a component gives, wrapped into the newest’s contract (0434 §4)', () => {
-  const P1 = extensionPoint<Provider1>('test.example', 1);
-  const P3 = extensionPoint<Provider3>('test.example', 3);
+  const P1 = contributionPoint<Provider1>('test.example', 1);
+  const P3 = contributionPoint<Provider3>('test.example', 3);
 
   it('goes up through each step, with the defaults the newer majors want, its token the newest’s', () => {
     const old = contribute(P1, { id: 'acme', say: () => 'from 1' });
@@ -78,8 +78,8 @@ describe('what a component gives, wrapped into the newest’s contract (0434 §4
 
   it('leaves the newest’s, a component’s own point’s, and a major not served as they are', () => {
     const newest = contribute(P3, { id: 'n', say: () => '', icon: '', order: 2 });
-    const own = contribute(extensionPoint<string>('files.rows', 1), 'row');
-    const unserved = contribute(extensionPoint<Provider1>('test.example', 1), { id: 'x', say: () => '' });
+    const own = contribute(contributionPoint<string>('files.rows', 1), 'row');
+    const unserved = contribute(contributionPoint<Provider1>('test.example', 1), { id: 'x', say: () => '' });
     const onlyTwo: PointsServed = { ...served, served: { 'test.example': ['2.4'] } };
     expect(contributionsAsNewest(served, [newest, own])).toEqual([newest, own]);
     expect(contributionAsNewest(onlyTwo, unserved)).toBe(unserved);
@@ -146,10 +146,10 @@ describe('a retired point, split into points of its own (0434 §5)', () => {
   // test.bundle 2 gave two answers in one contribution; each is now a point of its own, test.words and test.count 1.
   interface Bundle1 { word?: string; count?(): number }
   interface Bundle2 { words?: string[]; count?(): number }
-  const BUNDLE_1 = extensionPoint<Bundle1>('test.bundle', 1);
-  const BUNDLE_2 = extensionPoint<Bundle2>('test.bundle', 2);
-  const WORDS = extensionPoint<{ words: string[] }>('test.words', 1);
-  const COUNT = extensionPoint<{ count(): number }>('test.count', 1);
+  const BUNDLE_1 = contributionPoint<Bundle1>('test.bundle', 1);
+  const BUNDLE_2 = contributionPoint<Bundle2>('test.bundle', 2);
+  const WORDS = contributionPoint<{ words: string[] }>('test.words', 1);
+  const COUNT = contributionPoint<{ count(): number }>('test.count', 1);
   const RETIRED = retirement<Bundle2>('test.bundle', 2, [WORDS, COUNT], (old) => {
     const out: Contribution[] = [];
     if (old.words) out.push(contribute(WORDS, { words: old.words }));
@@ -171,7 +171,7 @@ describe('a retired point, split into points of its own (0434 §5)', () => {
   });
 
   it('has a contribution to it read as contributions to each point it gives to, the same list each time', () => {
-    const own = contribute(extensionPoint<string>('files.rows', 1), 'row');
+    const own = contribute(contributionPoint<string>('files.rows', 1), 'row');
     const old = contribute(BUNDLE_2, { words: ['a'], count: () => 3 });
     const read = contributionsAsNewest(tables, [old, own]);
     expect(read.map((c) => c.point)).toEqual([{ id: 'test.words', version: 1 }, { id: 'test.count', version: 1 }, own.point]);
@@ -185,7 +185,7 @@ describe('a retired point, split into points of its own (0434 §5)', () => {
   it('steps an older major of it up to its last first, and passes over one made from a context or of a major not served', () => {
     expect(contributionsAsNewest(tables, [contribute(BUNDLE_1, { word: 'b' })]).map((c) => [c.point.id, c.contribution])).toEqual([['test.words', { words: ['b'] }]]);
     expect(contributionsAsNewest(tables, [contributeOpened(BUNDLE_2, () => ({ words: ['c'] }))])).toEqual([]);
-    expect(contributionsAsNewest(tables, [contribute(extensionPoint<Bundle2>('test.bundle', 3), { words: ['d'] })])).toEqual([]);
+    expect(contributionsAsNewest(tables, [contribute(contributionPoint<Bundle2>('test.bundle', 3), { words: ['d'] })])).toEqual([]);
   });
 
   it('names what is wrong: a point it went into no kit offers, a retirement from no major served, one of a point still offered', () => {
@@ -206,10 +206,10 @@ describe('a point split in part (0434 §5: shell.tabs 2 without a document’s s
   type View1 = { shows: 'folder' | 'document'; id: string };
   type View2 = { shows: 'folder'; id: string; order: number };
   type Surface = { id: string };
-  const TABS_1 = extensionPoint<View1>('test.tabs', 1);
-  const TABS_2 = extensionPoint<View2>('test.tabs', 2);
-  const TABS_3 = extensionPoint<View2>('test.tabs', 3);
-  const SURFACE = extensionPoint<Surface>('test.surface', 1);
+  const TABS_1 = contributionPoint<View1>('test.tabs', 1);
+  const TABS_2 = contributionPoint<View2>('test.tabs', 2);
+  const TABS_3 = contributionPoint<View2>('test.tabs', 3);
+  const SURFACE = contributionPoint<Surface>('test.surface', 1);
   const SPLIT = translation<View2, View1>('test.tabs', 1, {
     contributed: (o) => ({ shows: 'folder', id: o.id, order: 0 }),
     split: (o) => (o.shows === 'document' ? [contribute(SURFACE, { id: o.id })] : []),

@@ -28,7 +28,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { EditorView } from '@kuraa-writer/prosemirror-kit';
 import type { Budget } from '@kuraa-writer/feature-kit';
-import type { Contributed, Contribution, ExtensionPoint, FeatureSettings, FeatureStatus, Json, Offer, Person, ServicePoint } from '@kuraa-writer/feature-kit';
+import type { Contributed, Contribution, ContributionPoint, FeatureSettings, FeatureStatus, Json, Offer, Person, ServicePoint } from '@kuraa-writer/feature-kit';
 import type { PlatformServiceName, PlatformServices } from '@kuraa-writer/platform-kit';
 import type { InputOptional, RouteDef, RouteInput, RouteReply } from '@kuraa-writer/feature-kit';
 import type { FeatureWindow } from './window.js';
@@ -505,7 +505,7 @@ export interface PageContext {
    * What the components in use contribute to one of its own points (0146), in the order components are listed: each
    * function guarded. Throws if its manifest does not provide the point (`provides`, 0403).
    */
-  contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+  contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
   /** Be told when what is contributed to its points may have changed. Returns how to stop. */
   onContributions(fn: () => void): () => void;
   /**

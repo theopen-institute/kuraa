@@ -57,7 +57,10 @@ component never changes how your documents look. The styles of your other worksp
 under *From your other workspaces*, as each last committed them, and copied in the same way: an organisation's house
 styles can live in a workspace of their own. Where that workspace changes a style later, the copy stays as it is
 until you press **Update from …** beside the Style menu, which takes that workspace's files in place of the copy's
-(what was changed in the copy is given up). Your own styles in every workspace are to come.
+(what was changed in the copy is given up). **Save to your styles** keeps the style shown as one of your own, kept
+with your settings and offered under *Your styles* in every workspace of yours, on all your computers; saved again
+from a copy of it, yours becomes that copy. **Remove from your styles** takes one away from yours; the workspaces'
+copies of it stay.
 
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as

@@ -206,6 +206,7 @@
           "workspace.delete",
           "workspace.live",
           "workspaces.styles",
+          "you.styles",
           "notify",
           "network"
         ]

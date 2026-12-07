@@ -210,23 +210,29 @@ export const workspaceStyleKey = (workspace: string, id: string): string => `@${
 
 /** A style imported from another workspace, as its copy's first line says: from which, what it is called, and its version there. */
 export interface ImportedFrom {
+  /** One of your own styles (0471, step 5), kept with your settings. */
+  yours: boolean;
   key: string;
   workspace: string;
   id: string;
   name: string;
   version: string;
 }
-const IMPORTED = /^# (.{1,200})’s style \((@([0-9a-z-]{8,80})\/([a-z0-9][a-z0-9_-]{0,63})), version ([0-9a-f]{7,64})\)/;
+const IMPORTED = /^# (?:(.{1,200})’s|Your) style \((@([0-9a-z-]{8,80})\/([a-z0-9][a-z0-9_-]{0,63})), version ([0-9a-f]{7,64})\)/;
+/** What your own styles are called where they are offered and updated from. */
+export const YOUR_STYLES = 'your styles';
 
 /** Where a workspace's style was imported from, and its version then; null for one not imported. */
 export function importedFrom(source: string): ImportedFrom | null {
   const m = IMPORTED.exec(source);
-  return m ? { name: m[1]!, key: m[2]!, workspace: m[3]!, id: m[4]!, version: m[5]! } : null;
+  return m ? { yours: m[1] === undefined, name: m[1] ?? YOUR_STYLES, key: m[2]!, workspace: m[3]!, id: m[4]!, version: m[5]! } : null;
 }
 
 /** The first line of another workspace's style imported into this one: where it is from, and its version there. */
-export const importedComment = (name: string, workspace: string, id: string, version: string): string =>
-  `# ${name.replace(/[\n’]/g, ' ')}’s style (${workspaceStyleKey(workspace, id)}, version ${version}), imported: Update from ${name.replace(/\n/g, ' ')} brings it up to date (0471).\n`;
+export const importedComment = (name: string, workspace: string, id: string, version: string, yours = false): string =>
+  yours
+    ? `# Your style (${workspaceStyleKey(workspace, id)}, version ${version}), one of yours: Update from your styles brings it up to date, Save to your styles makes yours this (0471).\n`
+    : `# ${name.replace(/[\n’]/g, ' ')}’s style (${workspaceStyleKey(workspace, id)}, version ${version}), imported: Update from ${name.replace(/\n/g, ' ')} brings it up to date (0471).\n`;
 
 /** A style's style.yml with its first line saying where it is from: in place of the one there, where it said so. */
 export const withFirstLine = (line: string, yml: string): string => line + (KEY_IN_COMMENT.test(yml) ? yml.slice(yml.indexOf('\n') + 1) : yml);

@@ -53,7 +53,7 @@ import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, s
 import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
 import type { OtherWorkspaces } from '@kuraa-writer/host-kit';
-import { stylesOf, styleFilesOf } from './other-styles.js';
+import { keepYourStyle, removeYourStyle, stylesOf, styleFilesOf } from './other-styles.js';
 import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, workspaceKeys, type ImportedHere, type ImportStanding } from './imports.js';
 import { body, checked, opaque, personOf } from './input.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
@@ -2904,11 +2904,33 @@ export class Hub {
       const h = this.hosts.get(x.id);
       return h ? [{ host: h.host, name: x.name }] : [];
     });
+    // Your own styles (0471, step 5): in your settings' store, where this hub keeps it.
+    const yours = () => this.you?.host?.host ?? null;
+    const keeping = () => {
+      const h = yours();
+      if (!h) throw new HttpError(404, 'Your settings are not kept by this host: your own styles are kept with them');
+      return h;
+    };
     return {
-      styles: async () => (await Promise.all(others().map((o) => stylesOf(o.host, o.name).catch(() => [])))).flat(),
+      styles: async () => {
+        const h = yours();
+        const theirs = (await Promise.all(others().map((o) => stylesOf(o.host, o.name).catch(() => [])))).flat();
+        return [...(h ? await stylesOf(h, 'your styles', { yours: true }).catch(() => []) : []), ...theirs];
+      },
       styleFiles: async (workspace, styleId) => {
+        const h = yours();
+        if (h && (await workspaceKeys(h)).includes(workspace)) return styleFilesOf(h, styleId, { yours: true });
         for (const o of others()) if ((await workspaceKeys(o.host)).includes(workspace)) return styleFilesOf(o.host, styleId);
         return null;
+      },
+      keepsYours: async () => !!yours(),
+      keepYours: async (style) => {
+        const kept = await keepYourStyle(keeping(), style);
+        this.you?.told();
+        return kept;
+      },
+      removeYours: async (styleId) => {
+        if (await removeYourStyle(keeping(), styleId)) this.you?.told();
       },
     };
   }

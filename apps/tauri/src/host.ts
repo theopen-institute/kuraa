@@ -45,7 +45,7 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, personFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, homePersonFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
@@ -158,7 +158,7 @@ const ADDRESS = join(DATA, 'hub-address.json');
  * The people kept on this computer (0402), beside the first one's identity (~/.kuraa/people.json); none where the
  * person is given (KURAA_PERSON: the tests, `pnpm try`), who is then the only one.
  */
-const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(dirname(personFile()), 'people.json'), [DATA]);
+const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(dirname(homePersonFile()), 'people.json'), [DATA]);
 
 async function startOwnHub(person: PersonStart): Promise<RunningHub> {
   // The port and access code it had last time, so a browser it was opened in finds it again (0244); the same for
@@ -195,7 +195,9 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
     componentsDir: join(DATA, 'components'),
     withoutComponents: flags['without-components'] === true,
     // Your settings' workspace (0205), beside your identity.
-    you: { dir: youDir(personFile()) },
+    you: { dir: youDir(person.file) },
+    // Whose hub it is (0479): their identity's file, never a default for the whole process.
+    personFile: person.file,
     // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
     hosts: {
       features: [...standardFeatures, ...nodeFeatures],

@@ -5,7 +5,7 @@ narrows [0136](0136-what-a-review-of-the-whole-application-found.md)'s *one app 
 with a hub for each person signed in. Keeps 0402's option A (nothing sealed) and
 [0454](0454-one-place-holds-your-identity.md) (one place holds your identity).
 
-**Status: decided by the owner (2026-12-07); to be built, in the steps below.**
+**Status: decided by the owner (2026-12-07); being built, in the steps below: step 1 built.**
 
 ## Why
 
@@ -110,9 +110,26 @@ The owner's words are quoted; the rest is how it is to be built.
 
 Each a merge of its own.
 
-1. **A hub's person given, not read from the process**: the person's folder in `startHub`'s options, passed to every
-   reader of `personFile()`, which stays the default where none is given. Two hubs with two people in one process,
-   tested (identity, signing key, settings key, credentials, syncing a workspace between them). The relay key checked.
+1. **A hub's person given, not read from the process**. *Built.* `HubOptions.personFile`, the person's identity
+   file, given by `DeviceHub` (`PersonStart.file`) in place of setting `KURAA_PERSON`, and passed on to everything the
+   hub starts: each workspace's host (`HostOptions.personFile`, `personFileOf`), its peers (`PeerOptions.personFile`,
+   to the node, joining and copying from a device), your settings' keys, workspaces and servers. The hub acts on its
+   person through `personAt(file)`, person.ts's acts bound to that file, and http.ts's identity routes through the same,
+   bound to their host's person. The settings key and box key (`sealing.ts`) take the person's file, their caches
+   kept by it. Names in the key store follow from where a thing is kept: each of the device's people is registered with
+   their folder's prefix as their hub starts (`personHere`), so a credential's or identity's name is its person's prefix
+   and its path from their folder (`keyStorePlace`), in place of one prefix set for the whole process. A device that
+   keeps people (`DeviceHub` with `people`) says so (`severalPeople`): `personFile()` is refused from then on, so a
+   reader left out fails at once instead of acting as the first person; `homePersonFile()` says where the first
+   person's is. Tested with two people's hubs in one process (`peopleAtOnce.test.ts`): their identities, signing keys,
+   settings and box keys, credentials and key-store names each their own, a workspace synced between them.
+   - **Found on the way**: `DeviceHub` setting `KURAA_PERSON` made every app's host take itself for development
+     (`identityUnderApp`'s default), so since 0402 the identity's key stayed in `person.json` on the desktop and the
+     phone, never in the key store 0454 decided. No longer set, the key moves to the key store as it is next read.
+   - **The relay key** (`relay.json`) is the command line's own relay's (`kuraa relay`) alone; the relays hubs offer are
+     shared within a process already (`relay.ts`, by DHT), so two hubs need nothing more.
+   - **Left for step 2**, as only one hub runs until then: the git program (`useGitProgram`, a person's preference) and
+     the key store's log are still set for the whole process by the hub that starts last.
 2. **Several people signed in**: `people.json`'s list, `DeviceHub` starting and stopping hubs by person, an address
    and access code for each, one hub to a folder, the device's budget shared with hubs not in front closed first.
 3. **The device's services by person**: the system's search tagged, notifications, links, Shortcuts and `--open`

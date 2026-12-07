@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import type { Identity } from './identity.js';
-import { adoptLog, createPerson, IdentityKeyNeeded, identityKeyOf, vouchedHere, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import { adoptLog, createPerson, IdentityKeyNeeded, identityKeyOf, vouchedHere, personFile, readPerson, revokedFile, revokedKeys, signingFile, signingKey, type Person, type Vouched } from './person.js';
 import type { Policy } from './policy.js';
 import type { PresentOptions } from './present.js';
 import { revokeKeyMessage } from './records.js';
@@ -27,6 +27,8 @@ export interface SelfContext {
   vouched(): Vouched | undefined;
   signing(): KeyPair | undefined;
   revokedFile(): string | undefined;
+  /** Whose device this is, by their identity's file (NodeOptions.personFile); undefined: personFile(). */
+  personFile(): string | undefined;
   heldByServer(): boolean | undefined;
   present(): PresentOptions | undefined;
   /** The commits this device's branches and spaces are at (tips.ts). */
@@ -35,6 +37,11 @@ export interface SelfContext {
 
 export class Self {
   constructor(private readonly ctx: SelfContext) {}
+
+  /** This device's person's identity file: given (each hub's, 0479), else the one this computer keeps. */
+  private file(): string {
+    return this.ctx.personFile() ?? personFile();
+  }
 
   /** Said again in the workspace at the next sync (welcomed: nothing could be said before it had the secret). */
   sayAgain(): void {
@@ -55,7 +62,7 @@ export class Self {
     if (this.ctx.person() !== undefined) return this.ctx.person()!;
     // Approved from another computer (0170): its person's identity is not here, nor is this computer's own read.
     if (this.ctx.vouched()) return null;
-    const file = personFile();
+    const file = this.file();
     let stamp = '';
     try {
       const st = await stat(file);
@@ -75,9 +82,9 @@ export class Self {
     const name = (await this.ctx.git().setting('user.name')) || this.ctx.name();
     let made = false;
     try {
-      await createPerson(name);
+      await createPerson(name, this.file());
       made = true;
-      this.ctx.log(`peers: made an identity for whoever runs this, as ${name} (${personFile()})`);
+      this.ctx.log(`peers: made an identity for whoever runs this, as ${name} (${this.file()})`);
     } catch { /* made meanwhile, by another workspace's host */ }
     this.personRead = null;
     // Said only by the one that made it: nothing else learns of it (the hub's settings store waited on it, 0205).
@@ -121,7 +128,7 @@ export class Self {
 
   /** This computer's signing key, for its person (person.ts: made on first use, never copied; read each time, as importing an identity replaces it). Tests give theirs. */
   signingKeyNow(): Promise<KeyPair> {
-    return this.ctx.signing() ? Promise.resolve(this.ctx.signing()!) : signingKey();
+    return this.ctx.signing() ? Promise.resolve(this.ctx.signing()!) : signingKey(signingFile(this.file()));
   }
 
   /**
@@ -136,7 +143,7 @@ export class Self {
     if (!person) return false;
     const there = await this.ctx.identity.identityState(person.id);
     if (!there || there.disputed || there.events.length <= person.events.length) return false;
-    const adopted = await adoptLog(there.events, personFile());
+    const adopted = await adoptLog(there.events, this.file());
     if (!adopted) return false;
     this.personRead = null;
     this.ctx.log(adopted.publicKey.equals(person.publicKey)
@@ -157,7 +164,7 @@ export class Self {
     const key = await this.signingKeyNow();
     const person = await this.person();
     const vouched = person ? undefined : this.ctx.vouched();
-    const revoked = this.ctx.revokedFile() ?? revokedFile();
+    const revoked = this.ctx.revokedFile() ?? revokedFile(this.file());
     let revokedStamp = '';
     try {
       const st = await stat(revoked);
@@ -188,7 +195,7 @@ export class Self {
     const there = person && (await this.ctx.identity.identityState(person.id));
     if (person && there && there.events.length > person.events.length) {
       // Moved or recovered on another device of yours (0454): followed (followLog), unless it does not go on from this one.
-      if (this.ctx.person() === undefined && !there.disputed && (await adoptLog(there.events, personFile()))) {
+      if (this.ctx.person() === undefined && !there.disputed && (await adoptLog(there.events, this.file()))) {
         this.personRead = null;
         this.saidFor = null;
         return this.syncPerson();
@@ -198,7 +205,7 @@ export class Self {
       // Vouched for once, by the identity's key: where this device has not its secret half (0454: in the app's key store,
       // beside `pnpm dev`; or pasted when needed), one vouched before stands, and one not yet waits for the device that has it.
       // A device your identity's holder vouched for (0454): its word, as the holder signed it.
-      const given = person.secretKey ? null : await vouchedHere();
+      const given = person.secretKey ? null : await vouchedHere(this.file());
       if (given) await this.ctx.identity.vouchFrom(given, key);
       else await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true }).catch((e: unknown) => {
         if (!(e instanceof IdentityKeyNeeded)) throw e;

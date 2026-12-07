@@ -1,6 +1,6 @@
 // The people on a device (docs/decisions/0402-signing-out-of-a-device.md): a computer or a phone that several people
 // use, one of them signed in at a time, each with a folder of their own for their identity, its keys, their settings'
-// store and their credentials (everything kept beside `personFile()`).
+// store and their credentials (everything kept beside their identity's file, their hub's personFile: 0479).
 //
 //   <root>/people.json          the people kept here, and who is signed in; none yet: the first person alone
 //   <root>/person.json, …       the first person's, where one person always was (~/.kuraa on a computer, the app's own
@@ -125,7 +125,7 @@ export class DevicePeople {
     return DevicePeople.dataOf(this.root, folder);
   }
 
-  /** Their identity's file (what `KURAA_PERSON` names while they are signed in). */
+  /** Their identity's file (their hub's personFile, 0479). */
   personFileOf(folder: string): string {
     return join(this.folderOf(folder), 'person.json');
   }

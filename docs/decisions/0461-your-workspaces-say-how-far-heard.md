@@ -45,10 +45,9 @@ Under the list, one line (`yoursSyncLine`):
 Settings › You says *Every workspace your devices hold is on this one too* only where this computer is in
 touch with your others (or has none). The workspaces' menu adds the line, greyed and not to be chosen,
 only while your settings are arriving, wrapped to the width its items give it. (At first also where none of
-your others was connected; the owner, 2026-12-07: *"Why display that a phone is offline? It will be most of
-the time, when using the desktop app."* A phone is seldom connected, so the menu said it nearly every time,
-and at its full length widened the menu. Not connected is said where a missing workspace is looked for: the
-empty page, Add a workspace, Settings › You.) The tooltip in Settings adds that one opened from a folder and never shared shows once it syncs.
+your others was connected: a phone seldom is, so the menu said it nearly every time, and at its full length
+widened the menu. [0480](0480-offline-said-by-an-icon.md) says it by an icon on each workspace offered.)
+The tooltip in Settings adds that one opened from a folder and never shared shows once it syncs.
 
 ### Asked again while shown
 

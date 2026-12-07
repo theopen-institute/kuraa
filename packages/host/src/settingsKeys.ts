@@ -30,6 +30,8 @@ export interface SettingsKeysOptions {
   store: () => KeyStore | null;
   /** This computer's signing key (as you, here). */
   signing: () => Promise<KeyPair>;
+  /** Whose keys these are, by their identity's file (person.ts; 0479: each hub's own). Default: personFile(). */
+  person?: string;
   /**
    * The signing keys that are yours now: vouched for by your identity, not revoked nor cut, held by no server (a seat's
    * key is the server's to use). Null where your identity is not here.
@@ -81,12 +83,12 @@ export class SettingsKeys {
     }
     const signing = await this.o.signing();
     const me = signing.publicKey.toString('hex');
-    const box = await boxKeys();
+    const box = await boxKeys(this.o.person);
     const boxHex = box.publicKey.toString('hex');
     const change: KeysChange = {};
     // Where to seal to this computer.
     if (stored.boxes[me]?.box !== boxHex) change.boxes = { [me]: { box: boxHex, proof: crypto.sign(boxMessage(boxHex), signing.secretKey).toString('hex') } };
-    let key = await readSealKey();
+    let key = await readSealKey(this.o.person);
     if (!stored.current) {
       // None said yet: this computer's, where it has one (made as it first sealed, or before 0454's).
       if (key) change.current = { id: keyId(key), by: me };
@@ -101,14 +103,14 @@ export class SettingsKeys {
   /** The key the store says is sealed with now, taken here, where this computer has it or it is sealed to it; else null. */
   private async take(stored: StoredKeys, me: string, box: Awaited<ReturnType<typeof boxKeys>>): Promise<Buffer | null> {
     const id = stored.current!.id;
-    const had = (await sealKeys()).find((k) => keyId(k) === id);
+    const had = (await sealKeys(this.o.person)).find((k) => keyId(k) === id);
     const sealed = stored.sealedFor[me];
     const key = had ?? (sealed?.id === id ? openSealedTo(box, sealed.sealed) : null);
     if (!key || keyId(key) !== id) {
       this.o.log(`your settings' key: another computer of yours made a new one; waiting for one that has it to seal it to this one`);
       return null;
     }
-    await keepSealKey(key.toString('hex'));
+    await keepSealKey(key.toString('hex'), this.o.person);
     this.o.log(`your settings' key: taken from your other computers`);
     await this.o.changed().catch((e: Error) => this.o.log(`your settings' key: sealing again: ${e.message}`));
     return key;
@@ -148,14 +150,14 @@ export class SettingsKeys {
   private async makeAnew(store: KeyStore, stored: StoredKeys, except: readonly string[]): Promise<string> {
     const signing = await this.o.signing();
     const me = signing.publicKey.toString('hex');
-    const key = await newSealKey();
+    const key = await newSealKey(this.o.person);
     const id = keyId(key);
     const mine = (await this.o.mine()) ?? new Set<string>();
     const gone = new Set(except);
     const sealedFor: Record<string, { id: string; sealed: string } | null> = {};
     // Every copy sealed with the key before taken away: the one removed has it, and the rest have this one.
     for (const sig of Object.keys(stored.sealedFor)) sealedFor[sig] = null;
-    const box = await boxKeys();
+    const box = await boxKeys(this.o.person);
     sealedFor[me] = { id, sealed: sealTo(box.publicKey, key) };
     for (const [sig, b] of Object.entries(stored.boxes)) {
       if (sig === me || gone.has(sig) || !mine.has(sig)) continue;

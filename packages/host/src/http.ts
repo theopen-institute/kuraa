@@ -14,7 +14,7 @@ import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import sirv from 'sirv';
 import type { ChunkRef } from '@kuraa-writer/session/server';
-import type { Host } from './host.js';
+import { personFileOf, type Host } from './host.js';
 import type { RunDescription } from './runner.js';
 import { isoTime } from './repository.js';
 import { z } from 'zod';
@@ -596,10 +596,14 @@ const historyRoutes: Route[] = [
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
 // the workspace knows of.
-const personKeys = () => import('./peers/person.js');
+/** person.ts, its acts on keys bound to the host's person (personAt, 0479): never a default, which would be the first person's. */
+const personKeys = async (host: Host) => {
+  const m = await import('./peers/person.js');
+  return { ...m, ...m.personAt(personFileOf(host)) };
+};
 const hostPerson = async (host: Host) => {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
-  const keys = await personKeys();
+  const keys = await personKeys(host);
   const p = await keys.readPerson();
   return keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
 };
@@ -636,7 +640,7 @@ const personChanged = async (host: Host) => {
 };
 /** Your signing keys a move of your identity keeps (0454): those workspaces know to be yours and this device's, and `more`, but those revoked. */
 const keysKept = async (host: Host, id: string, more: string[] = []): Promise<string[]> => {
-  const keys = await personKeys();
+  const keys = await personKeys(host);
   const gone = new Set((await keys.revokedKeys()).map((r) => r.key));
   const own = (await keys.signingKey()).publicKey.toString('hex');
   return [...new Set([...(await knownKeys(host, id)), own, ...more])].filter((k) => !gone.has(k));
@@ -676,7 +680,7 @@ async function askServer(address: string, code: string, query: string, body?: un
   }
   const answer = (await r.json().catch(() => ({}))) as Record<string, unknown>;
   // A first sign-in there, asked by a device without the identity's key (0473 W3): its line asked for, as elsewhere.
-  if (r.status === 409 && answer.firstHere === true) throw new (await personKeys()).IdentityKeyNeeded(String(answer.error ?? ''));
+  if (r.status === 409 && answer.firstHere === true) throw new (await import('./peers/person.js')).IdentityKeyNeeded(String(answer.error ?? ''));
   if (!r.ok) throw new HttpError(r.status === 404 || r.status === 403 || r.status === 400 ? r.status : 502, String(answer.error ?? `${origin} answered ${r.status}`));
   return answer;
 }
@@ -687,9 +691,9 @@ async function askServer(address: string, code: string, query: string, body?: un
  * identity's key is not here, this device's own word, vouched for (`device`, 0473 W3): the server takes it only into a
  * place your identity approved there before.
  */
-async function askServerAs(p: import('./peers/person.js').Person, address: string, code: string): Promise<Record<string, unknown> & { server: string; code: string; key: string; device: import('./peers/person.js').DeviceSigner | null }> {
-  const keys = await personKeys();
-  const device = p.secretKey ? null : await deviceSigner(p);
+async function askServerAs(host: Host, p: import('./peers/person.js').Person, address: string, code: string): Promise<Record<string, unknown> & { server: string; code: string; key: string; device: import('./peers/person.js').DeviceSigner | null }> {
+  const keys = await personKeys(host);
+  const device = p.secretKey ? null : await deviceSigner(host, p);
   const answer = await askServer(address, code, '');
   const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
   if (!hex(answer.server) || !hex(answer.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
@@ -704,8 +708,8 @@ async function askServerAs(p: import('./peers/person.js').Person, address: strin
 }
 
 /** This device's key and your identity's vouch for it, to sign as a device of yours (0473 W3); IdentityKeyNeeded where none. */
-async function deviceSigner(p: import('./peers/person.js').Person): Promise<import('./peers/person.js').DeviceSigner> {
-  const keys = await personKeys();
+async function deviceSigner(host: Host, p: import('./peers/person.js').Person): Promise<import('./peers/person.js').DeviceSigner> {
+  const keys = await personKeys(host);
   const vouched = await keys.vouchedHere();
   if (!vouched || vouched.held || vouched.id !== p.id) throw new keys.IdentityKeyNeeded();
   return { key: await keys.signingKey(), vouched };
@@ -719,7 +723,7 @@ const personRoutes: Route[] = [
   route('POST', '/api/person', async ({ host, req, res }) => {
     await hostPerson(host);
     const { name } = await readChecked(req, body({ name: given('name') }));
-    await keysDo(async () => (await personKeys()).createPerson(name));
+    await keysDo(async () => (await personKeys(host)).createPerson(name));
     await personChanged(host);
     send(res, 201, { person: await hostPerson(host) });
   }),
@@ -728,10 +732,10 @@ const personRoutes: Route[] = [
     const { line } = await readChecked(req, LineIn);
     // A line pasted: words are shown on this device now, for the one holding your identity to type (0454).
     if (isPairCode(line)) throw new HttpError(400, WORDS_SHOWN_HERE);
-    await keysDo(async () => (await personKeys()).importPerson(line));
+    await keysDo(async () => (await personKeys(host)).importPerson(line));
     // Your settings' workspace, where the line carries it (0205): taken from the other computer, in the background,
     // before the identity's change could found another here.
-    const you = (await personKeys()).youOfLine(line);
+    const you = (await personKeys(host)).youOfLine(line);
     // The key what you share among your computers is sealed with (0206), kept here before the store is taken.
     if (you?.seal) await keepSealKey(you.seal);
     if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
@@ -745,7 +749,7 @@ const personRoutes: Route[] = [
     await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
     if (!isPairCode(typed)) throw new HttpError(400, 'The words your new device shows');
-    const keys = await personKeys();
+    const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
@@ -770,7 +774,7 @@ const personRoutes: Route[] = [
     await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
     if (!isPairCode(typed)) throw new HttpError(400, 'The words the device to keep your identity shows');
-    const keys = await personKeys();
+    const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     keys.identityKeyOf(p);
@@ -808,7 +812,7 @@ const personRoutes: Route[] = [
     await hostPerson(host);
     const { credentialsIn } = await import('./credentials.js');
     const { askers } = await import('./credentialed.js');
-    const list = await credentialsIn(dirname((await personKeys()).personFile()));
+    const list = await credentialsIn(dirname((await personKeys(host)).personFile()));
     const by = askers(host);
     const askerOf = (name: string) => {
       const [folder = '', id = ''] = name.split('/');
@@ -826,7 +830,7 @@ const personRoutes: Route[] = [
   route('POST', '/api/person/keep-here', async ({ host, res }) => {
     const before = await hostPerson(host);
     if (!before.identity) throw new HttpError(404, 'Your identity is not on this device');
-    const keys = await personKeys();
+    const keys = await personKeys(host);
     const keep = await keysKept(host, before.identity.id);
     await keysDo(async () => void (await keys.keepOnlyHere(keep)));
     await personChanged(host);
@@ -836,7 +840,7 @@ const personRoutes: Route[] = [
   route('POST', '/api/person/revoke', async ({ host, req, res }) => {
     await hostPerson(host);
     const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
-    await keysDo(async () => (await personKeys()).revokeKey(key, undefined, { lost: elsewhere === true }));
+    await keysDo(async () => (await personKeys(host)).revokeKey(key, { lost: elsewhere === true }));
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
     await personChanged(host);
@@ -857,7 +861,7 @@ const personRoutes: Route[] = [
     // Words are shown here now (0454): the device holding your identity types them, and this one takes a new key then.
     if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);
     await keysDo(async () => {
-      const keys = await personKeys();
+      const keys = await personKeys(host);
       await keys.signInAgain(typed, await knownKeys(host, before.identity!.id));
     });
     // Each copy started again first, which says the new key as it starts (a copy that took itself out says nothing
@@ -871,13 +875,13 @@ const personRoutes: Route[] = [
   // The recovery key (0066): shown until the person says it is saved elsewhere, then removed from this computer.
   route('GET', '/api/person/recovery', async ({ host, res }) => {
     await hostPerson(host);
-    const line = await (await personKeys()).recoveryLine();
+    const line = await (await personKeys(host)).recoveryLine();
     if (!line) throw new HttpError(404, 'Your recovery key is not on this computer');
     send(res, 200, { line });
   }),
   route('POST', '/api/person/recovery/saved', async ({ host, res }) => {
     await hostPerson(host);
-    await keysDo(async () => (await personKeys()).recoverySaved());
+    await keysDo(async () => (await personKeys(host)).recoverySaved());
     send(res, 200, { person: await hostPerson(host) });
   }),
   // Whose a recovery key is, and the keys workspaces know to be theirs: to choose which stay theirs.
@@ -885,7 +889,7 @@ const personRoutes: Route[] = [
     await hostPerson(host);
     const { line } = await readChecked(req, LineIn);
     let who: { id: string; name: string } | undefined;
-    const keys = await personKeys();
+    const keys = await personKeys(host);
     await keysDo(async () => { who = keys.readRecoveryLine(line); });
     // Keys revoked by the identity's key the recovery replaces (0454; 0453, H1): offered to take back, as whoever had
     // that key may have revoked them. Where the identity is not here, its key now is not known here: every revocation.
@@ -901,9 +905,9 @@ const personRoutes: Route[] = [
     const { line, drop: dropped, undo } = await readChecked(req, body({ line: given('line'), drop: passOver(z.string()), undo: passOver(z.string().regex(/^[0-9a-f]{64}$/)) }));
     const drop = new Set(dropped);
     await keysDo(async () => {
-      const keys = await personKeys();
+      const keys = await personKeys(host);
       const known = await knownKeys(host, keys.readRecoveryLine(line).id);
-      await keys.recoverPerson(line, known.filter((k) => !drop.has(k)), undefined, undo);
+      await keys.recoverPerson(line, known.filter((k) => !drop.has(k)), undo);
       await keys.forgetRevoked(undo);
     });
     // This computer's signing key was made anew (0453, H1): each copy started again, saying it as it starts (one that
@@ -922,9 +926,9 @@ const personRoutes: Route[] = [
   route('POST', '/api/person/server/ask', async ({ host, req, res }) => {
     await hostPerson(host);
     const { address, code } = await readChecked(req, body({ address: given('address'), code: given('code') }));
-    const p = await (await personKeys()).readPerson();
+    const p = await (await personKeys(host)).readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    const answer = await askServerAs(p, address, code);
+    const answer = await askServerAs(host, p, address, code);
     // The server's release beside this app's, and whether it is older: an approval an older server cannot read is
     // refused once signed, so said before it is (none from a server that does not say, or not a release).
     const { compareVersions, isVersion, kuraaVersion } = await import('./peers/versions.js');
@@ -937,12 +941,12 @@ const personRoutes: Route[] = [
   route('POST', '/api/person/server/approve', async ({ host, req, res }) => {
     await hostPerson(host);
     const { address, code, key } = await readChecked(req, body({ address: given('address'), code: given('code'), key: given('key') }));
-    const keys = await personKeys();
+    const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
     // This approval, for this server and this code alone (0453, C1): a vouch for the seat's key says it is yours, and is
     // read in every workspace the seat is in, so it alone must sign no one in.
-    const asked = await askServerAs(p, address, code);
+    const asked = await askServerAs(host, p, address, code);
     if (asked.key !== key) throw new HttpError(409, 'The server names another key for you now: start again in the browser');
     // From a device of yours without the identity's key (0473 W3): its own approval, into the place your identity
     // approved there before. It vouches for nothing, so the browser has no key for changes to a workspace.
@@ -971,7 +975,7 @@ const personRoutes: Route[] = [
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {
     await hostPerson(host);
-    const keys = await personKeys();
+    const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this computer');
     send(res, 200, { line: keys.exportPerson(p, await youSource(host)) });
@@ -1133,7 +1137,7 @@ const pairingRoutes: Route[] = [
     if (kind === 'device') {
       // This device asking your identity's holder to vouch for its key (0454): it shows the words, the holder types them.
       await hostPerson(host);
-      const keys = await personKeys();
+      const keys = await personKeys(host);
       const asked = await keys.requestKey();
       shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), host.options.deviceName ? await host.options.deviceName() : 'A device');
       answer = async (reply) => {
@@ -1155,12 +1159,12 @@ const pairingRoutes: Route[] = [
     } else if (kind === 'move') {
       // This device asking to keep your identity (0454: Move…): a key made for it, which the holder moves it to.
       await hostPerson(host);
-      const keys = await personKeys();
+      const keys = await personKeys(host);
       let here: Awaited<ReturnType<typeof keys.moveHere>> | undefined;
       await keysDo(async () => void (here = await keys.moveHere()));
-      // Its file pinned (as requestKey's): the answer comes later, whatever KURAA_PERSON says then.
+      // Its file pinned (as requestKey's): the answer comes later, to this person's keys (0479).
       const { key, file } = here!;
-      const signing = (await keys.signingKey(keys.signingFile(file))).publicKey.toString('hex');
+      const signing = (await keys.signingKey()).publicKey.toString('hex');
       shown = keys.moveRequest({ key: key.publicKey.toString('hex'), signing, name: host.options.deviceName ? await host.options.deviceName() : 'A device' });
       answer = async (reply) => {
         let event: unknown;
@@ -1547,7 +1551,7 @@ export function requestUrl(req: IncomingMessage): URL | null {
 
 export function createRequestHandler(host: Host) {
   // An identity line pasted for this request (0454), held for it alone.
-  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => (req.headers['x-kuraa-identity'] ? personKeys().then((m) => m.pastedFor(req.headers, act)) : act());
+  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     return true;

@@ -14,7 +14,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveWhoMessage, revokeKeyMessage, vouchMessage } from './records.js';
 import { eventHash, incept, move, moveBody, moveText, nextDigest, readEvent, resolve, rotate, vouchCounts, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
@@ -45,9 +45,59 @@ export interface Person {
   only?: boolean;
 }
 
-/** Where this computer keeps its person's key. */
-export function personFile(): string {
+/**
+ * Where this computer keeps its one person's key (KURAA_PERSON, else ~/.kuraa/person.json): on a device several
+ * people use, the first person's, beside which the others' folders are (0402).
+ */
+export function homePersonFile(): string {
   return process.env.KURAA_PERSON || join(homedir(), '.kuraa', 'person.json');
+}
+
+/** Whether this process keeps several people, each hub given whose it is (0479): then no one is "the" person. */
+let several = false;
+
+/**
+ * Where this computer keeps its person's key (homePersonFile). Refused in a process that keeps several people (0479,
+ * `severalPeople`), where each hub is given its person's file: a default would be the first person's, and so act as
+ * them for someone else.
+ */
+export function personFile(): string {
+  if (several) throw new Error('This device keeps several people: whose keys are these? Each hub is given its person’s file (0479)');
+  return homePersonFile();
+}
+
+/** From now on this process keeps several people (0479): personFile() is refused, each hub given its own. `false`: tests, after. */
+export function severalPeople(on = true): void {
+  several = on;
+}
+
+/** This device's own people (0402, 0479), by their folder: what their names in the key store begin with. */
+const peopleHere = new Map<string, string>();
+
+/**
+ * The person kept at `file` is one of this device's own (DeviceHub), whose names in the key store begin with `prefix`
+ * (`people/<folder>/`, nothing for the first person): their identity's key goes in the store, not a seat's file.
+ */
+export function personHere(file: string, prefix: string): void {
+  peopleHere.set(dirname(file), prefix);
+}
+
+/**
+ * What a name in the key store begins with for something kept at `path` (a person's file, a credential beside it): its
+ * person's prefix, and its path from their folder; null where it is no person's of this device's (a seat's, a file
+ * elsewhere).
+ */
+export function keyStorePlace(path: string): { prefix: string; rel: string } | null {
+  // The nearest person's folder: the first person's holds everyone else's (`people/<folder>/` beside their keys).
+  let found: { prefix: string; rel: string } | null = null;
+  for (const [dir, prefix] of peopleHere) {
+    const rel = relative(dir, path);
+    if (rel && !rel.startsWith('..') && !isAbsolute(rel) && (!found || rel.length < found.rel.length)) found = { prefix, rel };
+  }
+  if (found) return found;
+  if (several) return null;
+  const rel = relative(dirname(homePersonFile()), path);
+  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? { prefix: '', rel } : null;
 }
 
 /** Where this computer keeps the identity's recovery key until the person says it is saved elsewhere. */
@@ -114,7 +164,8 @@ export function identityUnderApp(app: boolean, dev = !!process.env.KURAA_PERSON)
 
 /** Where the identity kept at `file` keeps its secret half. Another file than this computer's (a seat's) keeps it there. */
 export function identityHome(file = personFile()): IdentityHome {
-  if (!underApp || development || file !== personFile()) return 'file';
+  const ours = peopleHere.has(dirname(file)) || (!several && file === homePersonFile());
+  if (!underApp || development || !ours) return 'file';
   return systemKeyStore() ? 'store' : 'memory';
 }
 
@@ -235,7 +286,7 @@ async function personBody(file: string, p: Person, before: Kept | null): Promise
   if (home === 'file' && p.secretKey) return { body: keyJson({ publicKey: p.publicKey, secretKey: p.secretKey }, fields), stored: null };
   if (home === 'store' && p.secretKey) {
     const ks = systemKeyStore()!;
-    const name = `${ks.prefix}identity/${pub}`;
+    const name = `${keyStorePlace(file)?.prefix ?? ''}identity/${pub}`;
     await ks.store.set(name, p.secretKey.toString('hex'));
     return { body: JSON.stringify({ ...fields, publicKey: pub, keyStore: name }), stored: name };
   }
@@ -1086,9 +1137,9 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
-  if (key === (await signingKey()).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
+  if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
-  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), identityKeyOf(p).secretKey).toString('hex'), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) });
+  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), identityKeyOf(p).secretKey).toString('hex'), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
 }
 
 /**
@@ -1146,17 +1197,17 @@ export interface PersonInfo {
  * You on this computer, as the app shows it: its signing key, your identity if here, and your keys `known` to
  * workspaces, with what they know of each (`about`, 0433).
  */
-export async function personInfo(known: string[] = [], about: KeysKnown = { keys: [], cut: [] }): Promise<PersonInfo> {
-  const signing = (await signingKey()).publicKey.toString('hex');
-  const p = await readPerson();
-  const revoked = new Set((await revokedKeys()).map((r) => r.key));
+export async function personInfo(known: string[] = [], about: KeysKnown = { keys: [], cut: [] }, file = personFile()): Promise<PersonInfo> {
+  const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
+  const p = await readPerson(file);
+  const revoked = new Set((await revokedKeys(revokedFile(file))).map((r) => r.key));
   const removed = !!p && (revoked.has(signing) || about.cut.includes(signing));
   // This computer's always, removed or not (0433: the first of your devices, said to be removed).
   const keys = [...new Set([signing, ...(p ? known : [])])].filter((k) => k === signing || !revoked.has(k));
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(), keyHere: p.secretKey ? identityHome() : null, only: !!p.secretKey && p.only === true },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: p.secretKey ? identityHome(file) : null, only: !!p.secretKey && p.only === true },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null })),
     removed,
   };
@@ -1219,3 +1270,40 @@ export async function deleteKeys(file = personFile()): Promise<string[]> {
   for (const n of gone) await forget(join(dir, n));
   return gone;
 }
+
+/**
+ * The acts above on one person's keys, kept at `file` (0479): what a hub of theirs uses, on a device where several
+ * people's hubs run in one process, so that no default is anyone else's. The rest of this module beside them.
+ */
+export function personAt(file: string) {
+  return {
+    personFile: () => file,
+    readPerson: () => readPerson(file),
+    createPerson: (name: string) => createPerson(name, file),
+    renamePerson: (name: string) => renamePerson(name, file),
+    importPerson: (code: string) => importPerson(code, file),
+    recoveryState: () => recoveryState(file),
+    recoveryLine: () => recoveryLine(file),
+    recoverySaved: () => recoverySaved(file),
+    recoverPerson: (line: string, keep: string[], undo: readonly string[] = []) => recoverPerson(line, keep, file, undo),
+    signInAgain: (line: string, known: string[]) => signInAgain(line, known, file),
+    signingKey: () => signingKey(signingFile(file)),
+    revokedKeys: () => revokedKeys(revokedFile(file)),
+    forgetRevoked: (keys: string[]) => forgetRevoked(keys, revokedFile(file)),
+    keepRevoked: (entry: Revoked) => keepRevoked(entry, revokedFile(file)),
+    ownRevocation: () => ownRevocation(file),
+    revokeKey: (key: string, o: { lost?: boolean } = {}) => revokeKey(key, file, o),
+    vouchedHere: () => vouchedHere(file),
+    requestKey: () => requestKey(file),
+    keepVouched: (v: unknown, asked: { key: KeyPair; pending: boolean; file?: string }) => keepVouched(v, asked, asked.file ?? file),
+    moveHere: () => moveHere(file),
+    takeMove: (given: unknown, key: KeyPair, at = file) => takeMove(given, key, at),
+    movedAway: (given: unknown, to: string) => movedAway(given, to, file),
+    adoptLog: (events: KeyEvent[]) => adoptLog(events, file),
+    keepOnlyHere: (keep: string[]) => keepOnlyHere(keep, file),
+    personInfo: (known: string[] = [], about?: KeysKnown) => personInfo(known, about, file),
+    identityHome: () => identityHome(file),
+    deleteKeys: () => deleteKeys(file),
+  };
+}
+export type PersonAt = ReturnType<typeof personAt>;

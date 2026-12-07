@@ -2,8 +2,11 @@
 // from syncing as it should has a warning, saying what when pointed at.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
-import type { YourWorkspace } from '../src/api.js';
+import type { YourWorkspace, YoursNow } from '../src/api.js';
 import { syncLines } from '../src/navigation.js';
+
+const NOW = Date.parse('2026-12-07T12:00:00Z');
+const HOUR = 3_600_000;
 
 const workspaces = [
   { id: 'a', name: 'Thesis', path: '/a', peers: true },
@@ -12,7 +15,7 @@ const workspaces = [
   { id: 'd', name: 'Broken', path: '/d', peers: true, error: 'its folder is gone' },
 ];
 
-function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewhereNote?: string; canAdd?: boolean; opened?: string[] } = {}) {
+function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewhereNote?: string; computers?: YoursNow['computers']; canAdd?: boolean; opened?: string[] } = {}) {
   const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: (id) => pressed.push(id), openHere: (w) => o.opened?.push(w.id) };
   return workspaceMenuItems({
     workspaces,
@@ -21,12 +24,13 @@ function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewher
     canAdd: o.canAdd ?? true,
     ...(o.elsewhere ? { elsewhere: o.elsewhere } : {}),
     ...(o.elsewhereNote ? { elsewhereNote: o.elsewhereNote } : {}),
+    ...(o.computers ? { computers: o.computers } : {}),
     trouble: {
       a: ['Personal backup: the last sync did not go through (no network). It is tried again by itself.'],
       b: ['Ada’s phone runs an older Kuraa: the two do not sync until it is updated.'],
       d: ['never said: it cannot open'],
     },
-  }, act);
+  }, act, NOW);
 }
 
 describe('the workspaces menu', () => {
@@ -64,6 +68,27 @@ describe('the workspaces menu', () => {
     offered.run();
     expect(opened).toEqual(['f00dfeedf00dfeed']);
     expect(menu([], { elsewhere, canAdd: false }).some((i) => i.testid?.startsWith('workspace-yours:'))).toBe(false);
+  });
+
+  it('marks one whose computers are all offline with an icon after its words, saying which and since when (0480)', () => {
+    const elsewhere = [
+      { id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook', 'iPhone'] },
+      { id: 'beadbeadbeadbead', name: 'Funtimes', on: ['iPhone'] },
+      { id: 'cafecafecafecafe', name: 'Old', on: ['Desktop'] },
+    ];
+    const computers = [
+      { name: 'MacBook', online: true, lastSeen: NOW },
+      { name: 'iPhone', online: false, lastSeen: NOW - 2 * HOUR },
+    ];
+    const items = menu([], { elsewhere, computers });
+    const status = (id: string) => items.find((i) => i.testid === `workspace-yours:${id}`)!.status;
+    // One of its computers connected: nothing to mark.
+    expect(status('f00dfeedf00dfeed')).toBeUndefined();
+    expect(status('beadbeadbeadbead')).toEqual({ icon: 'offline', label: 'iPhone is offline (last connected 2 hours ago).', testid: 'workspace-yours-offline:beadbeadbeadbead' });
+    // A computer not known here: not said to be offline.
+    expect(status('cafecafecafecafe')).toBeUndefined();
+    // No line under them for it (0461's, in the menu, only while your settings arrive).
+    expect(items.some((i) => i.testid === 'workspace-yours-note')).toBe(false);
   });
 
   it('says under them, as a line not to be chosen, why one may be missing (0461); none where nothing may be added', () => {

@@ -4,14 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DeviceHub, DevicePeople, FIRST, folderLabel, startHub, type PersonStart } from '../src/index.js';
-import { createPerson, exportPerson, importPerson, recoveryLine, signingKey, signingFile } from '../src/peers/person.js';
+import { DeviceHub, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from '../src/index.js';
+import { createPerson, exportPerson, importPerson, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const dirs: string[] = [];
 const was = process.env.KURAA_PERSON;
 afterEach(() => {
+  // A DeviceHub of several people turns the process's default person off (0479): on again for the next test.
+  severalPeople(false);
   if (was === undefined) delete process.env.KURAA_PERSON;
   else process.env.KURAA_PERSON = was;
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -159,7 +161,7 @@ describe('one hub on a device', () => {
       data,
       start: async (p) => {
         started.push(p);
-        const h = await startHub({ root: join(base, `workspaces ${p.label() || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: web, hosts: { timings: FAST }, ...(p.people ? { people: p.people } : {}) });
+        const h = await startHub({ root: join(base, `workspaces ${p.label() || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', staticDir: web, hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
         port = Number(new URL(h.url).port);
         return h;
       },
@@ -167,8 +169,10 @@ describe('one hub on a device', () => {
     });
     try {
       const first = await device.ensure();
-      expect(process.env.KURAA_PERSON).toBe(join(root, 'person.json'));
-      expect(started.map((p) => [p.folder, p.label(), p.data])).toEqual([[FIRST, 'Ada', data]]);
+      // Given whose it is, never by a value for the whole process (0479).
+      expect(started.map((p) => [p.folder, p.file, p.label(), p.data])).toEqual([[FIRST, join(root, 'person.json'), 'Ada', data]]);
+      expect(process.env.KURAA_PERSON).toBe(was);
+      expect(() => personFile()).toThrow(/several people/);
       const api = (path: string, init: RequestInit = {}) => fetch(`${first.url}${path}`, { ...init, headers: { authorization: 'Bearer tok', 'content-type': 'application/json' } });
       const listed = (await (await api('/hub/api/people')).json()) as { signedIn: string; people: { folder: string; name: string | null }[] };
       expect(listed.signedIn).toBe(FIRST);
@@ -184,8 +188,7 @@ describe('one hub on a device', () => {
       expect(second.url).toBe(first.url);
       const empty = people.signedIn();
       expect(empty).toMatch(/^[0-9a-f]{16}$/);
-      expect(process.env.KURAA_PERSON).toBe(join(root, 'people', empty, 'person.json'));
-      expect(started.at(-1)).toMatchObject({ folder: empty, data: join(data, 'people', empty) });
+      expect(started.at(-1)).toMatchObject({ folder: empty, file: join(root, 'people', empty, 'person.json'), data: join(data, 'people', empty) });
       expect(started.at(-1)!.label()).toBe(empty);
       const page = await (await fetch(`${second.url}/some/place`)).text();
       expect(page).toContain(`<meta name="kuraa-person" content="${empty}" /></head>`);
@@ -197,7 +200,7 @@ describe('one hub on a device', () => {
       // Ada again, by the hub's own switch: the empty folder let go of.
       await device.switchTo(FIRST);
       expect(device.current!.url).toBe(first.url);
-      expect(process.env.KURAA_PERSON).toBe(join(root, 'person.json'));
+      expect(started.at(-1)!.file).toBe(join(root, 'person.json'));
       expect(existsSync(join(root, 'people', empty))).toBe(false);
       expect(readFileSync(people.file, 'utf8')).toContain('"signedIn": ""');
     } finally {
@@ -222,7 +225,7 @@ describe('one hub on a device', () => {
       people,
       data,
       start: async (p) => {
-        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', platform, hosts: { timings: FAST }, ...(p.people ? { people: p.people, systemSearch: { file: join(data, 'search.json'), owner: p.folder } } : {}) });
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', platform, hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people, systemSearch: { file: join(data, 'search.json'), owner: p.folder } } : {}) });
         port = Number(new URL(h.url).port);
         return h;
       },
@@ -272,7 +275,7 @@ describe('one hub on a device', () => {
       data,
       registryOf: (d) => join(d, 'workspaces.json'),
       start: async (p) => {
-        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', hosts: { timings: FAST }, ...(p.people ? { people: p.people } : {}) });
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
         port = Number(new URL(h.url).port);
         return h;
       },
@@ -337,7 +340,7 @@ describe('one hub on a device', () => {
       data,
       registryOf: (d) => join(d, 'workspaces.json'),
       start: async (p) => {
-        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', hosts: { timings: FAST }, ...(p.people ? { people: p.people } : {}) });
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port, token: 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
         port = Number(new URL(h.url).port);
         return h;
       },

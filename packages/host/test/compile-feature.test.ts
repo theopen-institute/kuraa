@@ -131,8 +131,8 @@ describe('Compile', () => {
   it('keeps a book’s own settings as each changes, even several at once; a folder’s documents without titles; templates and covers to choose (0106)', async () => {
     writeFileSync(join(dir, 'house.docx'), 'a Word document');
     writeFileSync(join(dir, 'novel/cover.jpg'), 'a picture');
-    const files = (await (await api('/api/features/compile/files')).json()) as { templates: string[]; images: string[] };
-    expect(files).toEqual({ templates: ['house.docx'], images: ['novel/cover.jpg', 'novel/map.png'] });
+    const files = (await (await api('/api/features/compile/files')).json()) as { templates: string[]; images: string[]; styles: unknown[] };
+    expect(files).toEqual({ templates: ['house.docx'], images: ['novel/cover.jpg', 'novel/map.png'], styles: [] });
     // Changed at once, as the panel may: each kept.
     const answers = await Promise.all([
       post('settings', { folder: 'novel', subtitle: 'A novel' }),

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createOnly, keptKey } from '../src/keys.js';
+import { createOnly, keptKey, keyJson } from '../src/keys.js';
+import crypto from 'hypercore-crypto';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'kuraa-keys-'));
 
@@ -18,11 +19,11 @@ describe('kept keys', () => {
 
   it('take the key another process made first', async () => {
     const file = join(dir(), 'signing.json');
-    const theirs = '11'.repeat(32);
+    const theirs = crypto.keyPair();
     // As another process would have it: written whole, before this one asks.
-    expect(await createOnly(file, JSON.stringify({ secretKey: `${'00'.repeat(32)}${theirs}` }))).toBe(true);
+    expect(await createOnly(file, keyJson(theirs))).toBe(true);
     expect(await createOnly(file, '{}')).toBe(false);
-    expect((await keptKey(file)).publicKey.toString('hex')).toBe(theirs);
+    expect((await keptKey(file)).publicKey.toString('hex')).toBe(theirs.publicKey.toString('hex'));
   });
 
   it('never replace a key they cannot read', async () => {

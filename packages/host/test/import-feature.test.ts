@@ -65,7 +65,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
     try {
       writeFileSync(join(scratch, 'in.md'), markdown);
       writeFileSync(join(scratch, 'pixel.png'), PIXEL);
-      const r = await pandocRenderer.render({ scratch: join(scratch, 's'), workspace: scratch, read: async (p) => readFileSync(join(scratch, p)), timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} }, { input: join(scratch, 'in.md'), format: 'docx' });
+      const r = await pandocRenderer.render({ scratch: join(scratch, 's'), workspace: scratch, read: async (p) => (existsSync(join(scratch, p)) ? readFileSync(join(scratch, p)) : null), timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {} }, { input: join(scratch, 'in.md'), format: 'docx' });
       expect(r.ok).toBe(true);
       return readFileSync(join(scratch, 's', r.output!));
     } finally {

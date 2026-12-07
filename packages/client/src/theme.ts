@@ -31,6 +31,85 @@ export interface EditStart {
 /** What went wrong, in words for the person, where a theme was not kept. */
 export type Refused = { problem: string };
 
+/**
+ * Where your own themes are kept where the hub keeps your settings (0471, step 5; 0205's `themes/`): in your settings'
+ * store, so that they follow you to each of your computers. This browser keeps a copy of the list (shown at once as a
+ * page opens); their fonts are had from the store. Elsewhere, this browser keeps them, as before.
+ */
+export interface ThemeKeeper {
+  list(): Promise<NamedTheme[]>;
+  /** One kept, with its fonts in its `fontFiles`' order, or (null) those it has; your themes now. */
+  save(id: string, theme: Theme, fonts: ArrayBuffer[] | null): Promise<NamedTheme[]>;
+  remove(id: string): Promise<NamedTheme[]>;
+  font(id: string, file: string): Promise<ArrayBuffer>;
+}
+let keeper: ThemeKeeper | null = null;
+
+/** The themes this browser had sent to your settings' store, once (0471, step 5): a computer joining takes yours. */
+const SENT_KEY = 'kuraa:themes-sent';
+
+/**
+ * Your themes kept by your settings' store from now (null: in this browser). The first time, those this browser kept are
+ * added to it (under an id of their own where the store has another theme by theirs), and the copy here made the store's.
+ */
+export async function useThemeKeeper(k: ThemeKeeper | null): Promise<void> {
+  keeper = k;
+  if (!k) return;
+  try {
+    if (browserStorage().local.get(SENT_KEY) !== '1') {
+      let there = await k.list();
+      for (const t of ownThemes()) {
+        const same = there.find((x) => x.id === t.id);
+        if (same && JSON.stringify(same.theme) === JSON.stringify(t.theme)) continue;
+        const fonts = await Promise.all((t.theme.fontFiles ?? []).map((_, n) => ownFont(t.id, n))).catch(() => null);
+        // Its fonts not kept here (a shared computer keeps none): it goes as it was shown here, without them.
+        const { fontFiles: _files, ...bare } = t.theme;
+        const id = same ? newId(there) : t.id;
+        there = await k.save(id, fonts ? t.theme : bare, fonts ?? []);
+        const chosen = chosenTheme();
+        if (id !== t.id && chosen?.from === 'own' && chosen.id === t.id) setChosen({ ...chosen, id });
+      }
+      browserStorage().local.set(SENT_KEY, '1');
+    }
+    await refreshOwnThemes();
+  } catch {
+    // Not reached now: asked again as your settings are.
+  }
+}
+
+/** An id for a theme of yours none of `own` has: random, so two computers making one apart never make the same. */
+function newId(own: NamedTheme[]): string {
+  for (;;) {
+    const id = `own-${Math.random().toString(36).slice(2, 10)}`;
+    if (!own.some((t) => t.id === id)) return id;
+  }
+}
+
+/**
+ * Your themes as your settings' store has them now (another computer of yours may have changed them): the copy here
+ * made theirs, the one chosen shown as it is now, or the app's own where it is gone.
+ */
+export async function refreshOwnThemes(): Promise<void> {
+  if (!keeper) return;
+  const k = keeper;
+  const list = await k.list().catch(() => null);
+  if (!list || keeper !== k) return;
+  takeOwnList(list);
+}
+
+function takeOwnList(list: NamedTheme[]): void {
+  const before = browserStorage().local.get(OWN_KEY);
+  const now = JSON.stringify(list);
+  if (before !== now) browserStorage().local.set(OWN_KEY, now);
+  const chosen = chosenTheme();
+  if (chosen?.from === 'own') {
+    const there = list.find((t) => t.id === chosen.id);
+    if (!there) setChosen(null);
+    else if (JSON.stringify(there.theme) !== JSON.stringify(chosen.theme)) setChosen({ ...chosen, theme: there.theme });
+  }
+  if (before !== now) told();
+}
+
 const CHOSEN_KEY = 'kuraa:theme';
 const OWN_KEY = 'kuraa:themes';
 const SCHEME_KEY = 'kuraa:scheme';
@@ -77,10 +156,20 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
   if (problem) return { problem };
   const own = ownThemes();
   let id = replacing && own.some((t) => t.id === replacing) ? replacing : null;
+  if (!id && keeper) id = newId(own);
   if (!id) {
     let n = own.length + 1;
     while (own.some((t) => t.id === `own-${n}`)) n++;
     id = `own-${n}`;
+  }
+  if (keeper) {
+    try {
+      takeOwnList(await keeper.save(id, theme, fontsKept && id === replacing ? null : fonts));
+    } catch (e) {
+      return { problem: `it could not be kept with your settings: ${(e as Error).message}` };
+    }
+    chooseTheme({ from: 'own', id, theme });
+    return { id, theme };
   }
   try {
     if (!(fontsKept && id === replacing) && !(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
@@ -151,7 +240,8 @@ export async function addOwnThemeFile(file: Blob & { name?: string }): Promise<N
 /** One of this person's own themes forgotten, with its fonts; the app's own shown, where it was the one chosen. */
 export function removeOwnTheme(id: string): void {
   browserStorage().local.set(OWN_KEY, JSON.stringify(ownThemes().filter((t) => t.id !== id)));
-  void forgetOwnFonts(id).catch(() => undefined);
+  if (keeper) void keeper.remove(id).then(takeOwnList, () => undefined);
+  else void forgetOwnFonts(id).catch(() => undefined);
   const chosen = chosenTheme();
   if (chosen?.from === 'own' && chosen.id === id) chooseTheme(null);
   told();
@@ -164,12 +254,33 @@ export function chosenTheme(): ThemeChoice | null {
   return v;
 }
 
-/** Choose a theme (null: the app's own), kept in this browser and shown now. */
+/** Choose a theme (null: the app's own), kept in this browser and shown now; your settings told (`onThemeChosen`). */
 export function chooseTheme(choice: ThemeChoice | null): void {
+  setChosen(choice);
+  for (const fn of chosenListeners) fn(choice);
+}
+
+/** The theme chosen kept and shown, nothing told but the theme chooser. */
+function setChosen(choice: ThemeChoice | null): void {
   if (choice) browserStorage().local.set(CHOSEN_KEY, JSON.stringify(choice));
   else browserStorage().local.remove(CHOSEN_KEY);
   applyTheme(choice);
   told();
+}
+
+const chosenListeners = new Set<(choice: ThemeChoice | null) => void>();
+/** Told when a theme is chosen here (not when one chosen on another computer of yours is taken): for your settings (0471, step 5). */
+export function onThemeChosen(fn: (choice: ThemeChoice | null) => void): () => void {
+  chosenListeners.add(fn);
+  return () => chosenListeners.delete(fn);
+}
+
+/** The theme your settings say you chose (on another computer of yours, or here), taken and shown where it is another. */
+export function takeChosenTheme(setting: { from: 'app' } | ThemeChoice): void {
+  const choice = setting.from === 'app' ? null : (setting as ThemeChoice);
+  if (choice && themeProblem(choice.theme) !== null) return;
+  if (JSON.stringify(choice) === JSON.stringify(chosenTheme())) return;
+  setChosen(choice);
 }
 
 // ── Fonts a theme brings (0212, step 3): loaded from their bytes, under the app's own name for each
@@ -180,7 +291,14 @@ export function chooseTheme(choice: ThemeChoice | null): void {
 export type FontSource = (from: 'host' | 'own', id: string, n: number) => Promise<ArrayBuffer>;
 /** A host's from the host (set as the page starts); one's own from this browser. */
 let hostFonts: ((id: string, n: number) => Promise<ArrayBuffer>) | null = null;
-const fontSource: FontSource = (from, id, n) => (from === 'own' ? ownFont(id, n) : hostFonts ? hostFonts(id, n) : Promise.reject(new Error('no host yet')));
+const fontSource: FontSource = (from, id, n) => (from === 'own' ? yourFont(id, n) : hostFonts ? hostFonts(id, n) : Promise.reject(new Error('no host yet')));
+/** A font of a theme of your own: from your settings' store where it keeps them, else this browser. */
+function yourFont(id: string, n: number): Promise<ArrayBuffer> {
+  if (!keeper) return ownFont(id, n);
+  const chosen = chosenTheme();
+  const file = (ownThemes().find((t) => t.id === id)?.theme ?? (chosen?.from === 'own' && chosen.id === id ? chosen.theme : null))?.fontFiles?.[n]?.file;
+  return file ? keeper.font(id, file) : Promise.reject(new Error('no such font'));
+}
 
 /** The fonts a theme brings, as their bytes, in its `fontFiles`' order: for a theme editor to start from (0212). */
 export async function fontsOf(choice: ThemeChoice): Promise<ArrayBuffer[]> {

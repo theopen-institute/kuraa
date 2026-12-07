@@ -2644,6 +2644,32 @@ export class Hub {
       if (!this.you || !(await this.you.read())) return send(res, 404, { error: 'Your settings are not kept by this host' });
       return send(res, 200, { settings: await this.you.change(b.change, { fill: b.fill === true }) });
     }
+    // Your own themes (0471, step 5), kept with your settings where this hub keeps them: listed, a font of one, one
+    // kept (its fonts as base64, in its fontFiles' order; none given: those it has), one taken away.
+    if (url.pathname === '/hub/api/you/themes' || url.pathname.startsWith('/hub/api/you/themes/')) {
+      if (!this.o.you?.seat) this.mayOwn();
+      if (!this.you || !(await this.you.read())) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      if (route === 'GET /hub/api/you/themes') return send(res, 200, { themes: await this.you.themes() });
+      const m = /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})(\/font)?$/.exec(url.pathname);
+      if (!m) return send(res, 404, { error: 'No such theme of yours' });
+      if (req.method === 'GET' && m[2]) {
+        const bytes = await this.you.themeFont(m[1]!, url.searchParams.get('file') ?? '');
+        if (!bytes) return send(res, 404, { error: 'No such font of a theme of yours' });
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
+        res.end(bytes);
+        return;
+      }
+      if (req.method === 'PUT' && !m[2]) {
+        const b = await readChecked(req, z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional() }, { error: 'The theme (theme), and the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has)' }));
+        await this.you.saveTheme(m[1]!, b.theme, b.fonts ? b.fonts.map((f) => new Uint8Array(Buffer.from(f, 'base64'))) : null);
+        return send(res, 200, { themes: await this.you.themes() });
+      }
+      if (req.method === 'DELETE' && !m[2]) {
+        await this.you.removeTheme(m[1]!);
+        return send(res, 200, { themes: await this.you.themes() });
+      }
+      return send(res, 405, { error: 'Not a way to change your themes' });
+    }
     if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
     if (route === 'GET /hub/api/acknowledgments') return send(res, 200, { acknowledgments: await this.acknowledgments() });
     if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));

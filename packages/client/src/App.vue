@@ -93,7 +93,7 @@ import { type ShownTab } from './TabStrip.vue';
 import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
-import { startTheme } from './theme.js';
+import { chosenTheme, onThemeChosen, refreshOwnThemes, startTheme, takeChosenTheme, useThemeKeeper } from './theme.js';
 import { refreshLanguage } from './language.js';
 
 const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, formats: () => [], features: () => ({}) });
@@ -774,7 +774,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value, workspaceOrder: workspaceKeys.order.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value, workspaceOrder: workspaceKeys.order.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -797,8 +797,15 @@ const you = useYou({
       nameInFiles.value = s.nameInFiles;
       saveNameInFiles(s.nameInFiles);
     }
+    if (s.theme) takeChosenTheme(s.theme);
   },
 });
+// Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
+// here sent as a setting of yours; your themes kept in your settings' store, this browser keeping a copy.
+onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
+watch([() => you.kept.value, hubApi], ([kept, api]) => {
+  void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts) => api.saveYourTheme(id, theme, fonts), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
+}, { immediate: true });
 function setHiddenFeatures(ids: string[]) {
   fh.setHidden(ids);
   you.change({ featuresHidden: ids });
@@ -909,7 +916,10 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
   settleCutOff: (now, shown) => settleCutOff(now, shown),
   shownAt: (p) => shownAt(p),
   loadFeatures: () => fh.load(),
-  loadYou: () => you.load(),
+  loadYou: () => {
+    void refreshOwnThemes();
+    return you.load();
+  },
   featureMessage: (feature, message) => fh.messages.emit(feature, message, null),
 });
 

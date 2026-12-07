@@ -7,7 +7,9 @@ part 3 waits on a question). Step 3 of
 for step 3"*; then, asked whether this is *"like a hidden workspace that just handles settings on the
 backend"* (it is), *"go ahead with parts 1 and 2"*, ahead of the hold 0201 put on the rest until the
 components' review ([0196](0196-components-from-elsewhere.md)) reaches a pause, as they touch no
-contract. Themes stay in the browser until then (0196 built them).
+contract. Themes stay in the browser until then (0196 built them). *Since [0471](0471-export-styles.md), step 5:
+your themes, with their fonts, and the theme you chose are kept in the store (`themes/`, and `theme` in
+`settings.json`).*
 
 The owner's direction, in 0201: settings are kept at three levels, **Host**, **Workspace** and
 **You**, and **You** is *"User level, shared among devices"*, each setting of yours *"shared by default

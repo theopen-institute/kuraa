@@ -2,6 +2,7 @@
 // identity and kept in step among your computers as any workspace is. This module is its file: one JSON object,
 // `settings.json`, each setting with the time it was set, so that two computers that changed the same setting
 // apart are merged to the later change, the same on every device (0025), from the files alone.
+import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
 import { FEATURE_ID } from '@kuraa-writer/host-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
@@ -47,6 +48,11 @@ export interface YouSettings {
    * empty: as each computer's list has them.
    */
   workspaceOrder?: string[];
+  /**
+   * The theme you chose (0471, step 5; 0212): a host's or one of your own, by its id, with the theme as it was when
+   * chosen (shown at once as a page opens), or the app's own. Light or dark stays each device's (0302).
+   */
+  theme?: ThemeSetting;
   /**
    * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
    * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
@@ -141,6 +147,16 @@ const workspaceOrder = (v: unknown): string[] | undefined =>
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
+/** The theme you chose: a host's or one of your own, with the theme then; or the app's own. */
+export type ThemeSetting = { from: 'host' | 'own'; id: string; theme: Theme } | { from: 'app' };
+const themeSetting = (v: unknown): ThemeSetting | undefined => {
+  if (!isObject(v)) return undefined;
+  if (v.from === 'app') return { from: 'app' };
+  if ((v.from !== 'host' && v.from !== 'own') || typeof v.id !== 'string' || !v.id || v.id.length > 200) return undefined;
+  if (themeProblem(v.theme) !== null || JSON.stringify(v.theme).length > 200_000) return undefined;
+  return { from: v.from, id: v.id, theme: v.theme as Theme };
+};
+
 /** Each setting's check: its value as kept, or undefined where it is not one. */
 const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) => YouSettings[K] } = {
   name: (v) => text(v, 200),
@@ -155,6 +171,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
+  theme: themeSetting,
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 

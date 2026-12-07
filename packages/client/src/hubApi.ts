@@ -3,6 +3,7 @@
 import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
+import type { NamedTheme, Theme } from '@kuraa-writer/theme-kit';
 import { ApiError, HostApi } from './hostApi.js';
 
 /** A workspace of a hub (a host holding many; see the host's hub.ts). */
@@ -445,6 +446,32 @@ export class HubApi extends HostApi {
   async giveToYourServer(key: string, workspace: string): Promise<void> {
     await this.json(`/hub/api/servers/${key}/add/${encodeURIComponent(workspace)}`, { method: 'POST' });
   }
+  /** Your own themes, kept with your settings (0471, step 5). */
+  yourThemes(): Promise<NamedTheme[]> {
+    return this.json<{ themes: NamedTheme[] }>('/hub/api/you/themes').then((r) => r.themes);
+  }
+
+  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has); your themes now. */
+  saveYourTheme(id: string, theme: Theme, fonts: ArrayBuffer[] | null): Promise<NamedTheme[]> {
+    const base64 = (b: ArrayBuffer) => {
+      const bytes = new Uint8Array(b);
+      let s = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(s);
+    };
+    return this.json<{ themes: NamedTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ theme, ...(fonts ? { fonts: fonts.map(base64) } : {}) }) }).then((r) => r.themes);
+  }
+
+  /** One of your themes taken away, with its fonts; your themes now. */
+  removeYourTheme(id: string): Promise<NamedTheme[]> {
+    return this.json<{ themes: NamedTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => r.themes);
+  }
+
+  /** A font one of your themes brings, by its file. */
+  async yourThemeFont(id: string, file: string): Promise<ArrayBuffer> {
+    return (await this.req(`/hub/api/you/themes/${encodeURIComponent(id)}/font?file=${encodeURIComponent(file)}`)).arrayBuffer();
+  }
+
   /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
   changeYou(change: YouSettings, fill = false) {
     return this.json<{ settings: YouSettings }>('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change, ...(fill ? { fill } : {}) }) }).then((r) => r.settings);

@@ -48,6 +48,14 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return (e as Error).message;
       }
     },
+    answer: async (asking, yes) => {
+      try {
+        const r = await api.answerAsking(asking, yes);
+        return 'declined' in r ? null : r;
+      } catch (e) {
+        return (e as Error).message;
+      }
+    },
     keepHere: () => attempt(() => api.keepIdentityHere()),
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     again: (line) => attempt(() => api.personAgain(line)),

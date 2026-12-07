@@ -376,8 +376,11 @@ describe('a server’s web side (0170)', () => {
     // browser's own key (0473 M6: never this browser's key), checked as the app's is, and her identity sealed for it,
     // the server passing it on unread. (Cy keeps hers in the app; a browser-only person's browser does this.)
     expect((await other.call('/auth/api/me')).body).toMatchObject({ shared: false, confirmed: true });
-    const fask = await other.call<{ box: string; present: string; vouch: { id: string; name: string; personKey: string } }>('/auth/api/approve-here/ask', { code: fp.body.code });
+    const fask = await other.call<{ browser: string; waited: number; box: string; present: string; vouch: { id: string; name: string; personKey: string } }>('/auth/api/approve-here/ask', { code: fp.body.code });
     expect(fask.body).toMatchObject({ box: box.publicKey, present: fourthKey.publicKey, vouch: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex') } });
+    // Which browser asks, and how long it has waited, for the person approving it (0473 W4).
+    expect(fask.body.waited).toBeGreaterThanOrEqual(0);
+    expect(typeof fask.body.browser).toBe('string');
     const keys = { v: 1 as const, id: cy.id, identity: 'ab'.repeat(32) };
     const proof = crypto.sign(Buffer.from(web.vouchMessage(fourthKey.publicKey, cy.id, fask.body.vouch.name)), cy.secretKey!).toString('hex');
     // Approved twice at once (0473 L9): the first stands, the other is refused.

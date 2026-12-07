@@ -731,7 +731,8 @@ export class Web {
         if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
         if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
         const v = await this.o.seats.vouched(seat.id);
-        return send(res, 200, { browser: p.browser, box: p.box ?? null, present: p.present ?? null, vouch: v ? { id: v.id, name: v.name, personKey: v.personKey } : null });
+        // The browser waiting, as it says, and how long it has waited (0473 W4): said to the person before they approve it.
+        return send(res, 200, { browser: p.browser, waited: Date.now() - p.created, box: p.box ?? null, present: p.present ?? null, vouch: v ? { id: v.id, name: v.name, personKey: v.personKey } : null });
       }
       if (path === '/approve-here' && method === 'POST') {
         this.mayChange(session);

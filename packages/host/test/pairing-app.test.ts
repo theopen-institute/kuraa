@@ -115,12 +115,29 @@ describe('pairing words in the app', () => {
     expect(offered.status).toBe(201);
     const { id, code } = (await offered.json()) as { id: string; code: string };
 
-    // The holder types them.
+    // The holder types them: what asks is said first, and nothing is signed for it until its person says it is theirs
+    // (0473 W4). Not theirs: nothing given, and the device's words still stand, to be typed again.
     process.env.KURAA_PERSON = join(homeA, 'person.json');
-    const added = await post(a, '/api/person/devices/add', { line: code });
+    const asks = async () => {
+      const r = await post(a, '/api/person/devices/add', { line: code });
+      expect(r.status).toBe(202);
+      return (await r.json()) as { asking: string; name: string; key: string };
+    };
+    const first = await asks();
+    expect(first.key).toMatch(/^[0-9a-f]{64}$/);
+    expect(typeof first.name).toBe('string');
+    const no = await post(a, '/api/person/asking', { asking: first.asking, yes: false });
+    expect(await no.json()).toEqual({ declined: true });
+    expect((await post(a, '/api/person/asking', { asking: first.asking, yes: true })).status).toBe(404);
+    process.env.KURAA_PERSON = join(homeB, 'person.json');
+    expect(await stateOf(b, id)).toBe('waiting');
+    expect(((await (await api(b, '/api/person')).json()) as { person: { identity: { id: string } | null } }).person.identity?.id).not.toBe(me.person.identity.id);
+    process.env.KURAA_PERSON = join(homeA, 'person.json');
+    const ask = await asks();
+    const added = await post(a, '/api/person/asking', { asking: ask.asking, yes: true });
     expect(added.status).toBe(200);
     const got = (await added.json()) as { key: string; name: string };
-    expect(got.key).toMatch(/^[0-9a-f]{64}$/);
+    expect(got).toEqual({ key: ask.key, name: ask.name });
 
     process.env.KURAA_PERSON = join(homeB, 'person.json');
     await expect.poll(() => stateOf(b, id)).toBe('paired');
@@ -143,7 +160,11 @@ describe('pairing words in the app', () => {
     expect(moveOffered.status).toBe(201);
     const move = (await moveOffered.json()) as { id: string; code: string };
     process.env.KURAA_PERSON = join(homeA, 'person.json');
-    const moved = await post(a, '/api/person/move', { line: move.code });
+    const moving = await post(a, '/api/person/move', { line: move.code });
+    expect(moving.status).toBe(202);
+    const moveAsk = (await moving.json()) as { asking: string; key: string };
+    expect(moveAsk.key).toBe(got.key);
+    const moved = await post(a, '/api/person/asking', { asking: moveAsk.asking, yes: true });
     expect(moved.status).toBe(200);
     expect(await moved.json()).toMatchObject({ key: got.key, person: { identity: { id: me.person.identity.id, keyHere: null } } });
     expect(JSON.parse(readFileSync(join(homeA, 'person.json'), 'utf8')).secretKey).toBeUndefined();

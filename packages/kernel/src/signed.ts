@@ -55,14 +55,41 @@ export interface Rotation {
   sig: string;
 }
 
-export type KeyEvent = Inception | Rotation;
+/**
+ * An event that hands an identity to a new key, made by its key now (0454: a change of the one place that holds it):
+ * the recovery key's commitment kept as it was, so the recovery key still takes the identity back from whoever moved it.
+ * Signed by the key it leaves (`from`, the identity's key now) and by the key it moves to, which so shows it is held.
+ */
+export interface Move {
+  v: 1;
+  t: 'mov';
+  id: string;
+  seq: number;
+  prior: string;
+  /** The identity's key before it: the event before's key, whose signature this is. */
+  from: string;
+  /** The key it moves to. From now on, the identity's key. */
+  key: string;
+  /** The hash of the key that may replace it: the event before's, unchanged. */
+  next: string;
+  /** The signing keys that are still the person's, as a rotation lists them: what the key before vouched for after this counts for nothing. Sorted. */
+  keep: string[];
+  at: number;
+  /** `from`'s signature over the rest, hex. */
+  sig: string;
+  /** `key`'s signature over the rest, hex. */
+  keySig: string;
+}
 
-/** An event as it is signed (without its signature). */
-export type UnsignedEvent = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'>;
+export type KeyEvent = Inception | Rotation | Move;
 
-/** The text an event's key signs. */
+/** An event as it is signed (without its signatures). */
+export type UnsignedEvent = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'> | Omit<Move, 'sig' | 'keySig'>;
+
+/** The text an event's key signs (a move's, both its keys). */
 export function eventBody(e: UnsignedEvent): string {
   if (e.t === 'icp') return signedText('kuraa-identity', e.v, e.t, e.key, e.next, e.at);
+  if (e.t === 'mov') return signedText('kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.from, e.key, e.next, signedList(e.keep), e.at);
   return signedText('kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, signedList(e.keep), e.at);
 }
 
@@ -70,7 +97,7 @@ export function eventBody(e: UnsignedEvent): string {
 export const nextDigestText = (key: string) => signedText('kuraa-next', key);
 
 /** What is hashed for an event's hash, signature and all: what the event after it names as `prior`. */
-export const eventHashText = (e: KeyEvent) => `${eventBody(e)}\0${signedText(e.sig)}`;
+export const eventHashText = (e: KeyEvent) => `${eventBody(e)}\0${e.t === 'mov' ? signedText(e.sig, e.keySig) : signedText(e.sig)}`;
 
 /** What is hashed for an identity's ID: its inception. */
 export const identityIdText = (icp: Inception) => `kuraa-identity-id\0${eventBody(icp)}`;

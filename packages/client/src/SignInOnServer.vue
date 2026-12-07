@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // Settings › You › Sign in on a server (0170): the code a server's sign-in page shows, approved here.
 // Asked first (which server, its key, as whom), then approved: your identity, on this computer,
-// vouches for the key of your seat there, and never leaves it. The browser then makes its passkey.
+// vouches for the key of your seat there, and never leaves it. The browser then makes its passkey. Said plainly
+// (0454): the browser waiting and how long ago it asked; its own key named among your devices once approved.
 import { ref } from 'vue';
 import type { ServerAsk } from './api.js';
 import type { PersonShell } from './shell.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ person: PersonShell }>();
+/** Approved: the browser's present key (0174), if it sent one, and what to call it among your devices (0454). */
+const emit = defineEmits<{ approved: [key: string, name: string] }>();
 const address = ref('');
 const code = ref('');
 const asked = ref<ServerAsk | null>(null);
@@ -31,7 +34,11 @@ async function approve(): Promise<void> {
   const why = await props.person.approveServer(address.value, code.value, asked.value.key);
   busy.value = false;
   if (why) error.value = why;
-  else done.value = true;
+  else {
+    done.value = true;
+    const a = asked.value;
+    if (a.present) emit('approved', a.present, S.person.browserKeyName(a.browser ?? S.person.aBrowser, a.name));
+  }
 }
 
 function cancel(): void {

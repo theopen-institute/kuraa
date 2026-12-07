@@ -159,7 +159,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   const elsewhere = shallowRef<YourWorkspace[]>([]);
   // Why one may be missing (0461): said where your settings are still arriving or your other devices are not connected.
   const elsewhereNote = shallowRef<string | null>(null);
-  // In a browser signed in to a server (0462): your other devices to be asked for theirs, in Add a workspace.
+  // In a browser signed in to a server (0467): your other devices to be asked for theirs, in Add a workspace.
   const elsewhereAsk = shallowRef(false);
   function loadElsewhere() {
     if (!ctx.canAdd.value) return;

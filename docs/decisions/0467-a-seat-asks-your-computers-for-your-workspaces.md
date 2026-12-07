@@ -1,4 +1,4 @@
-# 0462 · A browser on a server asks your computers for your workspaces
+# 0467 · A browser on a server asks your computers for your workspaces
 
 **Status: asked for by the owner (2026-12-07); built.** It extends
 [0376](0376-your-workspaces-on-all-your-computers.md) (your workspaces offered on your other computers) and
@@ -10,7 +10,7 @@ A report: *"The 'add workspace from ___' doesn't seem to work on web... works gr
 your workspaces on your other computers are offered (**Open “…” here…**, and in Add a workspace). In a browser signed
 in to a server (a seat, [0170](0170-signing-in-to-a-server-from-a-browser.md)), none ever were, and nothing said why:
 
-- the list in your settings is sealed with a key made from your identity's secret key, which a seat never has (0376:
+- the list in your settings is sealed (0376; with your settings key since 0454), whose key a seat never has (0376:
   *"no seat or server does"*), so it opened nothing;
 - `/hub/api/yours` was the hub owner's alone, and a seat's page is not its hub's owner, so it answered 403 before the
   list mattered.

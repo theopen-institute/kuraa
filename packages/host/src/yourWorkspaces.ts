@@ -7,23 +7,31 @@
 // - Written by each computer for what it holds: as a workspace opens here, as the store opens or changes, and every
 //   few minutes (a new secret, a new name, you taken out). Removed from this computer: this one taken off the entry,
 //   which stays. You out of a workspace (left, or taken out): its entry marked out.
-// - Sealed, with a key made from your identity's secret key, which each computer of yours holds and no seat or server
-//   does: a copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces
-//   you are in, nor find their devices. Your identity's key replaced (kel.ts): the entries sealed with the old one are
-//   sealed again by each computer that holds them, as they no longer open.
+// - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no seat or server does: a
+//   copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces you are
+//   in, nor find their devices. The key made anew: what opens only with a key before it (or, from before 0454, the key
+//   made from your identity's) is sealed again with it by each computer that holds the workspace.
 // - Nothing is copied on its own: the workspace menu offers each workspace this computer does not hold, and copies
-//   one when asked (Hub.copyFrom), from the computers of yours that hold it, the one that wrote itself there latest
-//   first.
-// - A seat of yours on a server (0462) cannot open them: asked from your browser, signed by your present key there,
+//   one when asked (Hub.copyFrom), from the computers of yours that hold it: one connected now first, else the one
+//   heard from latest.
+// - A holder says too which computer it is (its signing key, 0464), and says so again each day it is on: a computer
+//   of yours removed (its key revoked) is not offered and is taken off; one not heard from in a fortnight, as an app
+//   deleted and installed again leaves its old self, is not offered while another holder of it has been; and one
+//   that was this computer, before the workspace was taken off it some other way, is not offered here.
+// - A seat of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forSeat), or one workspace's entry (entryForSeat), and nothing else.
 import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
 import type { Person } from './peers/person.js';
-import { seal, unseal } from './sealing.js';
+import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
 
-/** The key the entries are sealed with: made from your identity's secret key, the same on each computer of yours. */
-export function workspacesKey(person: Pick<Person, 'secretKey'>): Buffer {
+/** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
+type Keys = Buffer | readonly Buffer[];
+const ring = (k: Keys): readonly Buffer[] => (Buffer.isBuffer(k) ? [k] : k);
+
+/** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
+export function workspacesKey(person: { secretKey: Buffer }): Buffer {
   return hkdf('sha256', person.secretKey, 'kuraa-your-workspaces', 'seal/1', 32);
 }
 
@@ -37,6 +45,8 @@ export interface YourWorkspace {
 export interface HeldHere extends YourWorkspace {
   key: string;
   device: string;
+  /** This computer's signing key (0464): which computer of yours it is, the same in each workspace it holds. */
+  signer?: string;
   /** Whether its policy has you in it; false only where it has a policy that does not. */
   inside: boolean;
 }
@@ -62,16 +72,16 @@ export interface YoursNow {
   /** Your other computers, as your settings' syncing knows them: connected now, else when last (ms since 1970; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
   /**
-   * On a seat (0462), which cannot read your list: `ask`, your computers are to be asked, as you confirm with your
+   * On a seat (0467), which cannot read your list: `ask`, your computers are to be asked, as you confirm with your
    * passkey (none listed yet); `asked`, the list is as they answered; `no-key`, this browser cannot confirm, so cannot ask.
    */
   ask?: 'ask' | 'asked' | 'no-key';
 }
 
-/** A workspace offered to a seat of yours that asked (0462): by name, and the computers of yours that hold it. */
+/** A workspace offered to a seat of yours that asked (0467): by name, and the computers of yours that hold it. */
 export type SeatOffered = Pick<Offered, 'id' | 'name' | 'on'>;
 
-/** What a seat of yours that asked for a workspace copies it by (0462): as a computer of yours would (copySource). */
+/** What a seat of yours that asked for a workspace copies it by (0467): as a computer of yours would (copySource). */
 export interface SeatEntry {
   src: DeviceSource;
   also: { key: string; name: string }[];
@@ -80,7 +90,7 @@ export interface SeatEntry {
 const isDevice = (v: unknown): v is { key: string; name: string } =>
   !!v && typeof v === 'object' && /^[0-9a-f]{64}$/.test(String((v as { key?: unknown }).key)) && typeof (v as { name?: unknown }).name === 'string';
 
-/** A list answered to a seat (0462), as the seat reads it: bounded, of the right shape; null where it is not. */
+/** A list answered to a seat (0467), as the seat reads it: bounded, of the right shape; null where it is not. */
 export function readSeatOffered(v: unknown): SeatOffered[] | null {
   if (!Array.isArray(v) || v.length > 2000) return null;
   const out: SeatOffered[] = [];
@@ -92,7 +102,7 @@ export function readSeatOffered(v: unknown): SeatOffered[] | null {
   return out;
 }
 
-/** An entry answered to a seat (0462), as the seat reads it, for the workspace it asked for; null where it is not one. */
+/** An entry answered to a seat (0467), as the seat reads it, for the workspace it asked for; null where it is not one. */
 export function readSeatEntry(v: unknown, id: string): SeatEntry | null {
   if (!v || typeof v !== 'object') return null;
   const { src, also } = v as { src?: { workspace?: unknown; from?: unknown; name?: unknown }; also?: unknown };
@@ -117,6 +127,24 @@ export interface WorkspacesChange {
   holders?: { id: string; key: string; sealed: string | null }[];
 }
 
+/** How often a holder says again that it holds a workspace, while it is on (0464). */
+export const HOLDER_REFRESH_MS = 24 * 60 * 60 * 1000;
+/** How long since a holder was last heard from before it is passed over, where another holder has been heard from since (0464). */
+export const HOLDER_STALE_MS = 14 * 24 * 60 * 60 * 1000;
+/** Seen this lately: connected now (a connected computer is seen now as it is asked). */
+const ONLINE_MS = 60 * 1000;
+
+/**
+ * What this computer knows of your computers (0464), by signing key: this one's, those your identity removed, and
+ * when each was last seen by your workspaces here (now, while connected; null: not seen here).
+ */
+export interface ComputersKnown {
+  now: number;
+  self?: string | undefined;
+  cut: ReadonlySet<string>;
+  seen: ReadonlyMap<string, number | null>;
+}
+
 const isString = (v: unknown): v is string => typeof v === 'string';
 function isYourWorkspace(v: unknown): v is YourWorkspace {
   if (!v || typeof v !== 'object') return false;
@@ -124,28 +152,50 @@ function isYourWorkspace(v: unknown): v is YourWorkspace {
   return isString(name) && !!w && isString(w.id) && isString(w.secret) && isString(w.branch) && (w.forkedFrom === null || isString(w.forkedFrom)) && (w.genesis === null || isString(w.genesis)) && Array.isArray(w.records);
 }
 
-/** An entry opened, or null where it is marked out or does not open with this key (another identity's key, changed). */
-function opened(key: Buffer, id: string, s: StoredWorkspace | undefined): YourWorkspace | null {
+/** An entry opened, and whether by the key sealed with now; null where it is marked out or opens with none of the keys. */
+function openedBy(keys: Keys, id: string, s: StoredWorkspace | undefined): { entry: YourWorkspace; now: boolean } | null {
   if (!s?.sealed) return null;
-  const v = unseal(key, s.sealed, workspaceSetting(id));
-  return isYourWorkspace(v) && v.workspace.id === id ? v : null;
+  const o = unsealAny(ring(keys), s.sealed, workspaceSetting(id));
+  return o && isYourWorkspace(o.value) && o.value.workspace.id === id ? { entry: o.value, now: o.by === 0 } : null;
+}
+const opened = (keys: Keys, id: string, s: StoredWorkspace | undefined): YourWorkspace | null => openedBy(keys, id, s)?.entry ?? null;
+
+/** What a holder says of itself: its name, and its computer's signing key (0464; none from an earlier release). */
+interface HolderSays {
+  name: string;
+  signer?: string;
 }
 
-/** A holder's name, or null where it was taken off, or does not open. */
-function holderName(key: Buffer, id: string, h: StoredWorkspace['holders'][number]): string | null {
+/** What a holder says, and whether it opened by the key sealed with now; null where it was taken off, or does not open. */
+function holderBy(keys: Keys, id: string, h: StoredWorkspace['holders'][number]): (HolderSays & { now: boolean }) | null {
   if (!h.sealed) return null;
-  const v = unseal(key, h.sealed, holderSetting(id, h.key)) as { name?: unknown } | null;
-  return v && isString(v.name) ? v.name : null;
+  const o = unsealAny(ring(keys), h.sealed, holderSetting(id, h.key));
+  const v = o?.value as { name?: unknown; signer?: unknown } | null | undefined;
+  return v && isString(v.name) ? { name: v.name, ...(isString(v.signer) ? { signer: v.signer } : {}), now: o!.by === 0 } : null;
 }
 
 /** The same workspace, as far as a copy goes: its records are taken again only as the rest changes. */
 const sameEntry = (a: YourWorkspace, b: YourWorkspace) =>
   a.name === b.name && a.workspace.secret === b.workspace.secret && a.workspace.branch === b.workspace.branch && a.workspace.genesis === b.workspace.genesis && a.workspace.forkedFrom === b.workspace.forkedFrom;
 
-/** What to change in the store for it to say what this computer holds; null where it says so already. */
-export function noting(key: Buffer, stored: Record<string, StoredWorkspace>, held: HeldHere[]): WorkspacesChange | null {
+/**
+/**
+ * What to change in the store for it to say what this computer holds (each holder said again once a day: 0464), and
+ * the holders that are computers your identity removed (`cut`, by signing key) taken off; null where it says so
+ * already. Sealed with the first of `keys`: what opens only with another is sealed again.
+ */
+export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held: HeldHere[], o: { now?: number; cut?: ReadonlySet<string> } = {}): WorkspacesChange | null {
+  const at = o.now ?? Date.now();
   const workspaces: Record<string, string | null> = {};
   const holders: NonNullable<WorkspacesChange['holders']> = [];
+  if (o.cut?.size) {
+    for (const [id, s] of Object.entries(stored)) {
+      for (const h of s.holders) {
+        const says = holderBy(keys, id, h);
+        if (says?.signer && o.cut.has(says.signer)) holders.push({ id, key: h.key, sealed: null });
+      }
+    }
+  }
   for (const h of held) {
     const id = h.workspace.id;
     const s = stored[id];
@@ -156,19 +206,39 @@ export function noting(key: Buffer, stored: Record<string, StoredWorkspace>, hel
       if (mine?.sealed) holders.push({ id, key: h.key, sealed: null });
       continue;
     }
-    const now = opened(key, id, s);
-    if (!now || !sameEntry(now, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name } satisfies YourWorkspace, workspaceSetting(id));
-    if (!mine || holderName(key, id, mine) !== h.device) holders.push({ id, key: h.key, sealed: seal(key, { name: h.device }, holderSetting(id, h.key)) });
+    const key = ring(keys)[0]!;
+    const now = openedBy(keys, id, s);
+    if (!now || !now.now || !sameEntry(now.entry, h)) workspaces[id] = seal(key, { workspace: h.workspace, name: h.name } satisfies YourWorkspace, workspaceSetting(id));
+    const says = mine ? holderBy(keys, id, mine) : null;
+    if (!mine || !says || !says.now || says.name !== h.device || says.signer !== h.signer || at - mine.at >= HOLDER_REFRESH_MS) {
+      holders.push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });
+    }
   }
   return Object.keys(workspaces).length || holders.length ? { workspaces, holders } : null;
 }
 
-/** A workspace's holders that open, the latest first. */
-function holdersOf(key: Buffer, id: string, s: StoredWorkspace): { key: string; name: string }[] {
-  return s.holders
-    .map((h) => ({ key: h.key, name: holderName(key, id, h), at: h.at }))
-    .filter((h): h is { key: string; name: string; at: number } => h.name !== null)
-    .sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : 1))
+/**
+ * A workspace's holders that open, as worth copying from (0464): a computer your identity removed, or this computer
+ * (it does not hold the workspace, or it would not be asked), left out; one not heard from in a fortnight left out
+ * where another has been; one connected now first, then the one heard from latest (its own word in the store, or
+ * seen by your workspaces here). Without `known`, all that open, the latest to write itself there first.
+ */
+function holdersOf(keys: Keys, id: string, s: StoredWorkspace, known?: ComputersKnown): { key: string; name: string }[] {
+  let all = s.holders
+    .map((h) => ({ key: h.key, says: holderBy(keys, id, h), at: h.at }))
+    .filter((h): h is { key: string; says: HolderSays & { now: boolean }; at: number } => h.says !== null)
+    .map((h) => {
+      const signer = h.says.signer;
+      const seen = signer ? (known?.seen.get(signer) ?? null) : null;
+      return { key: h.key, name: h.says.name, signer, heard: Math.max(h.at, seen ?? 0), online: !!known && seen !== null && known.now - seen < ONLINE_MS };
+    });
+  if (known) {
+    all = all.filter((h) => !h.signer || (!known.cut.has(h.signer) && h.signer !== known.self));
+    const fresh = all.filter((h) => known.now - h.heard < HOLDER_STALE_MS);
+    if (fresh.length) all = fresh;
+  }
+  return all
+    .sort((a, b) => Number(b.online) - Number(a.online) || b.heard - a.heard || (a.key < b.key ? -1 : 1))
     .map(({ key: k, name }) => ({ key: k, name }));
 }
 
@@ -176,12 +246,12 @@ function holdersOf(key: Buffer, id: string, s: StoredWorkspace): { key: string; 
  * The workspaces your store lists that this computer does not hold (by workspace id) and a computer of yours does, or
  * that a backup of yours keeps (`backups`, by workspace id: 0445).
  */
-export function offered(key: Buffer, stored: Record<string, StoredWorkspace>, heldHere: Set<string>, backups: ReadonlyMap<string, string[]> = new Map()): Offered[] {
+export function offered(key: Keys, stored: Record<string, StoredWorkspace>, heldHere: Set<string>, backups: ReadonlyMap<string, string[]> = new Map(), known?: ComputersKnown): Offered[] {
   const out: Offered[] = [];
   for (const [id, s] of Object.entries(stored)) {
     if (heldHere.has(id)) continue;
     const entry = opened(key, id, s);
-    const on = entry ? holdersOf(key, id, s) : [];
+    const on = entry ? holdersOf(key, id, s, known) : [];
     const kept = backups.get(id) ?? [];
     if (entry && (on.length || kept.length)) out.push({ id, name: entry.name, on: on.map((h) => h.name), ...(kept.length ? { backups: kept } : {}) });
   }
@@ -189,15 +259,15 @@ export function offered(key: Buffer, stored: Record<string, StoredWorkspace>, he
 }
 
 /** A workspace's entry in your store, where it opens and is not marked out. */
-export function entryOf(key: Buffer, stored: Record<string, StoredWorkspace>, id: string): YourWorkspace | null {
+export function entryOf(key: Keys, stored: Record<string, StoredWorkspace>, id: string): YourWorkspace | null {
   return opened(key, id, stored[id]);
 }
 
 /** What a workspace in your store is copied by: its entry, and the computers of yours to copy it from, the latest first. */
-export function copySource(key: Buffer, stored: Record<string, StoredWorkspace>, id: string): { src: DeviceSource; also: { key: string; name: string }[] } | null {
+export function copySource(key: Keys, stored: Record<string, StoredWorkspace>, id: string, known?: ComputersKnown): { src: DeviceSource; also: { key: string; name: string }[] } | null {
   const s = stored[id];
   const entry = s && opened(key, id, s);
-  const on = entry ? holdersOf(key, id, s) : [];
+  const on = entry ? holdersOf(key, id, s, known) : [];
   if (!entry || !on.length) return null;
   const [first, ...also] = on;
   return { src: { workspace: entry.workspace, from: first!, name: entry.name }, also };
@@ -214,6 +284,8 @@ export interface YourWorkspacesOptions {
   heldIds: () => Promise<Set<string>>;
   /** Whether a kind of backup (`sync-git.git`) is on for you here: those a workspace may be copied from (0445). All, where not said. */
   backupOn?: () => Promise<(kind: string) => boolean>;
+  /** Your computers as this one knows them (0464): which to offer a workspace from, and in what order. None: all, the latest first. */
+  computers?: () => Promise<ComputersKnown | null>;
   log: (m: string) => void;
 }
 
@@ -228,9 +300,15 @@ export class YourWorkspaces {
 
   constructor(private readonly o: YourWorkspacesOptions) {}
 
-  private async key(): Promise<Buffer | null> {
+  /**
+   * The keys entries open with: your settings key first (made where this computer has none: the first of yours to seal
+   * anything), then those it replaced, then the one made from your identity's key before 0454. Null without your identity.
+   */
+  private async key(): Promise<Buffer[] | null> {
     const person = await this.o.person();
-    return person ? workspacesKey(person) : null;
+    if (!person) return null;
+    const now = await ensureSealKey();
+    return [now, ...(await sealKeys()).filter((k) => !k.equals(now)), ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
   }
 
   /** The store made to say what this computer holds: once at a time, one more after if asked meanwhile. */
@@ -258,7 +336,8 @@ export class YourWorkspaces {
     const key = await this.key();
     const stored = await store?.workspaces();
     if (!store || !key || !stored) return;
-    const change = noting(key, stored, await this.o.held());
+    const known = await this.known();
+    const change = noting(key, stored, await this.o.held(), known ? { now: known.now, cut: known.cut } : {});
     if (change) await store.changeWorkspaces(change);
   }
 
@@ -278,7 +357,7 @@ export class YourWorkspaces {
     if (!store || !key || !stored) return null;
     const backups = new Map<string, string[]>();
     for (const b of await this.backups(store)) backups.set(b.workspace, [...(backups.get(b.workspace) ?? []), shownBackup(b.url)]);
-    return offered(key, stored, await this.o.heldIds(), backups);
+    return offered(key, stored, await this.o.heldIds(), backups, await this.known());
   }
 
   /**
@@ -292,35 +371,52 @@ export class YourWorkspaces {
     if (!store || !key || !stored || (await this.o.heldIds()).has(id)) return null;
     const entry = entryOf(key, stored, id);
     if (!entry) return null;
-    const devices = copySource(key, stored, id);
+    const devices = copySource(key, stored, id, await this.known());
     const backups = (await this.backups(store)).filter((b) => b.workspace === id);
     return devices || backups.length ? { entry, devices, backups } : null;
   }
 
   /**
-   * For a seat of yours that asked (0462): the workspaces your list names that a computer of yours holds and the seat
+   * For a seat of yours that asked (0467): the workspaces your list names that a computer of yours holds and the seat
    * does not (`held`, by their own ids), by name and where; never the backups' addresses, nor anything sealed.
    */
   async forSeat(held: string[]): Promise<SeatOffered[]> {
     const { key, stored } = await this.openedHere();
-    return offered(key, stored, new Set(held)).filter((o) => o.on.length).map(({ id, name, on }) => ({ id, name, on }));
+    return offered(key, stored, new Set(held), new Map(), await this.knownForSeat()).filter((o) => o.on.length).map(({ id, name, on }) => ({ id, name, on }));
   }
 
-  /** For a seat of yours that asked for one (0462): what it is copied by, from the computers of yours that hold it. */
+  /**
+   * Your computers as `known` has them (0464), for a seat's ask (0467): this computer among them, heard from now, as
+   * the seat copies from it too (offered here leaves it out, as here it holds what it holds).
+   */
+  private async knownForSeat(): Promise<ComputersKnown | undefined> {
+    const k = await this.known();
+    if (!k?.self) return k;
+    return { ...k, self: undefined, seen: new Map(k.seen).set(k.self, k.now) };
+  }
+
+  /** For a seat of yours that asked for one (0467): what it is copied by, from the computers of yours that hold it. */
   async entryForSeat(id: string, held: string[]): Promise<SeatEntry> {
     if (held.includes(id)) throw new Error('that workspace is there already');
     const { key, stored } = await this.openedHere();
-    const found = copySource(key, stored, id);
+    const found = copySource(key, stored, id, await this.knownForSeat());
     if (!found) throw new Error('that workspace is on no computer of yours');
     return found;
   }
 
-  /** The key and your store's list, where both are here; why not (thrown) where not. */
-  private async openedHere(): Promise<{ key: Buffer; stored: Record<string, StoredWorkspace> }> {
+  /** The keys and your store's list, where both are here; why not (thrown) where not. */
+  private async openedHere(): Promise<{ key: Keys; stored: Record<string, StoredWorkspace> }> {
     const key = await this.key();
     const stored = await this.o.store()?.workspaces();
     if (!key || !stored) throw new Error('this computer does not keep your list of workspaces');
     return { key, stored };
+  }
+
+  private async known(): Promise<ComputersKnown | undefined> {
+    return (await this.o.computers?.().catch((e: Error) => {
+      this.o.log(`your workspaces: could not tell which of your computers are about: ${e.message}`);
+      return null;
+    })) ?? undefined;
   }
 
   /** Your backups, of the kinds a backup may be copied from here (`backupKinds`). */

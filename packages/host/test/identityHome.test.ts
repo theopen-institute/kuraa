@@ -1,0 +1,120 @@
+// Where the identity's secret half is kept (0454, step 4): in the system's key store under an app, never in its file;
+// in memory alone under an app with no key store; in its file for development and a host with no app; and pasted for
+// one act where the device has it nowhere.
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { useKeyStore } from '../src/credentials.js';
+import { createPerson, deleteKeys, exportPerson, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, readPerson, recoverPerson, recoveryLine, vouchFor, withIdentityLine } from '../src/peers/person.js';
+
+/** A stand-in for the system's key store: names to secrets. */
+function fakeStore() {
+  const kept = new Map<string, string>();
+  return {
+    kept,
+    get: async (name: string) => kept.get(name) ?? null,
+    set: async (name: string, secret: string) => void kept.set(name, secret),
+    remove: async (name: string) => void kept.delete(name),
+  };
+}
+
+const onFile = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+const SIGNING = 'ab'.repeat(32);
+
+describe('the identity’s key, where it is kept (0454)', () => {
+  const before = process.env.KURAA_PERSON;
+  let file = '';
+  beforeEach(() => {
+    file = join(mkdtempSync(join(tmpdir(), 'kuraa-identity-home-')), 'person.json');
+    process.env.KURAA_PERSON = file;
+  });
+  afterEach(() => {
+    identityUnderApp(false);
+    useKeyStore(null);
+    process.env.KURAA_PERSON = before;
+  });
+
+  it('is in the key store under an app, the file keeping the public half and the store’s name for it', async () => {
+    const store = fakeStore();
+    useKeyStore(store, () => undefined, 'people/ada/');
+    identityUnderApp(true, false);
+    expect(identityHome()).toBe('store');
+    const made = await createPerson('Ada');
+    const kept = onFile(file);
+    expect(kept.secretKey).toBeUndefined();
+    expect(kept.keyStore).toBe(`people/ada/identity/${made.publicKey.toString('hex')}`);
+    expect(readFileSync(file, 'utf8')).not.toContain(identityKeyOf(made).secretKey.toString('hex'));
+    expect(store.kept.get(kept.keyStore as string)).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    const read = (await readPerson())!;
+    expect(read.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+    // Recovered: the key it was replaced by is taken out of the store, the recovery key (its key now) put in.
+    const recovered = await recoverPerson((await recoveryLine())!, []);
+    const after = onFile(file);
+    expect(after.keyStore).toBe(`people/ada/identity/${recovered.publicKey.toString('hex')}`);
+    expect([...store.kept.keys()]).toEqual([after.keyStore]);
+    // Signed out: the store's copy goes with the file.
+    await deleteKeys();
+    expect(store.kept.size).toBe(0);
+  });
+
+  it('is moved out of a file from before into the key store as it is first read', async () => {
+    const made = await createPerson('Bo');
+    expect(onFile(file).secretKey).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    const store = fakeStore();
+    useKeyStore(store, () => undefined);
+    identityUnderApp(true, false);
+    const read = (await readPerson())!;
+    expect(read.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+    expect(onFile(file).secretKey).toBeUndefined();
+    expect(store.kept.get(onFile(file).keyStore as string)).toBe(identityKeyOf(made).secretKey.toString('hex'));
+  });
+
+  it('stays in its file from before under an app with no key store: the only copy is not let go of', async () => {
+    const made = await createPerson('Gil');
+    identityUnderApp(true, false);
+    expect((await readPerson())!.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+    expect(onFile(file).secretKey).toBe(identityKeyOf(made).secretKey.toString('hex'));
+  });
+
+  it('is in memory alone under an app with no key store, never in its file', async () => {
+    identityUnderApp(true, false);
+    expect(identityHome()).toBe('memory');
+    const made = await createPerson('Cy');
+    expect(onFile(file).secretKey).toBeUndefined();
+    expect(onFile(file).keyStore).toBeUndefined();
+    expect((await readPerson())!.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+  });
+
+  it('is asked for where this device has it nowhere (beside the app that keeps it), pasted for one act alone', async () => {
+    useKeyStore(fakeStore(), () => undefined);
+    identityUnderApp(true, false);
+    const made = await createPerson('Fay');
+    const line = exportPerson(made);
+    // Another program's host on this computer (`pnpm dev`): no app, so no key store.
+    identityUnderApp(false);
+    useKeyStore(null);
+    const here = (await readPerson())!;
+    expect(here.id).toBe(made.id);
+    expect(here.secretKey).toBeNull();
+    expect(() => vouchFor(here, SIGNING)).toThrow(IdentityKeyNeeded);
+    expect(() => exportPerson(here)).toThrow(IdentityKeyNeeded);
+    const inAct = await withIdentityLine(line, async () => vouchFor((await readPerson())!, SIGNING));
+    expect(inAct.personKey).toBe(made.publicKey.toString('hex'));
+    expect((await readPerson())!.secretKey).toBeNull();
+    // Written again here (renamed, say), the file still names where the app keeps it.
+    const { renamePerson } = await import('../src/peers/person.js');
+    await renamePerson('Fay B');
+    expect(onFile(file).keyStore).toBe(`identity/${made.publicKey.toString('hex')}`);
+  });
+
+  it('stays in its file for development, and on a host with no app', async () => {
+    useKeyStore(fakeStore(), () => undefined);
+    identityUnderApp(true, true);
+    expect(identityHome()).toBe('file');
+    identityUnderApp(false);
+    expect(identityHome()).toBe('file');
+    const made = await createPerson('Eve');
+    expect(onFile(file).secretKey).toBe(identityKeyOf(made).secretKey.toString('hex'));
+  });
+});

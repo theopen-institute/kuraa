@@ -78,6 +78,7 @@ export function personKeys() {
 }
 export type { Person, Vouched } from './peers/person.js';
 export { personFile } from './peers/person.js';
+export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } from './peers/keyKinds.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
 export { forSeat, youDir, type YouSource } from './youStore.js';

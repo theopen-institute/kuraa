@@ -1,5 +1,5 @@
-// A seat asking its person's own computers for their workspaces (0462). A seat (0170) cannot read the list of
-// your workspaces in your settings: it is sealed with a key made from your identity's secret key (0376), which no server
+// A seat asking its person's own computers for their workspaces (0467). A seat (0170) cannot read the list of
+// your workspaces in your settings: it is sealed with your settings key (0376, 0454), which no seat or server
 // holds. So, as you ask from the browser, the seat asks your computers it is connected to through your settings (`yours`,
 // on their control channel), and they answer: which workspaces they know of that the seat does not hold (`list`), or
 // what one of them is copied by (`entry`: its secret and the devices that hold it), which the seat then copies as any

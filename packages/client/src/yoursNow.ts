@@ -3,7 +3,7 @@
 // device listing a workspace it holds) shows without anything else to do. With the list, how far this device has
 // heard from your others, so a list that lacks a workspace says why it may: not yet heard from where it is.
 //
-// In a browser signed in to a server (0462), the server cannot read the list: your computers are asked for it, as you
+// In a browser signed in to a server (0467), the server cannot read the list: your computers are asked for it, as you
 // confirm with your passkey (ask), and it lists what they answered.
 import { onBeforeUnmount, onMounted, ref, shallowRef, type Ref } from 'vue';
 import type { HubApi, YoursNow } from './hubApi.js';
@@ -13,7 +13,7 @@ import { S } from './strings.js';
 /** How often a shown list asks again. */
 export const YOURS_POLL_MS = 10_000;
 
-/** Asking your computers for the list (0462): under way, and why it failed, where it did. */
+/** Asking your computers for the list (0467): under way, and why it failed, where it did. */
 export interface YoursAsking {
   asking: Ref<boolean>;
   error: Ref<unknown>;
@@ -65,7 +65,7 @@ export function yoursSyncLine(now: YoursNow, at = Date.now()): string | null {
   if (now.arriving) return S.settings.yoursArriving;
   if (!now.computers.length) return null;
   const online = now.computers.filter((c) => c.online).map((c) => c.name);
-  // Asked rather than synced (0462): connected is all there is to say; not connected, that one must be on to be asked.
+  // Asked rather than synced (0467): connected is all there is to say; not connected, that one must be on to be asked.
   if (now.ask) {
     if (online.length) return S.settings.yoursAskConnected(online);
     const last = Math.max(0, ...now.computers.map((c) => c.lastSeen ?? 0));
@@ -77,7 +77,7 @@ export function yoursSyncLine(now: YoursNow, at = Date.now()): string | null {
 }
 
 /**
- * In a browser signed in to a server (0462): what to say of asking your computers, and whether it can be asked; null
+ * In a browser signed in to a server (0467): what to say of asking your computers, and whether it can be asked; null
  * where there is nothing to ask (not such a browser, or no computer of yours known to it).
  */
 export function yoursAskLine(now: YoursNow): { text: string; button: string | null } | null {

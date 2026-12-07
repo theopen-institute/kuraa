@@ -38,8 +38,8 @@ describe('yoursShown', () => {
   });
 });
 
-// In a browser signed in to a server (0462): your computers asked for the list, as you confirm with your passkey.
-describe('asked in a browser on a server (0462)', () => {
+// In a browser signed in to a server (0467): your computers asked for the list, as you confirm with your passkey.
+describe('asked in a browser on a server (0467)', () => {
   const macbook = { name: 'MacBook', online: true, lastSeen: at };
   it('offers to ask, then again, saying what they answered; or why it cannot', () => {
     expect(yoursAskLine({ workspaces: [], arriving: false, computers: [macbook], ask: 'ask' }))

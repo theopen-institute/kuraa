@@ -7,7 +7,7 @@ Interprets [0035](0035-identities-and-signing-keys.md), [0066](0066-permissions-
 [0454](0454-one-place-holds-your-identity.md); the server vault, [0455](0455-your-identity-in-a-server-vault.md).
 
 **Status: reviewed with the owner (2026-12-07); the fixes below made, in the order given (C1, H1, H3, M1, M4, M5,
-L1–L6), but for H2, M2, M3 and M6, which come with 0454.** The owner asked
+L1–L6); H2, M2, M3 and M6 made with 0454.** The owner asked
 for a review of identity management, "first for conceptual overview and then low level security for bugs", and, once
 it was given: *"We'll fix the bugs right after this high level review is done."*
 
@@ -69,6 +69,10 @@ settled by which rotation a device took first (not the same everywhere) or by th
 would try again until theirs is lower). It needs a word every device can judge, the person's own devices' as
 witnesses, written with 0454's move event, which shares the question. Until then, a dispute needs the recovery key used
 twice, which 0454 makes much less likely by taking the recovery key off the device that holds the identity.
+**Settled with 0454 (step 6):** each device witnesses the changes in its person's log (`witness` records); at a fork,
+the change more of the person's signing keys witnessed is followed (`witnessSettle`), a key that witnessed both counting
+for neither; an even count is a dispute, as before. And what the replaced key revoked can be undone in the recovery,
+which H1's fix left to signing in again: the person ticks the keys that were not theirs to remove.
 
 **H3 · A recovery in the browser that fails can shut a browser-only person out for good (checked).**
 `Seats.recoverInBrowser` writes the rotated log, and empties passkeys, sessions and the vault, before the new passkey is

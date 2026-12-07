@@ -34,7 +34,7 @@ export interface WorkspaceMenuState {
    */
   elsewhereNote?: string | null;
   /**
-   * In a browser signed in to a server (0462): your other devices not yet asked for your workspaces, as the server cannot
+   * In a browser signed in to a server (0467): your other devices not yet asked for your workspaces, as the server cannot
    * see them; an item opening Add a workspace, where they are asked.
    */
   elsewhereAsk?: boolean;

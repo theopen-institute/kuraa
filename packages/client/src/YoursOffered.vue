@@ -2,7 +2,7 @@
 // Your workspaces on your other devices and not on this one (0376), each with its Copy here… (the app's, which asks
 // first), and under them how far this device has heard from your others (0461). Shown by Settings › You, the page
 // with no workspace open, and the Add workspace dialog, each asking for the list as it shows it (yoursNow.ts). In a
-// browser signed in to a server (0462), with Ask your other devices…, as the server cannot see the list itself.
+// browser signed in to a server (0467), with Ask your other devices…, as the server cannot see the list itself.
 import { computed } from 'vue';
 import ErrorBanner from './ErrorBanner.vue';
 import type { YourWorkspace, YoursNow } from './hubApi.js';
@@ -14,7 +14,7 @@ const props = defineProps<{
   /** Said where none is offered: in Settings, that every one is here (where this device is in touch with your others, or has none). */
   none?: boolean;
   testid: string;
-  /** Asking your other devices (0462): under way, and why it failed. */
+  /** Asking your other devices (0467): under way, and why it failed. */
   asking?: boolean;
   askError?: unknown;
 }>();

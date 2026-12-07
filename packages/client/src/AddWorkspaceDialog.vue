@@ -6,9 +6,10 @@
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
 // openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
-// by the app's Open here…, which asks first.
+// by the app's Open here…, which asks first. Under a new one's name, your servers to hand it to (0442), and a repository
+// to make for its backup where a token for a site that makes them is kept (0466: GitHub's), each ticked at first.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
+import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -31,12 +32,19 @@ const error = shallowRef<unknown>(null);
 // Your servers (0442): a box for each under the name, ticked where new workspaces go to it; read as the dialog opens.
 const servers = shallowRef<YourServer[]>([]);
 const ticked = ref<string[]>([]);
+// Repositories to make for its backup (0466): a box for each, ticked, so that a new workspace is backed up as it is made.
+const offers = shallowRef<BackupOffer[]>([]);
+const backups = ref<string[]>([]);
 onMounted(async () => {
+  void props.hub.backupOffers().catch(() => []).then((o) => {
+    offers.value = o;
+    backups.value = o.map((x) => x.key);
+  });
   servers.value = (await props.hub.yourServers().catch(() => null)) ?? [];
   ticked.value = servers.value.filter((s) => s.newWorkspaces).map((s) => s.key);
 });
-/** Made, but not every server ticked took it: said before it opens. */
-const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[] } | null>(null);
+/** Made, but not every server ticked took it, or a repository ticked was not made: said before it opens. */
+const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[]; unbacked: BackupMade[] } | null>(null);
 
 /** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
 const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
@@ -88,7 +96,7 @@ const slowText = computed(() => {
 });
 
 function onEscape() {
-  // Made already (0442: a server ticked did not take it): it opens, rather than being left unseen.
+  // Made already (0442: a server ticked did not take it; 0466: nor a repository): it opens, rather than being left unseen.
   if (made.value) emit('added', made.value.workspace);
   else if (!busy.value) emit('cancel');
 }
@@ -109,11 +117,16 @@ async function submit() {
   try {
     let w: HubWorkspace;
     if (mode.value === 'new') {
-      const { servers: given, ...created } = await props.hub.create(name.value, servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key));
+      const { servers: given, backups: backed, ...created } = await props.hub.create(
+        name.value,
+        servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
+        offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
+      );
       w = created;
       const failed = (given ?? []).filter((g) => g.error);
-      if (failed.length) {
-        made.value = { workspace: w, failed };
+      const unbacked = (backed ?? []).filter((b) => b.error);
+      if (failed.length || unbacked.length) {
+        made.value = { workspace: w, failed, unbacked };
         return;
       }
     }
@@ -184,12 +197,29 @@ async function submit() {
         </label>
         <p class="naming-hint">{{ S.addWorkspace.addServerAbout }}</p>
       </fieldset>
-      <div v-if="made" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
+      <!-- A repository made for its backup (0466): ticked where a token for its site is kept. -->
+      <fieldset v-if="mode === 'new' && offers.length && !made" class="add-workspace-servers" data-testid="add-workspace-backups">
+        <template v-for="o in offers" :key="o.key">
+          <label class="check">
+            <input v-model="backups" type="checkbox" :value="o.key" :disabled="busy" :data-testid="`add-workspace-backup:${o.site}`">
+            {{ o.label }}
+          </label>
+          <p class="naming-hint">{{ S.addWorkspace.backupAbout(o.site) }}</p>
+        </template>
+      </fieldset>
+      <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
         <p>{{ S.addWorkspace.serversFailed }}</p>
         <ul>
           <li v-for="g in made.failed" :key="g.key">{{ S.addWorkspace.serverFailed(g.name, g.error ?? '') }}</li>
         </ul>
         <p>{{ S.addWorkspace.serversRetry }}</p>
+      </div>
+      <div v-if="made && made.unbacked.length" class="naming-hint" role="status" data-testid="add-workspace-backups-failed">
+        <p>{{ S.addWorkspace.backupsFailed }}</p>
+        <ul>
+          <li v-for="b in made.unbacked" :key="b.key">{{ S.addWorkspace.backupFailed(b.label, b.error ?? '') }}</li>
+        </ul>
+        <p>{{ S.addWorkspace.backupsRetry }}</p>
       </div>
       <div v-if="busy && mode === 'join'" class="naming-hint" role="status" data-testid="add-workspace-progress">
         <p>{{ stepText }}</p>

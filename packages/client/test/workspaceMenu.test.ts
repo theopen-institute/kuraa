@@ -59,7 +59,7 @@ describe('the workspaces menu', () => {
     const items = menu([], { elsewhere, opened });
     const offered = items.find((i) => i.testid === 'workspace-yours:f00dfeedf00dfeed')!;
     expect(items.indexOf(offered)).toBe(workspaces.length);
-    expect(offered.label).toBe('Open “Grant” here… (on MacBook and iPhone)');
+    expect(offered.label).toBe('Copy “Grant” here from MacBook or iPhone…');
     expect(offered.divided).toBe(true);
     offered.run();
     expect(opened).toEqual(['f00dfeedf00dfeed']);

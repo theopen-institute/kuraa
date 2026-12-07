@@ -1,5 +1,5 @@
-// A seat asks its person's computers for their workspaces (0462): it cannot read the list in their settings (sealed with
-// a key from their identity's secret, 0376), so, as they confirm in the browser with the present key only it holds
+// A seat asks its person's computers for their workspaces (0467): it cannot read the list in their settings (sealed with
+// their settings key, 0376, 0454), so, as they confirm in the browser with the present key only it holds
 // (0174), a computer of theirs answers with the names, then with one workspace's entry, which the seat copies as any
 // device of theirs does. An ask the server could make itself (not signed by a present key), or one answered already,
 // is refused.
@@ -116,7 +116,7 @@ async function seat(ada: Person, source: Parameters<typeof forSeat>[0]) {
   return { h, call, you, signing, browser, confirmed, stop };
 }
 
-describe('a seat asks your computers for your workspaces (0462)', () => {
+describe('a seat asks your computers for your workspaces (0467)', () => {
   it('lists them as your laptop answers, once you confirm, and copies one from it', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');

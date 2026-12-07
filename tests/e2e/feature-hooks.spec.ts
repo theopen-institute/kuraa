@@ -222,12 +222,13 @@ test('what is typed while the document is opened again goes into it, in the text
   await expect(page.getByTestId('status')).toContainText('Connected');
   const editor = page.getByTestId('editor');
   const first = editor.locator('p', { hasText: 'First words.' });
-  const typedWhileOpening = async (on: boolean, text: string) => {
+  const typedWhileOpening = async (on: boolean, ...keys: string[]) => {
     holding = true;
     const reopening = new Promise<void>((resolve) => (asked = resolve));
     await turn(on);
     await reopening;
-    await page.keyboard.type(text);
+    // Text typed, or a key pressed (Backspace).
+    for (const k of keys) await (k === 'Backspace' ? page.keyboard.press(k) : page.keyboard.type(k));
     holding = false;
     await expect(page.locator('.editor-scroll[data-features="marks"]')).toHaveCount(on ? 1 : 0, { timeout: 15_000 });
   };
@@ -235,7 +236,8 @@ test('what is typed while the document is opened again goes into it, in the text
     // In the text.
     await first.click();
     await page.keyboard.press(KEYS.lineEnd);
-    await typedWhileOpening(true, ' More.');
+    // A Backspace inside a line, among the keys: done too, not lost while the letters around it are typed.
+    await typedWhileOpening(true, ' Mora', 'Backspace', 'e.');
     await expect(first).toHaveText('First words. More.');
     // In the title.
     const title = editor.locator('h1.editor-title');

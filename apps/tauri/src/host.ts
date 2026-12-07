@@ -163,7 +163,10 @@ const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(dirn
 async function startOwnHub(person: PersonStart): Promise<RunningHub> {
   // The port and access code it had last time, so a browser it was opened in finds it again (0244); the same for
   // everyone on the computer, whose page then only loads again as they switch (0402).
-  const address = await hubAddress(ADDRESS);
+  // Someone signed in beside the window's person (0479): an address of their own, kept in their data, so a page of
+  // theirs finds it again.
+  const kept = person.alongside ? join(person.data, 'hub-address.json') : ADDRESS;
+  const address = await hubAddress(kept);
   // The first person's preferences and list where they always were; each other's in their own folder of the app's data,
   // and their workspaces in a folder by their name beside the first person's (0402).
   const first = person.folder === FIRST;
@@ -213,13 +216,13 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
     },
     log: (m) => console.log(`[hub] ${m}`),
   });
-  keepPort(ADDRESS, started.url, started.token);
+  keepPort(kept, started.url, started.token);
   console.log(`[desktop] hub ${started.url} on ${started.hub.root}`);
   return started;
 }
 
 /** This app's hub: the signed-in person's (0402), one at a time. */
-const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), log: (m) => console.log(`[desktop] ${m}`) });
+const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), memory, log: (m) => console.log(`[desktop] ${m}`) });
 
 /** This app's hub, started if it is not running (or the one starting). */
 const ensureHub = (): Promise<RunningHub> => device.ensure();
@@ -341,7 +344,7 @@ void onNewerVersion(() => tell({ event: 'newer' }));
 // One runs a newer release, speaking the same protocol (0099): looked for now too, as installed apps would later.
 void onNewerRelease(() => tell({ event: 'newer' }));
 // An error nothing caught: said, every workspace's edits saved that can be, and the app goes on; errors coming too fast quit, saving first.
-lastResort({ log: (m) => console.error(`[kuraa] ${m}`), save: async () => device.current?.hub.saveAll(), stop: () => void quit() });
+lastResort({ log: (m) => console.error(`[kuraa] ${m}`), save: async () => void (await Promise.all(device.all().map((h) => h.hub.saveAll()))), stop: () => void quit() });
 // Signals stop it as quitting does (a terminal's Ctrl+C, the system shutting down).
 process.on('SIGINT', () => void quit());
 process.on('SIGTERM', () => void quit());

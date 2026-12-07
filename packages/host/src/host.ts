@@ -268,6 +268,11 @@ export interface HostOptions {
    */
   personFile?: string;
   /**
+   * Whether the git program is beside libgit2 for this host's repository, as its person set it (0283's `gitProgram`):
+   * each hub's own (0479). Default: useGitProgram's, the process's.
+   */
+  gitProgram?: boolean;
+  /**
    * A workspace file may be opened in this computer's own app for its kind, from the app (0301: open-files.ts). A hub
    * turns it on while it listens only on this computer (0047), and is not a server: whoever uses it is at this computer.
    */
@@ -575,7 +580,7 @@ export class Host {
     this.memory = options.memory ?? new DeviceMemory();
     this.stopMemory = this.memory.onShort((level) => this.memoryShort(level));
     const identity = options.identity;
-    this.git = repositoryAt(this.dir);
+    this.git = repositoryAt(this.dir, {}, options.gitProgram === undefined ? {} : { program: options.gitProgram });
     if (identity) this.git.setAuthor(identity);
     const formats = options.types ?? standardTypes;
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));

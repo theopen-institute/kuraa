@@ -1345,7 +1345,6 @@ export class Hub {
     if (!h) throw new HttpError(404, 'No such workspace here');
     const peers = await h.peersForInvites();
     await h.ensureName();
-    const before = new Set((await peers.links()).map((l) => l.id));
     let link: string;
     try {
       link = await peers.inviteLink({ hours: 24 * 7, once: true, role: 'server' });
@@ -1355,8 +1354,8 @@ export class Hub {
     try {
       await this.servers.give(serverKey, link, this.joinName() ?? (await this.deviceName()).name);
     } catch (e) {
-      const made = (await peers.links()).filter((l) => !before.has(l.id));
-      for (const l of made) await peers.revokeLink(l.id).catch(() => undefined);
+      // Only its own: another made meanwhile (an admin's, in People) lets in whom it was made for.
+      await peers.revokeLink(decodeLink(link).id).catch(() => undefined);
       throw e;
     }
   }

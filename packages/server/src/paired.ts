@@ -68,10 +68,14 @@ const send = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
+/** Not listening for what is handed to it (Paired.offer). */
+class NotListening extends Error {}
+
 export class Paired {
   private readonly file: string;
   private pairings: Pairing[] = [];
   private listener: { close(): Promise<void> } | null = null;
+  private listening: Promise<void> | null = null;
   private readonly offers = new Map<string, { offer: PairOffer; state: 'waiting' | OfferEnd; at: number }>();
   private writing: Promise<void> = Promise.resolve();
   /** Its owner and admins (0451). */
@@ -89,8 +93,21 @@ export class Paired {
       return Array.isArray(v.pairings) ? v.pairings.filter((p): p is Pairing => !!p && typeof p.id === 'string' && ID.test(p.id) && typeof p.hash === 'string' && typeof p.at === 'number') : [];
     }, () => []);
     await this.people.start();
-    const { addKeyPair, listenForAdds } = await serverAdds();
-    this.listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r, who) => this.answer(r, who), log: this.o.log });
+    await this.listen();
+  }
+
+  /** Listening for requests, if it is not yet: one try at a time. */
+  private listen(): Promise<void> {
+    if (this.listener) return Promise.resolve();
+    this.listening ??= (async () => {
+      try {
+        const { addKeyPair, listenForAdds } = await serverAdds();
+        this.listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r, who) => this.answer(r, who), log: this.o.log });
+      } finally {
+        this.listening = null;
+      }
+    })();
+    return this.listening;
   }
 
   async close(): Promise<void> {
@@ -123,9 +140,13 @@ export class Paired {
 
   /**
    * A new pairing offered by words, for ten minutes: kept here once its line is taken. With a role (0451), a claim to
-   * it instead: whoever takes the words, and asks as their identity, has it.
+   * it instead: whoever takes the words, and asks as their identity, has it. None where it is not listening for what
+   * is handed to it (no DHT when it started, and still none): paired, every hand-off would be "not reached".
    */
   async offer(role?: ServerPeopleRole): Promise<{ id: string; code: string; expires: number }> {
+    await this.listen().catch((e: Error) => {
+      throw new NotListening(`This server is not listening for workspaces handed to it (${e.message}), so it pairs with no one: start it again where it reaches the network (server join still works)`);
+    });
     const { newClaim, newPairing, serverLine, addKeyPair } = await serverAdds();
     const { OFFER_MS, offerPairing } = await pairingWords();
     const now = Date.now();
@@ -228,8 +249,16 @@ export class Paired {
     if (route === 'POST /hub/api/server/pair') {
       // With a role (0451): words making whoever takes them its owner or an admin.
       const { role } = await readSmallJson(req).catch(() => ({}) as Record<string, unknown>);
-      if (role !== undefined && role !== 'owner' && role !== 'admin') send(res, 400, { error: 'A role is owner or admin' });
-      else send(res, 201, await this.offer(role as ServerPeopleRole | undefined));
+      if (role !== undefined && role !== 'owner' && role !== 'admin') {
+        send(res, 400, { error: 'A role is owner or admin' });
+        return true;
+      }
+      try {
+        send(res, 201, await this.offer(role as ServerPeopleRole | undefined));
+      } catch (e) {
+        if (!(e instanceof NotListening)) throw e;
+        send(res, 503, { error: e.message });
+      }
       return true;
     }
     const offered = /^\/hub\/api\/server\/pair\/([A-Za-z0-9_-]{8,64})$/.exec(url.pathname);

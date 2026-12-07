@@ -257,7 +257,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     throw e;
   }
   // Its pairings (0442): people who hand it workspaces from their own computers. Not started (no DHT): said, and the
-  // server goes on, taking workspaces by `server join` as before.
+  // server goes on, taking workspaces by `server join` as before; `server pair` tries again, and offers no words while
+  // it is not listening.
   const paired = new Paired({
     data,
     signing,
@@ -267,7 +268,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     log: o.log,
   });
   part.use((req, res, url) => paired.api(req, res, url));
-  await paired.start().catch((e: Error) => o.log?.(`pairings: not listening for workspaces handed over (${e.message}); server join still works`));
+  await paired.start().catch((e: Error) => o.log?.(`pairings: not listening for workspaces handed over (${e.message}); tried again at the next server pair, and server join still works`));
   // The web side (0170): seats, certificates, then the listener. Not started: the server stops, saying why.
   let web: RunningServer['web'];
   let certs: Certificates | null = null;

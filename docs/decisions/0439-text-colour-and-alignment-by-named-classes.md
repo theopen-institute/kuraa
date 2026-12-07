@@ -65,6 +65,21 @@ readable there, not coloured. Columns and image sizes are so already.
   as one paragraph's text), where before it was raw source. A span inside a span is still raw source: one span mark
   holds all of a stretch's classes.
 
+## The document's classes and the seal (0426)
+
+The named classes are the document's own, written by its author in the file (`.red`, `.text-center`), not class names
+format-pandoc draws: they are never put on the page as classes, only in a span's, a div's or a heading's
+`data-classes` attribute, and format-pandoc's styles select them by that attribute under one of its own classes
+(`.format-pandoc-div[data-classes~="text-center"]`). So they need no `format-pandoc-` prefix, and component-test's class
+check (0426 §3: every selector names one of the component's own classes) needs no list of a format's document classes
+allowed bare: nothing on the page is styled by a bare `.red`, and an author's class can never collide with the app's.
+
+As first built, a heading's alignment was selected as `.ProseMirror h1[data-classes~="text-center"]` (and so on to
+`h6`), which names none of format-pandoc's classes, and the seal's check refused it (component-test's sealed test, on
+main after 7545644d). Candidate 0.24.1 (f8bf76ba) gave a heading with attributes format-pandoc's own class,
+`format-pandoc-heading`, and selected it as the div is selected; that is the rule above, kept, rather than an allowed
+list, which would have let a format style the page's bare classes.
+
 ## Themes: 1.8
 
 `kuraa.theme` 1.8 adds 18 colours, `text-<colour>` and `bg-<colour>` for each of the nine, light and dark, in the theme
@@ -82,7 +97,15 @@ images and columns. Exports are not themed: they take Kuraa's light colours, as 
 |---|---|---|
 | HTML, EPUB | an inline `style` on the span or div (`color`, `background-color`), its classes kept | `text-align` on the div |
 | PDF (Typst) | `#text(fill: …)[…]` and `#highlight(fill: …)[…]` around a span's text; on a div, `#set text(fill: …)` and a `#block(fill: …)` | `#align(…)[…]`; justified, `#set par(justify: true)` |
-| Word | a character style for each span's colours (**Red Text**, **Yellow Background**, **Red Text, Yellow Background**), given its colour and shading in `styles.xml` after pandoc makes it; a div's colours on each of its paragraphs' text | a paragraph style for each (**Text Left**, **Text Centre**, **Text Right**, **Text Justified**) on each paragraph of the div; headings, lists and tables in it keep their own |
+| Word | a character style for each span's colours (**Red Text**, **Yellow Background**, **Red Text, Yellow Background**), given its colour and shading in `styles.xml` after pandoc makes it; a div's colours on each of its paragraphs' text | a paragraph style for each (**Text Left**, **Text Centre**, **Text Right**, **Text Justified**) on each paragraph of the div; a heading's alignment, its own or its div's, on the heading's paragraph itself (`w:jc`), its Heading style kept; lists and tables in it keep their own |
+
+A heading's alignment in Word was at first left out (found by the review after 0.24.0): pandoc gives a heading its
+**Heading N** style whatever it asks for (a `custom-style` on a heading is not read) and whatever div it is in, so
+neither `# Title {.text-center}` nor a heading the Alignment menu put in `::: text-center` was aligned, though HTML and
+PDF had both. Now the renderer marks an aligned heading for Word (a comment in its text, `<!--kuraa-align:center-->`),
+and after pandoc writes the file it puts the alignment on that heading's own paragraph (`w:jc`, after its style) and
+takes the mark out (`lookWordHeadings`). The heading keeps its style, so Word's outline, its contents and pandoc's
+numbering stay as they were; the alignment is the paragraph's own, as Word does when a heading is centred by hand.
 
 ## Imports
 

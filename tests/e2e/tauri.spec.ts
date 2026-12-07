@@ -378,10 +378,8 @@ test('renders after downloading pandoc when first needed, and saves what it rend
 });
 
 test('saves two downloads asked for at once, each where the person says, and none where they cancel (0446)', async () => {
-  // WebView2 is Chromium, which holds a page's second download begun with no gesture since the first behind a question
-  // (multiple automatic downloads) nobody answers here: the second never reaches the app. Not 0446's re-entry, which
-  // was a Mac's; to be answered by the app (WebView2's PermissionRequested), seen on the candidate for 0.24.1.
-  test.skip(process.platform === 'win32', 'WebView2 holds a second automatic download behind its own question.');
+  // On Windows too: WebView2, as Chromium, holds a page's second download begun with no click since the first behind a
+  // question of its own (multiple automatic downloads), which the app answers (desktop.rs, on_permission_request).
   const dir = makeRepo();
   const app = await launchTauri({ args: ['--open', dir, '--engine', 'none'], timings: TIMINGS });
   try {
@@ -500,6 +498,35 @@ test('updates: Check for Updates… says this copy does not update itself; a rea
     await app.waitFor(inPage(`return ($t('release-notes')?.querySelector('h2')?.textContent ?? '') === 'What’s new in Kuraa 9.9.10 to 9.9.12';`));
     expect(await app.evaluate<string[]>(inPage(`return [...$t('release-notes').querySelectorAll('.release-notes-version')].map((h) => h.textContent.trim());`))).toEqual(['Kuraa 9.9.12', 'Kuraa 9.9.11', 'Kuraa 9.9.10']);
     expect(await app.evaluate<string>(inPage(`return $t('release-notes').querySelector('[data-version="9.9.11"] h2:not(.release-notes-version)')?.textContent ?? '';`))).toBe('Update every device');
+  } finally {
+    await app.quit();
+  }
+});
+
+test('⌘W closes the tab in the main window, and the focused window elsewhere; Close Window closes the focused window (0444)', async () => {
+  const dir = makeRepo();
+  const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
+  // notes.md's tab, as the page has it (the strip drawn only while there are several).
+  const notesTab = () => app.evaluate<boolean>(inPage(`return !!$t('tab:notes.md');`));
+  try {
+    await openNotes(app);
+    expect(await notesTab()).toBe(true);
+    // ⌘W (File › Close this tab's keys) with Updates focused: Updates closes, and the main window keeps its tab.
+    await app.menu('updates');
+    await expect.poll(() => app.windows()).toContain('updates');
+    await app.menu('kuraa:core:close-tab', { focused: 'updates' });
+    await expect.poll(() => app.windows()).toEqual(['main']);
+    expect(await notesTab()).toBe(true);
+    // Close Window (⇧⌘W) with Updates focused: Updates closes, not the main window.
+    await app.menu('updates');
+    await expect.poll(() => app.windows()).toContain('updates');
+    await app.menu('close-window', { focused: 'updates' });
+    await expect.poll(() => app.windows()).toEqual(['main']);
+    expect(await notesTab()).toBe(true);
+    // ⌘W in the main window: its tab closes, and the window stays.
+    await app.menu('kuraa:core:close-tab', { focused: 'main' });
+    await expect.poll(() => notesTab()).toBe(false);
+    expect(await app.windows()).toEqual(['main']);
   } finally {
     await app.quit();
   }

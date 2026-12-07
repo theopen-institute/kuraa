@@ -35,8 +35,11 @@ export interface Launched {
   windows(): Promise<string[]>;
   /** Whether a window is shown, as the system has it (a page's own visibilityState is not, in WebView2). */
   visible(window?: string): Promise<boolean>;
-  /** Choose an item of the app's menu, by its id (menu.rs). */
-  menu(id: string): Promise<void>;
+  /**
+   * Choose an item of the app's menu, by its id (menu.rs): for the focused window, or for `focused`, as if that window
+   * had the keys (the tests' windows, out of sight, have none).
+   */
+  menu(id: string, o?: { focused?: string }): Promise<void>;
   /** The next folder dialog picks `path` (null: cancelled). */
   answerFolder(path: string | null): Promise<void>;
   /** The next question asking `asking` is answered so. */
@@ -300,11 +303,11 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
     windows: () => ask<string[]>({ op: 'windows' }),
     visible: (window = 'main') => ask<boolean>({ op: 'visible', window }),
     // One of Kuraa's items (0369): chosen once the page has put it in the menu bar, as its components load.
-    async menu(id) {
+    async menu(id, o = {}) {
       const end = Date.now() + 15_000;
       for (;;) {
         try {
-          return await ask({ op: 'menu', id });
+          return await ask({ op: 'menu', id, ...(o.focused ? { focused: o.focused } : {}) });
         } catch (e) {
           if (!(e instanceof Error) || !e.message.includes('no item') || Date.now() > end) throw e;
           await new Promise((r) => setTimeout(r, 100));

@@ -132,7 +132,11 @@ mod control {
                 if id.starts_with("kuraa:") && !crate::menu::has_kuraa(&id) {
                     return Err(format!("no item {id} in the menu bar"));
                 }
-                crate::menu::chose(app, &id);
+                // For the window a test says has the keys (its windows, out of sight, have none), else the focused one.
+                match s("focused") {
+                    Some(label) => crate::menu::chose_for(app, &id, Some(app.get_webview_window(&label).ok_or(format!("no window {label}"))?)),
+                    None => crate::menu::chose(app, &id),
+                }
                 Ok(Value::Null)
             }
             Some("folder") => {

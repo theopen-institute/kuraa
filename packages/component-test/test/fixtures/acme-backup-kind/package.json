@@ -1,0 +1,24 @@
+{
+  "name": "@acme/kuraa-backup-kind",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "acme.backup",
+    "label": "Backup kind",
+    "host": "./dist/host.js",
+    "brings": {
+      "features": ["acme.backup"]
+    },
+    "requires": {
+      "kuraa.host": "6.0",
+      "kuraa.host.credentials": "1.0"
+    },
+    "uses": {
+      "kuraa.backup-kinds": "1.0"
+    }
+  },
+  "peerDependencies": {
+    "@kuraa-writer/host-kit": ">=1.0.0"
+  }
+}

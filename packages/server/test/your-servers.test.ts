@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { personKeys, startHub, type Person, type RunningHub } from '@kuraa-writer/host';
+import { personKeys, readInviteLink, startHub, type Person, type RunningHub } from '@kuraa-writer/host';
 import { listServer, pairedServer, pairServer, peopleServer, startServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -156,4 +156,25 @@ describe('your servers (0442)', () => {
     expect((await laptop.call(`/hub/api/servers/${s.key}`, { method: 'DELETE' })).body).toEqual({ unpaired: true, left: true });
     expect(await peopleServer(s.data)).toEqual({ owner: { id: bob.id, name: 'Bob' }, admins: [] });
   }, 240_000);
+
+  it('takes back only its own link where a hand-off fails, not one an admin made meanwhile', async () => {
+    const ada = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const notes = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
+    const id = notes.body.workspace.id;
+    type Links = { links(): Promise<{ id: string; state: string }[]>; inviteLink(o: { hours: number; once: boolean }): Promise<string> };
+    const hub = laptop.h.hub as unknown as { hosts: Map<string, { host: { peersForInvites(): Promise<Links> } }>; servers: { give(): Promise<void> } };
+    const peers = await hub.hosts.get(id)!.host.peersForInvites();
+    // The server not reached; meanwhile Ada invites someone from People.
+    let theirs = '';
+    hub.servers.give = async () => {
+      theirs = (await readInviteLink(await peers.inviteLink({ hours: 24, once: true }))).id;
+      throw new Error('The server was not reached');
+    };
+    expect((await laptop.call(`/hub/api/servers/${'5'.repeat(64)}/add/${id}`, { method: 'POST' })).status).not.toBe(200);
+    const links = await peers.links();
+    expect(links).toHaveLength(2);
+    expect(links.find((l) => l.id === theirs)?.state).toBe('active');
+    expect(links.find((l) => l.id !== theirs)?.state).toBe('revoked');
+  }, 120_000);
 });

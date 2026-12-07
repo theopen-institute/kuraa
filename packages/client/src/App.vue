@@ -668,7 +668,7 @@ async function openIn(id: string, p?: string): Promise<boolean> {
 const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(({ workspace: id, path: p }) => void openIn(id, p));
 if (stopNoticeOpen) onBeforeUnmount(stopNoticeOpen);
 
-// A workspace file's row dragged out of the page, into the Finder or another app, copies the file there (0439): where
+// A workspace file's row dragged out of the page, into the Finder or another app, copies the file there (0469): where
 // the app gives drags files and the workspace is on this computer.
 onBeforeUnmount(
   followDragsOut({

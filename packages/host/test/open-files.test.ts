@@ -68,7 +68,7 @@ describe('opening a file in its own app (0301)', () => {
   });
 });
 
-describe('a file dragged out of the page into another app (0439)', () => {
+describe('a file dragged out of the page into another app (0469)', () => {
   let dir: string;
   let running: RunningHost;
   const clients: HeadlessClient[] = [];

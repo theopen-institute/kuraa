@@ -47,7 +47,7 @@ pub fn platform_report() -> Value {
     }
     // Links to Kuraa from other apps (0391, step 2).
     report.insert("links".into(), json!("1.0"));
-    // Files dragged out of the page into other apps (0439), where the webview's drags can be given them: a Mac's.
+    // Files dragged out of the page into other apps (0469), where the webview's drags can be given them: a Mac's.
     if crate::drag_out::offered() {
         report.insert("dragOut".into(), json!("1.0"));
     }
@@ -244,7 +244,7 @@ pub fn links_take(app: AppHandle, webview: Webview) -> Result<Vec<String>, Strin
     Ok(crate::links::take())
 }
 
-/// The files of the drag under way, for other apps to take a copy of (0439): from this app's own pages alone, as they
+/// The files of the drag under way, for other apps to take a copy of (0469): from this app's own pages alone, as they
 /// are this computer's. Not async, so it and the drag's end are run in the order the page said them.
 #[tauri::command]
 pub fn drag_out(app: AppHandle, webview: Webview, paths: Vec<String>) -> Result<(), String> {
@@ -252,7 +252,7 @@ pub fn drag_out(app: AppHandle, webview: Webview, paths: Vec<String>) -> Result<
     crate::drag_out::carry(paths)
 }
 
-/// The drag is over (0439).
+/// The drag is over (0469).
 #[tauri::command]
 pub fn drag_out_end(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, OWN)?;

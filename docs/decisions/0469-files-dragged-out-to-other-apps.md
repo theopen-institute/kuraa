@@ -1,4 +1,4 @@
-# 0439 · Files dragged out of the sidebar into other apps
+# 0469 · Files dragged out of the sidebar into other apps
 
 > Asked by the owner (2026-12-06): *"It should be possible to drag files from the sidebar to a non-kuraa app or
 > desktop."*

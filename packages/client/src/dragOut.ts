@@ -1,4 +1,4 @@
-// Files dragged out of the page into other apps (0439): a workspace file's drag (a row of the sidebar's, of a set's),
+// Files dragged out of the page into other apps (0469): a workspace file's drag (a row of the sidebar's, of a set's),
 // let go in the Finder, on the desktop or in a mail being written, copies the file there. Where the app around the page
 // can give a drag files (`platform.dragOut`: the desktop app on a Mac) and the files are on this computer (the host
 // opens files here, `opensFiles`): as the drag starts, the host is asked where the file is (writing its open text

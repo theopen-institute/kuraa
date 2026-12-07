@@ -72,7 +72,7 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
   menuBar: {
     set: (menus) => invoke('menu_bar_set', { menus: (Array.isArray(menus) ? (menus as MenuBarMenu[]) : []).map(withAccelerators) }),
   },
-  // Files dragged out of the page into other apps (0439), for the app's own pages alone: the files a drag is of, and
+  // Files dragged out of the page into other apps (0469), for the app's own pages alone: the files a drag is of, and
   // its end. Each a command the app runs in turn, so an end never comes before its drag's files.
   dragOut: {
     carry: (paths) => invoke('drag_out', { paths: Array.isArray(paths) ? paths.map(String) : [] }),

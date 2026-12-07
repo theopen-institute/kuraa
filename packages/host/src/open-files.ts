@@ -8,7 +8,7 @@
 //
 //   GET  /api/open-file?path=   how it would be opened: { how: 'app' | 'folder' }; 404 where the host opens no files
 //   POST /api/open-file?path=   opened so
-//   POST /api/drag-out?path=    a file or folder dragged out of the page into another app (0439): where it is on this
+//   POST /api/drag-out?path=    a file or folder dragged out of the page into another app (0469): where it is on this
 //                               computer, { path }, its open texts written first; 404 where the host opens no files
 //
 // A file dragged out is copied by the app it is let go in (the system makes it a copy): nothing is run.

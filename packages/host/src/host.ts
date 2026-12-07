@@ -1545,7 +1545,7 @@ export class Host {
 
   /**
    * The open texts at a path (each under it, for a folder) written to their files now, rather than in a moment: for a
-   * copy taken from the disk (0439, a file dragged out of the page). One that cannot be written is copied as it was.
+   * copy taken from the disk (0469, a file dragged out of the page). One that cannot be written is copied as it was.
    */
   async writeOpen(path: string): Promise<void> {
     await this.serial(async () => {

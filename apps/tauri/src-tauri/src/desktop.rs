@@ -403,7 +403,7 @@ pub fn run() {
                 })
                 .on_download(move |_, event| download(&downloads, event))
                 .build()?;
-            // A file's row dragged out of the page, into the Finder or another app, copies the file there (0439).
+            // A file's row dragged out of the page, into the Finder or another app, copies the file there (0469).
             #[cfg(target_os = "macos")]
             let _ = window.with_webview(|w| crate::drag_out::install(w.inner()));
             // The pages' own background, so nothing flashes white before the first one shows.

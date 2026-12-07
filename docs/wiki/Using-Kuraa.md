@@ -310,7 +310,7 @@ file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or f
 workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
-([decision 0439](../decisions/0439-files-dragged-out-to-other-apps.md)). Right-click a file for
+([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). Right-click a file for
 **Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
 **Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
 Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu. A file is deleted at once, with **Undo** in the

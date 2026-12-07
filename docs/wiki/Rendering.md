@@ -6,7 +6,7 @@ runs; **Update when saved** renders it again each time it is saved. **Export as*
 renders that format and saves the file (Export… puts the focus on these; [0114](../decisions/0114-export-is-the-one-item.md)). The header's `output:` (or `format:`) settings apply, as do
 `toc`, `number-sections`, `reference-doc` and `cover-image` at its top level.
 
-**Export styles** ([0470](../decisions/0470-export-styles.md)) say how a Markdown document looks to its readers, in
+**Export styles** ([0471](../decisions/0471-export-styles.md)) say how a Markdown document looks to its readers, in
 every format, kept in the workspace so that everyone who exports it gets the same file. A style is a folder in
 `.kuraa/styles/`, its name the style's, with a `style.yml` and the files it names beside it:
 

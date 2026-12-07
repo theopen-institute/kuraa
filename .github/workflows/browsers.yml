@@ -1,6 +1,6 @@
 # The browser tests (decision 0122), in each engine people browse with: Chromium
 # (Chrome, Edge, Windows' WebView2), WebKit (Safari, and the webview of a Tauri app
-# on macOS and Linux) and Firefox, on every push to main, to a release candidate
+# on macOS and Linux) and Firefox, on every push to ci/main (main as merged here, pushed after each merge: 0470), to a release candidate
 # (candidate/**, 0237, 0272; not its release commit, versions alone: the changes
 # job) and every pull request. A workflow of its own, not part
 # of Check: pnpm release releases only a commit it passed on (0228), while the
@@ -10,7 +10,7 @@ name: "CI: Browsers"
 
 on:
   push:
-    branches: [main, 'candidate/**']
+    branches: ['ci/**', 'candidate/**']
   pull_request:
 
 permissions:
@@ -18,7 +18,9 @@ permissions:
 
 concurrency:
   group: browsers-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to ci/main (0470) waits for the run before it to end, not cancels it: the newest push waits, the ones between are
+  # skipped. A candidate, a pull request: the newest push cancels the run before it.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/heads/ci/') }}
 
 jobs:
   # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these

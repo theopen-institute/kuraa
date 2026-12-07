@@ -18,7 +18,7 @@
 //   toc: true               a table of contents
 //   numbering: chapters     Chapter 1: …; or sections: 1, 1.1, …
 //   separator: "#"          between documents with no heading between them
-//   style: manuscript       its export style (0470: .kuraa/styles/manuscript/)
+//   style: manuscript       its export style (0471: .kuraa/styles/manuscript/)
 //   reference-doc: templates/manuscript.docx    a Word book's styles (workspace path)
 //   cover-image: art/cover.jpg                  an EPUB's cover (workspace path)
 //
@@ -39,7 +39,7 @@ export type Numbering = (typeof NUMBERINGS)[number];
 
 /** A Word document a Word book may take its styles from; an image an EPUB may have on its cover (0106). */
 export const isTemplate = (path: string): boolean => /\.docx$/i.test(path);
-/** An export style's id (0470): its folder's name in .kuraa/styles/, as render-pandoc reads it. */
+/** An export style's id (0471): its folder's name in .kuraa/styles/, as render-pandoc reads it. */
 export const STYLE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const isCoverImage = (path: string): boolean => /\.(png|jpe?g|gif|svg|webp)$/i.test(path);
 
@@ -65,7 +65,7 @@ export interface FolderCompile {
   toc: boolean;
   numbering: Numbering | null;
   separator: string | null;
-  /** Its export style's id (0470), in place of the workspace's default. */
+  /** Its export style's id (0471), in place of the workspace's default. */
   style: string | null;
   /** Workspace paths: a Word template, an EPUB's cover. */
   referenceDoc: string | null;

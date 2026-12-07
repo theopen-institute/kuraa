@@ -1,43 +1,55 @@
 # Releasing
 
 ```sh
+node scripts/ci-main.mjs        # first: how CI stands on main as merged here (ci/main), and since which merges it fails
 pnpm release --candidate 0.2.0  # candidate/v0.2.0 at main's tip here, pushed: CI tests it
-pnpm release 0.2.0              # once it passes; or 0.3.0-beta.1 for a pre-release; --dry-run says what it would do
-pnpm release 0.2.0 --when-green # or: GitHub releases it once it passes, with nothing here awake
-pnpm release 0.2.0 --at <commit>  # a commit of origin's main other than the newest tested
+pnpm release 0.2.0              # released on green: at once if it passed, else by GitHub once it does; 0.3.0-beta.1 for a pre-release
+pnpm release 0.2.0 --at <commit>  # a commit of origin's main that passed, other than main's tip; --dry-run says what it would do
 ```
+
+**Main between releases** ([0470](../decisions/0470-ci-between-releases-and-one-way-to-release.md)). Chats merge into
+`main` here and do not push it; after each merge, merge-to-main runs `git config claude.afterMerge`, which here is `node
+scripts/ci-main.mjs --push`: `main` as it is here, pushed to origin's `ci/main`, a branch that only follows it.
+**Check**, **Tauri**, **Browsers** and **iOS** run there (and on candidates, and pull requests; not on `main`, which is
+pushed only as a release starts). A run on `ci/main` is not cancelled by the next push: it goes on to its end, and the
+newest push waits. `node scripts/ci-main.mjs` says how each stands there, and for one failing, the merges between the
+commit it last passed on and the first it failed on: where to look, before a candidate fails on it. Once, in the main
+checkout: `git config claude.afterMerge "node scripts/ci-main.mjs --push"`.
 
 Every release goes out from its candidate branch, `candidate/v0.2.0`
 ([0228](../decisions/0228-against-a-main-that-moves.md),
 [0272](../decisions/0272-every-release-from-its-candidate.md)). `pnpm release --candidate 0.2.0` makes
 it at `main`'s tip here (`--at` names another commit of `main`), in a worktree of its own
-(`.claude/worktrees/candidate-v0.2.0`), and pushes it. It first pushes `main` itself, as it is here, so that GitHub
-has it: the Release workflow runs as `main` on GitHub has it
+(`.claude/worktrees/candidate-v0.2.0`), and pushes it, saying first how CI stands on `ci/main`. It first pushes `main`
+itself, as it is here, so that GitHub has it: the Release workflow runs as `main` on GitHub has it
 ([0416](../decisions/0416-a-release-starts-by-pushing-main.md)). Only forward: if GitHub's `main` has commits this
-one lacks, it stops. **Check**, **Tauri** and **Browsers** run on the candidate, in
-runs that pushes to `main` do not cancel. If something fails, commit the fix there and push it
-([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
-pushed until its fix is; one that passed all three already needs no candidate.
+one lacks, it stops. Check, Tauri and Browsers run on the candidate, in runs of its own. If something fails, commit the
+fix there and push it ([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
+pushed until its fix is; one that passed all three already (on `ci/main`) needs no candidate: `pnpm release 0.2.0`
+releases it.
 
-`pnpm release 0.2.0` then releases the candidate's tip, once all three passed on it; with no candidate, the
-newest commit of origin's `main` they passed on since the last release (`--at` names another; `--untested`
-takes it as it is, a flaky browser test, say). It makes a commit on top of it that sets the app's version
-(`apps/tauri/package.json`) and the kits' (below) and nothing else, tags it `v0.2.0`, and pushes the two alone, to
-`candidate/v0.2.0` and the tag; it says what origin's `main` has after the commit released, left for the
-next. Tauri and Browsers skip that commit (`scripts/version-only.mjs`): its parent passed them. The
-candidate branch here is moved to it (or made at it, in its worktree), and `merge-to-main` there brings the
-version, and any fix, into `main`.
+`pnpm release 0.2.0` releases the candidate's tip **on green** ([0452](../decisions/0452-a-release-made-on-green.md),
+0470): with the notes written, it checks now what it can (the notes, the libgit2 pin, the version, the kits). Where CI
+has passed on the tip it releases at once; where something failed it refuses. While CI still runs, it leaves the notes
+on the candidate (a git note in `refs/notes/release`) and stops, and GitHub releases it once all three pass, so no
+computer need be awake for it. With no candidate, it releases origin's `main` tip (main here, pushed as it starts) if
+all three passed on it, else says to make a candidate of it; `--at` names another commit that passed, and `--untested`
+takes one as it is (a flaky browser test, say), at once. `--when-green` is as with nothing said, but refuses where there
+is no candidate.
 
-**Released on green** ([0452](../decisions/0452-a-release-made-on-green.md)): `pnpm release 0.2.0 --when-green`, with
-the notes written, checks now what it can (the notes, the libgit2 pin, the version, the kits) and asks GitHub to
-release the candidate once CI passes on it, so no computer need be awake for it. Where CI has passed already it
-releases at once; where something failed it refuses. Otherwise it leaves the notes on the candidate (a git note in
-`refs/notes/release`) and stops. The **Release: on green** workflow runs each time Check, Tauri or Browsers finishes on
-a candidate; once all three have passed on its tip, it runs `pnpm release 0.2.0 --on-green`, which makes the release
-commit and tag with those notes and pushes them, as `pnpm release` would here. A fix pushed to the candidate after
+The release is a commit on top of the commit tested that sets the app's version (`apps/tauri/package.json`) and the
+kits' (below) and nothing else, tagged `v0.2.0`; the two are pushed alone, to `candidate/v0.2.0` and the tag, and it
+says what origin's `main` has after the commit released, left for the next. Tauri and Browsers skip that commit
+(`scripts/version-only.mjs`): its parent passed them. The candidate branch here is moved to it (or made at it, in its
+worktree), and `merge-to-main` there brings the version, and any fix, into `main`.
+
+The **Release: on green** workflow runs each time Check, Tauri or Browsers finishes on a candidate; once all three have
+passed on its tip, where a release was asked for, it runs `pnpm release 0.2.0 --on-green`, which makes the release
+commit and tag with the notes left and pushes them, as `pnpm release` would here. A fix pushed to the candidate after
 the asking is released with them; something that fails holds it until it passes (fixed, or re-run). Its run's log says
 what it did. Once it is out, `pnpm release 0.2.0` here brings the candidate's branch to the release, and
-`merge-to-main` there brings it into `main`. It pushes with the `RELEASE_PUSH_TOKEN` secret (below).
+`merge-to-main` there brings it into `main`. It pushes with the `RELEASE_PUSH_TOKEN` secret (below): before leaving the
+notes, `pnpm release` refuses where GitHub has none, and says when it was set over eleven months ago.
 
 The kits' packages (`@kuraa-writer/feature-kit`, `format-kit`, `run-kit`) are versioned by their tables of points
 ([0403](../decisions/0403-one-manifest-versioned-points.md), step 7): a kit whose points changed since the last
@@ -54,7 +66,8 @@ breaks told. CI's Check workflow runs the same comparison (`pnpm compat`) on eve
 
 Its notes are written first ([0261](../decisions/0261-release-notes-written-before-releasing.md)). The
 first run drafts them into `release-notes/v0.2.0.md` in the main checkout and stops. The draft has a warning
-when devices on the last version and this one no longer work together, the decision records added, and
+when devices on the last version and this one no longer work together (or, where the protocol changed and
+they still sync, says so, for you to say what an older device misses), the decision records added, and
 every merge (`node scripts/release-notes.mjs v0.1.0 v0.2.0` shows the draft for any range). Write them for
 the people who will install it, delete the draft's first line, and run the same command again: the notes go
 in the tag's message, and the Release workflow publishes them, on the release's page and in `latest.json`, so

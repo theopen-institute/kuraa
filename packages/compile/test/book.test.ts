@@ -125,7 +125,7 @@ describe('a book’s own settings (0106)', () => {
     { kind: 'document', level: 2, title: null, text: 'The tide.\n' },
   ];
 
-  it('gives its title page, table of contents, numbered sections, export style (0470), Word template and cover in its header', () => {
+  it('gives its title page, table of contents, numbered sections, export style (0471), Word template and cover in its header', () => {
     const book = joinBook({ title: 'The Coast', subtitle: 'A "novel"', author: 'Ada Byron', toc: true, numbering: 'sections', style: 'manuscript', referenceDoc: 'reference.docx', cover: 'cover.png' }, []);
     expect(book).toBe('---\ntitle: "The Coast"\nsubtitle: "A \\"novel\\""\nauthor: "Ada Byron"\ntoc: true\nnumber-sections: true\nstyle: "manuscript"\nreference-doc: "reference.docx"\ncover-image: "cover.png"\n---\n\n\n');
   });

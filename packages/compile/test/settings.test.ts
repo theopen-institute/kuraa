@@ -35,7 +35,7 @@ describe('Compile’s file in a folder (0093)', () => {
 });
 
 describe('a book’s own settings (0106)', () => {
-  it('says its title page, table of contents, numbering, separator, export style (0470), Word template and cover; and whether a folder’s documents have titles', () => {
+  it('says its title page, table of contents, numbering, separator, export style (0471), Word template and cover; and whether a folder’s documents have titles', () => {
     const c = readCompile('novel', [
       'subtitle: A novel', 'author: Ada Byron', 'toc: true', 'numbering: chapters', 'separator: "#"', 'style: manuscript',
       'reference-doc: templates/manuscript.docx', 'cover-image: art/cover.JPG', 'titles: false', 'format: epub',

@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/prosemirror-kit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The kit an editing format's editor module on ProseMirror is written against (kuraa.prosemirror): its plugins, node views, commands, formatting bar and help, and the context it is made with.",
   "private": true,
   "type": "module",

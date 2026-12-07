@@ -1,4 +1,4 @@
-# 0470 · Export styles: how a document looks to its readers, in every format
+# 0471 · Export styles: how a document looks to its readers, in every format
 
 > Asked by the owner (2026-12-07): *"Pandoc styling. We need a way to define styling choices for pandoc outputs of all
 > types. How should Kuraa handle this?"* Then: *"Users should have the option to chose among multiple styles, and

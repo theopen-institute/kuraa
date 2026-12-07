@@ -203,10 +203,10 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   const header = headerOf(text);
   const o = headerOptions(header, req.format);
   // Files the header names are given as flags, pointing at the copies: pandoc is not to look for them itself. Its
-  // style is Kuraa's to read (0470), not a variable of pandoc's.
+  // style is Kuraa's to read (0471), not a variable of pandoc's.
   const meta = ((tree as { meta?: Record<string, unknown> }).meta ??= {});
   for (const k of ['bibliography', 'csl', 'css', 'reference-doc', 'cover-image', 'style']) delete meta[k];
-  // The style it takes (0470): its header's, else the workspace's default; its settings where the header has none.
+  // The style it takes (0471): its header's, else the workspace's default; its settings where the header has none.
   const style = await styleOf(ctx, header.style, fromWorkspace ? posix.dirname(toPosix(relative(workspace, input))).replace(/^\.$/, '') : '', ext, notes);
   const styled = style ? await styleInto(style, ext, { work, meta, read: ctx.read, copy: (p) => provideOwn(join(workspace, p)), notes }) : null;
   // Images placed and columns side by side, as the format can have them (0130).
@@ -249,7 +249,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   }
   args.push(...await files('--bibliography', o.bibliography));
   if (o.csl) args.push(...await files('--csl', [o.csl]));
-  // The header's say, else the style's (0470).
+  // The header's say, else the style's (0471).
   if (o.toc ?? style?.settings.toc) args.push('--toc');
   if (o.numbered ?? style?.settings.numbered) args.push('--number-sections');
   if (styled) args.push(...styled.variables);
@@ -302,7 +302,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
 }
 
 /**
- * The style a document takes (0470): the one its header names (`style`, as written, from its folder `docFolder`), else
+ * The style a document takes (0471): the one its header names (`style`, as written, from its folder `docFolder`), else
  * the workspace's default; null where it takes none, or the one it takes cannot be had or read (saying so in `notes`).
  */
 async function styleOf(ctx: RendererContext, named: unknown, docFolder: string, format: RenderFormat, notes: string[]): Promise<Style | null> {
@@ -339,7 +339,7 @@ interface Styled {
 }
 
 /**
- * A style put into a render (0470): its files copied in (`copy`: a workspace path, to where pandoc sees the copy), its
+ * A style put into a render (0471): its files copied in (`copy`: a workspace path, to where pandoc sees the copy), its
  * fonts into work/fonts (which Typst is given with its own: typst.ts, jobs.ts), named in an HTML page's head
  * (`@font-face`, embedded with the rest) and in an EPUB's stylesheet; its settings as pandoc's variables where the
  * header (`meta`) has none of its own.

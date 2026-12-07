@@ -351,7 +351,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/#align\(right\)\[\s*= Right/);
   });
 
-  // 0470: export styles, the workspace's, in .kuraa/styles/<id>/style.yml.
+  // 0471: export styles, the workspace's, in .kuraa/styles/<id>/style.yml.
   const FRAKTUR = readFileSync(join(import.meta.dirname, '..', '..', '..', 'tests', 'e2e', 'fixtures', 'fonts', 'KaTeX_Fraktur-Regular.ttf'));
   const addStyle = (id: string, yaml: string, files: Record<string, Buffer | string> = {}) => {
     const at = join(ws, '.kuraa', 'styles', id);
@@ -468,7 +468,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(page).not.toContain('SECRET-GIT');
     expect(page).not.toContain(Buffer.from('SECRET-GIT').toString('base64'));
     expect(page).toContain('Outside');
-    // Asked of the host only for what is in the workspace: and which style the workspace takes by default (0470).
+    // Asked of the host only for what is in the workspace: and which style the workspace takes by default (0471).
     expect(asked).toEqual(['.git/config', '.kuraa/styles.yml']);
   });
 

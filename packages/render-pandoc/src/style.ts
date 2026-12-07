@@ -1,4 +1,4 @@
-// Export styles (decision 0470): how a document looks to its readers, in every format, kept in the workspace as data.
+// Export styles (decision 0471): how a document looks to its readers, in every format, kept in the workspace as data.
 //
 //   .kuraa/styles/<id>/style.yml    a style: its settings for every format at its top, each format's own under
 //                                   `format:` (the shape a header has, Quarto's); the files it names beside it

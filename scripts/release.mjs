@@ -21,17 +21,19 @@
 //   pnpm release --candidate 0.2.0 --at <c>  at that commit of main (here or origin's). One that failed CI already is
 //                                            not pushed: commit the fix there (0237), then push it; one that passed
 //                                            them all needs no candidate
-//   pnpm release 0.2.0                       once they pass: the tip of origin's candidate/v0.2.0; with no candidate,
-//                                            the newest commit of origin's main that passed Check, Tauri and Browsers
+//   pnpm release 0.2.0                       the tip of origin's candidate/v0.2.0, released on green (0452, 0470):
+//                                            at once where CI has passed on it, refused where it failed; while it runs,
+//                                            checked now as far as it can be, the notes left on the candidate
+//                                            (refs/notes/release), and GitHub releases it once all three pass, nothing
+//                                            here needing to be awake. With no candidate: origin's main's tip, once main
+//                                            here is pushed, if it passed Check, Tauri and Browsers (on ci/main, 0470)
 //   pnpm release 0.2.0 --at <commit>         that commit, of origin's main or of a candidate pushed there (which must
-//                                            have passed them too)
+//                                            have passed them too), released at once
 //   pnpm release 0.2.0 --notes <file>        the notes written already, in that file: no draft
 //   pnpm release 0.3.0-beta.1                a pre-release: installed apps do not update to it
 //   pnpm release 0.2.0 --dry-run             say what would be done, and do nothing
-//   pnpm release 0.2.0 --untested            whatever passed on the commit (a flaky browser test, say)
-//   pnpm release 0.2.0 --when-green          its candidate released by GitHub once CI passes on it (0452): checked now
-//                                            as far as it can be, the notes left on the candidate (refs/notes/release);
-//                                            released at once where CI has passed already, refused where it failed
+//   pnpm release 0.2.0 --untested            at once, whatever passed on the commit (a flaky browser test, say)
+//   pnpm release 0.2.0 --when-green          as pnpm release 0.2.0, but refused where there is no candidate
 //   pnpm release 0.2.0 --on-green            what the release-on-green workflow runs as CI finishes on a candidate:
 //                                            released where it was asked (--when-green) and all three have passed;
 //                                            nothing, said, otherwise
@@ -96,8 +98,6 @@ const args = process.argv.slice(2);
 const dry = args.includes('--dry-run');
 const untested = args.includes('--untested');
 const candidating = args.includes('--candidate');
-if (args.includes('--fix')) fail('--fix is now --candidate (0272): pnpm release --candidate <version> --at <commit>');
-if (args.includes('--into-main')) fail('a release reaches main by merge-to-main in its candidate\'s worktree now (0272), not --into-main');
 const atIndex = args.indexOf('--at');
 const at = atIndex >= 0 ? args[atIndex + 1] : undefined;
 if (atIndex >= 0 && (!at || at.startsWith('--'))) fail('--at takes a commit: pnpm release <version> --at <commit>');
@@ -105,10 +105,12 @@ const notesIndex = args.indexOf('--notes');
 let notesGiven = notesIndex >= 0 ? args[notesIndex + 1] : undefined;
 if (notesIndex >= 0 && (!notesGiven || notesGiven.startsWith('--'))) fail('--notes takes a file: pnpm release <version> --notes <file>');
 const version = args.find((a, i) => !a.startsWith('--') && (atIndex < 0 || i !== atIndex + 1) && (notesIndex < 0 || i !== notesIndex + 1));
-// Released by GitHub once CI passes (0452): asked for here (--when-green), done by the workflow (--on-green).
-const whenGreen = args.includes('--when-green');
+// Released by GitHub once CI passes (0452): asked for here (--when-green, and since 0470 a release of a candidate with
+// nothing else said), done by the workflow (--on-green). whenGreen is settled once it is known whether origin has a
+// candidate (below).
+const askedWhenGreen = args.includes('--when-green');
 const onGreen = args.includes('--on-green');
-if ((whenGreen || onGreen) && (candidating || untested || at)) fail('--when-green and --on-green release a candidate\'s tip, once CI has passed on it: not with --candidate, --at or --untested');
+if ((askedWhenGreen || onGreen) && (candidating || untested || at)) fail('--when-green and --on-green release a candidate\'s tip, once CI has passed on it: not with --candidate, --at or --untested');
 if (onGreen && notesGiven) fail('--on-green takes the notes left with --when-green, not --notes');
 /** Where the notes of a release asked for on green are kept: a note on a commit of its candidate (0452). */
 const NOTES_REF = 'refs/notes/release';
@@ -189,6 +191,8 @@ const branch = `candidate/${tag}`;
 const mainCheckout = resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'), '..');
 const where = join(mainCheckout, '.claude/worktrees', `candidate-${tag}`);
 const pushedCandidate = sha(`refs/remotes/origin/${branch}`);
+// On green (0470): a candidate's release, with no commit, --untested or --candidate said, as the workflow's is not.
+const whenGreen = askedWhenGreen || (Boolean(pushedCandidate) && !onGreen && !candidating && !untested && !at);
 // The notes (0261), as written for the release: in the main checkout, whichever checkout this runs in, and not in git.
 const draftNotesFile = join(mainCheckout, 'release-notes', `${tag}.md`);
 
@@ -202,7 +206,7 @@ if (tagOnOrigin && onGreen) {
 // main, as after a release made here.
 const releasedAt = tagOnOrigin ? sha(`refs/tags/${tag}`) : null;
 const candidateHere = sha(`refs/heads/${branch}`);
-if (releasedAt && !candidating && !at && !whenGreen && (releasedAt === pushedCandidate || (candidateHere && ok('merge-base', '--is-ancestor', candidateHere, releasedAt)))) {
+if (releasedAt && !candidating && !at && !askedWhenGreen && (releasedAt === pushedCandidate || (candidateHere && ok('merge-base', '--is-ancestor', candidateHere, releasedAt)))) {
   if (dry) {
     console.log(`release: ${tag} is out (released on green, or from another checkout); would bring ${branch} here to it (${short(releasedAt)}), for merge-to-main`);
     process.exit(0);
@@ -320,6 +324,11 @@ if (at) {
   commit = mainHere ?? fail('there is no main here to make a candidate from: --at <commit>');
 } else if (pushedCandidate) {
   commit = pushedCandidate;
+} else {
+  // No candidate (0470): main's tip, pushed above, as ci/main tested it after the last merge (the search back through
+  // main's runs for the newest that passed, 0228, went with main's runs: CI runs on ci/main, and a commit of main is
+  // released only as main here has it last).
+  commit = tip;
 }
 // A commit the last release has already is no release: nothing in it is new.
 const inLast = (s) => Boolean(last) && ok('merge-base', '--is-ancestor', s, `${last}^{commit}`);
@@ -363,6 +372,29 @@ async function runs(query) {
   }
 }
 
+/**
+ * What GitHub says of RELEASE_PUSH_TOKEN, the secret release-on-green pushes with (0452): { missing } where the repository
+ * has none, { old } where it was set over 11 months ago, {} where it is there; null where it cannot be asked (no
+ * repository, or a token that may not read the repository's secrets' names).
+ */
+async function pushTokenSaid() {
+  if (!repo || !token) return null;
+  try {
+    // The list, not the secret by name: that answers 404 both where it is missing and where it may not be read.
+    const res = await globalThis.fetch(`${API}/repos/${repo}/actions/secrets?per_page=100`, { headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}` } });
+    if (!res.ok) return null;
+    const list = (await res.json()).secrets;
+    if (!Array.isArray(list)) return null;
+    const secret = list.find((s) => s.name === 'RELEASE_PUSH_TOKEN');
+    if (!secret) return { missing: `${repo} has no RELEASE_PUSH_TOKEN secret, which GitHub releases on green with` };
+    const set = Date.parse(secret.updated_at);
+    const days = Math.floor((Date.now() - set) / 86_400_000);
+    return days > 335 ? { old: `RELEASE_PUSH_TOKEN was set ${days} days ago, and a fine-grained token lasts a year at most: make a new one and set it (docs/wiki/Releasing.md) before it runs out, or this release waits for nothing` } : {};
+  } catch {
+    return null;
+  }
+}
+
 // A candidate (0272): the branch at a commit of main, in a worktree of its own, pushed for CI to test in runs that
 // pushes to main do not cancel. Not pushed if CI failed on the commit already: the fix is committed first (0237).
 if (candidating) {
@@ -377,6 +409,14 @@ if (candidating) {
     process.exit(0);
   }
   const failed = p?.filter((x) => / failed on it/.test(x)) ?? [];
+  // How CI stands on ci/main (0470): what fails there is what will fail on the candidate, and it says since which merges.
+  if (repo) {
+    const said = await import('./ci-main.mjs').then(
+      ({ ciMainReport }) => ciMainReport({ repo, api: API, root: ROOT }),
+      () => null,
+    ).catch((e) => [`could not ask GitHub (${e.message})`]);
+    if (said) console.log([`release: CI on ci/main, main as merged here (0470):`, ...said.map((l) => `  ${l}`)].join('\n'));
+  }
   if (dry) {
     console.log([`release: would make ${branch} at ${short(commit)} ${subject(commit)}, in a worktree at ${where}${failed.length ? '' : ', and push it'}`, ...pinSaid].join('\n'));
     process.exit(0);
@@ -399,39 +439,24 @@ if (candidating) {
 // On green (0452): what is still to pass, where nothing has failed: waited for, not refused.
 let waiting = [];
 if (repo && !untested) {
-  if (commit) {
-    const p = problems(await runs(`head_sha=${commit}`), commit);
-    const pending = p.filter((x) => / is still running on it| has not run on it/.test(x));
-    if ((whenGreen || onGreen) && p.length && pending.length === p.length) waiting = pending;
-    else if (onGreen && p.length) {
-      console.log([`release: ${tag} not released on green: ${short(commit)} has not passed every workflow:`, ...p.map((x) => `  - ${x}`), '  Fix it on the candidate and push, or re-run what was flaky: it is released once all three pass.'].join('\n'));
-      process.exit(0);
-    } else if (p.length) fail([`${short(commit)}, the commit to release, has not passed every workflow:`, ...p.map((x) => `  - ${x}`), '  (--untested releases all the same)'].join('\n'));
-    if (onGreen && waiting.length) {
-      console.log([`release: ${tag} waits for CI on ${short(commit)}:`, ...waiting.map((x) => `  - ${x}`)].join('\n'));
-      process.exit(0);
-    }
-  } else {
-    // The newest commit main was pushed at that passed all three: what was pushed after it is still being tested.
-    const all = await runs('branch=main');
-    // Newer than the last release: older ones are in it already.
-    const pushed = git('rev-list', '--first-parent', '-n', '200', tip).split('\n');
-    const cut = pushed.findIndex(inLast);
-    const fresh = cut < 0 ? pushed : pushed.slice(0, cut);
-    commit = fresh.find((s) => problems(all, s).length === 0);
-    if (!commit) {
-      const p = problems(all, tip);
-      fail(
-        [
-          `no commit of origin's main since ${last ?? 'the start'} has passed every workflow. Its newest, ${short(tip)}:`,
-          ...p.map((x) => `  - ${x}`),
-          `  (pnpm release --candidate ${version} tests main's tip in runs of its own; --at <commit> for another; --untested for this one all the same)`,
-        ].join('\n'),
-      );
-    }
+  const p = problems(await runs(`head_sha=${commit}`), commit);
+  const pending = p.filter((x) => / is still running on it| has not run on it/.test(x));
+  if ((whenGreen || onGreen) && p.length && pending.length === p.length) waiting = pending;
+  else if (onGreen && p.length) {
+    console.log([`release: ${tag} not released on green: ${short(commit)} has not passed every workflow:`, ...p.map((x) => `  - ${x}`), '  Fix it on the candidate and push, or re-run what was flaky: it is released once all three pass.'].join('\n'));
+    process.exit(0);
+  } else if (p.length) {
+    // Main's tip, with no candidate (0470): where it failed on ci/main, or is still being tested there.
+    const instead = !pushedCandidate && !at
+      ? [`  (pnpm release --candidate ${version} makes a candidate of it, to fix and test in runs of its own: node scripts/ci-main.mjs says what failed on ci/main, and since which merges; --untested releases it all the same)`]
+      : ['  (--untested releases all the same)'];
+    fail([`${short(commit)}, the commit to release, has not passed every workflow:`, ...p.map((x) => `  - ${x}`), ...instead].join('\n'));
+  }
+  if (onGreen && waiting.length) {
+    console.log([`release: ${tag} waits for CI on ${short(commit)}:`, ...waiting.map((x) => `  - ${x}`)].join('\n'));
+    process.exit(0);
   }
 }
-commit ??= tip;
 // The release commit goes on the candidate, after what was tested there: never beside it.
 if (pushedCandidate && commit !== pushedCandidate) fail(`origin's ${branch} is at ${short(pushedCandidate)}, not ${short(commit)}: release its tip (pnpm release ${version}), or delete it first`);
 // Never without libgit2, tested or not (--untested passes over CI, not this).
@@ -536,10 +561,15 @@ if (whenGreen && waiting.length) {
     console.log([...said, `release: would leave the notes on ${short(commit)} (${NOTES_REF}) and push them`].join('\n'));
     process.exit(0);
   }
+  // The token the workflow pushes the release with (0452): one GitHub has not got, or a year old (a fine-grained token
+  // lasts a year at most), would hold the release with nothing here awake to see it. Asked where this may (an admin's).
+  const tokenSaid = await pushTokenSaid();
+  if (tokenSaid?.missing) fail(`${tokenSaid.missing}: nothing was asked. Add it (docs/wiki/Releasing.md), or run pnpm release ${version} here again once CI has passed`);
   if (!leaveIntent(commit, `${intentHead(tag)}\n\n${notes}\n`)) fail(`could not push the notes to origin's ${NOTES_REF} (git says why, above): nothing was asked; try again`);
   console.log(
     [
       ...said,
+      ...(tokenSaid?.old ? [`  ${tokenSaid.old}`] : []),
       '  Nothing needs this computer meanwhile. A fix pushed to the candidate is released with them too; something that fails',
       `  holds it until it passes. Then, here: pnpm release ${version} brings ${branch} to the release, for merge-to-main.`,
     ].join('\n'),

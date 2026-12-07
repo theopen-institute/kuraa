@@ -156,7 +156,7 @@ export interface BookMeta {
   numbering?: 'chapters' | 'sections' | null;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`, `___`), or this text, centred. */
   separator?: string | null;
-  /** Its export style's id (0470). */
+  /** Its export style's id (0471). */
   style?: string | null;
   /** Files beside the book, by name: a Word template (`reference-doc`), an EPUB's cover (`cover-image`). */
   referenceDoc?: string | null;

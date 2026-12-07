@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 const SCRIPT = resolve(import.meta.dirname, '../../../scripts/release.mjs');
 const VERSION_ONLY = resolve(import.meta.dirname, '../../../scripts/version-only.mjs');
 const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../scripts/release-notes.mjs');
+const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../scripts/ci-main.mjs');
 const KITS_SCRIPT = resolve(import.meta.dirname, '../../../scripts/kit-versions.mjs');
 const PINS_SCRIPT = resolve(import.meta.dirname, '../../../packages/git-native/build/pins.mjs');
 const PATCH = 'diff --git a/src/lib.rs b/src/lib.rs\n';
@@ -51,6 +52,7 @@ function repository(): { dir: string; origin: string; other: string } {
   mkdirSync(join(dir, 'packages/host/src/peers'), { recursive: true });
   cpSync(SCRIPT, join(dir, 'scripts/release.mjs'));
   cpSync(NOTES_SCRIPT, join(dir, 'scripts/release-notes.mjs'));
+  cpSync(CI_MAIN_SCRIPT, join(dir, 'scripts/ci-main.mjs'));
   cpSync(KITS_SCRIPT, join(dir, 'scripts/kit-versions.mjs'));
   // libgit2 pinned for its es-git.patch, every platform (0408).
   mkdirSync(join(dir, 'packages/git-native/build'), { recursive: true });
@@ -234,9 +236,6 @@ describe('pnpm release', () => {
     commit(dir, 'Second', true);
     const lower = await release(dir, '0.1.5', '--at', 'origin/main');
     expect(lower.said).toContain('0.1.5 is not above the app');
-    // The old flags say what took their place.
-    expect((await release(dir, '--fix', '0.3.0')).said).toContain('--fix is now --candidate');
-    expect((await release(dir, '--into-main')).said).toContain('by merge-to-main in its candidate');
   });
 
   it('releases no commit that would carry no libgit2; makes its candidate, saying how to pin it there (0408)', async () => {
@@ -383,65 +382,78 @@ describe('pnpm release', () => {
     expect(behind.said).toContain("origin's candidate/v0.2.0 is at");
   });
 
-  it('takes the newest commit of main that passed Check, Tauri and Browsers; a candidate only where none has', async () => {
+  it('with no candidate, releases main’s tip once it passed Check, Tauri and Browsers (on ci/main, 0470); a candidate only where it has not', async () => {
     const { dir, origin } = repository();
     const passed = git(dir, 'rev-parse', 'HEAD');
     const browsersFailed = commit(dir, 'Second', true);
-    const running = commit(dir, 'Third', true);
-    // As GitHub has them: named as the workflow is now, and found by its file.
-    const at = (sha: string, name: string, conclusion: string | null, status = 'completed') => ({ name: `CI: ${name}`, path: `.github/workflows/${name.toLowerCase()}.yml`, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
-    const workflow_runs = [
-      ...['Check', 'Tauri', 'Browsers'].map((n) => at(passed, n, 'success')),
-      at(browsersFailed, 'Check', 'success'),
-      at(browsersFailed, 'Tauri', 'success'),
-      at(browsersFailed, 'Browsers', 'failure'),
-      at(running, 'Check', 'success'),
-      at(running, 'Tauri', null, 'in_progress'),
-    ];
-    const asked: string[] = [];
-    const github = createServer((req, res) => {
-      asked.push(req.url ?? '');
-      res.setHeader('content-type', 'application/json');
-      const sha = new URL(req.url ?? '', 'http://x').searchParams.get('head_sha');
-      res.end(JSON.stringify({ workflow_runs: sha ? workflow_runs.filter((r) => r.head_sha === sha) : workflow_runs }));
-    });
-    await new Promise<void>((ok) => github.listen(0, '127.0.0.1', ok));
-    try {
-      const prior = ENV.GITHUB_API_URL;
-      ENV.GITHUB_API_URL = `http://127.0.0.1:${(github.address() as AddressInfo).port}`;
-      ENV.KURAA_RELEASE_REPO = 'someone/kuraa';
-      try {
-        // A candidate of what passed them all already: none needed.
-        const needless = await release(dir, '--candidate', '0.2.0', '--at', passed);
-        expect(needless.said).toContain('no candidate needed');
-        expect(git(origin, 'branch', '--list')).not.toContain('candidate');
-        // Of one that failed: made here, not pushed, for the fix.
-        const failed = await release(dir, '--candidate', '0.2.0', '--at', browsersFailed);
-        expect(failed.said).toContain('Browsers failed on it');
-        expect(failed.status).toBe(0);
-        expect(git(origin, 'branch', '--list')).not.toContain('candidate');
-        git(dir, 'worktree', 'remove', join(dir, '.claude/worktrees/candidate-v0.2.0'));
-        git(dir, 'branch', '-D', 'candidate/v0.2.0');
+    const runs = [...three(passed, 'success', 'success', 'success'), ...three(browsersFailed, 'success', 'success', 'failure')];
+    await withGitHub(runs, async () => {
+      // A candidate of what passed them all already: none needed.
+      const needless = await release(dir, '--candidate', '0.2.0', '--at', passed);
+      expect(needless.said).toContain('no candidate needed');
+      expect(git(origin, 'branch', '--list')).not.toContain('candidate');
+      // Of one that failed: made here, not pushed, for the fix; with how ci/main stands, where it failed first.
+      const failed = await release(dir, '--candidate', '0.2.0', '--at', browsersFailed);
+      expect(failed.said).toContain('Browsers failed on it');
+      expect(failed.said).toContain('release: CI on ci/main, main as merged here (0470):');
+      expect(failed.status).toBe(0);
+      expect(git(origin, 'branch', '--list')).not.toContain('candidate');
+      git(dir, 'worktree', 'remove', join(dir, '.claude/worktrees/candidate-v0.2.0'));
+      git(dir, 'branch', '-D', 'candidate/v0.2.0');
 
-        const r = await release(dir, '0.2.0');
-        expect(r.said).toContain(`release: releasing ${passed.slice(0, 8)} Initial`);
-        expect(r.said).toContain('for the next release (2):');
-        expect(r.status).toBe(0);
-        expect(git(origin, 'rev-parse', 'v0.2.0^{commit}^')).toBe(passed);
-        expect(git(origin, 'rev-parse', 'candidate/v0.2.0')).toBe(git(origin, 'rev-parse', 'v0.2.0^{commit}'));
-        expect(asked.some((u) => u.includes('/repos/someone/kuraa/actions/runs?branch=main&event=push'))).toBe(true);
-        // Asked for one that has not passed them all: refused, and why.
-        const refused = await release(dir, '0.3.0', '--at', browsersFailed);
-        expect(refused.status).toBe(1);
-        expect(refused.said).toContain('Browsers failed on it (https://example.org/Browsers)');
-      } finally {
-        if (prior === undefined) delete ENV.GITHUB_API_URL;
-        else ENV.GITHUB_API_URL = prior;
-        delete ENV.KURAA_RELEASE_REPO;
-      }
-    } finally {
-      github.close();
-    }
+      // No candidate: main's tip, which failed: refused, saying to make a candidate of it; not an older commit that passed.
+      const tipFailed = await release(dir, '0.2.0');
+      expect(tipFailed.status).toBe(1);
+      expect(tipFailed.said).toContain(`${browsersFailed.slice(0, 8)}, the commit to release, has not passed every workflow`);
+      expect(tipFailed.said).toContain('pnpm release --candidate 0.2.0 makes a candidate of it');
+      expect(git(origin, 'tag', '--list')).toBe('');
+      // Still running on main's tip: refused too (only a candidate is released on green).
+      const running = commit(dir, 'Third');
+      runs.push(...three(running, 'success', null, null));
+      const waiting = await release(dir, '0.2.0');
+      expect(waiting.status).toBe(1);
+      expect(waiting.said).toContain('Tauri is still running on it');
+      // Passed: released, at once.
+      runs.push(...three(running, 'success', 'success', 'success'));
+      runs.splice(0, runs.length, ...runs.filter((r) => !(r.head_sha === running && r.status !== 'completed')));
+      const r = await release(dir, '0.2.0');
+      expect(r.said).toContain(`release: releasing ${running.slice(0, 8)} Third`);
+      expect(r.status).toBe(0);
+      expect(git(origin, 'rev-parse', 'v0.2.0^{commit}^')).toBe(running);
+      // Asked for one that has not passed them all: refused, and why.
+      const refused = await release(dir, '0.3.0', '--at', browsersFailed);
+      expect(refused.status).toBe(1);
+      expect(refused.said).toContain('is in v0.2.0 already');
+    });
+  });
+
+  it('releases a candidate on green with nothing else said (0470): the notes left while CI runs; the token GitHub pushes with asked after', async () => {
+    const { dir, origin } = repository();
+    expect((await release(dir, '--candidate', '0.2.0')).status).toBe(0);
+    const tip = git(origin, 'rev-parse', 'candidate/v0.2.0');
+    const runs = three(tip, 'success', null, null);
+    // The repository with no RELEASE_PUSH_TOKEN: refused, nothing asked.
+    await withGitHub(runs, async () => {
+      const missing = await release(dir, '0.2.0');
+      expect(missing.status).toBe(1);
+      expect(missing.said).toContain('someone/kuraa has no RELEASE_PUSH_TOKEN secret');
+      expect(intentOn(origin, tip)).toBe('');
+    }, []);
+    // One set a year ago: asked, and said.
+    const yearAgo = new Date(Date.now() - 360 * 86_400_000).toISOString();
+    await withGitHub(runs, async () => {
+      const asked = await release(dir, '0.2.0');
+      expect(asked.said).toContain('release: v0.2.0 will be released by GitHub once CI passes on candidate/v0.2.0');
+      expect(asked.said).toContain('RELEASE_PUSH_TOKEN was set 360 days ago');
+      expect(asked.status).toBe(0);
+      expect(intentOn(origin, tip)).toBe('Kuraa-Release: v0.2.0\n\n## New\n\n- Things.');
+      expect(git(origin, 'tag', '--list')).toBe('');
+      // Passed since: released at once, here.
+      runs.splice(0, runs.length, ...three(tip, 'success', 'success', 'success'));
+      const now = await release(dir, '0.2.0');
+      expect(now.said).toContain('release: pushed v0.2.0');
+      expect(now.status).toBe(0);
+    }, [{ name: 'RELEASE_PUSH_TOKEN', updated_at: yearAgo }]);
   });
 });
 
@@ -534,28 +546,45 @@ describe('pnpm release, its notes (0261)', () => {
     expect(git(origin, 'tag', '--list', '--format=%(contents)', 'v0.2.0')).toBe('Kuraa 0.2.0\n\n## New\n\n- Things.');
     expect(existsSync(NOTES)).toBe(true);
     expect(existsSync(join(dir, 'release-notes'))).toBe(false);
+    // A commit after it (main's tip, released with no candidate, must be one the last release has not: 0470).
+    commit(dir, 'Next');
     expect((await run(dir, ['0.3.0', '--notes', join(dir, 'none.md')])).said).toContain('there is no such file');
   });
 });
 
 /** A run of a CI workflow as GitHub's API lists it: named as the workflow is now, found by its file. */
 const ciRun = (sha: string, name: string, conclusion: string | null, status = 'completed') => ({ name: `CI: ${name}`, path: `.github/workflows/${name.toLowerCase()}.yml`, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
-/** fn run against a GitHub made up here, whose API lists `runs` as they are when asked (head_sha=… asks for one commit's). */
-async function withGitHub<T>(runs: ReturnType<typeof ciRun>[], fn: () => Promise<T>): Promise<T> {
+/**
+ * fn run against a GitHub made up here, whose API lists `runs` as they are when asked (head_sha=… asks for one commit's),
+ * and the repository's secrets, `secrets` as they are when asked (none given: it answers as for a token that may not
+ * read them).
+ */
+async function withGitHub<T>(runs: ReturnType<typeof ciRun>[], fn: () => Promise<T>, secrets?: { name: string; updated_at: string }[]): Promise<T> {
   const github = createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
-    const sha = new URL(req.url ?? '', 'http://x').searchParams.get('head_sha');
+    const url = new URL(req.url ?? '', 'http://x');
+    if (url.pathname.endsWith('/actions/secrets')) {
+      res.statusCode = secrets ? 200 : 403;
+      res.end(JSON.stringify(secrets ? { total_count: secrets.length, secrets } : { message: 'Resource not accessible' }));
+      return;
+    }
+    const sha = url.searchParams.get('head_sha');
     res.end(JSON.stringify({ workflow_runs: sha ? runs.filter((r) => r.head_sha === sha) : runs }));
   });
   await new Promise<void>((ok) => github.listen(0, '127.0.0.1', ok));
-  const prior = ENV.GITHUB_API_URL;
+  const prior = { GITHUB_API_URL: ENV.GITHUB_API_URL, GITHUB_TOKEN: ENV.GITHUB_TOKEN, GH_TOKEN: ENV.GH_TOKEN };
   ENV.GITHUB_API_URL = `http://127.0.0.1:${(github.address() as AddressInfo).port}`;
   ENV.KURAA_RELEASE_REPO = 'someone/kuraa';
+  // A token of the test's own: never the person's (gh's) sent to it, and the same on CI, where gh has none.
+  ENV.GITHUB_TOKEN = 'a-token-for-the-test';
+  delete ENV.GH_TOKEN;
   try {
     return await fn();
   } finally {
-    if (prior === undefined) delete ENV.GITHUB_API_URL;
-    else ENV.GITHUB_API_URL = prior;
+    for (const [k, v] of Object.entries(prior)) {
+      if (v === undefined) delete ENV[k];
+      else ENV[k] = v;
+    }
     delete ENV.KURAA_RELEASE_REPO;
     github.close();
   }

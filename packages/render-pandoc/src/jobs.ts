@@ -155,7 +155,7 @@ export async function typstJob(glue: TypstGlue, fonts: Uint8Array[], job: Progra
     await builder.set_package_registry({}, () => {
       throw new Error('packages are not available when rendering here');
     });
-    // Its own fonts, then those a style brings (0470), copied in by the render beside the document's files.
+    // Its own fonts, then those a style brings (0471), copied in by the render beside the document's files.
     const own = Object.entries(job.files).filter(([p]) => /^work\/fonts\/[^/]+\.(otf|ttf|ttc)$/i.test(p)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, b]) => b);
     await Promise.all([...fonts, ...own].map((f) => builder.add_raw_font(f)));
     const compiler = await builder.build();

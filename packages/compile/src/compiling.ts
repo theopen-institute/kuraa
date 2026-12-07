@@ -26,7 +26,7 @@ export interface CompileRequest {
   numbering?: 'chapters' | 'sections';
   /** Between two documents with no heading between them: a rule (`* * *`, `---`), or this text, centred. */
   separator?: string;
-  /** Its export style's id (0470), in place of the workspace's default. */
+  /** Its export style's id (0471), in place of the workspace's default. */
   style?: string;
   /** A Word document in the workspace whose styles a Word book takes (path). */
   referenceDoc?: string;

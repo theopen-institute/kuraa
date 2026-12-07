@@ -10,7 +10,7 @@ import type { RenderFormat } from '@kuraa-writer/run-kit';
 export const LATEX = ['pdflatex', 'xelatex', 'lualatex', 'latexmk', 'tectonic'];
 
 export interface HeaderOptions {
-  /** A table of contents, and numbered sections: whether the header asks, or null where it says nothing (a style's then: 0470). */
+  /** A table of contents, and numbered sections: whether the header asks, or null where it says nothing (a style's then: 0471). */
   toc: boolean | null;
   numbered: boolean | null;
   /** Files it names, as written (relative to the document). */

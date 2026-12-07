@@ -545,7 +545,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Settings › You › Workspaces (0394, 0463): each workspace a row in the order arranged, dragged by it (its grip shows
    it can be) or moved by ↑ and ↓ (seen as the pointer is on it, always on a touch screen), with its key's chooser. */
-.workspace-order { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.workspace-order { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .workspace-key-row { display: flex; align-items: center; gap: var(--sp-6); min-height: 30px; padding: 0 var(--sp-2); border-radius: var(--r-6); cursor: grab; user-select: none; -webkit-user-select: none; }
 .workspace-key-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .workspace-key-row.workspace-dragging { opacity: 0.45; }
@@ -561,7 +561,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .workspace-move { display: flex; opacity: 0; transition: opacity 0.12s; }
 .workspace-key-row:hover .workspace-move, .workspace-move:focus-within { opacity: 1; }
 @media (hover: none) { .workspace-move { opacity: 1; } }
-.workspace-move button { border: 0; background: none; padding: 2px 6px; font: inherit; color: var(--muted); cursor: pointer; border-radius: var(--r-6); }
+.workspace-move button { border: 0; background: none; padding: var(--sp-2) var(--sp-6); font: inherit; color: var(--muted); cursor: pointer; border-radius: var(--r-6); }
 .workspace-move button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .workspace-move button:disabled { opacity: 0.3; cursor: default; }
 /* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */

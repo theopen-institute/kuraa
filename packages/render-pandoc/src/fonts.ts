@@ -1,4 +1,4 @@
-// What a font a style brings (0470) says of itself, for an HTML page's and an EPUB's `@font-face`: its family, weight
+// What a font a style brings (0471) says of itself, for an HTML page's and an EPUB's `@font-face`: its family, weight
 // and style, read from the font by fontkit (pdf-lib's, as the theme editor reads a theme's: 0407), WOFF2 too. Typst
 // reads its fonts itself, and needs none of this.
 import type { FontFace } from './style.js';

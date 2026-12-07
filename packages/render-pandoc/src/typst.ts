@@ -16,7 +16,7 @@
 //     host's is ever handed to it.
 //
 // Typst sees only the fonts it comes with (typst-assets) and those a style
-// brings (0470: copied into work/fonts by the render), so a PDF is the same on
+// brings (0471: copied into work/fonts by the render), so a PDF is the same on
 // every computer.
 import { readFile } from 'node:fs/promises';
 import { runWorker } from './worker.js';
@@ -132,7 +132,7 @@ const { code, module, fonts, scratch } = workerData;
   api.init(fs.readFileSync(module));
   api.begin();
   for (const name of fs.readdirSync(fonts).filter((n) => /\.(otf|ttf|ttc)$/i.test(n)).sort()) api.font(fs.readFileSync(path.join(fonts, name)));
-  // A style's own (0470), copied in by the render.
+  // A style's own (0471), copied in by the render.
   const own = path.join(scratch, 'work', 'fonts');
   if (fs.existsSync(own)) for (const name of fs.readdirSync(own).filter((n) => /\.(otf|ttf|ttc)$/i.test(n)).sort()) api.font(fs.readFileSync(path.join(own, name)));
   await api.build();

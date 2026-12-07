@@ -1518,6 +1518,22 @@ export class Hub {
   }
 
   /**
+   * An identity's log as the workspaces here know it, the longest of them (0453, C1: what an approval's log may not
+   * fall short of); null where none knows it.
+   */
+  async identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
+    await this.opened();
+    let longest: import('./peers/kel.js').KeyEvent[] | null = null;
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      const state = await node.identity.identityState(person).catch(() => null);
+      if (state && !state.disputed && state.events.length > (longest?.length ?? 0)) longest = state.events;
+    }
+    return longest;
+  }
+
+  /**
    * A page published from a workspace this hub holds (0268), by its publication's ID: as its policy has it now, made
    * from this device's own copy; null where no workspace here has it published, or it is not to be served.
    */

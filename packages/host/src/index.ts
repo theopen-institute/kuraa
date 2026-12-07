@@ -83,7 +83,7 @@ export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type P
 export { forSeat, youDir, type YouSource } from './youStore.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
-export { vouchMessage } from './peers/records.js';
+export { approveMessage, vouchMessage } from './peers/records.js';
 
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
 export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {

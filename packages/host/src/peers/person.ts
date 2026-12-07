@@ -15,8 +15,8 @@ import { chmod, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { revokeKeyMessage, vouchMessage } from './records.js';
-import { incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
+import { approveMessage, revokeKeyMessage, vouchMessage } from './records.js';
+import { eventHash, incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, type KeyPair } from '../keys.js';
 import { renameOver } from '../files.js';
@@ -359,6 +359,27 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
   const held = o.held === true;
   return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), p.secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
+}
+
+/** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
+export function approveFor(p: Person, server: string, code: string, seat: string): string {
+  for (const k of [server, code, seat]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  return crypto.sign(approveMessage(server, code, seat, p.id), p.secretKey).toString('hex');
+}
+
+/** Whether `approval` is the approval of a vouch's identity, by its key now, of this sign-in. */
+export function approvalCounts(v: Vouched, approval: unknown, server: string, code: string, seat: string): boolean {
+  return typeof approval === 'string' && /^[0-9a-f]{128}$/.test(approval)
+    && crypto.verify(approveMessage(server, code, seat, v.id), Buffer.from(approval, 'hex'), Buffer.from(v.personKey, 'hex'));
+}
+
+/**
+ * Whether a log given (an approval's, 0453 C1) goes on from one known: each known event in it, in place, and none
+ * fewer. A log cut short (before a recovery) is a way a superseded key would still pass for the identity's key now.
+ */
+export function logGoesOn(given: readonly KeyEvent[], known: readonly KeyEvent[]): boolean {
+  if (given.length < known.length) return false;
+  return known.every((e, i) => eventHash(e) === eventHash(given[i]!));
 }
 
 /** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */

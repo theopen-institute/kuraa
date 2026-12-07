@@ -256,6 +256,18 @@ describe('a server’s web side (0170)', () => {
     expect(tree.map((f) => f.path)).toContain('notes.md');
     // Her seat is one of her computers, to Ada.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s seat, on Ada’s computer');
+    // Her seat's vouch is in the workspace's records, for Ada (or anyone in it) to read (0453, C1): with it alone, a code
+    // of Ada's own approves nothing, as the approval signs this server and this code.
+    const records = await a.host.peers!.node.identity.records();
+    const vouch = records.find((r) => r.kind === 'vouch' && r.person === cy.id && r.subject === ask.key)!;
+    expect(vouch).toBeTruthy();
+    const replayed = { id: cy.id, name: vouch.name, personKey: vouch.personKey, proof: vouch.proof, held: true, events: records.filter((r) => r.kind === 'key-event' && r.subject === cy.id).map((r) => r.event) };
+    const mallory = new Browser(s.origin);
+    const mp = await mallory.call<{ id: string; code: string }>('/auth/api/pair', {});
+    const approveAs = (body: unknown) => fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    expect((await approveAs({ vouched: replayed })).status).toBe(400);
+    expect((await approveAs({ vouched: replayed, approval: '0'.repeat(128) })).status).toBe(400);
+    expect((await mallory.call<{ state: string }>(`/auth/api/pair/${mp.body.id}`)).body.state).toBe('waiting');
     // No owner's features in a seat; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);

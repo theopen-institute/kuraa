@@ -942,22 +942,28 @@ const personRoutes: Route[] = [
     const keys = await personKeys();
     const p = await keys.readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    let vouched;
+    const asked = await askServer(address, code, `?person=${p.id}`);
+    // This approval, for this server and this code alone (0453, C1): a vouch for the seat's key says it is yours, and is
+    // read in every workspace the seat is in, so it alone must sign no one in.
+    const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+    if (!hex(asked.server) || !hex(asked.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
+    if (asked.key !== key) throw new HttpError(409, 'The server names another key for you now: start again in the browser');
+    let vouched, approval;
     try {
       // Held by the server (0174): marked in what the identity signs, so the seat changes nothing about the workspace.
       vouched = keys.vouchFor(p, key, p.name, { held: true });
+      approval = keys.approveFor(p, asked.server, asked.code, key);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
     // The browser's own key for changes to the workspace (0174, step 3), made there as it asked: vouched for too, so
     // that browser changes the workspace, once its person confirms with their passkey, as any of theirs does.
-    const asked = await askServer(address, code, `?person=${p.id}`);
     const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
     const presentProof = present ? keys.vouchFor(p, present).proof : null;
     // Your settings' store (0384), for the seat to take from this computer: never what is sealed, nor this computer's
     // own loopback address. None where this computer keeps none: the seat keeps none until approved from one that does.
     const you = forSeat(await youSource(host));
-    await askServer(address, code, '', { vouched, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}), ...(you ? { you } : {}) });
+    await askServer(address, code, '', { vouched, approval, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}), ...(you ? { you } : {}) });
     send(res, 200, { ok: true });
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {

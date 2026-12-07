@@ -747,14 +747,25 @@ export class Web {
       const person = new URL(req.url ?? '/', this.o.origin).searchParams.get('person') ?? '';
       if (!/^[0-9a-f]{64}$/.test(person)) return send(res, 400, { error: 'Whose seat?' });
       if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
-      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, key: await this.o.seats.keyFor(person, p.pending), release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
+      // `code`: the key made for this code alone, which the approval signs with the server's (0453, C1).
+      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, code: p.pending.publicKey.toString('hex'), key: await this.o.seats.keyFor(person, p.pending), release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
-    const { vouched, present, you } = await readJson(req);
+    const { vouched, approval, present, you } = await readJson(req);
     const keys = await personKeys();
-    const checked = keys.checkVouched(vouched, await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending));
+    const seatKey = await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending);
+    const checked = keys.checkVouched(vouched, seatKey);
     if ('why' in checked) return send(res, 400, { error: checked.why });
     const v = checked.vouched;
+    // This approval, of this code on this server, by the identity's key now (0453, C1): a vouch alone is in every
+    // workspace's records, for anyone in them to read.
+    if (!keys.approvalCounts(v, approval, this.o.serverKey, p.pending.publicKey.toString('hex'), seatKey)) {
+      return send(res, 400, { error: 'The approval is not signed for this code on this server: update the Kuraa app, and start again in the browser' });
+    }
+    // Its identity's log as this server's workspaces know it: an approval's may not be shorter, nor go another way (a
+    // key no longer the identity's, with its log cut short before the recovery that replaced it).
+    const known = await this.o.server.identityLog(v.id);
+    if (known && !keys.logGoesOn(v.events, known)) return send(res, 400, { error: 'Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now' });
     // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
     const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
     if (p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)

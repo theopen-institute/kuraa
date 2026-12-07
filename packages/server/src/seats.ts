@@ -234,7 +234,7 @@ export class Seats {
    * seat to take from it; kept until approved again with another.
    */
   async approve(v: Vouched, pending: KeyPair, you: YouSource | null = null): Promise<SeatEntry> {
-    const { checkVouched } = await personKeys();
+    const { checkVouched, logGoesOn } = await personKeys();
     const e = await this.inTurn(LIST, async () => {
       let e = this.byPerson(v.id);
       const key = e ? await this.key(e.id) : pending;
@@ -242,6 +242,9 @@ export class Seats {
       if ('why' in checked) throw new Error(checked.why);
       if (e?.kind === 'held') throw new Error('This server keeps your identity: sign in with your passkey, or your recovery key');
       if (e?.kind === 'browser') throw new Error('Your identity here is in your browser: sign in with your passkey, or your recovery key');
+      // Never an older word than the seat has (0453, C1): its log goes on from the one kept.
+      const kept = e ? await readFile(join(this.dir(e.id), 'vouch.json'), 'utf8').then((t) => (JSON.parse(t) as Vouched).events, () => null) : null;
+      if (kept && !logGoesOn(checked.vouched.events, kept)) throw new Error('Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now');
       if (!e) {
         e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
         await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });

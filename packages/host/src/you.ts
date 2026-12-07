@@ -36,6 +36,11 @@ export interface YouSettings {
    */
   keyNames?: Record<string, string>;
   /**
+   * The device keeping your identity (0454), by its signing key: said where your devices are listed, *this device* or
+   * *Ada's MacBook*. Written by the app as the identity is made, moved or kept only on one; a word, not a proof.
+   */
+  identityHolder?: string;
+  /**
    * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
    * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
    * feature's settings apart, each a key of them, lose neither change. Given as null in a change: taken away.
@@ -135,6 +140,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   personFeatures: switched,
   workspaceKeys,
   keyNames,
+  identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];

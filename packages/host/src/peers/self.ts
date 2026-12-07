@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import type { Identity } from './identity.js';
-import { createPerson, IdentityKeyNeeded, identityKeyOf, vouchedHere, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import { adoptLog, createPerson, IdentityKeyNeeded, identityKeyOf, vouchedHere, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
 import type { Policy } from './policy.js';
 import type { PresentOptions } from './present.js';
 import { revokeKeyMessage } from './records.js';
@@ -125,6 +125,29 @@ export class Self {
   }
 
   /**
+   * Your identity's log as this workspace knows it, where it goes on from the one kept here (0454): moved to another
+   * device of yours, or recovered on one. Taken in, and whatever this device had of the identity's key let go of
+   * (person.ts, adoptLog): it goes on as a device vouched for, its signing key kept by the move or the recovery.
+   * Then said again here. Whether it was taken in. Not where a test gives its person.
+   */
+  async followLog(): Promise<boolean> {
+    if (this.ctx.person() !== undefined) return false;
+    const person = await this.person();
+    if (!person) return false;
+    const there = await this.ctx.identity.identityState(person.id);
+    if (!there || there.disputed || there.events.length <= person.events.length) return false;
+    const adopted = await adoptLog(there.events, personFile());
+    if (!adopted) return false;
+    this.personRead = null;
+    this.ctx.log(adopted.publicKey.equals(person.publicKey)
+      ? 'peers: your identity’s log, as another device of yours said it, taken in here'
+      : 'peers: your identity is kept on another device of yours now (moved or recovered there): this device let go of its key, and goes on vouched for');
+    this.sayAgain();
+    await this.syncPerson();
+    return true;
+  }
+
+  /**
    * Say in this workspace which key this device's commits are signed with (with
    * that key's signature) and, if this computer keeps its person's identity,
    * that the key is theirs and which of their keys they revoked (with their
@@ -155,7 +178,13 @@ export class Self {
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.ctx.identity.identityState(person.id));
     if (person && there && there.events.length > person.events.length) {
-      this.ctx.log(`peers: your identity was recovered on another computer; copy it here again for what you save here to be marked as yours`);
+      // Moved or recovered on another device of yours (0454): followed (followLog), unless it does not go on from this one.
+      if (this.ctx.person() === undefined && !there.disputed && (await adoptLog(there.events, personFile()))) {
+        this.personRead = null;
+        this.saidFor = null;
+        return this.syncPerson();
+      }
+      this.ctx.log(`peers: your identity’s log in this workspace does not go on from the one kept here: sign in on this device again`);
     } else if (person) {
       // Vouched for once, by the identity's key: where this device has not its secret half (0454: in the app's key store,
       // beside `pnpm dev`; or pasted when needed), one vouched before stands, and one not yet waits for the device that has it.

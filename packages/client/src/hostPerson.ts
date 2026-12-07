@@ -41,10 +41,19 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return (e as Error).message;
       }
     },
+    move: async (words) => {
+      try {
+        return await api.moveIdentity(words);
+      } catch (e) {
+        return (e as Error).message;
+      }
+    },
+    keepHere: () => attempt(() => api.keepIdentityHere()),
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     again: (line) => attempt(() => api.personAgain(line)),
     copy: () => copied(() => api.exportPerson()),
     pairing: { start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
+    moving: { start: () => api.offerPairing('move'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     copyRecovery: () => copied(() => api.recoveryLine()),
     recoveryLine: () => api.recoveryLine().catch(() => null),
     recoverySaved: () => attempt(() => api.recoverySaved()),

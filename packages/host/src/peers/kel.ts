@@ -86,17 +86,29 @@ const keptKeys = (keep: string[]) => [...new Set(keep)].filter((k) => hexKey.saf
  * ever one of its keys (a key's place in the log says what it signed counts for).
  */
 export async function move(log: KeyEvent[], from: Signer, to: Signer, keep: string[], at = Date.now()): Promise<Move> {
-  const state = resolve(log);
-  if (!state) throw new Error('Not an identity');
-  if (state.disputed) throw new Error('This identity is in dispute: two different changes were made to it');
-  if (from.publicKey !== state.current) throw new Error("This is not the identity's key as it is now");
-  if (state.events.some((e) => e.key === to.publicKey)) throw new Error('That key was this identity’s before');
-  const last = state.events[state.events.length - 1]!;
-  const unsigned: Omit<Move, 'sig' | 'keySig'> = { v: 1, t: 'mov', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), from: from.publicKey, key: to.publicKey, next: last.next, keep: keptKeys(keep), at };
-  const text = Buffer.from(body(unsigned));
+  const unsigned = moveBody(log, from.publicKey, to.publicKey, keep, at);
+  const text = moveText(unsigned);
   const [sig, keySig] = await Promise.all([from.sign(text), to.sign(text)]);
   return { ...unsigned, sig: Buffer.from(sig).toString('hex'), keySig: Buffer.from(keySig).toString('hex') };
 }
+
+/** A move as yet unsigned (move): what both keys sign, on two devices where it is made between them (0454: Move…). */
+export type UnsignedMove = Omit<Move, 'sig' | 'keySig'>;
+
+/** The move of `log`'s identity from `from` (its key now) to `to`, unsigned; refused as move refuses it. */
+export function moveBody(log: KeyEvent[], from: string, to: string, keep: string[], at = Date.now()): UnsignedMove {
+  const state = resolve(log);
+  if (!state) throw new Error('Not an identity');
+  if (state.disputed) throw new Error('This identity is in dispute: two different changes were made to it');
+  if (from !== state.current) throw new Error("This is not the identity's key as it is now");
+  if (!identityKey.safeParse(to).success) throw new Error('Not a key');
+  if (state.events.some((e) => e.key === to)) throw new Error('That key was this identity’s before');
+  const last = state.events[state.events.length - 1]!;
+  return { v: 1, t: 'mov', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), from, key: to, next: last.next, keep: keptKeys(keep), at };
+}
+
+/** What a move's two keys sign. */
+export const moveText = (m: UnsignedMove): Buffer => Buffer.from(body(m));
 
 const inception = z.object({ v: z.literal(1), t: z.literal('icp'), key: identityKey, next: hexKey, at: z.int().nonnegative(), sig: signature });
 const rotation = inception.extend({ t: z.literal('rot'), key: hexKey, id: hexKey, seq: z.int().min(1), prior: hexKey, keep: sortedUnique(hexKey) });

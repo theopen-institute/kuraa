@@ -125,6 +125,11 @@ export interface PersonInfo {
      * Kuraa closes (no key store: copy the line now), or null: nowhere here (asked for when needed). Absent: an older host.
      */
     keyHere?: 'store' | 'file' | 'memory' | null;
+    /**
+     * Kept here and nowhere else (0454): made, moved or recovered here, or kept only here when asked. False where it was
+     * copied to several devices before: asked to be kept only here. Absent: an older host.
+     */
+    only?: boolean;
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
@@ -154,6 +159,15 @@ export interface PersonShell {
   pairing: import('./api.js').PairingSource;
   /** Add a device by the words it shows, typed on the device holding your identity (0454): what it is called and its key, or an error message. */
   addDevice(words: string): Promise<{ key: string; name: string } | string>;
+  /**
+   * This device asking to keep your identity (0454: Move…): three words shown here, typed on the device keeping it now,
+   * which moves it to a key made here. Once paired, it is kept here.
+   */
+  moving: import('./api.js').PairingSource;
+  /** Move your identity to the device showing these words (0454): what it is called and its signing key, or an error message. */
+  move(words: string): Promise<{ key: string; name: string } | string>;
+  /** Keep your identity on this device alone (0454: copied to several before), moved to a key made here. An error message, or null. */
+  keepHere(): Promise<string | null>;
   /**
    * Remove one of your devices by revoking its signing key (0433); `elsewhere`: it may be in someone else's hands, so
    * each workspace it is in gets a new secret. An error message, or null.

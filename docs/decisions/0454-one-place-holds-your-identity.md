@@ -174,5 +174,24 @@ Each a merge of its own, the smallest first, so that what each needs is there be
      The welcome, **Sign in here as you from another device** and **Sign in again** show this device's words, with
      the identity line pasted as the other way (which holds the identity here). The holder no longer shows words for
      its identity, and `/api/person/arrived` (0453, L2) is gone with them.
+   - *Built*, **Move…**: on a device vouched for, **Keep your identity on this device…** shows `kuraa-move:` words (a
+     key made there for it, its signing key and name; refused where there is no key store, as the key would live only
+     in memory); on the holder, **Move your identity…** types them (`/api/person/move`), and answers with the move to
+     that key, signed by its key now (`moveBody`, `moveText` in `kel.ts`), and the log it goes on from, keeping your
+     signing keys the workspaces know, but those revoked, and the new holder's. The new holder signs it too, keeps the
+     key and the log (`takeMove`), and answers with the event; the old holder vouches for its own signing key with
+     the key it is letting go of (a vouch that counts, the move keeping that signing key), then keeps the public half
+     alone (`movedAway`).
+   - *Built*, the copies let go of: a device whose person's log a workspace says goes on from its own (a move, or a
+     recovery made on another device, taken in as gossip brings key events, or as it says its key) takes it in, and
+     where the identity's key is another now lets its copy go the same way (`adoptLog`), in place of 0066's
+     "copy it here again".
+   - *Built*, existing identities asked once: `person.json` says `only` where the identity was made, moved or
+     recovered here; one copied before is asked in Settings › You to be **kept only here**, a move to a key made
+     there (`keepOnlyHere`, `/api/person/keep-here`), and the others let theirs go as above. Which device keeps it is
+     said in your settings (`identityHolder`, its signing key: a word your devices say, not a proof), written by the
+     device keeping it alone, and shown in its row (*keeps your identity*) and in the others' Settings › You.
+   - Pasting the identity's line on a device vouched for holds it there, where it is the identity's key now; a line
+     from before a move or a recovery is refused there, saying so.
 6. **A recovery's clean-up** (its five parts) and two recoveries settled by your devices as witnesses (0453: H2).
 

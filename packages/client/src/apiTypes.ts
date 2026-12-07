@@ -51,6 +51,8 @@ export interface YouSettings {
   workspaceKeys?: Record<string, string>;
   /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
   keyNames?: Record<string, string>;
+  /** The device keeping your identity (0454), by its signing key: a word your devices say to each other, not a proof. */
+  identityHolder?: string;
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */
 export interface ComponentsInfo {

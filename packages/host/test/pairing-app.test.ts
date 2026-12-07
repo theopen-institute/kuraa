@@ -138,6 +138,21 @@ describe('pairing words in the app', () => {
     expect(asked.status).toBe(428);
     expect(await asked.json()).toMatchObject({ needIdentity: true });
 
+    // Move… (0454): this device shows words to keep the identity; the holder types them, and lets its key go.
+    const moveOffered = await post(b, '/api/pair', { kind: 'move' });
+    expect(moveOffered.status).toBe(201);
+    const move = (await moveOffered.json()) as { id: string; code: string };
+    process.env.KURAA_PERSON = join(homeA, 'person.json');
+    const moved = await post(a, '/api/person/move', { line: move.code });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ key: got.key, person: { identity: { id: me.person.identity.id, keyHere: null } } });
+    expect(JSON.parse(readFileSync(join(homeA, 'person.json'), 'utf8')).secretKey).toBeUndefined();
+    process.env.KURAA_PERSON = join(homeB, 'person.json');
+    await expect.poll(() => stateOf(b, move.id)).toBe('paired');
+    const holder = ((await (await api(b, '/api/person')).json()) as { person: { identity: { key: string; keyHere: string | null; only: boolean } } }).person.identity;
+    expect(holder).toMatchObject({ keyHere: 'file', only: true });
+    expect(holder.key).not.toBe(me.person.identity.key);
+
     // Words of a device typed where an invite is wanted: said where they go.
     const again = (await (await post(b, '/api/pair', { kind: 'device' })).json()) as { code: string };
     process.env.KURAA_PERSON = join(homeA, 'person.json');

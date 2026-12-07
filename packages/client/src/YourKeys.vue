@@ -23,6 +23,7 @@ import type { Settings } from './settings.js';
 import type { PersonInfo, PersonShell, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
+import { vFocus } from './vue.js';
 import HelpTip from './HelpTip.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
 import PairingCode from './PairingCode.vue';
@@ -67,9 +68,18 @@ const localKeyNames = (): Record<string, string> => {
   }
 };
 const keptNames = async () => (props.hub ? await props.hub.you().catch(() => null) : null)?.keyNames ?? null;
+/** The device keeping your identity, by its signing key, as your settings say (0454); null: not said. */
+const holder = ref<string | null>(null);
 const load = async () => {
   if (person.value) me.value = await person.value.get();
-  keyNames.value = { ...localKeyNames(), ...((await keptNames()) ?? {}) };
+  const you = props.hub ? await props.hub.you().catch(() => null) : null;
+  keyNames.value = { ...localKeyNames(), ...(you?.keyNames ?? {}) };
+  holder.value = you?.identityHolder ?? null;
+  // Kept here alone (made, moved or recovered here): said in your settings, for your other devices to name it.
+  const m = me.value;
+  if (m?.identity?.keyHere && m.identity.only && holder.value !== m.signing && props.hub) {
+    if (await props.hub.changeYou({ identityHolder: m.signing }).then(() => true, () => false)) holder.value = m.signing;
+  }
 };
 
 /** A browser approved here (0454): its present key named among your devices, as it said what it is and where. */
@@ -94,9 +104,9 @@ onMounted(async () => {
   if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 });
 
-/** A subpanel of your keys, if one is open: Add a device…. */
-const sub = ref<'add' | null>(null);
-const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : ''));
+/** A subpanel of your keys, if one is open: Add a device…, or moving your identity (0454). */
+const sub = ref<'add' | 'move' | null>(null);
+const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : sub.value === 'move' ? S.account.moveTitle : ''));
 /** In Add a device…, where (0435): another computer or phone, the usual, or a browser on a server. */
 const addKind = ref<'device' | 'browser'>('device');
 watch(addKind, () => {
@@ -121,6 +131,50 @@ async function done(error: string | null, what: string) {
 }
 
 const short = (k: string) => `${k.slice(0, 8)}…`;
+
+// Where your identity is kept (0454) --------------------------------------------
+
+/** The device keeping your identity, by its signing key: this one where it has the key, else as your settings say. */
+const holderKey = computed(() => (me.value?.identity?.keyHere ? me.value.signing : holder.value));
+/** The device keeping it, by name, where it is another of yours known here. */
+const holderName = computed(() => {
+  const k = holderKey.value;
+  return k && k !== me.value?.signing ? devices.value.find((d) => d.key === k)?.name ?? null : null;
+});
+
+/** Move…, on the device keeping it: the words the device to keep it shows, typed here. */
+const moveWords = ref('');
+const moving = ref(false);
+async function moveIt() {
+  if (!person.value || !moveWords.value.trim() || moving.value) return;
+  moving.value = true;
+  try {
+    const got = await person.value.move(moveWords.value.trim());
+    if (typeof got === 'string') return void (await done(got, ''));
+    moveWords.value = '';
+    if (props.hub) await props.hub.changeYou({ identityHolder: got.key }).catch(() => undefined);
+    sub.value = null;
+    await done(null, S.account.moved(got.name));
+  } finally {
+    moving.value = false;
+  }
+}
+/** Kept here now, moved by the device that had it. */
+async function movedHere() {
+  sub.value = null;
+  await done(null, S.account.keptHereNow);
+}
+/** Kept here alone (copied to several before): moved to a key made here. */
+const keepingOnly = ref(false);
+async function keepOnlyHere() {
+  if (!person.value || keepingOnly.value) return;
+  keepingOnly.value = true;
+  try {
+    await done(await person.value.keepHere(), S.account.keptOnly);
+  } finally {
+    keepingOnly.value = false;
+  }
+}
 
 // Your devices ---------------------------------------------------------------
 
@@ -303,6 +357,18 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <SignInOnServer :person="person" @approved="approvedBrowser" />
     </section>
 
+    <!-- Moving your identity (0454): the device to keep it shows three words, typed on the one keeping it now. -->
+    <form v-if="sub === 'move' && person && me?.identity?.keyHere" class="settings-part" data-testid="subpanel-move" @submit.prevent="moveIt">
+      <p class="menu-facts">{{ S.account.moveAbout }}</p>
+      <div class="person-row">
+        <input v-model="moveWords" v-focus :placeholder="S.account.movePlaceholder" :aria-label="S.account.moveLabel" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="move-words">
+        <button type="submit" class="primary" :disabled="!moveWords.trim() || moving" data-testid="move">{{ S.account.moveGo }}</button>
+      </div>
+    </form>
+    <section v-if="sub === 'move' && person && me?.identity && !me.identity.keyHere" class="settings-part" data-testid="subpanel-move-here">
+      <PairingCode :source="person.moving" :about="S.account.keepHereAbout" @close="sub = null" @paired="movedHere" />
+    </section>
+
     <template v-if="!sub">
       <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
       <section v-if="shell.signedIn" class="settings-part" data-testid="settings-signed-in">
@@ -343,7 +409,12 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
             <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
             <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
-            <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere }}</p>
+            <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
+            <!-- Copied to several devices before (0454): kept only here, once asked. -->
+            <div v-if="me.identity.keyHere && me.identity.only === false" class="account-warning" data-testid="keep-only-ask">
+              <p class="menu-facts">{{ S.account.onlyAsk }}</p>
+              <div class="menu-actions"><button type="button" :disabled="keepingOnly" data-testid="keep-only-here" @click="keepOnlyHere">{{ S.account.keepOnly }}</button></div>
+            </div>
           </template>
         </section>
 
@@ -368,12 +439,14 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <div class="account-device-line">
                 <span class="account-device-name" :title="d.names.length > 1 ? d.names.join(', ') : undefined">{{ d.name }}</span>
                 <span v-if="d.here" class="device-tag">{{ S.account.thisDevice }}</span>
+                <span v-if="d.key === holderKey" class="device-tag" data-testid="device-keeps">{{ S.account.keeps }}</span>
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
                 <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
               </div>
             </li>
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
+          <SubpanelLink v-if="me.identity.keyHere !== 'memory'" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
         </section>
       </template>
 

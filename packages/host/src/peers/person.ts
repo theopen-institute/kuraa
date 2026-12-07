@@ -17,8 +17,8 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { approveMessage, approveWhoMessage, revokeKeyMessage, vouchMessage } from './records.js';
-import { eventHash, incept, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
-import { P256_KEY, ED25519_KEY, verifyHex } from './keyKinds.js';
+import { eventHash, incept, move, moveBody, moveText, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
+import { P256_KEY, ED25519_KEY, edSigner, verifyHex } from './keyKinds.js';
 import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver } from '../files.js';
@@ -38,6 +38,11 @@ export interface Person {
   id: string;
   /** Its log (kel.ts), as this computer knows it. */
   events: KeyEvent[];
+  /**
+   * Kept here and nowhere else (0454): made here, moved here, or kept only here when asked. An identity copied to
+   * several devices before (a line pasted, an older Kuraa) is not, until it is moved to a key made here.
+   */
+  only?: boolean;
 }
 
 /** Where this computer keeps its person's key. */
@@ -158,7 +163,7 @@ export function withIdentityLine<T>(line: string, act: () => Promise<T>): Promis
   return pastedNow.run([...(pastedNow.getStore() ?? []), key], act);
 }
 
-type Kept = { name?: unknown; secretKey?: unknown; events?: unknown; keyStore?: unknown; id?: unknown };
+type Kept = { name?: unknown; secretKey?: unknown; events?: unknown; keyStore?: unknown; id?: unknown; only?: unknown };
 
 async function keptAt(file: string): Promise<Kept | null> {
   try {
@@ -196,7 +201,7 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
   if (p.events === undefined) return k ? upgrade(file, p.name, k) : null;
   const log = checkLog(p.events, k);
   if (!log) return null;
-  const person: Person = { name: p.name, id: log.id, events: log.events, publicKey: Buffer.from(log.current, 'hex'), secretKey: await secretOf(p, log.current) };
+  const person: Person = { name: p.name, id: log.id, events: log.events, publicKey: Buffer.from(log.current, 'hex'), secretKey: await secretOf(p, log.current), ...(p.only === true ? { only: true } : {}) };
   // Kept in its file from before, where a key store is to keep it now: moved, and the file written without it. Never
   // to memory alone (an app with no key store): that would lose the only copy when Kuraa closes.
   if (k && identityHome(file) === 'store') {
@@ -224,7 +229,7 @@ async function upgrade(file: string, name: string, k: KeyPair): Promise<Person> 
  * key-store name stays where this computer has not the secret half (another program's host, `pnpm dev`, beside the app).
  */
 async function personBody(file: string, p: Person, before: Kept | null): Promise<{ body: string; stored: string | null }> {
-  const fields = { name: p.name, id: p.id, events: p.events };
+  const fields = { name: p.name, id: p.id, events: p.events, ...(p.only && p.secretKey ? { only: true } : {}) };
   const pub = p.publicKey.toString('hex');
   const home = identityHome(file);
   if (home === 'file' && p.secretKey) return { body: keyJson({ publicKey: p.publicKey, secretKey: p.secretKey }, fields), stored: null };
@@ -291,7 +296,7 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   const k = crypto.keyPair();
   const recovery = crypto.keyPair();
   const events = [incept(k, recovery)];
-  const p: Person = { name: name.trim(), ...k, ...logOf(events, k) };
+  const p: Person = { name: name.trim(), ...k, ...logOf(events, k), only: true };
   if (!(await createOnlyPerson(file, p))) throw new Error(`There is a person's key already: ${file}`);
   // Written only once the identity is this one's (two made at once: the other's is refused above).
   // A recovery key left by an identity no longer here: kept aside, never lost.
@@ -335,7 +340,7 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
   const recovery = publicKeyOf(recoveryPublic);
   const k = crypto.keyPair();
   const events = [incept(k, recovery)];
-  const p: Person = { name: name.trim(), ...k, ...logOf(events, k) };
+  const p: Person = { name: name.trim(), ...k, ...logOf(events, k), only: true };
   if (!(await createOnlyPerson(file, p))) throw new Error(`There is a person's key already: ${file}`);
   return p;
 }
@@ -427,8 +432,13 @@ export async function importPerson(code: string, file = personFile()): Promise<P
   const log = checkLog(events, key);
   if (!log) throw new Error('This identity is damaged, or was recovered since it was copied: copy it again');
   const now = await readPerson(file);
-  // The same identity, as this computer knows it already, or later: nothing older replaces it.
-  if (now && now.id === log.id && now.events.length >= log.events.length) return now;
+  // The same identity, as this computer knows it already, or later: nothing older replaces it. Where only its public
+  // half is here (a device vouched for, 0454), the line's key is held here, if it is the identity's key now.
+  if (now && now.id === log.id && now.events.length > log.events.length) {
+    if (now.secretKey) return now;
+    throw new Error('This line is from before your identity moved or was recovered: copy it again from the device keeping it');
+  }
+  if (now && now.id === log.id && now.events.length === log.events.length && now.secretKey) return now;
   // The same identity recovered elsewhere since: the recovery key here was the one used, and is its key now.
   if (now && now.id === log.id) await rm(recoveryFile(file), { force: true });
   const p: Person = { name, ...key, id: log.id, events: log.events };
@@ -528,7 +538,7 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   // Checked before anything here changes (a recovery key already used, or another identity's, is refused).
   const nextRecovery = crypto.keyPair();
   const log = [...state.events, rotate(state.events, key, nextRecovery, keep.filter((k) => k !== oldKey), Date.now())];
-  const p: Person = { name, ...key, ...logOf(log, key) };
+  const p: Person = { name, ...key, ...logOf(log, key), only: true };
   // The next recovery key kept before the identity that commits to it (0453, M4): stopped between the two, the identity
   // is as it was, or its next key is here (recoveryKeyHere takes it up).
   await writePrivate(nextRecoveryFile(file), keyJson(nextRecovery));
@@ -559,7 +569,7 @@ export async function recoverPersonFor(line: string, keep: string[], nextRecover
   const state = resolve(now.events);
   if (!state || nextDigest(key.publicKey.toString('hex')) !== state.events[state.events.length - 1]!.next) throw new Error('This recovery key is not the one this identity is waiting for (another identity’s, or one used already)');
   const log = [...state.events, rotate(state.events, key, publicKeyOf(nextRecoveryPublic), keep, Date.now())];
-  const p: Person = { name: now.name || name, ...key, ...logOf(log, key) };
+  const p: Person = { name: now.name || name, ...key, ...logOf(log, key), only: true };
   await write(file, p);
   return p;
 }
@@ -667,6 +677,153 @@ export async function vouchedHere(file = personFile()): Promise<Vouched | null> 
   } catch {
     return null;
   }
+}
+
+// Your identity moved to another device of yours (0454: Move…) ---------------------------
+//
+// The device to become the holder shows words: a `kuraa-move:` request, with a new identity key made there, its signing
+// key and its name. The holder types them and answers with the move to that key, signed by the identity's key now, and
+// the log it goes on from; the new holder signs it too, keeps its key and the log with the move, and answers with the
+// event; the old holder takes it in and goes on as a device vouched for. Whatever it still had of the key, or any copy
+// of it anywhere, is worth nothing from then on. A device that sees the move in a workspace does the same (adoptLog).
+
+/** A device's request to keep your identity (moveRequest): the key made for it, its signing key, its name. */
+export interface MoveRequest {
+  key: string;
+  signing: string;
+  name: string;
+}
+
+export function moveRequest(r: MoveRequest): string {
+  return `kuraa-move:${Buffer.from(JSON.stringify({ key: r.key, signing: r.signing, name: r.name.slice(0, 200) })).toString('base64url')}`;
+}
+
+/** A move request, read; refused where it is not one. */
+export function readMoveRequest(line: string): MoveRequest {
+  const m = /^kuraa-move:([A-Za-z0-9_-]+)$/.exec(line.trim());
+  const v = ((): Partial<Record<keyof MoveRequest, unknown>> | null => {
+    try {
+      return m ? (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as Partial<Record<keyof MoveRequest, unknown>>) : null;
+    } catch {
+      return null;
+    }
+  })();
+  if (!v || typeof v.key !== 'string' || !isIdentityKey(v.key) || typeof v.signing !== 'string' || !/^[0-9a-f]{64}$/.test(v.signing) || typeof v.name !== 'string') {
+    throw new Error('Not a device’s request to keep your identity');
+  }
+  return { key: v.key, signing: v.signing, name: v.name.slice(0, 200) };
+}
+
+/** What the holder answers a move request with: the move, signed by the identity's key now, and the log it goes on from. */
+export interface MoveOffer {
+  move: UnsignedMove & { sig: string };
+  events: KeyEvent[];
+}
+
+/** The holder's half of a move to `to` (0454), keeping `keep` as your signing keys. */
+export function moveOffer(p: Person, to: string, keep: string[]): MoveOffer {
+  const unsigned = moveBody(p.events, p.publicKey.toString('hex'), to, keep);
+  return { move: { ...unsigned, sig: crypto.sign(moveText(unsigned), identityKeyOf(p).secretKey).toString('hex') }, events: p.events };
+}
+
+/**
+ * Where your identity may be moved to this device: one that keeps its public half only (a device vouched for), and
+ * somewhere to keep its key (a key store, or the file in development). The key it would move to, made now.
+ */
+export async function moveHere(file = personFile()): Promise<{ key: KeyPair; person: Person; file: string }> {
+  const person = await readPerson(file);
+  if (!person) throw new Error('You are not signed in on this device: sign in first, then move your identity here');
+  if (person.secretKey) throw new Error('Your identity is kept on this device already');
+  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in: keep it where it is, and paste its line here when it is asked for');
+  return { key: crypto.keyPair(), person, file };
+}
+
+/** The new holder's half (0454): the holder's move (moveOffer) signed with the key made here (moveHere), and kept. The event, for the holder. */
+export async function takeMove(given: unknown, key: KeyPair, file = personFile()): Promise<Move> {
+  const g = given as Partial<MoveOffer> | null;
+  const events = Array.isArray(g?.events) ? g.events.map(readEvent) : [];
+  if (!events.length || events.some((e) => !e)) throw new Error('That is not your identity’s log');
+  const now = await readPerson(file);
+  if (!now) throw new Error('You are not signed in on this device');
+  const state = resolve(events as KeyEvent[]);
+  if (!state || state.id !== now.id || !logGoesOn(state.events, now.events)) throw new Error('That move is not of your identity as this device knows it');
+  const m = g?.move as (Partial<Move> & { sig?: unknown }) | undefined;
+  const pub = key.publicKey.toString('hex');
+  if (!m || m.t !== 'mov' || m.key !== pub || typeof m.sig !== 'string') throw new Error('That move is not to the key this device made for it');
+  const { sig, ...unsigned } = m;
+  const event = readEvent({ ...m, keySig: crypto.sign(moveText(unsigned as UnsignedMove), key.secretKey).toString('hex') });
+  void sig;
+  if (!event || event.t !== 'mov') throw new Error('That move is not signed by your identity’s key');
+  const after = resolve([...state.events, event]);
+  if (!after || after.disputed || after.current !== pub) throw new Error('That move does not follow your identity’s log');
+  await write(file, { name: now.name, id: now.id, events: after.events, publicKey: key.publicKey, secretKey: key.secretKey, only: true });
+  // Held here now: no longer a device vouched for.
+  await rm(vouchedFile(file), { force: true });
+  return event;
+}
+
+/** The old holder's half (0454): the move as the new holder signed it (to `to`), taken in, and the key let go of here. */
+export async function movedAway(given: unknown, to: string, file = personFile()): Promise<Person> {
+  const p = await readPerson(file);
+  if (!p) throw new Error('Your identity is not on this device');
+  const event = readEvent(given);
+  if (!event || event.t !== 'mov' || event.key !== to) throw new Error('That is not the move to the device asking');
+  const after = resolve([...p.events, event]);
+  if (!after || after.disputed || after.current !== to) throw new Error('That move does not follow your identity’s log');
+  return letGo(p, after.events, file);
+}
+
+/**
+ * A log that goes on from the one kept here, as your devices say it (0454): a move to another device, or a recovery
+ * made on one. Taken in; where the identity's key is another now, whatever this device had of it let go of, as the
+ * old holder does. Null where it does not go on from this one (another identity's, a dispute, nothing new).
+ */
+export async function adoptLog(events: KeyEvent[], file = personFile()): Promise<Person | null> {
+  const p = await readPerson(file);
+  const state = resolve(events);
+  if (!p || !state || state.disputed || state.id !== p.id || state.events.length <= p.events.length || !logGoesOn(state.events, p.events)) return null;
+  return letGo(p, state.events, file);
+}
+
+/**
+ * The identity's log `events` kept here, its key no longer this device's: first this device's own signing key vouched
+ * for by the key it had (a vouch that counts while the identity keeps the signing key, kel.ts: vouchCounts), then its
+ * public half written, and its secret half taken out of the key store and memory.
+ */
+async function letGo(p: Person, events: KeyEvent[], file: string): Promise<Person> {
+  const state = resolve(events)!;
+  const was = p.publicKey.toString('hex');
+  if (p.secretKey && state.current !== was && !(await vouchedHere(file))) {
+    const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
+    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing)));
+  }
+  const kept = state.current === was ? p.secretKey : null;
+  const q: Person = { name: p.name, id: p.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: kept };
+  const before = await keptAt(file);
+  await write(file, q);
+  if (!kept) {
+    if (typeof before?.keyStore === 'string') await systemKeyStore()?.store.remove(before.keyStore).catch(() => undefined);
+    heldHere.delete(was);
+  }
+  return q;
+}
+
+/**
+ * Your identity kept on this device and nowhere else (0454: existing identities, copied to several devices before):
+ * moved to a key made here, keeping `keep` as your signing keys, so any copy anywhere is worth nothing, and the
+ * devices that had one let it go as they see the move (adoptLog).
+ */
+export async function keepOnlyHere(keep: string[], file = personFile()): Promise<Person> {
+  const p = await readPerson(file);
+  if (!p) throw new Error('Your identity is not on this device');
+  const from = identityKeyOf(p);
+  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in');
+  const to = crypto.keyPair();
+  const event = await move(p.events, edSigner(from), edSigner(to), keep);
+  const q: Person = { name: p.name, id: p.id, events: [...p.events, event], publicKey: to.publicKey, secretKey: to.secretKey, only: true };
+  await write(file, q);
+  heldHere.delete(p.publicKey.toString('hex'));
+  return q;
 }
 
 /** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
@@ -867,8 +1024,11 @@ export function keysTogether(all: KeysKnown[]): KeysKnown {
 export interface PersonInfo {
   /** This computer's signing key. */
   signing: string;
-  /** `keyHere` (0454): where this device keeps the identity's key (the key store, its file, memory until the host stops), or null: nowhere. */
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null } | null;
+  /**
+   * `keyHere` (0454): where this device keeps the identity's key (the key store, its file, memory until the host stops),
+   * or null: nowhere. `only`: kept here and nowhere else (made, moved or recovered here, or kept only here when asked).
+   */
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; only: boolean } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
@@ -896,7 +1056,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(), keyHere: p.secretKey ? identityHome() : null },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(), keyHere: p.secretKey ? identityHome() : null, only: !!p.secretKey && p.only === true },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null })),
     removed,
   };

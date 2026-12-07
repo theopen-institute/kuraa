@@ -185,8 +185,11 @@ export class HostApi {
   removePerson(id: string) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server' }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
   revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
-  /** Show an invite link made here, or your identity, as a pairing code (0171): its id, its words, and when it ends. */
-  offerPairing(kind: 'invite' | 'device', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
+  /**
+   * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
+   * keep your identity (`move`). Its id, its words, and when it ends.
+   */
+  offerPairing(kind: 'invite' | 'device' | 'move', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
   /** How a pairing code shown here is going. */
   pairingState(id: string) { return this.json<{ state: PairingState }>(`/api/pair/${encodeURIComponent(id)}`).then((r) => r.state); }
   /** Stop showing a pairing code. */
@@ -235,9 +238,12 @@ export class HostApi {
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
-  /** The identity a pairing code's words carry, fetched and not kept (0453, L2): whose, and whom it would replace here. */
   /** Add a device by the words it shows (0454): what it is called, and its signing key. */
   addDevice(words: string) { return this.json<{ key: string; name: string }>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** Move your identity to the device showing these words (0454): what it is called, and its signing key. */
+  moveIdentity(words: string) { return this.json<{ key: string; name: string }>('/api/person/move', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** Keep your identity on this device alone (0454), moved to a key made here. */
+  keepIdentityHere() { return this.json('/api/person/keep-here', { method: 'POST' }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }
   recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }

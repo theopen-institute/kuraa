@@ -798,6 +798,13 @@ const personChanged = async (host: Host) => {
   if (host.options.personChanged) await host.options.personChanged();
   else await host.peers?.node.signingKey();
 };
+/** Your signing keys a move of your identity keeps (0454): those workspaces know to be yours and this device's, and `more`, but those revoked. */
+const keysKept = async (host: Host, id: string, more: string[] = []): Promise<string[]> => {
+  const keys = await personKeys();
+  const gone = new Set((await keys.revokedKeys()).map((r) => r.key));
+  const own = (await keys.signingKey()).publicKey.toString('hex');
+  return [...new Set([...(await knownKeys(host, id)), own, ...more])].filter((k) => !gone.has(k));
+};
 /** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
 const youSource = async (host: Host) => (host.options.youSource ? await host.options.youSource().catch(() => null) : null) ?? undefined;
 const keysDo = async (fn: () => Promise<unknown>) => {
@@ -909,6 +916,54 @@ const personRoutes: Route[] = [
     const added: { signing: string; name: string } = asked;
     await personChanged(host);
     send(res, 200, { key: added.signing, name: added.name });
+  }),
+  // Moving your identity to another device of yours (0454: Move…): the words it shows, typed here, on the device
+  // keeping it. The move to the key it made, signed here; signed there too, it comes back, and this device lets the
+  // key go, going on as a device vouched for. Which device keeps it now comes back.
+  route('POST', '/api/person/move', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { line: typed } = await readChecked(req, LineIn);
+    if (!isPairCode(typed)) throw new HttpError(400, 'The words the device to keep your identity shows');
+    const keys = await personKeys();
+    const p = await keys.readPerson();
+    if (!p) throw new HttpError(404, 'Your identity is not on this device');
+    keys.identityKeyOf(p);
+    const { PairError, redeemPairing } = await pairing();
+    // Set as the words are answered: a box, as a closure's assignment is not followed by the checker.
+    const asked: { r: import('./peers/person.js').MoveRequest | null } = { r: null };
+    let got;
+    try {
+      got = await redeemPairing(typed, {
+        bootstrap: bootstrapOf(host),
+        opaque: host.options.opaque,
+        respond: async (kind, line) => {
+          if (kind !== 'move') throw new HttpError(400, wrongPlace(kind, 'move'));
+          const r = keys.readMoveRequest(line);
+          asked.r = r;
+          return JSON.stringify(keys.moveOffer(p, r.key, await keysKept(host, p.id, [r.signing])));
+        },
+      });
+    } catch (e) {
+      throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+    }
+    const to = asked.r;
+    if (got.kind !== 'move' || !to || got.last === undefined) throw new HttpError(400, wrongPlace(got.kind, 'move'));
+    const last = got.last;
+    await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
+    await personChanged(host);
+    host.log(`your identity was moved to ${to.name} (0454)`);
+    send(res, 200, { key: to.signing, name: to.name, person: await hostPerson(host) });
+  }),
+  // Your identity kept on this device and nowhere else (0454: copied to several before): moved to a key made here.
+  route('POST', '/api/person/keep-here', async ({ host, res }) => {
+    const before = await hostPerson(host);
+    if (!before.identity) throw new HttpError(404, 'Your identity is not on this device');
+    const keys = await personKeys();
+    const keep = await keysKept(host, before.identity.id);
+    await keysDo(async () => void (await keys.keepOnlyHere(keep)));
+    await personChanged(host);
+    host.log('your identity is kept on this device alone now, with a key made here (0454)');
+    send(res, 200, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/revoke', async ({ host, req, res }) => {
     await hostPerson(host);
@@ -1126,7 +1181,7 @@ function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('
 
 const pairingRoutes: Route[] = [
   route('POST', '/api/pair', async ({ host, req, res }) => {
-    const { kind, line } = await readChecked(req, body({ kind: z.enum(['invite', 'device'], { error: 'An invite link, or this device asking to be yours' }), line: z.string().optional() }));
+    const { kind, line } = await readChecked(req, body({ kind: z.enum(['invite', 'device', 'move'], { error: 'An invite link, this device asking to be yours, or asking to keep your identity' }), line: z.string().optional() }));
     let shown: string;
     let answer: ((reply: string) => Promise<string>) | undefined;
     if (kind === 'device') {
@@ -1150,6 +1205,23 @@ const pairingRoutes: Route[] = [
         await personChanged(host);
         host.log('this device was vouched for by your identity’s holder (0454)');
         return JSON.stringify({ ok: true });
+      };
+    } else if (kind === 'move') {
+      // This device asking to keep your identity (0454: Move…): a key made for it, which the holder moves it to.
+      await hostPerson(host);
+      const keys = await personKeys();
+      let here: Awaited<ReturnType<typeof keys.moveHere>> | undefined;
+      await keysDo(async () => void (here = await keys.moveHere()));
+      // Its file pinned (as requestKey's): the answer comes later, whatever KURAA_PERSON says then.
+      const { key, file } = here!;
+      const signing = (await keys.signingKey(keys.signingFile(file))).publicKey.toString('hex');
+      shown = keys.moveRequest({ key: key.publicKey.toString('hex'), signing, name: host.options.deviceName ? await host.options.deviceName() : 'A device' });
+      answer = async (reply) => {
+        let event: unknown;
+        await keysDo(async () => void (event = await keys.takeMove(JSON.parse(reply), key, file)));
+        await personChanged(host);
+        host.log('your identity is kept on this device now, moved here by the device that had it (0454)');
+        return JSON.stringify({ event });
       };
     } else {
       // A link made here, by whoever may make them.

@@ -148,7 +148,12 @@ stable ID whose key can change: You shows that its **recovery key** is on this d
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
-signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). **Sign in here
+signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). One device keeps your identity
+([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
+and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
+device…** shows on another of yours, and moves it to a key made there; the device it leaves goes on as one vouched
+for, and a line kept from before no longer works (copy it again). An identity copied to several devices before is
+asked, on each, to be **kept only here**: the others let theirs go as they learn of it. **Sign in here
 as you from another device**, folded beside it, shows this device's words (or takes your identity's line
 pasted, which holds it here), and asks once more before it replaces an identity already here. A device
 without your identity's key asks for its line, pasted for that one act, where something needs it. From the command line, `pnpm host

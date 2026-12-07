@@ -428,6 +428,9 @@ export class PeerNode {
       dial: (key) => this.dial(key),
       letGo: (link) => this.letGo(link),
       secretChanged: () => this.secretChanged(),
+      keyEvents: async () => {
+        if (await this.self.followLog()) void this.membersChanged().catch(() => undefined);
+      },
       refresh: () => this.refresh(),
       retopic: () => this.retopic(),
       heads: () => this.heads(),

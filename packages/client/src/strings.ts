@@ -329,7 +329,22 @@ export const S = {
     recoverySaved: 'Your recovery key is saved elsewhere.',
     /** Where this device keeps your identity's key (0454). */
     identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes. Copy your identity now and keep it in a password manager: you paste it when something needs it.',
-    identityKeyElsewhere: 'Your identity’s key is not kept on this device. When something needs it, you are asked to paste your identity line.',
+    identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there, or here with your identity line, pasted when you are asked for it.`,
+    /** The device keeping your identity, in its row (0454). */
+    keeps: 'keeps your identity',
+    move: 'Move your identity…',
+    moveTitle: 'Move your identity',
+    moveAbout: 'On the device that is to keep your identity, open Settings › You and choose Keep your identity on this device…, then type the three words it shows here. This device then goes on as one of your devices, vouched for.',
+    moveLabel: 'The three words the other device shows',
+    movePlaceholder: 'three words',
+    moveGo: 'Move',
+    moved: (name: string) => `Your identity is kept on ${name} now. If you keep its line in a password manager, copy it again from there: the old line no longer works.`,
+    keepHereInstead: 'Keep your identity on this device…',
+    keepHereAbout: 'Type these three words on the device keeping your identity now, in Settings › You › Move your identity…. Your identity is then kept here, with a key made here.',
+    keptHereNow: 'Your identity is kept on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
+    onlyAsk: 'Your identity may also be kept on other devices of yours, copied there before. Keep it only on this device: it moves to a key made here, and your other devices go on as devices vouched for.',
+    keepOnly: 'Keep it only here',
+    keptOnly: 'Your identity is kept only on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device, and Kuraa was never told it is saved elsewhere. If you have it, say so; if not, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',

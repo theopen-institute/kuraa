@@ -60,6 +60,15 @@
         "minLength": 1
       }
     },
+    "exportStyles": {
+      "description": "Its export styles (0471): folders in its package, each a style (its style.yml and the files it brings, as a workspace keeps one in .kuraa/styles/), the folder named as the style is (./styles/manuscript). Data, never run; offered in the Export panel and copied into a workspace when used.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "runtimes": {
       "description": "Where its host half can run: \"node\" (computers and servers), \"bare\" (phones). Unsaid, Node alone.",
       "minItems": 1,
@@ -288,6 +297,11 @@
     {
       "required": [
         "languages"
+      ]
+    },
+    {
+      "required": [
+        "exportStyles"
       ]
     }
   ],

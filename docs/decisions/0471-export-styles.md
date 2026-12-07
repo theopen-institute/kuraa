@@ -12,7 +12,7 @@
 > [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
 > as they are, but for step 5.
 
-**Status: decided by the owner (2026-12-07); steps 1 to 3 built, step 4 begun (a style as a file).**
+**Status: decided by the owner (2026-12-07); steps 1 to 3 built; of step 4, styles as files and styles brought by components built.**
 
 ## What was there
 
@@ -207,8 +207,28 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
   bytes; `WorkspaceContext.readBytes(path)` gives a file's bytes as its file has them, null where it is not a file
   here, as `read` does. The fakes give it too (`bytes` given, and kept by `create`). Preview requires 6.2 and may
   `workspace.create`.
-- Still to come in this step: your own styles with your settings, styles brought by components
-  (`kuraa.export-style`), styles imported from another workspace, and a style file dropped on the panel.
+- **Dropped**: a style file, or a style's folder (zipped in the page as a style file is, the folder's name its
+  file's), dropped on the Export panel is added as **Add from file…** adds one (Preview requires `kuraa.drag` and
+  `kuraa.page.files`).
+
+## Step 4: styles brought by components
+
+- **The manifest's `exportStyles`**: folders of the package, each a style as a workspace keeps one (its `style.yml`
+  and the files it brings), the folder named as the style is; under a data point of its own, `kuraa.export-style`
+  1.0 (theme-kit's table, beside `kuraa.theme` and `kuraa.style`), which the manifest must require. Data, never run.
+- **The core loads them** with the component, bounded (in the package, a `style.yml`, hidden files left out, a link
+  refused, at most 64 files and 32 MB; two folders of one name refused), and gives them to host parts:
+  `WorkspaceContext.exportStyles()`, in `kuraa.host` 6.2 beside `readBytes` (6.2 not yet released). A component
+  the host watches while it is being made is loaded again with its styles when they change.
+- **Preview offers them** under *From components*, each by its key (`acme.house/memo`) and its component's name. One
+  chosen, made the default or edited is **copied into the workspace** (0471's "a style used is kept in the
+  workspace"), its files checked as a style file's are, under its folder's name where no style of the workspace or
+  Kuraa's has it, else an id from its name; its `style.yml`'s first line says where it came from
+  (`# Acme House’s style (acme.house/memo), copied …`), so it is not offered again, and choosing it again takes the
+  copy. A new version of the component changes no workspace's copy; bringing one up to date is done by hand, as an
+  import is.
+- Still to come in this step: your own styles with your settings (with step 5's person settings, so that they are
+  built once), and styles imported from another workspace.
 
 ## Not decided here
 

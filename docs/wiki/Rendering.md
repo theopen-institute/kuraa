@@ -50,7 +50,10 @@ default** names it in `.kuraa/styles.yml`. Compile's **Style** chooses a book's 
 folder when it brings fonts or templates) to send to someone or keep; **Add from file…** adds one (or a style's YAML)
 to the workspace's styles, under a name of its own if the workspace has one by that name, and uses it for the
 document. A file that is not a style, or brings files a style does not (a program, a place outside its folder), is
-refused. Your own styles in every workspace, and styles brought by components, are to come.
+refused. A style file, or a style's folder, dropped on the Export panel is added the same way. Components may bring
+styles too ([Making components](Making-components.md)): the Style menu offers them under *From components*, and one
+is copied into the workspace when it is first chosen, made the default or changed, so a new version of the
+component never changes how your documents look. Your own styles in every workspace are to come.
 
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as

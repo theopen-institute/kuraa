@@ -7,6 +7,8 @@ import { z } from 'zod';
 
 /** A style's id: its folder's name in .kuraa/styles/ (as render-pandoc reads it). */
 export const STYLE_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+/** A style as the panel chooses one: a workspace's or Kuraa's by its id, or a component's by its key (acme.house/manuscript). */
+export const STYLE_KEY = /^(?:[a-z0-9][a-z0-9_-]{0,63}|[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/[a-z0-9][a-z0-9_-]{0,63})$/;
 const FONT_NAME = /^[\p{L}\p{N}][\p{L}\p{N} .'&+_-]{0,79}$/u;
 /** A length as a style gives one: 2.5cm, 1in, 72pt, 20mm. */
 export const LENGTH = /^\d{1,4}(?:\.\d{1,3})?(?:pt|mm|cm|in)$/;
@@ -45,7 +47,10 @@ const Style = z.object({
 });
 export type StyleView = z.infer<typeof Style>;
 
-/** The styles a document may take: the workspace's, Kuraa's starting ones it has not yet taken, its default, and the one the document names. */
+/**
+ * The styles a document may take: the workspace's, Kuraa's starting ones and the components' (0471, step 4) it has not
+ * yet taken, its default, and the one the document names.
+ */
 export const STYLES = defineRoute({
   method: 'GET',
   path: 'styles',
@@ -53,6 +58,8 @@ export const STYLES = defineRoute({
   reply: z.object({
     styles: z.array(Style),
     starters: z.array(Style),
+    /** Those the host's components bring, each by its key (its `id` here), with who brings it. */
+    brought: z.array(Style.extend({ from: z.string() })),
     default: z.string().nullable(),
     /** What the document's header names (`style:`), as written: an id, a style's file, `none`; null where it names none. */
     named: z.string().nullable(),
@@ -60,20 +67,20 @@ export const STYLES = defineRoute({
 });
 
 const CHOOSE_SAID = 'path and style: the document, and the style it takes (null: the workspace’s default; none: no style)';
-/** The style a document takes, written in its header; a starting style copied into the workspace first. */
+/** The style a document takes, written in its header; a starting style or a component's copied into the workspace first, its id there the reply's. */
 export const CHOOSE = defineRoute({
   method: 'POST',
   path: 'choose',
-  body: z.object({ path: z.string(CHOOSE_SAID).min(1, CHOOSE_SAID), style: z.string(CHOOSE_SAID).regex(STYLE_ID, CHOOSE_SAID).nullable() }),
+  body: z.object({ path: z.string(CHOOSE_SAID).min(1, CHOOSE_SAID), style: z.string(CHOOSE_SAID).regex(STYLE_KEY, CHOOSE_SAID).nullable() }),
   reply: z.object({ style: z.string().nullable() }),
 });
 
 const DEFAULT_SAID = 'style: the workspace’s default style (null: none)';
-/** The workspace's default style, in .kuraa/styles.yml; a starting style copied into the workspace first. */
+/** The workspace's default style, in .kuraa/styles.yml; a starting style or a component's copied into the workspace first. */
 export const DEFAULT = defineRoute({
   method: 'POST',
   path: 'default',
-  body: z.object({ style: z.string(DEFAULT_SAID).regex(STYLE_ID, DEFAULT_SAID).nullable() }),
+  body: z.object({ style: z.string(DEFAULT_SAID).regex(STYLE_KEY, DEFAULT_SAID).nullable() }),
   reply: z.object({ default: z.string().nullable() }),
 });
 

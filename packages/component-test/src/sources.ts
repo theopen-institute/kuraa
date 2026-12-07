@@ -71,7 +71,7 @@ const CONTEXT_KITS = new Set(['@kuraa-writer/host-kit', '@kuraa-writer/page-kit'
  * The points the file types of data describe (a theme's file, a style's, a language pack's): code that writes one uses
  * their types without the host giving it anything for them, so its manifest need not name them.
  */
-const DATA_POINTS = new Set(['kuraa.theme', 'kuraa.style', 'kuraa.language']);
+const DATA_POINTS = new Set(['kuraa.theme', 'kuraa.style', 'kuraa.export-style', 'kuraa.language']);
 
 /** What a component's code uses of Kuraa's points. */
 export interface PointsUsed {

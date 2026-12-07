@@ -674,9 +674,6 @@ export class Host {
       this.stopTokenWatch = onCredentialChanged((name) => {
         if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
       });
-      // Those kept in git config before 0422 moved into the person's settings (where they are open yet: else once they
-      // are, `youChanged`), before anything asks for them; then all read.
-      await backups.moveFromConfig().catch((e: Error) => this.log(`backups: could not move them into your settings: ${e.message}`));
       backups.refresh();
     }
     // Backups synced on their own (0389): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock

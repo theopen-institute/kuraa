@@ -69,6 +69,46 @@
         "minLength": 1
       }
     },
+    "acknowledges": {
+      "description": "The open-source projects it rests on (0267), for Settings › Acknowledgments, while it is loaded: a library its page part or host half brings, or a program it runs where it is installed (group \"programs\"). Data: a page part says its own here (0474), as a host half may in its code.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "about": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "editing",
+              "together",
+              "documents",
+              "fonts",
+              "platform",
+              "programs"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "licence",
+          "url",
+          "about",
+          "group"
+        ],
+        "additionalProperties": false
+      }
+    },
     "runtimes": {
       "description": "Where its host half can run: \"node\" (computers and servers), \"bare\" (phones). Unsaid, Node alone.",
       "minItems": 1,
@@ -123,35 +163,6 @@
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
       },
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "kuraa.feature"
-            ]
-          },
-          {
-            "required": [
-              "sidebar.views"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.syncs"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.code"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.formats"
-            ]
-          }
-        ]
-      },
       "examples": [
         {
           "kuraa.host": "6.2"
@@ -168,35 +179,6 @@
       "additionalProperties": {
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
-      },
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "kuraa.feature"
-            ]
-          },
-          {
-            "required": [
-              "sidebar.views"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.syncs"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.code"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.formats"
-            ]
-          }
-        ]
       }
     },
     "provides": {
@@ -209,15 +191,6 @@
       "additionalProperties": {
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
-      },
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "sidebar.views"
-            ]
-          }
-        ]
       }
     },
     "may": {

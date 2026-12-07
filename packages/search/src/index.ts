@@ -30,7 +30,10 @@ const BUILD_AFTER_MS = 2000;
 
 export const searchFeature = defineHost({
   id: 'search',
-  acknowledges: [{ name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/', about: 'Searching a workspace.', group: 'documents' }],
+  acknowledges: [
+    { name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/', about: 'Searching a workspace.', group: 'documents' },
+    { name: 'franc', licence: 'MIT', url: 'https://github.com/wooorm/franc', about: 'Telling which language a text is in, so that search suits it.', group: 'documents' },
+  ],
   // Properties other components add (0218).
   // The workspace's saved searches (0220).
   files: () => [SEARCHES_FILE],

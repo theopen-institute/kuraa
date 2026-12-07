@@ -801,12 +801,25 @@ const personRoutes: Route[] = [
     send(res, 200, await a.result);
   }),
   // The credentials kept here (0454: a recovery's list to end with): each travels to your devices (0440), so a device
-  // lost had them too. By the component that keeps each, and its account; never the credential itself.
+  // lost had them too. By the component that keeps each (its name for people, and what it says to do where the
+  // credential was made: its declaration's `revoke`, 0474), and its account; never the credential itself.
   route('GET', '/api/person/credentials', async ({ host, res }) => {
     await hostPerson(host);
     const { credentialsIn } = await import('./credentials.js');
+    const { askers } = await import('./credentialed.js');
     const list = await credentialsIn(dirname((await personKeys()).personFile()));
-    send(res, 200, { credentials: list.map((c) => ({ name: c.name, account: c.account })) });
+    const by = askers(host);
+    const askerOf = (name: string) => {
+      const [folder = '', id = ''] = name.split('/');
+      return by.find((a) => a.folder === folder && (a.declared.perSite || a.id === id));
+    };
+    send(res, 200, {
+      credentials: list.map((c) => {
+        const a = askerOf(c.name);
+        const site = a?.declared.perSite ? c.name.slice(a.folder.length + 1) : undefined;
+        return { name: c.name, account: c.account, ...(a ? { label: a.label } : {}), ...(site ? { site } : {}), ...(a?.declared.revoke ? { revoke: a.declared.revoke } : {}) };
+      }),
+    });
   }),
   // Your identity kept on this device and nowhere else (0454: copied to several before): moved to a key made here.
   route('POST', '/api/person/keep-here', async ({ host, res }) => {

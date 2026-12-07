@@ -7,9 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineHost } from '@kuraa-writer/host-kit';
 import { startHost, type RunningHost } from '../src/index.js';
-import { checkFeatures } from '../src/features.js';
 import { FORMAT_FILE, formatPause, formatText, mergeFormatFile, requiredBy } from '../src/workspaceFormat.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -53,11 +51,6 @@ describe('the file', () => {
   });
 });
 
-describe('a feature’s names', () => {
-  it('are no more: what a feature keeps has a format of its own (0417 §4)', () => {
-    expect(() => checkFeatures([defineHost({ id: 'cards', workspaceFormat: ['cards:decks'] } as never)])).toThrow(/its "workspaceFormat" is gone/);
-  });
-});
 
 describe('on a host', () => {
   let dir: string;

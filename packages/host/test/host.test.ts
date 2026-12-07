@@ -787,40 +787,6 @@ describe('personal backups: a git server each save is pushed to, and work is fet
     }
   });
 
-  it('moves those named in git config before 0422 into the person\'s settings, and brings in what is there', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-copied-'));
-    git(dir, 'init', '-q', '-b', 'main');
-    git(dir, 'config', 'user.name', 'Ada');
-    git(dir, 'config', 'user.email', 'ada@example.org');
-    writeFileSync(join(dir, 'notes.md'), '# Notes\n\nThe tide.\n');
-    git(dir, 'add', '-A');
-    git(dir, 'commit', '-q', '-m', 'Notes');
-    const bare = mkdtempSync(join(tmpdir(), 'kuraa-online-'));
-    execFileSync('git', ['clone', '-q', '--bare', dir, bare]);
-    git(dir, 'remote', 'add', 'origin', bare);
-    git(dir, 'config', '--add', 'kuraa.online', 'origin');
-    const id = giveWorkspaceId(dir);
-    const work = mkdtempSync(join(tmpdir(), 'kuraa-work-'));
-    execFileSync('git', ['clone', '-q', bare, work]);
-    writeFileSync(join(work, 'notes.md'), '# Notes\n\nFrom the backup: the tide.\n');
-    execFileSync('git', ['-c', 'user.name=Elsewhere', '-c', 'user.email=up@example.org', 'commit', '-q', '-am', 'Edit elsewhere'], { cwd: work });
-    execFileSync('git', ['push', '-q'], { cwd: work });
-    const yours = memoryBackups();
-    const own = await startHost({ dir, ...withBackups(yours), timings: FAST });
-    try {
-      await until(() => readBackups(yours.text()).length === 1, 5000, 'moved into the settings');
-      expect(readBackups(yours.text())).toEqual([{ workspace: id, name: 'origin', kind: 'sync-git.git', url: bare }]);
-      expect(() => git(dir, 'config', '--get-all', 'kuraa.online')).toThrow();
-      // The remote was there before: it stays, and is the backup's.
-      expect(git(dir, 'remote').trim()).toBe('origin');
-      const sync = (await (await fetch(`${own.url}/api/sync`, { method: 'POST', headers: { authorization: `Bearer ${own.token}` } })).json()) as { ok: boolean };
-      expect(sync.ok).toBe(true);
-      expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toContain('From the backup: the tide.');
-    } finally {
-      await own.close();
-    }
-  });
-
   it('show addresses without the passwords in them, and name backups after them', () => {
     expect(shownUrl('https://ada:s3cret@github.com/ada/notes.git')).toBe('https://github.com/ada/notes.git');
     expect(shownUrl('git@github.com:ada/notes.git')).toBe('git@github.com:ada/notes.git');

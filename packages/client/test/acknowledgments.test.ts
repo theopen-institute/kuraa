@@ -14,7 +14,7 @@ describe('acknowledgments', () => {
     const documents = groups.find((g) => g.group === 'documents')!.items;
     expect(documents.filter((a) => a.name === 'Pandoc')).toEqual([{ key: 'component-pandoc', name: 'Pandoc', licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: 'Converting.' }]);
     // Pandoc in its place, first; one the core knows nothing of after the rest.
-    expect(documents.map((a) => a.name)).toEqual(['Pandoc', 'micromark and mdast', 'franc', 'Unheard']);
+    expect(documents.map((a) => a.name)).toEqual(['Pandoc', 'micromark and mdast', 'Unheard']);
     expect(groups.find((g) => g.group === 'programs')!.items.map((a) => a.name)).toEqual(['R', 'Git']);
     // Without components: the core's alone, each in the words strings.ts gives it.
     expect(acknowledgmentGroups([]).flatMap((g) => g.items).every((a) => a.about.length > 0)).toBe(true);

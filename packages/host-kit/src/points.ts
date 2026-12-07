@@ -25,8 +25,9 @@ export const POINTS = Object.freeze({
   // `PersonPart` with its services and contributions, 0427 §5).
   'kuraa.host.person': '1.0', // service point
   // What a feature asks the person for (0417's credentials step: `HostFeature.credentials`, a seat's too, 0385), and a
-  // part's `credential(name)`; the declaration's shape, which a device's kind and a kind of backup declare too.
-  'kuraa.host.credentials': '1.0', // service point
+  // part's `credential(name)`; the declaration's shape, which a device's kind and a kind of backup declare too. 1.1: what
+  // to do where it was made, should it be in someone else's hands (`revoke`, 0474).
+  'kuraa.host.credentials': '1.1', // service point
   // What a feature fetches when first needed (0427 §5: `HostFeature.downloads`), and a part's `download(id)`; the
   // declaration's shape, which a renderer declares too (run-kit's `downloads`).
   'kuraa.host.downloads': '1.0', // service point

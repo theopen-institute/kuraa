@@ -10,7 +10,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { Git } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
 import { DeviceBudget, startHost, type RunningHost } from '../src/index.js';
-import { giveWorkspaceId, withBackups } from './backupStore.js';
+import { backupsWith, giveWorkspaceId, withBackups } from './backupStore.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { ProgramRepository } from './programRepository.js';
 
@@ -370,7 +370,6 @@ describe('Sync', () => {
     dirs.push(remote, work);
     execFileSync('git', ['clone', '-q', '--bare', dir, remote]);
     git(dir, 'remote', 'add', 'origin', remote);
-    git(dir, 'config', '--add', 'kuraa.online', 'origin');
     execFileSync('git', ['clone', '-q', remote, work]);
     writeFileSync(join(work, 'notes.md'), readFileSync(join(work, 'notes.md'), 'utf8').replace('It rained.', 'It rained all day.'));
     git(work, '-c', 'user.name=Bo', '-c', 'user.email=bo@example.org', 'commit', '-q', '-am', 'Edit elsewhere');
@@ -378,8 +377,7 @@ describe('Sync', () => {
     writeFileSync(join(dir, 'notes.md'), readFileSync(join(dir, 'notes.md'), 'utf8').replace('It rained.', 'It poured.'));
     git(dir, 'commit', '-q', '-am', 'Local edit');
 
-    giveWorkspaceId(dir);
-    running = await startHost({ dir, port: 0, ...withBackups() });
+    running = await startHost({ dir, port: 0, ...withBackups(await backupsWith(giveWorkspaceId(dir), 'origin', remote)) });
     const api = (p: string, init: RequestInit = {}) => fetch(running!.url + p, { ...init, headers: { authorization: `Bearer ${running!.token}` } });
     const sync = (await (await api('/api/sync', { method: 'POST' })).json()) as { ok: boolean; message: string };
     expect(sync).toEqual({ ok: true, message: 'Synced with origin/main; 1 conflict kept in notes.md, to choose between in the document', head: expect.any(String), brought: expect.any(Number), conflicts: 1 });
@@ -399,7 +397,6 @@ describe('Sync', () => {
     dirs.push(remote, work);
     execFileSync('git', ['clone', '-q', '--bare', dir, remote]);
     git(dir, 'remote', 'add', 'origin', remote);
-    git(dir, 'config', '--add', 'kuraa.online', 'origin');
     execFileSync('git', ['clone', '-q', remote, work]);
     const edit = (from: string, to: string) => {
       writeFileSync(join(work, 'notes.md'), readFileSync(join(work, 'notes.md'), 'utf8').replace(from, to));
@@ -409,8 +406,7 @@ describe('Sync', () => {
     const has = (text: string) => readFileSync(join(dir, 'notes.md'), 'utf8').includes(text);
     const budget = new DeviceBudget();
     budget.setChoices({ saveBattery: 'system', saveData: 'always' });
-    giveWorkspaceId(dir);
-    running = await startHost({ dir, port: 0, budget, timings: { onlineSyncMs: 300 }, ...withBackups() });
+    running = await startHost({ dir, port: 0, budget, timings: { onlineSyncMs: 300 }, ...withBackups(await backupsWith(giveWorkspaceId(dir), 'origin', remote)) });
     edit('It rained.', 'It rained all day.');
     // Saving data: nothing fetched on the clock.
     await new Promise((r) => setTimeout(r, 1500));

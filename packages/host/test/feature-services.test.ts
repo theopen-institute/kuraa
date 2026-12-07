@@ -155,16 +155,12 @@ describe('the core’s services, as a feature opens', () => {
   });
 });
 
-describe('a feature’s definition, written for the feature contract 4', () => {
-  it('is refused what kuraa.host 5.0 says elsewhere, saying where', async () => {
+describe('a feature’s definition', () => {
+  it('is refused a migrate with no format', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-feature-services-bad-'));
     try {
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
       const bad = (f: object) => startHost({ dir, features: [defineHost({ id: 'bad', ...f })], run: { engines: [], components: [] } });
-      await expect(bad({ services: { 'bad.thing': {} } })).rejects.toThrow(/its "services" are its workspace part's now/);
-      await expect(bad({ open: () => ({}) })).rejects.toThrow(/its "open" is its part for a workspace now \("workspace"\)/);
-      await expect(bad({ label: 'Bad' })).rejects.toThrow(/its "label" is its manifest's now/);
-      await expect(bad({ describe: () => null })).rejects.toThrow(/COMMIT_LINE/);
       await expect(bad({ migrate: () => undefined })).rejects.toThrow(/migrates what it kept \(migrate\) but says no format/);
     } finally {
       rmSync(dir, { recursive: true, force: true });

@@ -379,9 +379,6 @@ importers:
       '@atlaskit/pragmatic-drag-and-drop-hitbox':
         specifier: 3.0.0
         version: 3.0.0
-      '@codemirror/autocomplete':
-        specifier: ^6.20.4
-        version: 6.20.4
       '@codemirror/language':
         specifier: ^6.13.1
         version: 6.13.1
@@ -463,9 +460,6 @@ importers:
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
-      prosemirror-schema-list:
-        specifier: ^1.6.0
-        version: 1.6.0
       prosemirror-state:
         specifier: ^1.4.4
         version: 1.4.4
@@ -481,9 +475,6 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
     devDependencies:
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*

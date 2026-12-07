@@ -1,7 +1,7 @@
 // The editor's points (0417 §1, 0418 §3, §7): what a component contributes to the editor of text documents, the
-// surface every text format is edited in, and to the views of shown files (a PDF's). The editor is built into the
-// client for now, and offers its points under its own name all the same, so that nothing contributed to them changes
-// when its code moves out into a component of its own (0418 §3). Types and tokens only: no code of the editor's.
+// surface every text format is edited in, and to the views of shown files (a PDF's). The editor's code is a component
+// of its own, text-editor (0423), and its points are declared here, apart from it, so that a component contributes to
+// them without depending on that component (0418 §3). Types and tokens only: no code of the editor's.
 //
 //   editor.plugins 1.0     what a component does in each open document: plugins, at-cursor, the margin, the bar
 //                          beside a selection, its editor commands
@@ -23,7 +23,7 @@
 // over.
 //
 // `shown.places` is the views of shown files' (0418's table: format-pdf's and format-image's surfaces). Their frame
-// (the places a view names, the layer over it) is the client's, as the editor's is, so their point is declared beside
+// (the places a view names, the layer over it) is still the client's, so their point is declared beside
 // the editor's, under its own name, until format 4.0's record gives shown views a contract of their own.
 import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
 import type { DocumentHeader, FeatureMenuEntry, FeatureMenuItem, FeatureState } from '@kuraa-writer/page-kit';

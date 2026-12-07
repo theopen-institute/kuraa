@@ -144,6 +144,7 @@ export const zoteroFeature = defineHost({
       placeholder: 'P9NiFoyLeZu2bZNvvuQPDWsd',
       help: 'Make a key at zotero.org/settings/keys/new with “Allow library access” and “Allow notes access”, and read access to any groups you cite from. Allow write access only if Kuraa should add notes to Zotero.',
       reach: 'read your Zotero libraries, and change their notes and annotations where you allow it',
+      revoke: 'On zotero.org, Settings › Security, delete the API key Kuraa uses, and enter a new one.',
       // A key, the same on any computer: it may go to the person's other computers when they say so (0206).
       travels: true,
       hosts: ['api.zotero.org'],

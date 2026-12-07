@@ -85,8 +85,6 @@ export function backupName(url: string): string {
 const NETWORK_MS = 10 * 60_000;
 /** How many times a push refused because the backup moved is tried again (after fetching and merging). */
 const TRIES = 3;
-/** The kind a backup kept in git config before 0422 is: the only one there was. */
-export const GIT_KIND = 'sync-git.git';
 /** Said where this host keeps no settings of the person's. */
 const NOT_HERE = 'Your backups are kept in your settings, which this computer does not keep.';
 
@@ -108,12 +106,10 @@ export class Backups {
 
   constructor(private readonly o: BackupsOptions) {}
 
-  /** The person's settings opened or changed, here or on another computer of theirs: any backups still in git config moved, and all read again. */
+  /** The person's settings opened or changed, here or on another computer of theirs: the backups read again. */
   youChanged(): void {
     if (this.closed) return;
-    void this.moveFromConfig()
-      .catch((e: Error) => this.o.log(`backups: could not move them into your settings: ${e.message}`))
-      .then(() => this.refresh());
+    this.refresh();
   }
 
   /** The backups of this workspace, read again; one new here (added on another computer, or its kind turned on) synced with at once. */
@@ -177,8 +173,7 @@ export class Backups {
     // One of a kind not offered here now (its feature off for the person) stays, for when it is on again. Only where
     // the settings were read: a host that cannot read them leaves the remotes as they are.
     if (id) {
-      // Those the config still names (before they are moved into the settings) stay too.
-      const used = new Set([...out.values()].map((t) => t.remote).concat(await this.o.git.settings('kuraa.online')));
+      const used = new Set([...out.values()].map((t) => t.remote));
       for (const [name, url] of remotes) {
         if (used.has(name) || urls.has(shownUrl(url))) continue;
         if ((await this.o.git.setting(`remote.${name}.kuraaonline`)) === 'true') await this.o.git.removeRemote(name).catch(() => undefined);
@@ -195,30 +190,6 @@ export class Backups {
       if (m) out.set(m[1]!, url.trim());
     }
     return out;
-  }
-
-  /**
-   * The backups this workspace's git config named before 0422 (`kuraa.online`), moved into the person's settings once,
-   * the config's entry taken away; the remotes stay. A workspace that does not sync starts to, so that it has an id to
-   * keep them by. Where this host keeps no settings of the person's, they stay in the config, unused.
-   */
-  async moveFromConfig(): Promise<void> {
-    const named = [...new Set(await this.o.git.settings('kuraa.online'))];
-    const store = this.o.store();
-    // The settings not open yet (the hub opens them beside the workspaces): moved once they are (`youChanged`).
-    if (!named.length || !store || (await store.backups()) === null) return;
-    const id = await this.idToKeepBy();
-    if (!id) return this.o.log(`backups: ${named.join(', ')} not moved into your settings: this workspace has no id to keep them by`);
-    const remotes = await this.remotes();
-    const change: BackupChange[] = [];
-    for (const name of named) {
-      const url = remotes.get(name);
-      if (url) change.push({ workspace: id, name: BACKUP_NAME.test(name) ? name : backupName(url), backup: { kind: GIT_KIND, url } });
-    }
-    await store.changeBackups(change, 'Keep your backups in your settings');
-    await this.o.git.unsetSetting('kuraa.online', { all: true });
-    this.o.log(`backups: ${named.join(', ')} moved into your settings, kept for this workspace on each of your computers`);
-    this.refresh();
   }
 
   /** The workspace's own id; where it has none, syncing turned on to give it one. */

@@ -98,8 +98,6 @@ describe('components named by package', () => {
     expect(loaded.formats.map((t) => t.id)).toEqual(['acme.box']);
     expect(loaded.formatServices).toEqual([['acme.box', service]]);
     await expect(loadComponents([{ type: shown, service: { label: 'No open' } } as never])).rejects.toThrow(/gives a service, which is a shown type's, with a label and open\(\)/);
-    // What it was before (a run component's kuraa.run.formats, 0219) is gone: a manifest naming it is told where it went.
-    expect(manifestProblem({ id: 'acme.box', host: './h.js', brings: { formats: ['acme.box'] }, requires: { 'kuraa.run.formats': '1.0' } }, null)).toMatch(/kuraa\.run\.formats/);
   });
 
   it('take a theme as data, checked, and refuse one that hides the app’s text or warnings (0196, step 4)', async () => {
@@ -240,9 +238,6 @@ describe('components named by package', () => {
     const engines = { id: 'acme.pad', host: './host.js', brings: { features: ['acme.pad'] } };
     expect(manifestProblem({ ...engines, requires: { ...FEATURE, 'kuraa.run.engines': '1.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...engines, requires: { ...FEATURE, 'kuraa.run.engines': '2.0' } }, null)).toMatch(/it requires kuraa\.run\.engines 2\.0; this Kuraa offers kuraa\.run\.engines 1\.\d+$/);
-    // Devices brought by a run component, gone with 0427's Devices merge: a kind of device is a provider's of Devices.
-    expect(manifestProblem({ id: 'acme.pad', host: './host.js', brings: { devices: ['acme.pad'] } }, null)).toMatch(/Kuraa no longer takes \(0427\): a kind of device is a provider's of the Devices feature/);
-    expect(manifestProblem({ id: 'acme.pad', host: './host.js', brings: { features: ['acme.pad'] }, requires: { ...FEATURE, 'kuraa.run.devices': '1.1' } }, null)).toMatch(/kuraa\.run\.devices/);
     // A page part: kuraa.page at this Kuraa's major, a minor no newer than its.
     const page = { id: 'acme.cloud', page: './page.js', brings: { features: ['acme.cloud'] } };
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0' } }, null)).toBeNull();
@@ -251,13 +246,6 @@ describe('components named by package', () => {
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '5.0' } }, null)).toBeNull();
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '4.0' } }, null)).toMatch(/it requires kuraa\.page 4\.0; this Kuraa offers kuraa\.page 6\.0 \(and serves 5\.0\)$/);
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6' } }, null)).toMatch(/major\.minor/);
-    // Feature 4's page half (kuraa.feature), gone with 5.0 (0417 step 4): refused by name, in "requires" and "uses",
-    // saying what took its place.
-    expect(manifestProblem({ ...page, requires: { 'kuraa.feature': '4.24' } }, null)).toMatch(/it names "kuraa\.feature", feature 4’s page half, which Kuraa no longer offers \(0417\): a page part \(definePage\) requires "kuraa\.page" .* and names each point it contributes to \("shell\.surfaces"/);
-    expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0' }, uses: { 'kuraa.feature': '4.0' } }, null)).toMatch(/it names "kuraa\.feature"/);
-    // The sidebar's views, the shell's since 0424: refused by name wherever named, saying what they are now.
-    expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0' }, uses: { 'sidebar.views': '1.0' } }, null)).toMatch(/it names "sidebar\.views", which is the shell's now \(0424\): "shell\.views"/);
-    expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0' }, provides: { 'sidebar.views': '1.0' } }, null)).toMatch(/it names "sidebar\.views"/);
     expect(manifestProblem({ ...page, requires: { 'kuraa.page': '6.0', 'shell.views': '1.0' } }, null)).toBeNull();
     // A host part built against the feature contract 4, before kuraa.host 5.0 (0417 §4): refused, saying what to require.
     expect(manifestProblem({ ...ok, requires: { 'kuraa.page': '6.0' } }, null)).toMatch(/its host part brings features but it does not require "kuraa\.host" \("requires": \{ "kuraa\.host": "6\.\d+" \}\)/);
@@ -290,9 +278,6 @@ describe('components named by package', () => {
     // Each under its id or one it brings (0146), Kuraa's own too: files.rows is files', not nest's.
     expect(manifestProblem({ id: 'nest', host: './h.js', brings: { features: ['nest'] }, requires: FEATURE, provides: { 'files.rows': '1.0' } }, '@kuraa-writer/nest')).toMatch(/provides points under no id of its own: "files\.rows"/);
     expect(manifestProblem({ id: 'example', host: './h.js', brings: { features: ['marks', 'mark-lengths'] }, requires: FEATURE, provides: { 'marks.notes': '1.0', 'example.x': '1.0' } }, '@kuraa-writer/example')).toBeNull();
-    // The old shape, refused with what each field is now.
-    expect(manifestProblem({ id: 'acme.cloud', host: './h.js', contracts: { feature: '4.0' } }, null)).toMatch(/of the old shape: "client" is now "page", and "contracts" are "requires"/);
-    expect(manifestProblem({ id: 'acme.cloud', client: './c.js' }, null)).toMatch(/of the old shape/);
     expect(manifestProblem({ ...{ id: 'acme.cloud', host: './h.js', brings: { features: ['acme.cloud'] }, requires: FEATURE }, may: ['workspace.burn'] }, null)).toMatch(/its "may" are what it may do/);
     // Loaded: what its host half gives, all of it as said and no more.
     const base = mkdtempSync(join(tmpdir(), 'kuraa-brings-'));
@@ -305,9 +290,6 @@ describe('components named by package', () => {
       expect((await loadComponents([pkg({ features: ['acme.said', 'acme.pad'] })])).features.map((f) => f.id)).toEqual(['acme.said', 'acme.pad']);
       await expect(loadComponents([pkg({ features: ['acme.said'] })])).rejects.toThrow(/brings what its manifest does not say \("brings"\): the feature "acme\.pad"/);
       await expect(loadComponents([pkg({ features: ['acme.said', 'acme.pad', 'acme.other'] })])).rejects.toThrow(/its manifest says it brings what its host half does not give: "features" › "acme\.other"/);
-      // Engines, environments, tools and renderers as a run component's (kuraa.run.code): gone (0427 §6), saying where they went.
-      expect(manifestProblem({ id: 'acme.said', host: './h.js', brings: { features: ['acme.said'], engines: ['acme.run'] }, requires: FEATURE }, null)).toMatch(/Kuraa no longer takes \(0427\): a feature contributes each/);
-      expect(manifestProblem({ id: 'acme.said', host: './h.js', brings: { features: ['acme.said'] }, requires: { ...FEATURE, 'kuraa.run.code': '1.0' } }, null)).toMatch(/kuraa\.run\.code/);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

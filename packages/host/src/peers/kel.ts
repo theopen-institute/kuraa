@@ -158,12 +158,17 @@ export function vouchCounts(state: IdentityState, signer: string, subject: strin
 
 /**
  * Whether a revocation of `subject` signed by `signer` counts: by the identity's
- * key now, always; by an earlier key, unless a later rotation lists the subject
- * as still the person's (that rotation is the later word).
+ * key now, always; by an earlier key, only for a key that it or a key before it
+ * vouched for (`vouchedBy`: the identity's keys that vouched for the subject), and
+ * unless a later rotation lists the subject as still the person's (that rotation
+ * is the later word). So a key no longer the identity's, in whoever's hands,
+ * cannot revoke a key vouched for after it was replaced (0453, H1).
  */
-export function revocationCounts(state: IdentityState, signer: string, subject: string): boolean {
+export function revocationCounts(state: IdentityState, signer: string, subject: string, vouchedBy: readonly string[]): boolean {
   if (state.disputed) return false;
   const at = state.events.findIndex((e) => e.key === signer);
   if (at < 0) return false;
+  if (at === state.events.length - 1) return true;
+  if (!vouchedBy.some((k) => { const i = state.events.findIndex((e) => e.key === k); return i >= 0 && i <= at; })) return false;
   return !state.events.slice(at + 1).some((e) => e.t !== 'icp' && e.keep.includes(subject));
 }

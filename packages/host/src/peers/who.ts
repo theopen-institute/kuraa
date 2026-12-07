@@ -46,6 +46,20 @@ export function identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
 }
 
 /**
+ * The revocations among the records that count (kel.ts, revocationCounts): each by a key of its person's identity, and
+ * by an earlier one only for a key vouched for by it or a key before it (0453, H1).
+ */
+export function revocationsCounting(list: MemberRecord[], ids: Map<string, IdentityState>): MemberRecord[] {
+  const vouchedBy = new Map<string, string[]>();
+  for (const r of list) if (r.kind === 'vouch') add(vouchedBy, `${r.person}\0${r.subject}`, r.personKey!);
+  return list.filter((r) => {
+    if (r.kind !== 'revoke-key') return false;
+    const state = ids.get(r.person!);
+    return !!state && revocationCounts(state, r.personKey!, r.subject, vouchedBy.get(`${r.person}\0${r.subject}`) ?? []);
+  });
+}
+
+/**
  * Who is who, from the records (0035, 0066): the signing key each device signs
  * with, and the person whose each signing key is: the one identity that
  * vouched for it (with a key that counts for it, by its log), with the key's
@@ -65,7 +79,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>): Wh
     const state = ids.get(r.person!);
     return !!state && test(state, r.personKey!, r.subject);
   };
-  const revocations = list.filter((r) => r.kind === 'revoke-key' && counts(r, revocationCounts));
+  const revocations = revocationsCounting(list, ids);
   const revoked = new Set(revocations.map((r) => `${r.person}\0${r.subject}`));
   // Vouched for by a key that was ever the identity's: the person's once, if not now.
   const ever = (r: MemberRecord) => {

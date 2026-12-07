@@ -50,20 +50,24 @@ continuation of, the one the seat already has.
 key's revocation unless a later rotation keeps the subject. Before a recovery, a thief's revocations of the person's keys
 survive it, as recovery's `keep` is drawn from keys that still count; after it, the thief can revoke every key the
 person vouches for later, as none is in any rotation's `keep`.
-**Fix:** an earlier key's revocation counts only for a key vouched for by that key or one before it; recovery offers the
-keys revoked by the key it replaces to keep, and this computer's signing key is made anew in a recovery.
+**Fix:** an earlier key's revocation counts only for a key vouched for by that key or one before it (`kel.ts`,
+`revocationsCounting`); a recovery makes this computer's signing key anew, the old one revoked by the new identity
+key, and starts each copy again, so the computer recovering is in whatever the old key revoked. Other devices a thief
+revoked before the recovery sign in again (0433), as a device removed does: which revocations were the person's own
+and which a thief's, nothing signed can tell.
 
 **H2 · A second recovery puts the identity in dispute, retroactively, for good.** Two rotations at one place make the
 identity `disputed` (`kel.ts`, `follow`), and then nothing its keys ever vouched for counts: its past policy operations
 go, and the joins it granted. A device stolen with `recovery.json` on it can do this after the person recovers; 0435's
 "whoever recovers first keeps it" is not what the code did.
-**Fix, now:** a dispute is no longer retroactive. What the identity's keys signed up to the place in dispute counts as
-it did (the vouches its log before that place allows, their revocations, the policy operations their keys signed);
-only what is signed with a key from after it counts for nothing, and the person is told, on every device, that their
-identity is in dispute and why. That is a rule every device applies alike, as the log is the same everywhere.
-**Later, with 0454:** how a dispute is settled. "Taken first" is not the same on every device, and the lower hash of
-the two would let whoever made the second try again until theirs is lower; it needs a word every device can judge (the
-person's own devices', as witnesses), written with 0454's move event, which shares the question.
+**Not fixed on its own: settled with 0454.** Making a dispute count from the fork on, not from the start, needs a
+place in each workspace's history where the fork is, the same on every device, and the log has none: a rotation is the
+identity's, not a workspace's, and carries no workspace's heads (a revocation does). A cutoff left open (`cut` null)
+would let the key from before the fork, which whoever caused the dispute holds too, go on signing. Nor can it be
+settled by which rotation a device took first (not the same everywhere) or by the lower hash (whoever made the second
+would try again until theirs is lower). It needs a word every device can judge, the person's own devices' as
+witnesses, written with 0454's move event, which shares the question. Until then, a dispute needs the recovery key used
+twice, which 0454 makes much less likely by taking the recovery key off the device that holds the identity.
 
 **H3 · A recovery in the browser that fails can shut a browser-only person out for good (checked).**
 `Seats.recoverInBrowser` writes the rotated log, and empties passkeys, sessions and the vault, before the new passkey is
@@ -130,5 +134,4 @@ files 0600; no `Math.random` for secrets.
 
 ## Order
 
-C1; H1 and H2's fix now together (what a superseded key and two rotations mean); H3; M1; M4 and M5; then L1–L6. M2,
-M3, M6 and the settling of a dispute are built with 0454, after these.
+C1; H1; H3; M1; M4 and M5; then L1–L6. H2, M2, M3 and M6 are built with 0454, after these.

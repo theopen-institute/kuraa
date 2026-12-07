@@ -22,13 +22,13 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
-import { eventHash, revocationCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, whoOf, type DevicesInOut, type Who } from './who.js';
+import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { Inviting } from './inviting.js';
 import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
@@ -610,10 +610,8 @@ export class Identity {
       const p = now.get(key) ?? w.formerly.get(key);
       if (p) out.set(key, { person: p.key, heads: [...heads].sort() });
     }
-    for (const r of list) {
-      if (r.kind !== 'revoke-key') continue;
-      const state = ids.get(r.person!);
-      if (!state || !revocationCounts(state, r.personKey!, r.subject) || now.has(r.subject)) continue;
+    for (const r of revocationsCounting(list, ids)) {
+      if (now.has(r.subject)) continue;
       const had = out.get(r.subject);
       out.set(r.subject, { person: r.person!, heads: [...new Set([...(had?.heads ?? []), ...(r.heads ?? [])])].sort() });
     }

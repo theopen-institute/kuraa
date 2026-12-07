@@ -918,6 +918,10 @@ const personRoutes: Route[] = [
       const known = await knownKeys(host, keys.readRecoveryLine(line).id);
       await keys.recoverPerson(line, known.filter((k) => !drop.has(k)));
     });
+    // This computer's signing key was made anew (0453, H1): each copy started again, saying it as it starts (one that
+    // took itself out, its key revoked by whoever had the identity's old key, comes back), as signing in again does.
+    if (host.options.comeBack) await host.options.comeBack();
+    else await host.comeBack();
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
   }),

@@ -301,14 +301,25 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   const now = await readPerson(file);
   const state = resolve(now ? [...known, ...now.events] : known);
   if (!state) throw new Error('This recovery key is damaged');
+  // This computer's signing key, where it is this identity's: made anew below (0453, H1), as whoever had the key
+  // replaced may have revoked it, and a revocation by that key stands for the keys it vouched for. Not kept as theirs.
+  const signing = signingFile(file);
+  const old = now?.id === state.id ? await readFile(signing, 'utf8').then(() => signingKey(signing), () => null) : null;
+  const oldKey = old?.publicKey.toString('hex') ?? null;
   // Checked before anything here changes (a recovery key already used, or another identity's, is refused).
   const nextRecovery = crypto.keyPair();
-  const log = [...state.events, rotate(state.events, key, nextRecovery, keep, Date.now())];
+  const log = [...state.events, rotate(state.events, key, nextRecovery, keep.filter((k) => k !== oldKey), Date.now())];
   const p: Person = { name, ...key, ...checkLog(log, key)! };
   await replace(file, p);
   // A recovery key left here by another identity: kept aside (replace). This identity's was the key just used.
   await rm(recoveryFile(file), { force: true });
   await createOnly(recoveryFile(file), keyJson(nextRecovery));
+  if (oldKey) {
+    // The old key's revocation, by the identity's key now: kept, and said in each workspace as it syncs; then a new key.
+    await keepRevoked({ key: oldKey, proof: crypto.sign(revokeKeyMessage(oldKey), key.secretKey).toString('hex'), by: key.publicKey.toString('hex') }, revokedFile(file));
+    await rm(signing, { force: true });
+    await signingKey(signing);
+  }
   return p;
 }
 
@@ -569,11 +580,11 @@ export async function signInAgain(line: string, known: string[], file = personFi
   const recovering = typed.startsWith('kuraa-recovery:');
   const who = recovering ? readRecoveryLine(typed) : readIdentityLine(typed);
   if (who.id !== now.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${now.name}’s: sign in again with ${now.name}’s`);
+  // Recovered: this computer's signing key made anew in the recovery, its old one revoked there.
+  if (recovering) return recoverPerson(typed, known, file);
   const signing = signingFile(file);
   const had = await readFile(signing, 'utf8').then(() => true, () => false);
-  const old = had ? (await signingKey(signing)).publicKey.toString('hex') : null;
-  if (recovering) await recoverPerson(typed, known.filter((k) => k !== old), file);
-  else await importPerson(typed, file);
+  await importPerson(typed, file);
   // The old key's revocation, as the identity says it now: kept here, and said in each workspace as it syncs.
   const revocation = had ? await ownRevocation(file) : null;
   if (revocation) await keepRevoked(revocation, revokedFile(file));

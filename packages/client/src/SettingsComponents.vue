@@ -60,7 +60,7 @@ import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
 import type { DeviceOverrides, YouKey } from './you.js';
-import FollowYou from './FollowYou.vue';
+import DeviceChoice from './DeviceChoice.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
@@ -381,18 +381,9 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
   you: { label: L.you, who: !props.here ? L.youWho : props.here.on.includes('featuresHidden') ? L.youWhoHere : L.youWhoKept, about: props.here && !props.here.on.includes('featuresHidden') ? L.youAboutKept : L.youAbout },
   editing: { label: L.editing, who: L.editingWho, about: props.here && !props.here.on.includes('editorsOff') ? L.editingAboutKept : L.editingAbout },
 }));
-// ── Your choices kept on this device only (0201, step 2, as 0486 shows it): formatting as you type, and the features
-// you hid, each said by its kind's heading.
-const FOLLOW_YOU: Partial<Record<Kind, YouKey>> = { formats: 'editorsOff', features: 'featuresHidden' };
-const followYouItems = computed(() => (['formats', 'features'] as const).map((k) => ({ key: FOLLOW_YOU[k]!, label: S.components.followYou.items[k] })));
-const followYouOpen = ref(false);
-// Set by a function ref: the list is in a v-for (the tiers' tabs), where a named ref would be an array.
-const followYou = shallowRef<InstanceType<typeof FollowYou> | null>(null);
-/** The choice of a kind's kept on this device only, if it is. */
-const keptHere = (kind: Kind): YouKey | null => {
-  const key = FOLLOW_YOU[kind];
-  return key && props.here?.on.includes(key) ? key : null;
-};
+// ── Your choices on all your devices or this one only (0201, step 2, as 0486 shows it): formatting as you type, and
+// the features you hid, each beside its kind's heading.
+const DEVICE_CHOICE: Partial<Record<Kind, YouKey>> = { formats: 'editorsOff', features: 'featuresHidden' };
 /** What a feature's settings for you say they apply to: on every device of yours where your settings follow you (0205). */
 const featureSettingsYou = computed(() => (props.here ? S.components.featureSettingsYouKept : S.components.featureSettingsYou));
 </script>
@@ -439,8 +430,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
             <p class="pref-note component-tier-about" data-testid="component-tier-about">
               {{ tier === 'host' ? (owner ? S.components.tierHostOwner : S.components.tierHostOther) : tier === 'workspace' ? (workspaceName ? S.components.tierWorkspace(workspaceName) : S.components.noWorkspace) : S.components.tierYou }}
             </p>
-            <!-- Which of your choices follow you to every device, and which are kept on this one only (0486), where your settings follow you (0205). -->
-            <FollowYou v-if="tier === 'you' && here" :ref="(el) => (followYou = el as InstanceType<typeof FollowYou> | null)" v-model:open="followYouOpen" :overrides="here" :items="followYouItems" />
             <p v-if="!tierKinds.length && (tier !== 'workspace' || workspaceName)" class="muted components-note" data-testid="component-tier-empty">{{ S.components.tierEmpty }}</p>
 
             <div
@@ -456,15 +445,13 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                   <h4>{{ S.components.kinds[kind] }}<HelpTip :key="`${tier}:${kind}`" :text="S.components.kindAbout[kind]" :about="S.components.kinds[kind]" /></h4>
                   <span v-if="tier === 'workspace' && kind === 'features' && workspaceName" class="component-kind-state">{{ S.components.onOf(rowsOf('workspace').filter((x) => x.status?.workspace).length, rowsOf('workspace').length) }}</span>
 
-                  <!-- Kept on this device only (0486): said beside the heading, opening the list that changes it. -->
-                  <button
-                    v-if="tier === 'you' && here && keptHere(kind)"
-                    type="button"
-                    class="device-badge follow-you-badge"
-                    :title="S.components.followYou.badgeAbout"
-                    :data-testid="`here-${keptHere(kind)}`"
-                    @click="followYou?.show(keptHere(kind)!)"
-                  >{{ S.components.followYou.here }}</button>
+                  <!-- Default (the same on all your devices) or This device (0486), where your settings follow you (0205). -->
+                  <DeviceChoice
+                    v-if="tier === 'you' && here && DEVICE_CHOICE[kind]"
+                    :overrides="here"
+                    :setting="DEVICE_CHOICE[kind]!"
+                    :label="S.components.deviceChoice.items[kind as 'formats' | 'features']"
+                  />
                 </div>
                 <!-- Whether documents' code runs at all, and where (its owner's), with the features once one gives a language (0427 §6). -->
                 <div v-if="tier === 'host' && kind === 'features' && runsCode && editable" class="component-switches" data-testid="components-run">

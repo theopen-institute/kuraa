@@ -1362,19 +1362,15 @@ export const S = {
     tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it.`,
     tierYou: 'How it works for you alone.',
     /**
-     * Which of your choices here follow you to every device, and which are kept on this one only (0486): a line at the
-     * You tab's head, opening a list; a choice kept here marked beside its kind's heading.
+     * A kind of your choices the same on all your devices, or kept on this one (0486): a menu beside its heading in the
+     * You tab.
      */
-    followYou: {
-      all: 'Your choices here follow you to every device.',
-      someHere: 'Your choices here follow you to every device, except those kept on this device only.',
-      keepSome: 'Keep some on this device only…',
-      change: 'Change…',
+    deviceChoice: {
+      default: 'Default',
+      here: 'This device',
       items: { formats: 'Formatting as you type', features: 'Which features are shown' } as Record<'formats' | 'features', string>,
-      follows: 'Follows you',
-      here: 'This device only',
-      about: 'Kept on this device only, a change made here stays here. Following you again, this device takes your other devices’ choices.',
-      badgeAbout: 'Kept on this device only: changes made here stay here. Click to change.',
+      label: (what: string) => `${what}: Default or This device`,
+      about: 'Default: the same on all your devices. This device: a change made here stays here. Set back to Default, this device takes your other devices’ choices.',
     },
     tierEmpty: 'Nothing is decided here.',
     /** A feature yours to show only once the workspace has it on. */

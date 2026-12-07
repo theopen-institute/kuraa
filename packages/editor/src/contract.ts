@@ -10,7 +10,7 @@
 //   editor.footer 1.0      a line at the foot of the open document's ⋯ menu
 //   shown.places 1.0       what is drawn on places in a file shown as it is (a PDF's passages)
 //
-// And two services, which a page part asks for by name (`ctx.service(EDITOR_EMBED)`, its manifest naming it):
+// And two services, which a page part asks for by its token (`ctx.service(EDITOR_EMBED)`, 0468, its manifest naming it):
 //
 //   editor.embed 1.0       an editor of the core's inside a contribution: a document's, live, or text that is no file
 //   shown.view 1.1         a file shown as it is, by its format's view: a workspace's, or bytes from elsewhere; a

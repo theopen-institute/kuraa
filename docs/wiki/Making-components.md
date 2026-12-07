@@ -34,9 +34,17 @@ the core or by a component. A point is one of two kinds ([decision
 - **A contribution point** is contributed to: components give it something, a **contribution**, and its owner gathers
   what they give. `contribute(SHELL_MENUS_2, { commands })` gives the shell a command, which it puts in the menus, the
   palette and the shortcuts sheet.
-- **A service point** is called: its owner offers a **service**, and components ask for it. `ctx.service('kuraa.rooms')`
+- **A service point** is called: its owner offers a **service**, and components ask for it by its token. `ctx.service(KURAA_ROOMS)`
   gives a document's live state; the contexts a part is given (`kuraa.page`, `kuraa.host`) are services too, given
   without being asked for.
+
+Where a contribution point's owner passes what it gathers on to other components, through a service point or a frame of
+its own, the point is a **provider contract**, and its contributors **providers**: those who use what is passed on need
+not know where it came from. Zotero's libraries and a CSL file's reach the Library view through `references.libraries`
+alike, and a command in `shell.menus` reaches a palette through `kuraa.page.window`'s `commandList()` as any other does.
+Where the owner keeps what it gathers to itself (`shell.settings`' panels, which the shell draws; `files.rows`' badges,
+which the file tree draws), the point is a contribution point and no more. Each kit's `POINTS` says, beside a provider
+contract's version, what passes it on.
 
 Both kinds are versioned, named in the manifest and checked alike: the manifest's `requires` (or `uses`, where the
 component does without) names each point at the version whose additions it uses, whichever way it runs. Each kit's
@@ -95,7 +103,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 
 | Kit | What it holds | Its points |
 |---|---|---|
-| `@kuraa-writer/feature-kit` | the base both halves share: `extensionPoint`, `contribute`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
+| `@kuraa-writer/feature-kit` | the base both halves share: `contributionPoint`, `contribute`, `servicePoint`, `offer`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
 | `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
 | `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks | `kuraa.theme`, `kuraa.style` |
@@ -109,7 +117,11 @@ A library's types are only in the kit whose users need them: ProseMirror's edito
 `prosemirror-view`) in prosemirror-kit, not format-kit, which a host half imports too.
 
 Components offer points of their own the same way, exported from a `/contract` entry: a contribution point made
-with `extensionPoint(id, major)`, a service point by its name (`'acme.things'`), offered from a part's `services`.
+with `contributionPoint<T>(id, major)`, a service point with `servicePoint<T>(id, major)`, offered from a part's
+`services` (`services: [offer(THINGS, things)]`) and asked for by its token (`ctx.service(THINGS)`, typed by it; its
+major checked against the manifest's). A format, which names no kit but format-kit, makes its tokens with format-kit's
+`serviceToken`. Asking by name (`ctx.service('acme.things')`) and offering a map of names still work, until each kit's
+next major ([0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)).
 Settings › Components says under each contribution point what adds to it.
 
 ### Kuraa's components' contracts
@@ -352,13 +364,14 @@ typed into the component's code. `@kuraa-writer/sync-git` is the example ([decis
 
 ## Brokers and providers
 
-Where several components could do one job interchangeably (a source of references, a voice, a sync), the job has a
-**broker**: the component, or the core, that owns a **provider contract** (a contribution point whose contributions are
-alternatives for that one job), gathers the components that contribute to it, its **providers**, and offers one
-service, at a service point of its own, for the rest, its **consumers**, who never see a provider. Most contribution
-points are not provider contracts: the commands in `shell.menus` or the panels in `shell.surfaces` add up, each its own,
-and a component contributing one is not a provider of it. Ask whether, with one contributor gone, another would do its
-job: if so, the point is a provider contract.
+A **broker** is the component, or the core, that owns a **provider contract**: a contribution point whose contributions
+it passes on to other components, through a service point (or a frame) of its own. It gathers the components that
+contribute, its **providers**, and its **consumers** use what it passes on without knowing which provider gave it: an
+abstraction over its providers. The providers need not do the same thing: Zotero and a CSL file are different sources,
+and a person who wants their CSL references gets nothing from Zotero, but the Library view reads both from
+`references.libraries` alike. Nor need they be few: every command in `shell.menus` reaches the palette and the menus
+through `kuraa.page.window`, so the shell is a broker of commands too. A contribution point whose owner keeps what it
+gathers to itself (`shell.settings`, `editor.footer`, `files.rows`) is not a provider contract.
 References is a broker, Zotero a references provider, the Library view and the editor's @ consumers; read aloud a
 broker of voices, Kokoro and Cloud voices its providers; Devices a broker of kinds of device, reMarkable
 (`device-remarkable`) its provider. To add another
@@ -378,8 +391,8 @@ A broker and its providers are features, and what they share is the person's, so
   is).
 - **The broker** reads them with `ctx.contributions(BROKER_POINT)` (the point in its `provides`), and is told by
   `ctx.onContributions` once every person part has started. It offers its one service from its person part:
-  `return { services: { 'acme.broker.things': { … } } }`, the name under its id and in its `provides`. Any part of a
-  feature whose manifest names the service has it from `ctx.service('acme.broker.things')`, the broker's own workspace
+  `return { services: [offer(BROKER_THINGS, { … })] }`, the token's id under its own and in its `provides`. Any part of a
+  feature whose manifest names the service has it from `ctx.service(BROKER_THINGS)`, the broker's own workspace
   part among them; ask for it as you use it, since it is null where its person part does not run (a server).
 - **A provider's functions are guarded**: one that throws is taken as giving nothing, its error in the log alone.
   Where the person must read why (a key refused, a model not fetched yet), the contract has the failure given as a
@@ -598,7 +611,7 @@ decision's §7). It refuses, saying the kit, the declaration and how it no longe
   kit's types, or `@given`;
 - **what components give that an old one no longer satisfies**: a contribution, a provider contract, a theme or a
   language pack whose old type is not assignable to the new (a member a provider must now give). Every type an
-  exported `ExtensionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
+  exported `ContributionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
   provider must give is optional, or it is a major;
 - **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits.
 

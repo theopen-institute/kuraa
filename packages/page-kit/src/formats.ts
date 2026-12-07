@@ -1,6 +1,6 @@
 // What a document's format does in an editor, and the blocks drawn in it (0423 §4, step 2): the core's, as formats and
 // their editor modules are the workspace's file types (0418 §7). A page part has each by name, its manifest naming it
-// in `uses`: `ctx.service('kuraa.formats')`, `ctx.service('kuraa.blocks')`.
+// in `uses`: `ctx.service(KURAA_FORMATS)`, `ctx.service(KURAA_BLOCKS)` (0468).
 //
 // The registries stay the core's: which formats the page has (its own, and those components bring), which editor
 // modules this person turned off (Settings › Components), the block renderers and the check of what they draw

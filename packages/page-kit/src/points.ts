@@ -5,6 +5,10 @@
 // `@since page 6.1`, `@since shell.tabs 1.1`. A point's .0 members carry none, but those of a point split out of
 // another (0434 §5: `kuraa.drag`, `kuraa.page.files`, `kuraa.page.window`), so that `check` sees their use.
 //
+// Beside each version, the point's kind (0468): a contribution point or a service point. A contribution point whose
+// owner passes what it gathers on to other components, through a service point or a frame of its own, is a provider
+// contract, and says what passes it on ("passed on by …").
+//
 // Plain data: no Node, no DOM, nothing imported but a type, so that every module of the kit may read it.
 import type { PointVersion } from '@kuraa-writer/feature-kit';
 
@@ -35,40 +39,40 @@ export const POINTS = Object.freeze({
   // 2.0 (0434 §5): without the editor's views (`SurfaceFrame.editor`, `SurfaceDocument.view()`), now
   // `kuraa.prosemirror`'s; 1.2 served (SERVED), a component naming it given them as before
   // (src/translate/shell-surfaces-1.ts).
-  'shell.surfaces': '2.0', // contribution point
+  'shell.surfaces': '2.0', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,
   // `editor.embed`) are its component's (0423 step 4), provided by text-editor's manifest, their versions in the
   // contract's own `POINTS`; these three are the core's, which no manifest provides (0434 §1).
   'editor.footer': '1.0', 'shown.places': '1.0', // contribution point
-  // A file shown by its format's view, a service a page part asks for by name (0417 §3: `ctx.service('shown.view')`); 1.1, a layer over each page (0426 H9).
+  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9).
   'shown.view': '1.1', // service point
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
-  'kuraa.file-marks': '1.0', // contribution point
+  'kuraa.file-marks': '1.0', // contribution point, passed on by the tab's frame (TabNavigation.marks())
   // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked
   // `@since shell.<point> 1.n`. The providers a point each (0434 §5), each a slot (0417 §7): the page's pop-up menus,
   // the editors' citing, the workspace's search, links followed, a folder's text, and the theme editor (no slot: each
   // offered), split from `shell.providers` 1 (retired: SERVED, below).
   // shell.menus 2.0 (0434 §5): without the ⋯ menu's editor view (`DocumentMenuContext.view()`), now
   // `kuraa.prosemirror`'s; 1.0 served (SERVED), a component naming it given it as before (src/translate/shell-menus-1.ts).
-  'shell.menus': '2.0', // contribution point
+  'shell.menus': '2.0', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
   'shell.settings': '1.0', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts).
-  'shell.tabs': '2.0', // contribution point
+  'shell.tabs': '2.0', // contribution point, passed on by the folder tab's frame (FolderTabFrame.folderViews()) and kuraa.page.window (showFolder)
   // What draws a document in its tab (0434 §5, split out of `shell.tabs`): the surface (`SHELL_DOCUMENT_SURFACE`), the
   // frame the shell gives it, the open document it gives back (`OpenDocument`) and a past version drawn in its place.
   // Its members are marked `@since shell.document-surface 1.n`, its .0 ones too; the page reads a surface only from a
   // component whose manifest names it.
-  'shell.document-surface': '1.0', // contribution point
+  'shell.document-surface': '1.0', // contribution point, passed on by the surface's frame (SurfaceDocument.opened()) and the document's menu (DocumentMenuContext.opened())
   // shell.views 1.1: a view's `scope`, the workspace's or the person's (0429).
-  'shell.views': '1.1', // contribution point
+  'shell.views': '1.1', // contribution point, passed on by the navigation frame (NavigationRegion.views())
   'shell.popup-menus': '1.0', // contribution point
-  'shell.citing': '1.0', // contribution point
-  'shell.search': '1.0', // contribution point
-  'shell.open-link': '1.0', // contribution point
-  'shell.folder-text': '1.0', // contribution point
+  'shell.citing': '1.0', // contribution point, passed on by kuraa.page (provider('citing'))
+  'shell.search': '1.0', // contribution point, passed on by the navigation frame (NavigationRegion.search())
+  'shell.open-link': '1.0', // contribution point, passed on by kuraa.page.window (openLink()) and kuraa.page (provider('openLink'))
+  'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
   'shell.theme-editor': '1.0', // contribution point
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2).

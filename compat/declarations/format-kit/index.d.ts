@@ -619,7 +619,7 @@ interface HeaderField {
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.0";
+    readonly 'kuraa.format': "4.1";
     readonly 'kuraa.block': "1.1";
 }>;
 /**
@@ -840,8 +840,37 @@ interface FormatPageContext {
      * A service by name, as a feature's part asks one: another format's page half's (`FormatPage.services`, under that
      * format's component's id: format-pandoc's `format-pandoc.page`), one the format's manifest names in `uses`; null
      * where no format here offers it. Asked each time it is wanted.
+     *
+     * Asked by its point's token (0468): `ctx.service(PANDOC_PAGE)`, which gives the service's type. By name, as before
+     * 0468, until format-kit's next planned major (0434 §2).
+     * @since kuraa.format 4.1
      */
+    service<T extends object>(point: ServiceToken<T>): T | null;
+    /** @deprecated Since 0468: by its point's token. */
     service<T = unknown>(name: string): T | null;
+}
+/**
+ * A service point's token (0468), by its shape: feature-kit's `ServicePoint`, made with `servicePoint<T>(id, major)`.
+ * format-kit names no other kit, so it takes the token as it is shaped.
+ * @since kuraa.format 4.1
+ */
+interface ServiceToken<T extends object = object> {
+    readonly id: string;
+    readonly version: number;
+    readonly kind: 'service';
+    /** Never set: it carries the service's type. */
+    readonly service?: T;
+}
+/**
+ * A service point's token for a format's contract (0468), as feature-kit's `servicePoint` makes one, for a format
+ * package, which names no kit but format-kit: `serviceToken<PandocPage>('format-pandoc.page', 1)`.
+ * @since kuraa.format 4.1
+ */
+declare function serviceToken<T extends object>(id: string, version: number): ServiceToken<T>;
+/** A service offered at a service point (0468), by its shape: feature-kit's `Offer`, made with `offer(POINT, service)`. @since kuraa.format 4.1 */
+interface ServiceOffer<T extends object = object> {
+    readonly point: ServiceToken<T>;
+    readonly service: T;
 }
 /** What a header form is given (`Format.headerForm`): the page's context, and the open document's header. */
 interface HeaderFormContext extends FormatPageContext {
@@ -1067,9 +1096,10 @@ interface FormatPage {
      * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which draws R
      * Markdown's header form and gives its Source view's look), each by a name under its component's id that its manifest
      * provides, its type published from its contract. Another format has one with its context's `service(name)`, naming
-     * it in its manifest's `uses`. @since 4.0 (no release carrying 4.0)
+     * it in its manifest's `uses`. Given as offers since 4.1 (0468), `[offer(PANDOC_PAGE, page)]`; a map of names is taken
+     * until format-kit's next planned major (0434 §2). @since 4.0 (no release carrying 4.0)
      */
-    services?: {
+    services?: readonly ServiceOffer[] | {
         readonly [name: string]: object;
     };
     /**
@@ -1100,5 +1130,5 @@ declare function defineFormat<F extends Format>(format: F): F;
 /** Whether something a component gives is a format (defineFormat): a type with an id, and no id of its own (a feature's). */
 declare function isFormat(v: unknown): v is Format;
 
-export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, ICON_FIELD, IMAGE_MIME, MAX_IMAGE_BYTES, ORIGINAL, POINTS, SERVED, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, diff3, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, hunksBy, iconValue, isBlockRenderer, isFormat, matches, matchesBy, mergeWords, relativeTarget, sourceMapOf, untitledName, versionParts, wordTokens, workspacePath };
-export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockRenderOptions, BlockRenderer, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileIcon, FilePlaces, FileSelection, Format, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, MergeResult, MergeSide, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };
+export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, ICON_FIELD, IMAGE_MIME, MAX_IMAGE_BYTES, ORIGINAL, POINTS, SERVED, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, diff3, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, hunksBy, iconValue, isBlockRenderer, isFormat, matches, matchesBy, mergeWords, relativeTarget, serviceToken, sourceMapOf, untitledName, versionParts, wordTokens, workspacePath };
+export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockRenderOptions, BlockRenderer, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileIcon, FilePlaces, FileSelection, Format, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, MergeResult, MergeSide, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ServiceOffer, ServiceToken, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };

@@ -7,8 +7,9 @@
 **Status: decided by the owner (2026-12-07), every recommendation taken (*"take all your recommendations"*): the
 parallel names contribution point and service point (the owner's choice), provider contract kept for the interchangeable
 ones, `extensionPoint` renamed `contributionPoint`, the string form kept until each kit's next planned major,
-`services: [offer(…)]`, the words first. Step 1 built ("Step 1, as built", at the end); steps 2 and 3 before the kits'
-first publish.** It applies
+`services: [offer(…)]`, the words first. Amended the same day: a provider contract defined by what its owner does with
+what it gathers, not by whether its contributors stand in for each other ("The amendment", at the end). Steps 1, 2 and
+3 built ("as built", at the end), before the kits' first publish.** It applies
 [0418](0418-the-core-the-shell-and-surfaces.md) §9's words (provider, broker, consumer, provider contract, service) to
 every point, not only to the run components' old kinds, and gives a service point the typed, versioned token a point that is
 contributed to already has. It keeps [0434](0434-feature-kit-split-by-part-old-majors-served.md)'s machinery (versions,
@@ -71,12 +72,14 @@ value)`, below). The point is the versioned contract; the contribution or the se
 the word for what a consumer is given (`ctx.service(…)` returns one), as "a contribution" is for what `contribute(…)`
 gives, and "service point" for the contract it keeps to.
 
-A **provider contract** stays what 0418 §9 made it: a contribution point whose contributions **do one job
-interchangeably**, which a broker owns and puts behind one service point (`references.sources`, `read-aloud.voices`,
-`devices.kinds`, `kuraa.backup-kinds`, a shell slot such as `shell.citing`). A **provider** is what contributes to one.
-Most contribution points are not provider contracts: commands in `shell.menus`, panels in `shell.surfaces`, a section in
-`shell.settings` add up rather than stand in for each other, and a feature adding a command is not a "provider" of
-commands. This keeps "provider" for the one relation 0418 §9 kept it for (question 1).
+A **provider contract** is, as amended ("The amendment", below), a contribution point whose owner **passes what it
+gathers on** to other components, through a service point (or a frame member) of its own, so that they use it without
+knowing which contributor gave it (`references.sources` through `references.libraries`, `read-aloud.voices` through
+`read-aloud.speech`, `kuraa.backup-kinds` through `kuraa.backups`, `shell.menus` through `kuraa.page.window`'s
+`commandList()`). A **provider** is what contributes to one. A contribution point whose owner keeps what it gathers to
+itself (`shell.settings`, whose panels the shell draws; `files.rows`, whose badges the file tree draws) is not one. *As
+first written: a contribution point whose contributions do one job interchangeably, tested by asking whether, with one
+contributor gone, another would do its job.*
 
 So a broker is **a component that owns a provider contract and a service point**, and the core is a broker wherever it owns
 both (`kuraa.backup-kinds` in, `kuraa.backups` out). The roles stay relations, as 0418 §9 says.
@@ -165,7 +168,7 @@ string form is one more to carry to the next major.
 
 ## Questions for the owner
 
-1. **"Contribution point" and "service point" for the two kinds, "provider contract" kept for the interchangeable
+1. *(Amended: see "The amendment".)* **"Contribution point" and "service point" for the two kinds, "provider contract" kept for the interchangeable
    contribution points**, or every point contributed to called a provider contract. The owner chose "contribution
    point", and parallel names for the two kinds (7 December). *Recommended: the first. 0418 §9 kept "provider" for doing one job
    interchangeably, and a feature adding a command to `shell.menus` is not one of several doing the same job; calling it
@@ -191,9 +194,9 @@ The words, on `worktree-points-two-kinds`, the day the owner decided:
   two: the core's contribution points (as before) and the core's service points (new: the page's and the host's
   services, and `platform.*`), which say more than a column would. The editor's table and its `editor.embed` say their
   kinds; the contracts' table names each provider contract (`references.sources`, `read-aloud.voices`, `devices.kinds`)
-  and each service point. *Brokers and providers* says a provider contract is a contribution point whose contributions
+  and each service point. *Brokers and providers* said a provider contract is a contribution point whose contributions
   are alternatives for one job, that most contribution points are not, and the test (with one contributor gone, would
-  another do its job?).
+  another do its job?): replaced by the amendment's definition.
 - **Each kit's `POINTS`** (and the editor's contract's) marks every point's kind, `// contribution point` or `// service
   point`, beside its version: the one place each point's version is written and its history said. The doc comment on
   each token is left to step 2, which rewrites every token's declaration anyway (`contributionPoint`, `servicePoint`).
@@ -202,3 +205,72 @@ The words, on `worktree-points-two-kinds`, the day the owner decided:
   needed for this record; it can be weighed at prosemirror-kit's next planned major.
 - **The contexts and the person part** (`kuraa.page`, `kuraa.host`, `kuraa.host.person`) are marked service points, as
   §1 says.
+
+## The amendment: a provider contract is what its owner passes on
+
+The owner did not take the test of §1 (2026-12-07): *"I'm not sure I like this test "if you removed one contributor,
+would something else do its job?" Zotero and CSL both contribute, but they do it differently. If you want your CSL
+references, Zotero won't help you. [...] Perhaps the idea here is that brokers feed content into other components that
+are agnostic about the source?"* The interchangeability test asked the wrong thing: References' providers are not
+alternatives (each is a different source, and a person may want one and not the other), yet References is the
+clearest broker there is. What makes it one is what it does with what it gathers: it passes it on, through
+`references.libraries`, to consumers that cannot tell Zotero's libraries from a CSL file's.
+
+So a **provider contract** is a contribution point whose owner passes what it gathers on to other components through a
+service point (or a frame member) of its own; its contributors are providers, and the components on the far side see
+an abstraction over them. The owner said yes to this definition, to §1 and the wiki's *Points* and *Brokers and
+providers* saying it, and to each provider contract in a kit's `POINTS` naming what passes it on. It is structural:
+read in the code, not judged.
+
+It widens the term. A survey of every contribution point (the day of the amendment) found:
+
+- **Passed on**, so provider contracts: the page's `shell.surfaces`, `shell.menus`, `shell.views`, `shell.tabs`,
+  `shell.document-surface`, `shell.search`, `shell.citing`, `shell.open-link`, `shell.folder-text` and
+  `kuraa.file-marks` (through `kuraa.page`, `kuraa.page.window`, `kuraa.page.files` and the frames); the host's
+  `kuraa.folder-text` and `kuraa.backup-kinds`; `kuraa.format` (through `kuraa.formats`, `kuraa.document-types`,
+  `shown.view`) and `kuraa.block` (`kuraa.blocks`); and the components' `references.sources`, `devices.kinds` and
+  `read-aloud.voices`.
+- **Partly passed on**: `kuraa.theme` (the chosen theme to the theme editor's frame, its tokens to blocks drawn) and
+  `kuraa.run.tools` (`kuraa.tools`' list).
+- **Kept by their owner**: `shell.popup-menus`, `shell.settings`, `shell.theme-editor`, `editor.footer`,
+  `shown.places`, the host's one-answer points (`compile-folder`, `render-links`, `outside-links`, `new-document`,
+  `send-back`, `draft-text`, `commit-line`), `kuraa.style`, `kuraa.language`, `kuraa.run.engines`, `.environments` and
+  `.renderers` (run by the core, only their results given), `editor.plugins`, `.overTitle` and `.underTitle`, and the
+  components' own (`annotations.kinds`, `files.rows`, `import.*`, `inspector.sections`, `onetext.seams`,
+  `search.properties`, `marks.notes`).
+
+So the shell is a broker of commands, as References is of libraries: a feature adding a command is a provider of
+commands, and the palette, a consumer, never sees which. That empties no word: "provider" still names one relation,
+contributing to a point whose owner passes it on. Each kit's `POINTS` says so beside the version (`// contribution
+point, passed on by kuraa.page.window (commandList(), editorCommands())`), and the three components' contracts say it
+on their tokens.
+
+## Steps 2 and 3, as built
+
+On `worktree-points-two-kinds`, the day the owner decided, with the amendment:
+
+- **feature-kit**: `contributionPoint` and `ContributionPoint`, the old names (`extensionPoint`, `ExtensionPoint`)
+  deprecated aliases; `servicePoint<T>(id, major)` and `ServicePoint<T>`, a frozen `{ id, version, kind: 'service' }`;
+  `offer(POINT, service)` and `Offer`; and what the page and the host share to read them (`servicesByName`,
+  `serviceName`, `serviceMajorProblem`). A contribution point's token is still `{ id, version }`, so nothing served
+  or translated changes.
+- **page-kit**: the core's page services as tokens (`KURAA_DOCUMENTS`, `_RENDERS`, `_TOOLS`, `_CODE`,
+  `_PUBLICATIONS`, `_BACKUPS`, `_ROOMS`, `_FORMATS`, `_BLOCKS`, `_SYNC_STATE`), made by `coreServicePoint`, which marks
+  them `always`: asked by such a token, `ctx.service` gives the service, not `| null`, as the old overloads did.
+  `services` takes offers or, as before, a map of names. **host-kit**: the token overload and the host's services as
+  tokens (`LINKED_DOCUMENTS_SERVICE`, `WORKSPACE_INDEX_SERVICE`, `RENDERED_SERVICE`, `DOCUMENT_TYPES_SERVICE`);
+  **run-kit**'s `RUNS_SERVICE`; **prosemirror-kit**'s `EditorContext.service` overload.
+- **format-kit, `kuraa.format` 4.1**: a format names no kit but format-kit (0245), so its tokens are structural there
+  (`ServiceToken`, `ServiceOffer`, the same shape as feature-kit's), with `serviceToken(id, major)` to make one
+  (format-pandoc's `PANDOC_PAGE`), and `FormatPageContext.service` and `FormatPage.services` take them.
+- **The major checked**: the page and the host refuse a token whose major is not the one the manifest names (thrown,
+  saying both), and leave out, saying so, an offer whose major is not the one the manifest provides. The host keys the
+  core's services by their tokens' ids. `kuraa-component check` (component-test's `sources.ts`) reads a token's
+  declaration (`servicePoint`, `coreServicePoint`, `serviceToken`) where the component's source is at hand, to find
+  the id its manifest must name; a token imported from a built package it cannot read is left to the run-time check.
+- **Kuraa's own components moved**: 114 places in 63 files ask by token, the seven offers are `offer(…)`, every point
+  is made with `contributionPoint`, and the contracts' tokens say "by its service point", not "by name". A lint rule
+  (`no-restricted-syntax`, over `packages/*/src` and `apps/*/src`) refuses asking by a string, offering a map of names
+  and the old names; tests may still try the old forms, which are kept for components made before 0468.
+- **The wiki** (*Making components*) shows only tokens and `offer(…)`, says how a format makes its tokens, and says
+  the old forms still work until each kit's next major.

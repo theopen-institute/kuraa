@@ -1,5 +1,5 @@
 // A document's live state, the core's (0423 §4, step 1): its room over the session, which every editor opens, whatever
-// its engine. A page part has it by name, `ctx.service('kuraa.rooms')`, its manifest naming it (`"uses": {
+// its engine. A page part has it by its token, `ctx.service(KURAA_ROOMS)` (0468), its manifest naming it (`"uses": {
 // "kuraa.rooms": "2.0" }`) and saying it may (`"may": ["workspace.live"]`): whoever opens a room sees the document live
 // and every component's state in it, and changes it as the person may.
 //

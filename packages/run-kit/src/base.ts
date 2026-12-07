@@ -14,12 +14,13 @@ export type PointVersion = `${number}.${number}`;
  * What each minor adds is marked where it is added (`@since run.engines 1.1`, …). The four code points (0427 §6) share
  * their processes, policies and packages: a change to what they share raises all four, a change to one alone only it.
  * Syncs moved to the core's `kuraa.backups` (0422), reference sources to `references.sources`, voices to
- * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428).
+ * `read-aloud.voices`, devices to `devices.kinds` (0427), and format services to their formats (0428). Beside each
+ * version, its kind (0468), and for a provider contract what passes it on.
  */
 export const POINTS = Object.freeze({
   'kuraa.run.engines': '1.0', // contribution point
   'kuraa.run.environments': '1.0', // contribution point
-  'kuraa.run.tools': '1.0', // contribution point
+  'kuraa.run.tools': '1.0', // contribution point, partly passed on, by kuraa.tools (list())
   'kuraa.run.renderers': '1.0', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 

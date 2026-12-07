@@ -8,11 +8,11 @@ import { servicePoint, type SentComment } from '@kuraa-writer/feature-kit';
 
 export * from './kinds.js';
 
-/** The PDF links, by name, as a feature asks for them (`ctx.service(PDF_LINKS_SERVICE)`). */
+/** The PDF links, by their service point, as a feature asks for them (`ctx.service(PDF_LINKS_SERVICE)`). */
 export const PDF_LINKS_SERVICE = servicePoint<PdfLinkService>('devices.pdf-links', 1);
 
 /**
- * The person's devices (0181), by name, as a feature asks for them (`ctx.service(DEVICE_SERVICE)`): to
+ * The person's devices (0181), by their service point, as a feature asks for them (`ctx.service(DEVICE_SERVICE)`): to
  * send a document to, the marks made on what was sent, their libraries and notebooks. `CoreHost.devices` until 0298.
  */
 export const DEVICE_SERVICE = servicePoint<DeviceService>('devices.devices', 1);

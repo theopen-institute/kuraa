@@ -4,6 +4,10 @@
 // Each member added within a major is marked `@since` with its point, which kuraa-component check reads (0403, step 6):
 // `@since host 6.1`, `@since kuraa.runs 1.1`. A point's .0 members carry none.
 //
+// Beside each version, the point's kind (0468): a contribution point or a service point. A contribution point whose
+// owner passes what it gathers on to other components, through a service point or a frame of its own, is a provider
+// contract, and says what passes it on ("passed on by …").
+//
 // Plain data: no Node, no DOM, nothing imported but a type, so that every module of the kit may read it.
 import type { PointVersion } from '@kuraa-writer/feature-kit';
 
@@ -41,12 +45,12 @@ export const POINTS = Object.freeze({
   'kuraa.draft-text': '1.0', // contribution point
   'kuraa.render-links': '1.0', // contribution point
   'kuraa.outside-links': '1.0', // contribution point
-  'kuraa.folder-text': '1.0', // contribution point
+  'kuraa.folder-text': '1.0', // contribution point, passed on by kuraa.host (folderText())
   'kuraa.commit-line': '1.0', // contribution point
   // Personal backups (0422): the kinds a feature contributes (where the core copies a workspace's history, and what it
   // signs in there with); `kuraa.backups` until 0434 §5, which left that id to the page's service of them (page-kit's).
   // 1.1: a kind may make a repository for a new workspace (`make`, 0466).
-  'kuraa.backup-kinds': '1.1', // contribution point
+  'kuraa.backup-kinds': '1.1', // contribution point, passed on by kuraa.backups (now().kinds)
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

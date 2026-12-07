@@ -1,14 +1,14 @@
 import { Theme } from '../theme-kit/index.js';
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { Json, AnyTranslation, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, ExtensionPoint, Contributed, Contribution, Anchor } from '../feature-kit/index.js';
+import { ServicePoint, Json, AnyTranslation, Person, FeatureStatus, FeatureSettings, RouteDef, InputOptional, RouteInput, RouteReply, Budget, ContributionPoint, Contributed, Contribution, Offer, Anchor } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
-import { Node, Mark, Schema } from 'prosemirror-model';
-import { EditorView, ProseMirrorRoom, FormatEditor } from '../prosemirror-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { PopupMenu, PlatformServiceName, PlatformServices } from '../platform-kit/index.js';
 export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
 import { OpenDocumentHeader, ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles } from '../format-kit/index.js';
 export { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '../format-kit/index.js';
+import { EditorView, ProseMirrorRoom, FormatEditor } from '../prosemirror-kit/index.js';
+import { Node, Mark, Schema } from 'prosemirror-model';
 
 /** Who made a version, to label it in a conflict. */
 interface MergeSide {
@@ -401,6 +401,23 @@ interface HeaderField {
     initial?: unknown;
 }
 
+/** A service point of the core's that the page always gives. @since kuraa.page 6.0 */
+type CoreServicePoint<T extends object> = ServicePoint<T> & {
+    readonly always: true;
+};
+/** Documents, whether open or not (0096). @since kuraa.documents 1.0 */
+declare const KURAA_DOCUMENTS: CoreServicePoint<DocumentService>;
+/** A document's renders (0089). @since kuraa.renders 1.0 */
+declare const KURAA_RENDERS: CoreServicePoint<RenderService>;
+/** The tools a render needs (0045). @since kuraa.tools 1.0 */
+declare const KURAA_TOOLS: CoreServicePoint<ToolService>;
+/** A document's code (0092). @since kuraa.code 1.0 */
+declare const KURAA_CODE: CoreServicePoint<CodeService>;
+/** A document's pages published (0268, 0328). @since kuraa.publications 1.0 */
+declare const KURAA_PUBLICATIONS: CoreServicePoint<PublicationService>;
+/** Your personal backups of the open workspace (0422). @since kuraa.backups 1.0 */
+declare const KURAA_BACKUPS: CoreServicePoint<BackupService>;
+
 /**
  * How a file stands with something outside the workspace, in a word (0417 §6): a document waiting on the tablet, out
  * of step with Zotero. `ok`, as it should be; `behind`, waiting for something to catch up; `trouble`, something went
@@ -440,7 +457,7 @@ interface FileMarks {
     mark(path: string): FileMark | null;
 }
 /** File marks, version 1: `contribute(KURAA_FILE_MARKS, { mark(path) { … } })`. @since kuraa.file-marks 1.0 */
-declare const KURAA_FILE_MARKS: _kuraa_writer_feature_kit.ExtensionPoint<FileMarks>;
+declare const KURAA_FILE_MARKS: _kuraa_writer_feature_kit.ContributionPoint<FileMarks>;
 
 /**
  * One line of the Markdown and shortcuts sheet: one thing, with what to type for it and the keys for it side by side
@@ -530,7 +547,7 @@ interface ShellMenus {
     fileMenu?(path: string): FeatureMenuEntry[];
 }
 /** The shell's menus (0417 §1), version 2: `contribute(SHELL_MENUS_2, { commands, … })`. @since shell.menus 2.0 */
-declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ExtensionPoint<ShellMenus>;
+declare const SHELL_MENUS_2: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;
 /**
  * What a feature puts in the shell's menus in shell.menus 1: the same shape as 2's, the ⋯ menu's editor view
  * (`DocumentMenuContext.view()`) given whatever its manifest names, where 2 has it `kuraa.prosemirror`'s (0434 §5).
@@ -543,7 +560,7 @@ type ShellMenus1 = ShellMenus;
  * (0434 §4); new code contributes to `SHELL_MENUS_2`.
  * @since shell.menus 1.0
  */
-declare const SHELL_MENUS: _kuraa_writer_feature_kit.ExtensionPoint<ShellMenus>;
+declare const SHELL_MENUS: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;
 /**
  * Where a settings panel is drawn (0417 §1): Settings › Components, the workspace's tier (its settings, while it is on
  * there), or yours; or Settings › This device (`device`, 0417 §10), under its feature's switch there, for a setting
@@ -573,7 +590,7 @@ interface SettingsPanel {
     mount(element: HTMLElement, panel: SettingsPanelFrame): () => void;
 }
 /** The shell's settings (0417 §1), version 1: `contribute(SHELL_SETTINGS, { place, label, mount })`. @since shell.settings 1.0 */
-declare const SHELL_SETTINGS: _kuraa_writer_feature_kit.ExtensionPoint<SettingsPanel>;
+declare const SHELL_SETTINGS: _kuraa_writer_feature_kit.ContributionPoint<SettingsPanel>;
 /**
  * Navigation's own, as a tab is given it: the workspace's files as navigation has them, opening, making, renaming,
  * moving and showing them. A navigation view is given it too (`shell.views`), so it is no one point's to tag.
@@ -740,7 +757,7 @@ interface PageTab {
 /** What opens in a tab beside documents (0417 §1, §2; 0423 §2): a folder's view, or a page. @since shell.tabs 2.0 */
 type Tab2 = FolderTab | PageTab;
 /** The shell's tabs (0417 §1), version 2: `contribute(SHELL_TABS_2, { shows: 'folder', … })`. @since shell.tabs 2.0 */
-declare const SHELL_TABS_2: _kuraa_writer_feature_kit.ExtensionPoint<Tab2>;
+declare const SHELL_TABS_2: _kuraa_writer_feature_kit.ContributionPoint<Tab2>;
 /**
  * shell.tabs 1's document tab: a document's surface, contributed to `shell.tabs` with `shows: 'document'`; since 2, a
  * contribution to `shell.document-surface` (`DocumentSurface`). Served: a component naming `shell.tabs` 1 has its
@@ -757,7 +774,7 @@ type Tab = FolderTab | PageTab | DocumentTab;
  * translation (0434 §4); new code contributes to `SHELL_TABS_2` and `SHELL_DOCUMENT_SURFACE`.
  * @since shell.tabs 1.0
  */
-declare const SHELL_TABS: _kuraa_writer_feature_kit.ExtensionPoint<Tab>;
+declare const SHELL_TABS: _kuraa_writer_feature_kit.ContributionPoint<Tab>;
 /**
  * What the shell asks an open document to show (0423 §3): a search match (0089), a range of its text (offsets in its
  * source text, as a component's `openFile` gives them, 0082), its first conflict (0192: its count clicked), or the
@@ -944,7 +961,7 @@ interface DocumentVersionFrame {
  * mount })`. The page reads it only where its component's manifest names the point.
  * @since shell.document-surface 1.0
  */
-declare const SHELL_DOCUMENT_SURFACE: _kuraa_writer_feature_kit.ExtensionPoint<DocumentSurface>;
+declare const SHELL_DOCUMENT_SURFACE: _kuraa_writer_feature_kit.ContributionPoint<DocumentSurface>;
 /**
  * What navigation gives a view, beside its own component's context: the workspace's files as navigation shows them,
  * the open file, what is done to files there, and the folder views to show them in, as a tab has them (`shell.tabs`).
@@ -985,7 +1002,7 @@ interface NavigationView {
     scope?: 'workspace' | 'person';
 }
 /** The shell's views (0424), version 1: `contribute(SHELL_VIEWS, { id, label, mount })`. @since shell.views 1.0 */
-declare const SHELL_VIEWS: _kuraa_writer_feature_kit.ExtensionPoint<NavigationView>;
+declare const SHELL_VIEWS: _kuraa_writer_feature_kit.ContributionPoint<NavigationView>;
 /**
  * The page's menus drawn another way (0369: the System's), the chosen item said; null from `draw`: not this one (the
  * page draws it).
@@ -995,7 +1012,7 @@ interface PopupMenusProvider {
     draw(menu: PopupMenu): Promise<string | null> | null;
 }
 /** The page's pop-up menus (0369), version 1: `contribute(SHELL_POPUP_MENUS, { draw })`. @since shell.popup-menus 1.0 */
-declare const SHELL_POPUP_MENUS: _kuraa_writer_feature_kit.ExtensionPoint<PopupMenusProvider>;
+declare const SHELL_POPUP_MENUS: _kuraa_writer_feature_kit.ContributionPoint<PopupMenusProvider>;
 /**
  * What an editor's @ searches and puts in the bibliography (0177): `citing()` gives the Library's contract's
  * `EditorReferences` (0428 §1: citing's types are its provider's), which the editor hands to a format's editor module
@@ -1006,7 +1023,7 @@ interface CitingProvider {
     citing(): object;
 }
 /** The editors' citing (0177), version 1: `contribute(SHELL_CITING, { citing })`. @since shell.citing 1.0 */
-declare const SHELL_CITING: _kuraa_writer_feature_kit.ExtensionPoint<CitingProvider>;
+declare const SHELL_CITING: _kuraa_writer_feature_kit.ContributionPoint<CitingProvider>;
 /**
  * The workspace's search (0156): navigation's field, and what it finds, drawn where navigation puts it.
  * @since shell.search 1.0
@@ -1026,7 +1043,7 @@ interface ShellSearch {
     mount(element: HTMLElement, field: SearchField): () => void;
 }
 /** The workspace's search (0156), version 1: `contribute(SHELL_SEARCH, { placeholder, mount })`. @since shell.search 1.0 */
-declare const SHELL_SEARCH: _kuraa_writer_feature_kit.ExtensionPoint<ShellSearch>;
+declare const SHELL_SEARCH: _kuraa_writer_feature_kit.ContributionPoint<ShellSearch>;
 /**
  * A link followed in a document, asked before the core opens it: true from `openLink`, taken.
  * @since shell.open-link 1.0
@@ -1035,7 +1052,7 @@ interface LinkOpener {
     openLink(href: string, from: string | null): boolean;
 }
 /** Links followed in documents, version 1: `contribute(SHELL_OPEN_LINK, { openLink })`. @since shell.open-link 1.0 */
-declare const SHELL_OPEN_LINK: _kuraa_writer_feature_kit.ExtensionPoint<LinkOpener>;
+declare const SHELL_OPEN_LINK: _kuraa_writer_feature_kit.ContributionPoint<LinkOpener>;
 /**
  * Which file in a folder is its text (0147), by its name among `names`; null: none. The same choice as the host's
  * `kuraa.folder-text`, one slot for both halves.
@@ -1045,13 +1062,13 @@ interface FolderTextProvider {
     folderText(folder: string, names: readonly string[]): string | null;
 }
 /** A folder's text on the page (0147), version 1: `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
-declare const SHELL_FOLDER_TEXT: _kuraa_writer_feature_kit.ExtensionPoint<FolderTextProvider>;
+declare const SHELL_FOLDER_TEXT: _kuraa_writer_feature_kit.ContributionPoint<FolderTextProvider>;
 /**
  * A theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
  * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
  * @since shell.theme-editor 1.0
  */
-declare const SHELL_THEME_EDITOR: _kuraa_writer_feature_kit.ExtensionPoint<ThemeEditorPanel>;
+declare const SHELL_THEME_EDITOR: _kuraa_writer_feature_kit.ContributionPoint<ThemeEditorPanel>;
 /**
  * What a feature provided the page (0417 §7) before each slot became a point of its own (0434 §5): `popupMenus`
  * (`shell.popup-menus`), `citing` (`shell.citing`), `search` (`shell.search`), `openLink` (`shell.open-link`),
@@ -1073,10 +1090,10 @@ type ProviderSlot = keyof ShellProviders;
  * The shell's providers (0417 §1, §7), version 1, retired (0434 §5): name each provider's point instead
  * (`contribute(SHELL_SEARCH, { … })`). @since shell.providers 1.0
  */
-declare const SHELL_PROVIDERS: _kuraa_writer_feature_kit.ExtensionPoint<ShellProviders>;
+declare const SHELL_PROVIDERS: _kuraa_writer_feature_kit.ContributionPoint<ShellProviders>;
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.rooms 2.0 */
-declare const KURAA_ROOMS = "kuraa.rooms";
+/** The documents' rooms' service point (0468: a token, `ctx.service(KURAA_ROOMS)`), a point of the core's (POINTS). @since kuraa.rooms 2.0 */
+declare const KURAA_ROOMS: CoreServicePoint<RoomsService>;
 /** The documents' rooms (`kuraa.rooms` 2.0). @since kuraa.rooms 2.0 */
 interface RoomsService {
     /**
@@ -1197,8 +1214,8 @@ interface Room {
  */
 type RoomsService1 = RoomsService;
 
-/** The service's name, a point of the core's (POINTS). @since kuraa.sync-state 1.0 */
-declare const KURAA_SYNC_STATE = "kuraa.sync-state";
+/** The sync state's service point (0468: a token), a point of the core's (POINTS). @since kuraa.sync-state 1.0 */
+declare const KURAA_SYNC_STATE: CoreServicePoint<SyncStateService>;
 /** How one stands, in a word. @since kuraa.sync-state 1.0 */
 type SyncLevel = 'up-to-date' | 'behind' | 'failing';
 /**
@@ -1501,8 +1518,8 @@ interface FeatureWindow {
     close(surfaceId: string): void;
 }
 
-/** The formats' service, a point of the core's (POINTS). @since kuraa.formats 2.0 */
-declare const KURAA_FORMATS = "kuraa.formats";
+/** The formats' service point (0468: a token), a point of the core's (POINTS). @since kuraa.formats 2.0 */
+declare const KURAA_FORMATS: CoreServicePoint<FormatsService>;
 /** What a document's format does in an editor (`kuraa.formats` 2.0). @since kuraa.formats 2.0 */
 interface FormatsService {
     /**
@@ -1553,8 +1570,8 @@ interface FormatsService {
  * @since kuraa.formats 1.1
  */
 type FormatsService1 = FormatsService;
-/** The block renderers' service, a point of the core's (POINTS). @since kuraa.blocks 1.0 */
-declare const KURAA_BLOCKS = "kuraa.blocks";
+/** The block renderers' service point (0468: a token), a point of the core's (POINTS). @since kuraa.blocks 1.0 */
+declare const KURAA_BLOCKS: CoreServicePoint<BlocksService>;
 /** A block a renderer draws (`BlocksService.claims`): the renderer, and the language it draws the block as. @since kuraa.blocks 1.0 */
 interface BlockClaim {
     /** The renderer's id (`mermaid`), and what people call it. */
@@ -2021,12 +2038,27 @@ interface PageContext {
      * device's (`platform.speech`); how the workspace syncs (`kuraa.sync-state`, 0417 §6); documents' rooms
      * (`kuraa.rooms`, 0423 §4: a document's live state, `workspace.live` in its `may`); what a document's format does in an
      * editor and the blocks drawn in it (`kuraa.formats`, `kuraa.blocks`, 0423 §4). Ask each time it is wanted.
+     *
+     * Asked by its point's token (0468): `ctx.service(KURAA_RENDERS)`, `ctx.service(REFERENCE_LIBRARIES)`, which gives
+     * the service's type; refused (it throws) for a token of another major than its manifest names. The core's
+     * (`always`) are always given; another feature's are null where it is not in use. Asked by name, as before 0468,
+     * until page-kit's next planned major (0434 §2).
      */
+    service<T extends object>(point: ServicePoint<T> & {
+        readonly always: true;
+    }): T;
+    service<T extends object>(point: ServicePoint<T>): T | null;
+    /** @deprecated Since 0468: by its point's token (`ctx.service(KURAA_SYNC_STATE)`). */
     service(name: 'kuraa.sync-state'): SyncStateService;
+    /** @deprecated Since 0468: by its point's token. */
     service(name: 'kuraa.rooms'): RoomsService;
+    /** @deprecated Since 0468: by its point's token. */
     service(name: 'kuraa.formats'): FormatsService;
+    /** @deprecated Since 0468: by its point's token. */
     service(name: 'kuraa.blocks'): BlocksService;
+    /** @deprecated Since 0468: by its point's token. */
     service<K extends CoreService>(name: `kuraa.${K}`): CoreHost[K];
+    /** @deprecated Since 0468: by its point's token. */
     service<T extends object = object>(name: FeatureServiceName): T | null;
     /**
      * A slot's provider (0417 §7), as the part that uses one reads it: the one chosen in Settings, where it is in use,
@@ -2060,7 +2092,7 @@ interface PageContext {
      * What the components in use contribute to one of its own points (0146), in the order components are listed: each
      * function guarded. Throws if its manifest does not provide the point (`provides`, 0403).
      */
-    contributions<T>(point: ExtensionPoint<T>): Contributed<T>[];
+    contributions<T>(point: ContributionPoint<T>): Contributed<T>[];
     /** Be told when what is contributed to its points may have changed. Returns how to stop. */
     onContributions(fn: () => void): () => void;
     /**
@@ -2099,10 +2131,11 @@ interface PagePart {
     /**
      * Services it offers other features' page parts (0298), each by a name under its own id (`devices.pdf-links`) that
      * its manifest provides (0403), its type published from its `/contract`: made here, its context in their closure.
-     * Another feature has one with `ctx.service(name)`, only where its manifest names it, while both are in use; gone as
-     * this part stops.
+     * Another feature has one with `ctx.service(POINT)`, only where its manifest names it, while both are in use; gone as
+     * this part stops. Given as offers (0468), `[offer(PDF_LINKS, links)]`, each checked against its point's type; a map
+     * of names, as before 0468, is taken until page-kit's next planned major (0434 §2).
      */
-    services?: {
+    services?: readonly Offer[] | {
         readonly [name: FeatureServiceName]: object;
     };
     /** CSS put on the page while the feature is on, and taken away as it goes out of use. */
@@ -2433,12 +2466,12 @@ interface Surface {
      * The points it offers (0418 §5), declared in its feature's `/contract`, which other components contribute to: each
      * provided by its feature's manifest.
      */
-    offers?: readonly ExtensionPoint[];
+    offers?: readonly ContributionPoint[];
     /** Drawn into its frame's element, given the frame: its feature's context is in `definePage`'s closure. */
     mount: SurfaceMount;
 }
 /** The shell's surfaces (0417 §2), version 2: a feature contributes one with `contribute(SHELL_SURFACES_2, …)`. @since shell.surfaces 2.0 */
-declare const SHELL_SURFACES_2: ExtensionPoint<Surface>;
+declare const SHELL_SURFACES_2: ContributionPoint<Surface>;
 /**
  * A surface in shell.surfaces 1: the same shape as 2's, its frame's editor view (`SurfaceFrame.editor`) and the open
  * document's (`SurfaceDocument.view()`) given whatever its manifest names, where 2 has them `kuraa.prosemirror`'s
@@ -2451,7 +2484,7 @@ type Surface1 = Surface;
  * §4); new code contributes to `SHELL_SURFACES_2`.
  * @since shell.surfaces 1.0
  */
-declare const SHELL_SURFACES: ExtensionPoint<Surface>;
+declare const SHELL_SURFACES: ContributionPoint<Surface>;
 /** Whether an id is one a feature may give a surface: its own, or its own, a dot, and a name. */
 declare const surfaceIdOf: (feature: string, id: string) => boolean;
 
@@ -3306,5 +3339,5 @@ declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
  */
 declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
 
-export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BLOCKS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_ROOMS, KURAA_SYNC_STATE, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

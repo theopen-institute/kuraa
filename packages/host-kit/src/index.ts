@@ -574,6 +574,13 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    */
   read(path: string, o?: ReadOptions): Promise<string | null>;
   /**
+   * A workspace file's bytes, as its file has them (0471, step 4: a style's fonts and Word template, sent as one file),
+   * if this device holds it and it is a file (not through a link, not a folder); null otherwise, and for a file larger
+   * than `maxBytes`. A document's are its file's, not what was typed a moment ago (`live`).
+   * @since kuraa.host 6.2
+   */
+  readBytes(path: string, o?: ReadOptions): Promise<Uint8Array | null>;
+  /**
    * A document's text as its room here has it now (0124), what was typed a
    * moment ago, before it is written to its file; null where it has no room
    * here (read its file).

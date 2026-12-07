@@ -158,6 +158,8 @@ export interface FakeHostOptions extends FakeBaseOptions {
   feature?: HostFeature;
   /** The workspace's files, as text. */
   files?: { [path: string]: string };
+  /** Files that are bytes, not text (a font, a Word document): `readBytes` gives them; `read`, their bytes as UTF-8. */
+  bytes?: { [path: string]: Uint8Array };
   /** Documents open in rooms here, as their rooms have them now (`live`). */
   live?: { [path: string]: string };
   /** Its settings for the workspace, as the workspace keeps them: given as its schema makes them, where it has one. */
@@ -192,6 +194,8 @@ export interface FakeCommit {
 export interface FakeHostContext extends WorkspaceContext, FakeBase {
   /** The workspace's files, as text, as the part has left them. */
   readonly files: Map<string, string>;
+  /** Those of them that are bytes (given as `bytes`, or made by `create` from bytes), as they are. */
+  readonly fileBytes: Map<string, Uint8Array>;
   /** What it keeps for the workspace beside the person's keys, by name (0427 §5); null for a host that keeps nobody's. */
   readonly yoursFiles: Map<string, string> | null;
   /** Its commits: writes, header fields set, moves, files made, edits. */
@@ -215,6 +219,10 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   const { base, fake, check, id } = fakeBase({ ...o, id: o.id ?? f?.id });
   const suffixes = f?.companions ?? [];
   const files = new Map(Object.entries(o.files ?? {}));
+  const fileBytes = new Map(Object.entries(o.bytes ?? {}));
+  for (const [p, b] of fileBytes) files.set(p, new TextDecoder().decode(b));
+  // Its text changed: bytes no longer.
+  const asText = (p: string) => void fileBytes.delete(p);
   const commits: FakeCommit[] = [];
   const on = new Map<string, Set<(p: never) => void | Promise<void>>>();
   const settingsTold = new Set<(s: FeatureSettings) => void | Promise<void>>();
@@ -229,12 +237,14 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
     onSettings: (fn) => (settingsTold.add(fn), () => void settingsTold.delete(fn)),
     tell: (message, path) => void fake.told.push({ message, path: path ?? null }),
     read: async (path) => files.get(path) ?? null,
+    readBytes: async (path) => fileBytes.get(path) ?? (files.has(path) ? new TextEncoder().encode(files.get(path)) : null),
     live: async (path) => o.live?.[path] ?? null,
     shownText: async (path) => o.shownText?.[path] ?? null,
     write: async (path, text, w) => {
       check(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${path}` : `writes ${path}`);
       const before = files.get(path) ?? null;
       if (before === text) return;
+      asText(path);
       if (text === null) files.delete(path);
       else files.set(path, text);
       commit([path], `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`, w?.by);
@@ -244,6 +254,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       const header = o.typeOf?.(path)?.header;
       const text = files.get(path);
       if (!header || text === undefined) throw new Error(`${path} is not a document with a header`);
+      asText(path);
       files.set(path, header.write(text, fields));
       commit([path], w?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, w?.by);
     },
@@ -276,7 +287,10 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       check('workspace.delete', `deletes ${path}`);
       const gone = [...files.keys()].filter((p) => p === path || p.startsWith(`${path}/`) || p.startsWith(`${path}.files/`));
       if (!gone.length) throw new Error('No such file');
-      for (const p of gone) files.delete(p);
+      for (const p of gone) {
+        files.delete(p);
+        asText(p);
+      }
       commit([path], w?.message ?? `Delete ${path}`, w?.by);
     },
     setHeaders: async (changes, w) => {
@@ -295,7 +309,10 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       check('workspace.create', `adds ${made.map((x) => x.path).join(', ')}`);
       const there = made.find((x) => files.has(x.path));
       if (there) throw new Error(`${there.path} is there already`);
-      for (const x of made) files.set(x.path, x.text ?? new TextDecoder().decode(x.bytes ?? new Uint8Array()));
+      for (const x of made) {
+        files.set(x.path, x.text ?? new TextDecoder().decode(x.bytes ?? new Uint8Array()));
+        if (x.bytes && x.text === undefined) fileBytes.set(x.path, x.bytes);
+      }
       commit(made.map((x) => x.path), c.message, c.by);
       return { created: made.map((x) => x.path), skipped: [] };
     },
@@ -324,6 +341,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
       const before = files.get(path) ?? null;
       const after = change(before);
       if (after === null || after === before) return false;
+      asText(path);
       files.set(path, after);
       commit([path], e.message, e.by);
       return true;
@@ -332,6 +350,7 @@ export function fakeHostContext(o: FakeHostOptions = {}): FakeHostContext {
   };
   return Object.assign(ctx, fake, {
     files,
+    fileBytes,
     yoursFiles: yours.files,
     commits,
     async emit<E extends keyof FeatureEvents>(event: E, payload: FeatureEvents[E]) {

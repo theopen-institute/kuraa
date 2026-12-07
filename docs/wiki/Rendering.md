@@ -44,8 +44,13 @@ workspace's styles, one of Kuraa's starting styles (*Manuscript*, *Book*, *Artic
 `.kuraa/styles/` when first chosen), or **None** (`style: none`, pandoc's own look). **Edit…** changes the style in
 use for every document that takes it (fonts, size, line spacing, paper, margins, columns, page numbers, contents,
 numbered sections), saved as you change it, the page rendered again; **New style…** makes one from it; **Make it the
-default** names it in `.kuraa/styles.yml`. Compile's **Style** chooses a book's among the workspace's styles. Sharing
-styles as files is to come.
+default** names it in `.kuraa/styles.yml`. Compile's **Style** chooses a book's among the workspace's styles.
+
+**Sharing a style**: **Save as file…** saves the style in use as one `.kuraa-style` file (its YAML, or a zip of its
+folder when it brings fonts or templates) to send to someone or keep; **Add from file…** adds one (or a style's YAML)
+to the workspace's styles, under a name of its own if the workspace has one by that name, and uses it for the
+document. A file that is not a style, or brings files a style does not (a program, a place outside its folder), is
+refused. Your own styles in every workspace, and styles brought by components, are to come.
 
 **Your name is the author in what you export** ([0458](../decisions/0458-your-name-in-files-you-export.md)): a PDF's
 document information, a Word file's properties, an HTML page's `author` meta tag and an EPUB's creator name you, as

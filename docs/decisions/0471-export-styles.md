@@ -12,7 +12,7 @@
 > [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
 > as they are, but for step 5.
 
-**Status: decided by the owner (2026-12-07); steps 1 to 3 built.**
+**Status: decided by the owner (2026-12-07); steps 1 to 3 built, step 4 begun (a style as a file).**
 
 ## What was there
 
@@ -189,6 +189,26 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
   (`FILES` now lists the styles). Starting styles and editing are the Export panel's.
 - **Its manifest**: Preview now has host routes (`styles`, `choose`, `default`, `save`) and may `workspace.edit` and
   `workspace.header`.
+
+## Step 4, as built so far: a style as a file
+
+- **`.kuraa-style`**: a style's `style.yml` alone, as YAML, where its folder holds nothing else; else a zip of its
+  folder (fonts, stylesheets, Typst and Word templates beside its `style.yml`). Read back either way, a style's bare
+  YAML (`.yml`) too, and a zip of the folder itself (its files taken from inside it). Checked before anything is
+  written: a `style.yml` that is YAML naming settings; only the kinds of file a style brings (YAML, CSS, Typst, Word
+  documents and templates, fonts, pictures, citation styles, text); no place outside the folder; hidden files and the
+  Mac's `__MACOSX/` left out; at most 64 files and 32 MB unpacked, the sizes checked before anything is inflated.
+  What the style says is checked as it renders, as any style's is.
+- **Save as file…** in the Export panel saves the style in use as `<id>.kuraa-style` where the person says.
+  **Add from file…** adds one to the workspace's styles, whole, in one commit, under an id from its name that no style
+  of the workspace or Kuraa's has (its file's name where its YAML names none, then written into it), and chooses it
+  for the document.
+- **`kuraa.host` 6.2: `readBytes`**: a host part could read only text, and a style's fonts and Word templates are
+  bytes; `WorkspaceContext.readBytes(path)` gives a file's bytes as its file has them, null where it is not a file
+  here, as `read` does. The fakes give it too (`bytes` given, and kept by `create`). Preview requires 6.2 and may
+  `workspace.create`.
+- Still to come in this step: your own styles with your settings, styles brought by components
+  (`kuraa.export-style`), styles imported from another workspace, and a style file dropped on the panel.
 
 ## Not decided here
 

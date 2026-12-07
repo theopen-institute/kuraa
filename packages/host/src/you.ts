@@ -25,6 +25,8 @@ export interface YouSettings {
   personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
+  /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
+  nameInFiles?: boolean;
   /**
    * The workspaces you gave a key to (0394): by the number ("1" to "9"), the workspace's own id where it syncs, else
    * its id on the list of the computer that gave it. Absent, or empty: none, as at first.
@@ -126,6 +128,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   personFeatures: switched,
   workspaceKeys,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
+  nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
 };
 const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 

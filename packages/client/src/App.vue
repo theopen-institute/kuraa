@@ -16,6 +16,7 @@ import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
+import { loadNameInFiles, NAME_IN_FILES, saveNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -291,6 +292,8 @@ const fh = useFeatureHost({
   api,
   ready,
   person,
+  // Your name as the author of the files you export (0458), unless you turned it off.
+  author: () => (nameInFiles.value ? settings.value.name.trim() || null : null),
   notify,
   window: windowPrimitives,
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
@@ -722,6 +725,14 @@ function setFormatBar(shown: boolean) {
   saveFormatBar(shown);
   you.change({ formatBar: shown });
 }
+/** Your name as the author of the files you export (0458): yes unless you said not, on all your devices. */
+const nameInFiles = ref(loadNameInFiles());
+function setNameInFiles(on: boolean) {
+  nameInFiles.value = on;
+  saveNameInFiles(on);
+  you.change({ nameInFiles: on });
+}
+provide(NAME_IN_FILES, { on: nameInFiles, set: setNameInFiles });
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
@@ -745,7 +756,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, workspaceKeys: workspaceKeys.state.keys.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -762,6 +773,10 @@ const you = useYou({
     if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
       formatBar.value = s.formatBar;
       saveFormatBar(s.formatBar);
+    }
+    if (s.nameInFiles !== undefined && s.nameInFiles !== nameInFiles.value) {
+      nameInFiles.value = s.nameInFiles;
+      saveNameInFiles(s.nameInFiles);
     }
   },
 });

@@ -68,7 +68,7 @@ describe('the workspaces menu', () => {
 
   it('says under them, as a line not to be chosen, why one may be missing (0461); none where nothing may be added', () => {
     const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }];
-    const note = 'Not connected to MacBook (last connected 2 hours ago). A workspace added there since shows here once it is on.';
+    const note = 'Your settings are still coming from your other device. Your workspaces show here once they arrive.';
     const items = menu([], { elsewhere, elsewhereNote: note });
     const line = items.find((i) => i.testid === 'workspace-yours-note')!;
     expect(items.indexOf(line)).toBe(workspaces.length + 1);

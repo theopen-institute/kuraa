@@ -37,7 +37,7 @@ export interface ContextItem {
   /** In italics, standing out as something new (Add a workspace…); the System's menu shows its words plain. */
   emphasis?: boolean;
   /**
-   * A line to read rather than choose (0461: why a workspace may be missing): its words wrapped to the width the other
+   * A line to read rather than choose (0461: your settings still arriving): its words wrapped to the width the other
    * items give the menu, in place of widening it to theirs; muted, a size down.
    */
   note?: boolean;

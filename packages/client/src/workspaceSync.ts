@@ -157,7 +157,9 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
   // Your workspaces on your other computers and not here (0376): asked as the menu opens, where workspaces may be
   // added here; the menu drawn again with them. Kept between openings, so it does not jump each time.
   const elsewhere = shallowRef<YourWorkspace[]>([]);
-  // Why one may be missing (0461): said where your settings are still arriving or your other devices are not connected.
+  // Why one may be missing (0461): said only while your settings are still arriving. Your other devices not connected is
+  // left to the places a missing workspace is looked for (the empty page, Add a workspace, Settings › You): a phone is
+  // seldom connected, so the menu would say it nearly every time it opens.
   const elsewhereNote = shallowRef<string | null>(null);
   // In a browser signed in to a server (0467): your other devices to be asked for theirs, in Add a workspace.
   const elsewhereAsk = shallowRef(false);
@@ -165,7 +167,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     if (!ctx.canAdd.value) return;
     void hubApi.value.yoursNow().then((now) => {
       elsewhere.value = now?.workspaces ?? [];
-      elsewhereNote.value = now && (now.arriving || !now.computers.some((c) => c.online)) ? yoursSyncLine(now) : null;
+      elsewhereNote.value = now?.arriving ? yoursSyncLine(now) : null;
       elsewhereAsk.value = !!now && now.ask === 'ask' && now.computers.length > 0;
       redrawWorkspaceMenu();
     }, () => undefined);

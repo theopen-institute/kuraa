@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import type { Identity } from './identity.js';
-import { createPerson, IdentityKeyNeeded, identityKeyOf, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
+import { createPerson, IdentityKeyNeeded, identityKeyOf, vouchedHere, personFile, readPerson, revokedFile, revokedKeys, signingKey, type Person, type Vouched } from './person.js';
 import type { Policy } from './policy.js';
 import type { PresentOptions } from './present.js';
 import { revokeKeyMessage } from './records.js';
@@ -159,7 +159,10 @@ export class Self {
     } else if (person) {
       // Vouched for once, by the identity's key: where this device has not its secret half (0454: in the app's key store,
       // beside `pnpm dev`; or pasted when needed), one vouched before stands, and one not yet waits for the device that has it.
-      await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true }).catch((e: unknown) => {
+      // A device your identity's holder vouched for (0454): its word, as the holder signed it.
+      const given = person.secretKey ? null : await vouchedHere();
+      if (given) await this.ctx.identity.vouchFrom(given, key);
+      else await this.ctx.identity.vouch(person, key, { held: this.ctx.heldByServer() === true }).catch((e: unknown) => {
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');
       });

@@ -48,7 +48,7 @@ import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
 import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf } from './http.js';
+import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, type MovedAcross } from './move-across.js';
 import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, type ImportedHere, type ImportStanding } from './imports.js';
@@ -1133,6 +1133,7 @@ export class Hub {
       comeBack: () => this.comeBack(),
       youSource: async () => (await this.you?.source()) ?? null,
       youJoin: async (src) => this.you?.join(src),
+      deviceName: async () => (await this.deviceName()).name,
       peers: this.peerOptions(),
     };
     return { options, log: (m: string) => this.log(m) } as unknown as Host;
@@ -1242,6 +1243,7 @@ export class Hub {
         comeBack: () => this.comeBack(),
         youSource: async () => (await this.you?.source()) ?? null,
         youJoin: async (src) => this.you?.join(src),
+        deviceName: async () => (await this.deviceName()).name,
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         youCredentials: () => (this.o.you?.seat ? null : this.you),
         // Your settings, for the features' parts for you (0417 §4).
@@ -2861,7 +2863,9 @@ export class Hub {
         // A recovery: your settings key made anew (0454), as your store opens here.
         void this.settingsKeys?.anew([...gone]);
       } else {
-        const line = isPairCode(typed) ? await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'identity') : typed;
+        // Words are shown on a device now, not typed for an identity (0454): only its line here.
+        if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);
+        const line = typed;
         theirs(readIdentityLine(line));
         await importPerson(line);
         const you = youOfLine(line);

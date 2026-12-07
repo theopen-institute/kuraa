@@ -356,11 +356,7 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
  * Your settings' workspace as an identity line carries it (exportPerson's `you`), checked to be of its shape; null
  * where the line carries none, or one that is not (an older Kuraa's line, or a damaged one).
  */
-export function youOfLine(code: string): {
-  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
-  from: { key: string; name: string; tcp?: string };
-  seal?: string;
-} | null {
+export function youOfLine(code: string): YouOfLine | null {
   const m = /^kuraa-id:([A-Za-z0-9_-]+)$/.exec(code.trim());
   if (!m) return null;
   let v: unknown;
@@ -369,6 +365,18 @@ export function youOfLine(code: string): {
   } catch {
     return null;
   }
+  return youOf(v);
+}
+
+/** Your settings' workspace as one of your computers hands it to another (exportPerson's `you`, a device's vouch: 0454). */
+export interface YouOfLine {
+  workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] };
+  from: { key: string; name: string; tcp?: string };
+  seal?: string;
+}
+
+/** Your settings' workspace as given (YouOfLine), checked to be of its shape; null where it is not. */
+export function youOf(v: unknown): YouOfLine | null {
   if (!isObject(v) || !isObject(v.workspace) || !isObject(v.from)) return null;
   const w = v.workspace;
   const f = v.from;
@@ -584,6 +592,81 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
   if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
   const held = o.held === true;
   return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), identityKeyOf(p).secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
+}
+
+// A device vouched for by your identity's holder (0454) ---------------------------
+//
+// One place holds your identity; another device of yours shows three words (a `kuraa-device:` request with its
+// signing key and its name), the holder types them and answers with its vouch for that key and your settings' workspace.
+// The device keeps the identity's public half (person.json: name, ID, log) and the vouch (vouched.json), which it
+// says in each workspace as a seat says its own (0170); it signs nothing as the identity.
+
+/** Where a device vouched for keeps its vouch, beside its person's file. */
+export function vouchedFile(person = personFile()): string {
+  return join(dirname(person), 'vouched.json');
+}
+
+/** A device's request to be vouched for, as its words carry it: its signing key and what it is called. */
+export function deviceRequest(signing: string, name: string): string {
+  if (!/^[0-9a-f]{64}$/.test(signing)) throw new Error('Not a key');
+  return `kuraa-device:${Buffer.from(JSON.stringify({ signing, name: name.slice(0, 200) })).toString('base64url')}`;
+}
+
+/** A device's request (deviceRequest), read; refused where it is not one. */
+export function readDeviceRequest(line: string): { signing: string; name: string } {
+  const m = /^kuraa-device:([A-Za-z0-9_-]+)$/.exec(line.trim());
+  const v = ((): { signing?: unknown; name?: unknown } | null => {
+    try {
+      return m ? (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as { signing?: unknown; name?: unknown }) : null;
+    } catch {
+      return null;
+    }
+  })();
+  if (!v || typeof v.signing !== 'string' || !/^[0-9a-f]{64}$/.test(v.signing) || typeof v.name !== 'string') throw new Error('Not a device’s request');
+  return { signing: v.signing, name: v.name.slice(0, 200) };
+}
+
+/**
+ * The signing key a device asks to be vouched for with (0454): its own, where no identity is kept here; else one made
+ * for the request, taken up only once vouched for (keepVouched), so no key is vouched for by two identities (whose
+ * would be no one's) and a request never answered changes nothing.
+ */
+export async function requestKey(file = personFile()): Promise<{ key: KeyPair; pending: boolean; file: string }> {
+  if (await readPerson(file)) return { key: crypto.keyPair(), pending: true, file };
+  return { key: await signingKey(signingFile(file)), pending: false, file };
+}
+
+/**
+ * Keep here what the holder answered a device's request with (0454): its vouch for the key asked with (requestKey),
+ * checked, and the identity's public half. Another identity kept here is put aside (person.json.replaced-<time>), as
+ * importing one did; this one held here is refused (it would let go of its key).
+ */
+export async function keepVouched(v: unknown, asked: { key: KeyPair; pending: boolean; file?: string }, file = asked.file ?? personFile()): Promise<Person> {
+  const vouched = readVouched(v, asked.key.publicKey.toString('hex'));
+  if (!vouched) throw new Error('That answer does not vouch for this device’s key');
+  const now = await readPerson(file);
+  if (now?.secretKey && now.id === vouched.id) throw new Error('Your identity is held on this device already');
+  if (now && now.id !== vouched.id) {
+    await copyFile(file, `${file}.replaced-${Date.now()}`);
+    await aside(recoveryFile(file));
+  }
+  const state = resolve(vouched.events)!;
+  const p: Person = { name: vouched.name, id: vouched.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: null };
+  // The key asked with, this device's from now on; its vouch beside it; then the identity, which says it is done.
+  if (asked.pending) await writePrivate(signingFile(file), keyJson(asked.key));
+  await writePrivate(vouchedFile(file), JSON.stringify(vouched));
+  if (!now || now.id !== vouched.id || now.events.length < state.events.length) await write(file, p);
+  return (await readPerson(file)) ?? p;
+}
+
+/** The vouch kept here for this device's signing key (keepVouched), checked; null where there is none, or it is for another key. */
+export async function vouchedHere(file = personFile()): Promise<Vouched | null> {
+  try {
+    const key = (await signingKey(signingFile(file))).publicKey.toString('hex');
+    return readVouched(JSON.parse(await readFile(vouchedFile(file), 'utf8')), key);
+  } catch {
+    return null;
+  }
 }
 
 /** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
@@ -854,7 +937,7 @@ export async function signInAgain(line: string, known: string[], file = personFi
 // (from another device, or with the recovery key) finds them and uses them again, with a new signing key.
 
 /** The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'box.json'];
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'box.json', 'vouched.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each

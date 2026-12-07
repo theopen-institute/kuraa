@@ -34,9 +34,9 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     get: () => api.person(),
     create: (name) => attempt(() => api.createPerson(name)),
     import: (line) => attempt(() => api.importPerson(line)),
-    arrived: async (words) => {
+    addDevice: async (words) => {
       try {
-        return await api.identityArrived(words);
+        return await api.addDevice(words);
       } catch (e) {
         return (e as Error).message;
       }
@@ -44,7 +44,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     again: (line) => attempt(() => api.personAgain(line)),
     copy: () => copied(() => api.exportPerson()),
-    pairing: { start: () => api.offerPairing('identity'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
+    pairing: { start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     copyRecovery: () => copied(() => api.recoveryLine()),
     recoveryLine: () => api.recoveryLine().catch(() => null),
     recoverySaved: () => attempt(() => api.recoverySaved()),

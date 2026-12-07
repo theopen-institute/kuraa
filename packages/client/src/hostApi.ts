@@ -1,6 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
-import type { IdentityArrived, PersonInfo } from './shell.js';
+import type { PersonInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import { IDENTITY_LINE_HEADER, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
@@ -186,7 +186,7 @@ export class HostApi {
   createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server' }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
   revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   /** Show an invite link made here, or your identity, as a pairing code (0171): its id, its words, and when it ends. */
-  offerPairing(kind: 'invite' | 'identity', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
+  offerPairing(kind: 'invite' | 'device', line?: string) { return this.json<PairingOffer>('/api/pair', { method: 'POST', body: JSON.stringify({ kind, line }) }); }
   /** How a pairing code shown here is going. */
   pairingState(id: string) { return this.json<{ state: PairingState }>(`/api/pair/${encodeURIComponent(id)}`).then((r) => r.state); }
   /** Stop showing a pairing code. */
@@ -236,7 +236,8 @@ export class HostApi {
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** The identity a pairing code's words carry, fetched and not kept (0453, L2): whose, and whom it would replace here. */
-  identityArrived(words: string) { return this.json<IdentityArrived>('/api/person/arrived', { method: 'POST', body: JSON.stringify({ line: words }) }); }
+  /** Add a device by the words it shows (0454): what it is called, and its signing key. */
+  addDevice(words: string) { return this.json<{ key: string; name: string }>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }
   recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }

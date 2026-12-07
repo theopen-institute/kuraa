@@ -164,5 +164,15 @@ Each a merge of its own, the smallest first, so that what each needs is there be
    store, and Touch ID asked for when the identity signs (the keyring crate cannot; with the secure chip in step 5).
 5. **One holder**: devices vouched for, the new device showing the words, **Move…** in Settings › You, existing
    identities asked once which device holds them.
+   - *Built*, the new device showing the words: a pairing code of an answered kind (`device`, `move` in
+     `pairing.ts`) carries a request; whoever types the words replies under the same key, and the offerer answers
+     with a last word, acknowledged. A new device offers `kuraa-device:` (its signing key, or one made for the request
+     where an identity is kept here, taken up only once vouched for, the identity here put aside; its name); the
+     holder, in **Add a device…**, types the words (`/api/person/devices/add`, asking for the identity line first where
+     it has not the key) and replies with its vouch and your settings' workspace; the device keeps the identity's
+     public half and `vouched.json`, which it says in each workspace (`vouchFrom`), and signs nothing as the identity.
+     The welcome, **Sign in here as you from another device** and **Sign in again** show this device's words, with
+     the identity line pasted as the other way (which holds the identity here). The holder no longer shows words for
+     its identity, and `/api/person/arrived` (0453, L2) is gone with them.
 6. **A recovery's clean-up** (its five parts) and two recoveries settled by your devices as witnesses (0453: H2).
 

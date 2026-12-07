@@ -297,6 +297,8 @@ export interface HostOptions {
    */
   youSource?: () => Promise<unknown>;
   youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string }; seal?: string }) => Promise<void>;
+  /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
+  deviceName?: () => Promise<string>;
   /**
    * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
    * Devices is the device's. Else this workspace's alone.

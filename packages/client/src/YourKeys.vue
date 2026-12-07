@@ -20,7 +20,7 @@ import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
-import type { IdentityArrived, PersonInfo, PersonShell, Shell } from './shell.js';
+import type { PersonInfo, PersonShell, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
@@ -152,10 +152,33 @@ async function removed(elsewhere: boolean, recovered: boolean) {
   await done(null, recovered ? S.account.removedRecovered(name) : elsewhere ? S.account.removedElsewhere(name) : S.account.removed(name));
 }
 
-// Add a device: your identity, copied or shown as words (0171) ------------------
+// Add a device: the words it shows, typed here (0454) ---------------------------
 
-/** Your identity shown as a pairing code's words, for your other device to type. */
+const addWords = ref('');
+const adding = ref(false);
+async function addDevice() {
+  if (!person.value || !addWords.value.trim() || adding.value) return;
+  adding.value = true;
+  try {
+    const got = await person.value.addDevice(addWords.value.trim());
+    if (typeof got === 'string') return void (await done(got, ''));
+    addWords.value = '';
+    // Its name among your devices at once, before it says it in a workspace (as a browser's is: step 1).
+    await approvedBrowser(got.key, got.name);
+    await done(null, S.account.added(got.name));
+  } finally {
+    adding.value = false;
+  }
+}
+
+/** This device's words shown (0454), for the device holding your identity to type: signing in here, or again. */
 const words = ref(false);
+async function paired() {
+  words.value = false;
+  await done(null, S.person.imported(person.value?.afterChange ?? ''));
+}
+
+/** Your identity's line, to keep in a password manager. */
 async function copy() {
   message.value = person.value && (await person.value.copy()) ? { ok: true, text: S.person.copied } : { ok: false, text: S.person.nothing };
 }
@@ -189,37 +212,21 @@ async function signInAgain() {
 
 const line = ref('');
 const importing = ref(false);
-/** Asked: it would replace the identity here, or words brought it (whose, shown before it is kept). */
+/** Asked: it would replace the identity here. */
 const replacing = ref(false);
-/** The identity the words carried, not yet kept (0453, L2). */
-const arrived = shallowRef<IdentityArrived | null>(null);
-/** Whom what is given replaces here: the identity here, unless the words brought the same. */
-const replaces = computed(() => (arrived.value ? arrived.value.replaces : me.value?.identity?.name ?? null));
+/** Whom a line pasted replaces here: the identity here. */
+const replaces = computed(() => me.value?.identity?.name ?? null);
 function notAsked() {
   replacing.value = false;
-  arrived.value = null;
 }
 async function importIdentity(asked = false) {
   if (!person.value || !line.value.trim() || importing.value) return;
   const typed = line.value.trim();
-  // Words: the identity they carried fetched and shown, whose it is, before it is kept (0453, L2).
-  if (!asked && !/^kuraa-/i.test(typed)) {
-    importing.value = true;
-    try {
-      const got = await person.value.arrived(typed);
-      if (typeof got === 'string') return void (await done(got, ''));
-      arrived.value = got;
-      replacing.value = true;
-    } finally {
-      importing.value = false;
-    }
-    return;
-  }
   if (me.value?.identity && !asked) {
     replacing.value = true;
     return;
   }
-  const identity = arrived.value?.line ?? typed;
+  const identity = typed;
   notAsked();
   importing.value = true;
   try {
@@ -284,14 +291,14 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         </label>
       </fieldset>
     </section>
-    <section v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add">
-      <p class="menu-facts">{{ S.person.toUseAnother }}</p>
-      <div class="menu-actions">
-        <button type="button" class="primary" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button>
-        <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWords }}</button>
+    <!-- A computer or phone (0454): it shows three words, typed here, and this device vouches for it. -->
+    <form v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
+      <p class="menu-facts">{{ S.account.addDeviceWords }}</p>
+      <div class="person-row">
+        <input v-model="addWords" :placeholder="S.account.addDevicePlaceholder" :aria-label="S.account.addDeviceLabel" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" data-testid="add-device-words">
+        <button type="submit" class="primary" :disabled="!addWords.trim() || adding" data-testid="add-device">{{ S.account.addDeviceGo }}</button>
       </div>
-      <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" />
-    </section>
+    </form>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
       <SignInOnServer :person="person" @approved="approvedBrowser" />
     </section>
@@ -344,6 +351,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <form v-if="me.removed" class="settings-part account-warning" data-testid="removed-here" @submit.prevent="signInAgain">
           <p role="alert">{{ S.account.removedHere }}</p>
           <p class="menu-facts">{{ S.account.againAbout }}</p>
+          <button v-if="!words" type="button" data-testid="again-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+          <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
           <div class="person-row">
             <input v-model="againLine" :placeholder="S.account.againPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.account.againLabel" data-testid="again-line">
             <button type="submit" class="primary" :disabled="!againLine.trim() || againBusy" data-testid="again">{{ S.account.again }}</button>
@@ -403,17 +412,17 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <summary>{{ S.account.signInHere }}</summary>
           <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
+            <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
+            <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
             <div class="person-row">
               <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line" @input="notAsked">
               <button type="submit" :disabled="!line.trim() || importing" data-testid="person-import">{{ S.person.import }}</button>
             </div>
-            <div v-if="replacing && (arrived || replaces)" class="account-warning" role="alert" data-testid="person-replace-ask">
-              <p v-if="arrived" class="menu-facts" data-testid="person-arrived">{{ S.person.arrived(arrived.name, arrived.id) }}</p>
-              <p v-if="replaces" class="menu-facts">{{ S.account.replaceAsk(replaces) }}</p>
+            <div v-if="replacing && replaces" class="account-warning" role="alert" data-testid="person-replace-ask">
+              <p class="menu-facts">{{ S.account.replaceAsk(replaces) }}</p>
               <div class="menu-actions">
-                <button type="button" @click="notAsked">{{ arrived ? S.person.arrivedNot : S.common.cancel }}</button>
-                <button v-if="replaces" type="button" class="danger" :disabled="importing" data-testid="person-replace" @click="importIdentity(true)">{{ S.account.replace }}</button>
-                <button v-else type="button" class="primary" :disabled="importing" data-testid="person-arrived-keep" @click="importIdentity(true)">{{ S.person.arrivedKeep(arrived!.name) }}</button>
+                <button type="button" @click="notAsked">{{ S.common.cancel }}</button>
+                <button type="button" class="danger" :disabled="importing" data-testid="person-replace" @click="importIdentity(true)">{{ S.account.replace }}</button>
               </div>
             </div>
           </form>
@@ -424,6 +433,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <p v-if="me.identity" class="menu-facts" data-testid="identity">
             {{ S.person.identity }}<code :title="me.identity.id">{{ short(me.identity.id) }}</code>{{ S.person.identityAbout }}
           </p>
+          <!-- Your identity's line, where it is held here (0454): to keep in a password manager, pasted when asked for. -->
+          <template v-if="me.identity?.keyHere">
+            <p class="menu-facts">{{ S.person.toUseAnother }}</p>
+            <div class="menu-actions"><button type="button" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button></div>
+          </template>
           <ul v-if="devices.length > 1" class="person-keys">
             <li v-for="d in devices" :key="d.key" :data-testid="`key:${d.key.slice(0, 8)}`">{{ d.name }} <code :title="d.key">{{ short(d.key) }}</code></li>
           </ul>

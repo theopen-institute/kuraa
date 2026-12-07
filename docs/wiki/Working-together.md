@@ -129,13 +129,15 @@ wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)). Your iden
 you, from your name, the first time the app knows it; Settings › **You** says whom you are signed in
 as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)). It
 lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
-([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone it copies your identity, or
-shows it as three words; for a browser on a server it takes the four words that server's sign-in page shows,
+([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows three
+words (Sign in from another device, in its welcome or Settings › You) and you type them here, on the device holding
+your identity, which vouches for the new one's key and hands it your settings: your identity stays where it is
+([0454](../decisions/0454-one-place-holds-your-identity.md)); for a browser on a server it takes the four words that server's sign-in page shows,
 and vouches for the key the server keeps for you, never giving it your identity; **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
-workspace's People, and **Sign in again** there (the words another device of yours shows, your identity, or
-your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
+workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
+identity, your identity's line, or your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret, so it can come back only by joining each again; and, as
 it still holds your identity, the same dialog recovers your identity at once
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
@@ -147,9 +149,9 @@ was made here but is neither here nor said to be saved (lost in a crash), You sa
 saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
 signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). **Sign in here
-as you from another device**, folded beside it, asks once more before it replaces an identity already here;
-three words typed there, or in the welcome, first say whose identity they carried, kept only once you say it is
-yours. From the command line, `pnpm host
+as you from another device**, folded beside it, shows this device's words (or takes your identity's line
+pasted, which holds it here), and asks once more before it replaces an identity already here. A device
+without your identity's key asks for its line, pasted for that one act, where something needs it. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 

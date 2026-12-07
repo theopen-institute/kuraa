@@ -77,7 +77,8 @@ URL and token in the welcome, or later in **Settings…** (You).
 ```sh
 pnpm check       # lint (including the package dependency rules, and made files: below), typecheck, unit and host tests
 pnpm lint        # ESLint, then node scripts/lint-made.mjs: sizes from the scale, the shared lists, the authors' JSON Schemas,
-                 # the manifests' "may" as their scripts make them (0470); each says what writes it again
+                 # the manifests' "may" as their scripts make them (0470); each says what writes it again; and the
+                 # browser specs' test ids, classes and wording, as the app has them (0472: node scripts/stale-specs.mjs)
 pnpm test:e2e    # browser and desktop tests; run `npx playwright install chromium webkit firefox` once first
 pnpm test:e2e --project web       # the browser tests in Chromium only (or --project webkit, --project firefox)
 

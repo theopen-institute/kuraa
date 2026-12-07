@@ -1,0 +1,174 @@
+# 0471 · Export styles: how a document looks to its readers, in every format
+
+> Asked by the owner (2026-12-07): *"Pandoc styling. We need a way to define styling choices for pandoc outputs of all
+> types. How should Kuraa handle this?"* Then: *"Users should have the option to chose among multiple styles, and
+> styles should also be sharable. […] Are kuraa components the right "unit" for sharing themes and export styles? Or
+> should it be possible to share them as just data files? Or maybe both?"* Asked whether a style used is copied into
+> the workspace, and whether a person's own themes follow them across their devices with this work: *"yes to both"*.
+>
+> Settles what [0106](0106-a-books-own-settings-and-epub.md) left (*a PDF template, or LaTeX and Typst settings
+> (margins, fonts)*) and [0274](0274-typography-for-writing.md) left (*a PDF's or a Word file's faces … a question of
+> export styles*). Extends [0041](0041-rendering.md), [0107](0107-rendering-without-podman.md) and
+> [0113](0113-typst-sealed-in-webassembly.md). Leaves themes ([0212](0212-theming.md), [0302](0302-light-or-dark-chosen-fonts-the-themes.md))
+> as they are, but for step 5.
+
+**Status: decided by the owner (2026-12-07); steps 1 and 2 built.**
+
+## What was there
+
+A rendered document took its look from its own header alone, a file at a time: HTML a stylesheet (`css:`), Word a
+template (`reference-doc:`), EPUB a cover; a table of contents and numbered sections. A book (0106) could name a Word
+template and a cover. A PDF, made by Typst, could be styled by nothing: Typst's fonts alone, pandoc's page. Fields such
+as `mainfont:` reached pandoc's templates by accident, so worked in HTML, in a PDF only for a font Typst has, in Word
+not at all. Nothing was shared between documents, or between people, but by copying the same lines into each header.
+
+## What is decided
+
+### A style is data, separate from the theme
+
+A **theme** is how Kuraa looks to *you* while you write: yours, chosen in Settings › You, never in a workspace (0212).
+A **style** (an *export style*) is how a document looks to its *readers*: the workspace's, synced and versioned with
+it, because everyone who renders the same commit must get the same file (0081). The two never stand in for each
+other; a component may bring a theme and a style that go together.
+
+A style is a YAML file: settings for every format at its top, each format's own under `format:`, the shape Kuraa
+already reads in a header (Quarto's).
+
+```yaml
+# .kuraa/styles/manuscript/style.yml
+name: Manuscript
+description: Double-spaced, wide margins, for sending out.
+mainfont: Literata
+monofont: Courier Prime
+fontsize: 12pt
+linestretch: 2
+papersize: a4
+margin: 2.5cm             # or top, bottom, left, right, x, y, each a length
+page-numbering: "1"
+number-sections: false
+toc: false
+fonts: [fonts/Literata-Regular.ttf, fonts/Literata-Italic.ttf]
+format:
+  pdf:  { template: manuscript.typ }   # a Typst template exporting conf, as pandoc's
+  html: { css: [manuscript.css] }
+  epub: { css: [ebook.css] }
+  docx: { reference-doc: manuscript.docx }
+```
+
+- **Shared settings are pandoc's own variables** (`mainfont`, `monofont`, `fontsize`, `linestretch`, `papersize`,
+  `margin`, `columns`, `page-numbering`, `toc`, `number-sections`), which pandoc's HTML and Typst templates already
+  read; EPUB is given them as a stylesheet after pandoc's own, Word as its styles and its page. Each is checked as it is
+  read (a length is a number and `pt`, `mm`, `cm` or `in`; a font a family's name), and a setting Kuraa does not know is
+  left out, saying so: a style is shared, so it is checked data, as a theme is.
+- **Each format may be given a file instead**, for experts: a stylesheet, a Word template, a Typst template. Typst stays
+  sealed (0113): a style's template can do no more than a document's own Typst.
+- **Fonts a style brings** (TrueType or OpenType; WOFF2 for HTML and EPUB alone) are given to Typst for a PDF, embedded
+  in an HTML page and an EPUB, each named as the font file names itself; Word names them and does not embed them.
+- **Files a style names are beside it**, relative to its `style.yml`, so a style is one folder.
+
+### Where styles are, and the order they apply in
+
+**Several styles to choose from.** A workspace's styles are the folders of `.kuraa/styles/` (`<id>/style.yml`, its
+files beside), its id the folder's name. Later they are offered from elsewhere too (step 4): Kuraa's starting styles, your own,
+a host's components.
+
+**Later settings win, a setting at a time**:
+
+1. Kuraa's look, pandoc's defaults as before (an export without a style comes out as it did);
+2. the workspace's default style (`.kuraa/styles.yml`: `default: manuscript`), where it names one;
+3. the style a book names (`.kuraa-compile.yml`'s `style:`), or a document's header (`style: manuscript`, or the path
+   of a style's YAML file, relative to the document), in place of the workspace's default;
+4. the style chosen in the Export panel for this export (step 3), in place of those;
+5. each setting the document's header gives itself (`mainfont:`, `css:`, `reference-doc:` …).
+
+### Sharing: data files, components one way of bringing them
+
+A style (and a theme) is shared as **data**; a component is **one way of bringing it**, not the only one. A component
+is made for code (packages, versioned contracts, sealing, the host's owner adding it); checked data needs none of
+that, and a writer sending their house style to a co-author should not have to make a package. Components still suit
+whoever publishes a set (a publisher's styles with their fonts, citation styles and templates, versioned and updated
+together), and they are where anything that runs belongs. One format, one check, however a style arrives:
+
+- **in a workspace**: shared with its people by syncing, nothing more to do;
+- **as a file**: **Save as file…** and **Add from file…** (or dropped), one `.kuraa-style` file: its YAML, or a zip of
+  its folder when it brings fonts or templates;
+- **between workspaces**: imported as 0415 imports documents, fixed at a commit, updated only by hand: an
+  organisation's house styles kept in a workspace of their own;
+- **in a component**: a manifest's `exportStyles` beside `theme`, under a point of its own, `kuraa.export-style`
+  (`kuraa.style` is a theme's CSS: 0403);
+- **yours**: kept with your settings (0205), offered in every workspace.
+
+**A style used is kept in the workspace.** Exporting with your own style, or a host's, copies it into
+`.kuraa/styles/` as it is then, so the commit says what the export was made from, a co-author's export is the same as
+yours, and a component's update never changes a book unasked. Bringing the copy up to date is done on purpose, as an
+import is.
+
+**Anyone may add a style.** Its stylesheet and Typst are for the file exported, never the app's page: Typst is
+sealed, and the preview frame runs nothing (0041). So a style needs no owner's leave, unlike a theme's CSS (0212).
+
+## Steps
+
+1. **The engine** (built): styles in `.kuraa/styles/`, the workspace's default, `style:` in a header and a book, the
+   order above; the shared settings reaching HTML, EPUB and PDF; a style's own stylesheets, Typst template and Word
+   template; its fonts given to Typst and embedded in HTML and EPUB.
+2. **Word from the shared settings** (built): the styles of the Word file pandoc writes (as 0439's looks already are)
+   given the style's fonts, sizes, spacing and page, where no Word template is named.
+3. **Choosing and editing**: in the Export and Compile panels (never Settings), the style in use shown and another
+   chosen; a style editor (fonts, size, spacing, paper, margins, headings) with the open document shown in it; Kuraa's
+   starting styles (a standard manuscript, a book, an article, a plain one).
+4. **Sharing**: Save as file… and Add from file… (`.kuraa-style`); your own styles with your settings; a used style
+   copied into the workspace; styles brought by components (`kuraa.export-style`); styles imported from another
+   workspace.
+5. **Your themes on all your devices**: 0205's `themes/` built, your own themes (with their fonts) kept with your
+   settings rather than in each browser; a theme as a zip when it brings fonts, as a style is.
+
+## Step 1, as built
+
+- **render-pandoc's `style.ts`**: the style a render takes found (the header's `style:`, else the workspace's
+  default), read through `RendererContext.read` as the document's files are, and checked (`readStyle`); its settings
+  given to pandoc as its templates' variables where the header has none of its own, so the header wins (as variables,
+  taken as written: metadata would be written as the format's text, a `_` in a font's name escaped inside Typst's
+  string); its files copied into the render
+  beside the document's, its fonts into `work/fonts/`, which Typst is given (here and as a job, 0300) with its own.
+- **HTML**: pandoc's own variables (its `styles.html`), the style's stylesheets after them, its fonts as `@font-face`
+  in the page, embedded with the rest. **EPUB**: pandoc's own stylesheet (asked of pandoc as it is), then the shared
+  settings as CSS, then the style's own; its fonts embedded (`--epub-embed-font`). **PDF**: pandoc's Typst variables;
+  the style's Typst template as pandoc's `template` (a file exporting `conf`). **Word**: the style's Word template
+  where the header names none.
+- **An EPUB takes the stylesheets its header names** (`css:`), as an HTML page did, in place of pandoc's own; before,
+  an EPUB took none.
+- **Compile**: `style:` in `.kuraa-compile.yml`, carried in the compile request and written into the book's header.
+  The panel carries it as the file says; choosing one there is step 3.
+- The render says which style it took (*Styled by Manuscript.*) and what of it was left out.
+
+## Step 2, as built
+
+render-pandoc's `word-style.ts`, after pandoc writes the Word file and 0439's looks are put in, where a style applies
+and neither the header nor the style names a Word template (a template's look is Word's own, and the style's settings
+are not put over it):
+
+- **Fonts**: every font word/styles.xml takes from the file's theme (its body's, and its headings', Title's and their
+  characters') named as the style's `mainfont` for Latin text, the theme's kept for East Asian and complex scripts,
+  which a Latin face may not have; the code's (`Verbatim Char`) its `monofont`. Named, not embedded.
+- **Sizes**: the text's the style's `fontsize`, every other size the styles give scaled with it (pandoc's are for
+  12pt: a heading 1 of 20pt is 21.5pt under 13pt text), as Typst's and HTML's headings follow their text's size.
+- **Spacing**: `linestretch` the default paragraph's line spacing (auto, 240 × it), which every style without one of
+  its own takes.
+- **The page**, in the body's last section, in the order Word's schema has them: `papersize` (the sizes Typst names
+  that Word has: A3–A6, ISO and JIS B5, US letter, legal and executive; another is said and left out), `margin`
+  (a side not given Word's inch), `columns`.
+- **Page numbers**: `page-numbering` a footer of its own (`word/footer-kuraa.xml`, with its relationship and content
+  type), centred: Typst's pattern read as Typst reads it, its first counter the page's number (`PAGE`), a second the
+  number of pages (`NUMPAGES`), in the counter's kind (1, i, I, a, A), the text between kept: `i / i` is *iii / xvii*.
+
+Tried by hand as well as tested: the file opened in LibreOffice is A5, in the style's fonts, numbered *i / xvii*.
+
+## Not decided here
+
+- Whether an export with no style keeps pandoc's look or takes a Kuraa look of its own (IBM Plex): it keeps pandoc's
+  until the owner says otherwise; the starting styles (step 3) offer Kuraa's.
+- Kuraa's bundled faces in a PDF: they are WOFF2 split by script, which Typst cannot read; a PDF takes them once they
+  are fetched as OpenType, as Typst's own fonts are (0135).
+- R Markdown, rendered by R's own script (0041): styles reach it later.
+- LaTeX PDFs, made where code runs: with R Markdown.
+- Lua filters: code, so a component's, through the run contract, if ever.

@@ -43,6 +43,8 @@ const FILLED = {
   crypto: { createPublicKey: "f.notUnderBare('crypto.createPublicKey')" },
   module: { register: "f.notUnderBare('module.register')" },
   util: { parseArgs: "f.notUnderBare('util.parseArgs')" },
+  // An identity line held for the act it was pasted for (0454), as long as that act runs.
+  async_hooks: { AsyncLocalStorage: 'f.AsyncLocalStorage' },
 };
 // Node's modules where Bare's has the name but not as Node's has it, and what is put in all the same, made of Bare's
 // (c: src/child-process.ts, r: src/readdir.ts): starting programs on a computer (0366), promisify keeping execFile's

@@ -192,7 +192,11 @@ fn add_icon(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn remove_icon(app: &AppHandle) {
-    let _ = app.remove_tray_by_id(ID);
+    // Let go of on the main thread, whoever takes it away: on Linux its drop takes the icon out of GTK, which from
+    // another thread (the tests' control) left the main thread stuck, so the window's close after it never came.
+    if let Some(icon) = app.remove_tray_by_id(ID) {
+        let _ = app.run_on_main_thread(move || drop(icon));
+    }
     let mut inner = bar(app).inner.lock().unwrap();
     inner.tray_keep = None;
     inner.login = None;

@@ -83,7 +83,7 @@ import { SyncWatch, troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
-import { YourWorkspaces, shownBackup, type HeldHere, type Offered } from './yourWorkspaces.js';
+import { YourWorkspaces, shownBackup, type HeldHere, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
 import { importPerson, keepRevoked, keysTogether, ownRevocation, personFile, readIdentityLine, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson, revokedKeys, signingKey, youOfLine, type KeysKnown } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
@@ -1640,6 +1640,23 @@ export class Hub {
   }
 
   /**
+   * What is offered here (offered), with how far this computer has heard from your others (0461): whether your
+   * settings are still being brought from one of them, and each of them by name, connected now or when last. So a
+   * list that lacks a workspace can say why it may: not heard from where it is. Null where your settings are not kept
+   * here and none are on their way.
+   */
+  async yoursNow(): Promise<YoursNow | null> {
+    const arriving = !!this.you?.arriving;
+    const workspaces = await this.offered();
+    if (!workspaces) return arriving ? { workspaces: [], arriving, computers: [] } : null;
+    const status = await this.you?.peers()?.status().catch(() => null);
+    const computers = (status?.devices ?? [])
+      .filter((d) => !d.thisComputer && !d.server)
+      .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
+    return { workspaces, arriving, computers };
+  }
+
+  /**
    * One of them copied here (0376), from the computers of yours that hold it, the latest to say so first; where none of
    * them answers within a while (or none holds it), from its personal backup (0445). Where it came from: a backup's
    * address, or null (a computer of yours).
@@ -2364,8 +2381,8 @@ export class Hub {
     // Your workspaces on your other computers (0376): those not here, and one copied here; the owner's.
     if (route === 'GET /hub/api/yours') {
       this.mayOwn();
-      const offered = await this.offered();
-      return offered ? send(res, 200, { workspaces: offered }) : send(res, 404, { error: 'Your settings are not kept by this host' });
+      const now = await this.yoursNow();
+      return now ? send(res, 200, now) : send(res, 404, { error: 'Your settings are not kept by this host' });
     }
     const yours = /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/.exec(url.pathname);
     if (yours && req.method === 'POST') {

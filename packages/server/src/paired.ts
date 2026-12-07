@@ -52,10 +52,14 @@ const send = (res: ServerResponse, status: number, body: unknown) => {
   res.end(JSON.stringify(body));
 };
 
+/** Not listening for what is handed to it (Paired.offer). */
+class NotListening extends Error {}
+
 export class Paired {
   private readonly file: string;
   private pairings: Pairing[] = [];
   private listener: { close(): Promise<void> } | null = null;
+  private listening: Promise<void> | null = null;
   private readonly offers = new Map<string, { offer: PairOffer; state: 'waiting' | OfferEnd; at: number }>();
   private writing: Promise<void> = Promise.resolve();
 
@@ -69,8 +73,21 @@ export class Paired {
       const v = JSON.parse(t) as { pairings?: unknown };
       return Array.isArray(v.pairings) ? v.pairings.filter((p): p is Pairing => !!p && typeof p.id === 'string' && ID.test(p.id) && typeof p.hash === 'string' && typeof p.at === 'number') : [];
     }, () => []);
-    const { addKeyPair, listenForAdds } = await serverAdds();
-    this.listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r) => this.answer(r), log: this.o.log });
+    await this.listen();
+  }
+
+  /** Listening for requests, if it is not yet: one try at a time. */
+  private listen(): Promise<void> {
+    if (this.listener) return Promise.resolve();
+    this.listening ??= (async () => {
+      try {
+        const { addKeyPair, listenForAdds } = await serverAdds();
+        this.listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r) => this.answer(r), log: this.o.log });
+      } finally {
+        this.listening = null;
+      }
+    })();
+    return this.listening;
   }
 
   async close(): Promise<void> {
@@ -100,8 +117,14 @@ export class Paired {
     return true;
   }
 
-  /** A new pairing offered by words, for ten minutes: kept here once its line is taken. */
+  /**
+   * A new pairing offered by words, for ten minutes: kept here once its line is taken. None where it is not listening
+   * for what is handed to it (no DHT when it started, and still none): paired, every hand-off would be "not reached".
+   */
   async offer(): Promise<{ id: string; code: string; expires: number }> {
+    await this.listen().catch((e: Error) => {
+      throw new NotListening(`This server is not listening for workspaces handed to it (${e.message}), so it pairs with no one: start it again where it reaches the network (server join still works)`);
+    });
     const { newPairing, serverLine, addKeyPair } = await serverAdds();
     const { OFFER_MS, offerPairing } = await pairingWords();
     const now = Date.now();
@@ -152,7 +175,12 @@ export class Paired {
   async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
     const route = `${req.method} ${url.pathname}`;
     if (route === 'POST /hub/api/server/pair') {
-      send(res, 201, await this.offer());
+      try {
+        send(res, 201, await this.offer());
+      } catch (e) {
+        if (!(e instanceof NotListening)) throw e;
+        send(res, 503, { error: e.message });
+      }
       return true;
     }
     const offered = /^\/hub\/api\/server\/pair\/([A-Za-z0-9_-]{8,64})$/.exec(url.pathname);

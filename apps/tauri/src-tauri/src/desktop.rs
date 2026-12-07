@@ -28,6 +28,8 @@ use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent};
+#[cfg(windows)]
+use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{AppHandle, Manager, RunEvent, Theme, WebviewUrl, WebviewWindowBuilder};
 
 /// A path as other programs take it: on Windows, without the `\\?\` the system may put before a drive's
@@ -450,6 +452,17 @@ pub fn run() {
             let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("starting.html".into()));
             if let Some(dir) = shell::webview_data(app.handle()) {
                 window = window.data_directory(dir);
+            }
+            // A page's second download with no click since the first (two renders saved at once, 0446) is held by
+            // WebView2, as Chromium is, behind its own question, "download multiple files?", which the person never
+            // asked for: the page is the app's own, and each download is asked where by the app anyway. Allowed;
+            // every other request as before. Windows alone: elsewhere the webview asks nothing of the kind.
+            #[cfg(windows)]
+            {
+                window = window.on_permission_request(|_, kind| match kind {
+                    PermissionKind::AutomaticDownloads => PermissionResponse::Allow,
+                    _ => PermissionResponse::Default,
+                });
             }
             let window = window
                 .title("Kuraa")

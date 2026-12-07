@@ -91,7 +91,7 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
 
     // No token for the site: nothing offered.
     expect((await call<{ offers: unknown[] }>('/hub/api/backup-offers')).body.offers).toEqual([]);
-    await plainAt('online').keep(SITE, { credential: 't0k', account: { name: 'oauth2' } });
+    await plainAt(h.hub.personFile, 'online').keep(SITE, { credential: 't0k', account: { name: 'oauth2' } });
     const key = `maker.git@${SITE}`;
     expect((await call<{ offers: unknown[] }>('/hub/api/backup-offers')).body.offers).toEqual([{ key, kind: 'maker.git', feature: 'maker', site: SITE, label: 'Back up to Example' }]);
 

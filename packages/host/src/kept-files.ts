@@ -5,8 +5,7 @@ import { hashing } from './crypto.js';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { writePrivate } from './keys.js';
-import { personFile } from './peers/person.js';
-import type { Host } from './host.js';
+import { personFileOf, type Host } from './host.js';
 
 /**
  * The folder a host keeps its person's things in (their pairings, what features keep for them): beside their key where
@@ -14,7 +13,7 @@ import type { Host } from './host.js';
  * person's and every other seat's; null where it keeps nobody's.
  */
 export function personFolderOf(host: Host): string | null {
-  if (host.options.managePerson) return dirname(personFile());
+  if (host.options.managePerson) return dirname(personFileOf(host));
   return host.options.seatCredentials?.folder ?? null;
 }
 

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, exportPerson, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, readPerson, recoverPerson, recoveryLine, vouchFor, withIdentityLine } from '../src/peers/person.js';
+import { createPerson, deleteKeys, exportPerson, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, personHere, readPerson, recoverPerson, recoveryLine, vouchFor, withIdentityLine } from '../src/peers/person.js';
 
 /** A stand-in for the system's key store: names to secrets. */
 function fakeStore() {
@@ -37,7 +37,8 @@ describe('the identity’s key, where it is kept (0454)', () => {
 
   it('is in the key store under an app, the file keeping the public half and the store’s name for it', async () => {
     const store = fakeStore();
-    useKeyStore(store, () => undefined, 'people/ada/');
+    useKeyStore(store, () => undefined);
+    personHere(file, 'people/ada/');
     identityUnderApp(true, false);
     expect(identityHome()).toBe('store');
     const made = await createPerson('Ada');

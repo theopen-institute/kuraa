@@ -26,7 +26,7 @@ import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import pandocFeature from '@kuraa-writer/render-pandoc';
 import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
-import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, personFile, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa-writer/host';
+import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
 import { followMoved } from './folders.js';
@@ -221,7 +221,9 @@ async function main(): Promise<void> {
       withoutComponents: true,
       // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
       renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
-      you: { dir: youDir(personFile()) },
+      you: { dir: youDir(person.file) },
+      // Whose hub it is (0479): their identity's file, never a default for the whole process.
+      personFile: person.file,
       // Of the features that run code (0427 §6), the one a phone can use: Markdown rendered, and documents imported
       // (0300), by render-pandoc. Your personal backup (0383) is a feature now (0422), among Kuraa's own: over https,
       // with a token you give it or one your other computers share with it (0206); libgit2 signs in with it, and a phone

@@ -127,6 +127,8 @@ export interface PeerOptions {
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a seat's own, beside its identity. */
   revokedFile?: string;
+  /** Whose device this is, by their identity's file (person.ts): each hub's person on a device several people use (0479). Default: personFile(). */
+  personFile?: string;
   /** How long a device is dialled for, and when the workspace is looked up again while one is missing, in ms (PeerNode; tests). */
   dialMs?: number;
   lookupsMs?: number[];
@@ -832,6 +834,7 @@ export class Peers {
       present: this.opts.present,
       signing: this.opts.signing,
       revokedFile: this.opts.revokedFile,
+      personFile: this.opts.personFile,
     };
   }
 
@@ -1370,11 +1373,12 @@ export class Peers {
     const me = (await this.node.person())?.id;
     const key = await id.signingKeyOf(device);
     if (!me || !key || (await id.personIdOf(device)) !== me || this.opts.person !== undefined) return false;
-    const { readPerson, revokeKey } = await import('./person.js');
-    const p = await readPerson();
+    const { personFile, readPerson, revokeKey } = await import('./person.js');
+    const file = this.opts.personFile ?? personFile();
+    const p = await readPerson(file);
     if (!p || p.id !== me) return false;
     try {
-      await revokeKey(key);
+      await revokeKey(key, file);
     } catch {
       return false;
     }

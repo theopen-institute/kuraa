@@ -92,6 +92,8 @@ export interface YourServersOptions {
   store: () => ServerStore | null;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
+  /** Whose these are, by their identity's file (person.ts; 0479: each hub's own): their settings keys beside it. Default: personFile(). */
+  personFile?: string;
   /**
    * This device's signing key and your identity's vouch for it, where it is vouched for (0473 W1): what asks your servers
    * where the identity's secret is not here.
@@ -118,8 +120,8 @@ export class YourServers {
     if (!store || !person || !stored) return null;
     // Your settings key (made where this computer has none), those it replaced, and the key made from your identity's
     // before 0454: what opens only with one but the first is sealed again with it.
-    const key = await ensureSealKey();
-    const keys = [key, ...(await sealKeys()).filter((k) => !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
+    const key = await ensureSealKey(this.o.personFile);
+    const keys = [key, ...(await sealKeys(this.o.personFile)).filter((k) => !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
     const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
     const stale = opened.filter((s) => s.stale);
     const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);

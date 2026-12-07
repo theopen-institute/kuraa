@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { credentialsIn, forgetCredentials, keyStoreName, keyStorePrefix, plainKeeper, useKeyStore } from '../src/credentials.js';
+import { personHere } from '../src/peers/person.js';
 
 let dir = '';
 const was = process.env.KURAA_PERSON;
@@ -47,10 +48,11 @@ describe('the key store', () => {
   });
 
   it('names a credential after its person’s folder on a device several people use (0402)', () => {
-    useKeyStore(store().s, undefined, keyStorePrefix('0123456789abcdef'));
+    useKeyStore(store().s);
+    personHere(join(dir, 'person.json'), keyStorePrefix('0123456789abcdef'));
     expect(keyStoreName(join(dir, 'voices', 'elevenlabs.json'))).toBe('people/0123456789abcdef/voices/elevenlabs');
     // The first person's, as before.
-    useKeyStore(store().s, undefined, keyStorePrefix(''));
+    personHere(join(dir, 'person.json'), keyStorePrefix(''));
     expect(keyStoreName(join(dir, 'voices', 'elevenlabs.json'))).toBe('voices/elevenlabs');
   });
 
@@ -101,7 +103,8 @@ describe('the key store', () => {
 
   it('finds every credential in a person’s folder, and forgets each, the store’s too (0402: keys deleted)', async () => {
     const { s: st, kept } = store();
-    useKeyStore(st, undefined, keyStorePrefix('0123456789abcdef'));
+    useKeyStore(st);
+    personHere(join(dir, 'person.json'), keyStorePrefix('0123456789abcdef'));
     await plainKeeper(join(dir, 'voices')).keep('elevenlabs', { credential: 'v', account: { name: 'ada@voices' } });
     await plainKeeper(join(dir, 'github.com')).keep('example.org', { credential: 't', account: { name: 'ada' } }, { fromStore: true });
     await plainKeeper(join(dir, 'voices')).cacheDir('elevenlabs');

@@ -259,7 +259,7 @@ export class YouKeeper {
     if (peers.vouched) return { id: peers.vouched.id };
     const p = peers.person;
     if (p === null) return null;
-    return p ?? (await readPerson());
+    return p ?? (await readPerson(peers.personFile));
   }
 
   /** Whether the store is here (made, or taken from another computer of yours). */
@@ -494,7 +494,7 @@ export class YouKeeper {
     const node = h?.peers?.node;
     const ws = node && (await node.identity.workspace());
     if (!h || !node || !ws?.secret) return null;
-    const seal = await readSealKey();
+    const seal = await readSealKey(this.o.peers().personFile);
     return {
       workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.branchName()) ?? 'HEAD', records: await node.identity.records() },
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },
@@ -537,13 +537,13 @@ export class YouKeeper {
     }
     await this.shut();
     const aside = existsSync(this.o.dir) ? await this.putAside() : null;
-    const { bootstrap, relays, lan, person, vouched, heldByServer, present, signing, computer, revokedFile } = this.o.peers();
+    const { bootstrap, relays, lan, person, vouched, heldByServer, present, signing, computer, revokedFile, personFile } = this.o.peers();
     let copied;
     try {
       copied = await copyFromDevice({
         dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
         ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}),
-        ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}),
+        ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}),
       });
     } catch (e) {
       // Not reached: the store here as it was, to try again with your identity copied again.

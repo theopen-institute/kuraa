@@ -1,13 +1,14 @@
 // One hub on a device that several people use (docs/decisions/0402-signing-out-of-a-device.md): the signed-in person's,
-// started with their folder (KURAA_PERSON set to their identity's file first, so that everything kept beside it is
-// theirs: their keys, settings' store, credentials, pairings), and started again for another as they switch. The one
+// started with their identity's file (PersonStart.file, the hub's personFile: 0479, never a value for the whole
+// process, so that everything kept beside it is theirs: their keys, settings' store, credentials, pairings), and
+// started again for another as they switch. The one
 // running is closed as quitting closes it (every edit written and committed, 0131), then the other's is started, on the
 // same address and access code where the app keeps them, so that its page need only load again.
 import { existsSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { DevicePeople, FIRST, type Away, type PersonHere } from './devicePeople.js';
-import { deleteKeys } from './peers/person.js';
+import { deleteKeys, personFile, severalPeople } from './peers/person.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import type { CloseOptions } from './host.js';
 import type { RunningHub } from './hub.js';
@@ -52,6 +53,8 @@ export interface Left {
 /** Whose hub to start, for the app that starts it. */
 export interface PersonStart {
   folder: string;
+  /** Their identity's file (the hub's personFile): everything of theirs kept beside it. */
+  file: string;
   /** Their own data in the app's data folder (`DevicePeople.dataOf`). */
   data: string;
   /**
@@ -70,7 +73,7 @@ export interface DeviceHubOptions {
   data: string;
   /** Whether a signed-out person's workspaces are kept out of sight (the phone's Files app): their page says so. */
   outOfSight?: boolean;
-  /** Start the hub for this person (KURAA_PERSON is already theirs). */
+  /** Start the hub for this person, given their identity's file (HubOptions.personFile). */
   start(person: PersonStart): Promise<RunningHub>;
   /** A person's list of workspaces, in their own data (`PersonStart.data`): to remove theirs as they are forgotten. */
   registryOf?(data: string): string;
@@ -111,7 +114,10 @@ export class DeviceHub {
   /** One switch at a time: another asked meanwhile waits for it. */
   private switching: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly o: DeviceHubOptions) {}
+  constructor(private readonly o: DeviceHubOptions) {
+    // Several people's (0479): no default person in this process from now on, each hub given whose it is.
+    if (o.people) severalPeople();
+  }
 
   /** The hub running, if one is. */
   get current(): RunningHub | null {
@@ -204,12 +210,11 @@ export class DeviceHub {
   private async startSignedIn(): Promise<RunningHub> {
     const people = this.o.people;
     if (!people) {
-      this.running = await this.o.start({ folder: FIRST, data: this.o.data, label: () => '' });
+      this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, label: () => '' });
       return this.running;
     }
     const folder = people.signedIn();
     const file = people.personFileOf(folder);
-    process.env.KURAA_PERSON = file;
     const control: PeopleOnHub = {
       folder,
       list: () => people.list(),
@@ -221,7 +226,7 @@ export class DeviceHub {
       switchTo: async (to, o) => void (await this.switchTo(to, o)),
       forget: (f, o) => this.forget(f, o),
     };
-    const started = await this.o.start({ folder, data: DevicePeople.dataOf(this.o.data, folder), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control });
+    const started = await this.o.start({ folder, file, data: DevicePeople.dataOf(this.o.data, folder), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control });
     this.running = started;
     return started;
   }

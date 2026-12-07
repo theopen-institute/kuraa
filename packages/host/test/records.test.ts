@@ -12,6 +12,7 @@ import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, sig
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
 import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
+import { keyFromSecret } from '../src/keys.js';
 import { KNOWN_RULES, makeOp } from '../src/peers/policy.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
@@ -558,6 +559,25 @@ describe('recovering an identity', () => {
     const back = await importPerson(exportPerson(p), first);
     expect(back.publicKey.equals(p.publicKey)).toBe(true);
     expect(await importPerson(exportPerson(made), first)).toMatchObject({ id: made.id, events: p.events });
+  });
+
+  it('keeps the recovery key here when the identity’s line after a move is pasted, as it still waits for that key (0471, M3)', async () => {
+    const f = file();
+    const made = await createPerson('Ada', f);
+    expect(await recoveryState(f)).toBe('here');
+    // Moved to a key on another device of hers; its line pasted here: the move keeps the recovery key's commitment.
+    const to = crypto.keyPair();
+    const mv = await move(made.events, edSigner({ publicKey: made.publicKey, secretKey: made.secretKey! }), edSigner(to), []);
+    await importPerson(exportPerson({ ...made, publicKey: to.publicKey, secretKey: to.secretKey, events: [...made.events, mv] }), f);
+    expect(await recoveryState(f)).toBe('here');
+    expect(readdirSync(dirname(f)).some((n) => n.startsWith('recovery.json.replaced-'))).toBe(false);
+  });
+
+  it('takes no key whose public half is not its secret’s (0471, L2)', () => {
+    const k = crypto.keyPair();
+    expect(keyFromSecret(k.secretKey.toString('hex'))?.publicKey.equals(k.publicKey)).toBe(true);
+    const other = crypto.keyPair();
+    expect(keyFromSecret(Buffer.concat([k.secretKey.subarray(0, 32), other.publicKey]).toString('hex'))).toBeNull();
   });
 
   it('gives an identity kept before logs one, the same for every process upgrading it at once', async () => {

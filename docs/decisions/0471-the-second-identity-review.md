@@ -174,6 +174,19 @@ admins (M9); then the low findings.
   with the app, it means either that browser waiting for the app's approval before it changes who is in a workspace,
   or keeping the copy and not revoking it as the browser signs out.
 
+- **Step 3, keys kept** (M3 in part, M4, L1, L2): a line pasted puts the recovery key here aside only where the line's
+  log no longer waits for it (used in a recovery), never after a move, and never deletes it (`recoveryUsed`); the mark
+  that an identity was made here is written before the identity, so one stopped before its recovery key is kept says
+  *missing*; `person.json` is written by `writeAtomic` and `createOnly` flushes before it links, so a power cut leaves
+  neither empty; `keyFromSecret` makes the public half from the seed again and takes no key whose halves differ. Left
+  of M3: a move does not carry the recovery key (the pairing's answer would have to), so the device moved from keeps
+  it, saying *on this device only*, with Save it…, and the new holder says *saved*.
+- **Step 4, the Remove dialog** (W2, W5): it is told whether the device keeps your identity (`holds`, from your
+  settings' `identityHolder`). A lost device that does not, or any where this one keeps the identity alone, held only
+  its own key: removing it is enough, and no recovery is offered. One that does, or may (not said, or copies from
+  before 0454), is recovered as before; where this device has not the identity's key, recovered first (this device then
+  keeps it) and removed after, so its removal no longer asks for a line the person does not have. The wiki says so.
+
 ## Order
 
 1. Forks: H1, H2, M1, M2, M8.

@@ -362,6 +362,36 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   ]);
 });
 
+test('a device lost or stolen that never held your identity: removed, with no recovery (0471, W2)', async ({ page }) => {
+  const id = 'a'.repeat(64);
+  const IPHONE = '1'.repeat(64);
+  // Kept on this device alone (0454): the iPhone held only its own key.
+  const identity = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'here', keyHere: 'store', only: true };
+  const keys = [{ key: 'f'.repeat(64), thisComputer: true }, { key: IPHONE, thisComputer: false, names: ['Ada’s iPhone'] }];
+  const calls: { path: string; body: unknown }[] = [];
+  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
+    const body = route.request().method() === 'POST' && route.request().postData() ? route.request().postDataJSON() as unknown : null;
+    if (path === '') return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
+    if (route.request().method() === 'POST') calls.push({ path, body });
+    if (path === '/recovery') return route.fulfill({ json: { line: 'kuraa-recovery:here' } });
+    return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
+  });
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await page.getByTestId('workspace-switcher').click();
+  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('remove-device:Ada’s iPhone').click();
+  const dialog = page.getByTestId('remove-device-dialog');
+  await dialog.getByTestId('remove-device-elsewhere').check();
+  await expect(dialog.getByTestId('remove-device-key-only')).toContainText('Ada’s iPhone never held your identity');
+  await expect(dialog.getByTestId('remove-device-recover')).toHaveCount(0);
+  await expect(dialog.getByTestId('remove-device-confirm')).toHaveText('Remove Ada’s iPhone');
+  await dialog.getByTestId('remove-device-confirm').click();
+  await expect(dialog).toHaveCount(0);
+  expect(calls).toEqual([{ path: '/revoke', body: { key: IPHONE, elsewhere: true } }]);
+});
+
 test('the desktop menu’s Open Folder waits while a dialog is open: no other workspace beneath it', async ({ page }) => {
   // The desktop app's bridge (window.kuraa), as its preload gives it: its menu's Open Folder told to the page here.
   await page.addInitScript(({ url, token }) => {

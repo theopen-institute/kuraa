@@ -12,6 +12,10 @@
 // your other devices, which keep syncing and sign in again to vouch or recover. Without a recovery key it blocks
 // alone, warning plainly that whoever has the device can still act as you. Where your identity is not here, the
 // warning says to recover it from Settings › You.
+//
+// Since 0454 one device keeps your identity (0471, W2): a lost device that does not (`holds` false, or this one keeps
+// it alone) held only its own key, and removing it is enough: no recovery is offered. One that does is recovered from
+// here even where this device has not the identity's key: recovered first (this device then keeps it), then removed.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { ago } from './labels.js';
 import type { PersonInfo, PersonShell } from './shell.js';
@@ -29,6 +33,8 @@ const props = defineProps<{
   /** Its signing key, and you on this device: lost or stolen, your identity is recovered here (0435). */
   deviceKey?: string;
   person?: PersonShell | null;
+  /** Whether the device keeps your identity, as your settings say (0454); null or absent: not known. */
+  holds?: boolean | null;
 }>();
 /** `recovered`: lost or stolen, and your identity recovered too. */
 const emit = defineEmits<{ cancel: []; removed: [elsewhere: boolean, recovered: boolean] }>();
@@ -52,8 +58,21 @@ onMounted(async () => {
   me.value = await props.person.get().catch(() => null);
   if (me.value?.identity?.recovery === 'here') keyHere.value = await props.person.recoveryLine();
 });
-/** Your identity is here, so it can be recovered here. */
-const canRecover = computed(() => !!props.person && !!props.deviceKey && !!me.value?.identity);
+/**
+ * Whether the device may hold your identity's key (0471, W2): not where this device keeps it alone, nor where your
+ * settings say another keeps it; otherwise (it does, or a copy from before 0454 may be anywhere) it may.
+ */
+const mayHold = computed(() => {
+  const id = me.value?.identity;
+  if (id?.keyHere && id.only === true) return false;
+  return props.holds !== false;
+});
+/** Your identity known here, and the device may hold it: recovered here. */
+const canRecover = computed(() => !!props.person && !!props.deviceKey && !!me.value?.identity && mayHold.value);
+/** Removing it is enough: it held only its own key. */
+const keyOnly = computed(() => !!me.value?.identity && !mayHold.value);
+/** Recovered already, where it is recovered first (the identity's key not here), its removal still to do. */
+const recoveredFirst = ref(false);
 const recoveryKey = computed(() => keyHere.value ?? pasted.value.trim());
 const short = (k: string) => `${k.slice(0, 8)}…`;
 /** Your other devices: neither this one nor the one lost; each kept unless unticked. */
@@ -76,7 +95,7 @@ const copiedNote = ref(false);
 const confirmLabel = computed(() => {
   if (busy.value) return elsewhere.value && canRecover.value && recoveryKey.value ? S.account.recovering : S.account.removing;
   if (!elsewhere.value) return S.account.removeButton(props.name);
-  if (!canRecover.value) return S.account.removeButton(props.name);
+  if (!canRecover.value || recoveredFirst.value) return S.account.removeButton(props.name);
   if (blocked.value) return S.account.recoverAgain;
   return recoveryKey.value ? S.account.blockRecover(props.name) : S.account.blockOnly(props.name);
 });
@@ -92,6 +111,20 @@ async function confirm() {
       const who = await props.person!.previewRecovery(line);
       if (typeof who === 'string') return void (error.value = who);
       if (who.id !== me.value!.identity!.id) return void (error.value = S.account.recoverNotYours);
+    }
+    // The identity's key not here (0454: another device keeps it, the one lost): recovered first, which needs no key
+    // but the recovery key and leaves it kept here, then the device removed with it (0471, W2).
+    // (null: nowhere here; absent, an older host, which kept it here.)
+    if (line && me.value?.identity?.keyHere === null) {
+      if (!recoveredFirst.value) {
+        const why = await props.person!.recover(line, [props.deviceKey!, ...dropped.value]);
+        if (why) return void (error.value = why);
+        recoveredFirst.value = true;
+      }
+      const why = await props.remove(true);
+      if (why) return void (error.value = S.account.recoveredNotRemoved(props.name, why));
+      recovered.value = true;
+      return;
     }
     if (!blocked.value) {
       const why = await props.remove(elsewhere.value);
@@ -120,8 +153,8 @@ const keptNames = computed(() => others.value.filter((d) => !dropped.value.inclu
 
 function cancel() {
   if (busy.value) return;
-  // Blocked already, though not recovered: closing says so to the page beneath, as removed.
-  if (recovered.value || blocked.value) emit('removed', true, recovered.value);
+  // Blocked already, though not recovered (or recovered, not yet removed): closing says so to the page beneath.
+  if (recovered.value || blocked.value || recoveredFirst.value) emit('removed', true, recovered.value || recoveredFirst.value);
   else emit('cancel');
 }
 </script>
@@ -170,6 +203,8 @@ function cancel() {
           </label>
         </template>
       </div>
+      <!-- It held only its own key (0471, W2): removed, it is out; its workspaces get new secrets. -->
+      <p v-else-if="elsewhere && keyOnly" class="menu-facts" data-testid="remove-device-key-only">{{ S.account.keyOnlyWhat(name) }}</p>
       <!-- Your identity elsewhere: what is left to do, from Settings › You. -->
       <p v-else-if="elsewhere" class="menu-facts remove-device-warning" role="alert" data-testid="remove-device-elsewhere-what"><strong>{{ S.account.elsewhereWarning }}</strong> {{ S.account.elsewhereWhat }}</p>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="remove-device-error">{{ error }}</p>

@@ -8,7 +8,7 @@
 // written as its type writes it (`header.title`), never by its nodes. packages/component-test/test/sealed.test.ts builds
 // and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem, type FileMark, type PageContext } from '@kuraa-writer/page-kit';
 import NewFromTemplate from './NewFromTemplate.vue';
 import { inTemplates } from './contract.js';
 import { MAKE_FOLDER, SAVE, UNMAKE_FOLDER } from './routes.js';
@@ -77,7 +77,7 @@ export const templatesClient = definePage('templates', (ctx) => {
   ctx.onMessage(() => void load(ctx));
   return {
     contributes: [
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: SURFACE,
         label: S.newFromTemplate,
         place: { layer: 'dialog' },
@@ -87,7 +87,7 @@ export const templatesClient = definePage('templates', (ctx) => {
           return () => app.unmount();
         },
       }),
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         group: S.helpGroup,
         fileMenu(path): FeatureMenuItem[] {
           // The top level's (＋'s): a new document there from a template, where there are templates.

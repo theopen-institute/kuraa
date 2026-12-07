@@ -9,7 +9,7 @@
 // output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
 // shares. packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS, SHELL_SETTINGS, SHELL_SURFACES, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
+import { CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
 import { S } from './strings.js';
@@ -80,7 +80,7 @@ export const codeClient = definePage('code', (ctx) => {
   return {
     styles: STYLES,
     contributes: [
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: PACKAGES,
         label: S.panel,
         place: { layer: 'dialog' },
@@ -92,7 +92,7 @@ export const codeClient = definePage('code', (ctx) => {
           return () => app.unmount();
         },
       }),
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         // The run keys are the core's, in a chunk's code, where this draws it.
         help: [
           { group: S.help.group, does: S.help.runChunk, keys: [CODE_RUN_KEYS.chunk] },

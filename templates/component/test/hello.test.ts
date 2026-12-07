@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { checkComponent, startTestHost, type TestHost } from '@kuraa-writer/component-test';
 import { contributionsOf, fakeFooterDocument, fakePageContext } from '@kuraa-writer/component-test/fakes';
-import { SHELL_MENUS } from '@kuraa-writer/page-kit';
+import { SHELL_MENUS_2 } from '@kuraa-writer/page-kit';
 import manifest from '../package.json' with { type: 'json' };
 import hello from '../src/client.js';
 // @ts-expect-error: the build script is plain JavaScript.
@@ -32,7 +32,7 @@ describe('the Hello component', () => {
 
   it('gives the page its half', async () => {
     const { clients } = await host.json<{ clients: { id: string; url: string }[] }>('/api/component-clients');
-    expect(clients).toEqual([{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'shell.menus': '1.0' } }]);
+    expect(clients).toEqual([{ id: 'example.hello', url: '/components/example.hello/0.1.0/client.js', requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'shell.menus': '2.0' } }]);
     const module = await fetch(host.url + clients[0]!.url);
     expect(module.status).toBe(200);
     expect(await module.text()).toContain('from "@kuraa-writer/page-kit"');
@@ -42,7 +42,7 @@ describe('the Hello component', () => {
 describe('its page part', () => {
   it('says hello from its command, and has a line in a document’s ⋯ menu', () => {
     const ctx = fakePageContext({ id: 'example.hello', may: manifest.kuraa.may });
-    const [menus] = contributionsOf(ctx.start(hello), SHELL_MENUS);
+    const [menus] = contributionsOf(ctx.start(hello), SHELL_MENUS_2);
     expect(menus!.group).toBe('Hello');
     menus!.commands!.find((c) => c.id === 'say-hello')!.run!();
     expect(ctx.notified).toEqual([{ text: 'Hello from a component.', kind: 'info', document: false }]);
@@ -51,7 +51,7 @@ describe('its page part', () => {
 
   it('says nothing where its manifest does not say it may', () => {
     const ctx = fakePageContext({ id: 'example.hello', may: [] });
-    const [menus] = contributionsOf(ctx.start(hello), SHELL_MENUS);
+    const [menus] = contributionsOf(ctx.start(hello), SHELL_MENUS_2);
     expect(() => menus!.commands![0]!.run!()).toThrow('"may": ["notify"]');
   });
 });

@@ -9,7 +9,7 @@
 // text: the host renders the document as its file has it, and the panel follows where it is written
 // (`SurfaceDocument.sync()`).
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import PreviewPanel from './PreviewPanel.vue';
 import { KEYS, S } from './strings.js';
 import { askExport } from './exporting.js';
@@ -20,7 +20,7 @@ const SURFACE = 'preview';
 
 export const previewPage = definePage('preview', (ctx) => ({
   contributes: [
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: SURFACE,
       label: S.title,
       place: { region: 'beside' },
@@ -32,7 +32,7 @@ export const previewPage = definePage('preview', (ctx) => ({
         return () => app.unmount();
       },
     }),
-    contribute(SHELL_MENUS, {
+    contribute(SHELL_MENUS_2, {
       group: S.helpGroup,
       commands: [{
         id: 'export',

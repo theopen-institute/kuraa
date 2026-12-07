@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHELL_MENUS, SHELL_SURFACES, type NavigationFile } from '@kuraa-writer/page-kit';
+import { SHELL_MENUS_2, SHELL_SURFACES_2, type NavigationFile } from '@kuraa-writer/page-kit';
 import { contributionsOf, fakePageContext } from '@kuraa-writer/component-fakes';
 import { find, MAX_LISTED, parts } from '../src/match.js';
 import manifest from '../package.json' with { type: 'json' };
@@ -17,13 +17,13 @@ const paths = (q: string) => find(files, q).map((f) => f.path);
 describe('quick open (0157)', () => {
   it('is on by default, a surface in the shell’s dialog layer opened by ⌘P (0417 §2)', () => {
     expect(manifest.kuraa.onByDefault).toBe(true);
-    expect(manifest.kuraa.requires).toMatchObject({ 'shell.surfaces': '1.0' });
+    expect(manifest.kuraa.requires).toMatchObject({ 'shell.surfaces': '2.0' });
     const ctx = fakePageContext({ id: 'quickopen' });
     const part = ctx.start(quickOpenClient);
-    const [surface] = contributionsOf(part, SHELL_SURFACES);
+    const [surface] = contributionsOf(part, SHELL_SURFACES_2);
     expect(surface).toMatchObject({ id: 'quickopen', place: { layer: 'dialog' }, narrow: 'full', opens: { command: 'open', keys: 'Mod-p' } });
     // Its command (⇧⌘P) opens the same surface, at the commands.
-    contributionsOf(part, SHELL_MENUS)[0]!.commands!.find((c) => c.id === 'commands')!.run!();
+    contributionsOf(part, SHELL_MENUS_2)[0]!.commands!.find((c) => c.id === 'commands')!.run!();
     expect(ctx.surfaces).toEqual([{ did: 'open', id: 'quickopen', arg: { commands: true } }]);
   });
 

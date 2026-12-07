@@ -10,7 +10,7 @@
 // common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
 // built in). packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_CITING, SHELL_MENUS, SHELL_SURFACES, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_CITING, SHELL_MENUS_2, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';
@@ -50,14 +50,14 @@ export const libraryClient = definePage('library', (ctx) => {
       // A PDF of the workspace (0215): Quote, in the bar above a passage selected in it.
       contribute(SHOWN_PLACES, { open: (file) => quoteIn(ctx, file) }),
       // A note edited in place (0177, step 3): in a window over the page, the core's editor of text that is not a file.
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: NOTE_WINDOW,
         label: S.noteWindow,
         place: { layer: 'dialog' },
         mount: (element, surface) => drawn(NoteEditor, { ctx, surface })(element),
       }),
       // Link to a Zotero note… (0177, step 3): from a document's ⋯ menu, an item and one of its notes, or a new note.
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: LINK_WINDOW,
         label: S.linkWindow,
         about: 'document',
@@ -69,7 +69,7 @@ export const libraryClient = definePage('library', (ctx) => {
       // One of its files, a PDF or an image, in a tab of its own (0185): opened from the item's page, fetched only then.
       contribute(SHELL_TABS_2, { shows: 'page', id: 'file', label: S.filePage, mount: (element, tab) => drawn(FilePage, { ctx, tab })(element) }),
       // A Markdown document linked to a note in Zotero, from its own menu (only where keys are added here).
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         documentMenu: (document) => (/\.(md|markdown)$/i.test(document.path)
           ? [{
               label: S.linkMenu,

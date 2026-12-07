@@ -9,7 +9,7 @@
 // documents are those whose type gives Pandoc's Markdown (`toPandoc`), each joined through it, never read by its nodes.
 // packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS, SHELL_SURFACES, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SURFACES_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import CompilePanel from './CompilePanel.vue';
 import { excludedBy, isBookDocument } from './settings.js';
 import { forget, known, load, settingsOf, target } from './store.js';
@@ -31,7 +31,7 @@ export const compilePage = definePage('compile', (ctx) => {
   return {
     contributes: [
       // Beside the document, about the workspace; opened by Compile… on a folder's menu, or by its command.
-      contribute(SHELL_SURFACES, {
+      contribute(SHELL_SURFACES_2, {
         id: SURFACE,
         label: S.label,
         place: { region: 'beside' },
@@ -42,7 +42,7 @@ export const compilePage = definePage('compile', (ctx) => {
           return () => app.unmount();
         },
       }),
-      contribute(SHELL_MENUS, {
+      contribute(SHELL_MENUS_2, {
         fileMenu(path): FeatureMenuItem[] {
           if (!path.endsWith('/')) return [];
           return [{

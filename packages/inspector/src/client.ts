@@ -11,7 +11,7 @@
 // saved), never ProseMirror's view itself: it hands its sections the view (`InspectorHere.view`, inspector.sections
 // 1.0) for those that count in it.
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS, SHELL_SURFACES } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2 } from '@kuraa-writer/page-kit';
 import InspectorPanel from './InspectorPanel.vue';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
@@ -21,7 +21,7 @@ const KEYS = 'Mod-Alt-Shift-i';
 
 export const inspectorClient = definePage('inspector', (ctx) => ({
   contributes: [
-    contribute(SHELL_SURFACES, {
+    contribute(SHELL_SURFACES_2, {
       id: 'inspector',
       label: S.label,
       place: { region: 'side' },
@@ -34,7 +34,7 @@ export const inspectorClient = definePage('inspector', (ctx) => ({
       },
     }),
     // In the document's ⋯ menu, under Show (its surface's command: `inspector`).
-    contribute(SHELL_MENUS, { documentMenu: () => [{ command: 'inspector', testid: 'menu-inspector' }] }),
+    contribute(SHELL_MENUS_2, { documentMenu: () => [{ command: 'inspector', testid: 'menu-inspector' }] }),
   ],
   styles: STYLES,
 }));

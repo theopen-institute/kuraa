@@ -21,8 +21,9 @@
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "editor.plugins": "1.0",
-      "shell.menus": "1.0",
-      "shell.surfaces": "1.0"
+      "kuraa.prosemirror": "1.2",
+      "shell.menus": "2.0",
+      "shell.surfaces": "2.0"
     },
     "uses": {
       "search.properties": "1.0",
@@ -44,6 +45,7 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "@kuraa-writer/search": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",

@@ -1,7 +1,7 @@
 {
   "name": "@kuraa-writer/editor",
   "version": "1.0.0",
-  "description": "The editor's points (0417 §1, 0418 §3): what a component contributes to the editor of text documents, and to the views of shown files. Types and tokens only: the editor's code is the client's. Published, and shared with components' page parts by the page.",
+  "description": "The editor's points (0417 §1, 0418 §3): what a component contributes to the editor of text documents, and to the views of shown files. Types and tokens only: the editor's code is text-editor's (0423). Published, and shared with components' page parts by the page.",
   "private": true,
   "type": "module",
   "exports": {

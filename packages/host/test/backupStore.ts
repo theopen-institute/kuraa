@@ -19,6 +19,13 @@ export function memoryBackups(): BackupStore & { text: () => string } {
   };
 }
 
+/** One person's settings that already keep a git backup of the workspace `workspace` (its id), named `name`, at `url`. */
+export async function backupsWith(workspace: string, name: string, url: string): Promise<ReturnType<typeof memoryBackups>> {
+  const store = memoryBackups();
+  await store.changeBackups([{ workspace, name, backup: { kind: 'sync-git.git', url } }]);
+  return store;
+}
+
 /** What a host needs to keep its person's backups: the store, the feature, and that it keeps them. */
 export function withBackups(store: BackupStore = memoryBackups()) {
   return { manageOnline: true, yourBackups: () => store, features: [syncGit], manifests: [syncGitPackage.kuraa] };

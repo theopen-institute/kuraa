@@ -256,12 +256,11 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
 /**
  * A credential's name in the store: a backup's token by its site (`online/github.com`, `online/git.example.org_8443`)
  * or a feature's by its name (`features.cover/unsplash`, `features.references-zotero/key`,
- * `features.device-remarkable/pairing`). Before 0422 both were passed over here, so that they never reached your other
- * computers. Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a
+ * `features.device-remarkable/pairing`). Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a
  * feature's settings taken away are, so that the later of sealing and taking out wins, whichever computer did it).
  * Never given to a page: read apart from your settings (`readSealed`).
  */
-export const CREDENTIAL_NAME = /^(references|devices|voices|online|features\.[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9._-]{0,63}$/;
+export const CREDENTIAL_NAME = /^(online|features\.[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9._-]{0,63}$/;
 const CREDENTIAL_PREFIX = 'credential:';
 /**
  * Whether you let a credential be on all your computers, where you said (`travel:<name>`): where you did not, its

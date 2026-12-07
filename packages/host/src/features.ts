@@ -204,16 +204,6 @@ const extensionIs = { error: ': its room\'s files need an extension (".json").' 
  */
 const isCorePoint = (point: string, served: PointsServed) => point in served.offered || /^(kuraa|shell|shown|platform)\./.test(point);
 const formatAt = { error: ': the format of what it keeps (format) is a whole number from 1.' };
-/** What a host half of the feature contract 4 said that kuraa.host 5.0 says elsewhere (0417 §4), and where. */
-const MOVED: { [was: string]: string } = {
-  open: 'is its part for a workspace now ("workspace")',
-  label: 'is its manifest\'s now ("label")',
-  description: 'is its manifest\'s now ("description")',
-  onByDefault: 'is its manifest\'s now ("onByDefault")',
-  describe: 'is a contribution now (contribute(COMMIT_LINE, { line }))',
-  services: 'are its workspace part\'s now (what "workspace" returns)',
-  workspaceFormat: 'is gone: what it keeps has a "format", and "migrate"',
-};
 const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
 const credentialIs = { error: ': each of its credentials (credentials) has a name (lower-case letters, digits and dashes), a label for what is entered, and check().' };
 const credentialSeatIs = { error: ': a credential\'s seat (seat) is true or false: whether a seat on a server may keep it (0427 §5).' };
@@ -257,8 +247,6 @@ export const FeatureShape = z.looseObject({
     remove: fn(downloadIs.error),
   }, downloadIs), downloadIs).optional(),
 }, notFeature).superRefine((f, ctx) => {
-  // What kuraa.host 5.0 says elsewhere (0417 §4), refused by name, so that one written for 4 says what it is now.
-  for (const [was, now] of Object.entries(MOVED)) if (was in f) ctx.addIssue({ code: 'custom', message: `: its "${was}" ${now}.` });
   if (f.migrate && f.format === undefined) ctx.addIssue({ code: 'custom', message: ': it migrates what it kept (migrate) but says no format (format).' });
   const twice = (f.credentials ?? []).map((c) => c.name).find((n, i, all) => all.indexOf(n) !== i);
   if (twice) ctx.addIssue({ code: 'custom', message: `: it declares two credentials called "${twice}".` });

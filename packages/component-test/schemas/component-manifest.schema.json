@@ -123,35 +123,6 @@
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
       },
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "kuraa.feature"
-            ]
-          },
-          {
-            "required": [
-              "sidebar.views"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.syncs"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.code"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.formats"
-            ]
-          }
-        ]
-      },
       "examples": [
         {
           "kuraa.host": "6.2"
@@ -168,35 +139,6 @@
       "additionalProperties": {
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
-      },
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "kuraa.feature"
-            ]
-          },
-          {
-            "required": [
-              "sidebar.views"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.syncs"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.code"
-            ]
-          },
-          {
-            "required": [
-              "kuraa.run.formats"
-            ]
-          }
-        ]
       }
     },
     "provides": {
@@ -209,15 +151,6 @@
       "additionalProperties": {
         "type": "string",
         "pattern": "^(\\d+)\\.(\\d+)$"
-      },
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "sidebar.views"
-            ]
-          }
-        ]
       }
     },
     "may": {

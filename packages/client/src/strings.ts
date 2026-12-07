@@ -359,7 +359,6 @@ export const S = {
     remove: 'Remove…',
     removeTitle: (name: string) => `Stop ${name} syncing your workspaces`,
     add: 'Add a device…',
-    addTitle: 'Use Kuraa as yourself on another computer or phone, or in a browser on a server',
     /** What kind of device, chosen in Add a device…: the steps differ (0435). */
     addKind: 'Where you will use Kuraa',
     addDevice: 'Another computer or phone',
@@ -605,9 +604,7 @@ export const S = {
   tree: {
     label: 'Files',
     newFile: 'New file',
-    newFileIn: (name: string) => `New file in ${name}`,
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} ${paths.length === 1 ? 'still points' : 'still point'} to the old place: ${paths.length === 1 ? 'it is' : 'they are'} not yours to change.`,
-    newFolderIn: (name: string) => `New folder in ${name}`,
     newFileMenu: (where: string) => `New file${where}…`,
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
@@ -627,8 +624,6 @@ export const S = {
     deleteFolderAsk: (name: string, files: number) =>
       `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it (${keyLabel('Mod-z')}).`,
     conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
-    conflictsTitle: (n: number) => `${count(n, 'passage was', 'passages were')} changed both here and elsewhere: both versions are in the document. Click to go to the first`,
-    noType: (path: string) => `${path}: Kuraa does not open this kind of file. You can rename, move or delete it.`,
     untitled: (path: string) => `${path}: no title yet (Rename… or Document settings… gives it one)`,
   },
 
@@ -900,7 +895,6 @@ export const S = {
     alone: 'Only on this computer.',
     aloneHelp: 'Invite people to work on it with you, from their own computers.',
     invite: 'Invite people…',
-    youAreOn: (name: string) => `You are on ${name}.`,
     nobody: 'No one else has joined yet.',
     on: (person: string, device: string) => `${person} on ${device}`,
     separate: 'separate copy',
@@ -996,7 +990,6 @@ export const S = {
     blockButton: 'Block access',
     former: 'Removed servers',
     formerAbout: 'Block one only if its key may be in someone else’s hands.',
-    onlyOwner: 'Only the workspace’s owner adds and removes servers.',
   },
 
   access: {
@@ -1067,9 +1060,7 @@ export const S = {
     admins: 'The workspace’s admins',
     you: ' (you)',
     chooseSomeone: 'Choose who can change it.',
-    writeSaved: 'Who can change it is saved.',
     unchanged: 'Nothing changed.',
-    writersTitle: (words: string) => `Who can change it: ${words}`,
     titleFolder: (name: string) => `Permissions for the folder ${name}`,
     titleEverything: 'Permissions for everything in the workspace',
     folderReadAbout: 'Only those chosen, and the workspace’s owner, get this folder’s files on their devices. Whoever is added later gets them with their history; whoever is taken out keeps what they had.',
@@ -1194,15 +1185,6 @@ export const S = {
     about: 'Your other computers use it too; only they can read it. Off, they forget it and this one keeps it.',
     allow: (label: string) => `Allow this ${label} pairing on all my computers`,
     allowAbout: (label: string) => `${label} may count each computer as a separate device, and refuse a pairing used on several.`,
-  },
-  pairedDevices: {
-    writes: 'Change it from Kuraa',
-    writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders and move things to its trash, from the Devices view. Nothing is deleted for good. Off, Kuraa only adds to its own folder on it.`,
-    removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
-    sendTo: (label: string) => `Send to ${label}`,
-    sendToTitle: (label: string) => `Render the document as a PDF, and send it to your ${label}`,
-    sending: (label: string) => `Sending to ${label}…`,
-    sent: (label: string, name: string, folder: string) => `Sent to your ${label}: ${name}, in ${folder}.`,
   },
 
   person: {
@@ -1358,7 +1340,6 @@ export const S = {
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
     featureSettingsYouKept: 'For you alone, on every device of yours.',
-    kindsLabel: 'Kinds of component',
     /** The tabs (0201, step 1b): who decides. */
     tiersLabel: 'Who decides',
     tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
@@ -1444,7 +1425,6 @@ export const S = {
     noEnvironment: 'No environment is loaded, so no code runs here.',
     files: (ext: string) => `${ext} files`,
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
-    syncSettings: 'Settings…',
     toolsOff: 'Downloading tools is off in this host’s settings.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,
@@ -1471,13 +1451,6 @@ export const S = {
     /** What runs the code, where no engine's own name is known. */
     engine: 'Code',
     cannotRun: 'Code cannot run here now.',
-    copyTitle: 'Copy all of this code',
-    deleteTitle: 'Delete this block (Undo brings it back)',
-    drawingTitle: 'Click to change what it draws, or to delete it',
-    drawingUnreadable: 'What was drawn could not be shown.',
-    language: 'language',
-    editAtom: (what: string) => `Edit ${what}`,
-    doubleClick: 'Double-click to edit',
   },
 
 

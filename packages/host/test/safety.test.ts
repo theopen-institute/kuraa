@@ -16,7 +16,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
 import { isHiddenPath } from '../src/host.js';
-import { giveWorkspaceId, withBackups } from './backupStore.js';
+import { backupsWith, giveWorkspaceId, withBackups, type memoryBackups } from './backupStore.js';
 import { GitProgram } from '../src/gitProgram.js';
 import type { Repository } from '../src/repository.js';
 
@@ -107,10 +107,11 @@ describe('host safety', () => {
   const file = (name = 'notes.md') => readFileSync(join(dir, name), 'utf8');
   /** The host's record of a room (private): to save it now, or to see that an edit reached it. */
   const record = (path = 'notes.md') => (running.host as unknown as { records: Map<string, Parameters<RunningHost['host']['commitRoom']>[0]> }).records.get(`main:${path}`)!;
-  const start = async (timings: Partial<HostTimings> = FAST) => {
+  const ID = 'ab'.repeat(16);
+  const start = async (timings: Partial<HostTimings> = FAST, backups?: ReturnType<typeof memoryBackups>) => {
     // With personal backups (0422), kept in the person's settings by the workspace's id, as a computer of theirs keeps them.
-    giveWorkspaceId(dir, 'ab'.repeat(16));
-    running = await startHost({ dir, timings, ...withBackups() });
+    giveWorkspaceId(dir, ID);
+    running = await startHost({ dir, timings, ...withBackups(backups) });
   };
 
   beforeEach(async () => {
@@ -668,8 +669,7 @@ describe('host safety', () => {
   it('syncing talks to its remote outside the save queue: a slow remote holds up no saving', async () => {
     git(dir, 'config', 'protocol.ext.allow', 'always');
     git(dir, 'remote', 'add', 'origin', 'ext::sleep 3');
-    git(dir, 'config', '--add', 'kuraa.online', 'origin');
-    await start();
+    await start(FAST, await backupsWith(ID, 'origin', 'ext::sleep 3'));
     const a = await connect('notes.md');
     const syncing = api('/api/sync', { method: 'POST' });
     await sleep(300);

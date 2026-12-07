@@ -232,7 +232,7 @@ test('the first run signs you in from another device of yours instead, with no i
   await welcome.getByTestId('welcome-start').click();
   await expect(welcome).toHaveCount(0);
   await expect.poll(() => copied).toEqual(['novel']);
-  await expect(page.getByTestId('notice')).toContainText('“Novel” is on this computer now, and syncs here.');
+  await expect(page.getByTestId('notice')).toContainText('“Novel” is on this device now, and syncs here.');
 
   // Your name, email and colour are the ones your settings brought; no identity was made here to be replaced.
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; email?: string; color?: string });

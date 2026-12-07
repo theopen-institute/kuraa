@@ -39,6 +39,8 @@ const dateTime = (d: Date | string) => new Date(d).toLocaleString([], { dateStyl
 
 /** Names as words: "Ada", "Ada and Bo", "Ada, Bo and Cy". */
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+/** Names as alternatives: "A", "A or B", "A, B or C". */
+const either = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`);
 
 /** A component's word for a credential, inside a sentence: 'One-time code' → 'one-time code', but 'API key' kept. */
 const lowered = (w: string) => (/^[A-Z]{2}/.test(w) ? w : w.charAt(0).toLowerCase() + w.slice(1));
@@ -488,7 +490,8 @@ export const S = {
     /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
     yoursLegend: 'Your workspaces',
     yoursAbout: 'Tick those to copy to this device.',
-    yoursOn: (on: string[], backups: string[] = []) => (on.length ? `on ${list(on)}` : `in your backup at ${backups[0] ?? ''}`),
+    /** Where it would be copied from (0464): "from", so that it is not read as on this device already. */
+    yoursOn: (on: string[], backups: string[] = []) => (on.length ? `from ${either(on)}` : `from your backup at ${backups[0] ?? ''}`),
     /** The same list in Settings › You, each with its own Copy here… (0376). */
     yoursHereAbout: 'On your other devices or backups, but not on this one. A workspace shows here once this device has synced with one that holds it. One opened from a folder and never shared shows once it syncs.',
     yoursNone: 'Every workspace your devices hold is on this one too.',
@@ -1723,20 +1726,23 @@ export const S = {
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
     allSettings: 'Settings…',
-    /** A workspace of yours on another computer and not here (0376): chosen, it is copied here (asked first). */
-    elsewhere: (name: string, on: string[], backups: string[] = []) => `Open ${quote(name)} here… (${on.length ? `on ${list(on)}` : `in your backup at ${backups[0] ?? ''}`})`,
+    /**
+     * A workspace of yours on another device and not here (0376): chosen, it is copied here (asked first). Said as a
+     * copy from them (0464), not "on" them, which read as if it were on this device already.
+     */
+    elsewhere: (name: string, on: string[], backups: string[] = []) => `Copy ${quote(name)} here from ${on.length ? either(on) : `your backup at ${backups[0] ?? ''}`}…`,
     /** Where none of your computers holding it answers, or none holds it, it comes from its backup (0445). */
     openHereAsk: (name: string, on: string[], backups: string[] = []) => {
-      if (!on.length) return `Copy ${quote(name)} to this computer from your backup at ${backups[0] ?? ''}?`;
-      const from = on.length < 2 ? on.join('') : `${on.slice(0, -1).join(', ')} or ${on.at(-1)}`;
-      if (backups.length) return `Copy ${quote(name)} to this computer? It comes from ${from}, or from your backup at ${backups[0]} if ${on.length > 1 ? 'none of them is' : 'it is not'} on.`;
-      return `Copy ${quote(name)} to this computer from ${from}? ${on.length > 1 ? 'One of them' : 'It'} must be on.`;
+      if (!on.length) return `Copy ${quote(name)} to this device from your backup at ${backups[0] ?? ''}?`;
+      const from = either(on);
+      if (backups.length) return `Copy ${quote(name)} to this device? It comes from ${from}, or from your backup at ${backups[0]} if ${on.length > 1 ? 'none of them is' : 'it is not'} on.`;
+      return `Copy ${quote(name)} to this device from ${from}? ${on.length > 1 ? 'One of them' : 'It'} must be on.`;
     },
     openHere: 'Copy here',
     copying: (name: string, from: string) => `Copying ${quote(name)} from ${from}…`,
     copied: (name: string, backup?: string) => (backup
-      ? `${quote(name)} is on this computer now, copied from your backup at ${backup}.`
-      : `${quote(name)} is on this computer now, and syncs here.`),
+      ? `${quote(name)} is on this device now, copied from your backup at ${backup}.`
+      : `${quote(name)} is on this device now, and syncs here.`),
   },
 
   /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */

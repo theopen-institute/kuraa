@@ -33,6 +33,11 @@ export interface YouSettings {
    */
   workspaceKeys?: Record<string, string>;
   /**
+   * The workspaces as you arranged them (0463), the first first: each named as `workspaceKeys` names one. Absent, or
+   * empty: as each computer's list has them.
+   */
+  workspaceOrder?: string[];
+  /**
    * Each feature's settings for you (0205, part 4: `ctx.you`), by its id, apart from every other feature's: each of
    * their keys merged as a setting of its own (the later change winning; 0379), so that two computers changing a
    * feature's settings apart, each a key of them, lose neither change. Given as null in a change: taken away.
@@ -115,6 +120,10 @@ const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
   return out;
 };
 
+/** The workspaces' order (0463): ids, each once, at most 500; the rest passed over. */
+const workspaceOrder = (v: unknown): string[] | undefined =>
+  Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 200))].slice(0, 500) : undefined;
+
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
@@ -127,6 +136,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   featuresHidden: strings,
   personFeatures: switched,
   workspaceKeys,
+  workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
 };

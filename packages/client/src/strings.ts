@@ -1566,8 +1566,12 @@ export const S = {
   }, 'theme'),
   /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
   workspaceKeys: messages('core', {
-    legend: 'Workspace keys',
-    about: 'A number from 1 to 9 that opens a workspace: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac.',
+    legend: 'Workspace order and keys',
+    about: 'The order the workspaces menu lists your workspaces in, and a number from 1 to 9 that opens one: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Both follow you to your other devices.',
+    intro: 'Drag a workspace to where it goes in the menu. The order and the keys follow you to your other devices.',
+    drag: 'Drag to change where it is in the menu',
+    up: message('Move {name} up', 'name'),
+    down: message('Move {name} down', 'name'),
     none: 'None',
     notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
     elsewhere: message('{key}: a workspace not on this device', 'key'),

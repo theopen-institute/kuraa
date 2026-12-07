@@ -19,6 +19,12 @@ any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Googl
 keeps in sync says so, as those services hold back its files while they upload them (it can take
 minutes to open), and **Move it…** moves it into that folder (0103).
 
+**Settings › You › Workspace order and keys** arranges the menu: drag a workspace to its place (or move it by its ↑
+and ↓), and give it a number from 1 to 9 to open it by a key, ⌘ with the number in the app (Ctrl on Windows and
+Linux), ⌃⌘ in a browser on a Mac; none has one at first. The menu lists them as they were added until arranged, and
+one added since goes at the bottom. Both are your settings, the same on all your computers, unless **Set differently on
+this device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md)).
+
 **A workspace has one name, the same for everyone in it**
 ([0061](../decisions/0061-one-name-for-a-workspace.md)). Whoever makes it names it; it is kept in
 the workspace itself, in `.kuraa/workspace.json`, so whoever joins sees it by that name and is not

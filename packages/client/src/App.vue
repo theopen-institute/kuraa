@@ -127,7 +127,8 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
 // The host's other workspaces, open, which Move to… offers (0393): none for a host of one workspace.
 const moveElsewhere = computed(() => {
   const here = hub.value?.find((w) => w.id === chosen.value);
-  const others = hub.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
+  // As you arranged them (0463).
+  const others = arranged.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
   if (!here || !others.length) return undefined;
   const from = here.id;
   return {
@@ -140,7 +141,8 @@ const moveElsewhere = computed(() => {
 // The same workspaces, as a link may import a document of theirs into the open one (0415).
 const importElsewhere = computed(() => {
   const here = hub.value?.find((w) => w.id === chosen.value);
-  const others = hub.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
+  // As you arranged them (0463).
+  const others = arranged.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
   if (!here || !others.length) return null;
   const to = here.id;
   return {
@@ -739,7 +741,8 @@ function setEditorsOff(ids: string[]) {
   you.change({ editorsOff: ids });
 }
 
-// Workspaces' keys (0394): none until given in Settings › You; a setting of yours, kept in step as the rest are.
+// Workspaces' keys (0394): none until given in Settings › You; and their order (0463), arranged there. Settings of yours,
+// kept in step as the rest are.
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
@@ -747,7 +750,10 @@ const workspaceKeys = useWorkspaceKeys({
   current: () => (ready.value ? chosen.value : null),
   open: (id) => void switchWorkspace(id),
   changed: (keys) => you.change({ workspaceKeys: keys }),
+  orderChanged: (order) => you.change({ workspaceOrder: order }),
 });
+/** The hub's workspaces as you arranged them (0463): as the menu, Move to… and imports list them. */
+const arranged = computed(() => (hub.value ? workspaceKeys.state.ordered(hub.value) : null));
 provide(WORKSPACE_KEYS, workspaceKeys.state);
 
 // Your settings, kept by the hub in a workspace of your own where it keeps them (0205): what is set elsewhere applied
@@ -756,7 +762,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value, workspaceOrder: workspaceKeys.order.value }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -770,6 +776,7 @@ const you = useYou({
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
     if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
+    if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
     if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
       formatBar.value = s.formatBar;
       saveFormatBar(s.formatBar);
@@ -900,7 +907,8 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
   hubApi,
   savingBattery,
   api,
-  hub,
+  // As you arranged them (0463).
+  hub: arranged,
   chosen,
   ready,
   canAdd,

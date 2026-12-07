@@ -608,9 +608,16 @@ the host's side:
   voice-cloud, voice-kokoro (and references-file's own `MANIFEST`); `kuraa.host.credentials` cover, device-remarkable,
   references-zotero, voice-cloud (references-file); `kuraa.host.downloads` read-aloud (its contract's `GivenDownload`),
   render-pandoc, voice-kokoro. Loading each component's host half with its manifest left nothing out. sync-git declares a
-  kind of backup's credential through `BackupKind.credential`, writing no tagged name, so `check` asks nothing of it;
-  devices' contract carries a kind's `CredentialDeclaration` the same way. The template, the fixtures, the tests' and
-  the e2e specs' manifests name 6.0, and the three where their features use them.
+  kind of backup's credential through `BackupKind.credential`, writing no tagged name, so `check` asked nothing of it
+  (since fixed: below); devices' contract carries a kind's `CredentialDeclaration` the same way (wrong: a kind of device
+  has had no credential since 0427's Devices step, 1e6e61eb, its pairing its provider's own `HostFeature.credentials`).
+  The template, the fixtures, the tests' and the e2e specs' manifests name 6.0, and the three where their features use
+  them.
+- **`check` sees a type reached through another type's member** (after the review of 0.24.0's follow-ups): a member
+  used, read or written where a kit's type is asked for, is a use of the types its declared type names too
+  (`BackupKind.credential?: CredentialDeclaration`), so a point a type is tagged with is asked for where only its
+  members are written (`credential: { label, check }`). It found sync-git alone, which names `kuraa.host.credentials`
+  1.0 now (component-test's `acme-backup-kind` fixture checks it).
 - **`kuraa.host` 6.0, 5.0 served.** host-kit's `SERVED` is `{ 'kuraa.host': ['5.0'] }`, its first translation
   `src/translate/kuraa-host-5.ts` (`KURAA_HOST_5`): the same context (`WorkspaceContext5`, an alias of `WorkspaceContext`
   tagged `@since kuraa.host 5.0`), its `names` (`MOVED`) the three points at 1.0. No machinery was added: the drag

@@ -75,6 +75,15 @@ describe('the versions its sources use', () => {
     expect(versionProblems({ uses: { 'kuraa.rendered': '1.0' } }, { since: {}, asked: {}, askedUnknown: false, may: {} })).toEqual(['its manifest names the service kuraa.rendered, but its code never asks for it: leave it out']);
   });
 
+  it('sees a type reached through another type’s member: a backup kind’s credential is kuraa.host.credentials’, written with no name of it', () => {
+    const dir = join(import.meta.dirname, 'fixtures/acme-backup-kind');
+    const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: { requires: { [p: string]: string }; uses: { [p: string]: string } } }).kuraa;
+    expect(checkSources(dir, m)).toEqual([]);
+    expect(checkSources(dir, { ...m, requires: { 'kuraa.host': '6.0' } })).toEqual([
+      expect.stringMatching(/uses CredentialDeclaration \(kuraa\.host\.credentials 1\.0, .*src\/host\.ts:9\), but its manifest names no kuraa\.host\.credentials: "requires"/),
+    ]);
+  });
+
   it('asks nothing of an older major’s members, nor of a newer minor than it uses', () => {
     const used = { since: { 'kuraa.format': { version: '3.1' as const, member: 'x', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} };
     expect(versionProblems({ requires: { 'kuraa.format': '3.3' } }, used)).toEqual([]);

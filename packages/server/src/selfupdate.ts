@@ -22,10 +22,9 @@
 // `kuraa-host update` puts the latest release beside the others and names it in
 // `current`, which takes effect when the server next starts. With
 // `--auto-update`, the server looks every six hours, and once it has put one in
-// place, stops (saving everything) for its service manager to start it again:
-// at night (between 3 and 5), or at once if a device of a workspace already runs
-// a newer kuraa that does not sync with this one. Every release is taken, whatever
-// protocol it speaks (0284). `install --service` writes
+// place, stops at once (saving everything) for its service manager to start it
+// again (0477). Every release is taken, whatever protocol it speaks (0284).
+// `install --service` writes
 // the service (systemd on Linux, launchd on macOS) that does the starting.
 import { createHash, createPublicKey, verify as verifySignature, randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -493,31 +492,22 @@ export function installServer(o: { here: string; version: string; root: string; 
 /** How often a server with --auto-update looks. */
 const EVERY_MS = 6 * 3600_000;
 
-/** How long until the next quiet hour to restart in: between 3 and 5 at night, local time. */
-export function untilNight(now = new Date()): number {
-  const at = new Date(now);
-  at.setHours(3, 0, 0, 0);
-  if (at.getTime() <= now.getTime()) at.setDate(at.getDate() + 1);
-  return at.getTime() - now.getTime() + Math.floor(Math.random() * 2 * 3600_000);
-}
-
 /**
  * Keep a running server up to date (--auto-update): look a few minutes after
  * starting and every six hours, and put each newer release in place as it is
  * found, whatever protocol it speaks (0284): devices still on an older one
  * update themselves, and a server meant to stay on one version is not run with
- * --auto-update. Once one is in place, `restart` (the server stops, saving
- * everything, for its service manager to start it again) at night, or at once
- * when a device runs a newer kuraa that does not sync with this one (`newer`).
+ * --auto-update. Once one is in place, `restart` at once (the server stops,
+ * saving everything, for its service manager to start it again; 0477).
  */
 export function autoUpdate(o: {
   here: string;
   build: ServerBuild;
   log(m: string): void;
   restart(): void;
-  /** A device speaks a newer protocol it does not sync in: looked for now, and restarted to at once. */
+  /** A device speaks a newer protocol it does not sync in: looked for now. */
   newer(fn: () => void): void;
-  /** A device runs a newer release (0099): looked for now, restarting at night. */
+  /** A device runs a newer release (0099): looked for now, at most once an hour. */
   newerRelease?(fn: (version: string) => void): void;
   /** Where the latest release is found (tests); default: the build's repository. */
   latest?: () => Promise<Release | null>;
@@ -540,26 +530,9 @@ export function autoUpdate(o: {
   // Built without the release key (0052): any archive matching GitHub's checksum would be taken. Not unattended.
   if (!o.build.publicKey) return o.log('not updating itself: built without the release key, so an update could not be checked as the release’s');
   let ready: string | null = null;
-  let restartTimer: NodeJS.Timeout | undefined;
-  let outdated = false;
-  const restartSoon = () => {
-    if (!ready) return;
-    clearTimeout(restartTimer);
-    const ms = outdated ? 0 : untilNight();
-    if (ms) o.log(`kuraa ${ready} is in place; restarting to use it in ${Math.round(ms / 60_000)} minutes`);
-    restartTimer = setTimeout(() => {
-      o.log(`restarting to use kuraa ${ready}`);
-      o.restart();
-    }, ms);
-    restartTimer.unref();
-  };
   // What an older version kept of a release it held for its protocol (0112, before 0284): nothing now.
   rmSync(join(root, 'held'), { force: true });
-  o.newer(() => {
-    outdated = true;
-    restartSoon();
-    void look();
-  });
+  o.newer(() => void look());
   let looking = false;
   let lookedAt = 0;
   o.newerRelease?.((version) => {
@@ -574,8 +547,10 @@ export function autoUpdate(o: {
     try {
       const v = await updateFrom({ root, build: o.build, ...(o.latest ? { latest: o.latest } : {}), ...(o.fetch ? { fetch: o.fetch } : {}) });
       if (v) {
+        // In place: restarted to at once, not kept for a quiet hour (0477). The restart saves everything first.
         ready = v;
-        restartSoon();
+        o.log(`kuraa ${v} is in place: restarting to use it`);
+        o.restart();
       }
     } catch (e) {
       o.log(`looking for updates: ${(e as Error).message}`);

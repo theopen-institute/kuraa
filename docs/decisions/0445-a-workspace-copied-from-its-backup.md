@@ -54,3 +54,9 @@ And since 0440, the token the backup's site asks for is in your settings too.
 one refusing; the hub's copy of one of your workspaces (`openYours`) falling back to it; `backupSignIn`
 (shared-credentials.ts) for the token before any workspace is open; the list of your workspaces (`offered`) naming each
 one's backups; the app's menu, question, notice and welcome saying so.
+
+Where it was wrong (fixed 2026-12-07): the 15 seconds were passed to `copyFromDevice` as its `timeoutMs`, which was also
+its fetch retries' deadline, so a computer that let the copy in near the end of them, and was still weighing its vouch,
+had no time left to serve git: the copy stopped with a plain error, not `Unreached`, and the backup was never tried. Only
+the wait to be let in is shortened now; the fetch keeps its two minutes from the start
+(`packages/host/test/copy-from-device.test.ts`).

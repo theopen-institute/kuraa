@@ -264,7 +264,11 @@ export interface CopyOptions {
   /** Which computer this device is on, to the others in this process (node.ts): a seat is not the server's computer. */
   computer?: string;
   maxFetchBytes?: number;
-  /** How long to wait for the device copied from to let this one in. Default 2 minutes. */
+  /**
+   * How long to wait for the device copied from to let this one in. Default 2 minutes. Only the wait: once let in,
+   * the copy has its 2 minutes from the start to fetch (COPY_MS), however short this (0445: shortened where a backup
+   * is there to fall back on).
+   */
   timeoutMs?: number;
   log?: (m: string) => void;
   keep?: boolean;
@@ -318,7 +322,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   try {
     const waiting = new Set(candidates.map((d) => d.key));
     const accepted = new Promise<{ remote: string; name: string }>((resolveAccepted, reject) => {
-      const timer = setTimeout(() => reject(new Unreached(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? 120_000);
+      const timer = setTimeout(() => reject(new Unreached(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? COPY_MS);
       node.events.accepted = (link) => {
         if (!waiting.has(link.key) || !link.remote) return;
         clearTimeout(timer);
@@ -332,8 +336,10 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
         reject(new Error(`Could not copy the workspace: ${reason}`));
       };
     });
+    // The fetch's deadline is not the wait's: a device that let this one in just within a short wait (0445) may
+    // still be weighing its vouch, and is given the copy's whole time to serve git.
+    const until = Date.now() + Math.max(o.timeoutMs ?? COPY_MS, COPY_MS);
     await node.start(false);
-    const until = Date.now() + (o.timeoutMs ?? 120_000);
     const { remote, name: fromName } = await accepted;
     node.events = {};
     // Its hello taken here is not this one's taken there: the other may still be weighing what shows this device is
@@ -351,6 +357,9 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     if (!kept) await node.close();
   }
 }
+
+/** How long a copy from a device has (copyFromDevice): to be let in, by default, and to fetch, from its start. */
+const COPY_MS = 120_000;
 
 /** None of the devices a copy could come from answered in time (copyFromDevice): not one that refused. */
 export class Unreached extends Error {

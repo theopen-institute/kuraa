@@ -1698,7 +1698,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     />
 
     <AwaySignIn v-if="awayName" :hub="hubApi" :name="awayName" />
-    <SignInBeside v-if="signingInBeside" :hub="hubApi" :here="peopleHere" @done="signingInBeside = false; void peopleSignedIn.load()" @cancel="signingInBeside = false" />
+    <SignInBeside v-if="signingInBeside" :hub="hubApi" :here="peopleHere" @done="peopleSignedIn.started" @cancel="signingInBeside = false" />
     <SettingsDialog
       v-if="editingSettings && !awayName"
       :initial="settings"

@@ -201,6 +201,17 @@ Each a merge of its own.
    - **A window says whose it is**: their name in its title, said again as they are made or named (the hub telling the
      app, `PeopleOnHub.named`), and a thin band of their colour along the page's top, where several are signed in.
    - The wiki's page on the desktop app says it.
-6. **Switching on a phone**: its one window shows the page of whoever is chosen from the header's menu, each hub at its
-   address. The iOS plugin answers the platform's calls only from the app's own page (one port, KuraaPlugin.swift), so
-   it is to accept every hub's of the people signed in; built and tried on an iPhone, as the Swift cannot be here.
+6. **Switching on a phone**. *Built; the Swift only parsed here, untried on an iPhone.* Where the app shows everyone's
+   page in its one window (`DeviceHubOptions.oneWindow`, `GET /hub/api/people`'s `switches`):
+   - **The header's menu** is the computer's (step 5), choosing someone loading their page in the window
+     (`GET /hub/api/people/page?folder=`, their hub's address and code); someone signed in from **Sign in someone
+     else…** is shown at once, at their page. Signing out of a page beside the window's person's goes to the window's
+     person's page (`/people/page` without a folder), as nothing takes its place.
+   - **Each person's address kept**: someone signed in beside has their hub's port and code kept in their data
+     (`hub-address.json`, as on a computer), so their page keeps what it keeps by its address from one start to the
+     next.
+   - **The app answers each page**: the phone's host tells it the pages of everyone signed in as they change (`pages`),
+     and the plugin answers the platform's calls from any of them (`KuraaHost.pagePorts`), not only from the app's own
+     page.
+   - **Left for later**: the app starts at the window's person's page whoever was shown last; a link, a search result or
+     a notification of someone else's says whose it is (step 3) rather than switching to their page.

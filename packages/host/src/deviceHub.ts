@@ -50,6 +50,11 @@ export interface PeopleOnHub {
   show?(folder: string): void;
   /** This hub's person was made or named: who is signed in is told again, by name (step 5). */
   named?(): void;
+  /**
+   * The page of someone signed in here (0479, step 6), for an app showing everyone's in its one window (a phone's): their
+   * hub's address and access code; the window's person's where no folder is given. Null where theirs is not running.
+   */
+  pageOf?(folder?: string): Promise<{ url: string; token: string } | null>;
   /** This hub is one beside the window's person's (0479): signing out closes it alone, and nothing takes its place. */
   alongside?: boolean;
   /**
@@ -125,6 +130,8 @@ export interface DeviceHubOptions {
   changed?(): void;
   /** Show the window of someone signed in (0479, step 5): a computer's app, a window for each person. */
   show?(folder: string): void;
+  /** The app shows everyone's page in its one window, switching between them (0479, step 6: a phone's). */
+  oneWindow?: boolean;
   log(m: string): void;
 }
 
@@ -402,6 +409,7 @@ export class DeviceHub {
       },
       ...(this.o.show ? { show: this.o.show } : {}),
       named: () => this.tellChanged(),
+      ...(this.o.oneWindow ? { pageOf: (f?: string) => this.pageOf(f) } : {}),
       ...(alongside ? { alongside: true } : {}),
       whose: (o) => this.whose(folder, o),
       forget: (f, o) => this.forget(f, o),
@@ -431,6 +439,23 @@ export class DeviceHub {
       if (!this.stopped) this.tellChanged();
     })();
     return started;
+  }
+
+  /**
+   * The page of someone signed in (PeopleOnHub.pageOf): the window's person's (none given), or one beside them, their
+   * hub started again first where it was closed while memory was short.
+   */
+  private async pageOf(folder?: string): Promise<{ url: string; token: string } | null> {
+    const people = this.o.people!;
+    const window = people.signedIn();
+    if (folder === undefined || folder === window) {
+      const h = await this.whenRunning();
+      return h ? { url: h.url, token: h.token } : null;
+    }
+    if (!people.alsoSignedIn().includes(folder)) return null;
+    if (this.asleep.has(folder)) await this.wake(folder);
+    const h = this.others.get(folder);
+    return h ? { url: h.url, token: h.token } : null;
   }
 
   /** Whose a link, result or notification is, asked by the hub of `asking` (PeopleOnHub.whose). */

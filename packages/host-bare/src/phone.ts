@@ -18,7 +18,7 @@
 //                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -59,6 +59,33 @@ function free(port: number): Promise<boolean> {
     probe.once('error', () => resolve(false));
     probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
   });
+}
+
+/**
+ * Someone signed in beside the window's person (0479, step 6): their hub's port and access code kept in their data, as
+ * the app's are its own, so their page keeps what it keeps by its address from one start to the next. Their port taken
+ * meanwhile, any.
+ */
+async function besideAddress(data: string): Promise<{ port: number; token: string }> {
+  let kept: { port?: unknown; token?: unknown } = {};
+  try {
+    kept = JSON.parse(readFileSync(join(data, 'hub-address.json'), 'utf8')) as typeof kept;
+  } catch {
+    // None yet: their first start beside the others.
+  }
+  const token = typeof kept.token === 'string' && kept.token.length >= 16 ? kept.token : randomBytes(18).toString('base64url');
+  const port = typeof kept.port === 'number' && Number.isInteger(kept.port) && kept.port > 1024 && kept.port < 65_536 && (await free(kept.port)) ? kept.port : 0;
+  return { port, token };
+}
+
+/** Their hub's address kept for the next start (besideAddress). */
+function keepAddress(data: string, url: string, token: string): void {
+  try {
+    mkdirSync(data, { recursive: true });
+    writeFileSync(join(data, 'hub-address.json'), `${JSON.stringify({ port: Number(new URL(url).port), token })}\n`);
+  } catch {
+    // Kept or not, the hub runs; their page is a new one next time.
+  }
 }
 
 /** A line to the app: a JSON object (where the page is, why it failed, a line of its log, that it is suspended). */
@@ -208,8 +235,9 @@ async function main(): Promise<void> {
     const n = moveWorkspaces(registryOf(DevicePeople.dataOf(app, folder)), root, awayOf(folder), say);
     if (n) say(`${n} workspace${n === 1 ? '' : 's'} of someone signed out put out of the Files app's sight`);
   };
-  const startFor = (person: PersonStart) => {
+  const startFor = async (person: PersonStart) => {
     inSight(person);
+    const beside = person.alongside ? await besideAddress(person.data) : null;
     return startHub({
       registry: registryOf(person.data),
       // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
@@ -223,8 +251,8 @@ async function main(): Promise<void> {
       host: '127.0.0.1',
       // The window's on the app's port and code, whoever is in it; someone signed in beside them (0479) on any port,
       // with a code of their own.
-      port: person.alongside ? 0 : port,
-      token: person.alongside ? randomBytes(18).toString('base64url') : token,
+      port: beside ? beside.port : port,
+      token: beside ? beside.token : token,
       staticDir: env.KURAA_WEB_DIR,
       // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
       withoutComponents: true,
@@ -256,8 +284,13 @@ async function main(): Promise<void> {
     start: async (person) => {
       const h = await startFor(person);
       if (!person.alongside) port = Number(new URL(h.url).port) || port;
+      else keepAddress(person.data, h.url, h.token);
       return h;
     },
+    // Everyone's page in the app's one window, switching between them (0479, step 6).
+    oneWindow: true,
+    // The pages of everyone signed in, told the app as they change: it answers each (the platform's services).
+    changed: () => tell({ pages: device.all().map((h) => h.url) }),
     // Memory short: the hubs of those beside the window's person closed first (0479).
     memory,
     signedOut: outOfSight,

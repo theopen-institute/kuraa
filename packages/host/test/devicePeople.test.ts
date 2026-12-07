@@ -569,6 +569,43 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       await device.stop();
     }
   }, 60_000);
+
+  it('gives a phone’s one window the page of whoever is chosen: the window’s person’s, or one beside them (step 6)', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signIn(FIRST);
+    let port = 0;
+    const device = new DeviceHub({
+      people,
+      data,
+      oneWindow: true,
+      start: async (p) => {
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: p.alongside ? `tok-${p.folder}` : 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
+        if (!p.alongside) port = Number(new URL(h.url).port);
+        return h;
+      },
+      log: () => undefined,
+    });
+    const api = (url: string, token: string, path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
+    try {
+      const ada = await device.ensure();
+      const says = (await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { windows?: boolean; switches?: boolean };
+      expect([says.windows, says.switches]).toEqual([undefined, true]);
+      expect((await api(ada.url, 'tok', `/hub/api/people/page?folder=${grace}`)).status).toBe(404);
+      const g = (await (await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) })).json()) as { url: string; token: string };
+      expect(await (await api(ada.url, 'tok', `/hub/api/people/page?folder=${grace}`)).json()).toEqual(g);
+      // From Grace's page: the window's person's, none named; Ada's by her folder too.
+      expect(await (await api(g.url, g.token, '/hub/api/people/page')).json()).toEqual({ url: ada.url, token: 'tok' });
+      expect(await (await api(g.url, g.token, '/hub/api/people/page?folder=')).json()).toEqual({ url: ada.url, token: 'tok' });
+    } finally {
+      await device.stop();
+    }
+  }, 60_000);
 });
 
 describe('the device’s services by person (0479, step 3)', () => {

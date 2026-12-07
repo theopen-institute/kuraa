@@ -193,8 +193,10 @@ class KuraaPlugin: Plugin {
     let args = call["args"] as? [Any] ?? []
     DispatchQueue.main.async { [weak self] in
       let view = self?.view
-      // The page is always at a port of its own (47213), so its address names it.
-      guard let page = self?.page, let shown = view?.url, shown.scheme == page.scheme, shown.host == page.host, shown.port == page.port else {
+      // The page is always at a port of its own (47213), so its address names it; or the page of someone else signed in
+      // (0479, step 6), at their hub's port, as the host said.
+      let theirs = MainActor.assumeIsolated { KuraaHost.shared.pagePorts }
+      guard let page = self?.page, let shown = view?.url, shown.scheme == page.scheme, shown.host == page.host, shown.port == page.port || shown.port.map({ theirs.contains($0) }) == true else {
         return invoke.reject("Only Kuraa's own page may ask the app.")
       }
       PlatformServices.pageCall(service, method, args, from: view) { value, error in

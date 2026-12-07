@@ -49,8 +49,8 @@ while the app runs, their window closed or not. The **People** menu in the menu 
 menu bar icon's menu list everyone signed in, each bringing their window forward; each window has its person's
 name in its title and a thin band of their colour along its top. **Sign Out…** signs out the person of the window in
 front alone. Anyone using the computer's login can open everyone's windows and folders: a password on a person is
-left for later. Notifications, search results and links open in their person's window. On a phone, one person at a
-time for now.
+left for later. Notifications, search results and links open in their person's window. On a phone, the header's menu
+switches the app's one window to whoever is chosen, everyone's workspaces syncing meanwhile.
 
 **Settings…** is the client's dialog, as in a browser ([above](Using-Kuraa.md#settings)). What stays the
 desktop app's own: its native menus, the system's spell checker (with suggestions in the right-click

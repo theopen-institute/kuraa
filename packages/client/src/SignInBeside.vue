@@ -2,13 +2,14 @@
 // Sign in someone else… (0479, step 5): someone kept on this device, or someone new, signed in beside whoever is here,
 // in a window of their own (the app opens it as their hub starts). Nobody here is signed out.
 import { computed, ref } from 'vue';
-import type { HubApi, PeopleHere } from './hubApi.js';
+import type { HubApi, PeopleHere, PersonPage } from './hubApi.js';
 import { mayJoin } from './peopleSignedIn.js';
 import { S } from './strings.js';
 import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{ hub: HubApi; here: PeopleHere | null }>();
-const emit = defineEmits<{ done: []; cancel: [] }>();
+/** `done`: their hub's page, which a phone's one window shows (step 6). */
+const emit = defineEmits<{ done: [page: PersonPage]; cancel: [] }>();
 
 const kept = computed(() => mayJoin(props.here));
 /** The one being signed in (`''` someone new), while their hub starts. */
@@ -20,9 +21,7 @@ async function signIn(folder: string | null) {
   busy.value = folder ?? '';
   error.value = null;
   try {
-    if (folder === null) await props.hub.signInNew();
-    else await props.hub.signInAlso(folder);
-    emit('done');
+    emit('done', folder === null ? await props.hub.signInNew() : await props.hub.signInAlso(folder));
   } catch (e) {
     error.value = S.onDevice.signInFailed((e as Error).message);
     busy.value = null;

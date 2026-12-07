@@ -1,6 +1,7 @@
 // The theme editor's words (0212), in English: the language chosen in Settings › You where a pack gives them (0269).
 import { message, messages, type Template } from '@kuraa-writer/language-kit';
 import type { FaceKind, ThemeColour, ThemeFont, ThemeSize } from '@kuraa-writer/theme-kit';
+import type { SizeGroup } from './model.js';
 
 export const S = messages('theme-editor', {
   label: 'Theme editor',
@@ -104,9 +105,13 @@ export const S = messages('theme-editor', {
   marksLegend: 'Markdown',
   marks: 'Show Markdown’s marks',
   marksAbout: 'Shows the Markdown around **bold**, *italic*, `code`, [links](address) and # headings, dimmed, for show only.',
-  sizesLegend: 'Sizes',
-  sizesAbout: 'The same in light and dark.',
-  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-measure': 'Line length', 'doc-headings': 'Headings', 'ui-text': 'Interface text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
+  // A theme's sizes in two groups: a document's, and the app's around it (the sidebar, menus, bars).
+  sizeGroups: { document: 'Document', interface: 'Interface' } as Record<SizeGroup, string>,
+  sizeGroupsAbout: {
+    document: 'A document’s text, as you write and read it. The same in light and dark.',
+    interface: 'The app around your documents: the sidebar, menus, bars and dialogs. The same in light and dark.',
+  } as Record<SizeGroup, string>,
+  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-measure': 'Line length', 'doc-headings': 'Headings', 'ui-text': 'Text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
   sizeShown: {
     'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-measure': message('{n, number} characters', 'n'),
     // Factors, as a share of the app's own.

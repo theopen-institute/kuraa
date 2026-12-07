@@ -8,7 +8,7 @@ import { strToU8, zipSync } from 'fflate';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { droppedFiles, type PageDrag, type PickedFile, type PlatformFile, type ThemeEditorContext } from '@kuraa-writer/page-kit';
 import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/theme-kit';
-import { GROUPS, draftOf, familiesOf, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily, type Draft } from './model.js';
+import { GROUPS, SIZE_GROUPS, draftOf, familiesOf, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily, type Draft } from './model.js';
 import { readFont } from './read.js';
 import { Steps, historyKey } from './steps.js';
 import { S } from './strings.js';
@@ -573,17 +573,18 @@ function saveToFile() {
       <p v-if="fontsMissing" class="theme-editor-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
     </fieldset>
 
-    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-sizes">
-      <legend>{{ S.sizesLegend }}</legend>
-      <p class="menu-facts">{{ S.sizesAbout }}</p>
-      <div v-for="(bounds, z) in THEME_SIZES" :key="z" class="theme-editor-size" :data-testid="`theme-editor-size-${z}`">
+    <!-- A document's sizes and the interface's apart, so that the app's (the sidebar's text) are not taken for a document's. -->
+    <fieldset v-for="group in SIZE_GROUPS" :key="group.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-sizes-${group.id}`">
+      <legend>{{ S.sizeGroups[group.id] }}</legend>
+      <p class="menu-facts">{{ S.sizeGroupsAbout[group.id] }}</p>
+      <div v-for="z in group.sizes" :key="z" class="theme-editor-size" :data-testid="`theme-editor-size-${z}`">
         <label :for="`te-size-${z}`" class="theme-editor-colour-name">{{ S.sizes[z] }}</label>
         <input
           :id="`te-size-${z}`"
           type="range"
-          :min="bounds.least"
-          :max="bounds.most"
-          :step="bounds.step"
+          :min="THEME_SIZES[z].least"
+          :max="THEME_SIZES[z].most"
+          :step="THEME_SIZES[z].step"
           :value="sizeOf(z)"
           :data-testid="`theme-editor-range-${z}`"
           @input="setSize(z, Number(($event.target as HTMLInputElement).value))"

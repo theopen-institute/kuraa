@@ -900,6 +900,8 @@ export const S = {
     removeFromWorkspace: 'Remove from workspace…',
     removeAbout: 'It stops syncing here and deletes its copy; you can invite it back later.',
     holdsMine: 'Holds your latest work.',
+    /** It lacks your latest work, for a moment only: on its way (0459). */
+    takingMine: 'Taking in your latest work…',
     /** How it says it stands (0121): room on its disk, when it last took in work. */
     health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
     lowOnSpace: 'It has stopped taking in work: less than 1 GB is free on its disk. Make room there, or move it to a larger disk.',

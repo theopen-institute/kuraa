@@ -1,4 +1,4 @@
-// What the EPUB view says and keeps (0458), apart from the DOM: its contents as a list, where the reader is, the size
+// What the EPUB view says and keeps (0460), apart from the DOM: its contents as a list, where the reader is, the size
 // of its type, whether a book is locked, the place kept with its tab. Tested on their own (test/epub.test.ts).
 
 /** A heading of a book's contents, as its navigation document names it (foliate-js's `book.toc`). */

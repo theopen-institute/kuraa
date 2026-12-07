@@ -1,4 +1,4 @@
-// EPUBs, a shown type (0458): which files they are, and what their view lists, says and keeps.
+// EPUBs, a shown type (0460): which files they are, and what their view lists, says and keeps.
 import { describe, expect, it } from 'vitest';
 import { isShownType, shownTypeFor } from '@kuraa-writer/kernel';
 import { epubFile, epubIcon } from '../src/index.js';

@@ -1,4 +1,4 @@
-// What this format uses of foliate-js (0458), which is plain JavaScript with no types of its own.
+// What this format uses of foliate-js (0460), which is plain JavaScript with no types of its own.
 declare module 'foliate-js/epub.js' {
   export class EPUB {
     constructor(loader: {

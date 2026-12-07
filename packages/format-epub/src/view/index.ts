@@ -1,4 +1,4 @@
-// What an EPUB does in the client (0458): the book laid out in pages by foliate-js, once its bytes have come from the
+// What an EPUB does in the client (0460): the book laid out in pages by foliate-js, once its bytes have come from the
 // host. Browser only; the host never loads this.
 import { createApp, h } from 'vue';
 import type { FormatView } from '@kuraa-writer/format-kit';

@@ -95,4 +95,4 @@ row in Settings › Components has the host's switch and no *Formatting* switch 
   its passages, named by page, quote and place in its text.
 - ~~**Searching a PDF's text**~~, which pdf.js could read: decided in [0213](0213-search-finds-text-in-pdfs.md), the
   format reading its text on the host and search finding words in it. Still open: the file's own versions in History.
-- **Other shown types**: images (since [0209](0209-images-a-format-shown-as-they-are.md)), and EPUBs (since [0458](0458-epubs-a-format-shown-as-it-is.md)), fit the same contract.
+- **Other shown types**: images (since [0209](0209-images-a-format-shown-as-they-are.md)), and EPUBs (since [0460](0460-epubs-a-format-shown-as-it-is.md)), fit the same contract.

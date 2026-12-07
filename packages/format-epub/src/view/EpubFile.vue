@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// An EPUB of the workspace, read (0458): fetched from the host, opened by foliate-js and laid out a page at a time
+// An EPUB of the workspace, read (0460): fetched from the host, opened by foliate-js and laid out a page at a time
 // (in two columns where the pane is wide) or as one scrolled column, in the app's colour, in a size of type chosen.
 // Above it: its title, its contents to go to a heading, ‹ › a page (the arrow keys, Page Up and Down; a swipe on a
 // touch screen), how far through it is, the type smaller or larger, and Pages or Scroll. Where it was left, and how it

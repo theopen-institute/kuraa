@@ -1,4 +1,4 @@
-// EPUBs as files of their own (0458): one in the workspace opens from the file list and is read, a page at a time or
+// EPUBs as files of their own (0460): one in the workspace opens from the file list and is read, a page at a time or
 // scrolled, by its contents, its type smaller or larger, never edited; nothing in it runs and nothing it names on the
 // web is fetched; a locked book and a damaged one are said to be so.
 import { expect, test, type Frame, type Page } from '@playwright/test';
@@ -61,7 +61,7 @@ function book(extra: [string, string][] = []): Buffer {
     ...extra,
     ['OEBPS/content.opf', `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-<dc:identifier id="id">urn:uuid:5b0c4a0e-0458-4f00-9e00-000000000458</dc:identifier><dc:title>The Test Voyage</dc:title><dc:language>en</dc:language>
+<dc:identifier id="id">urn:uuid:5b0c4a0e-0460-4f00-9e00-000000000460</dc:identifier><dc:title>The Test Voyage</dc:title><dc:language>en</dc:language>
 <meta property="dcterms:modified">2026-12-07T00:00:00Z</meta></metadata>
 <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
 <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml" properties="scripted"/><item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/>

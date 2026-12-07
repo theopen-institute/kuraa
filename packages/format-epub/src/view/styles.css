@@ -1,4 +1,4 @@
-/* The EPUB format's look (0458, 0428 §5): its view's, its page half's `styles`; every class format-epub-…. */
+/* The EPUB format's look (0460, 0428 §5): its view's, its page half's `styles`; every class format-epub-…. */
 .format-epub-file { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
 /* One line of a height of its own, whatever is on it: the book under it is not laid out again as its controls come. */
 .format-epub-bar { display: flex; align-items: center; gap: var(--sp-8); height: 36px; box-sizing: border-box; flex: none; padding: 0 var(--sp-12); border-bottom: 1px solid var(--border); background: var(--bg); font-size: var(--fs-12); overflow-x: auto; overflow-y: hidden; white-space: nowrap; }

@@ -1,4 +1,4 @@
-// A book opened from its bytes (0458), by foliate-js: its zip read, its package and contents parsed, each chapter
+// A book opened from its bytes (0460), by foliate-js: its zip read, its package and contents parsed, each chapter
 // made ready to draw, nothing in it run. Only an EPUB: foliate-js reads PDFs, MOBI, FB2 and comics too, which its own
 // `makeBook` would pick by sniffing; here a file is an EPUB because its format claimed it, as 0198 decides by name.
 //

@@ -1,4 +1,4 @@
-// EPUBs in the workspace (0458): a shown type, as PDFs (0198) and images (0209) are, a book shown as it is and never
+// EPUBs in the workspace (0460): a shown type, as PDFs (0198) and images (0209) are, a book shown as it is and never
 // edited. The core says which files it shows and how they look in the file list; the host and the client both load
 // it. What it does in the client, the book laid out in pages by foliate-js, is its view module (./view), which the
 // host never loads.

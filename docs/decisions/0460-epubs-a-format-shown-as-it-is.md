@@ -1,4 +1,4 @@
-# 0458 · EPUBs: a format shown as it is, read as a book
+# 0460 · EPUBs: a format shown as it is, read as a book
 
 **Status: built (step 1: read).** An EPUB in the workspace opens in Kuraa: clicked in the file list, it is shown in
 the main area as a book, laid out a page at a time or as one scrolled column, gone through by its contents. It is

@@ -1,6 +1,7 @@
 // The web shell: the client with the standard formats (the same ones the host
 // loads), their page halves (editor and view modules, 0428 §1), the standard features' client halves,
-// and Kuraa's own block renderer (Mermaid: 0242, passed in as the rest are).
+// and Kuraa's own block renderers (Mermaid: 0242; DAGitty: 0475, its library downloaded when first asked for), passed
+// in as the rest are.
 // First: whose storage in this browser the app and its components use (0173), before any of them loads.
 import { personHere } from './scope.js';
 // Then the person's language (0269), before anything reads a word: the app's, and every component's.
@@ -12,6 +13,7 @@ import { standardPages } from '@kuraa-writer/formats/editor';
 import { standardFeatureClients } from '@kuraa-writer/features/client';
 import { standardManifests } from '@kuraa-writer/features/manifests';
 import { mermaidRenderer } from '@kuraa-writer/blocks-mermaid';
+import { dagittyRenderer } from '@kuraa-writer/blocks-dagitty';
 import { resolveShell } from './shell.js';
 
 const features: Record<string, Page> = { ...standardFeatureClients };
@@ -24,4 +26,4 @@ const { shell, overrides, defaults: given } = resolveShell();
 // git identity, a link's): the welcome asks who it is, and offers those kept here.
 const defaults = personHere() ? {} : given;
 // Their manifests with them (0403), for the parts started before the host has said (the editor's: 0423 step 4).
-mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: standardManifests, blocks: [mermaidRenderer], shell, overrides, defaults });
+mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: standardManifests, blocks: [mermaidRenderer, dagittyRenderer], shell, overrides, defaults });

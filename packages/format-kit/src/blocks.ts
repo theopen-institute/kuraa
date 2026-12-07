@@ -34,6 +34,38 @@ export interface BlockRenderOptions {
    * never take each other's.
    */
   id: string;
+  /**
+   * Where each download it `needs` is served to the page (0475), by its id: a URL ending in `/`, its files below it
+   * (`${downloads.dagitty}dagitty.js`), loaded from the page's own origin, as its policy allows (`<script src>`). Given
+   * only once each is on this computer; a renderer that needs none is given none.
+   * @since kuraa.block 1.2
+   */
+  downloads?: { [id: string]: string };
+}
+
+/**
+ * What a renderer is told as the person changes a block from its drawing (`BlockRenderer.edit`, 0475): what drawing
+ * it is told, and how it changes the block.
+ * @since kuraa.block 1.2
+ */
+export interface BlockEditOptions extends BlockRenderOptions {
+  /**
+   * The block's text, changed: its whole text, as the renderer writes it, put in place of the block's, one step for
+   * Undo. The renderer is not told of its own change again (`BlockEditing.update`).
+   */
+  change(text: string): void;
+}
+
+/**
+ * A block being changed from its drawing (`BlockRenderer.edit`): told when the block's text changes otherwise (typed,
+ * undone, someone else's), and closed when the person is done.
+ * @since kuraa.block 1.2
+ */
+export interface BlockEditing {
+  /** The block's text, changed otherwise than by the renderer's `change`: shown as it now is. */
+  update(text: string): void;
+  /** The person is done, or the block is gone: what it put in the element, and listened to, taken away. */
+  destroy(): void;
 }
 
 /**
@@ -68,6 +100,23 @@ export interface BlockRenderer {
   render(text: string, o: BlockRenderOptions): Promise<BlockDrawing>;
   /** The open-source projects it rests on, for Settings › Acknowledgments (0267). @since kuraa.block 1.1 */
   acknowledges?: Acknowledgment[];
+  /**
+   * What it needs on this computer before it draws (0475): downloads by their ids (`kuraa.host.downloads`, a host
+   * half's, usually its own component's). Until each is there, a block is shown as its text, with what would be
+   * downloaded and a button to download it; once there, `render` and `edit` are given where each is served
+   * (`BlockRenderOptions.downloads`). Nothing is fetched without the person asking.
+   * @since kuraa.block 1.2
+   */
+  needs?: string[];
+  /**
+   * The block changed from its drawing (0475): given an element in the page to draw into, which the person works in (a
+   * diagram's nodes dragged, joined, named), the renderer writes the block's text anew with each change
+   * (`o.change`). Called when the person clicks the drawing of a block they may change; the drawing shown otherwise is
+   * `render`'s, checked. What it puts in the element is not checked as a drawing is: it is the renderer's own page
+   * code, as a component's page part is. Without `edit`, a click on the drawing shows the block's text.
+   * @since kuraa.block 1.2
+   */
+  edit?(el: HTMLElement, text: string, o: BlockEditOptions): BlockEditing;
 }
 
 /** A block renderer, marked as one: it stamps no version (0403), the manifest says it. */

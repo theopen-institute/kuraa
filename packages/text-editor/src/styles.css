@@ -253,6 +253,13 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-code-node.editor-editing .editor-code-drawing { border-top: 1px solid var(--border); }
 .editor-code-drawing > svg { max-width: 100%; height: auto; }
 .editor-code-drawing > .editor-drawing-error { text-align: left; margin: 0; cursor: text; }
+/* A block changed from its drawing (0475): the renderer's editor in place of the drawing, its text hidden meanwhile. */
+.editor-code-node.editor-visual > .cm-editor { display: none !important; }
+.editor-code-node.editor-visual .editor-code-drawing { cursor: default; padding: 0; border-top: 1px solid var(--border); }
+.editor-drawing-editor { text-align: left; outline: none; }
+/* What its renderer needs downloaded first (0475). */
+.editor-drawing-needs { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; text-align: left; cursor: default; color: var(--muted); }
+.editor-drawing-needs > p { margin: 0; }
 .editor-code-node .cm-gutters { background: transparent; border-right: 1px solid var(--border); }
 
 .editor-source { height: 100%; }

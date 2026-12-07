@@ -623,7 +623,21 @@ interface Download {
     }): Promise<void>;
     /** Remove what was fetched (a copy something else carries stays). */
     remove(): Promise<void>;
+    /**
+     * Where one of its files that pages may load is on this computer, while it is (0475: a block renderer's library,
+     * loaded as a script from the page's own origin): its whole path, or null (not one it serves, or not here). The host
+     * serves such a file at `downloads/<id>/<file>` beside the page, to anyone who asks for it, without the workspace's
+     * token: only what is public anyway (a library's code), never anything of the person's. A file's name is plain: letters,
+     * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`.
+     * @since kuraa.host.downloads 1.1
+     */
+    served?(file: string): Promise<string | null>;
 }
+/**
+ * A file's name as a download serves one to pages (`Download.served`): plain, of a kind a page loads.
+ * @since kuraa.host.downloads 1.1
+ */
+declare const SERVED_FILE: RegExp;
 /**
  * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes.
  * @since kuraa.host.downloads 1.0
@@ -665,7 +679,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.host': "6.2";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.host.credentials': "1.1";
-    readonly 'kuraa.host.downloads': "1.0";
+    readonly 'kuraa.host.downloads': "1.1";
     readonly 'kuraa.linked-documents': "1.0";
     readonly 'kuraa.workspace-index': "1.0";
     readonly 'kuraa.runs': "1.0";
@@ -2113,5 +2127,5 @@ interface DocumentTypesService {
  */
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
+export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
 export type { BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };

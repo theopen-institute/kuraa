@@ -27,7 +27,7 @@ export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, Window
 export { definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageContext5, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, SHELL_SURFACES_2, surfaceIdOf, type NavigationRegion, type Surface, type Surface1, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
-export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlocksService, type FormatsService, type FormatsService1 } from './formats.js';
+export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlockEditor, type BlockNeed, type BlocksService, type FormatsService, type FormatsService1 } from './formats.js';
 export { foldCase, matchInText, occurrences } from './matches.js';
 export { KURAA_BACKUPS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_TOOLS, type CoreServicePoint } from './services.js';
 export { KURAA_ROOMS, type Room, type RoomPeer, type RoomStanding, type RoomsService, type RoomsService1 } from './rooms.js';

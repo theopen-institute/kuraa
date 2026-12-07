@@ -4,9 +4,11 @@
 // in Kuraa's own light theme, sent to the host, which checks it again and keeps it (0196: the page draws, the host
 // keeps), so that an export or Preview shows the block as it is drawn here.
 import { blockLanguage, drawingText, type BlockRenderer, type BlockRenderOptions } from '@kuraa-writer/format-kit';
-import type { BlocksService } from '@kuraa-writer/page-kit';
+import type { BlockNeed, BlocksService } from '@kuraa-writer/page-kit';
 import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
+import type { ToolInfo } from './apiTypes.js';
+import { S } from './strings.js';
 
 /** A block drawn: SVG checked, or what is wrong (the block's, or the renderer's). */
 export type Drawn = { svg: string } | { error: string };
@@ -80,6 +82,106 @@ const drawingId = (r: BlockRenderer, language: string, text: string, o: Omit<Blo
 const drawings = new Map<string, Promise<Drawn>>();
 const MAX_KEPT_HERE = 200;
 
+// --- What renderers need downloaded (0475) ------------------------------------------------------------------------
+
+/** The host's downloads, as the blocks are given them (the open workspace's: its tools' list, and where it serves files). */
+export interface BlockDownloads {
+  list(): Promise<{ tools: Pick<ToolInfo, 'id' | 'label' | 'state' | 'downloadBytes' | 'error' | 'unavailable'>[] }>;
+  /** Start one (or join it under way). */
+  download(id: string): Promise<{ ok: boolean; message: string }>;
+  /** Be told when the host says one changed (fetched, removed). Returns how to stop. */
+  onChanged(fn: () => void): () => void;
+  /** The workspace's address, which a download's files are served under (`<base>/downloads/<id>/<file>`). */
+  base(): string;
+}
+
+let hostDownloads: BlockDownloads | null = null;
+let listed: Promise<Map<string, Pick<ToolInfo, 'id' | 'label' | 'state' | 'downloadBytes' | 'error' | 'unavailable'>>> | null = null;
+
+/** The downloads, as the host says they stand: read once until one changes. */
+function downloadStates() {
+  const d = hostDownloads;
+  if (!d) return Promise.resolve(new Map());
+  return (listed ??= d.list().then((l) => new Map(l.tools.map((t) => [t.id, t])), (e: Error) => {
+    listed = null;
+    throw e;
+  }));
+}
+
+/** What a renderer needs that is not on this computer: each as people know it. */
+async function missing(r: BlockRenderer): Promise<BlockNeed[]> {
+  if (!r.needs?.length) return [];
+  if (!hostDownloads) return r.needs.map((id) => ({ id, label: id, bytes: 0, unavailable: S.blocks.noHost }));
+  const states = await downloadStates();
+  return r.needs.flatMap((id) => {
+    const t = states.get(id);
+    if (!t) return [{ id, label: id, bytes: 0, unavailable: S.blocks.unknownDownload(r.label, id) }];
+    return t.state === 'ready' ? [] : [{ id, label: t.label, bytes: t.downloadBytes, unavailable: t.unavailable }];
+  });
+}
+
+/** Where each download a renderer needs is served, once all are here; null where one is not. */
+async function downloadsOf(r: BlockRenderer): Promise<{ [id: string]: string } | null> {
+  if (!r.needs?.length) return {};
+  if ((await missing(r)).length || !hostDownloads) return null;
+  const base = hostDownloads.base().replace(/\/$/, '');
+  return Object.fromEntries(r.needs.map((id) => [id, `${base}/downloads/${encodeURIComponent(id)}/`]));
+}
+
+/** Fetch what a renderer needs, at the person's asking: resolves once all is here. */
+async function fetchNeeds(r: BlockRenderer): Promise<void> {
+  const d = hostDownloads;
+  if (!d) throw new Error(S.blocks.noHost);
+  for (const need of await missing(r)) {
+    if (need.unavailable) throw new Error(need.unavailable);
+    const started = await d.download(need.id);
+    if (!started.ok) throw new Error(started.message);
+  }
+  // Until the host says each is here, or that it failed: told as it changes, and asked again now and then besides.
+  await new Promise<void>((resolve, reject) => {
+    let stop = () => undefined as unknown;
+    const timer = setInterval(() => void look(), 1500);
+    const look = async () => {
+      listed = null;
+      try {
+        const states = await downloadStates();
+        const failed = (r.needs ?? []).map((id) => states.get(id)).find((t) => t && t.state === 'absent' && t.error);
+        if (failed) throw new Error(failed.error!);
+        if (!(await missing(r)).length) {
+          done();
+          resolve();
+        }
+      } catch (e) {
+        done();
+        reject(e as Error);
+      }
+    };
+    const done = () => {
+      clearInterval(timer);
+      stop();
+    };
+    stop = d.onChanged(() => void look());
+  });
+}
+
+/**
+ * The host's downloads, for renderers that need one (0475): the open workspace's, as App gives them; drawn again when one
+ * comes or goes.
+ */
+export function useBlockDownloads(d: BlockDownloads): () => void {
+  hostDownloads = d;
+  listed = null;
+  const stop = d.onChanged(() => {
+    listed = null;
+    for (const fn of [...changed]) fn();
+  });
+  return () => {
+    stop();
+    if (hostDownloads === d) hostDownloads = null;
+    listed = null;
+  };
+}
+
 /** A block drawn by its renderer, checked; the same drawing once for each text and theme while the page is open. */
 export function drawBlock(r: BlockRenderer, language: string, text: string, o: Omit<BlockRenderOptions, 'id'>): Promise<Drawn> {
   const t = drawingText(text);
@@ -89,7 +191,13 @@ export function drawBlock(r: BlockRenderer, language: string, text: string, o: O
   const made = (async (): Promise<Drawn> => {
     let d;
     try {
-      d = await r.render(t, { ...o, id });
+      const downloads = await downloadsOf(r);
+      if (!downloads) {
+        // Not kept: drawn once what it needs is here.
+        drawings.delete(id);
+        return { error: S.blocks.needs(r.label, (await missing(r)).map((n) => n.label).join(', ')) };
+      }
+      d = await r.render(t, { ...o, id, ...(r.needs?.length ? { downloads } : {}) });
     } catch (e) {
       return { error: (e as Error)?.message || String(e) };
     }
@@ -120,7 +228,11 @@ export async function keepBlock(r: BlockRenderer, language: string, text: string
   if (sent.has(key)) return;
   sent.add(key);
   const d = await drawBlock(r, language, t, { ...keptTheme(), width: 680 });
-  if (!('svg' in d)) return;
+  if (!('svg' in d)) {
+    // Tried again when it is next drawn: what it needs may have come (0475); what it says wrong is not drawn again.
+    sent.delete(key);
+    return;
+  }
   await send({ language, text: t, renderer: r.id, version: r.version, svg: d.svg }).catch((e: Error) => {
     sent.delete(key);
     console.warn(`[kuraa] a ${language} block's drawing was not kept for renders: ${e.message}`);
@@ -139,7 +251,7 @@ export function blocksService(send: (d: KeptDrawing) => Promise<unknown>): Block
   return {
     claims: (info, engineRuns) => {
       const c = rendererFor(info, engineRuns);
-      return c ? { renderer: c.renderer.id, label: c.renderer.label, language: c.language } : null;
+      return c ? { renderer: c.renderer.id, label: c.renderer.label, language: c.language, edits: typeof c.renderer.edit === 'function' } : null;
     },
     draw: async (claim, text, width) => {
       const r = byId(claim.renderer);
@@ -148,6 +260,27 @@ export function blocksService(send: (d: KeptDrawing) => Promise<unknown>): Block
     keep: (claim, text) => {
       const r = byId(claim.renderer);
       if (r) void keepBlock(r, claim.language, text, send);
+    },
+    needs: async (claim) => {
+      const r = byId(claim.renderer);
+      return r ? missing(r) : [];
+    },
+    fetch: async (claim) => {
+      const r = byId(claim.renderer);
+      if (!r) return;
+      await fetchNeeds(r);
+      // Every block it draws, drawn again now that it can be.
+      listed = null;
+      for (const fn of [...changed]) fn();
+    },
+    edit: async (claim, el, text, width, change) => {
+      const r = byId(claim.renderer);
+      if (!r?.edit) return null;
+      const downloads = await downloadsOf(r);
+      if (!downloads) return null;
+      const t = drawingText(text);
+      const o = { ...shownTheme(), width };
+      return r.edit(el, t, { ...o, id: drawingId(r, claim.language, t, o), ...(r.needs?.length ? { downloads } : {}), change });
     },
     onChange: (fn) => {
       const themes = onDrawingTheme(fn);

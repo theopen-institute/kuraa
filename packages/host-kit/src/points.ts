@@ -29,8 +29,9 @@ export const POINTS = Object.freeze({
   // to do where it was made, should it be in someone else's hands (`revoke`, 0474).
   'kuraa.host.credentials': '1.1', // service point
   // What a feature fetches when first needed (0427 §5: `HostFeature.downloads`), and a part's `download(id)`; the
-  // declaration's shape, which a renderer declares too (run-kit's `downloads`).
-  'kuraa.host.downloads': '1.0', // service point
+  // declaration's shape, which a renderer declares too (run-kit's `downloads`). 1.1: files of it pages may load
+  // (`served`, 0475).
+  'kuraa.host.downloads': '1.1', // service point
   // The core's services to host halves (0403, step 3), each a point of its own, which a host half asks for
   // (`ctx.service`): documents linked, the workspace's index, runs, what the core renders as a feature sends it on and
   // the workspace as a PDF's origin names it (0427 §5), and a document type by its id (0426 H6; apart from the page's

@@ -1302,7 +1302,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.sync-state': "1.0";
     readonly 'kuraa.rooms': "2.0";
     readonly 'kuraa.formats': "2.0";
-    readonly 'kuraa.blocks': "1.0";
+    readonly 'kuraa.blocks': "1.1";
     readonly 'kuraa.backups': "1.0";
 }>;
 /**
@@ -1579,6 +1579,8 @@ interface BlockClaim {
     readonly label: string;
     /** The block's language, as its info string says it (`mermaid` for ```mermaid and ```{mermaid}). */
     readonly language: string;
+    /** Whether the block can be changed from its drawing (0475: its renderer's `edit`). @since kuraa.blocks 1.1 */
+    readonly edits?: boolean;
 }
 /** A block drawn (`BlocksService.draw`): SVG, checked, or what is wrong (the block's, or the renderer's). @since kuraa.blocks 1.0 */
 type BlockDrawn = {
@@ -1604,8 +1606,48 @@ interface BlocksService {
      * document with no file yet; what fails to draw is not kept (the block is rendered as its text).
      */
     keep(claim: BlockClaim, text: string): void;
-    /** Be told when a renderer came, or the theme shown changed (the system's scheme, the person's theme): drawn again. Returns how to stop. */
+    /**
+     * Be told when a renderer came, the theme shown changed (the system's scheme, the person's theme), or a download a
+     * renderer needs came or went (1.1): drawn again. Returns how to stop.
+     */
     onChange(fn: () => void): () => void;
+    /**
+     * What the block's renderer needs that is not on this computer yet (0475: its `needs`, downloads), each as people
+     * know it and roughly how much it downloads, and why it cannot be fetched here where it cannot; empty where nothing
+     * is missing. Until it is, `draw` says what is missing as its error.
+     * @since kuraa.blocks 1.1
+     */
+    needs(claim: BlockClaim): Promise<BlockNeed[]>;
+    /**
+     * Fetch what the block's renderer needs (`needs`), at the person's asking: resolves once all is there, rejects,
+     * saying why, where it could not be. `onChange` tells the blocks drawn by it to draw again.
+     * @since kuraa.blocks 1.1
+     */
+    fetch(claim: BlockClaim): Promise<void>;
+    /**
+     * The block changed from its drawing (0475), where its renderer can (`BlockClaim.edits`) and has all it needs: it
+     * draws into `el`, and `change` is given the block's whole text with each change the person makes there. Null where
+     * it cannot (no editing, something missing, the renderer gone).
+     * @since kuraa.blocks 1.1
+     */
+    edit(claim: BlockClaim, el: HTMLElement, text: string, width: number, change: (text: string) => void): Promise<BlockEditor | null>;
+}
+/** Something a block's renderer needs on this computer first (`BlocksService.needs`, 0475). @since kuraa.blocks 1.1 */
+interface BlockNeed {
+    /** The download's id, and what people call it. */
+    readonly id: string;
+    readonly label: string;
+    /** Roughly how much it downloads, in bytes. */
+    readonly bytes: number;
+    /** Why it cannot be fetched on this device, where it cannot (a phone's); null where it can. */
+    readonly unavailable: string | null;
+}
+/** A block being changed from its drawing (`BlocksService.edit`, 0475). @since kuraa.blocks 1.1 */
+interface BlockEditor {
+    /** The block's text changed otherwise (typed, undone, someone else's): shown as it now is. */
+    update(text: string): void;
+    /** Done: what it drew taken away. */
+    destroy(): void;
 }
 
 /** A feature's settings for the workspace (its manifest's own), committed for everyone in it. */
@@ -3340,4 +3382,4 @@ declare function droppedItems(items: Iterable<DataTransferItem>): DroppedItem[];
 declare function droppedFiles(items: readonly DroppedItem[]): Promise<DroppedFile[]>;
 
 export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

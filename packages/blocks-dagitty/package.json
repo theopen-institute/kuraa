@@ -1,0 +1,43 @@
+{
+  "name": "@kuraa-writer/blocks-dagitty",
+  "version": "0.1.0",
+  "description": "A ```dagitty block drawn as its causal diagram (a DAG), and changed from the diagram itself (0475). DAGitty's library is fetched at the person's asking, never shipped with Kuraa: it is GPL.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "blocks-dagitty",
+    "label": "DAGitty",
+    "description": "Causal diagrams (DAGs) written in DAGitty's language, drawn in documents and changed by dragging, joining and naming their variables. DAGitty's library is downloaded when you first ask for it.",
+    "scope": "person",
+    "onByDefault": true,
+    "page": "./src/index.ts",
+    "host": "./src/host.ts",
+    "runtimes": [
+      "node"
+    ],
+    "brings": {
+      "blocks": ["dagitty"],
+      "features": ["blocks-dagitty"]
+    },
+    "requires": {
+      "kuraa.block": "1.2",
+      "kuraa.host": "6.0",
+      "kuraa.host.downloads": "1.1"
+    },
+    "hosts": [
+      "raw.githubusercontent.com"
+    ],
+    "may": [
+      "network"
+    ]
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@kuraa-writer/format-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*"
+  }
+}

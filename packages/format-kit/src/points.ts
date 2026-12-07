@@ -18,7 +18,9 @@ export const POINTS = Object.freeze({
   // offers (`FormatPage.services`).
   'kuraa.format': '4.1', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
-  'kuraa.block': '1.1', // contribution point, passed on by kuraa.blocks
+  // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
+  // drawing (`edit`).
+  'kuraa.block': '1.2', // contribution point, passed on by kuraa.blocks
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

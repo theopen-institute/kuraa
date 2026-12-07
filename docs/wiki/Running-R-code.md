@@ -12,6 +12,16 @@ Every code block, a chunk or not, has **Copy** and **Delete** at the right of it
 a deleted block back), and Backspace in an empty block takes it away. A block drawn (a Mermaid
 diagram) shows its header once it is clicked.
 
+A `dagitty` block is drawn as its causal diagram by DAGitty ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md)),
+and is changed in the drawing itself: a click on it opens it to be changed there, and each change is written into the
+block's text (DAGitty's own form of it, with each variable's place). Drag a variable to move it, click empty space to
+add one, click one variable and then another to draw an arrow (again to take it away); with the pointer on a variable,
+E, O, A and U make it the exposure, the outcome, adjusted or unobserved, R renames it and D deletes it. ⌘Z undoes there
+as in the text; **Code** at the block's header changes it as text instead, **Drawing** goes back, and Esc leaves it.
+DAGitty is GPL, so Kuraa does not carry it: the first `dagitty` block offers to **Download** it (200 KB, from
+DAGitty's own repository, checked, kept once per computer and listed with the host's other downloads in Settings ›
+Components › Host). Where nothing can be downloaded (a phone), the block shows its text and says why.
+
 In a shared workspace, outputs reach the other devices too: each device publishes its latest
 outputs on a git ref of its own (`refs/kuraa/data/code/<device>`, the code component's shelf of the device's data, not a branch, never merged, pushed
 to backups or to a personal backup), and the others fetch it. Devices connected with the document

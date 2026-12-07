@@ -38,6 +38,7 @@ import { FormatServices } from './format-services.js';
 import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
+import { serveDownloadFile } from './render-downloads.js';
 import { forSeat } from './youStore.js';
 import type { BytesReply } from '@kuraa-writer/feature-kit';
 import { ownerOf } from '@kuraa-writer/host-kit';
@@ -1579,7 +1580,12 @@ export function createRequestHandler(host: Host) {
       send(res, 404, { error: 'This is a host of one workspace, not a hub' });
       return true;
     }
-    if (!isApi && !isGit) return (await serveComponentFile(host.options.clients, req, res)) || serveStaticFrom(host.options.staticDir, req, res);
+    if (!isApi && !isGit) {
+      return (await serveComponentFile(host.options.clients, req, res))
+        // A download's files pages may load (0475): a block renderer's library, fetched at the person's asking.
+        || (await serveDownloadFile((id) => host.runner.renderDownload(id), req, res))
+        || serveStaticFrom(host.options.staticDir, req, res);
+    }
 
     if (!sameToken(tokenOf(req, { git: isGit }), host.token)) {
       if (isGit) res.setHeader('www-authenticate', 'Basic realm="kuraa"');

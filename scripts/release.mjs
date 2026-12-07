@@ -7,7 +7,7 @@
 // commit to candidate/v<version>, and the tag. The push runs the Check workflow on the release commit (Tauri and
 // Browsers skip a commit that changes versions alone: its parent passed them); once Check passes, the Release workflow
 // (.github/workflows/release.yml) builds, signs and publishes it, installed apps update to it within hours, and origin's
-// main is brought to the release commit (0475: a released commit is on main). Main here gets the version, with any fix
+// main is brought to the release commit (0476: a released commit is on main). Main here gets the version, with any fix
 // made on the candidate, by merge-to-main in the candidate's worktree (.claude/worktrees/candidate-v<version>), as any
 // branch does.
 //
@@ -43,7 +43,7 @@
 //
 // A release starts by pushing main here to origin as it is (--candidate, or the first run with no candidate): GitHub runs
 // the Release workflow as origin's main has it. Only forward: where origin's main has commits main here lacks, it stops,
-// but for a merge the last release made there (0475) of commits main here has.
+// but for a merge the last release made there (0476) of commits main here has.
 //
 // Each run deletes the candidate branches on origin that its main has already: done with (0228, 0237, 0272).
 //
@@ -299,7 +299,7 @@ if (candidating || !pushedCandidate) {
   const here = sha('refs/heads/main');
   const there = sha('refs/remotes/origin/main');
   if (here && here !== there) {
-    // What origin's main has that main here lacks. A release brings origin's main to its commit once published (0475),
+    // What origin's main has that main here lacks. A release brings origin's main to its commit once published (0476),
     // by a merge where main had been pushed again since: such a merge, of commits main here has, goes (its parents
     // stay); a release commit main here lacks is brought in first, by its candidate (pnpm release <version>, then
     // merge-to-main there), as anything else is.

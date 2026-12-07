@@ -24,7 +24,22 @@ export interface Download {
   fetch(o: { progress(message: string): void; signal?: AbortSignal }): Promise<void>;
   /** Remove what was fetched (a copy something else carries stays). */
   remove(): Promise<void>;
+  /**
+   * Where one of its files that pages may load is on this computer, while it is (0475: a block renderer's library,
+   * loaded as a script from the page's own origin): its whole path, or null (not one it serves, or not here). The host
+   * serves such a file at `downloads/<id>/<file>` beside the page, to anyone who asks for it, without the workspace's
+   * token: only what is public anyway (a library's code), never anything of the person's. A file's name is plain: letters,
+   * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`.
+   * @since kuraa.host.downloads 1.1
+   */
+  served?(file: string): Promise<string | null>;
 }
+
+/**
+ * A file's name as a download serves one to pages (`Download.served`): plain, of a kind a page loads.
+ * @since kuraa.host.downloads 1.1
+ */
+export const SERVED_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(?:js|mjs|css|wasm|json)$/;
 
 /**
  * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes.

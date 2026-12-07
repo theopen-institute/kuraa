@@ -24,7 +24,7 @@ it at `main`'s tip here (`--at` names another commit of `main`), in a worktree o
 itself, as it is here, so that GitHub has it: the Release workflow runs as `main` on GitHub has it
 ([0416](../decisions/0416-a-release-starts-by-pushing-main.md)). Only forward: if GitHub's `main` has commits this
 one lacks, it stops (a release this `main` lacks: `pnpm release <its version>` brings it here, for `merge-to-main`),
-but for the merge a published release made there, of commits this `main` has (0475), which the push replaces. Check, Tauri and Browsers run on the candidate, in runs of its own. If something fails, commit the
+but for the merge a published release made there, of commits this `main` has (0476), which the push replaces. Check, Tauri and Browsers run on the candidate, in runs of its own. If something fails, commit the
 fix there and push it ([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
 pushed until its fix is; one that passed all three already (on `ci/main`) needs no candidate: `pnpm release 0.2.0`
 releases it.
@@ -87,7 +87,7 @@ the release once it passes.
    on its own ([above](Servers.md#a-server-that-updates-itself)), signed with the release key.
 4. **publish**: once everything is in it, the release is published, and installed apps and servers
    update to it within hours. Then origin's `main` is brought to the release commit
-   ([0475](../decisions/0475-a-release-ends-on-main.md)): a fast-forward, as the candidate starts at `main` as
+   ([0476](../decisions/0476-a-release-ends-on-main.md)): a fast-forward, as the candidate starts at `main` as
    pushed, or a merge where `main` was pushed again since. A released commit is always on `main`. If a build fails,
    the release stays a draft, and `main` is not moved: fix, and release the next version (or publish the draft by hand).
 

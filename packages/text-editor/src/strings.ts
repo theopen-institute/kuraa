@@ -76,6 +76,18 @@ export const S = messages('editor', {
     deleteTitle: 'Delete this block (Undo brings it back)',
     drawingTitle: 'Click to change what it draws, or to delete it',
     drawingUnreadable: 'What was drawn could not be shown.',
+    /** A block changed from its drawing (0475): the drawing clicked opens it to be changed there. */
+    drawingEditTitle: 'Click to change the drawing itself',
+    showCode: 'Code',
+    showCodeTitle: 'Change it as text',
+    showDrawing: 'Drawing',
+    showDrawingTitle: 'Change the drawing itself',
+    /** What a block's renderer needs downloaded first (0475). */
+    needs: message('{renderer} draws this once {what} ({size}) is downloaded to this computer.', 'renderer', 'what', 'size'),
+    needsItself: message('{renderer} draws this once it is downloaded to this computer ({size}).', 'renderer', 'size'),
+    needsHere: message('{renderer} cannot draw this here: {why}', 'renderer', 'why'),
+    download: 'Download',
+    downloading: 'Downloading…',
     language: 'language',
     editAtom: message('Edit {what}', 'what'),
     doubleClick: 'Double-click to edit',

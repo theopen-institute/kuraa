@@ -1,7 +1,7 @@
 // The editor's other services, faked (0423 §4, step 2): what a document's format does in an editor (`kuraa.formats`),
 // the blocks drawn in it (`kuraa.blocks`), and code chunks' runners (`kuraa.code` 1.1), each in memory, what the part
 // asks of them recorded, changes told when the test says. Given to `fakePageContext` by name (`services`).
-import type { BlockClaim, BlockDrawn, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, FormatsService, Room } from '@kuraa-writer/page-kit';
+import type { BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, FormatsService, Room } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
 import { serviceName, servicesByName } from '@kuraa-writer/page-kit';
 
@@ -58,7 +58,16 @@ export interface FakeBlocksOptions {
    * Each renderer, by the language it draws (`mermaid`): its label, and what it draws of a block's text (SVG, or what is
    * wrong); `<svg>` with the text in it where unsaid.
    */
-  renderers?: { [language: string]: { label?: string; draw?(text: string, width: number): BlockDrawn } };
+  renderers?: {
+    [language: string]: {
+      label?: string;
+      draw?(text: string, width: number): BlockDrawn;
+      /** What it needs downloaded first (kuraa.blocks 1.1), until `fetch`; none where unsaid. */
+      needs?: BlockNeed[];
+      /** Its editor of a block from its drawing (kuraa.blocks 1.1); none where unsaid (the block not changed so). */
+      edit?(el: HTMLElement, text: string, change: (text: string) => void): BlockEditor;
+    };
+  };
 }
 
 /** Fake blocks, and what the test reads of them and does to them. */
@@ -66,6 +75,8 @@ export interface FakeBlocks extends BlocksService {
   /** What was drawn, for whom, at what width; what was kept for renders. */
   readonly drawn: { claim: BlockClaim; text: string; width: number }[];
   readonly kept: { claim: BlockClaim; text: string }[];
+  /** What was fetched for each renderer (kuraa.blocks 1.1), by its claim. */
+  readonly fetched: BlockClaim[];
   /** A renderer came, or the theme shown changed: those listening told. */
   changed(): void;
 }
@@ -78,6 +89,9 @@ export function fakeBlocks(o: FakeBlocksOptions = {}): FakeBlocks {
   const told = listeners<[]>();
   const drawn: FakeBlocks['drawn'] = [];
   const kept: FakeBlocks['kept'] = [];
+  const fetched: BlockClaim[] = [];
+  const here = new Set<string>();
+  const missing = (language: string) => (here.has(language) ? [] : (renderers[language]?.needs ?? []));
   return {
     claims(info, engineRuns) {
       const chunk = /^\s*\{\s*([A-Za-z0-9_-]+)/.exec(info);
@@ -85,18 +99,32 @@ export function fakeBlocks(o: FakeBlocksOptions = {}): FakeBlocks {
       if (!language || !(language in renderers)) return null;
       // Written as a chunk, an engine that runs the language takes it.
       if (chunk && engineRuns?.(language)) return null;
-      return { renderer: language, label: renderers[language]!.label ?? language, language };
+      return { renderer: language, label: renderers[language]!.label ?? language, language, edits: !!renderers[language]!.edit };
     },
     async draw(claim, text, width) {
       drawn.push({ claim, text, width });
       const r = renderers[claim.language];
       if (!r) return { error: `${claim.label} draws nothing here now.` };
+      if (missing(claim.language).length) return { error: `${claim.label} draws this once ${missing(claim.language).map((n) => n.label).join(', ')} is downloaded.` };
       return r.draw?.(text, width) ?? { svg: `<svg xmlns="http://www.w3.org/2000/svg"><text>${text.replace(/[<>&]/g, (c) => ESCAPED[c]!)}</text></svg>` };
     },
     keep: (claim, text) => void kept.push({ claim, text }),
     onChange: (fn) => told.add(fn),
+    needs: async (claim) => missing(claim.language),
+    async fetch(claim) {
+      fetched.push(claim);
+      const cannot = missing(claim.language).find((n) => n.unavailable);
+      if (cannot) throw new Error(cannot.unavailable!);
+      here.add(claim.language);
+      told.tell();
+    },
+    async edit(claim, el, text, _width, change) {
+      const r = renderers[claim.language];
+      return r?.edit && !missing(claim.language).length ? r.edit(el, text, change) : null;
+    },
     drawn,
     kept,
+    fetched,
     changed: () => told.tell(),
   };
 }

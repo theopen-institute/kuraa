@@ -465,4 +465,4 @@ export { documentIcon, iconValue, ICON_FIELD, sourceMapOf, untitledName, wordTok
 /** The points this kit describes, each at its version (0403): `kuraa.format`, `kuraa.block`. */
 export { POINTS, SERVED, versionParts, type PointVersion } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
-export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer, type BlockDrawing, type BlockRenderer, type BlockRenderOptions } from './blocks.js';
+export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, blockLanguage, defineBlockRenderer, drawingText, isBlockRenderer, type BlockDrawing, type BlockEditing, type BlockEditOptions, type BlockRenderer, type BlockRenderOptions } from './blocks.js';

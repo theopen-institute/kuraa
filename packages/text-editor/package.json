@@ -25,7 +25,7 @@
     "uses": {
       "kuraa.rooms": "2.0",
       "kuraa.formats": "2.0",
-      "kuraa.blocks": "1.0",
+      "kuraa.blocks": "1.1",
       "kuraa.code": "1.1",
       "platform.spelling": "1.0"
     },

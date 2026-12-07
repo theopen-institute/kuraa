@@ -620,7 +620,7 @@ const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChang
 
 /** Formats and block renderers where the app gives none (a test's page): no editor module, no language, nothing drawn. */
 const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, format: () => null, source: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined });
-const NO_BLOCKS: BlocksService = Object.freeze({ claims: () => null, draw: async () => ({ error: 'Nothing draws blocks here.' }), keep: () => undefined, onChange: () => () => undefined });
+const NO_BLOCKS: BlocksService = Object.freeze({ claims: () => null, draw: async () => ({ error: 'Nothing draws blocks here.' }), keep: () => undefined, onChange: () => () => undefined, needs: async () => [], fetch: async () => undefined, edit: async () => null });
 
 /** A service whose calls answer only for the workspace they were asked of (forThisWorkspace). */
 function forWorkspaceOnly<T extends object>(service: T, current: () => unknown): T {

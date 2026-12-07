@@ -91,7 +91,7 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
   not push, watch Actions or wait on red checks: it works, merges into local `main` and goes on, even
   while `main` is red on GitHub. `main` reaches GitHub when a release starts: `pnpm release --candidate` pushes it
   first ([0416](docs/decisions/0416-a-release-starts-by-pushing-main.md)); and once a release is published, GitHub's
-  `main` is brought to its commit ([0475](docs/decisions/0475-a-release-ends-on-main.md)). A failure there is fixed by the chat making a release (`pnpm
+  `main` is brought to its commit ([0476](docs/decisions/0476-a-release-ends-on-main.md)). A failure there is fixed by the chat making a release (`pnpm
   release` refuses a commit that failed) or by one the user asks to look at CI, on a branch of its
   own, merged like any other (`node scripts/ci-main.mjs` says how `ci/main` stands, and since which merges each
   workflow fails there). A release

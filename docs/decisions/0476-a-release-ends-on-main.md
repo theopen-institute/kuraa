@@ -1,4 +1,4 @@
-# 0475 · A release ends on main
+# 0476 · A release ends on main
 
 Adds to [0416](0416-a-release-starts-by-pushing-main.md) (main pushed as a release starts) and
 [0272](0272-every-release-from-its-candidate.md) (every release from its candidate).

@@ -539,7 +539,7 @@ describe('pnpm release, its notes (0261)', () => {
     expect(git(origin, 'rev-parse', 'v0.3.0^{commit}^')).toBe(later);
   });
 
-  it('stops at a release origin’s main has and main here lacks, bringing it here; pushes over a merge a release made there (0475)', async () => {
+  it('stops at a release origin’s main has and main here lacks, bringing it here; pushes over a merge a release made there (0476)', async () => {
     const { dir, origin } = repository();
     expect((await release(dir, '0.2.0')).status).toBe(0);
     const released = git(origin, 'rev-parse', 'v0.2.0^{commit}');

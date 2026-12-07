@@ -27,7 +27,7 @@
 #   publish the draft, once everything is in it: installed apps, and servers
 #           run with --auto-update, update to it within hours (they look only
 #           at the latest published release); then brings origin's main to the
-#           release commit (0475: a fast-forward, else a merge), and deletes
+#           release commit (0476: a fast-forward, else a merge), and deletes
 #           candidate/<tag>, done with (main here gets it by merge-to-main from the
 #           candidate's branch). If a build fails, the draft stays a draft, and
 #           main is not moved.
@@ -623,7 +623,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
-      # A release is done once its commit is on origin's main (0475): a fast-forward where main is in its history (as a
+      # A release is done once its commit is on origin's main (0476): a fast-forward where main is in its history (as a
       # release starts by pushing main, 0416, and its candidate starts there), else a merge of it into main (main pushed
       # again since, by the next release starting). With the owner's token where there is one (0452's, which may push
       # where the workflow's may not); a push either way starts no workflow, as none runs on main.

@@ -10,7 +10,7 @@ import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, t
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
-import { CODE_RUN_KEYS, type BlockClaim, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/page-kit';
+import { CODE_RUN_KEYS, type BlockClaim, type BlockEditor, type BlockNeed, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/page-kit';
 import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
 import { S } from './strings.js';
@@ -35,6 +35,12 @@ function drawingElement(svg: string): Element | null {
   const root = doc.documentElement;
   if (!root || root.nodeName !== 'svg' || doc.getElementsByTagName('parsererror').length) return null;
   return document.importNode(root, true);
+}
+
+/** A download's size, roughly, as people read one. */
+function size(bytes: number): string {
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1000))} KB`;
 }
 
 /** How long typing pauses before a block is drawn again, and before what is drawn is sent to be kept. */
@@ -92,6 +98,14 @@ class CodeView implements NodeView {
   private stopDrawing: (() => void)[] = [];
   private blocks: BlocksService | null = null;
   private keepDrawings = false;
+  /** The block changed from its drawing (0475): the renderer's editor while it is open, and the text it last wrote. */
+  private visual: BlockEditor | null = null;
+  private visualText = '';
+  private visualOpening = false;
+  /** In the header of a block that can be changed from its drawing: Code, or Drawing, to change it the other way. */
+  private switchBtn: HTMLButtonElement | null = null;
+  /** The last claim drawn: whether its renderer edits. */
+  private edits = false;
   /** What its type says of the block: whether it runs, and with what engine (0428 §3). */
   private readonly code: CodeReader | undefined;
 
@@ -183,19 +197,207 @@ class CodeView implements NodeView {
     this.drawing.contentEditable = 'false';
     this.drawing.hidden = true;
     this.drawing.title = S.code.drawingTitle;
-    // A click on the drawing shows the code, to change it.
+    // A click on the drawing opens it to be changed, where its renderer can (0475), else shows the code, to change it.
+    const opensEditor = () => this.edits && this.isEditable && !this.dom.classList.contains('editor-draw-failed');
     this.drawing.addEventListener('mousedown', (e) => {
+      // What the renderer's editor does with a press is its own; an offer to download, a button's.
+      if (this.visual || this.visualOpening || (e.target as Element | null)?.closest?.('button')) return;
       e.preventDefault();
+      if (opensEditor()) {
+        // Opened as the click ends (below), not now: the drawing it replaces would leave this press to ProseMirror,
+        // which would take the focus (and so close it) as it no longer finds the press in the block.
+        e.stopPropagation();
+        return;
+      }
       this.dom.classList.add('editor-editing');
       this.cm.focus();
     });
+    this.drawing.addEventListener('click', (e) => {
+      if (this.visual || this.visualOpening || !opensEditor() || (e.target as Element | null)?.closest?.('button')) return;
+      e.stopPropagation();
+      void this.openVisual();
+    });
     this.dom.append(this.drawing);
+    this.switchBtn = this.button(S.code.showCode, S.code.showCodeTitle, () => {
+      if (this.visual) {
+        this.closeVisual();
+        this.dom.classList.add('editor-editing');
+        this.cm.focus();
+      } else void this.openVisual();
+    }, 'editor-code-switch');
+    this.switchBtn.dataset.testid = 'code-switch';
+    this.switchBtn.hidden = true;
+    this.dom.querySelector(':scope > .editor-code-node-header > .editor-code-node-tools')?.prepend(this.switchBtn);
     this.dom.addEventListener('focusin', () => this.dom.classList.add('editor-editing'));
     this.dom.addEventListener('focusout', (e) => {
-      if (!this.dom.contains(e.relatedTarget as Node | null)) this.dom.classList.remove('editor-editing');
+      if (this.dom.contains(e.relatedTarget as Node | null)) return;
+      const left = () => {
+        this.dom.classList.remove('editor-editing');
+        // Done: the drawing as it now reads, checked, in place of the renderer's editor.
+        if (this.visual) this.closeVisual();
+      };
+      // Going nowhere (what had the focus taken out of the page: a renderer's own dialog closed): left only if the
+      // focus is not given back within the block as that is done.
+      if (e.relatedTarget === null && this.visual) {
+        setTimeout(() => {
+          if (!this.gone && !this.dom.contains(document.activeElement)) left();
+        }, 0);
+        return;
+      }
+      left();
     });
     this.stopDrawing.push(blocks.onChange(() => this.draw()));
     this.draw();
+  }
+
+  /** The switch in the header says what it switches to. */
+  private showSwitch(): void {
+    const b = this.switchBtn;
+    if (!b) return;
+    b.hidden = !this.edits || !this.isEditable || this.dom.classList.contains('editor-draw-failed');
+    b.textContent = this.visual ? S.code.showCode : S.code.showDrawing;
+    b.title = this.visual ? S.code.showCodeTitle : S.code.showDrawingTitle;
+  }
+
+  /**
+   * The block changed from its drawing (0475): the renderer draws its editor in place of the drawing, and writes the
+   * block's text anew with each change there, one step for Undo each. Not where the document cannot be changed.
+   */
+  private async openVisual(): Promise<void> {
+    const claim = this.claimed();
+    const blocks = this.blocks;
+    const box = this.drawing;
+    if (!claim?.edits || !blocks || !box || !this.isEditable || this.visual || this.visualOpening) return;
+    this.visualOpening = true;
+    // A drawing under way is not shown over it.
+    this.drawTicket++;
+    if (this.drawTimer) clearTimeout(this.drawTimer);
+    const holder = document.createElement('div');
+    holder.className = 'editor-drawing-editor';
+    holder.tabIndex = -1;
+    // A press in it is the renderer's alone: one whose target it draws anew as it handles it (two variables joined)
+    // would otherwise reach the page as a press beside the text, which takes the focus to the text, and so closes it.
+    for (const type of ['mousedown', 'pointerdown', 'touchstart'] as const) holder.addEventListener(type, (e) => e.stopPropagation());
+    // In the page, at its width, before the renderer lays its editor out in it.
+    box.replaceChildren(holder);
+    this.dom.classList.add('editor-visual', 'editor-editing');
+    let opened: BlockEditor | null = null;
+    try {
+      opened = await blocks.edit(claim, holder, this.node.textContent, this.dom.clientWidth || 680, (text) => this.changeFromDrawing(text));
+    } catch (e) {
+      console.error('[kuraa] a block could not be changed from its drawing', e);
+    }
+    this.visualOpening = false;
+    if (!opened || this.gone || !holder.isConnected) {
+      opened?.destroy();
+      this.dom.classList.remove('editor-visual');
+      if (!this.gone) this.draw();
+      return;
+    }
+    this.visual = opened;
+    this.visualText = this.node.textContent;
+    // Undo and Redo are the document's, as in its text: what was changed in the drawing taken back, a change a step.
+    // The app asks the focus for them (`beforeinput`'s historyUndo: ⌘Z, Edit › Undo, a phone's shake: menuUndo.ts),
+    // and the editor's history answers where it is asked on the editor itself; a field of the renderer's own (a name
+    // being typed) keeps its own.
+    const history = (inputType: 'historyUndo' | 'historyRedo') =>
+      this.view.dom.dispatchEvent(new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true }));
+    /** Whether an event is in a field of the renderer's own (not the document's, which the block is in). */
+    const inField = (e: Event) => {
+      const field = (e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
+      return !!field && holder.contains(field);
+    };
+    holder.addEventListener('beforeinput', (e) => {
+      if ((e.inputType !== 'historyUndo' && e.inputType !== 'historyRedo') || inField(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      history(e.inputType);
+    });
+    holder.addEventListener('keydown', (e) => {
+      // A key with ⌘ or Ctrl (Copy, Select all) is not the renderer's: one that reads keys alone (DAGitty's A, D) would
+      // take ⌘A for its own. In a field of the renderer's own (a name typed), it reaches the field.
+      if (!(e.metaKey || e.ctrlKey) || inField(e)) return;
+      e.stopPropagation();
+      // ⌘Z, ⇧⌘Z, ⌘Y (Ctrl elsewhere): the document's, here, not the app's undo of files (0397), which it would be where
+      // no text is typed.
+      const key = e.key.toLowerCase();
+      if (e.altKey || (key !== 'z' && key !== 'y')) return;
+      e.preventDefault();
+      history(key === 'y' || e.shiftKey ? 'historyRedo' : 'historyUndo');
+    }, { capture: true });
+    holder.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented) return;
+      // Escape: done, back in the text after the block.
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      this.closeVisual();
+      this.leaveBelow();
+    });
+    this.showSwitch();
+    if (!holder.contains(document.activeElement)) holder.focus({ preventScroll: true });
+  }
+
+  /** The renderer's editor closed, and the block drawn again from its text. */
+  private closeVisual(): void {
+    const v = this.visual;
+    if (!v) return;
+    this.visual = null;
+    this.dom.classList.remove('editor-visual');
+    try {
+      v.destroy();
+    } catch (e) {
+      console.error('[kuraa] a block’s drawing editor did not close cleanly', e);
+    }
+    this.draw();
+  }
+
+  /** The block's text as the renderer's editor wrote it: what differs put in place, one step for Undo. */
+  private changeFromDrawing(text: string): void {
+    const pos = this.getPos();
+    if (pos === undefined || !this.view.editable || !this.visual) return;
+    const cur = this.node.textContent;
+    this.visualText = text;
+    if (text === cur) return;
+    let start = 0;
+    let curEnd = cur.length;
+    let nextEnd = text.length;
+    while (start < curEnd && cur.charCodeAt(start) === text.charCodeAt(start)) start++;
+    while (curEnd > start && nextEnd > start && cur.charCodeAt(curEnd - 1) === text.charCodeAt(nextEnd - 1)) { curEnd--; nextEnd--; }
+    const tr = this.view.state.tr;
+    const inserted = text.slice(start, nextEnd);
+    if (inserted) tr.replaceWith(pos + 1 + start, pos + 1 + curEnd, this.view.state.schema.text(inserted));
+    else tr.delete(pos + 1 + start, pos + 1 + curEnd);
+    this.view.dispatch(tr);
+  }
+
+  /** What the block's renderer needs downloaded first (0475), offered in place of the drawing. */
+  private offerNeeds(claim: BlockClaim, needs: BlockNeed[], box: HTMLElement): void {
+    const offer = document.createElement('div');
+    offer.className = 'editor-drawing-needs';
+    const said = document.createElement('p');
+    const cannot = needs.find((n) => n.unavailable);
+    const bytes = size(needs.reduce((n, x) => n + x.bytes, 0));
+    said.textContent = cannot
+      ? S.code.needsHere(claim.label, cannot.unavailable!)
+      // What it needs called as it is (DAGitty's library, DAGitty): "once it is downloaded".
+      : needs.every((n) => n.label === claim.label)
+        ? S.code.needsItself(claim.label, bytes)
+        : S.code.needs(claim.label, needs.map((n) => n.label).join(', '), bytes);
+    offer.append(said);
+    if (!cannot) {
+      const b = this.button(S.code.download, '', () => {
+        b.disabled = true;
+        b.textContent = S.code.downloading;
+        this.blocks!.fetch(claim).catch((e: Error) => {
+          b.disabled = false;
+          b.textContent = S.code.download;
+          said.textContent = e.message;
+        });
+      }, 'editor-drawing-download');
+      b.dataset.testid = 'drawing-download';
+      offer.append(b);
+    }
+    box.replaceChildren(offer);
   }
 
   /** The renderer that draws this block, and its language, if one does. */
@@ -216,19 +418,37 @@ class CodeView implements NodeView {
     if (!box) return;
     if (this.drawTimer) clearTimeout(this.drawTimer);
     this.drawTimer = null;
-    const ticket = ++this.drawTicket;
     const claim = this.claimed();
+    // The renderer's editor stays while the person works in it; drawn again once they are done.
+    if (claim && (this.visual || this.visualOpening)) return;
+    // No longer drawn by it (its language changed): closed, which draws it as it now is.
+    if (this.visual) return this.closeVisual();
+    const ticket = ++this.drawTicket;
+    this.edits = !!claim?.edits;
+    this.showSwitch();
     if (!claim) {
       this.dom.classList.remove('editor-drawn', 'editor-draw-failed');
       box.hidden = true;
       box.replaceChildren();
+      box.title = S.code.drawingTitle;
       return;
     }
     this.dom.classList.add('editor-drawn');
     box.hidden = false;
+    box.title = this.edits && this.isEditable ? S.code.drawingEditTitle : S.code.drawingTitle;
     const text = this.node.textContent;
-    void this.blocks!.draw(claim, text, this.dom.clientWidth || 680).then((d) => {
-      if (ticket !== this.drawTicket || !this.drawing) return;
+    const blocks = this.blocks!;
+    // What it needs downloaded first (0475; `needs` since kuraa.blocks 1.1), offered where the drawing would be.
+    const needs = typeof blocks.needs === 'function' ? blocks.needs(claim).catch(() => []) : Promise.resolve([]);
+    void needs.then((missing) => {
+      if (ticket !== this.drawTicket || !this.drawing) return null;
+      if (!missing.length) return blocks.draw(claim, text, this.dom.clientWidth || 680);
+      this.offerNeeds(claim, missing, box);
+      this.dom.classList.add('editor-draw-failed');
+      this.showSwitch();
+      return null;
+    }).then((d) => {
+      if (!d || ticket !== this.drawTicket || !this.drawing) return;
       const el = 'svg' in d ? drawingElement(d.svg) : null;
       if (el) {
         box.replaceChildren(el);
@@ -238,6 +458,7 @@ class CodeView implements NodeView {
         box.replaceChildren(Object.assign(document.createElement('pre'), { className: 'editor-drawing-error', textContent: 'error' in d ? d.error : S.code.drawingUnreadable }));
         this.dom.classList.add('editor-draw-failed');
       }
+      this.showSwitch();
     });
   }
 
@@ -432,6 +653,9 @@ class CodeView implements NodeView {
     if (now === this.isEditable) return;
     this.isEditable = now;
     this.deleteBtn.hidden = !now;
+    // No longer theirs to change: its drawing, not its editor (0475).
+    if (!now && this.visual) this.closeVisual();
+    this.showSwitch();
     if (this.input) this.input.readOnly = !now;
     this.cm.dispatch({ effects: this.editable.reconfigure(CMView.editable.of(now)) });
   }
@@ -530,6 +754,19 @@ class CodeView implements NodeView {
     return true;
   }
 
+  /** The cursor in the text after the block (a paragraph made there where there is none), wherever its code's is. */
+  private leaveBelow(): void {
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    const found = Selection.findFrom(this.view.state.doc.resolve(pos + this.node.nodeSize), 1, true);
+    if (!found) {
+      if (!this.exitBelow()) this.view.focus();
+      return;
+    }
+    this.view.dispatch(this.view.state.tr.setSelection(found).scrollIntoView());
+    this.view.focus();
+  }
+
   private exitAbove(): boolean {
     const pos = this.getPos();
     const block = defaultBlock(this.view.state.schema);
@@ -556,6 +793,15 @@ class CodeView implements NodeView {
     const attr = this.hint.header?.attr || this.hint.languageAttr;
     if (this.input && attr && document.activeElement !== this.input) this.input.value = String(node.attrs[attr] ?? '');
     if (this.drawing && (prev.textContent !== node.textContent || (attr && prev.attrs[attr] !== node.attrs[attr]))) this.drawSoon();
+    // Changed otherwise than from the drawing (typed, undone, someone else's): the renderer's editor shows it (0475).
+    if (this.visual && node.textContent !== this.visualText) {
+      this.visualText = node.textContent;
+      try {
+        this.visual.update(node.textContent);
+      } catch (e) {
+        console.error('[kuraa] a block’s drawing editor could not show a change', e);
+      }
+    }
     if (this.updating) return true;
     const next = node.textContent;
     const cur = this.cm.state.doc.toString();
@@ -584,6 +830,13 @@ class CodeView implements NodeView {
     if (this.drawTimer) clearTimeout(this.drawTimer);
     if (this.keepTimer) clearTimeout(this.keepTimer);
     for (const stop of this.stopDrawing) stop();
+    const v = this.visual;
+    this.visual = null;
+    try {
+      v?.destroy();
+    } catch (e) {
+      console.error('[kuraa] a block’s drawing editor did not close cleanly', e);
+    }
     this.drawing = null;
     codeViews.get(this.view)?.delete(this);
     this.cm.destroy();

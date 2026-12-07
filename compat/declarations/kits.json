@@ -8,7 +8,7 @@
       "kuraa.host": "6.2",
       "kuraa.host.person": "1.0",
       "kuraa.host.credentials": "1.1",
-      "kuraa.host.downloads": "1.0",
+      "kuraa.host.downloads": "1.1",
       "kuraa.linked-documents": "1.0",
       "kuraa.workspace-index": "1.0",
       "kuraa.runs": "1.0",
@@ -60,7 +60,7 @@
       "kuraa.sync-state": "1.0",
       "kuraa.rooms": "2.0",
       "kuraa.formats": "2.0",
-      "kuraa.blocks": "1.0",
+      "kuraa.blocks": "1.1",
       "kuraa.backups": "1.0"
     },
     "served": {
@@ -131,7 +131,7 @@
   "format-kit": {
     "points": {
       "kuraa.format": "4.1",
-      "kuraa.block": "1.1"
+      "kuraa.block": "1.2"
     },
     "served": {}
   },

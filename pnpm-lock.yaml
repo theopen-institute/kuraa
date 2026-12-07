@@ -276,6 +276,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@kuraa-writer/blocks-dagitty':
+        specifier: workspace:*
+        version: link:../../packages/blocks-dagitty
       '@kuraa-writer/blocks-mermaid':
         specifier: workspace:*
         version: link:../../packages/blocks-mermaid
@@ -358,6 +361,15 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/blocks-dagitty:
+    dependencies:
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
 
   packages/blocks-mermaid:
     dependencies:
@@ -2335,6 +2347,9 @@ importers:
 
   packages/run-components:
     dependencies:
+      '@kuraa-writer/blocks-dagitty':
+        specifier: workspace:*
+        version: link:../blocks-dagitty
       '@kuraa-writer/device-remarkable':
         specifier: workspace:*
         version: link:../device-remarkable

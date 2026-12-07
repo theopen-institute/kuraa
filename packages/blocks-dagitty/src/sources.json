@@ -1,0 +1,15 @@
+{
+  "dagitty": {
+    "version": "3.1",
+    "commit": "92dcf5f348f82934196457a151b4a88f8110b257",
+    "licence": "GPL-2.0-or-later (each of DAGitty's notices in the file); Underscore.js and Simple JavaScript Inheritance, MIT",
+    "source": "https://github.com/jtextor/dagitty",
+    "files": {
+      "dagitty.js": {
+        "url": "https://raw.githubusercontent.com/jtextor/dagitty/92dcf5f348f82934196457a151b4a88f8110b257/gui/js/dagitty.js",
+        "sha256": "a2a7648d9c7d1fdcd0373be57baa828087e230e21e79646e7e2c47bad689680f",
+        "bytes": 197422
+      }
+    }
+  }
+}

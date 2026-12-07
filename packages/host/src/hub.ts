@@ -46,7 +46,7 @@ import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
 import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
-import { gitInUse, libgitHere, repositoryAt, useGitProgram } from './repositoryAt.js';
+import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
@@ -308,6 +308,17 @@ const SEAT_NO_PRESENT_KEY = 'This browser has no key of yours to confirm with, s
 const SEAT_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
 const SEND_BACK_MS = 2_000;
 const SEND_BACK_FIRST_MS = 10_000;
+
+/** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
+const heldFolders = new Map<string, Hub>();
+/** A folder as one, however it was named. */
+function folderKey(dir: string): string {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return resolve(dir);
+  }
+}
 const SEND_BACK_LATER_MS = 30_000;
 
 /** Joining by a link (input.ts): the link, said in `missing` if it is not there, and the id the page follows the join by, if it made a good one. */
@@ -472,8 +483,6 @@ export class Hub {
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
     this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.renderPages) }) : null;
-    // The owner's git (0283): the program beside libgit2 or not, for every repository the host makes.
-    if (o.settings) useGitProgram(o.settings.current.gitProgram);
     this.budget = o.budget ?? new DeviceBudget();
     this.memory = o.memory ?? new DeviceMemory();
     // Memory looked at by the host itself where no app says it is short (0401).
@@ -1100,7 +1109,9 @@ export class Hub {
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
-    const base = { ...this.o.hosts, personFile: this.personFile, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
+    const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
+    const base = { ...this.o.hosts, personFile: this.personFile, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1285,9 +1296,31 @@ export class Hub {
     return opening;
   }
 
+  /** Whether it has a workspace open, or opening, in this folder (0479: one hub to a folder). */
+  private holdsFolder(dir: string): boolean {
+    if (this.closing) return false;
+    const key = folderKey(dir);
+    return this.entries.some((e) => folderKey(e.dir) === key && (this.hosts.has(e.id) || this.opening.has(e.id)));
+  }
+
+  /**
+   * This folder's workspace opened by this hub alone (0479): refused where another hub in this process (another person
+   * signed in on this device) has it open, saying whose, as two hubs in one folder was what 0136 ended.
+   */
+  private async claimFolder(dir: string): Promise<void> {
+    const key = folderKey(dir);
+    const other = heldFolders.get(key);
+    if (other && other !== this && other.holdsFolder(dir)) {
+      const name = (await other.keys.readPerson().catch(() => null))?.name;
+      throw new Error(`This folder is open in ${name ? `${name}’s` : 'someone else’s'} Kuraa on this device: one person’s at a time works in a folder`);
+    }
+    heldFolders.set(key, this);
+  }
+
   private async openNow(e: Entry, init: boolean, joined?: PeerNode): Promise<void> {
     try {
       if (!init && !existsSync(e.dir)) throw new Error(`Its folder is gone: ${e.dir}`);
+      await this.claimFolder(e.dir);
       // A server's git housekeeping (0099): in the fetch that calls for it, not in the background beside every other
       // workspace's at once; one thread, and a bounded window, so a few at once do not run a small computer out of memory.
       if (this.o.server) for (const [k, v] of [['gc.autoDetach', 'false'], ['pack.threads', '1'], ['pack.windowMemory', '100m']]) await repositoryAt(e.dir).setSetting(k!, v!).catch(() => undefined);
@@ -2063,6 +2096,10 @@ export class Hub {
       const same = (a: string) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(dir).toLowerCase() : resolve(a) === resolve(dir));
       const known = this.entries.find((e) => same(e.dir));
       if (known) return this.list().find((w) => w.id === known.id)!;
+      // Open in another person's hub on this device (0479): refused, saying whose, before it is listed here.
+      await this.claimFolder(dir).catch((e: Error) => {
+        throw new HttpError(409, e.message);
+      });
       if (!info.repoRoot) {
         if (!init) throw new HttpError(400, `${dir} is not a git repository`);
         await initWorkspace(dir, name?.trim() || basename(dir));
@@ -2150,7 +2187,7 @@ export class Hub {
       components: this.o.hosts?.components ?? [],
       componentsFolder: this.o.componentsDir ?? null,
       withoutComponents: !!this.o.withoutComponents,
-      git: { libgit2: libgitHere(), inUse: gitInUse() },
+      git: { libgit2: libgitHere(), inUse: gitInUse(store.current.gitProgram) },
     };
   }
 
@@ -2254,8 +2291,7 @@ export class Hub {
       // a change of one, never undo it.
       const { deviceName, saveBattery, saveData, deviceFeatures, deviceSlots } = store.saved;
       if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, deviceSlots })) {
-        // Before the workspaces open again: each one's repository is made anew, with the program or without.
-        useGitProgram(store.current.gitProgram);
+        // The workspaces opened again: each one's repository made anew, with the program or without (hostOptions).
         await this.reconfigure();
       }
       return this.settingsView();
@@ -2575,7 +2611,16 @@ export class Hub {
       this.mayOwn();
       const people = this.o.people;
       if (!people) return send(res, 404, { error: 'This host is one person’s' });
-      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true });
+      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}) });
+      // Someone kept here signed in beside the others (0479): their hub's address and access code, for a window of theirs.
+      if (route === 'POST /hub/api/people/also') {
+        const { folder } = await readChecked(req, z.object({ folder: z.string() }, { error: 'Whose folder to sign in beside the others (folder)' }));
+        if (!people.signInAlso) return send(res, 404, { error: 'Not found' });
+        const started = await people.signInAlso(folder).catch((e: Error) => {
+          throw new HttpError(400, e.message);
+        });
+        return send(res, 201, started);
+      }
       // What deleting your keys as you sign out would cost (step 3): for the warning to say it.
       if (route === 'GET /hub/api/people/keys') return send(res, 200, await this.keysHere());
       // Your recovery key, to save before your keys go with it (0066's, here with no workspace open).

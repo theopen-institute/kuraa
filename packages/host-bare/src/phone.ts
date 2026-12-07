@@ -214,8 +214,10 @@ async function main(): Promise<void> {
       // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
       platform: fromApp.platform,
       host: '127.0.0.1',
-      port,
-      token,
+      // The window's on the app's port and code, whoever is in it; someone signed in beside them (0479) on any port,
+      // with a code of their own.
+      port: person.alongside ? 0 : port,
+      token: person.alongside ? randomBytes(18).toString('base64url') : token,
       staticDir: env.KURAA_WEB_DIR,
       // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
       withoutComponents: true,
@@ -246,9 +248,11 @@ async function main(): Promise<void> {
     registryOf,
     start: async (person) => {
       const h = await startFor(person);
-      port = Number(new URL(h.url).port) || port;
+      if (!person.alongside) port = Number(new URL(h.url).port) || port;
       return h;
     },
+    // Memory short: the hubs of those beside the window's person closed first (0479).
+    memory,
     log: say,
   });
   const started = await device.ensure();
@@ -256,14 +260,15 @@ async function main(): Promise<void> {
   const hub = () => device.current;
   // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
   // (lastresort.ts); Bare would otherwise end the app at the first.
-  lastResort({ log: (m) => say(m), save: async () => hub()?.hub.saveAll(), stop: () => void device.stop() });
+  lastResort({ log: (m) => say(m), save: async () => void (await Promise.all(device.all().map((h) => h.hub.saveAll()))), stop: () => void device.stop() });
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.
   bare?.on?.('suspend', () => {
     const started = Date.now();
     say('to the background: saving');
-    void (hub()?.hub.suspend() ?? Promise.resolve()).then(
+    // Everyone's signed in (0479), the window's and those beside it.
+    void Promise.all(device.all().map((h) => h.hub.suspend())).then(
       () => say(`suspended in ${Date.now() - started} ms`),
       (e: Error) => say(`could not suspend: ${e.message}`),
     ).finally(() => tell({ suspended: true }));
@@ -273,7 +278,7 @@ async function main(): Promise<void> {
   bare?.on?.('resume', () => {
     back++;
     say('back from the background');
-    void hub()?.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+    for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
   // Woken in the background by the app, which the system gave a little time to sync (0327): every workspace's devices
   // reached, waited on until they and it have taken each other's work, then everything saved and let go of again, all

@@ -46,7 +46,7 @@ export function gitProgramHere(): boolean {
 /** libgit2 with the program beside it where it starts here; alone, saying why, where not. */
 const beside = (): GitMode => (gitProgramHere() ? { git: 'libgit2' } : { git: 'libgit2-alone', why: 'no git program here' });
 
-function gitMode(): GitMode {
+function gitMode(wanted = programWanted): GitMode {
   const asked = process.env.KURAA_GIT ?? '';
   if (asked !== '' && asked !== 'libgit2' && asked !== 'libgit2-alone') {
     throw new Error(`KURAA_GIT=${asked}: it is libgit2 or libgit2-alone (or not set), as the git program alone is no longer the host's git (0346)`);
@@ -54,17 +54,18 @@ function gitMode(): GitMode {
   if (!libgit()) throw new Error(`libgit2, the host's git, is not here: ${libgitError()}`);
   if (asked === 'libgit2-alone') return { git: asked };
   if (asked === 'libgit2') return beside();
-  return programWanted ? beside() : { git: 'libgit2-alone', why: 'as set' };
+  return wanted ? beside() : { git: 'libgit2-alone', why: 'as set' };
 }
 
 /**
  * Which git the host's repositories are had through (repositoryAt), in words, for its log: the desktop app's and the
- * server's say it as they start (and the release's smoke test reads it, 0136).
+ * server's say it as they start (and the release's smoke test reads it, 0136). `program`: a hub's person's own setting
+ * (0479), in place of useGitProgram's.
  */
-export function gitInUse(): string {
+export function gitInUse(program = programWanted): string {
   let mode: GitMode;
   try {
-    mode = gitMode();
+    mode = gitMode(program);
   } catch (e) {
     return (e as Error).message;
   }
@@ -88,10 +89,12 @@ export function gitWarning(): string | null {
 /**
  * The repository a host or a tool works in: `dir`'s, its commits by these (GIT_AUTHOR_NAME and the like). Through
  * libgit2 in this process (0221's step 3; the host's only git since 0346), the git program beside it asked for what
- * libgit2 is not (gitMode). Throws, saying why, where libgit2 is not here.
+ * libgit2 is not (gitMode). Throws, saying why, where libgit2 is not here. `program`: whether the person whose host it
+ * is wants the program beside libgit2 (their setting, 0283; each hub's own on a device of several people, 0479), in
+ * place of useGitProgram's.
  */
-export function repositoryAt(dir: string, env: Record<string, string> = {}): Repository {
-  const { git } = gitMode();
+export function repositoryAt(dir: string, env: Record<string, string> = {}, o: { program?: boolean } = {}): Repository {
+  const { git } = gitMode(o.program ?? programWanted);
   const lg = libgit()!;
   // libgit2-alone: no git program beside it, as on a phone (0221), so what still needs one says so (NotHere).
   const program = git === 'libgit2-alone' ? null : GitProgram.at(dir, env);

@@ -5,7 +5,7 @@ narrows [0136](0136-what-a-review-of-the-whole-application-found.md)'s *one app 
 with a hub for each person signed in. Keeps 0402's option A (nothing sealed) and
 [0454](0454-one-place-holds-your-identity.md) (one place holds your identity).
 
-**Status: decided by the owner (2026-12-07); being built, in the steps below: step 1 built.**
+**Status: decided by the owner (2026-12-07); being built, in the steps below: steps 1 and 2 built.**
 
 ## Why
 
@@ -41,10 +41,10 @@ The owner's words are quoted; the rest is how it is to be built.
 - **One process holds every hub**, the computer's as the phone's. An iPhone app may not start programs of its own, so
   its hubs share one worklet whatever the computer does. One way for both keeps one implementation, and a server's seats
   already run several people's hubs in one process (0170).
-- **Each hub has its own address and access code**, kept in its person's data (`hub-address.json` there), in place of
-  one shared by everyone so that the page only reloaded on switching. Two origins also keep each person's page storage
-  apart, alongside 0173's `scope`. The first person keeps the address they had, and a phone's first person keeps the
-  app's port.
+- **Each hub has its own address and access code.** The window's (the app's one window until step 4) keeps the address
+  and code the app has always had, whoever is signed in there, so a switch only loads its page again. Each person signed
+  in beside it has their own, kept in their data (`hub-address.json` there; on a phone a port and code chosen as it
+  starts). Two origins also keep each person's page storage apart, alongside 0173's `scope`.
 - **One hub to a folder**: two hubs working in one folder is what 0136 ended. Each person's workspaces are in their own
   folder already (0402), but **Open a folder…** could name one another person's hub has open. It is refused there,
   saying whose it is. Two people who are both members of a workspace each keep a copy of their own, which sync with
@@ -129,9 +129,20 @@ Each a merge of its own.
    - **The relay key** (`relay.json`) is the command line's own relay's (`kuraa relay`) alone; the relays hubs offer are
      shared within a process already (`relay.ts`, by DHT), so two hubs need nothing more.
    - **Left for step 2**, as only one hub runs until then: the git program (`useGitProgram`, a person's preference) and
-     the key store's log are still set for the whole process by the hub that starts last.
-2. **Several people signed in**: `people.json`'s list, `DeviceHub` starting and stopping hubs by person, an address
-   and access code for each, one hub to a folder, the device's budget shared with hubs not in front closed first.
+     the key store's log are still set for the whole process by the hub that starts last (the git program done in step 2).
+2. **Several people signed in**. *Built.* `people.json` keeps `signedIn`, the window's person, and `also`, those
+   signed in beside them (`DevicePeople.signInAlso`, `signOutAlso`, `alsoSignedIn`): only someone whose keys are here,
+   never someone forgotten while signed in, and a record written before reads as the window's person alone. `DeviceHub`
+   starts the window's hub, then each of theirs (`PersonStart.alongside`, `alongside`, `all()`); choosing someone beside
+   for the window closes their hub there first, and a hub beside the window signs out its own person alone. A page asks
+   for someone beside it with `POST /hub/api/people/also`, answered with their hub's address and access code, and
+   `GET /hub/api/people` says `alongside` on theirs. **One hub to a folder**: a workspace's folder open in one hub is
+   refused in another, as it opens or is added (409), saying whose it is. **Memory short** (`DeviceHubOptions.memory`,
+   0401): the hubs beside the window close, every edit written and committed, their people still signed in, and start
+   again ten minutes after memory was last short (`wake`). The desktop app and the phone stop, save and keep every hub
+   at quitting and suspending. **The git program** (0283) is each hub's own (`HostOptions.gitProgram`, from its
+   person's settings; `repositoryAt`'s `program`), no longer set for the whole process as a hub starts.
+   - **Left for step 3**: the key store's log is still the process's, as the last hub set it.
 3. **The device's services by person**: the system's search tagged, notifications, links, Shortcuts and `--open`
    routed, a phone's rounds and push wake for everyone signed in, the Files app.
 4. **Computers**: a window for each person (`shell.rs`, `tray.rs`), the People menu, the menu-bar icon's list, quit,

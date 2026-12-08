@@ -206,7 +206,11 @@ export class PolicyBase<T extends BaseEntry = BaseEntry> {
 
   /** The order as the view holds it now: only apply appends to it, so between batches it can only have been cut back. */
   private async appliedFrom(view: View): Promise<OrderItem<T>[]> {
-    if (this.applied.length > view.length) this.applied.length = view.length;
+    if (this.applied.length > view.length) {
+      this.applied.length = view.length;
+      // Put back in another order: what the rule said may be of another order of the same length.
+      this.said = null;
+    }
     for (let i = this.applied.length; i < view.length; i++) this.applied.push((await view.get(i)) as OrderItem<T>);
     return this.applied;
   }

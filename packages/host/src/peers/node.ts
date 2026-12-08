@@ -880,6 +880,16 @@ export class PeerNode {
     return this.hints.seen[key] ?? null;
   }
 
+  /** When a device last held this device's latest work (ms since 1970, 0551), if ever (kept between runs). */
+  lastSynced(key: string): number | null {
+    return this.hints.synced[key] ?? null;
+  }
+
+  /** That a device holds this device's latest work now (0551); `last`, as its link closes. */
+  noteSynced(key: string, last = false): void {
+    if (!this.removedKeys.has(key)) this.hintsStore.noteSynced(key, Date.now(), last);
+  }
+
   /** What this computer's network is like, as far as connecting goes (network.ts, network). */
   network(): { kind: 'starting' | 'open' | 'router' | 'hard' | 'unreachable'; tcp: string | null; lan: boolean } {
     return this.net.network();
@@ -1032,8 +1042,9 @@ export class PeerNode {
     // What is remembered of removed devices: let go of.
     let pruned = false;
     for (const k of this.removedKeys) {
-      if (k in this.hints.seen || k in this.hints.tcp || k in this.hints.servers) pruned = true;
+      if (k in this.hints.seen || k in this.hints.synced || k in this.hints.tcp || k in this.hints.servers) pruned = true;
       delete this.hints.seen[k];
+      delete this.hints.synced[k];
       delete this.hints.tcp[k];
       delete this.hints.servers[k];
     }

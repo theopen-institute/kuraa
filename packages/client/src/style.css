@@ -758,6 +758,11 @@ button.device-tag:disabled { cursor: progress; }
 /* The start of an identity ID beside a name another person here has too (0292). */
 .device-tag.id-tag { font-family: var(--mono); }
 .device-state { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }
+/* Whether it has this computer's latest work (0551), after how it is connected. */
+.device-synced { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+.menu-devices li:has(.device-synced) { flex-wrap: wrap; }
+.device-synced::before { content: '· '; }
+.device-synced.behind { color: var(--warn); }
 .menu-devices button { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-8); }
 .menu-people { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-10); font-size: var(--fs-13); }
 .person-block { display: grid; gap: var(--sp-3); }

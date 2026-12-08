@@ -14,12 +14,13 @@
 // is still as Kuraa wrote it. Who owns what: the device its marks' places, text and kind, and their colour until it
 // is changed in the library; the library its comments and tags, a colour changed there, and what was deleted there
 // (never written again). Rounds run when the device says it synced, when the library says it changed, and every
-// minute besides; one at a time.
+// minute besides; one at a time. The clock and the turn are the host's (ctx.every, ctx.serial: 0417 §4).
 import { createHash, randomBytes } from 'node:crypto';
 import type { ShownGlyphPage } from '@kuraa-writer/feature-kit';
-import { roundDue, SPEND, type Budget } from '@kuraa-writer/feature-kit';
+import type { BaseContext, Round, Serial } from '@kuraa-writer/host-kit';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, SentItem } from './contract.js';
 import type { PdfMarkWrite, ReferenceLibrary } from '@kuraa-writer/references/contract';
+import { restAfterFailures } from './rest.js';
 
 /** What the keeper reaches: the person's devices and libraries, a PDF's glyphs, and news of change. */
 export interface PdfLinkWorld {
@@ -35,10 +36,11 @@ export interface PdfLinkWorld {
   label(kind: 'device' | 'source', id: string): string;
   /** Told when a device or a library may have changed; returns how to stop. */
   watch?(onChange: () => void): () => void;
-  /** What the device may spend now (0389): the clock's rounds paced by it. Spending where absent. */
-  budget?(): Budget;
   log(message: string): void;
 }
+
+/** The host's clock and turn (0417 §4): its rounds paced by the device's budget (0389), its work refused once it closes. */
+export type PdfLinkPace = Pick<BaseContext, 'every' | 'serial'>;
 
 /** How a mark stands in its library. */
 export interface MarkEntry {
@@ -128,27 +130,19 @@ export const PDF_LINK_REST = { first: 2 * 60_000, most: 15 * 60_000 };
 
 export class PdfLinks {
   private links: PdfLink[] | null = null;
-  private turn: Promise<unknown> = Promise.resolve();
+  /** One thing at a time: rounds, links made and ended, in turn. */
+  private readonly inTurn: Serial;
   private readonly glyphsKept = new Map<string, Promise<ShownGlyphPage[]>>();
   private stopWatch: (() => void) | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private soon: ReturnType<typeof setTimeout> | null = null;
-  /** Rounds in a row where a link failed, and until when the clock's rounds rest (0287). */
-  private failedRounds = 0;
-  private restUntil = 0;
+  /** The clock's rounds, once started. */
+  private clock: Round | null = null;
+  /** Whether the round coming was asked for by news of a change (or by starting), not by the clock. */
+  private news = false;
+  /** How the clock's rounds rest after rounds where a link failed (0287). */
+  private readonly rest = restAfterFailures(PDF_LINK_REST);
 
-  constructor(private readonly store: PdfLinkStore, private world: PdfLinkWorld) {}
-
-  /** The world it reaches, as another host gives it (the last host started that manages its person). */
-  use(world: PdfLinkWorld): void {
-    this.world = world;
-  }
-
-  /** One thing at a time: rounds, links made and ended, in turn. */
-  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
-    const run = this.turn.then(fn, fn);
-    this.turn = run.catch(() => undefined);
-    return run;
+  constructor(private readonly store: PdfLinkStore, private readonly world: PdfLinkWorld, private readonly pace: PdfLinkPace) {
+    this.inTurn = pace.serial();
   }
 
   private async load(): Promise<PdfLink[]> {
@@ -169,7 +163,7 @@ export class PdfLinks {
 
   /** Done with what it was doing (a link's first round, which making it starts and does not wait on). */
   idle(): Promise<void> {
-    return this.turn.then(() => undefined);
+    return this.inTurn(async () => undefined).catch(() => undefined);
   }
 
   /** Every link, as shown: as it stands now, not waiting on a round under way. */
@@ -330,25 +324,15 @@ export class PdfLinks {
 
   /** Every link in step, one after another; each failure said on its link, not thrown. */
   keepAll(): Promise<void> {
-    this.lastRound = Date.now();
     return this.inTurn(async () => {
       const links = await this.load();
       this.watching(links.length > 0);
       let failed = false;
       for (const l of links) if (!(await this.keep(l))) failed = true;
       // The device or the library failing (reMarkable asking Kuraa to slow down, 0287): the clock's rounds rest a while.
-      this.failedRounds = failed ? this.failedRounds + 1 : 0;
-      this.restUntil = failed ? Date.now() + Math.min(PDF_LINK_REST.first * 2 ** (this.failedRounds - 1), PDF_LINK_REST.most) : 0;
+      this.rest.after(failed);
     });
   }
-
-  /** When the last round began. */
-  private lastRound = 0;
-
-  /** A round of the clock: none while they rest; at their resting pace while the device saves its battery, none offline (0389). */
-  private readonly tick = () => {
-    if (Date.now() >= this.restUntil && roundDue(this.world.budget?.() ?? SPEND, this.lastRound)) void this.keepAll();
-  };
 
   /** A link's round; whether it went without failing. */
   private async keep(l: PdfLink): Promise<boolean> {
@@ -513,16 +497,16 @@ export class PdfLinks {
   // ---------------------------------------------------------------------------------------------------------------
   // Running
 
-  /** A round a moment from now, for more news to come with the news that asked for it. */
+  /** A round a moment from now (SETTLE_MS), for more news to come with the news that asked for it; whatever the rest. */
   private readonly soonAfter = () => {
-    if (this.soon) clearTimeout(this.soon);
-    this.soon = setTimeout(() => void this.keepAll(), SETTLE_MS);
-    this.soon.unref?.();
+    if (!this.clock) return;
+    this.news = true;
+    this.clock.nudge();
   };
 
   /** Told of changes by the device and the library only while there are links (as the Library watches only while notes are linked). */
   private watching(on: boolean): void {
-    if (on && !this.stopWatch && this.timer) this.stopWatch = this.world.watch?.(this.soonAfter) ?? null;
+    if (on && !this.stopWatch && this.clock) this.stopWatch = this.world.watch?.(this.soonAfter) ?? null;
     if (!on && this.stopWatch) {
       this.stopWatch();
       this.stopWatch = null;
@@ -531,9 +515,19 @@ export class PdfLinks {
 
   /** Kept in step while it runs: when the device or library says it changed (after a moment), and every minute (less often after rounds that failed: PDF_LINK_REST). */
   start(): void {
-    if (this.timer) return;
-    this.timer = setInterval(this.tick, PDF_LINK_ROUND_MS);
-    this.timer.unref?.();
+    if (this.clock) return;
+    // The host's clock: on it, none while the rounds rest (0287); at their resting pace while the device saves its
+    // battery, none offline (0389). A round asked for by news runs whatever the rest.
+    this.clock = this.pace.every({
+      ms: PDF_LINK_ROUND_MS,
+      soonMs: SETTLE_MS,
+      due: async () => {
+        const asked = this.news;
+        this.news = false;
+        if (!asked && this.rest.resting()) return;
+        await this.keepAll();
+      },
+    });
     // Caught up at once: what changed while nothing ran (and told of changes from then on, where there are links).
     this.soonAfter();
   }
@@ -541,9 +535,7 @@ export class PdfLinks {
   stop(): void {
     this.stopWatch?.();
     this.stopWatch = null;
-    if (this.timer) clearInterval(this.timer);
-    if (this.soon) clearTimeout(this.soon);
-    this.timer = null;
-    this.soon = null;
+    this.clock?.stop();
+    this.clock = null;
   }
 }

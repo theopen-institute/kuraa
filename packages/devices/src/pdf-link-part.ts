@@ -57,7 +57,6 @@ export function worldOf(ctx: PersonContext, devices: DeviceConnections, refsNow:
         for (const stop of stops) stop();
       };
     },
-    budget: () => ctx.budget(),
     log: (m) => ctx.log(m),
   };
 }
@@ -72,7 +71,7 @@ export function pdfLinksPart(ctx: PersonContext, devices: DeviceConnections): Pe
     if (!refs) throw new Error(NO_LIBRARIES);
     return refs;
   };
-  const links = new PdfLinks(ctx.kept('pdf-links'), worldOf(ctx, devices, refsNow));
+  const links = new PdfLinks(ctx.kept('pdf-links'), worldOf(ctx, devices, refsNow), ctx);
   // Kept in step only where there is something to link: a device and a library's source here, once References has
   // started (told as every person part has).
   let started = false;

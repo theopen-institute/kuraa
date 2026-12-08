@@ -17,7 +17,7 @@ import type { Settings } from './settings.js';
 
 /** The id of the one workspace of an address that is a single workspace’s host, not a hub. */
 const DIRECT = '';
-/** How often the list is read again while a workspace is still opening. */
+/** How often the list is read again while a workspace is still opening, or one is being copied here. */
 const OPENING_POLL_MS = 1000;
 
 export function useWorkspaces(options: {
@@ -62,6 +62,22 @@ export function useWorkspaces(options: {
     }, OPENING_POLL_MS);
   }
 
+  /**
+   * Work under way that adds a workspace (one of yours copied here from your other devices, 0376): the host lists it as
+   * opening from as its copy begins, so the list is read every second until the work is done, and it shows at once,
+   * not only once it has been copied (or the page loaded again).
+   */
+  let underWay = 0;
+  async function whileUnderWay<T>(work: Promise<T>): Promise<T> {
+    underWay++;
+    again(hubApi.value);
+    try {
+      return await work;
+    } finally {
+      underWay--;
+    }
+  }
+
   async function load(prefer?: string | null) {
     const asked = hubApi.value;
     try {
@@ -87,8 +103,9 @@ export function useWorkspaces(options: {
         canChangeSettings.value = !!answer.canChangeSettings;
         ownerOff.value = answer.ownerOff ?? null;
         folder.value = answer.folder ?? null;
-        // Some still opening (0103): asked again shortly, to learn how each stands once it has opened.
-        if (list.some((w) => w.opening)) again(asked);
+        // Some still opening (0103), or one being copied here: asked again shortly, to learn how each stands once it
+        // has opened (and to list the one being copied, from as its copy begins).
+        if (underWay || list.some((w) => w.opening)) again(asked);
         const stored = browserStorage().local.get(chosenKey());
         const ok = (id: string | null | undefined) => !!id && list.some((w) => w.id === id && !w.error);
         chosen.value = [prefer, chosen.value, preferred(), stored, list.find((w) => !w.error)?.id].find(ok) ?? null;
@@ -118,7 +135,7 @@ export function useWorkspaces(options: {
   const ready = computed(() => known.value && chosen.value !== null);
   const api = computed(() => markRaw(direct.value || chosen.value === null ? new HostApi(hostUrl.value, token.value) : hubApi.value.workspaceApi(chosen.value)));
 
-  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, known, chosen, ready, api, load };
+  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, known, chosen, ready, api, load, whileUnderWay };
 }
 
 /**

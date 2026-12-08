@@ -48,7 +48,8 @@ vouched for by someone the workspace has in it; taking someone out takes their c
 **Block…**, beside someone else's computer in their view, drops that computer's key for good (an admin;
 [0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). One of your own is removed instead
 ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)): its key revoked, and it
-comes back by signing in again on it. Workspace settings list recent removals and who has confirmed each so far.
+comes back by signing in again on it. Workspace settings list recent removals; each opens to say who has heard of
+it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
 a file's or folder's **Permissions…** (its right-click menu, or a document's ⋯ menu) say who can

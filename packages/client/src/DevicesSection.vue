@@ -26,7 +26,7 @@ const props = defineProps<{
   hubWorkspace?: string | null;
 }>();
 /** `you`: Settings › You, to sign in again on a device removed from another of yours (0433). */
-const emit = defineEmits<{ invite: []; open: [who: Who]; you: [] }>();
+const emit = defineEmits<{ invite: []; open: [who: Who]; removal: [op: string]; you: [] }>();
 // The people and their computers, read every 3 s while shown (polling.ts).
 const { info, load } = usePeers(() => props.api);
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
@@ -88,6 +88,10 @@ async function rename(current: string) {
 }
 
 const testid = (m: Member) => `${m.kind}:${memberName(m)}`;
+/** A member's state as the dot's tooltip says it, as a sentence starts ("Offline, last seen …"). */
+const stateTitle = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** The first server after the people: a line between them, in the one list. */
+const startsServers = (list: Member[], n: number) => list[n]!.kind === 'server' && n > 0 && list[n - 1]!.kind === 'person';
 /** A server that has not held this device's work for long (0112): flagged in the list. */
 const behindLong = (i: Info, m: Member) => {
   const h = serverHolds(memberDevices(i, m));
@@ -123,9 +127,10 @@ const noContact = (i: Info) =>
 
     <!-- Everyone (0111): by kind; a line opens their own view, where anything is changed. -->
     <ul v-if="info.people?.founded" class="member-list" data-testid="people">
-      <li v-for="m in members(info)" :key="`${m.kind}:${m.id}`">
+      <li v-for="(m, n) in members(info)" :key="`${m.kind}:${m.id}`" :class="{ 'servers-start': startsServers(members(info), n) }">
         <button type="button" class="member-row" :data-testid="testid(m)" @click="emit('open', { kind: m.kind, id: m.id })">
-          <span :class="['device-dot', memberState(info, m).dot]" aria-hidden="true" />
+          <!-- Online or not is the dot's to say; when last seen, its tooltip's and their own view's. -->
+          <span class="member-dot" :title="stateTitle(memberState(info, m).text)" aria-hidden="true" :data-testid="`dot-of:${memberName(m)}`"><span :class="['device-dot', memberState(info, m).dot]" /></span>
           <span class="device-who">{{ memberName(m) }}<template v-if="m.kind === 'person' && m.p.you">{{ S.people.you }}</template></span>
           <span v-if="m.kind === 'person' && m.p.tag" class="device-tag id-tag" :title="S.people.tagTitle" :data-testid="`id-tag:${m.p.tag}`">{{ m.p.tag }}</span>
           <span class="device-tag" :data-testid="`role:${memberName(m)}`">{{ kindWord(m) }}</span>
@@ -133,7 +138,7 @@ const noContact = (i: Info) =>
           <span v-if="m.kind === 'server' && releaseOf(memberDevices(info, m))" class="device-tag" :title="S.devices.releaseTitle(releaseOf(memberDevices(info, m))!)" :data-testid="`release-of:${memberName(m)}`">{{ releaseOf(memberDevices(info, m)) }}</span>
           <span v-if="kuraaOf(memberDevices(info, m))" class="device-tag warn" :title="kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newerTitle : S.devices.olderTitle">{{ kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span v-if="m.kind === 'server' && behindLong(info, m)" class="device-tag warn" :title="S.servers.behindTitle" :data-testid="`behind:${memberName(m)}`">{{ S.servers.behindTag }}</span>
-          <span class="device-state" :data-testid="`state-of:${memberName(m)}`">{{ memberState(info, m).text }}</span>
+          <span class="visually-hidden" :data-testid="`state-of:${memberName(m)}`">{{ memberState(info, m).text }}</span>
           <span class="member-go" aria-hidden="true">›</span>
         </button>
       </li>
@@ -201,16 +206,16 @@ const noContact = (i: Info) =>
 
     <!-- Removals not yet heard everywhere (0072): closed, beneath. -->
     <details v-if="info.people?.removals?.length" class="menu-details removals-details" data-testid="removals-details">
-      <summary :title="S.people.removalsAbout">{{ S.people.removals }} ({{ info.people.removals.length }})</summary>
-      <div class="removals-body">
-        <p class="menu-facts">{{ S.people.removalsAbout }}</p>
-        <ul class="menu-devices" data-testid="removals">
-          <li v-for="(r, n) in info.people.removals" :key="n" :data-testid="`removal:${n}`">
+      <summary>{{ S.people.removals }} ({{ info.people.removals.length }})</summary>
+      <!-- Each opens its own view (who has heard of it, and what may be done), as a member's line does. -->
+      <ul class="member-list removals-list" data-testid="removals">
+        <li v-for="(r, n) in info.people.removals" :key="r.op">
+          <button type="button" class="member-row" :data-testid="`removal:${n}`" @click="emit('removal', r.op)">
             <span class="device-who">{{ S.people.removal(r.kind, r.who, r.by) }}</span>
-            <span :class="['device-state', { warn: !r.confirmedBy.length }]">{{ S.people.confirmed(r.confirmedBy) }}</span>
-          </li>
-        </ul>
-      </div>
+            <span class="member-go" aria-hidden="true">›</span>
+          </button>
+        </li>
+      </ul>
     </details>
     <ErrorBanner v-if="error" :error="error" inline />
   </section>
@@ -224,8 +229,14 @@ const noContact = (i: Info) =>
   box-sizing: border-box; border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: inherit; cursor: pointer;
 }
 .member-row:hover, .member-row:focus-visible { background: var(--selected); }
-.member-row .device-state { white-space: nowrap; }
-.member-go { color: var(--muted); font-size: var(--fs-16); line-height: 1; }
+/* The state said to screen readers alone: the dot shows it. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The dot, with room around it to point at for its tooltip. */
+.member-dot { display: inline-flex; padding: var(--sp-4); margin: calc(-1 * var(--sp-4)); }
+.member-go { margin-left: auto; color: var(--muted); font-size: var(--fs-16); line-height: 1; }
+/* The servers apart from the people, in the same list. */
+.member-list .servers-start { margin-top: var(--sp-6); padding-top: var(--sp-6); border-top: 1px solid var(--border); }
 .removals-details summary { font-size: var(--fs-13); }
 .removals-body { display: grid; gap: var(--sp-8); margin: 8px 0 0 14px; color: var(--text); }
+.removals-list { margin: 4px 0 0 14px; }
 </style>

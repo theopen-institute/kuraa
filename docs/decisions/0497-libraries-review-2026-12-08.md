@@ -78,7 +78,7 @@ other rows.
   hub hands it them; tried by the hub's tests and host-bare's.
 
 - **Autobase for the records devices pass on**: taken for the policy alone, for another reason
-  ([0498](0498-the-policy-settled.md)).
+  ([0502](0502-the-policy-settled.md)).
 - **Kept as they are, for the reasons recorded:** the three-way merge (0247), image cleaning (0108, 0449), the policy,
   keys and identities (0066), fetching and checking git objects between devices (0227, 0136), the session's lead
   (0246), finding devices on the network (0324), the self-update, the panes' layout (0178), Back and Forward (0395).

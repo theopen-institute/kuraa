@@ -203,7 +203,10 @@ the client keeps it so).
 What you draw in a document's text (an `editor.plugins` decoration, a mark in the margin, what is shown at the cursor)
 is styled the same way, by your classes. The editor's own classes are `editor-…` (its text `editor-prose`, a source
 file's lines `editor-lines`, the title `editor-title`): yours may name them beside one of your own
-(`.editor-prose .acme-wordcount-mark`), never alone. A document surface of yours that puts a bar in the band over the
+(`.editor-prose .acme-wordcount-mark`), never alone. A plugin that shows a place of its own for something dragged over
+the text (as Pandoc's columns show a line beside a block) takes the drag there: its `handleDOMEvents.dragover` calls
+`preventDefault()` and returns true, and the editor's own marker of where a drop lands is not shown over it
+([0518](../decisions/0518-where-a-drop-lands.md)). A document surface of yours that puts a bar in the band over the
 text (its frame's `top()`) keeps clear of the pane's Back and Forward by `--format-bar-start`, which the band sets, as
 Kuraa's editor does.
 

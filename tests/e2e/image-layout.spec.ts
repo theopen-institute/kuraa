@@ -110,14 +110,29 @@ test('an image dragged to the edge of a paragraph: the two in columns; their gap
   const target = editor.locator('p', { hasText: 'The words that will sit' });
   const box = (await target.boundingBox())!;
   const at = { x: box.x + box.width - 8, y: box.y + box.height / 2 };
-  await image.locator('img').evaluate((img, at) => {
-    const data = new DataTransfer();
-    const opts = { bubbles: true, cancelable: true, dataTransfer: data };
-    img.closest('.format-pandoc-image')!.dispatchEvent(new DragEvent('dragstart', opts));
-    const over = document.elementFromPoint(at.x, at.y)!;
-    over.dispatchEvent(new DragEvent('dragover', { ...opts, clientX: at.x, clientY: at.y }));
-  }, at);
+  const middle = { x: box.x + box.width / 2, y: box.y + 6 };
+  const dragOver = (to: { x: number; y: number }) => page.evaluate((to) => {
+    document.elementFromPoint(to.x, to.y)!.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer(), clientX: to.x, clientY: to.y }));
+  }, to);
+  await image.locator('img').evaluate((img) => {
+    img.closest('.format-pandoc-image')!.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
+  });
+  // Over the middle of its line first: the editor's marker of where it would land (0518), a caret in the theme's accent.
+  await dragOver(middle);
+  const marker = page.locator('.editor-drop-cursor');
+  await expect(marker).toBeVisible();
+  await expect(marker).toHaveClass(/prosemirror-dropcursor-inline/);
+  expect(await marker.evaluate((el) => {
+    const probe = el.parentElement!.appendChild(document.createElement('div'));
+    probe.style.background = 'var(--accent)';
+    const accent = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return getComputedStyle(el).backgroundColor === accent;
+  })).toBe(true);
+  // Then to its edge: the columns' line alone, not the marker too.
+  await dragOver(at);
   await expect(page.getByTestId('column-drop')).toBeVisible();
+  await expect(marker).toHaveCount(0);
   await page.evaluate((at) => {
     const over = document.elementFromPoint(at.x, at.y)!;
     const data = new DataTransfer();

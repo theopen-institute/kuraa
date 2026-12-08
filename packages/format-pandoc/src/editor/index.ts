@@ -27,6 +27,7 @@ import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
 import { markerPlugin } from './markers.js';
 import { texDefinitions } from './math.js';
 import { crossrefPlugin } from './crossrefs.js';
+import { divOnEnter } from './blockdivs.js';
 
 export { arrangeNotes } from './notes.js';
 export { pandocHeaderFields } from '../header.js';
@@ -266,7 +267,7 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
     'Mod-Alt-c': setBlockType(n.code_block!),
     'Mod-Alt-t': insertTable,
     ...notes.keys,
-    Enter: chainCommands(...(notes.enter ? [notes.enter] : []), fenceOnEnter(schema, ext), columnsOnEnter, mathOnEnter(schema), ...tableEnter, splitTask(splitListItem(n.list_item!))),
+    Enter: chainCommands(...(notes.enter ? [notes.enter] : []), fenceOnEnter(schema, ext), columnsOnEnter, divOnEnter, mathOnEnter(schema), ...tableEnter, splitTask(splitListItem(n.list_item!))),
     'Shift-Enter': chainCommands(
       (state, dispatch, view) => (notes.inNote(state) ? newParagraph(state, dispatch, view) : false),
       exitCode,
@@ -312,7 +313,11 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: BLOCKS, does: 'Block quote', type: '> ', keys: ['Mod-Shift-.'] },
   { group: BLOCKS, does: 'Code block', type: '```', enter: true, keys: ['Mod-Alt-c'], note: '```python for a language' },
   { group: BLOCKS, does: 'Line across the page', type: '---' },
-  { group: BLOCKS, does: 'Centred, right, justified', type: '::: text-center', note: 'or text-right, text-justify, closed with :::; or the formatting bar’s Alignment' },
+  { group: BLOCKS, does: 'Centred, right, justified', type: '::: text-center', enter: true, note: 'or text-right, text-justify; or the formatting bar’s Alignment' },
+  { group: BLOCKS, does: 'Note, tip, warning, caution, important', type: '::: note', enter: true, note: 'a box in its colour; click its title to change it; or the formatting bar’s Box' },
+  { group: BLOCKS, does: 'Theorem, lemma, definition, …', type: '::: theorem', enter: true, note: 'numbered, and referred to as @thm-…; corollary, proposition, conjecture, example, exercise too' },
+  { group: BLOCKS, does: 'Proof', type: '::: proof', enter: true, note: 'ended with ∎' },
+  { group: BLOCKS, does: 'Epigraph', type: '::: epigraph', enter: true, note: 'its last paragraph says whose' },
 
   { group: INSERT, does: 'Footnote', type: '[^label]', keys: ['Mod-Alt-f'] },
   { group: INSERT, does: 'Inline note', type: '^[text]' },

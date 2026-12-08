@@ -32,6 +32,7 @@ import type { Programs } from './programs.js';
 import { resolveLinks } from './links.js';
 import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { numberCrossrefs } from './crossrefs.js';
+import { shapeBlocks } from './blocks.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
 import { defaultStyle, fontFaces, NO_STYLE, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style, type StyleSettings } from './style.js';
 import { fontFace, fontKind } from './fonts.js';
@@ -215,6 +216,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // citeproc, which would take `@fig-harbour` for a key, and before the layout, which lays an equation's number beside it.
   const crossrefs = numberCrossrefs(tree as { blocks?: [] }, { format: ext, lof: o.lof, lot: o.lot });
   if (crossrefs.unknown.length) notes.push(`Nothing in the document is labelled ${crossrefs.unknown.slice(0, 5).map((id) => `#${id}`).join(', ')}${crossrefs.unknown.length > 5 ? ', …' : ''}, so ${crossrefs.unknown.length === 1 ? 'its reference shows' : 'their references show'} as ?@… .`);
+  // Callouts, proofs and epigraphs (0498), before the looks, which colour a callout's title.
+  shapeBlocks(tree as { blocks?: [] }, ext);
   // Images placed and columns side by side, as the format can have them (0130).
   layOut(tree as { blocks?: [] }, ext);
   // Text colours, backgrounds and alignment, as the format can have them (0439).

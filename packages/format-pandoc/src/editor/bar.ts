@@ -6,9 +6,10 @@ import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import { lift, setBlockType, toggleMark } from 'prosemirror-commands';
 import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
 import { Selection, type Command, type EditorState } from 'prosemirror-state';
-import { Baseline, Link, List, ListIndentDecrease, ListIndentIncrease, ListOrdered, SeparatorHorizontal, Table, TextQuote } from 'lucide';
+import { Baseline, Link, List, ListIndentDecrease, ListIndentIncrease, ListOrdered, PanelTop, SeparatorHorizontal, Table, TextQuote } from 'lucide';
 import { cellAt, insertTable } from './tables.js';
 import { ALIGN_ICONS, alignAt, colourAt, openAlignMenu, openColourMenu } from './looks.js';
+import { boxAt, boxChoices, setBox } from './blockdivs.js';
 
 /** Whether a mark is on where the cursor is (what will be typed), or over all of what is selected. */
 function markOn(state: EditorState, type: MarkType): boolean {
@@ -140,6 +141,14 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
       id: 'quote', label: 'Block quote', keys: 'Mod-Shift-.', active: (s) => depthOf(s, n.blockquote) > 0,
       run: (state, dispatch, view) => (depthOf(state, n.blockquote) > 0 ? lift : keys['Mod-Shift-.']!)(state, dispatch, view),
       glyph: icon(TextQuote),
+    } : null,
+    // A box (0498): where there is room for a list, a callout, theorem, proof or epigraph chosen by name; else a note,
+    // or out of the box the cursor is in.
+    n.fenced_div ? {
+      id: 'box', label: 'Box: a note, a theorem, a proof, an epigraph', active: (s) => !!boxAt(s),
+      choices: boxChoices(),
+      run: (state, dispatch, view) => setBox(boxAt(state) ? null : 'note')(state, dispatch, view),
+      glyph: icon(PanelTop),
     } : null,
     n.list_item ? {
       id: 'outdent', label: 'Out a level', keys: 'Shift-Tab', run: either(liftListItem(n.list_item), keys['Mod-[']!),

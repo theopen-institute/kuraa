@@ -140,7 +140,7 @@ function ownAlign(view: EditorView): Align {
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** One of Lucide's icons (24 by 24, stroked), as the bar's. */
-function icon(node: IconNode): SVGSVGElement {
+export function lucideIcon(node: IconNode): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
@@ -264,7 +264,7 @@ export const openAlignMenu: Command = (state, dispatch, view) => {
     const b = button('format-pandoc-looks-row', ALIGN_NAMES[a], `align:${a}`, current === a);
     const words = document.createElement('span');
     words.textContent = ALIGN_NAMES[a];
-    b.append(icon(ALIGN_ICONS[a]), words);
+    b.append(lucideIcon(ALIGN_ICONS[a]), words);
     menu.append(b);
     return { el: b, run: setAlign(a === own ? null : a) };
   }));

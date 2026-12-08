@@ -3,7 +3,7 @@
 // citation of its label, `@fig-harbour`, shown as "Figure 2". The file keeps Quarto's syntax; Kuraa's renders number
 // them as the editor does (render-pandoc's crossrefs.ts, on Pandoc's tree, keeps its own copy of the kinds).
 import type { Node as PMNode } from 'prosemirror-model';
-import { parseAttrs } from './attributes.js';
+import { attrValue, parseAttrs } from './attributes.js';
 
 /** The kinds a label's prefix names, as Quarto names them, and what each is called before its number. */
 export const CROSSREF_KINDS: Readonly<Record<string, string>> = Object.freeze({
@@ -109,9 +109,9 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
       const id = labelOf(node.attrs.attrs);
       const kind = id ? crossrefKind(id) : null;
       if (!id || !kind || kind === 'sec' || kind === 'eq') return true;
-      // A div's caption is its last paragraph, as Quarto reads a figure's or table's div.
+      // A div's caption is its last paragraph, as Quarto reads a figure's or table's div; a theorem's, its name (0498).
       const last = node.lastChild;
-      const caption = (kind === 'fig' || kind === 'tbl') && last?.type.name === 'paragraph' ? last.textContent : '';
+      const caption = (kind === 'fig' || kind === 'tbl') ? (last?.type.name === 'paragraph' ? last.textContent : '') : theoremName(node);
       const number = String(next(kind));
       add(id, { number, caption, pos });
       if (kind === 'fig' && !panel) panel = { number, end: pos + node.nodeSize, letters: 0 };
@@ -121,6 +121,14 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
   });
   read.set(doc, out);
   return out;
+}
+
+/** A theorem's name (0498): its `name` attribute, else a heading it starts with, as Quarto reads one. */
+export function theoremName(node: PMNode): string {
+  const named = attrValue(String(node.attrs.attrs ?? ''), 'name');
+  if (named) return named;
+  const first = node.firstChild;
+  return first?.type.name === 'heading' ? first.textContent : '';
 }
 
 /** A number as a reference shows it: a panel's figure `1 (a)`, as Quarto shows it. */

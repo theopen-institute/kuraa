@@ -8,7 +8,8 @@
 //   a figure or a table  its caption begins "Figure 1:", "Table 2:"; a figure within a figure's div "(a)";
 //   an equation          its number at its right, as two columns (layout.ts makes them a flex row, a Typst grid, a
 //                        borderless Word table);
-//   a theorem and kin    "Theorem 1 (its heading's words)." before its text, in bold;
+//   a theorem and kin    "Theorem 1 (its name)." before its text, in bold, its text in italic where LaTeX's plain
+//                        style has it (a theorem, lemma, corollary, proposition, conjecture: 0498);
 //   a reference          "Figure 1", a link to it (words alone in a PDF, as Typst refuses a link to no label);
 //   lists                of figures and of tables, where the header asks (`lof`, `lot`), at the document's start.
 //
@@ -33,6 +34,8 @@ export const KINDS: Readonly<Record<string, string>> = Object.freeze({
   exr: 'Exercise',
 });
 const THEOREMS = new Set(['thm', 'lem', 'cor', 'prp', 'cnj', 'def', 'exm', 'exr']);
+/** Those set in italic, as LaTeX's plain theorem style sets them; a definition, example, exercise upright. */
+const ITALIC = new Set(['thm', 'lem', 'cor', 'prp', 'cnj']);
 
 const kindOf = (id: string): string | null => {
   const m = /^([a-z]+)-./.exec(id);
@@ -197,17 +200,20 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
           return [b];
         }
         if (kind && THEOREMS.has(kind)) {
-          // Theorem 1 (its name). Its name is a heading at its start, as Quarto has it.
+          // Theorem 1 (its name). Its name is its `name` (0498), else a heading at its start, as Quarto has them.
           const n = add({ id, kind, number: next(kind), sub: false, caption: [] });
           let inner = c[1];
-          let name: Inline[] = [];
-          if (inner[0]?.t === 'Header') {
+          const named = c[0][2].find(([k]) => k === 'name')?.[1];
+          if (named) c[0] = [c[0][0], c[0][1], c[0][2].filter(([k]) => k !== 'name')];
+          let name: Inline[] = named ? words(named) : [];
+          if (!named && inner[0]?.t === 'Header') {
             name = (inner[0].c as [number, Attr, Inline[]])[2];
             inner = inner.slice(1);
           }
           const said: Inline[] = [{ t: 'Strong', c: [...words(`${KINDS[kind]} ${n.number}`), ...(name.length ? [{ t: 'Space' }, { t: 'Str', c: '(' }, ...name, { t: 'Str', c: ')' }] : []), { t: 'Str', c: '.' }] }];
           n.caption = name;
           inner = blocks(inner, panel);
+          if (ITALIC.has(kind)) inner = inner.map((x) => (x.t === 'Para' || x.t === 'Plain' ? { t: x.t, c: [{ t: 'Emph', c: x.c }] } : x));
           const first = inner[0];
           if (first && (first.t === 'Para' || first.t === 'Plain')) (first.c as Inline[]).unshift(...said, { t: 'Space' });
           else inner.unshift({ t: 'Para', c: said });

@@ -311,7 +311,8 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(page).toMatch(/<figcaption[^>]*><strong>Figure 1:<\/strong> A pixel/);
     expect(page).toMatch(/<caption><strong>Table 1:<\/strong> Counts/);
     expect(page).toMatch(/id="eq-energy"[\s\S]*<math[\s\S]*\(1\)/);
-    expect(page).toContain('<strong>Theorem 1 (Line).</strong> A line is straight.');
+    // In italic, as LaTeX's plain style has a theorem (0498).
+    expect(page).toContain('<strong>Theorem 1 (Line).</strong> <em>A line is straight.</em>');
     expect(page).toContain('<a href="#fig-pixel">Figure 1</a>');
     expect(page).toContain('<a href="#tbl-counts">Table 1</a>');
     expect(page).toContain('<a href="#eq-energy">Equation 1</a>');
@@ -337,6 +338,42 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(pdf.ok).toBe(true);
     expect(pdf.message).toMatch(/^Rendered to PDF\. Nothing in the document is labelled #fig-missing/);
     expect(readFileSync(pdf.file!).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  // 0498: callouts, theorems' names, proofs and epigraphs, as the editor draws them.
+  const BLOCKS = '::: {.callout-warning title="Mind the gap"}\nKeep back.\n:::\n\n::: callout-tip\n## Try this\nA tip.\n:::\n\n'
+    + '::: {#def-line name="Line"}\nA line is straight.\n:::\n\n::: proof\nObvious.\n:::\n\n'
+    + '::: epigraph\nAll happy families are alike.\n\nTolstoy\n:::\n';
+
+  it('draws callouts, proofs and epigraphs in HTML, and names a theorem by its name', async () => {
+    const html = await render(doc(BLOCKS), 'html');
+    expect(html.ok).toBe(true);
+    const page = readFileSync(html.file!, 'utf8').replace(/\s+/g, ' ');
+    // A box in its colour, its title in it; a heading it starts with as its title.
+    // Its title said once, not again as the box's tooltip.
+    expect(page).toMatch(/<div class="callout-warning" style="border-left:3px solid #[0-9a-f]{6};background:#[0-9a-f]{6};[^"]*"> <p><span class="orange" style="color:#[0-9a-f]{6}"><strong>Mind the gap<\/strong><\/span><\/p> <p>Keep back.<\/p>/);
+    expect(page).toMatch(/<span class="green" style="color:#[0-9a-f]{6}"><strong>Try this<\/strong><\/span><\/p> <p>A tip.<\/p>/);
+    expect(page).not.toContain('<h2');
+    // A definition upright, named.
+    expect(page).toContain('<div id="def-line"> <p><strong>Definition 1 (Line).</strong> A line is straight.');
+    expect(page).toMatch(/<em>Proof.<\/em> Obvious.<span style="float:right">∎<\/span>/);
+    expect(page).toMatch(/<div class="epigraph" style="margin:1em 0 1.5em 35%"> <p><em>All happy families are alike.<\/em><\/p> <div class="text-right" style="text-align:right"> <p>Tolstoy<\/p>/);
+  });
+
+  it('draws callouts, proofs and epigraphs in Word and in a PDF', async () => {
+    const word = await render(doc(BLOCKS), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('Mind the gap');
+    expect(body).toContain('∎');
+    expect(body).toMatch(/Tolstoy/);
+    if (!typstParts()) return;
+    const pdf = await render(doc(BLOCKS), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toMatch(/#block\(width: 100%, inset: \(x: 10pt, y: 8pt\), radius: 3pt, fill: rgb\("#[0-9a-f]{6}"\), stroke: \(left: 3pt \+ rgb\("#[0-9a-f]{6}"\)\)\)\[/);
+    expect(typ).toContain('#h(1fr)∎');
+    expect(typ).toContain('#pad(left: 35%)[');
   });
 
   // 0439: text colours, backgrounds and alignment by named classes, in each format.

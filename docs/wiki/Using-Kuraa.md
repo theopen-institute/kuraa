@@ -53,6 +53,15 @@ render; `@` offers what the document numbers first. Images in a `::: {#fig-views
 lettered (a), (b); the header's `lof: true` and `lot: true` list the figures and tables at the start
 ([decision 0496](../decisions/0496-numbered-figures-tables-and-equations.md)).
 
+Callouts, theorems, proofs and epigraphs are blocks of their own: type `::: note` (or `tip`, `warning`, `caution`,
+`important`), `::: theorem` (or `lemma`, `corollary`, `proposition`, `conjecture`, `definition`, `example`,
+`exercise`), `::: proof` or `::: epigraph` and press Enter, or put the selected paragraphs in one with the formatting
+bar's **Box**. A callout is a box in its colour under its title (click the title to give it one of its own); a theorem
+is numbered, **Theorem 1 (Line).**, and referred to as `@thm-…` (click its line to name it); a proof ends with ∎; an
+epigraph is set to the right, its last paragraph saying whose it is. The file keeps Quarto's divs
+(`::: {.callout-note}`, `::: {#thm-line name="Line"}`), and every render draws them as the editor does
+([decision 0498](../decisions/0498-callouts-theorems-proofs-and-epigraphs.md)).
+
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks

@@ -44,6 +44,9 @@ function decorate(doc: PMNode): DecorationSet {
       if (last?.type.name !== 'paragraph') continue;
       const lastPos = r.pos + node.nodeSize - 1 - last.nodeSize;
       decos.push(Decoration.node(lastPos, lastPos + last.nodeSize, { class: 'format-pandoc-div-caption', 'data-crossref': `${said}:` }));
+    } else if (node.type.name === 'fenced_div') {
+      // A theorem and its kin (0498): its view (blockdivs.ts) draws its number, told of it here, so drawn again as it changes.
+      decos.push(Decoration.node(r.pos, r.pos + node.nodeSize, { 'data-crossref': said }));
     }
   }
   doc.descendants((node, pos) => {

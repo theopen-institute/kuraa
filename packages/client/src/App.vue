@@ -1255,6 +1255,9 @@ const rejected = computed(() => status.value?.connection === 'unauthorized');
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
 watch(() => rooms.unsent(), (n) => props.shell.unsent?.(n));
+// How many workspaces are still opening, or being copied here (listed as opening), told likewise (0531): the tab asks
+// before it is closed while any are. The list is read again every second meanwhile (workspaces.ts), so this follows.
+watch(() => hub.value?.filter((w) => w.opening).length ?? 0, (n) => props.shell.opening?.(n), { immediate: true });
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();
   else location.reload();

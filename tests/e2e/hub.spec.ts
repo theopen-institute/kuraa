@@ -235,15 +235,22 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     await dialog.getByTestId('invite-create').click();
     const code = await dialog.getByTestId('invite-code').inputValue();
     expect(code).toMatch(/^kuraa-invite:/);
-    await expect(dialog.getByTestId('invite-links').locator('li')).toHaveCount(1);
+    // The links made here on a panel of their own, by what each is now.
+    await expect(dialog.getByTestId('invite-links-open')).toContainText('1 still works');
+    await dialog.getByTestId('invite-links-open').click();
+    await expect(dialog.getByTestId('invite-links-active').locator('li')).toHaveCount(1);
+    await expect(dialog.getByTestId('invite-links-active')).toContainText('For anyone with the link');
 
     // Someone joins with it, on their own hub.
     const joined = await hubCall(theirs, '/hub/api/workspaces', { kind: 'join', invitation: code, name: 'Ada’s notes' });
     expect(joined.status).toBe(201);
 
-    // Revoked here: it lets no one else in.
+    // Revoked here: it lets no one else in, and moves to Revoked.
     await dialog.getByTestId('invite-links').getByRole('button', { name: 'Revoke' }).click();
-    await expect(dialog.getByTestId('invite-links')).toContainText('revoked');
+    await expect(dialog.getByTestId('invite-links-revoked').locator('li')).toHaveCount(1);
+    await expect(dialog.getByTestId('invite-links-active')).toHaveCount(0);
+    await dialog.getByTestId('invite-links-back').click();
+    await expect(dialog.getByTestId('invite-links-open')).toContainText('none still work');
     await dialog.getByRole('button', { name: 'Done' }).click();
     const late = await hubCall(theirs, '/hub/api/workspaces', { kind: 'join', invitation: code, name: 'Too late' });
     expect(late.status).toBe(400);

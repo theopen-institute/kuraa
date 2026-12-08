@@ -719,11 +719,18 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 /* A pairing code shown (PairingCode.vue, 0171): three words, read out or typed. */
 .pairing-words { display: block; margin: 8px 0; padding: var(--sp-12); border: 1px dashed var(--border); border-radius: var(--r-8); font-size: var(--fs-22); font-weight: 600; line-height: 1.3; word-spacing: 0.2em; text-align: center; user-select: all; }
 .pairing-words.done { opacity: 0.45; }
-.invite-links h3 { margin: 0 0 4px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.invite-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); font-size: var(--fs-13); max-height: 140px; overflow: auto; }
+/* The row that opens the links made here, and their panel: a section for each state. */
+.invite-links-open { display: flex; align-items: center; gap: var(--sp-8); width: 100%; padding: var(--sp-8) var(--sp-12); text-align: left; }
+.invite-links-open > :first-child { flex: 1; }
+.invite-links-count { color: var(--muted); font-size: var(--fs-13); }
+.invite-links { display: grid; gap: var(--sp-16); max-height: min(420px, 60vh); overflow: auto; }
+.invite-links h3 { margin: 0 0 var(--sp-6); font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.invite-links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-8); font-size: var(--fs-13); }
 .invite-links li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); }
-.invite-links .revoked, .invite-links .expired, .invite-links .used { color: var(--muted); }
-.invite-links button.danger { color: var(--warn); font-size: var(--fs-12); padding: var(--sp-1) var(--sp-8); }
+.invite-link-text { display: grid; gap: var(--sp-2); min-width: 0; }
+.invite-link-detail { color: var(--muted); font-size: var(--fs-12); }
+.invite-link-used { font-weight: 600; }
+.invite-links button.danger { flex: none; color: var(--warn); font-size: var(--fs-12); padding: var(--sp-1) var(--sp-8); }
 
 .person-key { display: grid; gap: var(--sp-6); }
 .person-advanced { display: grid; gap: var(--sp-6); font-size: var(--fs-13); }

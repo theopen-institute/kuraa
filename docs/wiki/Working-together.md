@@ -105,8 +105,10 @@ online or not ([0068](../decisions/0068-people-and-their-computers.md),
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
 connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
 an admin, **Block…** beside someone else's (blocking its key, for good), and
-**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
-lists invite links, to revoke; you rename this computer from your own view, and everyone sees it by the
+**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes
+invite links; its **Links made here** opens the ones this computer made, under Still working, Used,
+Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
+with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace
 settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the button's dialog says to them,
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),

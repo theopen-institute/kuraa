@@ -18,13 +18,14 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createServer as createHttp, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer as createHttp, globalAgent, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer as createHttps } from 'node:https';
-import { connect, isIP, type AddressInfo, type Socket } from 'node:net';
+import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
 import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, verifyHex, vouchMessage, type Hub, type KeyPair } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
+import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
 import type { Seats, SeatEntry, Session } from './seats.js';
@@ -167,6 +168,9 @@ export class Web {
 
   constructor(private readonly o: WebOptions) {
     o.seats.onSessionsEnded((seat) => this.endSockets(seat));
+    this.proxy.on('proxyRes', (up, req, res) => this.answered(up, req, res));
+    // Each request's own is answered by its callback (pass, upgrade); a browser gone mid-request, by none.
+    this.proxy.on('error', () => undefined);
     try {
       this.trusted = proxyaddr.compile(o.trustProxy?.length ? o.trustProxy : ['loopback']);
     } catch (e) {
@@ -921,53 +925,66 @@ export class Web {
 
   // Passing on to a seat -----------------------------------------------------
 
+  /**
+   * Requests and the rooms' WebSockets passed on to seats' hubs (http-proxy-3): as from this computer (its host and
+   * origin the hub's), with the hub's access code for the browser's cookie, and nothing of the browser's address. The
+   * browser gone (a clone or a download cancelled, a page left with a long poll open), so is the request to the seat,
+   * whose work for it stops then, not when it would have finished (as the hub's own proxy does).
+   */
+  private readonly proxy = createProxyServer({ changeOrigin: true, agent: globalAgent });
+  /** The app's pages being passed on, each with the meta tag saying who is signed in, to be put in it. */
+  private readonly pages = new WeakMap<IncomingMessage, string>();
+
+  /** What of a browser's request is not passed on to a seat's hub, and its origin as the hub's. */
+  private static forSeat(req: IncomingMessage, target: URL): void {
+    delete req.headers.cookie;
+    delete req.headers.authorization;
+    delete req.headers['x-forwarded-for'];
+    if (req.headers.origin) req.headers.origin = target.origin;
+  }
+
+  /** A seat's answer: cut off part way, so is the browser's, which would otherwise wait for the rest for ever. */
+  private answered(up: IncomingMessage, req: IncomingMessage, res: ServerResponse): void {
+    up.on('aborted', () => res.destroy());
+    up.on('error', () => res.destroy());
+    const meta = this.pages.get(req);
+    if (meta === undefined) return;
+    // The app's page, whole, to say in it who is signed in (a meta tag: no script of the server's own).
+    const h = { ...up.headers };
+    if (!String(h['content-type'] ?? '').includes('text/html')) {
+      res.writeHead(up.statusCode ?? 502, h);
+      up.pipe(res);
+      return;
+    }
+    const parts: Buffer[] = [];
+    up.on('data', (d: Buffer) => parts.push(d));
+    up.on('end', () => {
+      const html = Buffer.from(Buffer.concat(parts).toString('utf8').replace('<head>', `<head>\n    ${meta}`));
+      delete h['content-length'];
+      delete h.etag;
+      res.writeHead(up.statusCode ?? 200, { ...h, 'content-length': html.length, 'cache-control': 'no-store' });
+      res.end(html);
+    });
+  }
+
   /** A request to the seat's hub, with its access code, as from this computer; the app's page told whose it is. */
   private async pass(req: IncomingMessage, res: ServerResponse, seat: SeatEntry, url: URL, shared: boolean): Promise<void> {
     const hub = await this.o.seats.open(seat.id);
     this.o.seats.touch(seat.id);
     const target = new URL(hub.url);
-    const headers = { ...req.headers, host: target.host, authorization: `Bearer ${hub.token}` } as Record<string, string | string[] | undefined>;
-    delete headers.cookie;
-    if (headers.origin) headers.origin = target.origin;
-    delete headers['x-forwarded-for'];
+    Web.forSeat(req, target);
     const page = req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html');
-    // The app's page, whole, to say in it who is signed in (a meta tag: no script of the server's own).
-    if (page) delete headers['accept-encoding'];
-    const out = request({ host: target.hostname, port: target.port, method: req.method, path: url.pathname + url.search, headers }, (up) => {
-      const h = { ...up.headers };
-      // The seat's answer cut off part way: so is the browser's, which would otherwise wait for the rest for ever.
-      up.on('aborted', () => res.destroy());
-      up.on('error', () => res.destroy());
-      if (!page || !String(h['content-type'] ?? '').includes('text/html')) {
-        res.writeHead(up.statusCode ?? 502, h);
-        up.pipe(res);
-        return;
-      }
-      const parts: Buffer[] = [];
-      up.on('data', (d: Buffer) => parts.push(d));
-      up.on('end', () => {
-        // The seat's id says whose storage in the browser this page uses, and `shared` that it keeps none (0173).
-        // `keys`: changes to the workspace are signed in their browsers, by a present key of each (0174, steps 2 and 3).
-        const meta = `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: seat.name, server: this.o.name, seat: seat.id, ...(shared ? { shared } : {}), ...(seat.kind !== 'held' ? { keys: true } : {}) }))}" />`;
-        const html = Buffer.from(Buffer.concat(parts).toString('utf8').replace('<head>', `<head>\n    ${meta}`));
-        delete h['content-length'];
-        delete h.etag;
-        res.writeHead(up.statusCode ?? 200, { ...h, 'content-length': html.length, 'cache-control': 'no-store' });
-        res.end(html);
-      });
-    });
-    out.on('error', () => {
+    if (page) {
+      // The seat's id says whose storage in the browser this page uses, and `shared` that it keeps none (0173).
+      // `keys`: changes to the workspace are signed in their browsers, by a present key of each (0174, steps 2 and 3).
+      this.pages.set(req, `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: seat.name, server: this.o.name, seat: seat.id, ...(shared ? { shared } : {}), ...(seat.kind !== 'held' ? { keys: true } : {}) }))}" />`);
+      delete req.headers['accept-encoding'];
+    }
+    this.proxy.web(req, res, { target, headers: { authorization: `Bearer ${hub.token}` }, ...(page ? { selfHandleResponse: true } : {}) }, () => {
       if (res.destroyed || res.writableEnded) return;
       if (res.headersSent) res.destroy();
       else send(res, 502, { error: 'Your seat on the server did not answer' });
     });
-    // The browser gone (a clone or a download cancelled, a page left with a long poll open): so is the request to the
-    // seat, whose work for it stops then, not when it would have finished (as the hub's own proxy does).
-    res.on('close', () => {
-      if (!res.writableFinished) out.destroy();
-    });
-    req.on('aborted', () => out.destroy());
-    req.pipe(out);
   }
 
   /**
@@ -981,11 +998,10 @@ export class Web {
     const { seat, session } = signedIn;
     // Kept by its session from now on, the seat still starting too, so that its ending closes it.
     this.sockets.set(socket, { seat: seat.id, session: session.hash });
-    let up: Socket | null = null;
+    let passed = false;
     const done = () => {
       if (!this.sockets.delete(socket)) return;
-      if (up) this.o.seats.touch(seat.id, -1);
-      up?.destroy();
+      if (passed) this.o.seats.touch(seat.id, -1);
       socket.destroy();
     };
     socket.on('error', done);
@@ -998,25 +1014,11 @@ export class Web {
     // read above and the socket kept): closed, never passed on.
     if (socket.destroyed || !this.sockets.has(socket) || !(await this.o.seats.sessions(seat.id)).some((s) => s.hash === session.hash)) return done();
     const target = new URL(hub.url);
-    const link = connect(Number(target.port), target.hostname);
-    up = link;
+    Web.forSeat(req, target);
+    passed = true;
     this.o.seats.touch(seat.id, 1);
-    link.on('error', done);
-    link.on('close', done);
-    link.on('connect', () => {
-      const lines = [`${req.method} ${req.url} HTTP/1.1`];
-      for (let i = 0; i < req.rawHeaders.length; i += 2) {
-        const k = req.rawHeaders[i]!.toLowerCase();
-        if (k === 'cookie' || k === 'authorization' || k === 'x-forwarded-for') continue;
-        const v = k === 'host' ? target.host : k === 'origin' ? target.origin : req.rawHeaders[i + 1]!;
-        lines.push(`${req.rawHeaders[i]}: ${v}`);
-      }
-      lines.push(`Authorization: Bearer ${hub.token}`);
-      link.write(`${lines.join('\r\n')}\r\n\r\n`);
-      if (head.length) link.write(head);
-      link.pipe(socket);
-      socket.pipe(link);
-    });
+    // Closed at either end, so is the other (the seat's, by http-proxy-3; this one's, by `done`).
+    this.proxy.ws(req, socket, head, { target, headers: { authorization: `Bearer ${hub.token}` } }, done);
   }
 
   /** The WebSockets of a seat's sessions that have ended, closed (`Seats.onSessionsEnded`). */

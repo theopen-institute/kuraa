@@ -1765,6 +1765,9 @@ importers:
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../host
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../language-en

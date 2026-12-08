@@ -115,6 +115,9 @@ export function useWorkspaces(options: {
       onError(null);
     } catch (e) {
       if (asked === hubApi.value) onError((e as Error).message);
+      // One read not answered (the network, a proxy, a server busy) stops no asking while a copy goes on, nor while
+      // one was opening at the last answer: else it is left "opening" until the page is loaded again.
+      if (asked === hubApi.value && (underWay || workspaces.value?.some((w) => w.opening))) again(asked);
     } finally {
       if (asked === hubApi.value) known.value = true;
     }

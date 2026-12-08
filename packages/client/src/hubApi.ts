@@ -22,6 +22,8 @@ export interface HubWorkspace {
   cloud?: string;
   /** The workspace's own id, the same on every device that holds it, where it syncs (0394). */
   workspace?: string;
+  /** Being copied here from another device of yours (0376, 0467): how it is going, while it is. */
+  copy?: JoinStatus;
 }
 
 /** A workspace you are in, held by another computer of yours and not by this one (0376): offered in the workspaces' menu. */
@@ -128,13 +130,16 @@ export interface PairingSource {
 /**
  * How a join is going (the host's hub.ts, JoinStatus): waiting for the hub to
  * finish adding another workspace; looking for a computer the workspace is on;
- * connected to one and being let in; copying the workspace from it; opening it.
- * `slowNetwork`: this computer's network makes direct connections take a few tries.
+ * connected to one and being let in; copying the workspace from it (`copied`: how
+ * far, as git says it); opening it. A new one: making it; starting to sync; handed
+ * to a server of yours (`from`: its name); a repository made for its backup (`from`:
+ * the site). `slowNetwork`: this computer's network makes direct connections take a few tries.
  */
 export interface JoinStatus {
-  step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening';
+  step: 'pairing' | 'waiting' | 'looking' | 'letting-in' | 'copying' | 'opening' | 'making' | 'syncing' | 'server' | 'backup';
   slowNetwork: boolean;
   from?: string;
+  copied?: string;
 }
 
 /** A hub's workspaces, and what people may do with them. */
@@ -328,10 +333,11 @@ export class HubApi extends HostApi {
    * A new workspace: a folder made a git repository; handed to `servers` of yours (0442), each said given or why not;
    * backed up to a repository made by each of `backups` (0466), each said made or why not.
    */
-  async create(name: string, servers: string[] = [], backups: string[] = []): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
+  /** `progress`: an id to ask how it is going by (joinStatus), step by step, until it is made. */
+  async create(name: string, servers: string[] = [], backups: string[] = [], progress?: string): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }> {
     const r = await this.json<{ workspace: HubWorkspace; servers?: ServerGiven[]; backups?: BackupMade[] }>('/hub/api/workspaces', {
       method: 'POST',
-      body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}) }),
+      body: JSON.stringify({ kind: 'new', name, ...(servers.length ? { servers } : {}), ...(backups.length ? { backups } : {}), ...(progress ? { progress } : {}) }),
     });
     return { ...r.workspace, ...(r.servers ? { servers: r.servers } : {}), ...(r.backups ? { backups: r.backups } : {}) };
   }

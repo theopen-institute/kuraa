@@ -870,6 +870,27 @@ export const S = {
       lettingIn: 'Found one. Being let in…',
       copying: (from?: string) => (from ? `Copying the workspace from ${from}…` : 'Copying the workspace…'),
       opening: 'Opening it…',
+      /** Making a new one: each step as it begins, so that what holds it up is seen (a server, or a site). */
+      making: 'Making the folder…',
+      syncing: 'Getting it ready to sync with your other devices…',
+      server: (name: string) => `Handing it to ${name}…`,
+      serverAbout: 'Your server is copying the workspace. That takes as long as its connection to this computer.',
+      backup: (site: string) => `Making its backup repository on ${site}…`,
+      /** Seconds a step has taken, once it is more than a few. */
+      seconds: (n: number) => `${n} s`,
+    },
+    /**
+     * How far a copy is, from git's word on it (`Receiving objects:  45% (450/1000), 12.30 MiB | 1.20 MiB/s`): its
+     * percentage, with the size where it says one; the stage named where it is not the download itself. Null where it
+     * says nothing of how far.
+     */
+    howFar: (said?: string): string | null => {
+      const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said ?? '');
+      if (!m) return null;
+      const size = /([\d.]+ [KMG]iB)/.exec(said!)?.[1];
+      const stage = m[1]!.trim().toLowerCase();
+      if (stage === 'receiving objects') return size ? `${m[2]}%, ${size}` : `${m[2]}%`;
+      return `${stage} ${m[2]}%`;
     },
     stillLooking: 'Still looking. The computer that made the link, or another with the workspace, needs Kuraa open.',
     slowNetwork: 'This network makes direct connections take a few tries, so this can take a minute or two.',
@@ -1983,6 +2004,16 @@ export const S = {
     cannotOpen: ' (cannot open)',
     /** Still opening (0103): it can be chosen, and opens when ready. */
     opening: ' (opening…)',
+    /**
+     * Being copied here (0376, 0467), by its step: in place of opening, so a copy that takes a while is seen to go on,
+     * or to wait for your other device.
+     */
+    copyStep: (step: string, howFar: string | null) => {
+      if (step === 'looking') return ' (finding your other device…)';
+      if (step === 'letting-in') return ' (connecting…)';
+      if (step === 'copying') return howFar ? ` (downloading ${howFar}…)` : ' (downloading…)';
+      return ' (opening…)';
+    },
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
@@ -2006,6 +2037,14 @@ export const S = {
     },
     openHere: 'Download',
     copying: (name: string, from: string) => `Downloading ${quote(name)} from ${from}…`,
+    /** The same, once the copy says how it is going: asking your devices (on a server, as you confirm), connecting, how far. */
+    copyingStep: (name: string, from: string, step: string | null, howFar: string | null) => {
+      if (step === 'looking') return `Downloading ${quote(name)}: finding ${from}… It needs Kuraa open.`;
+      if (step === 'letting-in') return `Downloading ${quote(name)}: connecting to ${from}…`;
+      if (step === 'copying') return `Downloading ${quote(name)} from ${from}${howFar ? `: ${howFar}` : '…'}`;
+      if (step === 'opening') return `Opening ${quote(name)}…`;
+      return `Downloading ${quote(name)} from ${from}…`;
+    },
     copied: (name: string, backup?: string) => (backup
       ? `${quote(name)} is on this device now, copied from your backup at ${backup}.`
       : `${quote(name)} is on this device now, and syncs here.`),

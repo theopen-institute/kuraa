@@ -226,8 +226,12 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     await expect(dialog).toContainText('Making one turns on syncing');
     // As a member, unless the link says admin (0066).
     await expect(dialog).toContainText('can read and change everything in this workspace');
+    await expect(dialog).toContainText('Invite as an Administrator');
     await dialog.getByTestId('invite-admin').check();
-    await expect(dialog).toContainText('make admins, and remove anyone');
+    // Its (?) says what an admin may do, and leaves the box as it was.
+    await dialog.getByTestId('help-tip').click();
+    await expect(page.getByTestId('help-tip-text')).toContainText('remove people and their computers');
+    await expect(dialog.getByTestId('invite-admin')).toBeChecked();
     // A link for anyone makes no admins (0112): the choice goes, and the link is for members.
     await dialog.getByTestId('invite-anyone').click();
     await expect(dialog.getByTestId('invite-admin')).toHaveCount(0);

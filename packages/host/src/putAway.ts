@@ -1,4 +1,4 @@
-// A workspace's folder put away (0544), as it is deleted, or taken off this computer with its folder: to the system's
+// A workspace's folder put away (0545), as it is deleted, or taken off this computer with its folder: to the system's
 // Trash where the device's app offers it (the platform's `trash`), for the person to take back as they take back
 // anything else; else kept by the hub itself, in a folder beside its list of workspaces (`Deleted workspaces`), for
 // thirty days, then deleted (sweepKept). Never deleted outright: a mistake is undone from the Trash, or from there.

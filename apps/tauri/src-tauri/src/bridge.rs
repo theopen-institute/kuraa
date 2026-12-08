@@ -65,7 +65,7 @@ pub fn platform_report() -> Value {
     if crate::keystore::offered() {
         report.insert("keyStore".into(), json!("1.0"));
     }
-    // The system's Trash (0544), for the host: a workspace's folder put there as it is deleted.
+    // The system's Trash (0545), for the host: a workspace's folder put there as it is deleted.
     if crate::trash::offered() {
         report.insert("trash".into(), json!("1.0"));
     }

@@ -51,7 +51,7 @@ reqwest = { version = "0.13", default-features = false }
 keyring = "4"
 # Its entries built with store-specific modifiers (keystore.rs: Windows credentials kept on this machine, not roaming).
 keyring-core = "1"
-# The system's Trash (src/trash.rs, decision 0544): the Trash on a Mac, the Recycle Bin on Windows, freedesktop's on Linux.
+# The system's Trash (src/trash.rs, decision 0545): the Trash on a Mac, the Recycle Bin on Windows, freedesktop's on Linux.
 trash = "5"
 
 # The iOS app's own (src/mobile.rs, 0399): its Swift, as a plugin (apps/ios/plugin).

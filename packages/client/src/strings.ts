@@ -278,17 +278,17 @@ export const S = {
     noEditorSettingsTip: 'Turn an editor on in Settings › Components',
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
-    /** `onlyHere` (0544): this device holds work no other has, said before its folder may go to the Trash. */
+    /** `onlyHere` (0545): this device holds work no other has, said before its folder may go to the Trash. */
     removeWorkspace: (name: string, path?: string, onlyHere = false) =>
       `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ''}`,
     stopUsing: 'Remove this device',
-    /** The box under Remove this device… (0544). */
+    /** The box under Remove this device… (0545). */
     removeFolderToo: 'Also move its folder to the Trash',
-    /** Delete this workspace… (0544), asked once it may be. */
+    /** Delete this workspace… (0545), asked once it may be. */
     deleteWorkspace: (name: string) =>
       `Delete ${quote(name)}? It is taken off all your computers, and each moves its folder to the Trash as it hears (where a device has no Trash, Kuraa keeps it 30 days). Your personal backups of it are kept. No one else is in it.`,
     delete: 'Delete',
-    /** Where a workspace's folder went (0544). */
+    /** Where a workspace's folder went (0545). */
     folderInTrash: (name: string) => `The folder of ${quote(name)} is in the Trash.`,
     folderKept: (name: string, path: string) => `The folder of ${quote(name)} is kept for 30 days at ${path}, then deleted.`,
     /** A workspace whose folder a cloud storage service keeps (0103). */
@@ -357,11 +357,11 @@ export const S = {
     removeWorkspace: 'Remove this device from this workspace…',
     removeWorkspaceTitle: 'Stop syncing it on this computer; the folder stays unless you choose to move it to the Trash',
     removeWorkspaceAbout: 'This computer only: it stops syncing. The folder stays, or goes to the Trash if you tick so. You stay in the workspace.',
-    /** For a workspace you are alone in (0544). */
+    /** For a workspace you are alone in (0545). */
     deleteWorkspace: 'Delete this workspace…',
     deleteWorkspaceTitle: 'Delete it on all your computers; their folders go to the Trash',
     deleteWorkspaceAbout: 'For a workspace no one else is in: taken off all your computers, each folder moved to the Trash. Your personal backups of it are kept.',
-    /** Leave this workspace… chosen by its owner when no one else is in it (0544): no one to hand it to. */
+    /** Leave this workspace… chosen by its owner when no one else is in it (0545): no one to hand it to. */
     leaveAlone: (name: string) => `No one else is in ${quote(name)}, so there is no one to leave it to. To be rid of it, use Delete this workspace…`,
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',

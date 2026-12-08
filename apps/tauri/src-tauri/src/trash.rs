@@ -1,4 +1,4 @@
-// The system's Trash (0544: the platform's `trash`, the host's side): a workspace's folder put there as it is deleted or
+// The system's Trash (0545: the platform's `trash`, the host's side): a workspace's folder put there as it is deleted or
 // taken off this computer with its folder, for the person to take back as they take back anything else: the Trash on a
 // Mac, the Recycle Bin on Windows, the freedesktop trash on Linux (through the trash crate).
 use std::path::Path;
@@ -41,7 +41,7 @@ mod tests {
     fn only_a_whole_path_that_is_there() {
         assert!(answer("put", &[json!("")]).is_err());
         assert!(answer("put", &[json!("relative/folder")]).is_err());
-        assert!(answer("put", &[json!("/no/such/folder/kuraa-0544")]).is_err());
+        assert!(answer("put", &[json!("/no/such/folder/kuraa-0545")]).is_err());
         assert!(answer("empty", &[]).is_err());
     }
 }

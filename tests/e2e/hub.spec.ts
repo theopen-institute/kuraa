@@ -386,7 +386,7 @@ test('the workspaces open by their places in the order, the first by ⌃⌘1 in 
   }
 });
 
-test('a workspace taken off with its folder, and one deleted: each folder kept where there is no Trash, and said (0544)', async ({ page }) => {
+test('a workspace taken off with its folder, and one deleted: each folder kept where there is no Trash, and said (0545)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-delete-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {

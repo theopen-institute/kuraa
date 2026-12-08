@@ -82,7 +82,7 @@ describe('the entries (0376)', () => {
     expect(Object.keys(noting(other, readWorkspaces(two), [held()])!.workspaces!)).toEqual([ID]);
   });
 
-  it('say a workspace was deleted (0544): offered nowhere, never listed again by a computer still holding it, which puts it away', () => {
+  it('say a workspace was deleted (0545): offered nowhere, never listed again by a computer still holding it, which puts it away', () => {
     const two = mergeYouFile('', apply('', noting(key, readWorkspaces(''), [held()]), 1000), apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'Phone' })]), 1001)).text;
     expect(deletedHeld(key, readWorkspaces(two), [ID])).toEqual([]);
     // Deleted on the laptop, which took itself off too.
@@ -253,7 +253,7 @@ describe('your workspaces between two computers (0376)', () => {
     }, 30_000, 'the laptop to offer it back, from the desktop');
   });
 
-  it('deletes a workspace you are alone in on both (0544): each folder put away, offered on neither', async () => {
+  it('deletes a workspace you are alone in on both (0545): each folder put away, offered on neither', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
     const desktop = await computer(ada, 'Desktop');

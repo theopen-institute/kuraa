@@ -161,7 +161,7 @@ function openedBy(keys: Keys, id: string, s: StoredWorkspace | undefined): { ent
 const opened = (keys: Keys, id: string, s: StoredWorkspace | undefined): YourWorkspace | null => openedBy(keys, id, s)?.entry ?? null;
 
 /**
- * A workspace deleted (0544: Delete this workspace…, by you alone in it): its entry sealed as `{ deleted }` (when, ms),
+ * A workspace deleted (0545: Delete this workspace…, by you alone in it): its entry sealed as `{ deleted }` (when, ms),
  * in place of what a copy is made by. Offered nowhere (it opens as no entry), and each computer of yours that holds it
  * puts its copy away as it reads this (deletedHeld).
  */
@@ -176,7 +176,7 @@ function isDeleted(keys: Keys, id: string, s: StoredWorkspace | undefined): bool
   return !!v && typeof v === 'object' && typeof v.deleted === 'number';
 }
 
-/** What to change in the store for it to say a workspace was deleted (0544), at `now`: sealed with the first of `keys`. */
+/** What to change in the store for it to say a workspace was deleted (0545), at `now`: sealed with the first of `keys`. */
 export function deleting(keys: Keys, id: string, now: number): WorkspacesChange {
   return { workspaces: { [id]: seal(ring(keys)[0]!, { deleted: now } satisfies Deleted, workspaceSetting(id)) } };
 }
@@ -226,7 +226,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     const id = h.workspace.id;
     const s = stored[id];
     const mine = s?.holders.find((x) => x.key === h.key);
-    // Deleted (0544): never listed again from here; its copy here is the hub's to put away (deletedHeld).
+    // Deleted (0545): never listed again from here; its copy here is the hub's to put away (deletedHeld).
     if (isDeleted(keys, id, s)) continue;
     if (!h.inside) {
       // You are out: the entry marked out (your other computers are out too, and offer it no more), and this one off it.
@@ -316,7 +316,7 @@ export interface YourWorkspacesOptions {
   backupOn?: () => Promise<(kind: string) => boolean>;
   /** Your computers as this one knows them (0464): which to offer a workspace from, and in what order. None: all, the latest first. */
   computers?: () => Promise<ComputersKnown | null>;
-  /** A workspace this computer holds that your store says was deleted (0544), by its workspace id: put away here. */
+  /** A workspace this computer holds that your store says was deleted (0545), by its workspace id: put away here. */
   deleted?: (id: string) => Promise<void>;
   log: (m: string) => void;
 }
@@ -371,7 +371,7 @@ export class YourWorkspaces {
     const known = await this.known();
     const change = noting(key, stored, await this.o.held(), known ? { now: known.now, cut: known.cut } : {});
     if (change) await store.changeWorkspaces(change);
-    // Deleted on another computer of yours (0544): its copy here put away too. Started, not waited for: the hub puts it
+    // Deleted on another computer of yours (0545): its copy here put away too. Started, not waited for: the hub puts it
     // away in its own turn, which may be waiting for this (Hub.deleteWorkspace's `deleted`).
     if (this.o.deleted) {
       for (const id of deletedHeld(key, stored, await this.o.heldIds())) {
@@ -381,7 +381,7 @@ export class YourWorkspaces {
   }
 
   /**
-   * A workspace deleted (0544): its entry said so in your store, for your other computers to put their copies away and
+   * A workspace deleted (0545): its entry said so in your store, for your other computers to put their copies away and
    * offer it no more. Thrown where your store is not kept here, as then they would never hear of it.
    */
   async deleted(id: string, now = Date.now()): Promise<void> {

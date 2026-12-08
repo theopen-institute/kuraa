@@ -871,7 +871,7 @@ export class Hub {
     });
     this.address = this.server.address() as AddressInfo;
     this.log(`hub serving ${this.entries.length} workspace${this.entries.length === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
-    // What it put away itself (0544), deleted once kept thirty days.
+    // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;
   }
@@ -2455,7 +2455,7 @@ export class Hub {
   }
 
   /**
-   * remove, in the hub's turn. `putAway` (0544): its folder too, once its host has closed (its edits written and
+   * remove, in the hub's turn. `putAway` (0545): its folder too, once its host has closed (its edits written and
    * committed): to the system's Trash, else kept by the hub for thirty days; where it went said back.
    */
   private async removeNow(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
@@ -2485,7 +2485,7 @@ export class Hub {
     }
   }
 
-  /** Whether this device holds work of a workspace no other device is known to hold (0402, 0544: said before its folder is put away). */
+  /** Whether this device holds work of a workspace no other device is known to hold (0402, 0545: said before its folder is put away). */
   async onlyHereOf(id: string): Promise<boolean> {
     await this.opened();
     const peers = this.openHost(id).host.peers;
@@ -2493,7 +2493,7 @@ export class Hub {
   }
 
   /**
-   * Why a workspace may not be deleted (0544), in words for people; null where it may: you are its owner and alone in
+   * Why a workspace may not be deleted (0545), in words for people; null where it may: you are its owner and alone in
    * it, and no server holds it (a server taken out deletes its copy once it hears so from a device of the workspace, which
    * none would be any more: it is taken out first, by hand, and deleting waits till then). One that does not sync is yours alone.
    */
@@ -2509,7 +2509,7 @@ export class Hub {
     return null;
   }
 
-  /** Why a workspace may not be deleted here (0544), asked before the page leaves it; null where it may. */
+  /** Why a workspace may not be deleted here (0545), asked before the page leaves it; null where it may. */
   async mayDelete(id: string): Promise<string | null> {
     await this.opened();
     this.mayOwn();
@@ -2521,7 +2521,7 @@ export class Hub {
   }
 
   /**
-   * Delete a workspace (0544): you its owner, alone in it, no server holding it (whyNotDelete). Your other computers
+   * Delete a workspace (0545): you its owner, alone in it, no server holding it (whyNotDelete). Your other computers
    * told (your store's entry says so), who put their copies away as they hear; this one's put away now. Where it went said back.
    */
   async deleteWorkspace(id: string): Promise<PutAway | null> {
@@ -2544,7 +2544,7 @@ export class Hub {
     });
   }
 
-  /** A workspace deleted on another computer of yours (0544), by its workspace id: put away here, where you are alone in it here too. */
+  /** A workspace deleted on another computer of yours (0545), by its workspace id: put away here, where you are alone in it here too. */
   private async deletedElsewhere(workspace: string): Promise<void> {
     await this.opened();
     for (const e of [...this.entries]) {
@@ -3084,16 +3084,16 @@ export class Hub {
     }
     const moving = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/.exec(url.pathname);
     if (moving && req.method === 'POST') return send(res, 200, { workspace: await this.move(moving[1]!) });
-    // Deleted (0544): on all your computers, its folders put away; refused, in words for people, where it may not be.
+    // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
     const deleting = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/delete$/.exec(url.pathname);
     if (deleting && req.method === 'GET') return send(res, 200, { why: await this.mayDelete(deleting[1]!) });
     if (deleting && req.method === 'POST') return send(res, 200, { ok: true, went: await this.deleteWorkspace(deleting[1]!) });
-    // Whether this device holds work no other does (0544: said before its folder is put away).
+    // Whether this device holds work no other does (0545: said before its folder is put away).
     const only = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/only-here$/.exec(url.pathname);
     if (only && req.method === 'GET') return send(res, 200, { onlyHere: await this.onlyHereOf(only[1]!) });
     const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
     if (one && req.method === 'DELETE') {
-      // `?folder=away` (0544): its folder put away too, to the Trash, else kept thirty days.
+      // `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days.
       const went = await this.remove(one[1]!, { putAway: url.searchParams.get('folder') === 'away' });
       return send(res, 200, { ok: true, ...(went ? { went } : {}) });
     }

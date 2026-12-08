@@ -178,7 +178,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   async function removeWorkspace(id: string) {
     const w = hub.value?.find((x) => x.id === id);
     if (!w) return;
-    // Its folder too, where ticked (0544): said first where this device holds work no other has.
+    // Its folder too, where ticked (0545): said first where this device holds work no other has.
     const only = await hubApi.value.onlyHere(id).catch(() => false);
     const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.path, only), S.app.stopUsing, S.app.removeFolderToo, true);
     if (!asked.yes) return;
@@ -186,7 +186,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   }
 
   /**
-   * Delete this workspace… (0544): refused first, in words, where it may not be (others in it, a server holding it);
+   * Delete this workspace… (0545): refused first, in words, where it may not be (others in it, a server holding it);
    * then asked, then taken off as removeWorkspace takes it off, on all your computers.
    */
   async function deleteWorkspace(id: string) {

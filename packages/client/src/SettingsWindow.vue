@@ -125,7 +125,7 @@ const emit = defineEmits<{
   editorsOff: [ids: string[]];
   renameWorkspace: [];
   removeWorkspace: [];
-  /** Delete this workspace… (0544): on all your computers. */
+  /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
   invite: [];
   /** One of your workspaces on your other devices, to copy here (0376). */

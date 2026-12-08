@@ -1,4 +1,4 @@
-// A workspace's folder put away (0544): to the system's Trash where the app gives one, else kept by the hub for thirty
+// A workspace's folder put away (0545): to the system's Trash where the app gives one, else kept by the hub for thirty
 // days, then deleted.
 import { afterAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ const workspace = (root: string, name = 'Thesis') => {
 };
 const log = () => undefined;
 
-describe('a folder put away (0544)', () => {
+describe('a folder put away (0545)', () => {
   it('goes to the Trash where the app gives one', async () => {
     const root = temp();
     const dir = workspace(root);

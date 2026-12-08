@@ -1,4 +1,4 @@
-# 0544 · A workspace deleted, and a folder put in the Trash
+# 0545 · A workspace deleted, and a folder put in the Trash
 
 > Extends [0376](0376-your-workspaces-on-all-your-computers.md) (an entry may say its workspace was deleted) and
 > [0111](0111-settings-workspace.md)'s ways out of a workspace (a third, for one you are alone in). A new platform
@@ -52,8 +52,8 @@ Asked (*Delete "…"? It is taken off all your computers…*), `POST /hub/api/wo
    the entry back as a workspace (`noting` passes a deleted one by).
 
 Your personal backups of it are kept, and stay listed with your settings: Kuraa deletes no repository here. Deleting
-one Kuraa made is [0542](0542-a-repository-kuraa-made-deleted-with-its-backup.md)'s, from the backup; offering it in
-this dialog, unticked, waits for that to be merged.
+one Kuraa made is [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md)'s, from the backup (open the
+workspace and remove its backup first); offering it in this dialog too, unticked, is left for later.
 
 **Leave this workspace…** chosen by its owner, alone in it, now says there is no one to leave it to and points to
 Delete, in place of telling them to transfer ownership.

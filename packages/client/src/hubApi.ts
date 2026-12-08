@@ -313,7 +313,7 @@ export function personPageAddress(p: PersonPage): string {
   return `${p.url.replace(/\/$/, '')}/?token=${encodeURIComponent(p.token)}`;
 }
 
-/** Where a workspace's folder went (0544): the system's Trash, kept by Kuraa thirty days (its path), or gone already. */
+/** Where a workspace's folder went (0545): the system's Trash, kept by Kuraa thirty days (its path), or gone already. */
 export type PutAway = { trash: true } | { kept: string } | { gone: true };
 
 /** A workspace with work no other device is known to hold (0402: asked before it is removed from the device). */
@@ -701,22 +701,22 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** Take a workspace off the list: its folder stays, or (`putAway`, 0544) goes to the Trash, else is kept thirty days. Where it went. */
+  /** Take a workspace off the list: its folder stays, or (`putAway`, 0545) goes to the Trash, else is kept thirty days. Where it went. */
   async remove(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
     return (await this.json<{ went?: PutAway }>(`/hub/api/workspaces/${encodeURIComponent(id)}${o.putAway ? '?folder=away' : ''}`, { method: 'DELETE' })).went ?? null;
   }
 
-  /** Delete a workspace you are alone in (0544): on all your computers, each folder put away. Refused (409) in words for people. */
+  /** Delete a workspace you are alone in (0545): on all your computers, each folder put away. Refused (409) in words for people. */
   async deleteWorkspace(id: string): Promise<PutAway | null> {
     return (await this.json<{ went?: PutAway | null }>(`/hub/api/workspaces/${encodeURIComponent(id)}/delete`, { method: 'POST' })).went ?? null;
   }
 
-  /** Why a workspace may not be deleted (0544), in words for people; null where it may. */
+  /** Why a workspace may not be deleted (0545), in words for people; null where it may. */
   async whyNotDelete(id: string): Promise<string | null> {
     return (await this.json<{ why: string | null }>(`/hub/api/workspaces/${encodeURIComponent(id)}/delete`)).why;
   }
 
-  /** Whether this device holds work of a workspace no other device is known to hold (0544). */
+  /** Whether this device holds work of a workspace no other device is known to hold (0545). */
   async onlyHere(id: string): Promise<boolean> {
     return (await this.json<{ onlyHere: boolean }>(`/hub/api/workspaces/${encodeURIComponent(id)}/only-here`)).onlyHere;
   }

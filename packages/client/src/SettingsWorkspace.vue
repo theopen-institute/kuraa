@@ -9,7 +9,7 @@
 // and, where the host allows it, Remove this device from this workspace (local:
 // this computer stops syncing it and takes it off its list; its folder stays, unless
 // moved to the Trash with it, and no one is told), and, where no one else is in it,
-// Delete this workspace (0544: off all your computers, each folder in the Trash). Its branch and version are not shown here (0230). Its name is
+// Delete this workspace (0545: off all your computers, each folder in the Trash). Its branch and version are not shown here (0230). Its name is
 // the section's heading, renamed there (SettingsWindow, 0061). Which components
 // it uses (its features, and their settings; its online copy) is in Settings ›
 // Components, in its Workspace column (0095); which of them fills each of its slots, where more than one offers to
@@ -69,7 +69,7 @@ const me = computed(() => {
   return i.people.people.find((p) => p.you) ?? null;
 });
 /**
- * Whether no one else is in it (0544), for Delete this workspace…: one that does not sync, or whose people are you
+ * Whether no one else is in it (0545), for Delete this workspace…: one that does not sync, or whose people are you
  * alone. Not known till its people are read. Whether a server holds it is the hub's to say, as it is asked.
  */
 const alone = computed(() => {
@@ -116,7 +116,7 @@ async function leave() {
         <div v-if="canRemove" class="pref-row leave-row">
           <span><button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
         </div>
-        <!-- Deleted everywhere (0544): only where no one else is in it, and the host lets it be taken off the list. -->
+        <!-- Deleted everywhere (0545): only where no one else is in it, and the host lets it be taken off the list. -->
         <div v-if="canRemove && hub && alone" class="pref-row leave-row">
           <span><button type="button" class="danger" :title="S.menu.deleteWorkspaceTitle" data-testid="menu-delete-workspace" @click="emit('delete')">{{ S.menu.deleteWorkspace }}</button><HelpTip :text="S.menu.deleteWorkspaceAbout" :about="S.menu.deleteWorkspace" /></span>
         </div>

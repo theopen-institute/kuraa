@@ -52,7 +52,8 @@ import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
-import { APP_KEYS, keyLabel } from './keys.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
+import { APP_SLOTS, CORE_KEYLESS, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
@@ -88,7 +89,7 @@ import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
 import { chooseImages } from './chooseImages.js';
-import { takenKeys } from './commands.js';
+import { normalKeys, takenKeys } from './commands.js';
 import { codeSessionOf } from './code.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
@@ -262,6 +263,20 @@ function openPermissions(p: string) {
 /** The ⋯ menu, open under its button. */
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
 const helpOpen = ref(false);
+/** The shortcuts sheet opened to change them (0526: Go to file's Change shortcuts…). */
+const helpChanging = ref(false);
+// Your shortcuts (0526): the one keyboard map's keys as you changed them, a setting of yours that follows you; the
+// app's written into APP_KEYS, the components' commands claiming theirs (featureHost.ts), the editors' changed at the
+// page's edge (shortcuts.ts).
+const shortcuts = useShortcuts({ inBrowser: !!props.shell.unsent, changed: (c) => you.change({ shortcuts: c }) });
+/** One of the app's commands without keys at first, as you gave it keys ('' for none). */
+const coreKeys = (id: string) => shortcuts.keysOf(id);
+/** Keys a component names, as they are now (0526): one of the app's, or an editor module's (its own commands' are the feature host's). */
+function shownKeys(keys: string): string {
+  const n = normalKeys(keys);
+  const name = (Object.keys(APP_SLOTS) as AppKeyName[]).find((x) => normalKeys(APP_KEY_DEFAULTS[x]) === n);
+  return name ? APP_KEYS[name] : shortcuts.editorKeys(keys);
+}
 /** An update's release notes, shown from the notice that says it is ready (0262). */
 const releaseNotes = ref<ReleaseNotes[] | null>(null);
 /** An update waiting (0514): ready, or held (0293), its notice kept to say again from the window's row. */
@@ -395,7 +410,9 @@ const fh = useFeatureHost({
   hideNavigation: () => setNavHidden(true),
   navigationShown: () => !navHidden.value,
   // The app's keys, and those the editor modules list, are never a feature's (0091).
-  takenKeys: () => takenKeys(allEditors.value),
+  takenKeys: () => takenKeys(allEditors.value, shortcuts.editorKeys, shortcuts.browserKeys),
+  shortcutOf: (slot, initial) => shortcuts.keysOf(slot, initial),
+  shownKeys,
   formats: componentFormats,
   runEditorCommand: (feature, id) => activeDoc.value?.run(feature, id),
   // The open document's code session (0092): what @kuraa-writer/code offers, through the contract.
@@ -492,7 +509,7 @@ const navApp: NavigationApp = {
   newMenu: (at) => fileActions.value?.newMenu(at),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
-  newDocumentKeys: () => newDocumentKeys[0]!,
+  newDocumentKeys: () => APP_KEYS.newDocument,
   newDocumentIn: () => newDocumentFolder.value,
   mayMakeHere: () => mayMake.here.value,
   hideNavigation: () => setNavHidden(true),
@@ -833,7 +850,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value, workspaceOrder: workspaceKeys.order.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value, workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -857,6 +874,7 @@ const you = useYou({
       saveNameInFiles(s.nameInFiles);
     }
     if (s.theme) takeChosenTheme(s.theme);
+    if (s.shortcuts) shortcuts.apply(s.shortcuts);
   },
 });
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
@@ -878,12 +896,19 @@ function setPersonFeature(id: string, on: boolean) {
 
 function toggleHelp() {
   helpOpen.value = !helpOpen.value;
+  helpChanging.value = false;
   if (helpOpen.value) docMenu.value = null;
+}
+/** The shortcuts sheet, opened to change them (0526). */
+function changeShortcuts() {
+  helpChanging.value = true;
+  helpOpen.value = true;
+  docMenu.value = null;
 }
 
 // The app's keys, a mouse's back and forward buttons, and the desktop app's menu; waiting while a dialog is open
 // (appKeys.ts).
-useAppKeys({
+const appKeys = useAppKeys({
   shell: () => props.shell,
   ready,
   layout,
@@ -903,8 +928,18 @@ useAppKeys({
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
   fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
+  // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
+  coreKey: (e) => {
+    const c = commandList().find((x) => (CORE_KEYLESS as readonly string[]).includes(x.id) && x.keys && keyMatches(e, x.keys));
+    c?.run();
+    return !!c;
+  },
   commandKey: (e) => fh.commandKey(e),
 });
+// The editors' keys as you changed them (0526), at the page's edge: a key one gave away passed to the page's keys.
+let offShortcuts = () => undefined as void;
+onMounted(() => (offShortcuts = shortcuts.install((e) => appKeys.onKey(e))));
+onBeforeUnmount(() => offShortcuts());
 
 
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
@@ -921,7 +956,7 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
 // open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
-const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentKeys, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles } = useNewFiles({
+const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles } = useNewFiles({
   api,
   shell: props.shell,
   files,
@@ -1311,7 +1346,7 @@ const { commandList } = useAppCommands({
   layout,
   activeTab: () => tabOf(layout.value.active),
   stillThere,
-  newDocumentKeys: () => newDocumentKeys[0],
+  newDocumentKeys: () => APP_KEYS.newDocument || undefined,
   newDocument: () => newDocument(),
   canAddWorkspace: () => canAdd.value,
   // Not under a dialog: a workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
@@ -1339,6 +1374,9 @@ const { commandList } = useAppCommands({
   // Where this app opens `kuraa:` links (0502): the open document's, by its id where it has one (0182).
   ...(props.shell.platform?.get('links') ? { copyLink: () => void copyLink() } : {}),
   toggleHelp,
+  changeShortcuts,
+  coreKeys,
+  editorKeys: (keys) => shortcuts.editorKeys(keys),
   undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
   featureCommands: () => fh.featureCommandList(),
 });
@@ -1814,7 +1852,15 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @remove="void fileActions?.remove(path!)"
       @close="docMenu = null"
     />
-    <HelpSheet v-if="helpOpen" :editors="helpEditors" :new-document-keys="newDocumentKeys" :workspace-keys="workspaceKeys.help.value" @close="helpOpen = false" />
+    <HelpSheet
+      v-if="helpOpen"
+      :editors="helpEditors"
+      :workspace-keys="workspaceKeys.help.value"
+      :shortcuts="shortcuts"
+      :core-keys="coreKeys"
+      :changing="helpChanging"
+      @close="helpOpen = false; helpChanging = false"
+    />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" :share="shell.platform?.get('share')" @close="inviting = null; void loadHub(); void checkShared()" />

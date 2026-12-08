@@ -3,7 +3,7 @@
 import type { Ref } from 'vue';
 import type { OpenDocument, PaletteCommand } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { APP_KEYS } from './keys.js';
+import { APP_KEYS, type AppKeyName } from './keys.js';
 import * as L from './layout.js';
 import type { SettingsSection } from './settingsSections.js';
 import { S } from './strings.js';
@@ -47,6 +47,12 @@ export interface AppCommandsContext {
   /** A link to the open document put on the clipboard, for other apps (0502); none where this app has no `kuraa:` links. */
   copyLink?: () => void;
   toggleHelp: () => void;
+  /** The shortcuts sheet opened to change them (0526). */
+  changeShortcuts: () => void;
+  /** One of the app's commands without keys at first, as you gave it keys (0526): '' for none. */
+  coreKeys: (id: string) => string;
+  /** An editor module's key as it is now (0526): '' for none. */
+  editorKeys: (keys: string) => string;
   /** Undo (or redo) where the focus is: its text's, else the files' (0398). */
   undo: (redo: boolean) => void;
   /** Every component's commands. */
@@ -62,48 +68,62 @@ export function useAppCommands(ctx: AppCommandsContext) {
    */
   function commandList(): PaletteCommand[] {
     const c = S.commands;
+    /** One of the app's keys as it is now (0526), if it has any. */
+    const app = (name: AppKeyName) => (APP_KEYS[name] ? { keys: APP_KEYS[name] } : {});
+    /** An editor's key, as it is now. */
+    const editor = (keys: string) => {
+      const k = ctx.editorKeys(keys);
+      return k ? { keys: k } : {};
+    };
     const group = S.help.findYourWay;
     const t = ctx.activeTab();
     const several = L.groupOrder(layout.value).length > 1;
-    const out: PaletteCommand[] = [{ id: 'core:new-document', label: c.newDocument, keys: ctx.newDocumentKeys(), group, run: () => ctx.newDocument() }];
+    /** The keys you gave one of the app's commands that has none at first (0526), if any. */
+    const given = (id: string) => {
+      const k = ctx.coreKeys(id);
+      return k ? { keys: k } : {};
+    };
+    const out: PaletteCommand[] = [{ id: 'core:new-document', label: c.newDocument, ...(ctx.newDocumentKeys() ? { keys: ctx.newDocumentKeys() } : {}), group, run: () => ctx.newDocument() }];
     // File › Add a workspace… in the desktop app: a new folder, one already on the computer, or one joined. Opened once
     // what closed for it (Go to file's list) has gone, so that no dialog is left beneath it.
-    if (ctx.canAddWorkspace()) out.push({ id: 'core:add-workspace', label: c.addWorkspace, group, run: () => void setTimeout(() => ctx.addWorkspace()) });
-    if (L.canGo(t, -1, ctx.stillThere)) out.push({ id: 'core:back', label: S.panes.back, keys: APP_KEYS.back, group, run: () => ctx.goTab(-1) });
-    if (L.canGo(t, 1, ctx.stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, keys: APP_KEYS.forward, group, run: () => ctx.goTab(1) });
+    if (ctx.canAddWorkspace()) out.push({ id: 'core:add-workspace', label: c.addWorkspace, ...given('core:add-workspace'), group, run: () => void setTimeout(() => ctx.addWorkspace()) });
+    if (L.canGo(t, -1, ctx.stillThere)) out.push({ id: 'core:back', label: S.panes.back, ...app('back'), group, run: () => ctx.goTab(-1) });
+    if (L.canGo(t, 1, ctx.stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, ...app('forward'), group, run: () => ctx.goTab(1) });
     // The panes (0489): split either way; with several, the whole area split along an edge, and the active one closed.
     out.push(
-      { id: 'core:beside', label: c.splitRight, keys: APP_KEYS.beside, group, run: () => ctx.splitPane('right') },
-      { id: 'core:split-down', label: c.splitDown, keys: APP_KEYS.splitDown, group, run: () => ctx.splitPane('down') },
+      { id: 'core:beside', label: c.splitRight, ...app('beside'), group, run: () => ctx.splitPane('right') },
+      { id: 'core:split-down', label: c.splitDown, ...app('splitDown'), group, run: () => ctx.splitPane('down') },
     );
     if (several) {
       out.push(
-        { id: 'core:split-window-right', label: c.splitWindowRight, group, run: () => ctx.splitWindow('right') },
-        { id: 'core:split-window-down', label: c.splitWindowDown, group, run: () => ctx.splitWindow('down') },
-        { id: 'core:close-pane', label: c.closePane, group, run: () => ctx.closePane() },
+        { id: 'core:split-window-right', label: c.splitWindowRight, ...given('core:split-window-right'), group, run: () => ctx.splitWindow('right') },
+        { id: 'core:split-window-down', label: c.splitWindowDown, ...given('core:split-window-down'), group, run: () => ctx.splitWindow('down') },
+        { id: 'core:close-pane', label: c.closePane, ...given('core:close-pane'), group, run: () => ctx.closePane() },
       );
     }
-    if (t) out.push({ id: 'core:close-tab', label: c.closeTab, group, run: () => ctx.closeTab(layout.value.active, t.id) });
-    if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, keys: APP_KEYS.navigation, group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
+    if (t) out.push({ id: 'core:close-tab', label: c.closeTab, ...given('core:close-tab'), group, run: () => ctx.closeTab(layout.value.active, t.id) });
+    if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, ...app('navigation'), group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
     const type = ctx.type();
     const doc = !!ctx.path() && !!type && !ctx.viewing();
     if (doc) {
       const layoutType = !!type?.lines;
       const d = S.commands.documentGroup;
-      if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, group: d, run: () => (showSource.value = !showSource.value) });
+      if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, ...given('core:source'), group: d, run: () => (showSource.value = !showSource.value) });
       // The formatting bar over the text (0396): in the View menu, beside Source.
-      if (!layoutType) out.push({ id: 'core:format-bar', label: ctx.formatBar.value ? c.hideFormatBar : c.showFormatBar, group: d, run: () => ctx.setFormatBar(!ctx.formatBar.value) });
+      if (!layoutType) out.push({ id: 'core:format-bar', label: ctx.formatBar.value ? c.hideFormatBar : c.showFormatBar, ...given('core:format-bar'), group: d, run: () => ctx.setFormatBar(!ctx.formatBar.value) });
       if (!layoutType && !showSource.value) {
-        if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, keys: 'Mod-Alt-t', group: d, run: () => ctx.document()?.command('insertTable') });
-        if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => ctx.document()?.command('nextConflict') });
+        if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, ...editor('Mod-Alt-t'), group: d, run: () => ctx.document()?.command('insertTable') });
+        if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, ...editor('F8'), group: d, run: () => ctx.document()?.command('nextConflict') });
       }
-      out.push({ id: 'core:document-settings', label: S.menu.documentSettings, group: d, run: () => ctx.openSettings('document') });
+      out.push({ id: 'core:document-settings', label: S.menu.documentSettings, ...given('core:document-settings'), group: d, run: () => ctx.openSettings('document') });
       const copyLink = ctx.copyLink;
-      if (copyLink) out.push({ id: 'core:copy-link', label: c.copyLink, group: d, run: () => copyLink() });
+      if (copyLink) out.push({ id: 'core:copy-link', label: c.copyLink, ...given('core:copy-link'), group: d, run: () => copyLink() });
     }
     out.push(
-      { id: 'core:settings', label: c.settings, keys: APP_KEYS.menu, group: S.help.app, run: () => ctx.openSettings() },
-      { id: 'core:help', label: S.menu.help, keys: APP_KEYS.help, group: S.help.app, run: () => ctx.toggleHelp() },
+      // Settings: ⌘, (Ctrl+,), or ⌥⌘, where the browser keeps ⌘, for itself (0526: Safari).
+      { id: 'core:settings', label: c.settings, ...(APP_KEYS.menu || APP_KEYS.preferences ? { keys: APP_KEYS.menu || APP_KEYS.preferences } : {}), group: S.help.app, run: () => ctx.openSettings() },
+      { id: 'core:help', label: S.menu.help, ...app('help'), group: S.help.app, run: () => ctx.toggleHelp() },
+      { id: 'core:change-shortcuts', label: c.changeShortcuts, group: S.help.app, run: () => ctx.changeShortcuts() },
       // Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). Done once what closed for it
       // (Go to file's list) has given the focus back to where it was.
       { id: 'core:undo', label: c.undo, keys: APP_KEYS.undo, group: S.help.app, run: () => void setTimeout(() => ctx.undo(false)) },

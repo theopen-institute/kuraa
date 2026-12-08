@@ -161,6 +161,8 @@
       "placeholder": "Start writing…",
       "selection": "What to do with the selection",
       "typing.about": "Quotation marks as the document’s language writes them (“…”, „…“, « … »), apostrophes, -- as –, --- as — and ... as …. Undo or Backspace straight after gives back what you typed. Not in code.",
+      "typing.barFades": "Fade the formatting bar while you type",
+      "typing.barFadesAbout": "It comes back when you move the pointer, select text or leave the text.",
       "typing.label": "Typing",
       "typing.smart": "Smart punctuation"
     },

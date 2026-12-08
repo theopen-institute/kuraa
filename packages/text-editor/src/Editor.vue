@@ -53,6 +53,7 @@ import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCu
 import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
+import { formatBarFades } from './barFade.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
 /** Whether this is a Mac (⌘ rather than Ctrl), for ⌘-click on a link. */
@@ -89,6 +90,9 @@ const stopFrame = frame.onChange(() => {
   formatBarOn.value = frame.formatBar();
 });
 onBeforeUnmount(stopFrame);
+/** The bar over the text faded while you type (0525), as you keep it in the editor's settings. */
+const barFades = ref(formatBarFades(props.ctx.you));
+onBeforeUnmount(props.ctx.you.onChanged(() => (barFades.value = formatBarFades(props.ctx.you))));
 
 const mount = useTemplateRef<HTMLDivElement>('mount');
 const sourceMount = useTemplateRef<HTMLDivElement>('sourceMount');
@@ -1263,7 +1267,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="editor-source" />
     <Teleport v-if="topBarShown && view && bar && barPlace" :to="barPlace">
-      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" place="top" />
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :fades="barFades" place="top" />
     </Teleport>
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
       <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionBar?.items ?? []" />

@@ -29,11 +29,15 @@ A flag given at start wins over its setting, and the window says so. The desktop
 
 ## Writing
 
-The editor has no toolbar: type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and
-so on) and it is formatted as you type; Backspace straight afterwards undoes the conversion. The
-full list is in [decision 0008](../decisions/0008-markdown-cues.md). Lists numbered by letters or Roman numerals in
-a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their numbering; a paragraph
-you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
+Type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and so on) and it is formatted as you type;
+Backspace straight afterwards undoes the conversion. The full list is in
+[decision 0008](../decisions/0008-markdown-cues.md). Or use the **formatting bar** over the text, shown at first,
+each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
+([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
+move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Components,
+yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). Lists numbered by letters
+or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their
+numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
 ([decision 0522](../decisions/0522-lettered-lists-as-pandoc-reads-them.md)).
 
 **Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
@@ -151,6 +155,16 @@ the next conflict; clicking a file's conflict count opens it at the first
 and ⌘/ (Ctrl+/), the menu, or the desktop app's Help menu lists everything that can be typed and
 pressed, from the same tables the editor binds its keys from
 ([decision 0044](../decisions/0044-polish.md)).
+
+**Your shortcuts.** On that list, **Change shortcuts** (or **Change shortcuts…** in Go to file's `>` and the desktop
+app's menu) lets you change the keys of almost everything: the app's own (Settings, navigation, the panes, and commands
+that have none at first, such as **Close this pane**), every component's commands, and the editor's formatting keys
+(Bold, the headings, lists). Click a shortcut and press the keys you want; Backspace leaves it with none, Esc keeps it
+as it was. Keys something else has are offered to you to take from it. Keys kept for editing (copy, paste, undo), for
+the browser or for a workspace's key are refused, saying why. ↺ puts one back, **Put every shortcut back** all of them.
+Your shortcuts are a setting of yours, so they follow you to your other devices. Safari keeps ⌘, for its own Settings
+before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop app has ⌘, as well)
+([decision 0526](../decisions/0526-your-shortcuts.md)).
 
 ## Components
 

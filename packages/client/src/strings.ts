@@ -139,6 +139,8 @@ export const S = {
     copyLink: 'Copy Kuraa link',
     nextConflict: 'Next conflict',
     settings: 'Settings',
+    /** The shortcuts sheet, opened to change them (0526). */
+    changeShortcuts: 'Change shortcuts…',
   },
 
   /** The main area's panes and their tabs (0178). */
@@ -641,14 +643,40 @@ export const S = {
     forward: 'Forward again',
     /** A workspace given a key (0394). */
     openWorkspace: (name: string) => `Open ${name}`,
+    /** Given in Settings › You (0394), not here. */
+    workspaceNote: 'given in Settings › You',
     menu: 'Settings',
-    menuNote: 'for the open document',
-    preferences: 'Settings, where you left them',
+    /** ⌥⌘, (0483: Settings at You, as ⌘, opens it), the one Safari lets the page have (0526). */
+    preferences: 'Settings, another key for it',
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
     /** Where no text is typed, ⌘Z undoes a change to files (0397). */
     undoNote: 'in text; elsewhere, the last change to files',
+    /** The app's commands with no keys at first, which you may give some (0526). */
+    source: 'Show the source, or the text',
+    formatBar: 'Show or hide the formatting bar',
+    /** Your shortcuts (0526). */
+    change: 'Change shortcuts',
+    doneChanging: 'Done',
+    changeAbout: 'Click a shortcut and press the keys you want for it. Backspace leaves it with none; Esc keeps it as it was. Your shortcuts follow you to your other devices.',
+    pressKeys: 'Press keys…',
+    noKeys: 'None',
+    changeKeys: (does: string, keys: string) => `Change the shortcut for ${does}, now ${keys}`,
+    giveKeys: (does: string) => `Give ${does} a shortcut`,
+    fixed: 'This one stays as it is',
+    backTo: (keys: string) => `Back to ${keys}`,
+    backToNone: 'Back to none',
+    resetAll: 'Put every shortcut back',
+    resetAllSure: 'Put them all back? Click again',
+    notAShortcut: (keys: string, mod: string) => `${keys} can’t be a shortcut: hold ${mod} with it.`,
+    browserKeeps: (keys: string) => `The browser keeps ${keys} for itself, so it never reaches Kuraa. The desktop app has it.`,
+    appKeeps: (keys: string) => `${keys} is kept for editing or for the app’s menus.`,
+    workspaceKeeps: (keys: string) => `${keys} is kept for a workspace’s key (Settings › You).`,
+    fixedOwner: (keys: string, does: string) => `${keys} is already for “${does}”, which stays as it is.`,
+    taken: (keys: string, theirs: string, ours: string) => `${keys} is already for “${theirs}”. Use it for “${ours}” instead?`,
+    takeIt: 'Use it here',
+    keepIt: 'Keep it there',
   },
 
   editor: {
@@ -893,6 +921,12 @@ export const S = {
     removeAdmin: 'Remove…',
     removeAdminAsk: (name: string, server: string) => `Take ${name} off the admins of ${server}? They can no longer hand it workspaces as an admin.`,
     removedAdmin: (name: string) => `${name} is no longer an admin.`,
+    /** Whether it is reached (0520): the dot beside its name, and its words. */
+    checking: 'Checking whether it is reached…',
+    reached: 'Reached just now',
+    reachedRefused: (why: string) => `Reached just now. ${why}`,
+    notReached: 'not reached',
+    notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,
   },

@@ -22,6 +22,12 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(t).keyNames).toEqual({ [key]: 'Chrome on Windows, on Field server' });
   });
 
+  it('keeps which server each browser signs in through, a key and a key, the rest passed over (0533)', () => {
+    const [browser, seat] = ['ab'.repeat(32), 'cd'.repeat(32)];
+    const t = changeYou('', { browserSeats: { [browser]: seat, short: seat, ['ef'.repeat(32)]: 'x', ['01'.repeat(32)]: 7 } }, 1000);
+    expect(readYou(t).browserSeats).toEqual({ [browser]: seat });
+  });
+
   it('keeps the theme you chose, a theme as theme-kit checks one, or the app’s own (0471, step 5)', () => {
     const t = changeYou('', { theme: { from: 'own', id: 'own-ab12', theme: { label: 'Night', dark: { bg: '#101010' } }, extra: 1 } }, 1000);
     expect(readYou(t).theme).toEqual({ from: 'own', id: 'own-ab12', theme: { label: 'Night', dark: { bg: '#101010' } } });

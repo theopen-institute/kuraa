@@ -44,6 +44,11 @@ export interface YouSettings {
    */
   keyNames?: Record<string, string>;
   /**
+   * Which of your servers each browser signs in through (0533): a browser's present key (0174), by key, and its seat's
+   * key there, as the app that approved it saw them; that browser shown within its server's row among your devices.
+   */
+  browserSeats?: Record<string, string>;
+  /**
    * The device keeping your identity (0454), by its signing key: said where your devices are listed, *this device* or
    * *Ada's MacBook*. Written by the app as the identity is made, moved or kept only on one; a word, not a proof.
    */
@@ -145,6 +150,10 @@ const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
 const keyNames = (v: unknown): Record<string, string> | undefined =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
 
+/** Browsers and their seats (0533): each a key and a key; the rest passed over. */
+const browserSeats = (v: unknown): Record<string, string> | undefined =>
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, seat]) => /^[0-9a-f]{64}$/.test(k) && typeof seat === 'string' && /^[0-9a-f]{64}$/.test(seat))) as Record<string, string> : undefined;
+
 /** The workspaces' order (0463): ids, each once, at most 500; the rest passed over. */
 const workspaceOrder = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 200))].slice(0, 500) : undefined;
@@ -176,6 +185,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   personFeatures: switched,
   workspaceKeys,
   keyNames,
+  browserSeats,
   identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),
   workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),

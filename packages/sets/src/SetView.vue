@@ -9,7 +9,8 @@
 // the foot by its title, given what the filters set (0278). Rows are dragged to arrange them, or moved by Alt+↑/↓
 // (the folder's order, the file tree's too), while no sort is chosen; and dragged out, as the file tree's rows are
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
-// the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388).
+// the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388); a row changed here
+// while it is sorted stays where it was, likewise (0540).
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
@@ -128,11 +129,21 @@ const ordered = computed(() => {
   const at = new Map(names.value.map((n, i) => [n, i]));
   return [...items.value].sort((a, b) => (at.get(nameOf(a.path)) ?? 1e9) - (at.get(nameOf(b.path)) ?? 1e9) || a.path.localeCompare(b.path));
 });
+/**
+ * The rows changed here while the list is sorted (0540), each as it was before its first change: sorted by that, so that
+ * a row never moves from under the pointer as its values change, or a moment later as its change is committed (its
+ * Modified); until the list is sorted or filtered again, or left. Whether it is shown is its values' now: one
+ * finished, hidden as ever.
+ */
+const held = shallowRef(new Map<string, SetItem>());
 /** Those every filter holds for, in order, finished or not. */
 const kept = computed(() => {
   const s = set.value;
   if (!s) return [];
-  return sorted(filtered(ordered.value, s.list.filters, s.properties, titleOf), s.list.sort, s.properties, titleOf);
+  const shown = filtered(ordered.value, s.list.filters, s.properties, titleOf);
+  if (!s.list.sort || !held.value.size) return sorted(shown, s.list.sort, s.properties, titleOf);
+  const now = new Map(shown.map((i) => [i.path, i]));
+  return sorted(shown.map((i) => held.value.get(i.path) ?? i), s.list.sort, s.properties, titleOf).map((i) => now.get(i.path)!);
 });
 /** Whether a document is finished (0165): a checkbox that says so checked. */
 const finished = (i: SetItem) => isFinished(i, set.value?.properties ?? []);
@@ -148,6 +159,7 @@ const fresh = ref<string[]>([]);
 const conditions = computed(() => JSON.stringify([set.value?.list.sort ?? null, set.value?.list.filters ?? []]));
 watch(conditions, () => {
   if (fresh.value.length) fresh.value = [];
+  if (held.value.size) held.value = new Map();
 });
 const isFresh = (i: SetItem) => fresh.value.includes(i.path);
 /** The rows shown: those kept, the finished ones too unless the list hides them; those added here last. */
@@ -329,6 +341,9 @@ watch(asked.error, (e) => {
   else ctx.notify(ctx.explain(e).text, 'warn');
 });
 async function setField(i: SetItem, key: string, value: unknown) {
+  // Sorted, the row kept where it is (0540): sorted as it was before this, its first change here.
+  const was = items.value.find((x) => x.path === i.path);
+  if (set.value?.list.sort && was && !held.value.has(i.path)) held.value = new Map(held.value).set(i.path, was);
   const n = ++written;
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(key, { value, n }));
   items.value = items.value.map((x) => (x.path === i.path ? withValue(x, key, value) : x));

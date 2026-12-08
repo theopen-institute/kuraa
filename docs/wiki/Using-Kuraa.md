@@ -361,7 +361,8 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
 every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
-column's heading sorts by it too. Click a document's title to open it; **Open in**,
+column's heading sorts by it too; a row you change in a sorted list stays where it is until you sort or filter
+again, or leave the set ([0540](../decisions/0540-a-changed-row-stays-put.md)). Click a document's title to open it; **Open in**,
 beside Sort, says where: as a **Page** (in place of the set), or in a **Side peek** or a **Centre peek** over it
 ([0490](../decisions/0490-peeks-over-the-page.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To
 change a title, click the ✎ that shows at its right as you point at it

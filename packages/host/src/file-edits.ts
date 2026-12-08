@@ -75,6 +75,39 @@ export class FileEdits {
     });
   }
 
+  /** The header changes whose commit waits its turn, which others join until it starts (0540). */
+  private headerCommit: { paths: Set<string>; keys: Set<string>; by: PresenceUser[]; done: Promise<string | null> } | null = null;
+
+  /**
+   * Fields of a document's header set, as setHeader sets them, and committed, credited to `by` (0096); the commit
+   * shared (0540) with the header changes asked for while it waited its turn, so that a list's boxes ticked one after
+   * another are one commit, not one each, each waiting for the one before. Its commit (null: nothing changed). Not
+   * inside serial().
+   */
+  async setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null> {
+    const changed = await this.host.serial(async () => {
+      await this.host.requireWritable();
+      return this.setHeader(path, fields);
+    });
+    if (!changed) return null;
+    let joined = this.headerCommit;
+    if (!joined) {
+      const made: NonNullable<FileEdits['headerCommit']> = { paths: new Set(), keys: new Set(), by: [], done: Promise.resolve(null) };
+      made.done = this.host.serial(() => {
+        // Started: those asked for from now on, in the next.
+        if (this.headerCommit === made) this.headerCommit = null;
+        const paths = [...made.paths];
+        const message = `Change ${[...made.keys].join(', ')} of ${paths.length === 1 ? paths[0] : `${paths.length} documents`}`;
+        return this.host.commitPaths(paths, message, made.by);
+      });
+      this.headerCommit = joined = made;
+    }
+    joined.paths.add(path);
+    for (const k of Object.keys(fields)) joined.keys.add(k);
+    for (const p of creditFor(by)) if (!joined.by.some((q) => q.name === p.name && q.email === p.email)) joined.by.push(p);
+    return joined.done;
+  }
+
   /**
    * Change a file that is there, as setHeader changes a header (0177: the bibliography a citation is put in):
    * where it is open, its room's edits written first and the room told after. `change` gets the text and

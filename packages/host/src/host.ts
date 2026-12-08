@@ -1698,6 +1698,11 @@ export class Host {
     return this.edits.setHeader(path, fields);
   }
 
+  /** Set fields of a document's header and commit them, credited to `by`, with those asked for meanwhile (0540): its commit. Not inside serial(). */
+  setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null> {
+    return this.edits.setHeaderCommitted(path, fields, by);
+  }
+
   /** Change a file that is there, as setHeader changes a header (0177): its room's edits written first, the room told after. */
   changeText(path: string, change: (text: string) => string): Promise<boolean> {
     return this.edits.changeText(path, change);

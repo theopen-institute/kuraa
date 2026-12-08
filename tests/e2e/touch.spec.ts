@@ -577,6 +577,8 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   // still shown; room again, two again.
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 1200, height: 800 });
+  // With room, the only pane's tabs move into the window's row (0514): held once there, not while they move.
+  await expect(page.getByTestId('window-row').getByTestId(`tab:${b}`)).toBeVisible();
   await press(page, page.getByTestId(`tab:${b}`), 700);
   await menu.getByTestId('tab-menu:split-right').tap();
   await expect(page.getByTestId('pane')).toHaveCount(2);

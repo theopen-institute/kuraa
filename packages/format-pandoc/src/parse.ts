@@ -17,6 +17,7 @@ import { frontmatterFromMarkdown } from 'mdast-util-frontmatter';
 import { CITATION_KEY } from './citations.js';
 import { readGrid } from './grid.js';
 import { followsClosely, NESTING_MOST } from './serialize.js';
+import { fancyMarkers, listMarker, masked } from './listMarkers.js';
 
 /** A loose view of an mdast node with absolute source offsets. */
 export interface MdNode {
@@ -168,9 +169,29 @@ const mdastExts = [gfmTableFromMarkdown(), gfmStrikethroughFromMarkdown(), gfmTa
 const body = { extensions: micromarkExts, mdastExtensions: mdastExts };
 const withHeader = { extensions: [...micromarkExts, frontmatter(['yaml'])], mdastExtensions: [...mdastExts, frontmatterFromMarkdown(['yaml'])] };
 
-/** Parse a fragment of the source, shifting every offset by `offset`. */
-export function parseFragment(text: string, offset: number, withFrontMatter = false): MdNode {
-  const root = fromMarkdown(text, withFrontMatter ? withHeader : body) as unknown as MdNode;
+/**
+ * Parse a fragment of the source, shifting every offset by `offset`. Pandoc's ordered lists that CommonMark has no
+ * reading of (`a)`, `(ii)`, `#.`: listMarkers.ts, 0522) are read as lists: each such marker given to micromark as a
+ * number of its length, every offset kept, and given back where micromark took none of them for an item's (a line
+ * of a paragraph, of code), read again until each left is an item's. `fancyLists` false: one line's text alone (a
+ * term, a span's inside), which starts no list.
+ */
+export function parseFragment(text: string, offset: number, withFrontMatter = false, fancyLists = true): MdNode {
+  const options = withFrontMatter ? withHeader : body;
+  let markers = fancyLists ? fancyMarkers(text) : [];
+  let root = fromMarkdown(markers.length ? masked(text, markers) : text, options) as unknown as MdNode;
+  while (markers.length) {
+    const items = new Set<number>();
+    const visit = (node: MdNode) => {
+      if (node.type === 'listItem') items.add(node.position?.start.offset ?? -1);
+      for (const c of node.children ?? []) visit(c);
+    };
+    visit(root);
+    const kept = markers.filter((m) => items.has(m.at));
+    if (kept.length === markers.length) break;
+    markers = kept;
+    root = fromMarkdown(markers.length ? masked(text, markers) : text, options) as unknown as MdNode;
+  }
   if (offset) shift(root, offset);
   return root;
 }
@@ -575,8 +596,9 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
           n.list_item!.create({ checked: (item.checked as boolean | null | undefined) ?? null }, contents[i]),
         );
         if (node.ordered) {
-          const m = /^\s*\d+([.)])/.exec(slice(node));
-          return n.ordered_list!.create({ order: (node.start as number | null) ?? 1, tight, delim: m?.[1] ?? '.' }, items);
+          // Its first item's marker, as written: its style, delimiter and number (a `c)` read by micromark as `2)`, 0522).
+          const m = listMarker(slice(node).replace(/^[ \t]+/, ''));
+          return n.ordered_list!.create({ order: m?.start ?? (node.start as number | null) ?? 1, tight, delim: m?.delim ?? '.', style: m?.style ?? 'decimal' }, items);
         }
         const bullet = slice(node).trimStart()[0] ?? '-';
         return n.bullet_list!.create({ tight, bullet: '-*+'.includes(bullet) ? bullet : '-' }, items);
@@ -696,7 +718,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
     if (lines.length < 2 || /^[:~]/.test(lines[0] ?? '') || !/^ {0,2}[:~][ \t]+\S/.test(lines[1] ?? '')) return null;
     const base = start(node);
     const termText = lines[0] ?? '';
-    const term = parseFragment(termText, base).children?.[0];
+    const term = parseFragment(termText, base, false, false).children?.[0];
     if (term?.type !== 'paragraph') return null;
     const items: PMNode[] = [n.dl_term!.create(null, convertInlines(term, []))];
     let offset = termText.length + 1;
@@ -714,7 +736,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
       offset += line.length + 1;
     }
     for (const d of defs) {
-      const frag = parseFragment(src.slice(d.from, d.to), base + d.from);
+      const frag = parseFragment(src.slice(d.from, d.to), base + d.from, false, false);
       const para = frag.children?.[0];
       if (frag.children?.length !== 1 || para?.type !== 'paragraph') return null;
       items.push(n.dl_def!.create(null, [n.paragraph!.create(null, convertInlines(para, []))]));
@@ -954,7 +976,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
    */
   function richSpan(inner: string, at: number): MdNode | null {
     if (!inner || inner !== inner.trim() || inner.includes('\n') || /\]\{/.test(inner)) return null;
-    const frag = parseFragment(inner, at);
+    const frag = parseFragment(inner, at, false, false);
     const para = frag.children?.[0];
     if (frag.children?.length !== 1 || para?.type !== 'paragraph' || end(para) - start(para) !== inner.length) return null;
     return para;

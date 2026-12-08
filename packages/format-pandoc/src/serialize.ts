@@ -1,6 +1,7 @@
 import type { Mark, Node as PMNode } from 'prosemirror-model';
 import { matches, type ParsedDocument } from '@kuraa-writer/format-kit';
 import { writeGrid } from './grid.js';
+import { escapeListMarker, orderedMarker } from './listMarkers.js';
 
 /** In a table, or not: a pipe table's cell is one line (`true`); a grid table's may have several. */
 type InTable = boolean | 'grid';
@@ -125,7 +126,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
     const items: string[] = [];
     let n = Number(node.attrs.order ?? 1);
     node.forEach((item) => {
-      const marker = ordered ? `${n++}${node.attrs.delim || '.'} ` : `${node.attrs.bullet || '-'} `;
+      const marker = ordered ? orderedMarker(String(node.attrs.style ?? 'decimal'), String(node.attrs.delim || '.'), n++) : `${node.attrs.bullet || '-'} `;
       const task = item.attrs.checked === null ? '' : item.attrs.checked ? '[x] ' : '[ ] ';
       // Empty paragraphs have no markdown form; a blank first line would end the item.
       let kids = children(item);
@@ -565,6 +566,9 @@ export function escapeLineStarts(text: string): string {
       if (/^(?:-[ \t]*){3,}$/.test(rest)) return `${ws}\\${rest}`;
       const num = /^(\d+)([.)])(?=[ \t]|$)/.exec(rest);
       if (num) return `${ws}${num[1]}\\${rest.slice(num[1]!.length)}`;
+      // Pandoc's other markers (`a)`, `(ii)`, `#.`, `B.  `: 0522), which start a list to it as to the editor.
+      const fancy = escapeListMarker(rest);
+      if (fancy !== null) return `${ws}${fancy}`;
       return line;
     })
     .join('\n');

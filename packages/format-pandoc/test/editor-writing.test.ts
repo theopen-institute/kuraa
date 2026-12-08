@@ -10,6 +10,7 @@ import {
   addColumn, addRow, Bibliography, cellAt, citationLabel, conflictPositions, createPandocEditor, deleteColumn, deleteRow, goToCell,
   headerCells, insertTable, nextConflict, spanAt, versionDateLabel, wordAt, workspacePath,
 } from '../src/editor/index.js';
+import { useWordBreaker } from '../src/editor/tables.js';
 
 function stateAt(src: string, text: string, offset = 0): EditorState {
   const doc = md.parse(src).doc;
@@ -265,15 +266,49 @@ describe('the word right-clicked in a table (for its spelling suggestions)', () 
     expect(at(src, 'bee’s', 5)?.word).toBe('bee’s');
   });
 
-  it('is the text of one node: a word in bold stops where the bold does', () => {
+  it('stops at a hyphen, as the word breaker does: each part is a word of its own', () => {
     const w = at(src, 'nset', 1)!;
     expect(w.word).toBe('nset');
     expect(stateAt(src, 'nset').doc.textBetween(w.from, w.to)).toBe('nset');
   });
 
-  it('is none between words, or without letters', () => {
+  it('is the whole word across its marks, a word partly bold or a link; replaced whole', () => {
+    const partly = '| Site | Notes |\n|---|---|\n| Kew | the **ns**et [hi](https://x.org)ve here |\n';
+    const w = at(partly, 'et', 1)!;
+    expect(w.word).toBe('nset');
+    const s = stateAt(partly, 'et', 1);
+    expect(s.doc.textBetween(w.from, w.to)).toBe('nset');
+    expect(at(partly, 'hi', 1)?.word).toBe('hive');
+    const after = s.apply(s.tr.insertText('nest', w.from, w.to));
+    expect(after.doc.textContent).toContain('the nest hive here');
+  });
+
+  it('finds words in scripts without spaces (Chinese, Japanese, Thai) by the word breaker', () => {
+    const cell = (text: string) => `| a | b |\n|---|---|\n| ${text} | x |\n`;
+    const thai = at(cell('ภาษาไทยง่ายนิดเดียว'), 'ภาษาไทยง่ายนิดเดียว', 1)!;
+    expect(thai.word.length).toBeLessThan('ภาษาไทยง่ายนิดเดียว'.length);
+    expect('ภาษาไทยง่ายนิดเดียว'.startsWith(thai.word)).toBe(true);
+    const zh = at(cell('我们今天去公园'), '我们今天去公园', 0)!;
+    expect(zh.word.length).toBeLessThan('我们今天去公园'.length);
+  });
+
+  it('is no part of an atom in the line, and none between words, or without letters', () => {
     expect(at('| a | b |\n|---|---|\n| 12 34 | x |\n', '12', 1)).toBeNull();
     expect(at(src, ' hive', 0)?.word).toBe('like');
+    const cited = '| a | b |\n|---|---|\n| as [@smith2020]said | x |\n';
+    expect(at(cited, 'said', 0)?.word).toBe('said');
+  });
+
+  it('without a word breaker (a Node with small ICU), by letters and apostrophes, across marks still', () => {
+    useWordBreaker(false);
+    try {
+      expect(at(src, 'bee’s', 2)?.word).toBe('bee’s');
+      expect(at(src, 'nset', 1)?.word).toBe('nset');
+      expect(at('| a | b |\n|---|---|\n| the **ns**et hive |  x |\n', 'et', 1)?.word).toBe('nset');
+      expect(at(src, ' hive', 0)?.word).toBe('like');
+    } finally {
+      useWordBreaker(null);
+    }
   });
 });
 

@@ -8,6 +8,7 @@ import { keyboardFit } from './keyboard.js';
 import { putCommonStyles } from './style.js';
 import { refuseStrayDrops } from './strayDrops.js';
 import { trackLastInput } from './focusRing.js';
+import { trackScrollBars } from './scrollBars.js';
 import type { AppProps } from './types.js';
 
 export { App };
@@ -29,6 +30,8 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   putCommonStyles(element.ownerDocument);
   // No focus ring on a button after a click, in WebKit as in Chromium (0462).
   const stopLastInput = trackLastInput(element.ownerDocument);
+  // Scroll bars that take room drawn thin, and shown only under the pointer.
+  const stopScrollBars = trackScrollBars(element.ownerDocument);
   const app = createApp(App, { ...props });
   // What Settings reads of a host, kept and asked for by TanStack Query (forApi.ts, 0363).
   app.use(VueQueryPlugin, { queryClient: makeQueryClient() });
@@ -42,6 +45,7 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
     stopKeyboard();
     stopStrayDrops();
     stopLastInput();
+    stopScrollBars();
     app.unmount();
   };
 }

@@ -10,7 +10,8 @@ server with your role there but said nothing of whether it could be reached unti
 
 - **A dot beside each server's name.** Pulsing while it is asked, the accent colour where it answered, the warning
   colour where it was not reached. Its words (on hover, and to a screen reader) say which, and why it was not reached.
-  A server not reached also shows *not reached* beside its role, which asks it again when clicked.
+  A server not reached also shows *not reached · check again* beside its role, which asks it again when clicked,
+  saying *checking…* in its place until it answers or gives up (up to 15 seconds), so it does not vanish as it asks.
 - **Asked as You opens**, each server at once, and said reached once paired (it has just answered the pairing).
   `GET /hub/api/servers/<key>/status` asks it who its people are (`people`, as People… does), with 15 seconds to answer,
   as every server since 0451 answers that. Reached where it answers or refuses: a refusal is its word. Your role is

@@ -11,7 +11,8 @@ another device and not this one read **Copy “Funtimes” here from iPhone…**
 
 - **Its name alone, in grey italics.** The menu's item is the workspace's name, muted and in italics, apart from
   the workspaces here as before (`workspaceMenu.ts`, `ContextItem.muted`). Pointed at (in the page's own menu), it
-  says where it is: *Not on this device: on iPhone*. 0480's offline icon stays after it.
+  says where it is: *Not on this device: on iPhone*. 0480's offline icon stays after it. *No longer apart: one group
+  with the workspaces here, no divider, by [0500](0500-people-out-of-the-workspace-picker.md).*
 - **Chosen, a dialog says it will be downloaded.** The question 0376 already asked is reworded: *“Funtimes” is not
   on this device yet. It will be downloaded from iPhone, which must be on.*, its button **Download**, and the
   notice while it comes *Downloading “Funtimes” from iPhone…*. Settings › You, Add a workspace and the page with

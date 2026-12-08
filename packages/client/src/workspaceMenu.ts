@@ -10,7 +10,8 @@
 // apart, and Settings… at their foot, with them (0429, in place of the sidebar's ⚙).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
-// Apart below the workspaces, those you are in that another computer of yours holds and this one does not (0376),
+// Below the workspaces, in the same group (0500: no divider between them, through Add a workspace…), those you are in
+// that another computer of yours holds and this one does not (0376),
 // each by its name alone in grey italics (0496), downloaded here when chosen, asked first. Nothing is copied unasked. One whose computers
 // are all offline has an icon after its words saying so (0480); under them, while your settings are still arriving
 // here, a line saying so (0461): one added there may not show yet.
@@ -96,8 +97,8 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ...(keys ? { keys } : {}),
       };
     }),
-    // Yours, on your other computers (0376): only where workspaces may be added here.
-    ...(s.canAdd ? (s.elsewhere ?? []).map((w, i): ContextItem => {
+    // Yours, on your other computers (0376): only where workspaces may be added here; no divider above them (0500).
+    ...(s.canAdd ? (s.elsewhere ?? []).map((w): ContextItem => {
       const status = offlineStatus(w, s.computers, at);
       return {
         label: w.name,
@@ -105,7 +106,6 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         title: S.workspaceSwitcher.elsewhere(w.on, w.backups),
         run: () => act.openHere(w),
         testid: `workspace-yours:${w.id}`,
-        divided: i === 0 && s.workspaces.length > 0,
         ...(status ? { status } : {}),
       };
     }) : []),
@@ -115,13 +115,11 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       disabled: true,
       note: true,
       testid: 'workspace-yours-note',
-      divided: !s.elsewhere?.length && s.workspaces.length > 0,
     }] : []),
     ...(s.canAdd && s.elsewhereAsk ? [{
       label: S.workspaceSwitcher.askYours,
       run: () => act.add(),
       testid: 'workspace-yours-ask',
-      divided: !s.elsewhere?.length && !s.elsewhereNote && s.workspaces.length > 0,
     }] : []),
     ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', emphasis: true }] : []),
   ];

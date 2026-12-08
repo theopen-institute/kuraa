@@ -171,7 +171,11 @@ declare module 'autobase' {
     readonly length: number;
     /** What the indexers have signed: never changes again. */
     readonly signedLength: number;
-    get(index: number): Promise<T>;
+    /**
+     * `wait: false`: null where the block is not here, rather than waiting for a peer to send it; `timeout` (ms): a
+     * peer waited for that long at most, then a HypercoreError with the code REQUEST_TIMEOUT.
+     */
+    get(index: number, opts?: { wait?: boolean; timeout?: number }): Promise<T | null>;
     append(value: T): Promise<unknown>;
   }
   /** What a device appended, as `apply` is given it. */

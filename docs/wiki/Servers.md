@@ -94,8 +94,8 @@ In the app, type the words under **Settings › You › Your servers › Pair a 
 every device of yours (it is kept, sealed, in your settings), with your role beside its name, and:
 
 - **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
-  where the server answered, orange with *not reached* where it did not (hover for why; click *not reached* to ask
-  again). A server that answered anything in the last minute is not asked again, as it takes only ten requests a
+  where the server answered, orange with *not reached · check again* where it did not (hover for why; click it to
+  ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only ten requests a
   minute from one address.
 
 - **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box

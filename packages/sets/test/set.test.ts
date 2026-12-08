@@ -126,6 +126,8 @@ describe('a set’s file', () => {
     expect(text).toContain('  - type: list\n    open: side-peek\n');
     expect(readSet('reading', text)).toEqual(s);
     expect(readSet('x', writeSet({ ...s, list: { ...s.list, open: 'center-peek' } })).list.open).toBe('center-peek');
+    // A new tab or a new pane beside (0541).
+    for (const open of ['tab', 'beside'] as const) expect(readSet('x', writeSet({ ...s, list: { ...s.list, open } })).list.open).toBe(open);
     // Unsaid, or said as nothing it can be: as a page.
     expect(writeSet(emptySet('x'))).not.toMatch(/open:/);
     expect(readSet('x', 'views: [{ type: list, open: sideways }]').list.open).toBe('page');

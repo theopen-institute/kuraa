@@ -6,7 +6,7 @@
 // Shown where this device keeps your settings, as Your workspaces is, its card too; asked of the hub as You opens.
 //
 // A dot beside each name says whether it is reached (0520): each asked as You opens, and once paired; one not reached
-// says so, and is asked again when that is clicked.
+// says so (*not reached · check again*), and is asked again when that is clicked, the tag saying *checking…* meanwhile.
 //
 // In a browser signed in to a server (a seat, 0539), which never opens them: the server it is on, what it counts you as
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
@@ -62,6 +62,20 @@ function dot(key: string): { class: string; label: string } {
 function unreached(key: string): YourServerStatus | null {
   const st = status.value[key];
   return st && st !== 'checking' && !st.reached ? st : null;
+}
+
+/**
+ * Asked again from its *not reached · check again*: the tag stays where it is, saying *checking…*, until the server
+ * answers or the ask gives up (up to 15 seconds), rather than going and coming back as if clicking had done nothing.
+ */
+const rechecking = ref<Record<string, boolean>>({});
+async function checkAgain(key: string) {
+  rechecking.value[key] = true;
+  try {
+    await check(key);
+  } finally {
+    delete rechecking.value[key];
+  }
 }
 
 const pairing = ref(false);
@@ -202,7 +216,8 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           <span class="your-server-name">
             <span :class="['device-dot', dot(s.key).class]" role="img" :aria-label="dot(s.key).label" :title="dot(s.key).label" :data-testid="`your-server-status:${s.name}`" :data-status="dot(s.key).class" />{{ s.name }}
             <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
-            <button v-if="unreached(s.key)" type="button" class="device-tag warn" :title="S.yourServers.notReachedAbout(unreached(s.key)!.why ?? '')" :data-testid="`your-server-unreached:${s.name}`" @click="check(s.key)">{{ S.yourServers.notReached }}</button>
+            <button v-if="rechecking[s.key]" type="button" class="device-tag warn" disabled aria-busy="true" :title="S.yourServers.checking" :data-testid="`your-server-unreached:${s.name}`">{{ S.yourServers.checkingAgain }}</button>
+            <button v-else-if="unreached(s.key)" type="button" class="device-tag warn" :title="S.yourServers.notReachedAbout(unreached(s.key)!.why ?? '')" :data-testid="`your-server-unreached:${s.name}`" @click="checkAgain(s.key)">{{ S.yourServers.notReachedCheck }}</button>
             <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole" :data-testid="`your-server-recovered:${s.name}`">{{ S.yourServers.recovered }}</span>
           </span>
           <label class="check" :title="S.yourServers.newWorkspacesAbout(s.name)">

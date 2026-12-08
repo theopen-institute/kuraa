@@ -1187,6 +1187,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      reka-ui:
+        specifier: 2.11.0
+        version: 2.11.0(vue@3.5.45(typescript@6.0.3))
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

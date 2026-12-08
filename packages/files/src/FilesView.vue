@@ -3,8 +3,9 @@
 // A navigation view: what is done to a file (making, renaming, deleting,
 // moving, its menu) is the core's, asked through the context; this shows them,
 // folds folders, and is a tree for the keyboard too: one row in the Tab order,
-// arrows to move and open folders, Enter to open, F2 to rename, Delete to
-// delete, Shift+F10 for the menu (tree.ts, treeKey). Drag a file or folder onto
+// arrows to move and open folders, a name's first letters to go to it (reka-ui's
+// tree, 0509: its rows one list, TreeRow.vue), Enter to open, F2 to rename, Delete
+// to delete, Shift+F10 for the menu (tree.ts, treeKey). Drag a file or folder onto
 // a folder (or the space below the files) to move it there; onto a document,
 // it is the components' that take it (`files.rows`, 0146). A folder with text
 // of its own (0147) is one row: its text's title, opening its text. Rows are
@@ -13,13 +14,14 @@
 // together in the main area (`showFiles`), as one text. A click opens a row in
 // place of what is shown, ⌘-click in a tab of its own, ⌥-click beside (0192). Files and folders copied in the Finder
 // and pasted on a row are added as dropped ones are (0481).
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
+import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, ref, shallowRef, useTemplateRef, watch, type FunctionalComponent } from 'vue';
+import { TreeRoot } from 'reka-ui';
+import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
-import { choose, folderOf, ROWS, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder } from './tree.js';
+import { choose, folderOf, lineOf, openFolders, ROWS, rowsOf, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
-import TreeFolder from './TreeFolder.vue';
+import TreeRow from './TreeRow.vue';
 
 const props = defineProps<{ ctx: PageContext; navigation: ViewNavigation }>();
 const ctx = props.ctx;
@@ -226,7 +228,7 @@ onBeforeUnmount(() => {
 // The drag itself is the page's (`ctx.drag`, 0426 H4): each row an item carrying
 // its file's drag (so the panes, the editor's ⌥-drop and every file target take
 // it too) and a target whose tree-item hitbox says where a row would land; the
-// rows are attached as they are drawn (TreeFolder's `v-drag`).
+// rows are attached as they are drawn (TreeRow's `v-drag`).
 const dragging = ref<string | null>(null);
 const over = ref<string | null>(null);
 const beside = ref<{ path: string; side: 'before' | 'after' } | null>(null);
@@ -241,14 +243,27 @@ let opening: { folder: string; timer: ReturnType<typeof setTimeout> } | null = n
  */
 const canDrop = (from: string | null, folder: string, here = false) =>
   !!from && from !== folder && !folder.startsWith(`${from}/`) && (here || folderOf(from) !== folder) && !(isWhole(folder) && folderAt(from));
-/** A row's indent, per level (TreeFolder's): where a line starts, and how far left a row is dragged to come out of its folder. */
+/** A row's indent, per level (TreeRow's): where a line starts, and how far left a row is dragged to come out of its folder. */
 const INDENT = 14;
 /** Whether a row is the last in its folder. */
 const lastIn = (path: string) => folderAt(folderOf(path))?.children.at(-1)?.name === nameOf(path);
 
 /** Where a drop would land: in a folder, beside a row (or at the folder's end), onto a document for a component to take, or nowhere. */
 type Landing = { folder: string; beside: { path: string; side: 'before' | 'after' } | null; onto?: string };
+/**
+ * Where a drop would land on a row, or the space below the rows. A row that would not take it (what is dragged itself,
+ * or a row in it) passes it to the folders it is in, the innermost that would take it, at its end: as each open folder's
+ * rows were drawn inside it, a target of its own, before the rows were one list (0509).
+ */
 function landing(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
+  const on = landingOn(from, at, where, pointerY, el);
+  if (on || !at.row) return on;
+  for (let folder = folderOf(at.row.path); ; folder = folderOf(folder)) {
+    if (canDrop(from, folder)) return { folder, beside: null };
+    if (!folder) return null;
+  }
+}
+function landingOn(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const { folder, row } = at;
   if (!row) return canDrop(from, folder) ? { folder, beside: null } : null;
   // Nowhere in what is dragged.
@@ -490,16 +505,15 @@ function nudge(path: string, by: -1 | 1) {
 // after the move.
 const GLIDE: KeyframeAnimationOptions = { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
 let glide: { tops: Map<string, number>; after: number; until: number } | null = null;
-/** The rows in sight, by path: a file's row is its item; a folder's, its own line (what is in it, rows of their own). */
+/** The rows in sight, by path: each its item, one line. */
 function rowsInSight(): Map<string, { el: HTMLElement; top: number }> {
   const rows = new Map<string, { el: HTMLElement; top: number }>();
-  const scroll = list.value?.parentElement;
+  const scroll = scroller.value;
   if (!scroll) return rows;
   const view = scroll.getBoundingClientRect();
   for (const li of scroll.querySelectorAll<HTMLElement>('li[data-path]')) {
-    const el = li.classList.contains('files-tree-dir') ? (li.firstElementChild as HTMLElement) : li;
-    const box = el.getBoundingClientRect();
-    if (box.bottom >= view.top && box.top <= view.bottom) rows.set(li.dataset.path!, { el, top: box.top });
+    const box = li.getBoundingClientRect();
+    if (box.bottom >= view.top && box.top <= view.bottom) rows.set(li.dataset.path!, { el: li, top: box.top });
   }
   return rows;
 }
@@ -550,9 +564,39 @@ function menuFor(el: HTMLElement, path: string, kind: 'file' | 'folder' | 'top')
 }
 
 // The keyboard: one row in the Tab order (the one last focused, else the open
-// file, else the first), the arrows and the rest from treeKey.
-const list = useTemplateRef<HTMLUListElement>('list');
+// file, else the first); the arrows, Home and End, → and ← and type-ahead
+// reka-ui's tree's (0509); the rest from treeKey.
 const items = computed(() => visibleItems(tree.value, collapsed.value, isWhole));
+/** The rows as reka-ui's tree is given them, and the folders open, by key: it draws those shown, one list. */
+const rows = computed(() => rowsOf(tree.value, isWhole));
+const openKeys = computed(() => openFolders(tree.value, collapsed.value));
+/**
+ * The rows chosen (0150), told to reka-ui's tree by key alone (`getKey`), so that each says whether it is chosen
+ * (`aria-selected`); it never chooses one itself, its selecting cancelled (`select`).
+ */
+const chosenRows = computed(() => [...chosen.value].map((key) => ({ key }) as Row));
+const rowKey = (r: Row) => r.key;
+/** Each row's marks, asked of the features once for all the rows drawn (0136), by key (a folder's ending in `/`). */
+const NO_MARKS: FileMark[] = [];
+const marks = computed(() => {
+  void changes.value;
+  return new Map(items.value.map((i) => [keyOf(i.path, i.folder), nav.marks(keyOf(i.path, i.folder))]));
+});
+
+/**
+ * The list reka-ui's tree draws its rows in (its root, `as-child`), with all reka-ui gives it but two things. Its
+ * type-ahead hears only a letter, a digit or a sign typed alone, as a name is typed: it hears every key otherwise, and
+ * a Shift (an uppercase letter's), an arrow or a ⌘-key just before made a search that found no row for a second. And
+ * it is not in the Tab order itself: Tab lands on a row, the one `tabStop` says, as it did.
+ */
+const typed = (e: KeyboardEvent) => !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key !== ' ' && [...e.key].length === 1;
+type Heard = ((e: KeyboardEvent) => void) | Heard[] | undefined;
+const TreeList: FunctionalComponent = (_, { attrs, slots }) => {
+  const heard = attrs.onKeydown as Heard;
+  const call = (fn: Heard, e: KeyboardEvent): void => (Array.isArray(fn) ? fn.forEach((f) => call(f, e)) : fn?.(e));
+  return h('ul', { ...attrs, tabindex: undefined, onKeydown: (e: KeyboardEvent) => typed(e) && call(heard, e) }, slots.default?.());
+};
+TreeList.inheritAttrs = false;
 const lastFocused = ref<string | null>(null);
 const tabStop = computed<string | null>({
   get: () => {
@@ -568,7 +612,7 @@ const tabStop = computed<string | null>({
     lastFocused.value = p;
   },
 });
-const rowEl = (path: string) => list.value?.querySelector<HTMLElement>(`[role="treeitem"][data-path="${CSS.escape(path)}"]`) ?? null;
+const rowEl = (path: string) => scroller.value?.querySelector<HTMLElement>(`[role="treeitem"][data-path="${CSS.escape(path)}"]`) ?? null;
 async function focusRow(path: string) {
   tabStop.value = path;
   await nextTick();
@@ -584,10 +628,11 @@ watch(() => items.value.length > 0, (has) => {
   if (has && space.value && document.activeElement === space.value && tabStop.value) void focusRow(tabStop.value);
 });
 
-function onTreeKey(e: KeyboardEvent) {
+/** A key on a row: before reka-ui's tree hears it, which goes on to the arrows and the rest only where this took none. */
+function onRowKey(e: KeyboardEvent) {
   const el = e.target as HTMLElement;
   // Keys on a row itself, not on its buttons.
-  if (el.getAttribute('role') !== 'treeitem' || e.ctrlKey || (e.metaKey && e.key !== 'Backspace')) return;
+  if (el !== e.currentTarget || e.ctrlKey || (e.metaKey && e.key !== 'Backspace')) return;
   const key = e.key === 'Backspace' && e.metaKey ? 'Delete' : e.key;
   const path = el.dataset.path!;
   // Shift+↑ and Shift+↓: the range goes on to the row above or below (0150).
@@ -609,7 +654,6 @@ function onTreeKey(e: KeyboardEvent) {
   e.stopPropagation();
   const folder = items.value.find((x) => x.path === action.path)?.folder ?? false;
   switch (action.kind) {
-    case 'focus': void focusRow(action.path); break;
     case 'expand': expand(action.path); break;
     case 'collapse': collapse(action.path); break;
     case 'show': nav.showFolder(action.path); break;
@@ -625,6 +669,20 @@ function onTreeKey(e: KeyboardEvent) {
     case 'up': nudge(action.path, -1); break;
     case 'down': nudge(action.path, 1); break;
   }
+}
+/**
+ * reka-ui's tree selecting a row: never. A click is the row's own (it opens, or chooses, `click`), as are Enter and
+ * Space (`onRowKey`); its rows are chosen as file lists choose them (0150), which reka-ui's do not.
+ */
+const onSelect = (e: RowEvent) => e.preventDefault();
+/**
+ * reka-ui's tree opening or closing a folder: its → and ← do so in the tree's folds (with ⌘, Ctrl or Alt, nothing, as
+ * before); a click on a folder's row shows it (`click`), and its icon opens and closes it.
+ */
+function onToggle(e: RowEvent, folder: string) {
+  e.preventDefault();
+  const by = e.detail.originalEvent;
+  if (by instanceof KeyboardEvent && !by.metaKey && !by.ctrlKey && !by.altKey) toggle(folder);
 }
 
 // Named in its row (0310): a file's row double-clicked takes what is typed as its name (a document's title), Enter or
@@ -687,21 +745,21 @@ provide(TREE, {
   focused: (path) => {
     tabStop.value = path;
   },
+  key: onRowKey,
+  select: onSelect,
+  toggle: onToggle,
   dragging,
   over,
-  beside,
+  line: computed(() => lineOf(items.value, beside.value)),
   onto,
-  marksOf: (path) => {
-    void changes.value;
-    return nav.marks(path);
-  },
+  marksOf: (key) => marks.value.get(key) ?? NO_MARKS,
   wholeFolderOf,
-  select: (path, how) => nav.open(path, { in: how }),
+  open: (path, how) => nav.open(path, { in: how }),
   chosen,
   click,
   showConflicts: (path) => nav.openConflicts(path),
   prefetch: (path, now) => nav.prefetch(path, now),
-  toggle,
+  fold: toggle,
   openFolder: (folder, how) => {
     if (!nav.showFolder(folder, undefined, { in: how })) toggle(folder);
   },
@@ -727,9 +785,13 @@ if (!firstShown()) revealFolderOf(selected.value);
     @contextmenu="contextMenu($event, '', 'top')"
     @paste="pasted"
   >
-    <ul ref="list" class="files-tree" role="tree" :aria-label="workspaceName" @keydown="onTreeKey">
-      <TreeFolder :folder="tree" :depth="0" />
-    </ul>
+    <!-- reka-ui's tree (0509): the rows of the folders open, one list, each at its level; the folds and the rows chosen
+         are the tree's own, told to it (`expanded`, `model-value`). -->
+    <TreeRoot v-slot="{ flattenItems }" :items="rows" :get-key="rowKey" :expanded="openKeys" :model-value="chosenRows" multiple as-child>
+      <TreeList class="files-tree" :aria-label="workspaceName">
+        <TreeRow v-for="item in flattenItems" :key="item._id" :item="item" />
+      </TreeList>
+    </TreeRoot>
     <!-- Right-click here for a new file or folder at the top level. -->
     <div
       ref="space"

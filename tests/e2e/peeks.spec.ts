@@ -53,6 +53,12 @@ test('a document in a peek over the page: side and centre, closed by Esc, × or 
   await page.getByTestId('peek-close').click();
   await expect(peek).toBeHidden();
 
+  // Esc with the caret in the peek's text closes it too: the editor has no use for it there.
+  await peekFromTree(page, `${folder}/light.md`, 'center');
+  await peek.getByText('The keeper climbs.').click();
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeHidden();
+
   // A press on the page under a side peek closes it; the page's document the open one again.
   await peekFromTree(page, `${folder}/light.md`, 'side');
   await expect(peek).toBeVisible();

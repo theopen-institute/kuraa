@@ -20,6 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
+import { clashWords } from '../src/peers/clashes.js';
 import { CHANGES_WORKSPACE, admittedGrantMessage, evaluate, evaluateInOrder, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
 
 /** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
@@ -634,6 +635,7 @@ function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): st
   const lost = new Set(p.clashes.map((c) => c.lost));
   for (const id of p.judged) if (!p.counted.has(id) && !lost.has(id)) out.push(`${byId.get(id)!.op.t} did not count, with no clash on record`);
   for (const c of p.clashes) if (c.why === 'refused' && p.counted.has(c.lost)) out.push('a refused operation counted');
+  for (const c of p.clashes) if (c.why === 'refused' && !c.refused) out.push('a refused operation says not why');
   return out;
 }
 
@@ -674,4 +676,19 @@ describe('the policy in one order (0504, its spike)', () => {
       });
     });
   }
+
+  it('says why a change was refused, and offers it again only where that would change something', async () => {
+    // Cy and Bo, both admins, take Dee out at the same time: the base puts Cy's first, so Bo's finds Dee out already.
+    const { entries, ctx } = begin();
+    const head = entries[entries.length - 1]!.id;
+    const cyOut = makeOp(WS, { t: 'revoke', group: WORKSPACE, who: dee.id }, [head], cy.key);
+    const boOut = makeOp(WS, { t: 'revoke', group: WORKSPACE, who: dee.id }, [head], bo.key);
+    const policy = evaluateInOrder([...entries, cyOut, boOut], ctx);
+    expect(policy.clashes).toEqual([{ lost: boOut.id, won: null, why: 'refused', refused: 'alreadyOut' }]);
+    const byId = new Map([...entries, cyOut, boOut].map((e) => [e.id, e]));
+    const names = new Map([[cy.id, 'Cy'], [dee.id, 'Dee']]);
+    const [said] = await clashWords(policy, byId, async (k) => personOf(k), names, bo.id, (p) => p);
+    expect(said!.words).toBe('You took Dee out: it did not count, as they were already out');
+    expect(said!.redo).toBe(false);
+  });
 });

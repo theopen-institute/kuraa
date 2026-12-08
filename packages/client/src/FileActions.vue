@@ -604,7 +604,9 @@ async function moveAcross(from: string, name: string, id: string, folder: string
   try {
     const r = await elsewhere.move(from, id, folder);
     const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
-    emit('notice', S.moveTo.moved(name, where) + (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : ''));
+    // Said in passing, and fading, when nothing was left behind; kept until dismissed when something was.
+    const behind = (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : '');
+    emit('say', { kind: behind ? 'warn' : 'info', text: S.moveTo.moved(name, where) + behind });
     changed(was, went ? null : undefined);
   } catch (e) {
     emit('error', e);

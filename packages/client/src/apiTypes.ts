@@ -227,7 +227,7 @@ export interface RulesInfo {
   groups: { name: string; entries: { who: string; role: 'admin' | 'member'; name: string | null }[] }[];
   /** Every file's and folder's permission (0069): its path (null: private, not one you know). */
   permissions?: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
-  /** Changes made at the same time of which the one giving less counted (0078), the latest first: in words, and whether you may make the one that lost again. */
+  /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing). */
   clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean }[];
 }
 

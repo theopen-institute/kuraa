@@ -83,7 +83,13 @@ describe('a hub', () => {
     expect(await (await call(h, '/w/field-notes/api/workspace')).json()).toMatchObject({ name: 'Field notes', branch: git(workspace.path, 'branch', '--show-current') });
     expect((await call(h, '/w/field-notes/api/files', { method: 'POST', body: JSON.stringify({ path: 'day-one.md', content: '---\ntitle: Day one\n---\n\nTide out.\n' }) })).status).toBe(201);
     expect(readFileSync(join(workspace.path, 'day-one.md'), 'utf8')).toContain('Tide out.');
-    expect((await call(h, '/w/nowhere/api/workspace')).status).toBe(404);
+    // A file read that may find nothing (0532): nothing there (204) where asked if-any; else refused, as before.
+    expect(await (await call(h, '/w/field-notes/api/files?path=day-one.md&if-any=1')).text()).toContain('Tide out.');
+    expect((await call(h, '/w/field-notes/api/files?path=.kuraa%2Freferences.json&if-any=1')).status).toBe(204);
+    expect((await call(h, '/w/field-notes/api/files?path=.kuraa%2Freferences.json')).status).toBe(404);
+    // A workspace not the hub's said so (0532), for the page to read the list again.
+    const nowhere = await call(h, '/w/nowhere/api/workspace');
+    expect([nowhere.status, ((await nowhere.json()) as { noWorkspace?: boolean }).noWorkspace]).toEqual([404, true]);
     expect((await call(h, '/api/workspace')).status).toBe(404);
 
     // Its rooms too: a live client through the hub's address.

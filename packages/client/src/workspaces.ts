@@ -19,6 +19,8 @@ import type { Settings } from './settings.js';
 const DIRECT = '';
 /** How often the list is read again while a workspace is still opening, or one is being copied here. */
 const OPENING_POLL_MS = 1000;
+/** How long after a workspace is answered gone the list is read again: once for the burst of answers saying so. */
+const GONE_WAIT_MS = 300;
 
 export function useWorkspaces(options: {
   settings: Ref<Settings>;
@@ -132,6 +134,17 @@ export function useWorkspaces(options: {
   });
 
   /** The address answers, and a workspace is open. */
+  // A workspace taken off the hub, or left, since its list was read (the open one, or another the menu asks of): the list
+  // read again, which opens another in its place, rather than the gone one asked again and again (its tree, its feed,
+  // how its features stand). Read once for many such answers, a moment after the first.
+  let goneTimer: ReturnType<typeof setTimeout> | undefined;
+  watch(hubApi, (h) => h.whenGone(() => {
+    goneTimer ??= setTimeout(() => {
+      goneTimer = undefined;
+      if (h === hubApi.value && active()) void load();
+    }, GONE_WAIT_MS);
+  }), { immediate: true });
+
   const ready = computed(() => known.value && chosen.value !== null);
   const api = computed(() => markRaw(direct.value || chosen.value === null ? new HostApi(hostUrl.value, token.value) : hubApi.value.workspaceApi(chosen.value)));
 

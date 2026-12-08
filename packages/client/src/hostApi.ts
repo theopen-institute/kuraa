@@ -21,7 +21,8 @@ export class ApiError extends Error {
 }
 
 export class HostApi {
-  constructor(readonly baseUrl: string, protected readonly token: string) {}
+  /** `onGone`: told as the hub answers that this workspace is not one of its (any longer), so its list is read again. */
+  constructor(readonly baseUrl: string, protected readonly token: string, private readonly onGone?: () => void) {}
 
   get collabUrl(): string {
     return this.baseUrl.replace(/\/$/, '').replace(/^http/, 'ws') + '/collab';
@@ -63,6 +64,7 @@ export class HostApi {
         const line = await identityLineFor(msg);
         if (line) return this.req(path, { ...init, headers: { ...headers, [IDENTITY_LINE_HEADER]: line } });
       }
+      if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
       throw new ApiError(res.status, msg, body);
     }
     return res;
@@ -94,7 +96,15 @@ export class HostApi {
   unpublish(path: string, id: string) { return this.json<PublicationsInfo>(`/api/publications?path=${encodeURIComponent(path)}&id=${id}`, { method: 'DELETE' }); }
   /** A document's room; with `draft`, one with no file yet may open, empty (0097). */
   room(path: string, draft = false) { return this.json<RoomInfo>(`/api/rooms?path=${encodeURIComponent(path)}${draft ? '&draft=1' : ''}`); }
-  async fileText(path: string) { return (await this.req(`/api/files?path=${encodeURIComponent(path)}`)).text(); }
+  /**
+   * A file's text; refused (404) where there is no such file. Asked `if-any`, so a file not there (often: a bibliography
+   * not made yet) is said as nothing there (204), not as a failure in the page's console; an older host's 404 is as before.
+   */
+  async fileText(path: string) {
+    const res = await this.req(`/api/files?path=${encodeURIComponent(path)}&if-any=1`);
+    if (res.status === 204) throw new ApiError(404, 'No such file');
+    return res.text();
+  }
   /** A workspace file as it is (an image to show), with its type. */
   async rawFile(path: string, signal?: AbortSignal) { return (await this.req(`/api/raw?path=${encodeURIComponent(path)}`, signal ? { signal } : {})).blob(); }
   /**
@@ -254,7 +264,8 @@ export class HostApi {
     await this.json<{ ok: boolean }>('/api/outside-links/take-over', { method: 'POST', body: JSON.stringify({ path, by }) });
   }
   /** You on this computer (keys), where the host lets people using the app manage them (else a 404). */
-  person() { return this.json<{ person: PersonInfo }>('/api/person').then((r) => r.person); }
+  /** You on this computer, through the host; null where it is not the host's to manage (one open to the network). */
+  person() { return this.json<{ person: PersonInfo | null }>('/api/person').then((r) => r.person); }
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }

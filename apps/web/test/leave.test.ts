@@ -1,6 +1,6 @@
-// A browser tab asks before it closes with edits not yet sent, and only then (0136).
+// A browser tab asks before it closes with edits not yet sent (0136), or a workspace opening (0531), and only then.
 import { describe, expect, it } from 'vitest';
-import { leaveGuard } from '../src/leave.js';
+import { leaveGuards } from '../src/leave.js';
 
 /** A window as far as unloading goes: what listens, and what the browser would do on closing. */
 function tab() {
@@ -24,7 +24,7 @@ function tab() {
 describe('leaveGuard', () => {
   it('asks while edits are not yet sent, and not once they are', () => {
     const t = tab();
-    const unsent = leaveGuard(t.target);
+    const { unsent } = leaveGuards(t.target);
     expect(t.closeAsks()).toBe(false);
     unsent(2);
     expect(t.closeAsks()).toBe(true);
@@ -36,5 +36,20 @@ describe('leaveGuard', () => {
     expect(t.listening()).toBe(0);
     unsent(1);
     expect(t.closeAsks()).toBe(true);
+  });
+
+  it('asks while a workspace is opening, and while either reason holds', () => {
+    const t = tab();
+    const { unsent, opening } = leaveGuards(t.target);
+    opening(1);
+    expect(t.closeAsks()).toBe(true);
+    unsent(3);
+    opening(0);
+    // The edits still hold it.
+    expect(t.closeAsks()).toBe(true);
+    expect(t.listening()).toBe(1);
+    unsent(0);
+    expect(t.closeAsks()).toBe(false);
+    expect(t.listening()).toBe(0);
   });
 });

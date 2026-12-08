@@ -10,7 +10,7 @@
 import { webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { makePlatform, reportFor, type Platform } from '@kuraa-writer/platform-kit';
-import { leaveGuard } from './leave.js';
+import { leaveGuards } from './leave.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
 import { signPresent, signPresentQuietly } from './present.js';
@@ -68,7 +68,7 @@ export function resolveShell(): ResolvedShell {
   const devToken = import.meta.env.VITE_KURAA_DEV_TOKEN;
   if (devToken) {
     return {
-      shell: { managesHost: true, unsent: leaveGuard(), platform: platformOf() },
+      shell: { managesHost: true, ...leaveGuards(), platform: platformOf() },
       overrides: { hostUrl: location.origin, token: devToken },
       defaults: { name: import.meta.env.VITE_KURAA_DEV_NAME ?? '', email: import.meta.env.VITE_KURAA_DEV_EMAIL ?? '' },
     };
@@ -86,7 +86,7 @@ export function resolveShell(): ResolvedShell {
     return {
       shell: {
         managesHost: true,
-        unsent: leaveGuard(),
+        ...leaveGuards(),
         platform: platformOf(),
         signedIn: {
           name: who.name ?? '',
@@ -133,5 +133,5 @@ export function resolveShell(): ResolvedShell {
     tab = { overrides: fromLink, defaults };
   }
   // A tab in a browser: it asks before it is closed with edits not yet sent (0136). Never the desktop apps (above).
-  return { shell: { ...webShell, ...(workspace ? { workspace } : {}), unsent: leaveGuard(), platform: platformOf() }, ...tab };
+  return { shell: { ...webShell, ...(workspace ? { workspace } : {}), ...leaveGuards(), platform: platformOf() }, ...tab };
 }

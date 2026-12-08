@@ -84,6 +84,11 @@ export interface Shell {
    */
   unsent?(count: number): void;
   /**
+   * Be told how many workspaces are still opening, or being copied here, as that changes: the page in a browser
+   * asks before its tab is closed while any are (0531). Like `unsent`, the desktop apps take none of this.
+   */
+  opening?(count: number): void;
+  /**
    * Signed in to a server from a browser (0170): this page is the person's seat
    * there, the server keeping its access code. Who, which server, and how to see
    * their sign-in (passkeys, other browsers) or sign out.

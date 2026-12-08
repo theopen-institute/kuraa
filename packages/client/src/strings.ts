@@ -443,6 +443,8 @@ export const S = {
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
     removeWhat: 'It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.',
     recentlySeen: (ago: string) => `It was in use ${ago}. Is it really gone?`,
+    /** A server's place removed with the browsers signing in through it (0533). */
+    removeBrowsers: (browsers: string[]) => `${listOf(browsers)} ${browsers.length === 1 ? 'signs' : 'sign'} in there, and ${browsers.length === 1 ? 'is' : 'are'} signed out with it.`,
     elsewhere: 'It is lost or stolen: block it from my workspaces',
     elsewhereWarning: 'Warning: this alone does not shut it out for good.',
     elsewhereWhat: 'It still holds your identity, so whoever has it can sign in as you again. Recover your identity next (Settings › You › Lost a device…) to block it for good.',

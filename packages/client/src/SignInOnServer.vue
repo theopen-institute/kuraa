@@ -17,7 +17,8 @@ const props = defineProps<{
   givenAddress?: string;
 }>();
 /** Approved: the browser's present key (0174), if it sent one, and what to call it among your devices (0454). */
-const emit = defineEmits<{ approved: [key: string, name: string] }>();
+/** `seat`: the key of the seat it signs in through (0533), for it to be shown within that server's row. */
+const emit = defineEmits<{ approved: [key: string, name: string, seat: string] }>();
 const address = ref('');
 const code = ref('');
 const codeField = useTemplateRef<HTMLInputElement>('codeField');
@@ -56,7 +57,7 @@ async function approve(): Promise<void> {
     done.value = true;
     const a = asked.value;
     // Its own key named among your devices only where your identity vouched for it (not from a device of yours: 0473 W3).
-    if (a.present && !a.byDevice) emit('approved', a.present, S.person.browserKeyName(a.browser ?? S.person.aBrowser, a.name));
+    if (a.present && !a.byDevice) emit('approved', a.present, S.person.browserKeyName(a.browser ?? S.person.aBrowser, a.name), a.key);
   }
 }
 

@@ -24,7 +24,9 @@ months ago, and with it all that grant let its holder do. Records travel by goss
   ([holepunchto/autobase](https://github.com/holepunchto/autobase)): each device appends to its own log, Autobase puts
   them in one order on every device, and our rules are its `apply`. `apply` may read only what is in the base, so the
   identity records the policy reads go in too (`key-event`, `vouch`, `revoke-key`, `held`); invite links and the
-  workspace's secret stay in gossip (the secret must never reach a removed device).
+  workspace's secret stay in gossip (the secret must never reach a removed device). Which secret counts is the base's
+  order's to say, by a mark of each secret made that names its record and not the secret
+  ([0517](0517-the-secret-by-the-order.md)).
 - **Settled is fixed.** What the indexers have signed (`signedLength`) never changes again.
 - **Each change judged in the order, by all before it** (the owner chose this after the spike, 2026-12-08: *"do A"*):
   not by its own past, and no restrictive wins (0078) between changes at the same time; a late change, ordered after
@@ -109,8 +111,8 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
    a server holds) as the records before each operation in the order say, not as all of them do: a key revoked, or
    marked held, cuts only what comes after it, as a dropped key does; what it signed before counts, its revoker's view
    of the policy no longer asked. Who is who is worked out again only where a record bearing on it came in between.
-   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; not yet used by the app (there is no order
-   until step 3).
+   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; used by the app since step 3, over the
+   base's order (`policyOf`, policyOrder.ts).
 2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, kept in `.git/kuraa/base/` beside
    the records; written to and read in its order; carried over the links devices already have (Corestore's
    replication on the link's own protomux, beside our channels); no fast-forwarding. After each batch its writers and
@@ -160,6 +162,11 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
      named.
    - **The order is kept whole**, not looked up in the records kept: those keep only the latest of what says the same
      (a renamed key's vouch), and a vouch moved later would change how an operation before it was judged.
+   - **An operation can reach the order before its parent** (found after merging, 2026-12-08: spaces.test failed 4
+     times in 6): one made while the base was still opening is appended only when the base opens, after one made
+     on it meanwhile. Judging dropped the later one for good, its parent not yet seen, with no clash said. Now each
+     operation waits in the order until right after the last of its parents (who.ts `parentsFirst`), the same on
+     every device; one whose parents never come is still left out.
    - **Removing the only indexer stops settling**: the workspace's one server, taken out by the owner, is cut off
      before it can sign its own removal. Changes go on taking effect, unsettled. Step 4 begins settling again.
 4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a

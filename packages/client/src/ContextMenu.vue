@@ -34,8 +34,12 @@ export interface ContextItem {
   swatch?: string;
   /** What it says when pointed at. */
   title?: string;
-  /** In italics, standing out as something new (Add a workspace…); the System's menu shows its words plain. */
-  emphasis?: boolean;
+  /**
+   * Makes something new (0516: Add a workspace…): ＋ in the ✓ column, at the left of its words, and both in the accent
+   * colour, as an action rather than one more of the things listed; not in italics, which say *not here* (0496). The
+   * System's menu shows its words plain.
+   */
+  adds?: boolean;
   /**
    * How what it is stands, as a small icon right after its words, saying what when pointed at (0480: the devices a
    * workspace is copied from, offline). Not to be pressed: the item is.
@@ -204,15 +208,15 @@ function swallowTap(down: PointerEvent) {
             type="button"
             :model-value="item.checked"
             :disabled="item.disabled"
-            :class="{ danger: item.danger, emphasis: item.emphasis, muted: item.muted }"
+            :class="{ danger: item.danger, adds: item.adds, muted: item.muted }"
             :title="item.title"
             :data-testid="item.testid"
             @select="choose($event, item)"
           >
             <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" class="context-status" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, emphasis: item.emphasis, note: item.note, muted: item.muted }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
-            <span v-if="checks" class="context-check" aria-hidden="true" /><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" class="context-status" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, adds: item.adds, note: item.note, muted: item.muted }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
+            <span v-if="checks || item.adds" class="context-check" aria-hidden="true">{{ item.adds ? '＋' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" class="context-status" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             v-for="icon in item.icons ?? []"

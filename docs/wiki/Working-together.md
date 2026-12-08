@@ -129,7 +129,10 @@ People, which makes
 invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
 join right now*, the same link as three words to read out while both computers have Kuraa open, typed under Add a
 workspace… › Join from an invite link
-([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Its **Links made here** opens the ones this computer made, under Still working, Used,
+([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Once they are typed,
+the words give way to *They have the link*, and then to the person's name once they are let in, while their computer
+copies the workspace; it copies from whichever device of the workspace let it in, another if that copy stops
+([0518](../decisions/0518-a-join-copied-from-another.md)). Its **Links made here** opens the ones this computer made, under Still working, Used,
 Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
 with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace

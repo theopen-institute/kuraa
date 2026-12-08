@@ -27,8 +27,8 @@ The page draws a row along the window's top, 44px (a finger's 52px on a touch sc
 - **Over navigation:** room for the window's buttons, where the window's title bar is over the page (below); then what
   waits for you, quiet, and only while something does; then, at the column's right, the button that puts navigation
   away (⌘\\). Put away, the same button brings it back, at the row's left, after the window's buttons.
-- **Over the panes, while there is one:** its Back and Forward (while there is somewhere to go) and its tabs (while
-  there are several), as rounded tabs with no strip under them. With several panes, each keeps its own tabs and Back
+- **Over the panes, while there is one:** its Back and Forward (always, greyed where there is nowhere to go, below) and
+  its tabs (while there are several), as rounded tabs with no strip under them. With several panes, each keeps its own tabs and Back
   and Forward, as before: the row is the window's, not any pane's.
 - **At the right:** who else has the open document open, by their monograms in their colours, overlapping a little;
   and, where several people are signed in on this computer (0479), whose window it is, their monogram and name, which
@@ -36,6 +36,22 @@ The page draws a row along the window's top, 44px (a finger's 52px on a touch sc
 
 No search in the row: the sidebar has it, and the row would be crowded. Nor the workspace's name: it stays the
 sidebar's heading, a level below the window.
+
+### Back and Forward always there
+
+Then, of Back and Forward coming and going with where there was to go: *"I don't like how the < > buttons appear or
+disappear based on what's in the window. They should be constant, or else the tabs constantly shift around."* So in the
+row they are always drawn, each greyed while there is nowhere to go that way, and both while a past version is shown,
+and the tabs after them keep their place. A pane's own, with several panes, still float over its document only while
+there is somewhere to go (0192): they have no tabs beside them to move.
+
+### No split button after the tabs
+
+And of the button after the last tab that split the pane right (0489): *"It seems to split the screen but adds a
+currently unopened file? I don't think I want that."* With one pane it brought back the tabs of the pane last closed,
+which looked like a file opened from nowhere. It is gone, from the row and from a pane's own strip: the pane is split
+from a tab's menu (**Split right**, **Split down**), by ⌘' and ⇧⌘', by Open beside or ⌥-click, and by dragging a tab to
+a side, as before.
 
 ### What waits for you
 

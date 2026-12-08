@@ -3,9 +3,10 @@
 // marked. Pressed, it is shown; its × or a middle click closes it; its right-click menu has the rest. Dragged, a tab
 // moves among these, to another pane's, or to a new pane at a side of one or along an edge of the whole area
 // (paneDrops.ts). On reka-ui's tabs (0353): ← and →, Home and End go between them, showing each; Delete closes one,
-// Shift+F10 opens its menu. At the right, while there is one pane, the button that splits it right (⌥: down, 0489).
-// Where one pane is seen at a time (0343: a phone, a narrow window), the only one (0443), none beside: ＋, a file
-// opened in a new tab.
+// Shift+F10 opens its menu. No button to split the pane at its right (the owner, 2026-12-08: it showed again the
+// tabs of the pane last closed, which looked like a file opened from nowhere): a tab's menu, ⌥-click and the
+// keyboard split it (0489). Where one pane is seen at a time (0343: a phone, a narrow window), the only one (0443), at
+// its right ＋, a file opened in a new tab.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FileIcon as Icon } from '@kuraa-writer/kernel';
@@ -31,7 +32,7 @@ const props = defineProps<{
   /** The active pane's. */
   active: boolean;
   drops: PaneDrops;
-  /** Whether a pane may be opened beside (there is one pane). */
+  /** Whether a pane may be opened beside (there is one pane): by a double click on the strip's empty part. */
   beside: boolean;
   /** One pane seen at a time (0343), the only one (0443): ＋ for a new tab instead of beside. */
   narrow?: boolean;
@@ -40,7 +41,7 @@ const emit = defineEmits<{
   show: [tab: string];
   close: [tab: string];
   menu: [tab: string, at: { x: number; y: number }];
-  /** The split button (0489): right, or down with ⌥. */
+  /** The strip's empty part double-clicked (0489): a pane beside, at the right. */
   beside: [down: boolean];
   /** ＋: a new document in a new tab (0352). */
   add: [];
@@ -139,14 +140,5 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
         @contextmenu.prevent="emit('pick')"
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></button>
     </template>
-    <button
-      v-else-if="beside"
-      type="button"
-      class="tab-strip-split"
-      :title="S.panes.beside"
-      :aria-label="S.panes.splitRight"
-      data-testid="pane-beside"
-      @click="(e) => emit('beside', e.altKey)"
-    ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2.75" width="12" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75v10.5" stroke="currentColor" stroke-width="1.2" /></svg></button>
   </TabsRoot>
 </template>

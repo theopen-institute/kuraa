@@ -6,7 +6,8 @@
 // Any device of the workspace that the link's maker vouches for may let this
 // one in, so whichever answers first does, and the device that made the link
 // need not be there. A link for one person is used up by the first device it
-// lets in.
+// lets in. The first copy comes from the first device to let it in; if that
+// copy stops, from another device that let it in or is connected (0518).
 //
 // With `keep`, the node that joined is handed back still connected, for the
 // workspace's host to go on with (PeerNode.becomeMember) rather than connect to
@@ -134,7 +135,10 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   if (o.name) await node.identity.setDeviceName(o.name);
   // The device that made the link is the first to look for.
   await node.identity.addRemote(l.issuer.key, l.issuer.name);
-  const welcomed = new Promise<{ branch: string; remote: string; from: string; fromServer: boolean; device: string }>((resolveWelcome, reject) => {
+  // Every device that lets this one in, as it does (0518): the first copied from, the others kept in case its copy stops.
+  const welcomes = new Arrivals<Source>();
+  const welcomedBy = new Set<string>();
+  const welcomed = new Promise<void>((resolveWelcome, reject) => {
     const timer = setTimeout(() => reject(new Error('Could not reach a device of the workspace: is one running, with syncing on?')), o.timeoutMs ?? 120_000);
     let done = false;
     // Turned away (a revoked, used or expired link): another device may still
@@ -159,15 +163,22 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       reject(new Error(`Could not join: ${why}`));
     };
     node.events.welcome = (from, m, fromServer) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      clearTimeout(refusal);
+      if (welcomedBy.has(from.key) || !from.remote) return;
+      welcomedBy.add(from.key);
+      const first = !done;
+      if (first) {
+        done = true;
+        clearTimeout(timer);
+        clearTimeout(refusal);
+      }
       void (async () => {
         for (const member of m.members) await node.identity.addRemote(member.key, member.name);
-        await node.refresh();
-        resolveWelcome({ branch: m.branch, remote: from.remote!, from: m.name, fromServer: !!fromServer, device: from.key });
-      })().catch(reject);
+        if (first) await node.refresh();
+        welcomes.push({ branch: m.branch, remote: from.remote!, from: m.name, fromServer: !!fromServer, device: from.key });
+        if (first) resolveWelcome();
+      })().catch((e: Error) => {
+        if (first) reject(e);
+      });
     };
   });
   // While looking: whether a device has connected yet, and what is known of the network.
@@ -177,27 +188,42 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     tell({ step: 'looking', slowNetwork: false });
     await node.start(false);
     log('looking for a device of the workspace…');
-    const { branch, remote, from, fromServer, device } = await welcomed;
+    await welcomed;
     clearInterval(watch);
-    tell({ step: 'copying', slowNetwork: node.slowNetwork, from });
-    // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent.
-    let logged = '';
-    const copying = (said: string) => {
-      tell({ step: 'copying', slowNetwork: node.slowNetwork, from, copied: said });
-      const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said);
-      const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
-      if (mark && mark !== logged) {
-        logged = mark;
-        log(`copying from ${from}: ${said}`);
-      }
+    // Besides the devices that let it in, one of the workspace's connected to it now, as a member (0518): a server's
+    // judged as one that let it in is (people: the devices of the workspace's people, as its records say).
+    const offered = new Set<string>();
+    const connected = async (): Promise<Source | null> => {
+      const link = [...node.links.values()].find((x) => x.accepted && x.remote && !welcomedBy.has(x.key) && !offered.has(x.key));
+      if (!link) return null;
+      offered.add(link.key);
+      const people = await node.identity.devicesIn(await node.identity.records(), l.workspace.id, { people: true });
+      return { branch: welcomes.first!.branch, remote: link.remote!, from: link.remote!, fromServer: !people.has(link.key), device: link.key };
     };
-    if (!(await node.fetch(remote, { progress: copying }))) throw new Error(`Could not copy the workspace from ${from}: the copy stopped (see the log for why)`);
-    // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
-    // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
-    if (fromServer) {
-      const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
-      if (why) throw new Error(`Could not join: the copy ${from} (a server) offered ${why}`);
-    }
+    // The first to let it in first (at the queue's head), then any other that did, then one connected, then one yet to.
+    const next = async (ms: number) => (await welcomes.next(0)) ?? (await connected()) ?? (await welcomes.next(ms));
+    const { branch, remote, from } = await copyFromAny(next, async ({ branch, remote, from, fromServer, device }) => {
+      tell({ step: 'copying', slowNetwork: node.slowNetwork, from });
+      // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent.
+      let logged = '';
+      const copying = (said: string) => {
+        tell({ step: 'copying', slowNetwork: node.slowNetwork, from, copied: said });
+        const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said);
+        const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
+        if (mark && mark !== logged) {
+          logged = mark;
+          log(`copying from ${from}: ${said}`);
+        }
+      };
+      if (!(await node.fetch(remote, { progress: copying }))) return `Could not copy the workspace from ${from}: the copy stopped (see the log for why)`;
+      // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
+      // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
+      if (fromServer) {
+        const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l);
+        if (why) return `Could not join: the copy ${from} (a server) offered ${why}`;
+      }
+      return null;
+    }, { waitMs: ANOTHER_MS, log });
     await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
     await node.identity.setJoinedLink(link);
     log(`joined: ${dir} on ${branch}, let in by ${from}`);
@@ -208,6 +234,70 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   } finally {
     clearInterval(watch);
     if (!kept) await node.close();
+  }
+}
+
+/** A device a first copy may come from: one that let this one in (its welcome), or one of the workspace's connected. */
+interface Source { branch: string; remote: string; from: string; fromServer: boolean; device: string }
+
+/** How long a join whose first copy stopped, with no other device to copy from, waits for one (0518). */
+const ANOTHER_MS = 20_000;
+
+/** Things as they come, each taken once: waited for a while where none is here yet. */
+export class Arrivals<T> {
+  private readonly items: T[] = [];
+  private waiting: ((x: T) => void) | null = null;
+  /** The first that came. */
+  first: T | undefined;
+
+  push(x: T): void {
+    this.first ??= x;
+    const w = this.waiting;
+    this.waiting = null;
+    if (w) w(x);
+    else this.items.push(x);
+  }
+
+  /** The next not yet taken; none here, waits up to `ms` for one (null if none comes). */
+  next(ms: number): Promise<T | null> {
+    const x = this.items.shift();
+    if (x !== undefined || ms <= 0) return Promise.resolve(x ?? null);
+    return new Promise((resolve) => {
+      const t = setTimeout(() => {
+        this.waiting = null;
+        resolve(null);
+      }, ms);
+      this.waiting = (y) => {
+        clearTimeout(t);
+        resolve(y);
+      };
+    });
+  }
+}
+
+/**
+ * The first copy (0518), from the first source `next` gives; if `copy` says why it failed, from the next, each tried
+ * once. With none left, it waits `waitMs` once for another; none coming, those that failed are tried once more (a
+ * copy cut short by a moment's trouble), a second apart. Gives the source copied from, or throws the last failure.
+ */
+export async function copyFromAny<T extends { from: string }>(next: (ms: number) => Promise<T | null>, copy: (source: T) => Promise<string | null>, o: { waitMs: number; log: (m: string) => void; pauseMs?: number }): Promise<T> {
+  const failed: T[] = [];
+  let waited = false;
+  let last = 'Could not copy the workspace: no device to copy it from';
+  for (;;) {
+    let source = await next(failed.length && !waited ? o.waitMs : 0);
+    if (failed.length && !source) waited = true;
+    const again = !source;
+    if (!source) {
+      source = failed.shift() ?? null;
+      if (source) await new Promise((r) => setTimeout(r, o.pauseMs ?? 1000));
+    }
+    if (!source) throw new Error(last);
+    const why = await copy(source);
+    if (why === null) return source;
+    last = why;
+    if (!again) failed.push(source);
+    o.log(`${why}; trying another device${again ? '' : `, or ${source.from} again`}`);
   }
 }
 

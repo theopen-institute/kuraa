@@ -195,6 +195,7 @@ describe('readRecord', () => {
     'revoke-key': { kind: 'revoke-key', workspace: WS, subject: hex(signing), person, personKey: hex(pk), proof: sign(revokeKeyMessage(hex(signing)), pk), heads: [OID], policyHeads: [genesis.id] },
     link: { kind: 'link', workspace: WS, subject: '0123456789abcdef', topic: H('7'), expires: 99 },
     secret: { kind: 'secret', workspace: WS, subject: H('5') },
+    rekey: { kind: 'rekey', workspace: WS, subject: H('6') },
     'key-event': { kind: 'key-event', workspace: WS, subject: person, event: icp },
     policy: { kind: 'policy', workspace: WS, subject: genesis.id, op: genesis.op, parents: genesis.parents, signer: genesis.signer, proof: genesis.proof },
     ack: { kind: 'ack', workspace: WS, subject: H('d'), policyHeads: [genesis.id] },

@@ -252,6 +252,50 @@ function contextOf(list: MemberRecord[], workspace: string, pin: string): Policy
 }
 
 /**
+ * The order with each of the workspace's operations after the operations it names as its parents (0504). The base
+ * orders what devices append as they append it, and an operation can reach it before one it was made after (made
+ * while the base was still opening, its parent appended later; taken from a device before its parent was). Such an
+ * operation waits until right after the last of its parents, and those waiting on it after it: the same on every
+ * device, as it follows from the order alone, and nothing before it is judged otherwise. One whose parents never come
+ * stays last, where judging leaves it out (evaluateInOrder). Every other record keeps its place.
+ */
+export function parentsFirst(order: readonly MemberRecord[], workspace: string): MemberRecord[] {
+  const ours = (r: MemberRecord) => r.kind === 'policy' && r.workspace === workspace;
+  const out: MemberRecord[] = [];
+  const placed = new Set<string>();
+  /** Operations waiting, by the parent they wait on. */
+  const waiting = new Map<string, MemberRecord[]>();
+  const left = new Set<MemberRecord>();
+  for (const first of order) {
+    const todo = [first];
+    while (todo.length) {
+      const r = todo.pop()!;
+      if (ours(r)) {
+        const e = policyEntry(r);
+        const missing = e.parents.find((p) => !placed.has(p));
+        if (missing !== undefined) {
+          const list = waiting.get(missing);
+          if (list) list.push(r);
+          else waiting.set(missing, [r]);
+          left.add(r);
+          continue;
+        }
+        left.delete(r);
+        out.push(r);
+        if (!placed.has(e.id)) {
+          placed.add(e.id);
+          // Those it frees, in the order they came (popped last first).
+          const freed = waiting.get(e.id);
+          waiting.delete(e.id);
+          if (freed) todo.push(...freed.reverse());
+        }
+      } else out.push(r);
+    }
+  }
+  return left.size ? [...out, ...order.filter((r) => left.has(r))] : out;
+}
+
+/**
  * The policy from records in one order (0504: the workspace's base): each operation judged by everything before it,
  * and with who is who as the records before it say, not as all of them do; so a key revoked, or marked held, cuts
  * only what comes after it, and nothing later changes how one before it was judged. Who is who is worked out again
@@ -264,7 +308,7 @@ export function policyInOrder(order: MemberRecord[], workspace: string, pin: str
   const at = new Map<string, PolicyContext>();
   const before: MemberRecord[] = [];
   let now: PolicyContext | null = null;
-  for (const r of order) {
+  for (const r of parentsFirst(order, workspace)) {
     if (r.kind === 'policy' && r.workspace === workspace) {
       now ??= contextOf(before, workspace, pin);
       const e = policyEntry(r);

@@ -954,6 +954,12 @@ export const S = {
     /** Once the words were stopped. */
     nowAbout: 'Three words to read out, for someone with Kuraa open now.',
     showWords: 'Show the words',
+    /** The words used (0518): said in their place, then who was let in, once the link's record says. */
+    handed: 'They have the link',
+    handedAbout: 'Their computer is joining the workspace now: it is let in, then copies it.',
+    handedIn: (name: string) => `${name} is in`,
+    handedInAbout: 'Their computer was let in, and is copying the workspace. It opens there once copied.',
+    moreWords: 'Words for someone else',
   },
 
   // Pairing words (0171): a line shown as three words for another computer to type, while both are online.

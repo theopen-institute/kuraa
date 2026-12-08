@@ -24,6 +24,7 @@ import { type Command, EditorState, Selection, TextSelection } from 'prosemirror
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
+import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { headerPlugins, openHeader } from './docHeader.js';
@@ -230,9 +231,12 @@ function onBlankMouseDown(e: MouseEvent) {
   if (v.editable && e.clientY >= v.dom.getBoundingClientRect().bottom) {
     // The end of the document's text, wherever it is (the last paragraph, or the
     // last footnote). Only if that is not somewhere to type (inside a code block,
-    // or after a rule) is an empty paragraph added; left empty, it writes nothing.
+    // or a table's last cell, or after a rule) is an empty paragraph added; left empty, it writes nothing. A table's
+    // cell is isolating, as is anything typing can't leave: Enter there goes to the cell below, not out of it.
     const end = Selection.atEnd(doc);
-    const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code;
+    let shut = false;
+    if (end instanceof TextSelection) for (let d = end.$head.depth; d > 0; d--) shut ||= !!end.$head.node(d).type.spec.isolating;
+    const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code && !shut;
     if (!textEnd && block && !frame.type.lines) {
       v.focus();
       const tr = v.state.tr.insert(doc.content.size, block.create());
@@ -552,11 +556,13 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       .map((c) => [c.keys!, (_state: EditorState, _dispatch?: unknown, v?: EditorView) => !!v && runFeatureCommand(c.feature, c.id, v)]));
     const featureKeys = Object.keys(commandKeys).length ? keymap(commandKeys) : null;
     if (featureKeys) featurePlugins.push(featureKeys);
-    // A feature's plugins come after the format's, before the client's generic ones.
+    // A feature's plugins come after the format's, before the client's generic ones. Among those, the gap cursor: the
+    // place between two blocks the cursor can't be in (two tables, two code blocks), clicked or come to with the arrows,
+    // where typing or Enter starts a paragraph; after the format's keys, so a table's arrows go from cell to cell first.
     const headerBlock = type.header?.block;
     const plugins = layout
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema)] });

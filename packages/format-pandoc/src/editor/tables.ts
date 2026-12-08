@@ -249,12 +249,40 @@ const leaveTable: Command = (state, dispatch) => {
   const after = at.pos + at.table.nodeSize;
   const next = state.doc.resolve(after).nodeAfter;
   if (dispatch) {
-    if (next?.isTextblock) dispatch(state.tr.setSelection(TextSelection.create(state.doc, after + 1)).scrollIntoView());
+    if (next?.isTextblock && !next.type.spec.code) dispatch(state.tr.setSelection(TextSelection.create(state.doc, after + 1)).scrollIntoView());
     else {
       const tr = state.tr.insert(after, state.schema.nodes.paragraph!.create());
       dispatch(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
     }
   }
+  return true;
+};
+
+/**
+ * The arrows out of a table, from its last row down (its first up; its last cell right, its first left), where the
+ * block beyond is not text (another table, a code block, a rule) or there is none: the cursor beside the table, where
+ * typing or Enter starts a paragraph. Where text is next, prosemirror-tables' arrows go into it.
+ */
+const outOfTable = (axis: 'vert' | 'horiz', dir: 1 | -1): Command => (state, dispatch, view) => {
+  const at = cellAt(state);
+  if (!at || !view || !state.selection.empty) return false;
+  const rows = at.table.childCount;
+  const cols = at.table.child(at.row).childCount;
+  const edge = axis === 'vert' ? at.row === (dir > 0 ? rows - 1 : 0) : at.row === (dir > 0 ? rows - 1 : 0) && at.col === (dir > 0 ? cols - 1 : 0);
+  if (!edge || !view.endOfTextblock(axis === 'vert' ? (dir > 0 ? 'down' : 'up') : (dir > 0 ? 'right' : 'left'))) return false;
+  const $pos = state.doc.resolve(dir > 0 ? at.pos + at.table.nodeSize : at.pos);
+  const next = dir > 0 ? $pos.nodeAfter : $pos.nodeBefore;
+  if (next && !(next.isAtom || next.type.spec.isolating || next.type.spec.createGapCursor)) return false;
+  if (!$pos.parent.contentMatchAt($pos.index()).defaultType?.isTextblock) return false;
+  // The editor's gap cursor, by its name: its library is the editor's, and a second copy of it in this component would
+  // name a second kind of selection `gapcursor`, which ProseMirror refuses. None where the editor has none.
+  let gap: Selection;
+  try {
+    gap = Selection.fromJSON(state.doc, { type: 'gapcursor', pos: $pos.pos });
+  } catch {
+    return false;
+  }
+  if (dispatch) dispatch(state.tr.setSelection(gap).scrollIntoView());
   return true;
 };
 
@@ -356,6 +384,10 @@ export function tableKeys(ask?: Ask): Record<string, Command> {
     Tab: goToCell(1),
     'Shift-Tab': goToCell(-1),
     'Mod-Enter': leaveTable,
+    ArrowDown: outOfTable('vert', 1),
+    ArrowUp: outOfTable('vert', -1),
+    ArrowRight: outOfTable('horiz', 1),
+    ArrowLeft: outOfTable('horiz', -1),
     'Shift-F10': (state, _dispatch, view) => {
       if (!view || !cellAt(state)) return false;
       const at = view.coordsAtPos(state.selection.from);

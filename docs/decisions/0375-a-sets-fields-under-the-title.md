@@ -20,7 +20,7 @@ request then shows *Done*. Unticking *Checked means finished* leaves it there. I
 (0166) are not offered: they are never edited.
 
 **One quiet line, under the title.** A document of a set whose set puts columns there has a line
-of them below its title, in the app's small type, not the document's: a checkbox with its name
+of them below its title, in small type in the document's face (the app's until 0553): a checkbox with its name
 after it, the others named then edited as the inspector edits them (`FieldInput`), a default
 drawn faint and not written. Set, a field is written into the header as one edit everyone sees,
 undone as any. A checkbox has no × (as in the list, 0164). What does not fit on one line is folded

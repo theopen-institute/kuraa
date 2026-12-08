@@ -375,7 +375,7 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 .editor-title-block { cursor: default; }
 /* The line under the title (0375): features' parts (a set's fields), in the app's own type, not the document's;
    hidden while none draws anything. */
-.editor-title-block > .editor-under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--font); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }
+.editor-title-block > .editor-under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--serif); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }
 .editor-title-block > .editor-under-title:not(:has(.editor-under-title-part > *)) { display: none; }
 .editor-under-title > .editor-under-title-part { min-width: 0; }
 /* The row above the title (0413): the document's icon, large, then (while the pointer is over the title's area, or

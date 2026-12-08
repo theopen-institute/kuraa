@@ -1221,12 +1221,14 @@ const peerRoutes: Route[] = [
       once: z.boolean().catch(false),
       // As a member, unless it says admin (0066); or a server (0099: the owner's, for one).
       role: z.enum(['admin', 'server', 'member']).catch('member'),
+      // Whether whoever joins may change the workspace, or only read it (0508); may, unless it says not.
+      changes: z.boolean().catch(true),
     }));
     const { hours, role } = b;
     const peers = await host.peersForInvites();
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
-    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role }));
+    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes }));
     send(res, 201, { link, ...(await peers.links()).at(-1)! });
   }),
 
@@ -1265,6 +1267,14 @@ const peerRoutes: Route[] = [
     send(res, 200, { ok: true });
   }),
 
+  // Settling begun again (0504, step 4): the owner's, a new base carrying on from the old one's order.
+  route('POST', '/api/peers/settle-again', async ({ host, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(409, 'This workspace is not syncing here, so it has no base to settle its policy in');
+    await allowed(() => peers.settleAgain());
+    send(res, 200, { ok: true });
+  }),
+
   // A server taken out (0099): the owner's; it keeps its copy. Invited back by a new link, unless ?for-good=1 (its key
   // lost or stolen), after which that key never comes in again.
   route('DELETE', /^\/api\/peers\/servers\/([0-9a-f]{64})$/, async ({ host, res, params, q }) => {
@@ -1278,6 +1288,19 @@ const peerRoutes: Route[] = [
     const peers = await host.peersForInvites();
     const { role } = await readChecked(req, body({ role: z.enum(['admin', 'member'], { error: 'A person is an admin or a member' }) }));
     await allowed(() => peers.setRole(params[0]!, role));
+    send(res, 200, await peers.people());
+  }),
+  // Who can change the workspace as a whole (0508): everyone in it, or the people chosen; and whether one person may.
+  route('POST', '/api/peers/changers', async ({ host, req, res }) => {
+    const peers = await host.peersForInvites();
+    const { to } = await readChecked(req, body({ to: z.enum(['everyone', 'chosen'], { error: 'Everyone, or the people chosen' }) }));
+    await allowed(() => peers.setChangers(to));
+    send(res, 200, await peers.people());
+  }),
+  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/changes$/, async ({ host, req, res, params }) => {
+    const peers = await host.peersForInvites();
+    const { may } = await readChecked(req, body({ may: z.boolean({ error: 'Whether they may change it' }) }));
+    await allowed(() => peers.setChanges(params[0]!, may));
     send(res, 200, await peers.people());
   }),
   // The owner gives their role to someone in the workspace (0070), staying an admin.

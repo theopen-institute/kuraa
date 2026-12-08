@@ -35,13 +35,27 @@ change opens read only, saying who may; you can still select its words and comme
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
-policy made at the same time on different devices settle the same way everywhere: the one that
-gives less counts, whoever made it (out beats member beats admin; a removal beats what the one taken
-out did meanwhile; of two rules, the narrower), and each such clash is listed in Workspace settings,
-where whoever may can **Make it again** after both
-([0078](../decisions/0078-restrictive-wins.md)). What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+policy go into one order that every device agrees on, and each counts as everything before it in that
+order says; one refused there is listed in Workspace settings, where whoever may can **Make it
+again**. Once most of the devices that settle the order have it (the workspace's servers, or else the
+owner's devices), it is settled: a late change from a device that was offline goes after it, never
+before ([0504](../decisions/0504-the-policy-settled.md), which replaced
+[0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). Where nothing has
+settled for an hour, Workspace settings says so, and the owner may **Begin settling again…**: their
+devices and the servers settle from then on, everything carried over; the owner's device does it by
+itself where the owner took out the only server. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out is in [docs/policy.md](../policy.md).
+
+**Who can change things** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
+only the people an admin chooses, at the top of Workspace settings' **Permissions**. Choosing changes no
+one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
+link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
+everything and comments, as theirs, but whatever they change reaches no one else; above each document they
+are told so, and which admin to ask. Admins can always change things. Whoever joins by a link made before
+the choice can only read until they are ticked. Behind it is an ordinary group (`can-change`) and the
+whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
+where the Default permission names anyone else, it says so and leaves it to that permission.
 
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
 vouched for by someone the workspace has in it; taking someone out takes their computers out, and
@@ -73,7 +87,8 @@ document, and nothing of a space goes to a personal backup.
 **Who is in** is a signed policy every device holds alike, so no device takes
 a removal from someone who is not an admin. Whoever makes a workspace is its first admin, and its
 owner. An invite link puts whoever joins
-by it in as a member, or as an admin (`--admin`, or the checkbox in the app); it is for one person
+by it in as a member, or as an admin (`--admin`, or the checkbox in the app), and in the app as one who
+changes things or only reads (above); it is for one person
 (the first device it lets in uses it up) or for anyone who has it, and lasts a day, a week
 (`--hours`) or forever (`--forever`), unless revoked (`pnpm host revoke-invite <id>`; `pnpm host
 invites` lists them). Any running device of the workspace can let someone in. A link does not

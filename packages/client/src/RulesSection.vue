@@ -17,11 +17,16 @@ import { S } from './strings.js';
 import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
+import ChangersSection from './ChangersSection.vue';
 
 const props = defineProps<{ api: HostApi }>();
 const emit = defineEmits<{ permissions: [path: string] }>();
 const rules = shallowRef<RulesInfo | null>(null);
 const people = shallowRef<PeopleInfo | null>(null);
+/** The group of the people chosen to change the workspace (0508): its own tile above, named in words, never by its name. */
+const changersGroup = computed(() => (people.value?.changers === 'chosen' ? people.value.changersGroup ?? null : null));
+/** The groups to show: not the people chosen (above), nor one with no one in it (one emptied when everyone could change it again). */
+const shownGroups = computed(() => (rules.value?.groups ?? []).filter((g) => g.name !== changersGroup.value && g.entries.length));
 // Busy while something is done, what went wrong said, the rules read again after (actions.ts).
 const { busy, error, act } = useAction(load);
 /** The tile whose button went wrong, where the error is said. */
@@ -41,7 +46,8 @@ onMounted(load);
 /** Everyone a rule may name: the admins, each group, each person. */
 const choices = computed(() => [
   { value: 'admins', label: S.rules.admins },
-  ...(rules.value?.groups ?? []).map((g) => ({ value: `group:${g.name}`, label: g.name })),
+  ...(changersGroup.value ? [{ value: `group:${changersGroup.value}`, label: S.rules.changersWords }] : []),
+  ...shownGroups.value.map((g) => ({ value: `group:${g.name}`, label: g.name })),
   ...(people.value?.people ?? []).map((p) => ({ value: p.id, label: p.name ?? `${p.id.slice(0, 8)}…` })),
 ]);
 const nameOf = (w: string) => choices.value.find((c) => c.value === w)?.label ?? (w.startsWith('group:') ? w.slice(6) : `${w.slice(0, 8)}…`);
@@ -52,6 +58,7 @@ const listed = computed(() => (rules.value?.permissions ?? []).filter((p) => p.p
 /** What the whole workspace's permission says (who may change anything; anyone, where it says nothing). */
 const everythingWords = computed(() => {
   const own = rules.value?.permissions?.find((p) => p.path === '');
+  if (changersGroup.value) return S.rules.everythingChosen;
   return own?.write ? S.rules.says(null, own.write.map(nameOf)) : S.rules.anyone;
 });
 
@@ -72,10 +79,11 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
 
 <template>
   <template v-if="rules && people?.founded">
+  <ChangersSection :api="api" :people="people" @changed="load" />
   <section class="menu-section" data-testid="groups">
     <h3>{{ S.rules.groups }}<HelpTip :text="S.rules.groupsAbout" :about="S.rules.groups" /></h3>
-    <p v-if="!rules.groups.length" class="menu-facts">{{ S.rules.noGroups }}</p>
-    <div v-for="g in rules.groups" :key="g.name" class="rule-group" :data-testid="`group:${g.name}`">
+    <p v-if="!shownGroups.length" class="menu-facts">{{ S.rules.noGroups }}</p>
+    <div v-for="g in shownGroups" :key="g.name" class="rule-group" :data-testid="`group:${g.name}`">
       <strong>{{ g.name }}</strong>
       <ul class="menu-devices">
         <li v-for="e in g.entries" :key="e.who">

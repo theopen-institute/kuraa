@@ -13,6 +13,15 @@ language) selects the whole block: Delete or Backspace then takes it away, and t
 (Undo brings it back). Backspace in an empty block takes it away too. A block drawn (a Mermaid
 diagram) shows its header once it is clicked.
 
+A plain code block's header says when its kind is likely not what was meant
+([decision 0510](../decisions/0510-a-blocks-kind-cued.md)), to whoever may change the document. In R Markdown, a block
+written ```` ```r ```` shows R and runs nothing: where R runs, its header says **Shown, not run**, with **Make it a chunk**,
+which makes it ```` ```{r} ```` (one step for Undo). A block with more after its language (```` ```r {.numberLines} ````) was
+written to be shown, and is left without the cue. A language nothing knows, a letter or two from one something does
+(```` ```mermiad ````, ```` ```pyhton ````), offers **Did you mean mermaid?**, which puts it right. Words for plain text
+(`text`, `output`, `none`) are known. Plain blocks of any language stay as they are written: they show code, and
+Markdown from elsewhere is full of them.
+
 A `mermaid` block is drawn as its diagram by Mermaid. Most people never draw one, so the desktop app and servers do not
 carry Mermaid ([0492](../decisions/0492-smaller-downloads.md)): the first `mermaid` block offers to **Download** it
 (28 MB from npm's registry, checked against the checksum Kuraa was built with, of which about 5 MB is kept once per computer and listed

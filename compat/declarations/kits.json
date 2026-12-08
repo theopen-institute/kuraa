@@ -60,7 +60,7 @@
       "kuraa.sync-state": "1.0",
       "kuraa.rooms": "2.0",
       "kuraa.formats": "2.0",
-      "kuraa.blocks": "1.1",
+      "kuraa.blocks": "1.2",
       "kuraa.backups": "1.0"
     },
     "served": {
@@ -124,7 +124,7 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.4"
+      "kuraa.prosemirror": "1.5"
     },
     "served": {}
   },

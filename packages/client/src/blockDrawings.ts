@@ -281,6 +281,7 @@ export function blocksService(send: (d: KeptDrawing) => Promise<unknown>): Block
       const c = rendererFor(info, engineRuns);
       return c ? { renderer: c.renderer.id, label: c.renderer.label, language: c.language, edits: typeof c.renderer.edit === 'function' } : null;
     },
+    languages: () => renderers.flatMap((r) => r.languages.map((l) => l.toLowerCase())),
     draw: async (claim, text, width) => {
       const r = byId(claim.renderer);
       return r ? drawShown(r, claim.language, text, width) : { error: `${claim.label} draws nothing here now.` };

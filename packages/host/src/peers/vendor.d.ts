@@ -151,6 +151,71 @@ declare module 'blind-relay' {
   }
 }
 
+/** Hypercores kept together on disk (RocksDB), as the policy's base keeps them (0504). */
+declare module 'corestore' {
+  import type { Duplex } from 'node:stream';
+  export default class Corestore {
+    constructor(dir: string);
+    ready(): Promise<void>;
+    replicate(stream: Duplex | boolean): Duplex;
+    close(): Promise<void>;
+  }
+}
+
+/** Many devices' logs put in one order, the same on each (0504): what policyBase.ts uses of it. */
+declare module 'autobase' {
+  import type { Duplex } from 'node:stream';
+  import type Corestore from 'corestore';
+  /** One of the view's hypercores. */
+  export interface ViewCore<T> {
+    readonly length: number;
+    /** What the indexers have signed: never changes again. */
+    readonly signedLength: number;
+    get(index: number): Promise<T>;
+    append(value: T): Promise<unknown>;
+  }
+  /** What a device appended, as `apply` is given it. */
+  export interface ApplyNode { value: unknown; from: { key: Buffer }; indexed: boolean }
+  /** A writer as the base's system has it (Autobase's own, undocumented: `host.system`). */
+  export interface Member { isIndexer: boolean; isRemoved: boolean; length: number }
+  export interface ApplyHost {
+    addWriter(key: Buffer, opts?: { indexer?: boolean }): Promise<void>;
+    removeWriter(key: Buffer): Promise<void>;
+    /** Not the last indexer. */
+    removeable(key: Buffer): boolean;
+    readonly system: { readonly indexers: { key: Buffer }[]; get(key: Buffer): Promise<Member | null> };
+  }
+  export interface AutobaseOptions<V> {
+    open(store: { get(o: { name: string; valueEncoding: 'json' }): V }): V;
+    apply(nodes: ApplyNode[], view: V, host: ApplyHost): Promise<void>;
+    valueEncoding?: 'json';
+    ackInterval?: number;
+    encryptionKey?: Buffer;
+    fastForward?: boolean;
+  }
+  export default class Autobase<V = ViewCore<unknown>> {
+    constructor(store: Corestore, bootstrap: Buffer | null, opts: AutobaseOptions<V>);
+    readonly key: Buffer;
+    readonly discoveryKey: Buffer;
+    readonly local: { key: Buffer };
+    readonly view: V;
+    readonly writable: boolean;
+    readonly isIndexer: boolean;
+    readonly signedLength: number;
+    /** What puts the logs in order (Autobase's own, undocumented): the indexers settling counts on now. */
+    readonly linearizer: { readonly indexers: readonly { core: { key: Buffer } }[] } | null;
+    ready(): Promise<void>;
+    append(value: unknown): Promise<void>;
+    update(): Promise<void>;
+    ack(): Promise<void>;
+    replicate(stream: Duplex | boolean): Duplex;
+    close(): Promise<void>;
+    on(event: 'update', fn: () => void): this;
+    on(event: 'error' | 'warning', fn: (e: Error) => void): this;
+    off(event: 'update', fn: () => void): this;
+  }
+}
+
 declare module '@hyperswarm/secret-stream' {
   import { Duplex } from 'node:stream';
   /** A Noise-encrypted stream over another (a TCP socket): each end proves the key it holds. */

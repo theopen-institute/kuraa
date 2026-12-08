@@ -31,6 +31,7 @@ export function clientHelp(newDocument: string[] = [APP_KEYS.newDocument], works
       { does: h.back, keys: [APP_KEYS.back] },
       { does: h.forward, keys: [APP_KEYS.forward] },
       { does: h.beside, keys: [APP_KEYS.beside] },
+      { does: h.splitDown, keys: [APP_KEYS.splitDown] },
       // Each workspace given a key (0394), by its number.
       ...workspaces.map((w) => ({ does: h.openWorkspace(w.name), keys: [w.keys] })),
     ]),

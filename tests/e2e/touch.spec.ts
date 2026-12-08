@@ -571,7 +571,7 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   // A tab's menu: nothing beside either.
   await press(page, page.getByTestId(`tab:${b}`), 700);
   await expect(menu.getByTestId('tab-menu:close')).toBeVisible();
-  await expect(menu.getByTestId('tab-menu:open-beside')).toHaveCount(0);
+  await expect(menu.getByTestId('tab-menu:split-right')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
   // Two panes, opened where there was room (0443): narrow again, one, the other's tabs among its own, what was shown

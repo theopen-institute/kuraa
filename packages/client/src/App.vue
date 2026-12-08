@@ -853,7 +853,7 @@ useAppKeys({
   toggleHelp,
   newDocument: () => newDocument(),
   openFolder: () => openFolder(),
-  toggleBeside: () => toggleBeside(),
+  splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
   fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
@@ -1224,7 +1224,7 @@ let joined: L.Joined[] = [];
 watch([oneAtATime, () => groupIds.value.length], ([narrow, panes]) => {
   if (narrow && panes > 1) {
     const r = L.join(layout.value);
-    joined = [...joined, ...r.joined];
+    joined = [...joined, r.joined];
     layout.value = r.layout;
   } else if (!narrow && joined.length) {
     const was = joined;
@@ -1234,7 +1234,9 @@ watch([oneAtATime, () => groupIds.value.length], ([narrow, panes]) => {
 }, { immediate: true });
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
-const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit } = usePaneCommands({
+/** The main area, where the panes are: its size says what room each would have (0489). */
+const panesArea = useTemplateRef<HTMLElement>('panesArea');
+const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit } = usePaneCommands({
   layout,
   tabOf,
   files,
@@ -1243,6 +1245,8 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   letGoOfCarried: (p) => rooms.letGoOfCarried(p),
   coreMenu,
   narrow: () => oneAtATime.value,
+  area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
+  noRoom: () => notify(S.panes.noRoom),
 });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
@@ -1261,7 +1265,9 @@ const { commandList } = useAppCommands({
   newDocumentKeys: () => newDocumentKeys[0],
   newDocument: () => newDocument(),
   goTab: (dir) => goTab(dir),
-  toggleBeside: () => toggleBeside(),
+  splitPane: (side) => splitPane(side),
+  splitWindow: (side) => splitWindow(side),
+  closePane: () => closeActivePane(),
   closeTab: (group, tab) => closeTab(group, tab),
   navigationDrawn: () => !!layoutMount.value,
   navHidden,
@@ -1403,7 +1409,8 @@ const paneApp: PaneGroupApp = {
   showTab,
   closeTab,
   tabMenu,
-  toggleBeside,
+  paneMenu,
+  splitPane,
   get narrow() { return oneAtATime.value; },
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
@@ -1508,7 +1515,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
           </div>
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
-        <div v-else class="panes-area" data-testid="panes">
+        <div v-else ref="panesArea" class="panes-area" data-testid="panes">
           <PaneGroup v-for="v in paneViews" :key="v.id" :v="v" :count="paneViews.length" :app="paneApp" />
           <PaneDivider
             v-for="d in placed.dividers"
@@ -1520,6 +1527,13 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
             :span="d.span"
             @sizes="(s) => { holdLayout(true); resizeSplit(d.at, s); }"
             @done="holdLayout(false)"
+          />
+          <!-- Where a drop would land (0489): the room what is dragged would take there, one at a time. -->
+          <div
+            v-if="drops.zone.value"
+            class="drop-zone"
+            :style="{ left: `${drops.zone.value.rect.x * 100}%`, top: `${drops.zone.value.rect.y * 100}%`, width: `${drops.zone.value.rect.w * 100}%`, height: `${drops.zone.value.rect.h * 100}%` }"
+            data-testid="drop-zone"
           />
         </div>
       </main>

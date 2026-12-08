@@ -117,8 +117,12 @@ export const S = {
     /** Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). */
     undo: 'Undo',
     redo: 'Redo',
-    openBeside: 'Open a pane beside',
-    closeBeside: 'Close the pane beside',
+    /** The panes (0489): split either way, the whole area split along an edge, the active one closed. */
+    splitRight: 'Split right',
+    splitDown: 'Split down',
+    splitWindowRight: 'Split the window right',
+    splitWindowDown: 'Split the window down',
+    closePane: 'Close this pane',
     closeTab: 'Close this tab',
     /** Navigation's column (0168), whichever surface is in it (the sidebar, or another: 0424). */
     showNavigation: 'Show navigation',
@@ -141,18 +145,27 @@ export const S = {
     close: (name: string) => `Close ${name}`,
     closeTab: 'Close',
     closeOthers: 'Close the others',
-    /** A tab's menu (0192): what it shows, again in a pane beside; or, where there are two, moved to the other. */
-    openBeside: 'Open beside',
-    /** A pane's ×, while there are two (0192). */
+    /** A tab's menu and a pane's (0489): what it shows, again in a new pane to the right or below. */
+    splitRight: 'Split right',
+    splitDown: 'Split down',
+    /** A tab's menu, while there are several panes (0489): the tab moved to the pane after its own. */
+    moveToNext: 'Move to the next pane',
+    /** A pane's menu (0489): the pane moved along an edge of the whole area. */
+    moveToEdge: (edge: 'left' | 'right' | 'up' | 'down') => `Move to the ${{ left: 'left', right: 'right', up: 'top', down: 'bottom' }[edge]} of the window`,
+    /** A pane's grip (0489), beside its × while there are several: dragged, the pane moved; pressed, its menu. */
+    grip: 'Move this pane',
+    gripTip: 'Drag to move this pane; click for its menu',
+    /** A pane's ×, while there are several (0192). */
     closePane: 'Close this pane',
-    moveBeside: 'Move to the other side',
+    /** A split asked for where a pane would be too small to use (0489). */
+    noRoom: 'There is no room for another pane there. Make the window larger, or close a pane.',
     /** Where one pane is seen at a time (0343): the tabs' ＋, a file's menu; the other pane shown. */
     newTab: 'Open in a new tab',
     /** ＋ in a pane's tabs (0352): a new document in a new tab; held (or right-clicked), a document to open in one. */
     newDocumentTab: 'New document in a new tab',
     newDocumentTabTitle: 'New document in a new tab (hold, or right-click, to open a document in one)',
-    /** The button at the right of the tabs (0192). */
-    beside: 'Open beside: what this pane shows, again to its right',
+    /** The button at the right of the tabs, while there is one pane (0192, 0489). */
+    beside: 'Split right: what this pane shows, again to its right (⌥: below it)',
     /** A file's menu, and ⌥-click (0192). */
     openToSide: 'Open beside',
     /** A new tab: ⌘-click (0192), said where it is not plain. */
@@ -590,7 +603,8 @@ export const S = {
     tree: 'File list',
     newDocument: 'New document',
     navigation: 'Hide or show navigation',
-    beside: 'A pane beside, opened or closed',
+    beside: 'Split the pane right',
+    splitDown: 'Split the pane down',
     back: 'Back, to what this tab showed before',
     forward: 'Forward again',
     /** A workspace given a key (0394). */

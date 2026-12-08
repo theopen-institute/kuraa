@@ -1972,7 +1972,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @save="(s, device, workspaces) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); if (workspaces?.length) void copyYours(workspaces); }"
     />
     <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
-    <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" />
+    <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" :sign-quietly="shell.signedIn.signPresentQuietly" />
     <!-- Your identity's line, asked for an act that needs its key where this device keeps it nowhere (0454). -->
     <IdentityLineAsk />
   </div>

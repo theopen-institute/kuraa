@@ -52,7 +52,7 @@ import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './words.js';
-import { moveAcross, type MovedAcross } from './move-across.js';
+import { moveAcross, moveAllAcross, type MovedAcross, type MovedAllAcross } from './move-across.js';
 import type { OtherWorkspaces } from '@kuraa-writer/host-kit';
 import { keepYourStyle, removeYourStyle, stylesOf, styleFilesOf } from './other-styles.js';
 import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, workspaceKeys, type ImportedHere, type ImportStanding } from './imports.js';
@@ -1582,7 +1582,7 @@ export class Hub {
         tell('backup', maker?.site ?? label);
         try {
           const r = await makeBackup({ makers, key, name: made.name, signIn: (site) => this.backupToken(site), log: (m) => this.log(`[${made.id}] ${m}`) });
-          await h.backups.add(r.kind, r.url);
+          await h.backups.add(r.kind, r.url, r.made);
           backed.push({ key, label, url: r.url });
         } catch (e) {
           this.log(`[${made.id}] no backup made by ${key}: ${(e as Error).message}`);
@@ -3063,9 +3063,11 @@ export class Hub {
       const status = JOIN_ID.test(joining[1]!) ? this.joinStatus(joining[1]!) : null;
       return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
     }
-    // A file or folder moved to another of the hub's workspaces (0393).
+    // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked
+    // before any goes.
     if (route === 'POST /hub/api/move') {
-      const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, folder: opaque }));
+      const b = await readChecked(req, body({ from: opaque, path: opaque, paths: opaque, to: opaque, folder: opaque }));
+      if (Array.isArray(b.paths)) return send(res, 200, await this.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
       return send(res, 200, await this.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
     }
     // A document of another of the hub's workspaces imported into one, for a link to it (0415).
@@ -3102,6 +3104,18 @@ export class Hub {
 
   /** A file or folder of one workspace moved into a folder ('' the top) of another of the hub's (0393). */
   async moveAcross(fromId: string, path: string, toId: string, folder: string): Promise<MovedAcross> {
+    const { a, b } = this.movingBetween(fromId, toId);
+    return moveAcross(a.host, path, b.host, folder, { from: a.name, to: b.name });
+  }
+
+  /** Several files and folders chosen together (0150) moved into a folder ('' the top) of another of the hub's (0393). */
+  async moveAllAcross(fromId: string, paths: string[], toId: string, folder: string): Promise<MovedAllAcross> {
+    const { a, b } = this.movingBetween(fromId, toId);
+    return moveAllAcross(a.host, paths, b.host, folder, { from: a.name, to: b.name });
+  }
+
+  /** The two workspaces a move goes between, open, and not one. */
+  private movingBetween(fromId: string, toId: string) {
     if (fromId === toId) throw new HttpError(400, 'That is the workspace it is in: move it within it');
     const open = (id: string) => {
       const h = this.hosts.get(id);
@@ -3109,9 +3123,7 @@ export class Hub {
       if (!h || !e) throw new HttpError(this.openingWait(id) ? 503 : 404, this.openingWait(id) ? 'That workspace is still opening' : `No workspace ${id}`);
       return { host: h.host, name: e.name };
     };
-    const a = open(fromId);
-    const b = open(toId);
-    return moveAcross(a.host, path, b.host, folder, { from: a.name, to: b.name });
+    return { a: open(fromId), b: open(toId) };
   }
 
   /** A document of one workspace imported into another of the hub's (0415): the import's path there, and the id a link names it by. */

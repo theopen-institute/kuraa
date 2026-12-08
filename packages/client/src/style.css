@@ -751,6 +751,11 @@ button.device-tag:disabled { cursor: progress; }
 .person-devices { margin-left: 14px; }
 .menu-subhead { margin: 6px 0 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
 .device-who { min-width: 0; overflow-wrap: anywhere; }
+/* Changes that did not count (Settings › Workspace): a sentence each, given room to read, the button beside it on one line. */
+.clash-list { gap: var(--sp-12); }
+.clash-list li { align-items: flex-start; gap: var(--sp-16); line-height: 1.5; }
+.clash-list .device-who { flex: 1; }
+.clash-list button { flex: none; white-space: nowrap; }
 /* Adding a workspace. */
 .naming-hint { margin: 0; font-size: var(--fs-12_5); color: var(--muted); }
 .naming-hint p { margin: 0; }

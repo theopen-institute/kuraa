@@ -84,6 +84,10 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
         const moving = (p: string) => [...ctx.renaming()].some((m) => p === m.from || p.startsWith(`${m.from}/`));
         layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !ctx.isDraft(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
+        // Files chosen together and shown (0150), none of them here now (moved to another workspace, deleted): closed
+        // too, as nothing is left to show.
+        const here = (p: string) => (p.endsWith('/') ? tree.files.some((f) => f.path.startsWith(p)) : now.has(p));
+        layout.value = L.closeWhere(layout.value, (t) => t.kind === 'folder' && !!t.paths?.length && !t.paths.some((p) => here(p) || moving(p.replace(/\/$/, ''))));
         // Which features are on may have come with the files (a merge): asked again.
         void ctx.loadFeatures();
       }

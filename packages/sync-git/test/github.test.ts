@@ -11,7 +11,7 @@ function github(answers: Answer[]) {
     asked.push({ url: String(input), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null, auth: headers.get('authorization') });
     const a = answers.shift();
     if (!a) throw new Error(`nothing more to answer ${String(input)}`);
-    return new Response(JSON.stringify(a.body), { status: a.status });
+    return new Response(a.status === 204 ? null : JSON.stringify(a.body), { status: a.status });
   };
   return { asked, ctx: { fetch, log: () => undefined } };
 }
@@ -29,9 +29,9 @@ describe('a repository made on GitHub for a new workspace (0466)', () => {
     expect(repositoryName('x'.repeat(200))).toHaveLength(90);
   });
 
-  it('makes a private, empty one with the token, and gives its address', async () => {
-    const { asked, ctx } = github([me, { status: 201, body: { clone_url: 'https://github.com/ada/My-novel.git', full_name: 'ada/My-novel' } }]);
-    await expect(githubMaker.make(request, ctx)).resolves.toEqual({ url: 'https://github.com/ada/My-novel.git' });
+  it('makes a private, empty one with the token, and gives its address and id', async () => {
+    const { asked, ctx } = github([me, { status: 201, body: { clone_url: 'https://github.com/ada/My-novel.git', full_name: 'ada/My-novel', id: 4242 } }]);
+    await expect(githubMaker.make(request, ctx)).resolves.toEqual({ url: 'https://github.com/ada/My-novel.git', id: '4242' });
     expect(asked.map((a) => `${a.method} ${a.url}`)).toEqual(['GET https://api.github.com/user', 'POST https://api.github.com/user/repos']);
     expect(asked.every((a) => a.auth === 'Bearer ghp_x')).toBe(true);
     expect(asked[1]!.body).toMatchObject({ name: 'My-novel', private: true, auto_init: false });
@@ -51,5 +51,48 @@ describe('a repository made on GitHub for a new workspace (0466)', () => {
 
   it('says what GitHub said where it is something else', async () => {
     await expect(githubMaker.make(request, github([me, { status: 422, body: { message: 'Visibility can’t be private' } }]).ctx)).rejects.toThrow(/422: Visibility/);
+  });
+});
+
+describe('a repository Kuraa made, deleted with its backup (0544)', () => {
+  const del = { id: '4242', url: 'https://github.com/ada/My-novel.git', site: 'github.com', token: 'ghp_x', user: 'oauth2' };
+  const repo = (more: Record<string, unknown> = {}): Answer => ({ status: 200, body: { id: 4242, full_name: 'ada/Renamed', private: true, owner: { login: 'ada' }, forks_count: 0, ...more } });
+  const owner: Answer = { status: 200, body: [{ login: 'ada' }] };
+  const none: Answer = { status: 200, body: [] };
+
+  it('finds it by its id, checks it is yours, private and unshared, then deletes it by its name now', async () => {
+    const { asked, ctx } = github([me, repo(), owner, none, { status: 204, body: null }]);
+    await expect(githubMaker.delete!(del, ctx)).resolves.toBeUndefined();
+    expect(asked.map((a) => `${a.method} ${a.url}`)).toEqual([
+      'GET https://api.github.com/user',
+      'GET https://api.github.com/repositories/4242',
+      'GET https://api.github.com/repos/ada/Renamed/collaborators?per_page=100',
+      'GET https://api.github.com/repos/ada/Renamed/invitations?per_page=100',
+      'DELETE https://api.github.com/repos/ada/Renamed',
+    ]);
+  });
+
+  it('leaves one no longer yours, public, forked, shared or with someone invited, deleting nothing', async () => {
+    const tries: [Answer[], RegExp][] = [
+      [[me, repo({ owner: { login: 'grace' } })], /no longer yours/],
+      [[me, repo({ private: false })], /public now/],
+      [[me, repo({ forks_count: 1 })], /has forks/],
+      [[me, repo(), { status: 200, body: [{ login: 'ada' }, { login: 'grace' }] }], /shared with grace/],
+      [[me, repo(), owner, { status: 200, body: [{ invitee: { login: 'grace' } }] }], /grace invited/],
+      [[me, repo(), { status: 403, body: { message: 'Must have push access' } }], /who else may reach/],
+    ];
+    for (const [answers, why] of tries) {
+      const { asked, ctx } = github(answers);
+      await expect(githubMaker.delete!(del, ctx)).rejects.toThrow(why);
+      expect(asked.some((a) => a.method === 'DELETE')).toBe(false);
+    }
+  });
+
+  it('says one GitHub does not show the token, a token that may not delete, and an id that is not one', async () => {
+    await expect(githubMaker.delete!(del, github([me, { status: 404, body: { message: 'Not Found' } }]).ctx)).rejects.toThrow(/may be deleted already/);
+    await expect(githubMaker.delete!(del, github([me, repo(), owner, none, { status: 403, body: { message: 'Must have admin rights to Repository.' } }]).ctx)).rejects.toThrow(/delete_repo/);
+    const { asked, ctx } = github([]);
+    await expect(githubMaker.delete!({ ...del, id: '../ada/x' }, ctx)).rejects.toThrow(/not the id/);
+    expect(asked).toEqual([]);
   });
 });

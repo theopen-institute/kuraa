@@ -22,7 +22,7 @@
       "kuraa.outside-links": "1.0",
       "kuraa.folder-text": "1.0",
       "kuraa.commit-line": "1.0",
-      "kuraa.backup-kinds": "1.1"
+      "kuraa.backup-kinds": "1.2"
     },
     "served": {
       "kuraa.host": [
@@ -61,7 +61,7 @@
       "kuraa.rooms": "2.0",
       "kuraa.formats": "2.0",
       "kuraa.blocks": "1.2",
-      "kuraa.backups": "1.0"
+      "kuraa.backups": "1.1"
     },
     "served": {
       "kuraa.page": [

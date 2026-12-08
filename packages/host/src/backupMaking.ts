@@ -2,7 +2,8 @@
 // (`BackupKind.make`, `kuraa.backup-kinds` 1.1: the personal backup's, on GitHub) is offered as a box in Add a workspace
 // wherever a token for that site is kept, here or among your settings' shared ones (0440). Ticked, the workspace is made,
 // then the repository, with the site's token, and its address kept as the workspace's backup (0422) as one pasted is.
-// The maker reaches only the hosts it declares, over https (network.ts).
+// The maker reaches only the hosts it declares, over https (network.ts). The id the site gave it is kept with the backup,
+// so that it, and no other repository, may be deleted from Kuraa as its backup is removed (0544, `deleteMade`).
 import { BACKUPS, type BackupKind, type BackupMaker, type HostFeature } from '@kuraa-writer/host-kit';
 import { knownFeatures } from './features.js';
 import { checkedFetch } from './network.js';
@@ -72,13 +73,43 @@ export async function makeBackup(o: {
   name: string;
   signIn: (site: string) => Promise<{ username: string; password: string } | null>;
   log: (message: string) => void;
-}): Promise<{ kind: string; url: string; label: string }> {
+}): Promise<{ kind: string; url: string; label: string; made?: { site: string; id: string } }> {
   const m = o.makers.find((x) => x.key === o.key);
   if (!m) throw new Error(`No repository can be made here by ${o.key}: is its component on for you?`);
   const login = await o.signIn(m.site);
   if (!login) throw new Error(`No token is kept for ${m.site}: give one in Settings › Components › You.`);
   const fetch = checkedFetch({ id: m.feature, may: () => true, hosts: () => m.maker.hosts });
-  const { url } = await m.maker.make({ name: o.name, site: m.site, token: login.password, user: login.username }, { fetch, log: o.log });
+  const { url, id } = await m.maker.make({ name: o.name, site: m.site, token: login.password, user: login.username }, { fetch, log: o.log });
   if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error(`${m.label}: no https address came back for the repository.`);
-  return { kind: m.kind, url, label: m.label };
+  // Which one it made, as the site knows it (0544): only where its kind could delete it, so that nothing else is kept.
+  const made = typeof id === 'string' && id && typeof m.maker.delete === 'function' ? { site: m.site, id } : undefined;
+  return { kind: m.kind, url, label: m.label, ...(made ? { made } : {}) };
+}
+
+/** The site a backup's repository was made on, for a kind whose maker can delete what it made there (0544); else null. */
+export function deletableOn(kind: BackupKind | undefined, made: { site: string } | undefined): string | null {
+  const maker = kind?.make;
+  if (!made || !maker || typeof maker.delete !== 'function' || !Array.isArray(maker.sites) || !maker.sites.includes(made.site)) return null;
+  return made.site;
+}
+
+/**
+ * Delete the repository Kuraa made for a backup (0544), by the id its site gave it, with that site's token: its kind's
+ * maker asked, reaching its own hosts alone. Throws, in words for people, where there is no such maker or token, or the
+ * site would not (or the maker would not: one not the token's own, not private, or shared).
+ */
+export async function deleteMade(o: {
+  feature: string;
+  kind: BackupKind;
+  made: { site: string; id: string };
+  url: string;
+  signIn: (site: string) => Promise<{ username: string; password: string } | null>;
+  log: (message: string) => void;
+}): Promise<void> {
+  const maker = o.kind.make;
+  if (!deletableOn(o.kind, o.made) || !maker?.delete) throw new Error(`${o.kind.label} can’t delete repositories on ${o.made.site}: is its component up to date?`);
+  const login = await o.signIn(o.made.site);
+  if (!login) throw new Error(`No token is kept for ${o.made.site}: give one in Settings › Components › You.`);
+  const fetch = checkedFetch({ id: o.feature, may: () => true, hosts: () => maker.hosts });
+  await maker.delete({ id: o.made.id, url: o.url, site: o.made.site, token: login.password, user: login.username }, { fetch, log: o.log });
 }

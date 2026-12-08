@@ -10,9 +10,9 @@ import ModalDialog from './ModalDialog.vue';
 import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 
 const props = defineProps<{
-  /** What is moved: a file's path, or a folder's (no `/` at its end). */
-  from: string;
-  /** How it is called (a document's title, else its name). */
+  /** What is moved: a file's path, or a folder's (no `/` at its end); several chosen together (0150), all into one. */
+  from: string[];
+  /** How it is called (a document's title, else its name), where it is one. */
   name: string;
   /** Every folder of the workspace, by its path. */
   folders: string[];
@@ -50,15 +50,19 @@ watch(into, async (id) => {
 const folders = computed(() => (into.value ? elsewhere.value ?? [] : props.folders));
 /** The top level's row: the chosen workspace's name. */
 const top = computed(() => (into.value ? props.workspaces?.find((w) => w.id === into.value)?.name : props.workspace) || S.app.files);
-/** Where it is now: in this workspace only. */
-const here = computed(() => (into.value ? null : props.from.includes('/') ? props.from.slice(0, props.from.lastIndexOf('/')) : ''));
+const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+/** Where it is now, in this workspace only; several, where all of them are, if they are in one folder. */
+const here = computed(() => {
+  const at = new Set(props.from.map(folderOf));
+  return into.value || at.size !== 1 ? null : [...at][0]!;
+});
 const typed = ref('');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const depthOf = (p: string) => (p ? p.split('/').length : 0);
 
-/** The folders it may go into, the top level ('') first: not itself, nor one inside it. */
+/** The folders it may go into, the top level ('') first: not itself, nor one inside it (nor any moved, nor in one). */
 const places = computed(() => {
-  const inside = (f: string) => !into.value && (f === props.from || f.startsWith(`${props.from}/`));
+  const inside = (f: string) => !into.value && props.from.some((p) => f === p || f.startsWith(`${p}/`));
   const all = ['', ...[...folders.value].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))];
   const want = typed.value.trim().toLowerCase();
   return all.filter((f) => !inside(f) && (!want || (f || top.value).toLowerCase().includes(want)));
@@ -71,7 +75,7 @@ const choose = (f: string) => emit('chosen', f, into.value || undefined);
 <template>
   <ModalDialog labelledby="move-to-title" @escape="emit('cancel')" @backdrop="emit('cancel')">
     <form class="modal move-to" data-testid="move-to" @submit.prevent="filtering && !loading && places[0] !== undefined && places[0] !== here && choose(places[0])">
-      <h2 id="move-to-title">{{ S.moveTo.title(name) }}</h2>
+      <h2 id="move-to-title">{{ from.length > 1 ? S.moveTo.titleSeveral(from.length) : S.moveTo.title(name) }}</h2>
       <label v-if="workspaces?.length" class="field">
         <span class="move-to-label">{{ S.moveTo.workspace }}</span>
         <select v-model="into" data-testid="move-to-workspace">

@@ -230,9 +230,12 @@ function onBlankMouseDown(e: MouseEvent) {
   if (v.editable && e.clientY >= v.dom.getBoundingClientRect().bottom) {
     // The end of the document's text, wherever it is (the last paragraph, or the
     // last footnote). Only if that is not somewhere to type (inside a code block,
-    // or after a rule) is an empty paragraph added; left empty, it writes nothing.
+    // or a table's last cell, or after a rule) is an empty paragraph added; left empty, it writes nothing. A table's
+    // cell is isolating, as is anything typing can't leave: Enter there goes to the cell below, not out of it.
     const end = Selection.atEnd(doc);
-    const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code;
+    let shut = false;
+    if (end instanceof TextSelection) for (let d = end.$head.depth; d > 0; d--) shut ||= !!end.$head.node(d).type.spec.isolating;
+    const textEnd = end instanceof TextSelection && end.$head.parent.inlineContent && !end.$head.parent.type.spec.code && !shut;
     if (!textEnd && block && !frame.type.lines) {
       v.focus();
       const tr = v.state.tr.insert(doc.content.size, block.create());

@@ -67,6 +67,19 @@ test('below a document that ends with a code block, a click starts a new paragra
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${start}\nMore text\n`);
 });
 
+test('below a document that ends with a table, a click starts a new paragraph', async ({ page }) => {
+  const path = `runs/click-${Date.now().toString(36)}.md`;
+  const start = '# Another\n\n| a | b |\n|---|---|\n| 1 | 2 |\n';
+  await openNew(page, path, start);
+  const editor = page.getByTestId('editor');
+
+  await clickBlank(page, 0.5, 40);
+  await page.keyboard.type('More text');
+  await expect(editor.locator('p:not(td p):not(th p)')).toHaveText('More text');
+  await expect(editor.locator('table')).not.toContainText('More text');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${start}\nMore text\n`);
+});
+
 test('Copy in a code block’s header puts all of its code on the clipboard', async ({ page }) => {
   // The clipboard stood in for, alike in every engine: what is written to it kept to read back.
   await page.addInitScript(() => {

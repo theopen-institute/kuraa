@@ -34,11 +34,11 @@ const ASK_MS = 1000;
 const MAX_OPS_WAITING = 1000;
 
 /**
- * The records to give a device: all, but the workspace's secret never to a
- * removed one (told it was removed, it must not learn where the others are).
+ * The records to give a device: all, but the workspace's secret, and its base's key (0504), never to a removed one
+ * (told it was removed, it must not learn where the others are, nor read what they write).
  */
 function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
-  return removed.has(key) ? records.filter((r) => r.kind !== 'secret') : records;
+  return removed.has(key) ? records.filter((r) => r.kind !== 'secret' && r.kind !== 'base') : records;
 }
 
 /** What a link asks (asked): records it lacks, saying which it has (want); operations (ops); this device's asking in turn (gossip). */

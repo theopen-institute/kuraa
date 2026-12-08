@@ -45,7 +45,7 @@ import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 
-export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held' | 'witness';
+export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held' | 'witness' | 'base';
 
 export interface MemberRecord {
   v: 1;
@@ -85,6 +85,10 @@ export interface MemberRecord {
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
   expires?: number;
+  /** signs: the device's log in the workspace's base (0504), hex: what makes it a writer there once it is in. */
+  writer?: string;
+  /** base (0504; its key the subject): what the base is encrypted with, hex. Never to a removed device, as the secret. */
+  encryptionKey?: string;
   /** The device that made it, hex key. */
   by: string;
   /** When (ms), as the device that made it says: which key a device last said it signs with, and a person's latest name. */
@@ -105,7 +109,10 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const policyHeads = r.policyHeads !== undefined ? ['policyHeads', signedList(r.policyHeads)] : [];
   const held = r.held ? ['held'] : [];
   const lost = r.lost ? ['lost'] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...lost));
+  // A device's log in the base, and a base's key (0504): only where there are any, as the rest.
+  const writer = r.writer !== undefined ? ['writer', r.writer] : [];
+  const encryption = r.encryptionKey !== undefined ? ['encryptionKey', r.encryptionKey] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...lost, ...writer, ...encryption));
 }
 
 /** What a signing key signs to say a device signs with it. */
@@ -190,7 +197,7 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, writer: absent, encryptionKey: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -200,7 +207,9 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('secret') }),
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
-  anyRecord.extend({ kind: z.literal('signs'), proof: signature }),
+  anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional() }),
+  // The workspace's base (0504): its key, and what it is encrypted with.
+  anyRecord.extend({ kind: z.literal('base'), encryptionKey: hexKey }),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional() }),
   // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.
@@ -286,7 +295,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a
   // server lets no one in, and must not hand out, or change, where the others are found).
-  if ((r.kind === 'secret' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
+  if ((r.kind === 'secret' || r.kind === 'base' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
   // A removal from before: an admin's, or the same person's as the device it removes; for an admin's, the owner's.
   if (forAdmins(r.kind) && s.managers) {
     const whose = s.persons?.get(r.by);

@@ -813,6 +813,9 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   });
 }
 
+/** The operations in the one order evaluate() judges them in (0504: a workspace from before moves to its base in it). */
+export const linearOrder = (entries: PolicyEntry[]): PolicyEntry[] => linearize(new Map(entries.map((e) => [e.id, e])));
+
 /** Parents first, then by hash; operations whose parents are not all known wait (left out). */
 function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
   // How many of each one's parents are not in the order yet, and which name each as a parent.

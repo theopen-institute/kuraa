@@ -24,10 +24,11 @@
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { arch, argv, exit, platform, stdout } from 'node:process';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../scripts/host-shared.mjs';
 import { carryGitNative } from '../../../packages/git-native/build/carry.mjs';
+import { BINDING, NATIVE, nativePackageDir } from '../../../scripts/native-addons.mjs';
 import { binDir, bindingPlugin, runtimeFiles } from '../../../packages/voice-kokoro/build/onnxruntime.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -36,7 +37,6 @@ const BUILD = join(APP, 'build');
 const STAGED = join(APP, 'src-tauri/staged');
 const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 const NODE_OS = { mac: 'darwin', win: 'win32', linux: 'linux' };
-const NATIVE = ['sodium-native', 'udx-native'];
 
 const onlyBridge = argv.includes('--bridge');
 const target = argv.slice(2).find((a) => !a.startsWith('--')) ?? `${OS[platform] ?? platform}-${arch}`;
@@ -62,18 +62,13 @@ if (!existsSync(join(web, 'index.html'))) throw new Error('Build the web client 
 rmSync(STAGED, { recursive: true, force: true });
 const host = join(STAGED, 'host');
 
-/** Where a native package is, as Hyperswarm finds it (through hyperdht). */
-function packageDir(pkg) {
-  const from = createRequire(join(ROOT, 'packages/host/package.json'));
-  return dirname(createRequire(from.resolve('hyperdht')).resolve(`${pkg}/package.json`));
-}
 // Native addons load from native/<platform>-<arch>/ beside the bundle, as in the server: the code's own, wherever it
 // runs from (code downloaded on its own brings them: 0280).
 const nativeAddons = {
   name: 'native-addons',
   setup(b) {
-    b.onLoad({ filter: new RegExp(`[\\\\/](${NATIVE.join('|')})[\\\\/]binding\\.js$`) }, (args) => {
-      const pkg = NATIVE.find((n) => args.path.includes(n));
+    b.onLoad({ filter: BINDING }, (args) => {
+      const pkg = BINDING.exec(args.path)[1];
       return { loader: 'js', contents: `const path = require('node:path'); module.exports = require(path.join(__dirname, 'native', process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
     });
   },
@@ -125,7 +120,7 @@ await carryGitNative(host, [native], (m) => stdout.write(`stage: ${m}\n`));
 await bundleGitWorker(host);
 writeHostEntry(host, 'kuraa-desktop.mjs', 'kuraa-desktop-main.mjs');
 for (const pkg of NATIVE) {
-  const addon = join(packageDir(pkg), 'prebuilds', native, `${pkg}.node`);
+  const addon = join(nativePackageDir(pkg), 'prebuilds', native, `${pkg}.node`);
   if (!existsSync(addon)) throw new Error(`${pkg} has no build for ${native}`);
   mkdirSync(join(host, 'native', native), { recursive: true });
   cpSync(addon, join(host, 'native', native, `${pkg}.node`));

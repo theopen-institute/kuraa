@@ -85,14 +85,14 @@ test('a set whose documents open in a peek, as its file says', async ({ page }) 
   await page.getByTestId('set-open-as').selectOption('side-peek');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - type: list\n    open: side-peek\n');
 
-  // A click opens it in a peek, the set still under it; another row's, in the same peek.
-  await page.getByTestId(`set-open:${folder}/moby.md`).click();
+  // A click on its title opens it in a peek (0493), the set still under it; another row's, in the same peek.
+  await page.getByTestId(`set-item-title:${folder}/moby.md`).locator('..').click();
   await expect(peek.locator('h1.editor-title')).toHaveText('Moby-Dick');
   await expect(page.getByTestId(`set-row:${folder}/march.md`)).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(peek).toBeHidden();
   // ⌘-click is still a tab of its own.
-  await page.getByTestId(`set-open:${folder}/march.md`).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+  await page.getByTestId(`set-item-title:${folder}/march.md`).locator('..').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
   await expect(peek).toBeHidden();
   await expect(page.getByTestId('tab-strip')).toBeVisible();
 });

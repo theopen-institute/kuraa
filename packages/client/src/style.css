@@ -712,7 +712,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .add-images-adds { display: flex; flex-wrap: wrap; column-gap: var(--sp-6); align-items: baseline; }
 .add-images-adds span { color: var(--muted); font-size: var(--fs-12_5); }
 .add-images-bar { display: flex; height: 6px; border-radius: var(--r-3); overflow: hidden; background: var(--bg); }
-.add-images-bar-now { background: var(--border); }
+.add-images-bar-now { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .add-images-bar-added { background: var(--accent); }
 .add-images-total.large .add-images-bar-added { background: var(--warn); }
 .add-images-large { color: var(--warn); font-size: var(--fs-12_5); }
@@ -855,7 +855,9 @@ button.device-tag { border: 0; font: inherit; font-size: var(--fs-11); cursor: p
 .help-heading h2 { margin: 0 0 2px; }
 .help-heading p { margin: 0; font-size: var(--fs-13); }
 .help-filter { width: 200px; font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
-.help-body { overflow: auto; padding: var(--sp-6) var(--sp-22) var(--sp-22); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-40); align-items: start; }
+/* Two columns, each at least as wide as its table: a table wider than half (long keys, Ctrl+Alt+…) never runs under
+   the other column, whose rows would then take its clicks (0526). */
+.help-body { overflow: auto; padding: var(--sp-6) var(--sp-22) var(--sp-22); display: grid; grid-template-columns: repeat(2, minmax(min-content, 1fr)); gap: 0 var(--sp-40); align-items: start; }
 .help-none { grid-column: 1 / -1; margin: 18px 0 0; }
 .help-column { border-collapse: collapse; width: 100%; font-size: var(--fs-13_5); }
 .help-group-row th { padding: var(--sp-18) 0 var(--sp-6); text-align: left; }
@@ -867,7 +869,8 @@ button.device-tag { border: 0; font: inherit; font-size: var(--fs-11); cursor: p
 .help-cue { white-space: nowrap; padding-right: var(--sp-16); }
 .help-cue code { font: 12.5px var(--mono); background: var(--code-bg); border-radius: var(--r-4); padding: var(--sp-1) var(--sp-5); white-space: pre; }
 .help-then { color: var(--muted); font-size: var(--fs-12); margin: 0 4px; }
-.help-keys { white-space: nowrap; text-align: right; }
+.help-keys { text-align: right; }
+.help-keys kbd, .help-slot { white-space: nowrap; }
 .help-keys kbd { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-5); }
 .help-or { color: var(--muted); margin: 0 4px; }
 /* Changing shortcuts (0526): each key that may be changed a button; yours marked; what was refused or is asked above. */

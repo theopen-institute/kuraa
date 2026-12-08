@@ -57,6 +57,8 @@ export interface YouSettings {
   features?: Record<string, Record<string, Json> | null>;
   /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
   keyNames?: Record<string, string>;
+  /** Which server each browser signs in through (0533): a browser's present key, by key, and its seat's key there. */
+  browserSeats?: Record<string, string>;
   /** The device keeping your identity (0454), by its signing key: a word your devices say to each other, not a proof. */
   identityHolder?: string;
   /** The workspaces as you arranged them (0463), the first first, the first nine ⌘1 to ⌘9 (0532): each a workspace's ref (workspaceKeys.ts). */

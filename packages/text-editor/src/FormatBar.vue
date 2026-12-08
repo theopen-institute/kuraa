@@ -119,7 +119,11 @@ function choose(b: Button, el: HTMLSelectElement) {
  */
 const typing = ref(false);
 const faded = computed(() => top.value && props.fades && typing.value);
-/** Where the pointer was when typing began (its first move after): the bar back once it is moved from there. */
+/**
+ * Where the pointer was when typing began (its first move after): the bar back once it is moved from there. In the
+ * window's coordinates, which a page scrolling under it leaves as they are; not the screen's, which not every browser
+ * moves with the pointer (CI's WebKit on Linux kept the bar faded).
+ */
 let at: { x: number; y: number } | null = null;
 function onKey(e: KeyboardEvent) {
   if (e.metaKey || e.ctrlKey || e.isComposing) return;
@@ -131,10 +135,10 @@ function onKey(e: KeyboardEvent) {
 function onMove(e: PointerEvent) {
   if (!typing.value) return;
   if (!at) {
-    at = { x: e.screenX, y: e.screenY };
+    at = { x: e.clientX, y: e.clientY };
     return;
   }
-  if (Math.abs(e.screenX - at.x) + Math.abs(e.screenY - at.y) > 3) typing.value = false;
+  if (Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 3) typing.value = false;
 }
 const onLeave = () => (typing.value = false);
 watch(

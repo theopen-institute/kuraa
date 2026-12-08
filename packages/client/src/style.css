@@ -399,6 +399,8 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .app.page-alone .centre-stack:has(> .format-bar-place > *) { --page-top-clear: 44px; }
 .app.page-alone .centre-stack:has(> .document-crumbs):has(> .format-bar-place > *) { --page-top-clear: 82px; }
 .centre-stack > div > :is(.banner, .conflicts-bar):first-child { margin-top: var(--page-top-clear, 0px); }
+/* Under such a bar the document is clear of them already. */
+.centre-stack > div:has(> :is(.banner, .conflicts-bar):first-child) > .document-surface { --page-top-clear: 0px; }
 /* While a surface's bar is at the pane's foot (the editor's formatting bar on a touch screen, over the keyboard: at
    the foot of what the surface draws, or of its frame's `foot()` where it is part of a page of several), the drawer's
    button is not, over the text being written; the keyboard put away, it is back. */

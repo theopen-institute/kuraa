@@ -466,7 +466,7 @@ test('a set moved into another folder is still a set', async ({ page }) => {
   await expect(page.getByTestId(`set-row:${home}/${folder}/milk.md`)).toBeVisible();
 });
 
-test('a folder is not dropped into a set; a document is dragged out of one by its title, which is typed in where clicked', async ({ page }) => {
+test('a folder is not dropped into a set; a document is dragged out of one by its title, which opens it, and typed in from ✎', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `out-${id}`;
   // Named to sort just after the set, so that both rows are on screen together (as above).
@@ -487,20 +487,18 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   expect(readIn(`${home}/note.md`)).toContain('title: A note');
   expect(readIn(`${folder}/${home}/note.md`)).toBe('');
 
-  // A row's title clicked: typed in, the caret where it was clicked (its start, here; its end, past its text).
+  // A row's ✎ (shown as the pointer is over its title): typed in, its text selected to type over; Esc puts it back.
   const titleCell = (p: string) => page.getByTestId(`set-item-title:${p}`).locator('..');
   const report = page.getByTestId(`set-item-title:${folder}/report.md`);
-  await titleCell(`${folder}/report.md`).click({ position: { x: 2, y: 8 } });
+  await titleCell(`${folder}/report.md`).hover();
+  await page.getByTestId(`set-rename:${folder}/report.md`).click();
   await expect(report).toBeFocused();
-  expect(await report.evaluate((e) => (e as HTMLInputElement).selectionStart)).toBe(0);
-  await page.keyboard.press('Escape');
-  const box = (await titleCell(`${folder}/report.md`).boundingBox())!;
-  await titleCell(`${folder}/report.md`).click({ position: { x: box.width - 4, y: 8 } });
-  await expect(report).toBeFocused();
-  expect(await report.evaluate((e) => (e as HTMLInputElement).selectionStart)).toBe('Write the report'.length);
+  expect(await report.evaluate((e) => [(e as HTMLInputElement).selectionStart, (e as HTMLInputElement).selectionEnd])).toEqual([0, 'Write the report'.length]);
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.type(' now');
   await page.keyboard.press('Enter');
   await expect.poll(() => readIn(`${folder}/report.md`)).toContain('title: Write the report now\n');
+  await expect(report).not.toBeFocused();
 
   // A row dragged by its title onto a folder in the tree: out of the set, into that folder.
   // The folder in view first: earlier specs' folders may fill the tree above it, and a drop off the screen lands nowhere.
@@ -517,6 +515,11 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await expect.poll(() => readIn(`${home}/milk.md`)).toContain('title: Buy milk');
   expect(readIn(`${folder}/milk.md`)).toBe('');
   await expect.poll(rowsIn(page)).toBe('report.md');
+
+  // A row's title clicked (0493): the document opened, as a page by default, in place of the set.
+  await titleCell(`${folder}/report.md`).click();
+  await expect(page.getByTestId('set-view')).toHaveCount(0);
+  await expect(page.locator('h1.editor-title')).toHaveText('Write the report now');
 });
 
 test('a set’s columns under its documents’ titles, changed there: Done checked from the document (0375)', async ({ page }) => {

@@ -825,7 +825,7 @@ export const S = {
     /** Made, but a server ticked was not reached or refused (0442): said before the workspace opens. */
     serversFailed: 'The workspace is made, but not every server took it:',
     serverFailed: (name: string, why: string) => `${name}: ${why}`,
-    serversRetry: 'Try again later from Workspace settings › People › Servers.',
+    serversRetry: 'Try again later, from Add a server… in Workspace settings › People.',
     /** A repository made for its backup (0466), a box under the name where a token for its site is kept. */
     backupAbout: (site: string) => `A private repository on ${site}, made for this workspace and named after it. Your computers keep it up to date.`,
     /** Made, but a repository ticked was not (0466): said before the workspace opens. */
@@ -1026,11 +1026,17 @@ export const S = {
     title: 'Servers',
     about: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. It reads everything in the workspace, and changes nothing.',
     add: 'Add a server…',
+    /** The Add a server… dialog (0505): your servers first, then a link for any other. */
+    addTitle: 'Add a server',
+    yoursNone: 'None paired with you yet. Pair one to add it here, and to any workspace after, with nothing typed on it.',
+    yoursAllIn: 'Your servers are all in this workspace.',
+    addYours: 'Add',
+    byLink: 'Any other server',
+    making: 'Making a link…',
     linkFor: 'An invite link for one server, for a week:',
     howToUse: 'On the server, run kuraa-host server join with this link.',
-    copy: 'Copy',
+    copyLink: 'Copy link',
     copied: 'Copied',
-    done: 'Done',
     youAre: 'This computer is a server here.',
     remove: 'Remove…',
     removeAsk: (name: string) => `Remove the server ${name} from this workspace? It stops syncing and deletes its copy. You can invite it back later.`,

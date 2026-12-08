@@ -1901,7 +1901,7 @@ export const S = {
     scheme: 'Appearance',
     /** The button beside New theme… that drops the choice down (0302), saying which it is. */
     schemeButton: message('Appearance · {choice}', 'choice'),
-    schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
+    schemes: { light: 'Light', dark: 'Dark', system: 'System' },
   }, 'theme'),
   /** Settings › You › Your workspaces (0463, 0532): their order, which their keys follow. */
   workspaceKeys: messages('core', {

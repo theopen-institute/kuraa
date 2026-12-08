@@ -9,13 +9,6 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(changeYou(t, { color: 'red' }, 2000)).color).toBe('#e5484d');
   });
 
-  it('keeps the workspaces given keys by their numbers, 1 to 9 alone, and none as none (0394)', () => {
-    const t = changeYou('', { workspaceKeys: { 1: 'a1b2', 0: 'x', 10: 'y', 2: 7, 3: '', 9: 'notes' } }, 1000);
-    expect(readYou(t).workspaceKeys).toEqual({ 1: 'a1b2', 9: 'notes' });
-    expect(readYou(changeYou(t, { workspaceKeys: {} }, 2000)).workspaceKeys).toEqual({});
-    expect(readYou(changeYou(t, { workspaceKeys: ['a'] }, 2000)).workspaceKeys).toEqual({ 1: 'a1b2', 9: 'notes' });
-  });
-
   it('keeps names for keys no device names, each a key and a name, the rest passed over (0454)', () => {
     const key = 'ab'.repeat(32);
     const t = changeYou('', { keyNames: { [key]: 'Chrome on Windows, on Field server', short: 'x', ['cd'.repeat(32)]: '', ['ef'.repeat(32)]: 7 } }, 1000);

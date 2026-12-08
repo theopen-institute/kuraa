@@ -7,18 +7,14 @@ export interface ViewLinkDocument {
   onChange(fn: () => void): () => void;
 }
 
-/** Where on screen, as a range's or an element's box. */
+/**
+ * Where on screen, as a range's or an element's box. A box drawn by it is placed by feature-ui's `placeBy` (0492), as
+ * the window's popovers are: this module is the host's too, and draws nothing.
+ */
 export interface ScreenBox {
   left: number;
   top: number;
   bottom: number;
-}
-
-/** Put a box at a place on screen: below it, or above where there is no room below. */
-export function place(box: HTMLElement, at: ScreenBox) {
-  box.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - box.offsetWidth - 8))}px`;
-  const below = at.bottom + 4;
-  box.style.top = below + box.offsetHeight > window.innerHeight - 8 && at.top - box.offsetHeight - 4 > 8 ? `${at.top - box.offsetHeight - 4}px` : `${below}px`;
 }
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, o: { cls?: string; text?: string; testid?: string; title?: string } = {}, ...kids: (globalThis.Node | string | null)[]) => {

@@ -10,7 +10,8 @@
 // Esc, a space or another # in an empty box type what was typed as text (`#`,
 // `# `, `##`), so # is still typed as it always was, a heading's say.
 import type { Code } from '../codebook.js';
-import { place, type ScreenBox } from '@kuraa-writer/annotations/contract';
+import type { ScreenBox } from '@kuraa-writer/annotations/contract';
+import { placeBy, type Placed } from '@kuraa-writer/feature-ui';
 
 export type { ScreenBox };
 
@@ -80,10 +81,13 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   let moved = false;
   type Row = { kind: 'code'; s: Suggestion } | { kind: 'new'; label: string };
   let rows: Row[] = [];
+  /** Placed by the text, and again as it grows with the codes found (0492). */
+  let placed: Placed | null = null;
 
   const finish = (then: () => void) => {
     if (done) return;
     done = true;
+    placed?.stop();
     window.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('resize', onScroll);
     box.remove();
@@ -175,7 +179,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
 
   document.body.append(box);
   draw();
-  place(box, o.at);
+  placed = placeBy(box, o.at);
   input.focus();
   window.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', onScroll);
@@ -205,6 +209,7 @@ export function openMenu(at: HTMLElement, o: { title: string; color?: string; li
   const close = () => {
     if (closed) return;
     closed = true;
+    placed.stop();
     document.removeEventListener('mousedown', outside, true);
     document.removeEventListener('keydown', onKey, true);
     box.remove();
@@ -227,10 +232,8 @@ export function openMenu(at: HTMLElement, o: { title: string; color?: string; li
     if (e.key === 'Escape') close();
   };
   document.body.append(box);
-  const r = at.getBoundingClientRect();
-  // Beside the tag, toward the text, as it sits at the window's right.
-  box.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - box.offsetWidth - 8))}px`;
-  box.style.top = `${r.bottom + 4 + box.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - box.offsetHeight - 4) : r.bottom + 4}px`;
+  // Under the tag, shifted toward the text as it sits at the window's right; following it as the text scrolls (0492).
+  const placed = placeBy(box, at);
   document.addEventListener('mousedown', outside, true);
   document.addEventListener('keydown', onKey, true);
   return close;

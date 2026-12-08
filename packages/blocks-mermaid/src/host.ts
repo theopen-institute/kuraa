@@ -1,4 +1,4 @@
-// Mermaid as a download (0491): fetched when the person first asks for it, from npm's registry, checked against
+// Mermaid as a download (0492): fetched when the person first asks for it, from npm's registry, checked against
 // sources.json (the lockfile's own checksum for it), kept once per computer beside pandoc, Typst and DAGitty (0135,
 // 0475), and served to the page from its own origin (`served`, kuraa.host.downloads 1.1), where the block renderer
 // imports it. Most people never draw a diagram, so it is not carried in every copy of the app: some 5 MB of the page.

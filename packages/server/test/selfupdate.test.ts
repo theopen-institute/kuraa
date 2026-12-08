@@ -323,7 +323,7 @@ describe('a released server', () => {
     expect(currentVersion(root)).toBe('0.1.0');
   });
 
-  it('does not put in place an archive for another platform (0491)', async () => {
+  it('does not put in place an archive for another platform (0492)', async () => {
     const root = installed();
     const p = published('0.2.0');
     // The same release, with only another platform's native parts.
@@ -338,7 +338,7 @@ describe('a released server', () => {
     expect(currentVersion(root)).toBe('0.1.0');
   });
 
-  it('takes its own platform’s archive from a release, else the one with every platform’s (0491)', async () => {
+  it('takes its own platform’s archive from a release, else the one with every platform’s (0492)', async () => {
     const asset = (name: string) => ({ name, browser_download_url: `https://github.com/o/r/releases/download/v0.2.0/${name}`, digest: null });
     const answer = (names: string[]) => vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ tag_name: 'v0.2.0', assets: names.map(asset) })));
     const mine = archiveName('0.2.0');
@@ -347,7 +347,7 @@ describe('a released server', () => {
     try {
       answer([every, `${every}.sig`, mine, `${mine}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
       expect(await latestRelease('o/r')).toMatchObject({ version: '0.2.0', archive: asset(mine).browser_download_url, signature: asset(`${mine}.sig`).browser_download_url });
-      // A release before 0491: only the one with every platform's.
+      // A release before 0492: only the one with every platform's.
       answer([every, `${every}.sig`]);
       expect(await latestRelease('o/r')).toMatchObject({ archive: asset(every).browser_download_url, signature: asset(`${every}.sig`).browser_download_url });
       // Neither: nothing to take.

@@ -1,7 +1,7 @@
 {
   "name": "@kuraa-writer/blocks-mermaid",
   "version": "0.1.0",
-  "description": "Kuraa's first block renderer (0196, step 12): a ```mermaid block drawn as its diagram, in the page. Mermaid is downloaded when first asked for (0491), and carried only by the iPhone app.",
+  "description": "Kuraa's first block renderer (0196, step 12): a ```mermaid block drawn as its diagram, in the page. Mermaid is downloaded when first asked for (0492), and carried only by the iPhone app.",
   "private": true,
   "type": "module",
   "kuraa": {

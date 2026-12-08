@@ -6,7 +6,7 @@ How to look after one once it runs is in [Running a server](../running-a-server.
 
 For a computer that runs kuraa all the time, each release has it on its own, an archive for each platform
 (`kuraa-server-<version>-linux-x64.tar.gz`, `-linux-arm64`, `-darwin-arm64`, `-darwin-x64`, `-win32-x64`,
-`-win32-arm64`; [decision 0491](../decisions/0491-smaller-downloads.md)): one program in two roles, needing only Node 24 and git 2.38 or later
+`-win32-arm64`; [decision 0492](../decisions/0492-smaller-downloads.md)): one program in two roles, needing only Node 24 and git 2.38 or later
 (and Podman to run R): a **host** serving the app to browsers (this section), or a **server**, a headless,
 always-on device of shared workspaces (the next section). Installed, it updates itself
 ([decision 0052](../decisions/0052-the-server-updates-itself.md)):

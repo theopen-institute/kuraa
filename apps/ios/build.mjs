@@ -128,7 +128,7 @@ for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
 say('the host for iOS');
 run(execPath, [join(ROOT, 'packages/host-bare/build.mjs'), '--ios']);
 say('the page');
-// Carrying Mermaid, which other pages download when asked (0491): an iPhone app may download no code.
+// Carrying Mermaid, which other pages download when asked (0492): an iPhone app may download no code.
 run('pnpm', ['--filter', '@kuraa-writer/web', 'build'], { cwd: ROOT, env: { ...env, KURAA_CARRY_MERMAID: '1' } });
 
 say('the app’s resources');

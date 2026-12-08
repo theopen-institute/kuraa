@@ -1,5 +1,5 @@
 // Mermaid's renderer (0196, step 12): its version Mermaid's own, which keeps what it draws apart from an older one's;
-// and Mermaid downloaded when first asked for (0491), pinned as the lockfile pins it, kept in one folder whose modules
+// and Mermaid downloaded when first asked for (0492), pinned as the lockfile pins it, kept in one folder whose modules
 // import only each other.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,7 +28,7 @@ describe('Mermaid’s renderer', () => {
   });
 });
 
-describe('Mermaid downloaded (0491)', () => {
+describe('Mermaid downloaded (0492)', () => {
   it('is the version installed, with the checksum the lockfile has for it', () => {
     expect(sources.mermaid.version).toBe(MERMAID_VERSION);
     expect(sources.mermaid.url).toBe(`https://registry.npmjs.org/mermaid/-/mermaid-${MERMAID_VERSION}.tgz`);

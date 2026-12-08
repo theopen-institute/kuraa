@@ -13,7 +13,7 @@ a deleted block back), and Backspace in an empty block takes it away. A block dr
 diagram) shows its header once it is clicked.
 
 A `mermaid` block is drawn as its diagram by Mermaid. Most people never draw one, so the desktop app and servers do not
-carry Mermaid ([0491](../decisions/0491-smaller-downloads.md)): the first `mermaid` block offers to **Download** it
+carry Mermaid ([0492](../decisions/0492-smaller-downloads.md)): the first `mermaid` block offers to **Download** it
 (28 MB from npm's registry, checked against the checksum Kuraa was built with, of which about 5 MB is kept once per computer and listed
 with the host's other downloads in Settings › Components › Host). The iPhone app, which may download no code, carries
 it, and draws Mermaid diagrams without asking.

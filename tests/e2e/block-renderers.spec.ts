@@ -46,7 +46,7 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
-    // Mermaid's host part with them, which serves Mermaid to the page (0491): this checkout's own, placed where the host
+    // Mermaid's host part with them, which serves Mermaid to the page (0492): this checkout's own, placed where the host
     // keeps it by `pnpm install` (scripts/fetch-render-tools.mjs), so drawn without a download.
     hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds, mermaidHost], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests, mermaidPackage.kuraa], timings: TIMINGS, run: { components: [SHOUT] } },
   });

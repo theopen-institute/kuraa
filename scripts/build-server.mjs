@@ -4,12 +4,12 @@
 // Hyperswarm's native parts (and libgit2's, where its release is pinned:
 // packages/git-native/build/carry.mjs), in one folder that needs only Node 24
 // and git; then that folder as an archive for each platform it ships on, with
-// only that platform's native parts (0491), and, with the release key, their
+// only that platform's native parts (0492), and, with the release key, their
 // signatures. (Their checksums are the ones GitHub lists for them.)
 //
 //   node scripts/build-server.mjs       → dist/server/kuraa-server-<version>-<platform>-<arch>.tar.gz
 //                                         for each platform, and kuraa-server-<version>.tar.gz with
-//                                         every platform's, for servers before 0491
+//                                         every platform's, for servers before 0492
 //                                         (and .sig for each, with SERVER_SIGNING_KEY)
 //
 // The version is the app's (apps/tauri/package.json). KURAA_UPDATES
@@ -83,7 +83,7 @@ await build({
   platform: 'node',
   target: 'node24',
   format: 'esm',
-  // No source map (0491: it was 36 MB, and Node never read it): names kept, as the desktop app's host has them (0280),
+  // No source map (0492: it was 36 MB, and Node never read it): names kept, as the desktop app's host has them (0280),
   // so a stack trace in a log still says which functions it went through. Anyone who wants one builds the server.
   minifyWhitespace: true,
   minifySyntax: true,
@@ -145,8 +145,8 @@ for (const name of ['PROTOCOL', 'MIN_PROTOCOL']) {
 // The Node it needs: a server does not switch to a release its Node cannot run (selfupdate.ts).
 writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: 'kuraa-server', version, type: 'module', private: true, engines: { node: '>=24' } }, null, 2)}\n`);
 
-// One archive for each platform, its native parts alone (0491: each platform's libgit2 is 3 to 9 MB), the folder in it
-// named as before; and, for servers before 0491, which look for no other, one with every platform's.
+// One archive for each platform, its native parts alone (0492: each platform's libgit2 is 3 to 9 MB), the folder in it
+// named as before; and, for servers before 0492, which look for no other, one with every platform's.
 const archives = [];
 const pack = (file, from) => {
   const archive = join(out, file);

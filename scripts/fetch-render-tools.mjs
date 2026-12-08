@@ -113,7 +113,7 @@ export function typstCompiler() {
 
 /**
  * Mermaid's ES build, as installed (@kuraa-writer/blocks-mermaid's dependency, pinned by the lockfile), where the app
- * keeps the one it downloads (0491: blocks-mermaid's host.ts, which this lays out as its flatMermaid does): so that a
+ * keeps the one it downloads (0492: blocks-mermaid's host.ts, which this lays out as its flatMermaid does): so that a
  * checkout's host, `pnpm dev`'s and the tests', draws diagrams without asking. Nothing fetched.
  */
 export function placeMermaid(cache = cacheDir()) {

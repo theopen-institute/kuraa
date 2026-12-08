@@ -5,7 +5,7 @@
 // It is drawn as SVG with nothing of HTML in it (`htmlLabels: false`): what the check allows (no foreignObject), and
 // what Typst, Word and EPUB can show. Mermaid itself is loaded the first time a diagram is drawn, not with the page.
 //
-// Mermaid is downloaded, not carried (0491): the renderer `needs` it (kuraa.block 1.2), the host part fetches it when
+// Mermaid is downloaded, not carried (0492): the renderer `needs` it (kuraa.block 1.2), the host part fetches it when
 // the person asks (host.ts), and the page imports it from where the host serves it. The iPhone app, which may download
 // no code, carries it instead: its page is built with KURAA_CARRY_MERMAID=1 (apps/ios/build.mjs), which apps/web's
 // Vite config gives here as __KURAA_CARRY_MERMAID__; every other build leaves Mermaid out of the page.

@@ -448,7 +448,7 @@ jobs:
           name: server
           path: server
       # What it signs is checked first (0121): the archives of this release's version, one for each platform and one
-      # with every platform's (0491), each with its entries all in its own folder, saying its version and protocol,
+      # with every platform's (0492), each with its entries all in its own folder, saying its version and protocol,
       # carrying this key's public half, and a platform's carrying no other platform's native parts. Nothing in them is run.
       - name: Check the archives
         env:

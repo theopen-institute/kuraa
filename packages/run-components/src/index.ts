@@ -29,7 +29,7 @@
 //   @kuraa-writer/blocks-dagitty  DAGitty's library, downloaded on request (GPL, never shipped), which
 //                       its block renderer, the page's, draws causal diagrams with (0475)
 //   @kuraa-writer/blocks-mermaid  Mermaid, downloaded on request (but by the iPhone app, which carries it),
-//                       which its block renderer, the page's, draws diagrams with (0491)
+//                       which its block renderer, the page's, draws diagrams with (0492)
 //
 // No environment that runs code on the host's computer itself ships; one can be written against @kuraa-writer/run-kit
 // as a feature and loaded with --component (and, being unsandboxed, used only with --allow-unsandboxed).

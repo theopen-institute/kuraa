@@ -1,4 +1,4 @@
-# 0491 · Smaller downloads: a server for each platform, no source map, Mermaid fetched
+# 0492 · Smaller downloads: a server for each platform, no source map, Mermaid fetched
 
 **Status: built.** Changes [0052](0052-the-server-updates-itself.md)'s one server archive for every platform, and
 where the desktop app and servers get Mermaid ([0196](0196-components-from-elsewhere.md) step 12); fetches Mermaid as

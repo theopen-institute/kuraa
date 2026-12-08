@@ -72,6 +72,15 @@ export function movingOrder(records: MemberRecord[], workspace: string): MemberR
   const ops = mine.filter((r) => r.kind === 'policy');
   const byId = new Map(ops.map((r) => [r.subject, r]));
   const linear = linearOrder(ops.map(policyEntry)).map((e) => byId.get(e.id)!);
+  // Of a part of the history (records just taken), those whose parents are not in it: after the parents it holds.
+  const placed = new Set(linear.map((r) => r.subject));
+  for (let left = ops.filter((r) => !placed.has(r.subject)); left.length; left = left.filter((r) => !placed.has(r.subject))) {
+    const ready = left.filter((r) => (r.parents ?? []).every((p) => placed.has(p) || !byId.has(p)));
+    for (const r of ready.length ? ready : left) {
+      linear.push(r);
+      placed.add(r.subject);
+    }
+  }
   const place = new Map(linear.map((r, i) => [r.subject, i]));
   const cuts = mine.filter((r) => r.kind === 'revoke-key' || r.kind === 'held');
   const after = new Map<number, MemberRecord[]>();

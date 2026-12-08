@@ -28,8 +28,9 @@ import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } 
 import type { KeyPair } from '../keys.js';
 import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
-import { RecordStore } from './recordStore.js';
+import { devicesFrom, identitiesOf, person0, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
+import { RecordStore, type BaseOrder } from './recordStore.js';
+import { BASE_KINDS } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
 
@@ -543,9 +544,72 @@ export class Identity {
     const name = await this.deviceName();
     const latest = latestBy('signs', self, await this.records());
     if (latest?.subject === hex && latest.name === name) return;
-    // With this device's name (0072): what the others call it.
-    await this.decide('signs', hex, { proof: sign(signsMessage(self), key), name });
+    // With this device's name (0072): what the others call it; and its log in the base, as it said (0504).
+    await this.decide('signs', hex, { proof: sign(signsMessage(self), key), name, ...(latest?.writer ? { writer: latest.writer } : {}) });
   }
+
+  /**
+   * Say this device's log in the workspace's base (0504): its `signs` again, naming it, so that it writes there once it
+   * is in. Nothing where it already says so, or where this device signs with no key yet.
+   */
+  async nameWriter(writer: string): Promise<void> {
+    if (!(await this.workspace())) return;
+    const self = (await this.deviceKey()).publicKey.toString('hex');
+    const latest = latestBy('signs', self, await this.records());
+    if (!latest || latest.writer === writer) return;
+    await this.decide('signs', latest.subject, { proof: latest.proof!, ...(latest.name !== undefined ? { name: latest.name } : {}), writer });
+  }
+
+  /**
+   * The workspace's base (0504): the first said by a device of its owner's, as the policy has it; null, none yet. A
+   * device of someone else's cannot name it, nor one of a former owner's once the role has passed.
+   */
+  async baseRecord(): Promise<MemberRecord | null> {
+    const ws = await this.workspace();
+    const records = await this.records();
+    const made = records.filter((r) => r.kind === 'base' && r.workspace === ws?.id);
+    if (!made.length) return null;
+    const owner = (await this.policy(records)).owner;
+    const w = this.who(records);
+    const ownerOf = (device: string) => {
+      const key = latestBy('signs', device, records)?.subject;
+      return !!owner && !!key && w.personOf.get(key)?.key === owner;
+    };
+    const theirs = made.filter((r) => ownerOf(r.by)).sort((a, b) => a.at - b.at || (a.sig < b.sig ? -1 : 1));
+    return theirs[0] ?? null;
+  }
+
+  /** The base's order as the host keeping it last wrote it (0504); null, none. */
+  baseOrder(): Promise<BaseOrder | null> {
+    return this.store.order();
+  }
+
+  /**
+   * The base's order, as the host keeping it reads it (0504): written down for every process here, and the records in
+   * it kept with the rest (passed on by gossip as any, so a device not yet writing has them). Returns those new here.
+   */
+  takeFromBase(read: () => Promise<BaseOrder>): Promise<{ order: BaseOrder; kept: MemberRecord[] }> {
+    return this.serial(async () => {
+      // Read here, in turn with records made here (baseWriter): never an order older than one written.
+      const order = await read();
+      await this.store.writeOrder(order);
+      const kept = await this.store.batch(async () => {
+        const out: MemberRecord[] = [];
+        for (const r of order.records) if (await this.store.keepRecord(r)) out.push(r);
+        return out;
+      });
+      for (const r of kept) await this.applyOrLater(r, { rethrow: false, secretLater: true });
+      if (kept.some((r) => CHANGES_WHO.has(r.kind))) await this.applySecret();
+      return { order, kept };
+    });
+  }
+
+  /**
+   * The base, as the host keeping it lends it (0504): a record of its kinds made here appended at once, where this
+   * device writes, and the order it then has; null where it does not write (the record reaches it through one that
+   * does). A change made here takes effect here at once.
+   */
+  baseWriter: ((list: MemberRecord[]) => Promise<BaseOrder | null>) | null = null;
 
   /** Put an identity's events on record in this workspace (those not yet), so every device can follow its keys. */
   async publishIdentity(events: KeyEvent[]): Promise<void> {
@@ -719,9 +783,13 @@ export class Identity {
     // Nothing in it depends on this computer's clock.
     // By the records it is worked out from alone (0099): operations, and who people are (their logs, vouches and
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    // From the base's order where there is one (0504): what is in it alone counts, each judged where it fell.
+    const order = await this.store.order();
+    const inOrder = !!pin && !!order?.records.some((r) => r.subject === pin);
+    const from = inOrder ? order!.records : records;
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${inOrder ? 'order' : ''}\0`).update(from.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) return this.policyMemo.policy;
-    const policy = this.evaluatePolicy(records, ws?.id ?? '', pin);
+    const policy = inOrder ? Promise.resolve(policyInOrder(order!.records, ws?.id ?? '', pin)) : this.evaluatePolicy(records, ws?.id ?? '', pin);
     this.policyMemo = { key, policy };
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;
@@ -1214,7 +1282,7 @@ export class Identity {
    * A change this device makes: signed with its key, kept, applied here, and
    * passed on. Any member may make one, and every other takes it (records.ts, judge).
    */
-  decide(kind: RecordKind, subject: string, extra: { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true } = {}): Promise<MemberRecord> {
+  decide(kind: RecordKind, subject: string, extra: { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string } = {}): Promise<MemberRecord> {
     return this.serial(async () => {
       const ws = await this.workspace();
       if (!ws) throw new Error('This repository is not a workspace shared between devices');
@@ -1222,6 +1290,8 @@ export class Identity {
       const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, await this.deviceKey());
       await this.store.keepRecord(r);
       await this.applyOrLater(r, { rethrow: true });
+      const order = this.baseWriter && BASE_KINDS.has(kind) ? await this.baseWriter([r]) : null;
+      if (order) await this.store.writeOrder(order);
       await this.syncRemotesOrLater();
       return r;
     });
@@ -1248,6 +1318,10 @@ export class Identity {
           return [];
         }
       });
+      // Into the base at once, where this device writes (0504): what it takes counts here as it did before.
+      const ofBase = taken.filter((r) => BASE_KINDS.has(r.kind));
+      const order = this.baseWriter && ofBase.length ? await this.baseWriter(ofBase) : null;
+      if (order) await this.store.writeOrder(order);
       return taken;
     });
   }

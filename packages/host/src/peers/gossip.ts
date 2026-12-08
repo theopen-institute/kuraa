@@ -209,6 +209,14 @@ export class Gossip {
     // Said once (0136): the records offered were not kept.
     if (this.ctx.identity.tooLarge && !stood) this.ctx.log(`peers: ${this.ctx.identity.tooLarge}`);
     if (!taken.length) return;
+    await this.changed(before, taken, link);
+  }
+
+  /**
+   * Who is in may have changed: records taken (`taken`, from `link`, or from the base), or the base's order changed
+   * (0504). `before`: the devices in before. Those now in are met, those now out told and let go of.
+   */
+  async changed(before: Set<string>, taken: MemberRecord[], link?: PeerLink): Promise<void> {
     // Out (0072): dropped, its key revoked, or its person taken out.
     const removed = new Set(await this.ctx.identity.removed());
     // Joining: the records first say what was (a server taken out, someone invited back), before its own join is

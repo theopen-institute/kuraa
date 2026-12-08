@@ -1,6 +1,6 @@
 # 0504 · The policy settled, on Autobase
 
-**Status: asked for by the owner (2026-12-08); the spike done (its findings below); being built in steps (below), step 1 built.** It interprets how changes made at the same
+**Status: asked for by the owner (2026-12-08); the spike done (its findings below); being built in steps (below), steps 1–3 built.** It interprets how changes made at the same
 time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back
 "at the same time" reaches. It builds [0066](0066-permissions-without-a-centre.md)'s sequencer of policy changes, which
 that record left for later, and makes it any workspace's, not only a shared server's. It would be rules 17.
@@ -139,5 +139,18 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
      seen, so what counted counts); a new workspace makes its base with its genesis. Until a device has the base's
      order, its policy is worked out as before.
    - Every device updated together.
+
+   Built (2026-12-08): `peers/policyOrder.ts` (the base's kinds, its writers and indexers, the order a workspace
+   moves in), `peers/baseKeeper.ts` (the host's node keeps the base and writes its order to `base-order.json`, which
+   every process here works the policy out from: the command line too, which cannot open the base itself). Found
+   building it:
+   - **A device that writes appends at once** what it makes and what it takes by gossip, and works the policy out over
+     the order it then has: a change takes effect where it is made, and a device let in by another counts on it as soon
+     as its join arrives there (otherwise its first fetch, asked a moment later, was refused).
+   - **The order is kept whole**, not looked up in the records kept: those keep only the latest of what says the same
+     (a renamed key's vouch), and a vouch moved later would change how an operation before it was judged.
+   - **Removing the only indexer stops settling**: the workspace's one server, taken out by the owner, is cut off
+     before it can sign its own removal. Changes go on taking effect, unsettled. Step 4 begins settling again.
 4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a
-   setting), as `restart.mjs` tried it.
+   setting), as `restart.mjs` tried it; and by the owner's device by itself where its own change left most of the
+   indexers out (the only server taken out), as nothing else could settle again.

@@ -11,6 +11,17 @@ import { eventHash } from './kel.js';
 import { heldAdd, heldDrop, latestBy, saidKey, witnessKey, type Held } from './recordIndex.js';
 import { fileStamp } from './config.js';
 
+/**
+ * The workspace's base as the host keeping it last read it (0504): its key, how many of its records are settled, and
+ * the records in its order, all of them (the store keeps only the latest of what says the same; the order needs each
+ * where it fell).
+ */
+export interface BaseOrder {
+  base: string;
+  settled: number;
+  records: MemberRecord[];
+}
+
 /** The records this device has made or accepted, as a file and what is cached of it (Identity's). */
 export class RecordStore {
   constructor(private readonly stateDir: string) {}
@@ -20,6 +31,39 @@ export class RecordStore {
   }
 
   private recordsCache: { stamp: string; value: MemberRecord[] } | null = null;
+
+  private get orderFile(): string {
+    return join(this.stateDir, 'base-order.json');
+  }
+
+  private orderCache: { stamp: string; value: BaseOrder | null } | null = null;
+
+  /** The base's order as last written here (writeOrder); null: none (no base yet, or a workspace from before). */
+  async order(): Promise<BaseOrder | null> {
+    const cached = await this.fresh(this.orderFile, this.orderCache);
+    if (cached) return cached.value;
+    const stamp = await fileStamp(this.orderFile);
+    let value: BaseOrder | null = null;
+    try {
+      const raw = JSON.parse(await readFile(this.orderFile, 'utf8')) as Partial<BaseOrder>;
+      // Read again as any record is: checked for shape and signature.
+      if (typeof raw.base === 'string' && typeof raw.settled === 'number' && Array.isArray(raw.records)) {
+        value = { base: raw.base, settled: raw.settled, records: raw.records.map(readRecord).filter((r): r is MemberRecord => !!r) };
+      }
+    } catch {
+      // None yet, or not readable: none (the host keeping the base writes it again at its next change).
+    }
+    this.orderCache = stamp ? { stamp, value } : null;
+    return value;
+  }
+
+  /** Write the base's order down (the host keeping the base, as it changes), for every process here to read. */
+  async writeOrder(o: BaseOrder): Promise<void> {
+    await makeFolderIn(this.stateDir);
+    await writePrivate(this.orderFile, JSON.stringify(o));
+    const stamp = await fileStamp(this.orderFile);
+    this.orderCache = stamp ? { stamp, value: o } : null;
+  }
 
   /** A cached value, if the file it was read from has not changed since (another process may change it: the CLI). */
   private async fresh<T>(file: string, cache: { stamp: string; value: T } | null): Promise<{ value: T } | null> {

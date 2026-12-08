@@ -34,6 +34,9 @@
 .editor-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; cursor: text; position: relative; }
 /* Where files dragged beside or below the text would go (0447): a caret at that place in the text. */
 .editor-drop-caret { position: absolute; width: 2px; margin-left: -1px; background: var(--accent); border-radius: 1px; pointer-events: none; z-index: 2; }
+/* Where a drag over the text would land (dropMarker.ts, 0521): prosemirror-dropcursor's line between two blocks or caret
+   in a line, sized and placed by it, in the same accent as the caret above. */
+.editor-drop-cursor { background: var(--accent); border-radius: 1px; }
 /* What features put beside the text (0082): marks in the margin at their lines, and actions beside a selection. */
 .editor-mark { position: absolute; width: 22px; height: 20px; padding: 0; border: 0; background: none; font: 12px/20px var(--font); cursor: pointer; text-align: center; border-radius: var(--r-4); }
 .editor-mark:hover, .editor-mark:focus-visible { background: var(--accent-soft); }

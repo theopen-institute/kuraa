@@ -34,6 +34,7 @@ import { collectChunks } from './chunks.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { blankDrops, type DropCaret } from './blankDrops.js';
+import { dropMarker } from './dropMarker.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
@@ -561,10 +562,11 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // A feature's plugins come after the format's, before the client's generic ones. Among those, the gap cursor: the
     // place between two blocks the cursor can't be in (two tables, two code blocks), clicked or come to with the arrows,
     // where typing or Enter starts a paragraph; after the format's keys, so a table's arrows go from cell to cell first.
+    // And the marker where a drag over the text would land (dropMarker.ts), after every plugin that shows a place of its own.
     const headerBlock = type.header?.block;
     const plugins = layout
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema)] });

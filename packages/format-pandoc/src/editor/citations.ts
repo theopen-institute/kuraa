@@ -374,6 +374,17 @@ function describeMatch(m: ReferenceMatch): string {
   return [who, m.year ? `(${m.year})` : '', m.title].filter(Boolean).join(' ');
 }
 
+/** Each picker's own ids, for its list and its options (a screen reader is told which option is active by its id). */
+let pickers = 0;
+
+/**
+ * What tells a screen reader that the editor is choosing from the picker, while its list shows: the combobox pattern
+ * (WAI-ARIA 1.2), the editor its combobox, as a text field's suggestions are (GitHub's, say): the list it controls, that
+ * it is expanded, and the option active (`aria-activedescendant`, as the arrows move). Taken off as the list goes, so
+ * the editor is its text again.
+ */
+const COMBOBOX = ['role', 'aria-expanded', 'aria-controls', 'aria-autocomplete', 'aria-activedescendant'] as const;
+
 type Option =
   | { entry: BibEntry; match?: undefined; ref?: undefined; el: HTMLElement }
   | { entry?: undefined; match: ReferenceMatch; ref?: undefined; el: HTMLElement }
@@ -406,6 +417,8 @@ class PickerView {
   private shown: PickerState | null = null;
   /** Its place by the text, while it is shown. */
   private placed: Placed | null = null;
+  /** The editor's own role while it is told as the list's combobox (null: none); undefined while it is not. */
+  private roleWas: string | null | undefined = undefined;
   private readonly off: () => void;
   /** The library's matches for the query shown, once they come, and which asking is the latest. */
   private library: { query: string; label: string; items: ReferenceMatch[] } | null = null;
@@ -425,6 +438,7 @@ class PickerView {
     this.dom.className = 'format-pandoc-citation-picker';
     this.dom.dataset.testid = 'citation-picker';
     this.dom.setAttribute('role', 'listbox');
+    this.dom.id = `format-pandoc-citation-picker-${++pickers}`;
     this.dom.style.display = 'none';
     document.body.append(this.dom);
     this.off = bib.subscribe(() => this.update(view));
@@ -455,6 +469,7 @@ class PickerView {
       return;
     }
     this.dom.style.display = '';
+    this.combobox(true);
     // Under where the citation is typed, above it where there is no room below; following it as the page scrolls and
     // as the list grows (0497).
     if (this.placed) this.placed.move();
@@ -474,6 +489,27 @@ class PickerView {
   private unplace() {
     this.placed?.stop();
     this.placed = null;
+    this.combobox(false);
+  }
+
+  /** The editor told as a combobox with this list (COMBOBOX), while it shows; its own role given back after. */
+  private combobox(on: boolean) {
+    const dom = this.view.dom;
+    if (!on) {
+      if (this.roleWas === undefined) return;
+      for (const name of COMBOBOX) dom.removeAttribute(name);
+      if (this.roleWas !== null) dom.setAttribute('role', this.roleWas);
+      this.roleWas = undefined;
+      return;
+    }
+    if (this.roleWas === undefined) this.roleWas = dom.getAttribute('role');
+    dom.setAttribute('role', 'combobox');
+    dom.setAttribute('aria-expanded', 'true');
+    dom.setAttribute('aria-controls', this.dom.id);
+    dom.setAttribute('aria-autocomplete', 'list');
+    const active = this.items[this.active]?.el.id;
+    if (active) dom.setAttribute('aria-activedescendant', active);
+    else dom.removeAttribute('aria-activedescendant');
   }
 
   /** Ask the library for the query, once typing rests; what comes back is shown if it is still the query. */
@@ -502,6 +538,7 @@ class PickerView {
     const el = document.createElement('div');
     el.className = 'format-pandoc-citation-option';
     el.setAttribute('role', 'option');
+    el.id = `${this.dom.id}-${i}`;
     el.dataset.testid = testid;
     const who = document.createElement('span');
     who.className = 'format-pandoc-citation-option-label';
@@ -551,6 +588,7 @@ class PickerView {
       it.el.classList.toggle('format-pandoc-citation-active', i === this.active);
       it.el.setAttribute('aria-selected', String(i === this.active));
     });
+    if (this.roleWas !== undefined) this.combobox(true);
     this.items[this.active]?.el.scrollIntoView?.({ block: 'nearest' });
   }
 

@@ -17,6 +17,9 @@ export interface AppCommandsContext {
   /** The keys shown for a new document (0156). */
   newDocumentKeys: () => string | undefined;
   newDocument: () => void;
+  /** Whether a workspace can be added here (the hub's say), and Add a workspace… opened. */
+  canAddWorkspace: () => boolean;
+  addWorkspace: () => void;
   goTab: (dir: -1 | 1) => void;
   /** The active pane split right or down; the whole area split along its right or its foot; the active pane closed (0489). */
   splitPane: (side: 'right' | 'down') => void;
@@ -51,7 +54,7 @@ export interface AppCommandsContext {
 export function useAppCommands(ctx: AppCommandsContext) {
   const { layout, showSource } = ctx;
   /**
-   * What can be done now, by name (0192: Go to file's, after `>`): the core's own (a new document, Back and Forward, a
+   * What can be done now, by name (0192: Go to file's, after `>`): the core's own (a new document, a workspace added, Back and Forward, a
    * pane beside, navigation, Settings, the shortcuts; with a document, how it is seen and what is done with it), then
    * every component's.
    */
@@ -61,6 +64,9 @@ export function useAppCommands(ctx: AppCommandsContext) {
     const t = ctx.activeTab();
     const several = L.groupOrder(layout.value).length > 1;
     const out: PaletteCommand[] = [{ id: 'core:new-document', label: c.newDocument, keys: ctx.newDocumentKeys(), group, run: () => ctx.newDocument() }];
+    // File › Add a workspace… in the desktop app: a new folder, one already on the computer, or one joined. Opened once
+    // what closed for it (Go to file's list) has gone, so that no dialog is left beneath it.
+    if (ctx.canAddWorkspace()) out.push({ id: 'core:add-workspace', label: c.addWorkspace, group, run: () => void setTimeout(() => ctx.addWorkspace()) });
     if (L.canGo(t, -1, ctx.stillThere)) out.push({ id: 'core:back', label: S.panes.back, keys: APP_KEYS.back, group, run: () => ctx.goTab(-1) });
     if (L.canGo(t, 1, ctx.stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, keys: APP_KEYS.forward, group, run: () => ctx.goTab(1) });
     // The panes (0489): split either way; with several, the whole area split along an edge, and the active one closed.

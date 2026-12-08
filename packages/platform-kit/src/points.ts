@@ -13,7 +13,7 @@ export const POINTS = Object.freeze({
   'platform.save': '1.0', // service point
   'platform.share': '1.0', // service point
   'platform.open': '1.0', // service point
-  'platform.menuBar': '1.0', // service point
+  'platform.menuBar': '1.1', // service point
   'platform.pick': '1.0', // service point
   'platform.popupMenus': '1.1', // service point
   'platform.haptics': '1.0', // service point

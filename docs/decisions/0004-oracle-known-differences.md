@@ -12,6 +12,7 @@ extension are handled by small, tested pre-scans in `format-pandoc/src/parse.ts`
 | Superscript, subscript, raw TeX commands | Patterns over text nodes, honouring backslash escapes |
 | Table captions | Merged into the adjacent pipe table |
 | Grid, simple and multiline tables, line blocks, `\begin{}` environments | Kept verbatim as `raw_block` (tier 3) |
+| Ordered lists by letters, Roman numerals, `(1)` and `#.` (`fancy_lists`) | Each marker given to micromark as a number of its length, every offset kept; its style read from the text ([0519](0519-lettered-lists-as-pandoc-reads-them.md)) |
 
 Known remaining differences, allowed in the oracle test with `it.fails` (so they turn red if fixed):
 

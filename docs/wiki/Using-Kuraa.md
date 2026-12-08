@@ -31,7 +31,10 @@ A flag given at start wins over its setting, and the window says so. The desktop
 
 The editor has no toolbar: type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and
 so on) and it is formatted as you type; Backspace straight afterwards undoes the conversion. The
-full list is in [decision 0008](../decisions/0008-markdown-cues.md).
+full list is in [decision 0008](../decisions/0008-markdown-cues.md). Lists numbered by letters or Roman numerals in
+a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their numbering; a paragraph
+you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
+([decision 0519](../decisions/0519-lettered-lists-as-pandoc-reads-them.md)).
 
 **Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
 names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or

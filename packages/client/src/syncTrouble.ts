@@ -7,13 +7,18 @@
 // on, is among them.
 import type { SyncStanding, SyncState } from '@kuraa-writer/page-kit';
 import type { PeersInfo, SyncTargetInfo } from './api.js';
+import { explain } from './errors.js';
 import { time } from './labels.js';
 import { label, LONG_BEHIND_MS, NO_CONTACT_MS, type Device, type Info } from './peopleView.js';
 import { S } from './strings.js';
 
-/** A sync's error as a line: its first, and not too long (git's own words can run on). */
-const firstLine = (error: string) => {
-  const line = error.split('\n').map((l) => l.trim()).find(Boolean) ?? error;
+/**
+ * A sync's error as a line: in plain words where the host's own lead or its kind (0325) gives them, else git's first
+ * line; not too long (git's own words can run on).
+ */
+const firstLine = (error: string, kind?: string) => {
+  const said = explain(Object.assign(new Error(error), { body: { kind } }));
+  const line = said.text !== S.errors.generic ? said.text : (error.split('\n').map((l) => l.trim()).find(Boolean) ?? error);
   return line.length > 160 ? `${line.slice(0, 159)}…` : line;
 };
 
@@ -30,7 +35,7 @@ function deviceStanding(d: Device): SyncStanding {
 /** How an online copy stands. */
 function onlineStanding(t: SyncTargetInfo & { kind: string }): SyncStanding {
   const base = { kind: 'online' as const, id: `${t.kind}:${t.name}`, name: t.name, ...(t.pending ? { pending: t.pending } : {}) };
-  if (t.error) return { ...base, level: 'failing', why: { reason: 'error', detail: firstLine(t.error) } };
+  if (t.error) return { ...base, level: 'failing', why: { reason: 'error', detail: firstLine(t.error, t.errorKind) } };
   if (t.busy || t.pending) return { ...base, level: 'behind', why: { reason: 'sending' } };
   return { ...base, level: 'up-to-date' };
 }

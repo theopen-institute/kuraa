@@ -13,7 +13,7 @@ import { giveWorkspaceId, memoryBackups } from '../../packages/host/test/backupS
 import { readBackups } from '../../packages/host/src/you.js';
 import { openSettings } from './settings.js';
 
-test('a backup added from its panel is kept in your settings, pushed to, and removed there', async ({ page }) => {
+test('a backup added from its panel is kept in your settings, pushed to, and removed there; one refusing a sign-in asks for a token', async ({ page }) => {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-backup-'));
   const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
   git(dir, 'init', '-q', '-b', 'main');
@@ -25,7 +25,7 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
   git(bare, 'init', '-q', '--bare', '-b', 'main');
   const yours = memoryBackups();
   const host = await startHost({
-    features: standardFeatures, manifests: standardManifests, dir, manageOnline: true, yourBackups: () => yours,
+    features: standardFeatures, manifests: standardManifests, dir, manageOnline: true, managePerson: true, yourBackups: () => yours,
     staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
     timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000, onlineMs: 300 },
   });
@@ -54,6 +54,16 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
     await expect(kind.getByTestId('sync-address')).toBeVisible();
     expect(readBackups(yours.text())).toEqual([]);
     expect(git(bare, 'log', '--format=%s', 'main')).toContain('Initial');
+    // One at an https address whose site asks for a sign-in (this host's own /git, which asks for its access code),
+    // with no token kept for it: said in plain words, git's own under Details, and the row to give a token under it
+    // (once hidden everywhere, a backup's kind and its token's feature compared).
+    await kind.getByTestId('sync-address').fill(`${host.url}/git`);
+    await kind.getByTestId('sync-add').click();
+    const said = kind.getByTestId('error');
+    await expect(said).toContainText('asks for a sign-in, and this computer has no token for it', { timeout: 15_000 });
+    await expect(said).not.toContainText('Something went wrong');
+    await expect(said.locator('details')).toBeAttached();
+    await expect(kind.getByTestId('credential-secret')).toBeVisible();
   } finally {
     await host.close();
   }

@@ -134,18 +134,19 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
 
   /**
    * Workspaces of yours copied here, one after another, as you asked (the menu's, or those ticked as the welcome signed
-   * you in: 0387), each said as it is copied; the first copied opened. One not copied (none of your computers holding
-   * it on) is said, and the others still copied.
+   * you in: 0387), each said as it is copied; the first copied opened, where you are still where you were as you asked:
+   * not where you went elsewhere meanwhile, nor where another copy asked for alongside (Download on two of them, one
+   * after the other) opened its own as it came first. One not copied (none of your computers holding it on) is said,
+   * and the others still copied.
    */
   async function copyYours(list: YourWorkspace[]) {
-    let opened = false;
+    const from = chosen.value;
     for (const w of list) {
       notice.value = { kind: 'info', text: S.workspaceSwitcher.copying(w.name, w.on[0] ?? (w.backups?.[0] ? `your backup at ${w.backups[0]}` : '')) };
       try {
         // Listed (as opening) from as its copy begins, not once it is here: a copy may take minutes.
         const added = await ctx.whileUnderWay(hubApi.value.openYours(w.id));
-        if (!opened) {
-          opened = true;
+        if (chosen.value === from) {
           leaveWorkspace();
           await ctx.loadHub(added.id);
         } else {

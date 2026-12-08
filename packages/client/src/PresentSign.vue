@@ -2,13 +2,20 @@
 // Confirming a change with the passkey (0174, step 2): signed in on a server, a change to the workspace (who is
 // in it, their roles, who reads and changes what, invitations) is signed by a key of this person's that only
 // their passkey unlocks, here. While the page asks the seat for a change, it looks for one waiting; one there,
-// it says what the change is, and the person confirms it with their passkey, or cancels it.
+// it says what the change is, and the person confirms it with their passkey, or cancels it. Where no passkey is
+// needed for it (their key opened a few minutes ago, or kept for the tab), it is signed without asking: a
+// "Confirm with passkey" that asks for no passkey confirms nothing.
 import { onBeforeUnmount, ref, watch } from 'vue';
 import type { HubApi, SigningAsked } from './api.js';
 import PresentSignDialog from './PresentSignDialog.vue';
 import { onChangesInFlight } from './presentSigning.js';
 
-const props = defineProps<{ hub: HubApi; sign(messages: Record<string, string>): Promise<{ key: string; signature: string }> }>();
+type Signed = { key: string; signature: string };
+const props = defineProps<{
+  hub: HubApi;
+  sign(messages: Record<string, string>): Promise<Signed>;
+  signQuietly?(messages: Record<string, string>): Promise<Signed | null>;
+}>();
 
 const asked = ref<SigningAsked | null>(null);
 const busy = ref(false);
@@ -21,7 +28,7 @@ async function look(): Promise<void> {
   if (!looking || asked.value) return;
   try {
     const first = (await props.hub.signing()).asked[0];
-    if (first && looking) asked.value = first;
+    if (first && looking && !(await signedQuietly(first))) asked.value = first;
   } catch { /* the seat's: none to give here */ }
   if (looking && !asked.value) timer = setTimeout(() => void look(), 600);
 }
@@ -38,6 +45,18 @@ watch(asked, (a) => {
   error.value = null;
   if (!a && looking && !timer) timer = setTimeout(() => void look(), 300);
 });
+
+/** Signed without the dialog, where no passkey is needed for it. Anything amiss, the dialog asks (and says why). */
+async function signedQuietly(a: SigningAsked): Promise<boolean> {
+  try {
+    const signed = await props.signQuietly?.(a.messages);
+    if (!signed) return false;
+    await props.hub.answerSigning(a.id, signed);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function confirm(): Promise<void> {
   const a = asked.value;

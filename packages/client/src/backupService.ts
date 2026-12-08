@@ -67,7 +67,7 @@ export function pageBackups(api: () => HostApi, client: QueryClient): PageBackup
       const backup = b?.backups.find((x) => x.name === name);
       // Only one of its kind's that signs in, and only by site: an https address (over SSH, the person's own key).
       if (!backup || !b!.kinds.find((k) => k.key === backup.kind)?.credential || !/^https?:\/\//i.test(backup.url)) return () => undefined;
-      const app = createApp(SiteCredential, { api: api(), url: backup.url, component: backup.kind });
+      const app = createApp(SiteCredential, { api: api(), url: backup.url });
       app.mount(element);
       return () => app.unmount();
     },

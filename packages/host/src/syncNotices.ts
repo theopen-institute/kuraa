@@ -22,7 +22,7 @@ const firstLine = (error: string) => {
 
 /** What keeps a workspace from syncing now: its devices as they stand, and its online copies' errors. */
 export function troubleOf(status: PeersStatus | null, errors: readonly string[]): Trouble | null {
-  if (errors.length) return { line: `Its online copy fails: ${firstLine(errors[0]!)}`, since: null };
+  if (errors.length) return { line: `Its personal backup fails: ${firstLine(errors[0]!)}`, since: null };
   if (!status) return null;
   if (status.removed) return { line: 'This device was removed from the workspace.', since: null };
   const devices = status.devices.filter((d) => !d.related);

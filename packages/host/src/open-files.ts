@@ -6,8 +6,12 @@
 // opened: its folder is shown, with the file chosen, for the person to do with it what they will. Files come into a
 // workspace from other people's devices, and a click on Open is not a choice to run what one of them sent.
 //
-//   GET  /api/open-file?path=   how it would be opened: { how: 'app' | 'folder' }; 404 where the host opens no files
-//   POST /api/open-file?path=   opened so
+//   GET  /api/open-file?path=   how it would be opened: { how: 'app' | 'folder' }; 404 where the host opens no files.
+//                               With `apps=1`, the apps that open it too (0527: Open in…): { how, apps, chooser }
+//   POST /api/open-file?path=   opened so; with `app=`, in that one of the apps listed (or `chooser`, the system's
+//                               own Open with dialog, where `chooser` was said). A text open here is written first
+//   POST /api/write-open?path=  a text open here written to its file now (0527): before its file is handed to another
+//                               app on a device whose host does not open files (a phone's Open In…)
 //   POST /api/drag-out?path=    a file or folder dragged out of the page into another app (0469): where it is on this
 //                               computer, { path }, its open texts written first; 404 where the host opens no files
 //
@@ -18,6 +22,7 @@ import { z } from 'zod';
 import { HttpError } from './errors.js';
 import type { Context, Route } from './http.js';
 import { given, query } from './input.js';
+import { appsFor, openWith } from './open-with.js';
 import { runProgram } from './programs.js';
 import { workspaceFile } from './writing.js';
 
@@ -47,10 +52,10 @@ export function runsWhenOpened(name: string, mode: number): boolean {
 }
 
 /** How the file at a workspace path would be opened: in its app, or its folder shown. */
-function howToOpen(c: Context): { abs: string; how: 'app' | 'folder' } {
+function howToOpen(c: Context): { abs: string; rel: string; how: 'app' | 'folder' } {
   if (!c.host.options.opensFiles) throw new HttpError(404, NOT_HERE);
   const { abs, rel } = workspaceFile(c.host, query(z.object({ path: given('path') }), c.q).path);
-  return { abs, how: runsWhenOpened(rel, statSync(abs).mode) ? 'folder' : 'app' };
+  return { abs, rel, how: runsWhenOpened(rel, statSync(abs).mode) ? 'folder' : 'app' };
 }
 
 /** The system's opener, given the file (or, for its folder, told to show it chosen there): no shell between. */
@@ -64,17 +69,29 @@ export const openFileRoutes: Route[] = [
   {
     method: 'GET',
     path: '/api/open-file',
-    handle: (c) => {
-      const { how } = howToOpen(c);
+    handle: async (c) => {
+      const { abs, how } = howToOpen(c);
+      const listed = how === 'app' && c.q.get('apps') === '1' ? await appsFor(abs) : null;
       c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      c.res.end(JSON.stringify({ how }));
+      c.res.end(JSON.stringify(listed ? { how, ...listed } : { how }));
     },
   },
   {
     method: 'POST',
     path: '/api/open-file',
     handle: async (c) => {
-      const { abs, how } = howToOpen(c);
+      const { abs, rel, how } = howToOpen(c);
+      const app = c.q.get('app');
+      // What another app reads is the file: a text open here written to it first.
+      if (how === 'app') await c.host.writeOpen(rel);
+      if (app && how === 'app') {
+        await openWith(abs, app).catch((err: Error) => {
+          throw err.message === 'No such app' ? new HttpError(400, 'That app does not open this file.') : new HttpError(500, `The file could not be opened: ${err.message}`);
+        });
+        c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        c.res.end(JSON.stringify({ how }));
+        return;
+      }
       const [program, args] = opener(abs, how);
       await runProgram(program, args, { timeout: 15_000, windowsHide: true }).catch((err: NodeJS.ErrnoException | (Error & { code?: number })) => {
         // Explorer says 1 when it has done what it was asked; the others 0.
@@ -82,6 +99,16 @@ export const openFileRoutes: Route[] = [
       });
       c.res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       c.res.end(JSON.stringify({ how }));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/write-open',
+    handle: async (c) => {
+      const { rel } = workspaceFile(c.host, query(z.object({ path: given('path') }), c.q).path);
+      await c.host.writeOpen(rel);
+      c.res.writeHead(204, { 'cache-control': 'no-store' });
+      c.res.end();
     },
   },
   {

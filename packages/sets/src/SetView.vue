@@ -658,7 +658,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
             :title="S.bodyOpen"
             :data-testid="`set-body:${i.path}`"
             @click="openRow(i.path, $event)"
-          ><span v-if="i.body">{{ i.body }}</span><span v-else class="sets-muted">{{ S.noBody }}</span></button>
+          ><span v-if="i.images" class="sets-images" :data-testid="`set-images:${i.path}`">{{ S.images(i.images) }}</span><span v-if="i.images && i.body" class="sets-images-sep" aria-hidden="true"> · </span><span v-if="i.body">{{ i.body }}</span><span v-else-if="!i.images" class="sets-muted">{{ S.noBody }}</span></button>
         </div>
 
         <p v-if="!items.length" class="sets-muted sets-empty">{{ S.empty }}</p>

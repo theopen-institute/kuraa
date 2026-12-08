@@ -741,7 +741,7 @@ const personRoutes: Route[] = [
     // before the identity's change could found another here.
     const you = (await personKeys(host)).youOfLine(line);
     // The key what you share among your computers is sealed with (0206), kept here before the store is taken.
-    if (you?.seal) await keepSealKey(you.seal);
+    if (you?.seal) await keepSealKey(you.seal, personFileOf(host));
     if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     await personChanged(host);
     send(res, 200, { person: await hostPerson(host) });
@@ -1154,7 +1154,7 @@ const pairingRoutes: Route[] = [
         }
         // Your settings' workspace, and the key they are sealed with, as the holder has them (0205, 0454).
         const you = keys.youOf(r.you);
-        if (you?.seal) await keepSealKey(you.seal);
+        if (you?.seal) await keepSealKey(you.seal, personFileOf(host));
         if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
         await personChanged(host);
         host.log('this device was vouched for by your identity’s holder (0454)');

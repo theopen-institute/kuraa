@@ -69,6 +69,7 @@
     "@kuraa-writer/devices": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
     "@kuraa-writer/references": "workspace:*",

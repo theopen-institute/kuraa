@@ -11,15 +11,16 @@
 // typed, the order, the tree, how far down) is kept for them in this browser,
 // whichever workspace is open, and the view drawn again on a switch starts as it
 // was (store.ts: lastShown) while it looks again.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { browserStorage, openIn } from '@kuraa-writer/page-kit';
+import { useForHost, useForHostPages } from '@kuraa-writer/feature-ui';
 import type { PageContext, ViewNavigation } from '@kuraa-writer/page-kit';
 import { REFERENCE_DRAG_TYPE } from './contract.js';
 import NoteList from './NoteList.vue';
 import SettingsNote from './SettingsNote.vue';
 import { lastDocument, lastShown } from './store.js';
 import { S } from './strings.js';
-import type { CitedEntryView, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService, ReferenceSourceView } from './contract.js';
+import type { CitedEntryView, ReferenceCollectionView, ReferenceLinkView, ReferenceListItem, ReferenceNoteView, ReferenceService } from './contract.js';
 import { REFERENCE_SERVICE } from './contract.js';
 
 // Its feature's context, and what navigation gives a view.
@@ -58,24 +59,47 @@ const queryOf = (library: string | null | undefined, c: string | null | undefine
   JSON.stringify([library ?? null, c ?? null, t ?? '', o ?? 'author']);
 /** The view as last drawn, where it was of what is kept (0429): drawn at once, looked at again. */
 const before = lastShown.sources && lastShown.library === (was.library ?? null) ? lastShown : null;
-const sources = shallowRef<ReferenceSourceView[] | null>(before?.sources ?? null);
-const failed = ref<string | null>(null);
+
+// What it reads of the host, through the page's cache of answers (feature-ui's useForHost, 0524): each kept under the
+// host the page shows and what it is of (an answer to a library no longer shown never lands on the one that is), asked
+// once at a time, those wanted meanwhile one more after; what was shown before kept while the next is asked.
+
+/** The person's reference libraries; asked again as References says they changed. */
+const sourcesAsked = useForHost(['library', 'sources'], () => refs!.sources(), { enabled: !!refs, keep: true, placeholder: () => before?.sources ?? undefined });
+const sources = computed(() => sourcesAsked.value.value ?? null);
+watch(sourcesAsked.answeredAt, () => {
+  if (sourcesAsked.value.value && !sourcesAsked.placeholder.value) lastShown.sources = sourcesAsked.value.value;
+});
 /** The library shown, as `source library`. */
 const chosen = ref<string>(was.library ?? '');
 const libraries = computed(() => (sources.value ?? []).flatMap((s) => s.libraries.map((l) => ({ value: `${s.id} ${l.id}`, source: s, library: l }))));
 const shown = computed(() => libraries.value.find((l) => l.value === chosen.value) ?? libraries.value[0] ?? null);
 
-const collections = shallowRef<ReferenceCollectionView[]>(before?.collections ?? []);
-const copy = shallowRef<{ updated: string | null; size: number; problem: string | null } | null>(before?.copy ?? null);
+/** The library shown's collections and its copy here; looked at again every 2 s while its copy is being made the first time. */
+const libraryAsked = useForHost<Awaited<ReturnType<ReferenceService['collections']>>>(
+  () => ['library', 'collections', shown.value?.value ?? null],
+  () => refs!.collections(shown.value!.source.id, shown.value!.library.id),
+  {
+    enabled: () => !!refs && !!shown.value,
+    pollMs: (r) => (r && !r.updated && !r.problem ? 2000 : false),
+    keep: true,
+    placeholder: () => (before?.copy && before.library === shown.value?.value ? { collections: before.collections, ...before.copy } : undefined),
+  },
+);
+const collections = computed<ReferenceCollectionView[]>(() => libraryAsked.value.value?.collections ?? []);
+const copy = computed(() => {
+  const r = libraryAsked.value.value;
+  return r ? { updated: r.updated, size: r.size, problem: r.problem } : null;
+});
 const collection = ref<string | null>(before ? was.collection ?? null : null);
 const treeOpen = ref(was.treeOpen ?? false);
 const expanded = ref(new Set<string>(was.expanded ?? []));
 const text = ref(was.text ?? '');
+/** What is typed, as asked for: a moment after typing stops. */
+const typed = ref(text.value);
 const sort = ref<Sort>(was.sort ?? 'author');
 // The list as last drawn, where it is this one: where the workspace cites each, the workspace's, left to the look again.
 const listBefore = before && before.query === queryOf(was.library, was.collection, was.text, was.sort) ? before : null;
-const items = shallowRef<ReferenceListItem[]>(listBefore ? listBefore.items.map((it) => ({ ...it, cited: null })) : []);
-const total = ref(listBefore?.total ?? 0);
 /**
  * Where the view was, to go back to (0429): the collection, chosen again once its library is shown, and how far down
  * the list was, once enough of it is there. Null once done, or once something else is chosen.
@@ -83,10 +107,97 @@ const total = ref(listBefore?.total ?? 0);
 let restoring: { library: string; collection: string | null; scroll: number; count: number } | null = was.library
   ? { library: was.library, collection: was.collection ?? null, scroll: was.scroll ?? 0, count: was.count ?? 0 }
   : null;
-const loading = ref(false);
+/** Going back to where the list was, while this is its list. */
+const back = () => (restoring && restoring.library === shown.value?.value && restoring.collection === collection.value ? restoring : null);
 const selected = ref<string | null>(null);
-const cited = shallowRef<CitedEntryView[]>([]);
-const updating = ref(false);
+
+/** Which list the items shown are. */
+const itemsKey = computed(() => queryOf(shown.value?.value, collection.value, typed.value, sort.value));
+/**
+ * How many items each list's first page asks for: a page's, or, going back to where the list was (0429), as many as it
+ * showed then, at once; the same when it is asked again, so the list does not shrink under the person.
+ */
+const firstCounts = new Map<string, number>();
+type ItemsPage = Awaited<ReturnType<ReferenceService['items']>>;
+/** The items of the library (or collection) shown, in pages, the next asked for as the list's end comes near. */
+const itemsAsked = useForHostPages<ItemsPage, number>(
+  () => ['library', 'items', itemsKey.value],
+  (start) => {
+    const l = shown.value!;
+    const key = itemsKey.value;
+    const first = firstCounts.get(key) ?? Math.max(PAGE, back()?.count ?? 0);
+    firstCounts.set(key, first);
+    return refs!.items(l.source.id, l.library.id, { collection: collection.value, text: typed.value, sort: sort.value, start, limit: start ? PAGE : first });
+  },
+  {
+    first: 0,
+    next: (last, all) => {
+      const had = all.reduce((n, p) => n + p.items.length, 0);
+      return last.items.length && had < last.total ? had : undefined;
+    },
+    enabled: () => !!refs && !!shown.value && collection.value !== ON_THEIR_OWN,
+    keep: true,
+    placeholder: () => (listBefore && listBefore.query === itemsKey.value ? { items: listBefore.items.map((it) => ({ ...it, cited: null })), total: listBefore.total } : undefined),
+  },
+);
+const items = computed<ReferenceListItem[]>(() => itemsAsked.pages.value?.flatMap((p) => p.items) ?? []);
+const total = computed(() => itemsAsked.pages.value?.at(-1)?.total ?? 0);
+const loading = itemsAsked.asking;
+const more = () => void itemsAsked.more();
+
+/** The library's notes on their own (a library's, not an item's): shown in the items' place, chosen in the collections' tree. */
+const ownNotesAsked = useForHost<ReferenceNoteView[]>(
+  () => ['library', 'own-notes', shown.value?.value ?? null],
+  () => refs!.libraryNotes(shown.value!.source.id, shown.value!.library.id),
+  { enabled: () => !!refs && !!shown.value, keep: true, placeholder: () => (before && before.library === shown.value?.value ? before.ownNotes : undefined) },
+);
+const ownNotes = computed(() => (ownNotesAsked.error.value ? [] : ownNotesAsked.value.value ?? []));
+watch(ownNotesAsked.answeredAt, () => {
+  if (ownNotesAsked.value.value && !ownNotesAsked.placeholder.value) lastShown.ownNotes = ownNotesAsked.value.value;
+});
+
+/** Where the workspace cites what, and which of those differ from the library now; none where it cannot be read. */
+const citedAsked = useForHost<CitedEntryView[]>(['library', 'cited'], () => refs!.cited(), { enabled: !!refs });
+const cited = computed(() => (citedAsked.error.value ? [] : citedAsked.value.value ?? []));
+const changed = computed(() => cited.value.filter((c) => c.changed));
+
+/** Documents linked to notes (step 3), kept in step both ways by the host; as they were, where they cannot be read. */
+const linksAsked = useForHost<ReferenceLinkView[]>(['library', 'links'], () => refs!.links(), { enabled: !!refs });
+const links = computed(() => linksAsked.value.value ?? []);
+
+/** Why the libraries, the library shown or its list could not be read, while it could not (of what is shown now). */
+const failed = computed(() => {
+  const e = sourcesAsked.error.value ?? libraryAsked.error.value ?? itemsAsked.error.value;
+  return e ? e.message : null;
+});
+
+/** The library shown, as it answers: kept for the view drawn again; its collection, where it has gone, no longer chosen. */
+let copyingOf: string | null = null;
+watch(libraryAsked.answeredAt, () => {
+  const r = libraryAsked.value.value;
+  const l = shown.value;
+  if (!r || !l || libraryAsked.placeholder.value) return;
+  Object.assign(lastShown, { library: l.value, collections: r.collections, copy: copy.value });
+  if (collection.value && collection.value !== ON_THEIR_OWN && !r.collections.some((c) => c.id === collection.value)) collection.value = null;
+  // Looked at again while its copy is being made: its items and notes with it, as they come.
+  if (copyingOf === l.value) {
+    void itemsAsked.load();
+    void ownNotesAsked.load();
+  }
+  copyingOf = !r.updated && !r.problem ? l.value : null;
+});
+
+/** The list, as it answers: kept for the view drawn again, and, going back to where it was (0429), scrolled there. */
+watch(itemsAsked.answeredAt, async () => {
+  const l = shown.value;
+  if (!l || !itemsAsked.pages.value || itemsAsked.placeholder.value) return;
+  Object.assign(lastShown, { library: l.value, query: itemsKey.value, items: items.value, total: total.value });
+  const b = back();
+  if (!b) return;
+  restoring = null;
+  await nextTick();
+  if (list.value) list.value.scrollTop = b.scroll;
+});
 
 /** The collections as rows, each under its parent, the open ones' children shown. */
 const tree = computed(() => {
@@ -105,42 +216,6 @@ const tree = computed(() => {
 });
 const collectionName = computed(() => (collection.value === ON_THEIR_OWN ? S.ownNotes : collections.value.find((c) => c.id === collection.value)?.name ?? S.allItems));
 
-/** The sources asked for last: an answer to an earlier ask, coming after it, is left (a library switched off meanwhile). */
-let sourcesAsked = 0;
-async function loadSources() {
-  if (!refs) return;
-  const n = ++sourcesAsked;
-  try {
-    const r = await refs.sources();
-    if (n !== sourcesAsked) return;
-    sources.value = lastShown.sources = r;
-    failed.value = null;
-  } catch (e) {
-    if (n === sourcesAsked) failed.value = e instanceof Error ? e.message : String(e);
-  }
-}
-
-let poll: ReturnType<typeof setTimeout> | null = null;
-async function loadLibrary() {
-  if (poll) clearTimeout(poll);
-  poll = null;
-  const l = shown.value;
-  if (!refs || !l) return;
-  try {
-    const r = await refs.collections(l.source.id, l.library.id);
-    if (shown.value !== l) return;
-    collections.value = r.collections;
-    copy.value = { updated: r.updated, size: r.size, problem: r.problem };
-    Object.assign(lastShown, { library: l.value, collections: r.collections, copy: copy.value });
-    if (collection.value && collection.value !== ON_THEIR_OWN && !r.collections.some((c) => c.id === collection.value)) collection.value = null;
-    void loadOwnNotes();
-    // A copy being made the first time: looked at again until it is.
-    if (!r.updated && !r.problem) poll = setTimeout(() => void loadLibrary().then(() => loadItems()), 2000);
-  } catch (e) {
-    failed.value = e instanceof Error ? e.message : String(e);
-  }
-}
-
 // The next page of items asked for as the list's end comes within reach of its bottom: watched anew after each page,
 // so a short list that still shows its end goes on to the next.
 const list = useTemplateRef<HTMLElement>('list');
@@ -151,53 +226,11 @@ watch([end, items], () => {
   endSeen = null;
   if (!end.value || typeof IntersectionObserver === 'undefined') return;
   endSeen = new IntersectionObserver((seen) => {
-    if (seen.some((e) => e.isIntersecting) && !loading.value && items.value.length < total.value) void loadItems(true);
+    if (seen.some((e) => e.isIntersecting)) more();
   }, { root: list.value, rootMargin: '0px 0px 400px 0px' });
   endSeen.observe(end.value);
 }, { flush: 'post' });
 onBeforeUnmount(() => endSeen?.disconnect());
-
-let asked = 0;
-async function loadItems(more = false) {
-  const l = shown.value;
-  if (!refs || !l) return;
-  if (collection.value === ON_THEIR_OWN) {
-    // Notes on their own have no list of items to go back down (0429): nothing left to restore.
-    if (restoring?.collection === ON_THEIR_OWN) restoring = null;
-    return;
-  }
-  const n = ++asked;
-  loading.value = true;
-  // Going back to where the list was (0429): as many items as it showed then, at once.
-  const back = !more && restoring?.library === l.value && restoring.collection === collection.value ? restoring : null;
-  try {
-    const r = await refs.items(l.source.id, l.library.id, { collection: collection.value, text: text.value, sort: sort.value, start: more ? items.value.length : 0, limit: back ? Math.max(PAGE, back.count) : PAGE });
-    if (n !== asked) return;
-    items.value = more ? [...items.value, ...r.items] : r.items;
-    total.value = r.total;
-    failed.value = null;
-    Object.assign(lastShown, { library: l.value, query: queryOf(l.value, collection.value, text.value, sort.value), items: items.value, total: r.total });
-    if (back && restoring === back) {
-      restoring = null;
-      await nextTick();
-      if (list.value) list.value.scrollTop = back.scroll;
-    }
-  } catch (e) {
-    if (n === asked) failed.value = e instanceof Error ? e.message : String(e);
-  } finally {
-    if (n === asked) loading.value = false;
-  }
-}
-
-async function loadCited() {
-  if (!refs) return;
-  try {
-    cited.value = await refs.cited();
-  } catch {
-    cited.value = [];
-  }
-}
-const changed = computed(() => cited.value.filter((c) => c.changed));
 
 /** An item shown whole, in the main area (0179: the Library's page `item`), its title the tab's (0178); ⌘ a tab, ⌥ beside (0192). */
 function choose(id: string, title?: string | null, e?: MouseEvent) {
@@ -215,13 +248,14 @@ follow();
 const offSelected = props.nav.onChange(follow);
 onBeforeUnmount(offSelected);
 
+const updating = ref(false);
 async function update(entries?: { file: string; key: string }[]) {
   if (!refs) return;
   updating.value = true;
   try {
     const n = await refs.updateCited(entries);
     props.ctx.notify(S.updated(n), 'info');
-    await loadCited();
+    await citedAsked.load();
   } catch (e) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
   } finally {
@@ -252,12 +286,11 @@ watch(text, () => {
   restoring = null;
   keep({ text: text.value, scroll: 0 });
   if (typing) clearTimeout(typing);
-  typing = setTimeout(() => void loadItems(), 150);
+  typing = setTimeout(() => (typed.value = text.value), 150);
 });
 watch([collection, sort], () => {
   if (restoring && restoring.collection !== collection.value) restoring = null;
   keep({ sort: sort.value, collection: collection.value });
-  void loadItems();
 });
 watch(treeOpen, (open) => keep({ treeOpen: open }));
 watch(expanded, (open) => keep({ expanded: [...open] }));
@@ -267,8 +300,6 @@ watch(() => shown.value?.value, (v) => {
   if (restoring && restoring.library !== v) restoring = null;
   collection.value = restoring ? restoring.collection : null;
   selected.value = null;
-  void loadLibrary();
-  void loadItems();
 });
 
 // How far down the list is, kept as it scrolls and as the view is taken down (0429), unless it has not got back yet.
@@ -287,59 +318,26 @@ let filesTimer: ReturnType<typeof setTimeout> | null = null;
 const offFiles = props.nav.onChange(() => {
   if (filesTimer) clearTimeout(filesTimer);
   filesTimer = setTimeout(() => {
-    void loadCited();
-    void loadItems();
-    void loadLinks();
+    void citedAsked.load();
+    void itemsAsked.load();
+    void linksAsked.load();
   }, 500);
 });
-const offRefs = refs?.onChange(() => void loadSources()) ?? (() => undefined);
+const offRefs = refs?.onChange(() => void sourcesAsked.load()) ?? (() => undefined);
 onMounted(() => {
-  void loadSources();
-  void loadCited();
-  void loadLinks();
-  // Drawn as it was (0429): its library is shown already, so looked at again here, not on its being chosen.
-  if (before && shown.value) {
-    void loadLibrary();
-    void loadItems();
-    if (listBefore && restoring) {
-      const back = restoring;
-      void nextTick(() => {
-        if (list.value && restoring === back && items.value.length >= back.count) list.value.scrollTop = back.scroll;
-      });
-    }
+  // Drawn as it was (0429): down the list where it was, once as much of it is there.
+  if (before && shown.value && listBefore && restoring) {
+    const b = restoring;
+    void nextTick(() => {
+      if (list.value && restoring === b && items.value.length >= b.count) list.value.scrollTop = b.scroll;
+    });
   }
 });
-
-// ── Documents linked to notes (step 3): kept in step both ways by the host
-
-const links = shallowRef<ReferenceLinkView[]>([]);
-
-async function loadLinks() {
-  if (!refs) return;
-  try {
-    links.value = await refs.links();
-  } catch { /* shown as not linked */ }
-}
-
-// ── Notes on their own (a library's, not an item's): shown in the items' place, chosen in the collections' tree
-
-/** The library's notes on their own. */
-const ownNotes = shallowRef<ReferenceNoteView[]>(before?.ownNotes ?? []);
-async function loadOwnNotes() {
-  const l = shown.value;
-  if (!refs || !l) return;
-  try {
-    const r = await refs.libraryNotes(l.source.id, l.library.id);
-    if (shown.value === l) ownNotes.value = lastShown.ownNotes = r;
-  } catch {
-    ownNotes.value = [];
-  }
-}
 onBeforeUnmount(() => {
   keepScroll();
   offFiles();
   offRefs();
-  for (const t of [poll, typing, filesTimer, scrolled]) if (t) clearTimeout(t);
+  for (const t of [typing, filesTimer, scrolled]) if (t) clearTimeout(t);
 });
 
 // ── How an item is shown
@@ -406,7 +404,7 @@ function who(names: string[]): string {
 
         <!-- Notes on their own, in the items' place: as an item's are. -->
         <div v-if="collection === ON_THEIR_OWN" class="library-items">
-          <NoteList v-if="refs" :ctx="ctx" :nav="nav" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => (links = l)" />
+          <NoteList v-if="refs" :ctx="ctx" :nav="nav" :refs="refs" :notes="ownNotes" :links="links" @links="(l) => linksAsked.set(l)" />
         </div>
         <ol v-else ref="list" class="library-items" data-testid="library-items" @scroll.passive="onScroll">
           <li v-for="it in items" :key="it.id" class="library-item" :class="{ 'library-item-open': selected === it.id }" :data-testid="`library-item:${it.id}`">
@@ -419,7 +417,7 @@ function who(names: string[]): string {
           <li v-if="!items.length && !loading && copy?.updated" class="library-note">{{ text || collection ? S.nothingFound : S.nothing }}</li>
           <!-- The next page asked for as this comes into view (and More, where that does not come about). -->
           <li v-if="items.length < total" ref="end" data-testid="library-end">
-            <button type="button" class="library-more" :disabled="loading" data-testid="library-more" @click="loadItems(true)">{{ loading ? S.loading : S.more }}</button>
+            <button type="button" class="library-more" :disabled="loading" data-testid="library-more" @click="more">{{ loading ? S.loading : S.more }}</button>
           </li>
         </ol>
 

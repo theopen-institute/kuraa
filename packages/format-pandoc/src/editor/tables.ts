@@ -417,30 +417,57 @@ const MENU: { label: string | ((span: Span) => string); testid: string; run: Com
 
 interface MenuItem { label: string; testid: string; run?: () => void; danger?: boolean; divided?: boolean }
 
-/** The word at a place in the text (letters, with apostrophes and hyphens inside it), and where it is; null if none. */
+/**
+ * Whether the platform's word breaker can be used: a page's always can. A Node built with ICU's English data alone
+ * (`small-icu`, 0135) crashes outright on making one (signal 11, which no `try` catches: see search's analyze.ts), so
+ * it is not even tried there; a word is found by its letters instead (FALLBACK_WORD).
+ */
+const hasWordBreaker = (): boolean =>
+  !(globalThis as { process?: { config?: { variables?: { icu_small?: unknown } } } }).process?.config?.variables?.icu_small && typeof Intl.Segmenter === 'function';
+let wordBreaker = hasWordBreaker();
+/** For tests: as where there is no word breaker (false), or as it is here (null). */
+export function useWordBreaker(on: boolean | null): void {
+  wordBreaker = on ?? hasWordBreaker();
+}
+let segmenter: Intl.Segmenter | null = null;
+
+/** A word where there is no word breaker: letters, marks and digits, with apostrophes inside it (as ICU's: `bee’s`, not `-like`). */
+const FALLBACK_WORD = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
+
+/** The words of a text and where each is: by the platform's word breaker, or FALLBACK_WORD where there is none or it fails. */
+function wordsOf(text: string): { index: number; segment: string }[] {
+  if (wordBreaker) {
+    try {
+      segmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
+      return [...segmenter.segment(text)].filter((w) => w.isWordLike);
+    } catch {
+      wordBreaker = false;
+    }
+  }
+  return [...text.matchAll(FALLBACK_WORD)].map((m) => ({ index: m.index, segment: m[0] }));
+}
+
+/**
+ * The word at a place in the text, and where it is; null if none (between words, or no letters in it). The word as the
+ * platform's word breaker finds it (Intl.Segmenter: words in Chinese, Japanese and Thai too, which have no spaces
+ * between them), in the textblock's whole text, so a word partly in bold or a link is the whole word. Anything else in
+ * the line (an image, a citation) is no part of a word. A place at a word's edge is in it: its start first, then its end.
+ */
 export function wordAt(doc: PMNode, pos: number): { word: string; from: number; to: number } | null {
   const $pos = doc.resolve(pos);
   const parent = $pos.parent;
   if (!parent.isTextblock) return null;
-  // The text node the place is in or at the edge of.
-  let found: { text: string; start: number } | null = null;
-  parent.forEach((child, offset) => {
-    if (found || !child.isText) return;
-    const start = $pos.start() + offset;
-    if (start <= pos && pos <= start + child.nodeSize) found = { text: child.text!, start };
+  // One character for each place in the line: its text, and U+FFFC for each place of anything else.
+  let text = '';
+  parent.forEach((child) => {
+    text += child.isText ? child.text! : '￼'.repeat(child.nodeSize);
   });
-  if (!found) return null;
-  const { text, start } = found as { text: string; start: number };
-  const letter = /[\p{L}\p{M}'’-]/u;
-  let a = pos - start;
-  let b = a;
-  while (a > 0 && letter.test(text[a - 1]!)) a--;
-  while (b < text.length && letter.test(text[b]!)) b++;
-  // Not ending or starting with an apostrophe or hyphen ('quoted', -dash).
-  while (a < b && /['’-]/.test(text[a]!)) a++;
-  while (b > a && /['’-]/.test(text[b - 1]!)) b--;
-  if (a === b || !/\p{L}/u.test(text.slice(a, b))) return null;
-  return { word: text.slice(a, b), from: start + a, to: start + b };
+  const start = $pos.start();
+  const at = pos - start;
+  const words = wordsOf(text);
+  const w = words.find((w) => w.index <= at && at < w.index + w.segment.length) ?? words.find((w) => w.index + w.segment.length === at);
+  if (!w || !/\p{L}/u.test(w.segment)) return null;
+  return { word: w.segment, from: start + w.index, to: start + w.index + w.segment.length };
 }
 
 /** A misspelled word's lines for the menu: its suggestions (each replacing it), then Add to Dictionary. None if it is spelled right, or the spell checker cannot be asked. */

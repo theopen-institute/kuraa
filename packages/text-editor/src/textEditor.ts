@@ -5,6 +5,7 @@
 // component's, which loads it and keeps it (the Library writes it to Zotero).
 import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
+import { dropMarker } from './dropMarker.js';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { EditorState } from 'prosemirror-state';
@@ -35,7 +36,7 @@ export function mountTextEditor(
   const stateOf = (text: string) => EditorState.create({
     schema: type.schema,
     doc: type.parse(text).doc,
-    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...headerPlugins(type, ctx), history(), historyKeys(steps), gapCursor(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
+    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...headerPlugins(type, ctx), history(), historyKeys(steps), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
   });
   // Its language (0274): told once from the text it opens with, unknown until then.
   let language: string | null = null;

@@ -1202,6 +1202,9 @@ export class Hub {
       youJoin: async (src) => this.you?.join(src),
       deviceName: async () => (await this.deviceName()).name,
       peers: this.peerOptions(),
+      // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
+      // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
+      ...(this.opaque ? { opaque: this.opaque } : {}),
     };
     return { options, log: (m: string) => this.log(m) } as unknown as Host;
   }

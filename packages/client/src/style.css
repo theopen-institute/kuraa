@@ -717,6 +717,11 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .invite .segmented { justify-self: start; }
 .invite .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
 /* A pairing code shown (PairingCode.vue, 0171): three words, read out or typed. */
+/* A link made, offered two ways (0513): to send for later, and as words for now. */
+.invite-way { display: grid; gap: var(--sp-8); }
+.invite-way + .invite-way { padding-top: var(--sp-12); border-top: 1px solid var(--border); }
+.invite-way h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.invite-way .pairing-words { margin: 0; }
 .pairing-words { display: block; margin: 8px 0; padding: var(--sp-12); border: 1px dashed var(--border); border-radius: var(--r-8); font-size: var(--fs-22); font-weight: 600; line-height: 1.3; word-spacing: 0.2em; text-align: center; user-select: all; }
 .pairing-words.done { opacity: 0.45; }
 /* The row that opens the links made here, and their panel: a section for each state. */

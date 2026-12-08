@@ -911,7 +911,9 @@ export const S = {
     anyoneAbout: 'Anyone with the link can join, until it expires or you revoke it.',
     until: (when: string) => `until ${when}`,
     noExpiry: 'with no expiry',
-    linkFor: (once: boolean, until: string) => (once ? `The link, for one person, ${until}` : `The link, for anyone with it, ${until}`),
+    /** The link made, for someone to join whenever they like (0513). */
+    later: 'To join later: send them this link',
+    laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Join from an invite link.`,
     howToUse: 'They add it under Add a workspace… › Join from an invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */
@@ -930,8 +932,12 @@ export const S = {
     making: 'Making…',
     make: 'Make the link',
     another: 'Make another',
-    showWords: 'Show as words',
-    wordsAbout: 'Or read these words out while both computers have Kuraa open. They type them under Add a workspace… › Join from an invite link.',
+    /** The same link as three words, shown as soon as it is made, for someone with Kuraa open now (0513). */
+    now: 'To join right now: read them these words',
+    wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Join from an invite link.',
+    /** Once the words were stopped. */
+    nowAbout: 'Three words to read out, for someone with Kuraa open now.',
+    showWords: 'Show the words',
   },
 
   // Pairing words (0171): a line shown as three words for another computer to type, while both are online.

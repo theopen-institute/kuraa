@@ -122,7 +122,10 @@ connected and, for one of your own, **Remove…** (the same dialog as Settings �
 an admin, **Block…** beside someone else's (blocking its key, for good), and
 **Remove from workspace…** (they can be invited back). Admins have **Invite people…**, at the foot of
 People, which makes
-invite links; its **Links made here** opens the ones this computer made, under Still working, Used,
+invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
+join right now*, the same link as three words to read out while both computers have Kuraa open, typed under Add a
+workspace… › Join from an invite link
+([0171](../decisions/0171-pairing-words.md), [0513](../decisions/0513-invite-words-at-once.md)). Its **Links made here** opens the ones this computer made, under Still working, Used,
 Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
 with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace

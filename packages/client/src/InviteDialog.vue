@@ -9,7 +9,10 @@
 // whether it was used, and by whom. Whoever joins may change everything, or
 // only read it (0508: not among the people chosen to change it); the first link
 // for someone who only reads, where everyone could change everything, asks first,
-// as whoever joins by a link made before reads only after it.
+// as whoever joins by a link made before reads only after it. A link made is
+// offered two ways, each saying when it serves (0513): the link, to send for
+// someone to join later, and the same link as three words (0171), made at once,
+// to read out to someone joining now.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import type { ShareService } from '@kuraa-writer/platform-kit';
@@ -47,7 +50,7 @@ const made = shallowRef<{ code: string; once: boolean; expires: number } | null>
 const links = shallowRef<InviteLinkInfo[]>([]);
 const busy = ref(false);
 const copied = ref(false);
-/** The link made shown as a pairing code's words (0171), for someone with Kuraa open now. */
+/** The link made shown as a pairing code's words (0171), for someone with Kuraa open now: at once, as it is made (0513); Stop hides them. */
 const words = ref(false);
 const pairing = computed<PairingSource | null>(() => {
   const line = made.value?.code;
@@ -87,6 +90,7 @@ async function create() {
     const r = await props.api.createLink({ hours: EXPIRY[expiry.value]!.hours, once: forWhom.value === 'one', role: asAdmin.value && forWhom.value === 'one' && !reading.value ? 'admin' : 'member', changes: !reading.value });
     if (reading.value) changers.value = 'chosen';
     made.value = { code: r.link, once: r.once, expires: r.expires };
+    words.value = true;
     await loadLinks();
   } catch (e) {
     error.value = e;
@@ -199,13 +203,27 @@ function escape() {
         </p>
       </template>
 
+      <!-- Two ways in (0513): the link, sent for later; its words, read out for now. -->
       <template v-else>
-        <label class="field">
-          <span>{{ S.invite.linkFor(made.once, until) }}</span>
-          <textarea :value="made.code" readonly rows="4" spellcheck="false" data-testid="invite-code" @focus="($event.target as HTMLTextAreaElement).select()" />
-        </label>
-        <p class="naming-hint">{{ S.invite.howToUse }}</p>
-        <PairingCode v-if="words && pairing" :source="pairing" :about="S.invite.wordsAbout" @close="words = false" />
+        <section class="invite-way" data-testid="invite-later" aria-labelledby="invite-later-title">
+          <h3 id="invite-later-title">{{ S.invite.later }}</h3>
+          <p class="naming-hint">{{ S.invite.laterAbout(made.once, until) }}</p>
+          <textarea :value="made.code" readonly rows="3" spellcheck="false" aria-labelledby="invite-later-title" data-testid="invite-code" @focus="($event.target as HTMLTextAreaElement).select()" />
+          <div class="menu-actions">
+            <button v-if="props.share?.can({ text: made.code })" type="button" data-testid="invite-share" @click="shareLink">{{ S.common.share }}</button>
+            <button type="button" data-testid="invite-copy" @click="copy">{{ copied ? S.common.copied : S.common.copy }}</button>
+          </div>
+        </section>
+        <section class="invite-way" data-testid="invite-now" aria-labelledby="invite-now-title">
+          <h3 id="invite-now-title">{{ S.invite.now }}</h3>
+          <PairingCode v-if="words && pairing" :source="pairing" :about="S.invite.wordsAbout" @close="words = false" />
+          <template v-else>
+            <p class="naming-hint">{{ S.invite.nowAbout }}</p>
+            <div class="menu-actions">
+              <button type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>
+            </div>
+          </template>
+        </section>
       </template>
 
       <button v-if="links.length" type="button" class="invite-links-open" data-testid="invite-links-open" @click="listing = true">
@@ -222,9 +240,6 @@ function escape() {
         </template>
         <template v-else>
           <button type="button" @click="made = null">{{ S.invite.another }}</button>
-          <button v-if="!words" type="button" data-testid="invite-words" @click="words = true">{{ S.invite.showWords }}</button>
-          <button v-if="props.share?.can({ text: made.code })" type="button" data-testid="invite-share" @click="shareLink">{{ S.common.share }}</button>
-          <button type="button" data-testid="invite-copy" @click="copy">{{ copied ? S.common.copied : S.common.copy }}</button>
           <button type="button" class="primary" @click="emit('close')">{{ S.common.done }}</button>
         </template>
       </div>

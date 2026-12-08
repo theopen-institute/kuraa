@@ -1,4 +1,4 @@
-# 0551 · Fields under the title in the document's face
+# 0553 · Fields under the title in the document's face
 
 > Revises [0375](0375-a-sets-fields-under-the-title.md)'s type: the line under a document's title is drawn in the
 > document's face, not the app's.

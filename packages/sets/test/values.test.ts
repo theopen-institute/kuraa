@@ -65,6 +65,11 @@ describe('a set’s values', () => {
     expect(order('due', true)).toBe('a.md b.md c.md');
     expect(order('title', false)).toBe('a.md c.md b.md');
     expect(order('done', false)).toBe('b.md c.md a.md');
+    // A checkbox with no default: those not checked are unchecked, not without a value, so the order turns either way.
+    const OPEN = [prop('done', 'checkbox')];
+    const open = (descending: boolean) => sorted([A, B, C], { key: 'done', descending }, OPEN, titleOf).map((i) => i.path).join(' ');
+    expect(open(false)).toBe('b.md c.md a.md');
+    expect(open(true)).toBe('a.md b.md c.md');
     expect(sorted([C, A, B], null, PROPS, titleOf).map((i) => i.path).join(' ')).toBe('c.md a.md b.md');
   });
 

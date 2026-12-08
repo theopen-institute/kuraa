@@ -386,6 +386,40 @@ test('the workspaces open by their places in the order, the first by ⌃⌘1 in 
   }
 });
 
+test('another workspace opened in Settings, by its key or the chooser, Settings staying open on it at the same section (0552)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-switch-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name }),
+  });
+  expect((await add('Thesis')).status).toBe(201);
+  expect((await add('Fieldwork')).status).toBe(201);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await openSettings(page);
+    await expect(page.getByTestId('settings-workspace-name')).toHaveText('Thesis');
+    await expect(page.getByTestId('settings-switch-workspace')).toHaveValue('thesis');
+
+    // Its key, with Settings open: Settings stays, at Workspace, now Fieldwork's; the page behind follows.
+    await page.keyboard.press('Control+Meta+2');
+    await expect(page.getByTestId('settings-workspace-name')).toHaveText('Fieldwork');
+    await expect(page.getByTestId('settings-window')).toBeVisible();
+    await expect(page.getByTestId('settings-switch-workspace')).toHaveValue('fieldwork');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+
+    // The chooser at the list's foot, from another section: it stays there.
+    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('settings-switch-workspace').selectOption('thesis');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await expect(page.getByTestId('settings-tab-components')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('settings-tab-workspace')).toContainText('Thesis');
+  } finally {
+    await hub.close();
+  }
+});
+
 test('a workspace taken off with its folder, and one deleted: each folder kept where there is no Trash, and said (0545)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-delete-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });

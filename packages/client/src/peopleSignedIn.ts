@@ -1,5 +1,5 @@
 // Several people signed in at once on one device (0479, step 5): who is, for Settings › You (everyone signed in, this
-// window's person said, each other shown when chosen; Sign in someone else…) and the window's colour band. Not in the
+// window's person said, each other shown when chosen; Sign in to another account…) and the window's colour band. Not in the
 // header's menu, which picks workspaces alone: the app's People menu, on a computer, and Settings have them.
 // Where the app has a window for each person (a computer's), or shows everyone's page in its one window, switching to
 // theirs (a phone's, step 6); elsewhere (a browser), nothing is said of them.
@@ -28,7 +28,7 @@ export async function showPerson(hub: HubApi, here: PeopleHere | null, folder: s
 }
 
 /**
- * Someone signed in beside the others (Sign in someone else…): their page in this window where the app has one, and
+ * Someone signed in beside the others (Sign in to another account…): their page in this window where the app has one, and
  * true; else (their window opened by the app) false, for who is signed in to be asked again.
  */
 export function signedInBeside(here: PeopleHere | null, page: PersonPage): boolean {

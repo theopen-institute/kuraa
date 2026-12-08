@@ -1228,7 +1228,8 @@ export class PeerNode {
 
   /** The base opened, or made, and given the records it lacks (0504): after records taken or made here. */
   private keepBase(): void {
-    if (!this.closing) void this.keeping.ensure().catch((e: Error) => this.logUnlessClosing(e));
+    // Not while joining: the host that starts after opens it (one program at a time holds a base).
+    if (!this.closing && !this.o.joining) void this.keeping.ensure().catch((e: Error) => this.logUnlessClosing(e));
   }
 
   private async heard(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {

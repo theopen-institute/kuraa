@@ -20,7 +20,7 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { judge, policyEntry, readRecord, recordKey, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
@@ -30,7 +30,7 @@ import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type Works
 import { latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, person0, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
-import { BASE_KINDS } from './policyOrder.js';
+import { BASE_KINDS, movingOrder } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
 
@@ -752,10 +752,12 @@ export class Identity {
     const old = await this.policy();
     const perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     const spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'link', 'revoke-link'];
+    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'link', 'revoke-link', 'base'];
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
       await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
+      // The base and its order too (0504): the workspace's policy begins again, in a base of its own.
+      await this.store.forgetOrder();
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
       await rm(this.inviting.linksFile, { force: true });
@@ -786,10 +788,16 @@ export class Identity {
     // From the base's order where there is one (0504): what is in it alone counts, each judged where it fell.
     const order = await this.store.order();
     const inOrder = !!pin && !!order?.records.some((r) => r.subject === pin);
-    const from = inOrder ? order!.records : records;
+    // And after it, what has come here that is not in it yet (no device here writes yet, or none that writes has
+    // appended it): a change takes effect as it arrives, and is put in its place in the order once there.
+    let from = records;
+    if (inOrder) {
+      const inIt = new Set(order!.records.map(recordKey));
+      from = [...order!.records, ...movingOrder(records.filter((r) => !inIt.has(recordKey(r))), ws?.id ?? '')];
+    }
     const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${inOrder ? 'order' : ''}\0`).update(from.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) return this.policyMemo.policy;
-    const policy = inOrder ? Promise.resolve(policyInOrder(order!.records, ws?.id ?? '', pin)) : this.evaluatePolicy(records, ws?.id ?? '', pin);
+    const policy = inOrder ? Promise.resolve(policyInOrder(from, ws?.id ?? '', pin)) : this.evaluatePolicy(records, ws?.id ?? '', pin);
     this.policyMemo = { key, policy };
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;

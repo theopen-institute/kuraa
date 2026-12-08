@@ -2,7 +2,7 @@
 // computer's user: read again only when another process changed the file, kept many at once and written down once
 // (batch), and what they hold looked up (recordIndex.ts) as each is kept. Which records Identity takes is its own
 // (records.ts, judge); this keeps them, and keeps only the latest of what says the same.
-import { readFile, rename } from 'node:fs/promises';
+import { readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { makeFolderIn } from '../files.js';
 import { writePrivate } from '../keys.js';
@@ -55,6 +55,12 @@ export class RecordStore {
     }
     this.orderCache = stamp ? { stamp, value } : null;
     return value;
+  }
+
+  /** Forget the base's order (a workspace started afresh, 0138): none until a base is kept again. */
+  async forgetOrder(): Promise<void> {
+    await rm(this.orderFile, { force: true });
+    this.orderCache = null;
   }
 
   /** Write the base's order down (the host keeping the base, as it changes), for every process here to read. */

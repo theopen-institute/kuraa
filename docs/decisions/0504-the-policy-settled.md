@@ -127,8 +127,9 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
 3. **The policy from the base**: **the base orders; gossip still delivers.** A device joining is not a writer until
    its join is in the order, so its records must reach the base through one: the records of who is who and the
    policy's operations still travel by gossip as now, and every writer appends those it holds that the base lacks
-   (twice is harmless: the first counts). Only what is in the order counts for the policy (step 1 over it), never
-   what has come by gossip alone. In detail:
+   (twice is harmless: the first counts). The policy is worked out by step 1 over the order, and after it over what
+   has come but is not in it yet: a change takes effect as it arrives, and takes its place once in the order, where
+   what is settled is never judged otherwise. In detail:
    - A device's `signs` record names its log in the base (`writer`). The writers are the devices in the workspace (as
      the order so far says), by the log each names; the indexers, the workspace's servers in the order they came,
      else the owner's devices in the order they came, an odd number of them.
@@ -147,6 +148,16 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
    - **A device that writes appends at once** what it makes and what it takes by gossip, and works the policy out over
      the order it then has: a change takes effect where it is made, and a device let in by another counts on it as soon
      as its join arrives there (otherwise its first fetch, asked a moment later, was refused).
+   - **What has come counts at once, after the order**, even where no device here writes: a device just let in does
+     not write until its join is in the order, and the one that let it in may be gone by then (a link for anyone, its
+     maker away): a third device it lets in, and a change it makes (a copy of the workspace on the same computer
+     removing its key, 0138), must count all the same. Only the order's part is settled.
+   - **A device that finds itself out tells the others first** what it holds that they lack: the base's order may
+     say so before its own change has gone out.
+   - **Only the host keeps a base**, never a device still joining (the host started after it opens the same store).
+   - **Starting afresh lets go of the base** (0138): the workspace's policy begins again in a base of its own, made by
+     its owner's device; a base the workspace no longer names is closed, and its store taken away where another is
+     named.
    - **The order is kept whole**, not looked up in the records kept: those keep only the latest of what says the same
      (a renamed key's vouch), and a vouch moved later would change how an operation before it was judged.
    - **Removing the only indexer stops settling**: the workspace's one server, taken out by the owner, is cut off

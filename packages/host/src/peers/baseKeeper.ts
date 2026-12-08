@@ -5,7 +5,8 @@
 // the base lacks is appended, by whichever device here writes, so a device not yet writing reaches it through one.
 // One program at a time opens a base (RocksDB's lock): the host's node, never the command line.
 import { rm } from 'node:fs/promises';
-import { randomBytes } from '../crypto.js';
+import { join } from 'node:path';
+import { hashing, randomBytes } from '../crypto.js';
 import { serialQueue } from '../serial.js';
 import type { Identity } from './identity.js';
 import type { PeerLink } from './link.js';
@@ -15,6 +16,12 @@ import { recordKey, type MemberRecord } from './records.js';
 import { latestBy } from './recordIndex.js';
 import type { BaseOrder } from './recordStore.js';
 import { recordsKey } from './who.js';
+
+/** How long closing waits for the base before going on (ms). */
+const CLOSE_MS = 5000;
+
+/** A base's store: its own folder beside the records, named by its key's hash (every device names it alike). */
+const storeFor = (stateDir: string, encryptionKey: string) => join(baseDir(stateDir), hashing('sha256').update(encryptionKey).digest('hex').slice(0, 16));
 
 export interface BaseKeeperContext {
   identity: Identity;
@@ -53,6 +60,12 @@ export class BaseKeeper {
   ensure(): Promise<void> {
     return this.run(async () => {
       if (this.closed) return;
+      // One the workspace no longer names (started afresh; begun again, step 4): closed, and the one it names opened.
+      if (this.base) {
+        const named = await this.ctx.identity.baseRecord();
+        if (named && named.subject !== this.base.key) await this.closeNow(true);
+        else if (!named && !(await this.ctx.identity.baseOrder())) await this.closeNow(false);
+      }
       if (!this.base) await this.openNow();
       if (this.base) await this.relay();
     });
@@ -69,14 +82,40 @@ export class BaseKeeper {
     }
   }
 
-  close(): Promise<void> {
+  /**
+   * Close the base, not waiting for work under way (an append, a read, which closing it ends), nor long for the base
+   * itself: whatever it holds up, the node goes on closing (its links, its share of the DHT node).
+   */
+  async close(): Promise<void> {
     this.closed = true;
-    this.ctx.identity.baseWriter = null;
-    return this.run(async () => {
-      await this.base?.close();
-      this.base = null;
-    });
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => (timer = setTimeout(() => {
+      this.ctx.log('peers: the workspace\'s base took long to close; going on');
+      resolve();
+    }, CLOSE_MS)));
+    try {
+      await Promise.race([this.closeNow(false), late]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
+
+  /** Close the base; `away`: and take its store away (the workspace names another, or none). */
+  private async closeNow(away: boolean): Promise<void> {
+    const base = this.base;
+    if (!base) return;
+    this.base = null;
+    this.ctx.identity.baseWriter = null;
+    this.read_ = null;
+    this.indexer = false;
+    this.appended.clear();
+    await base.close();
+    if (away && this.dir) await rm(this.dir, { recursive: true, force: true });
+    this.dir = null;
+  }
+
+  /** Where the open base is kept: a folder of its own for each base (step 4 begins one beside another). */
+  private dir: string | null = null;
 
   private async openNow(): Promise<void> {
     const id = this.ctx.identity;
@@ -86,18 +125,18 @@ export class BaseKeeper {
     const log = (m: string) => this.ctx.log(`peers: ${m}`);
     const named = await id.baseRecord();
     if (named) {
-      this.base = await PolicyBase.open(baseDir(this.ctx.stateDir), { bootstrap: named.subject, encryptionKey: named.encryptionKey!, members, log });
+      this.dir = storeFor(this.ctx.stateDir, named.encryptionKey!);
+      this.base = await PolicyBase.open(this.dir, { bootstrap: named.subject, encryptionKey: named.encryptionKey!, members, log });
     } else {
       // None named: made by the owner's device, under a genesis (0504).
       if (!(await id.pin())) return;
       const policy = await id.policy();
       const key = await id.signingKeyOf(this.ctx.self());
       if (!policy.owner || !key || (await id.personOfKey(key)) !== policy.owner) return;
-      const dir = baseDir(this.ctx.stateDir);
-      // Anything there was never named (made, and stopped before it was): begun again.
-      await rm(dir, { recursive: true, force: true });
       const encryptionKey = randomBytes(32).toString('hex');
+      const dir = storeFor(this.ctx.stateDir, encryptionKey);
       const base = await PolicyBase.open(dir, { bootstrap: null, encryptionKey, members, log });
+      this.dir = dir;
       await id.decide('base', base.key, { encryptionKey });
       this.base = base;
       await id.nameWriter(base.writerKey);
@@ -105,6 +144,8 @@ export class BaseKeeper {
       for (const r of movingOrder(await id.records(), ws.id)) await this.append(r);
       this.ctx.log(`peers: the workspace's base made (${base.key.slice(0, 8)}…): its policy settled from here on`);
     }
+    // Closed while it opened: closed again at once.
+    if (this.closed) return void (await this.closeNow(false));
     const base = this.base!;
     id.baseWriter = async (list) => {
       if (this.closed || this.base !== base || !base.writable) return null;
@@ -126,8 +167,8 @@ export class BaseKeeper {
 
   /** Append the records held here that the base lacks (writing only once it is a writer), who is who first. */
   private async relay(): Promise<void> {
-    const base = this.base!;
-    if (!base.writable) return;
+    const base = this.base;
+    if (!base?.writable) return;
     const ws = await this.ctx.identity.workspace();
     if (!ws) return;
     const have = new Set(recordsIn(await base.order(), ws.id).map(recordKey));

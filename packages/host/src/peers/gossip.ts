@@ -224,6 +224,9 @@ export class Gossip {
     if (removed.has(this.ctx.myKey()) && this.ctx.joining() && !this.ctx.joinedIn()) return;
     if (removed.has(this.ctx.myKey())) {
       this.ctx.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
+      // The others told first what this device made or took that they lack (its own key dropped here, 0138: found
+      // out by the base's order before the change itself had gone out).
+      await this.membersChanged(link).catch(() => undefined);
       await this.ctx.close();
       return;
     }

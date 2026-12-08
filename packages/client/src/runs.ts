@@ -173,6 +173,8 @@ export class ChunkRunner {
   async load(): Promise<void> {
     const r = await this.api.runs(this.path);
     for (const run of [...r.runs, ...r.pending]) if (!this.runs.has(run.id)) this.runs.set(run.id, run);
+    // Those this device asked another to run (0368), asked before this page loaded: its to stop still.
+    for (const id of r.asked ?? []) this.askedElsewhere.add(id);
     this.session = r.session;
     this.emit();
   }

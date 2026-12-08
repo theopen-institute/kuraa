@@ -2094,9 +2094,9 @@ export class Peers {
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
    * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation by a device still in (another device's, which every device takes alike: the latest).
+   * made since the revocation by a device still in (another device's, after it in the base's order: 0517).
    */
-  async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'>): Promise<boolean> {
+  async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;
     if ((await this.node.me())?.id === r.person) {
       await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
@@ -2104,7 +2104,7 @@ export class Peers {
     // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
     if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
     // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
-    if (await this.node.identity.secretSince(r.at)) return false;
+    if (await this.node.identity.secretSince(r)) return false;
     return this.secretAnewFor(r.subject);
   }
 

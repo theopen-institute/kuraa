@@ -107,6 +107,12 @@ export interface YourServersOptions {
 }
 
 const NOT_KEPT = 'Your settings are not kept by this host, so it keeps no servers of yours';
+/**
+ * How long the server is given to answer a claim, just paired: as long as its words were given to be found (a minute),
+ * not a routine request's 20 seconds, as the server was reached a moment before and a slow start here should not
+ * spend the words for nothing.
+ */
+const CLAIM_ASK_MS = 60_000;
 const ID = /^[0-9a-f]{64}$/;
 
 /** The hub's side: your servers listed, paired, changed, removed, and handed links; their owner and admins (0451). */
@@ -197,11 +203,20 @@ export class YourServers {
    */
   async pair(typed: string): Promise<ServerShown> {
     const o = await this.opened();
-    const line = readServerLine(await this.o.redeem(typed));
-    if (!line?.claim) throw new HttpError(400, 'Those words did not carry a server this app reads: update the server, or the app');
+    // One DHT node from the words to the claim: the claim does not start one afresh.
+    const release = await (await talk()).holdDht(this.o.bootstrap());
+    let a: AddAnswer;
+    let line: ServerLine | null;
+    try {
+      line = readServerLine(await this.o.redeem(typed));
+      if (!line?.claim) throw new HttpError(400, 'Those words did not carry a server this app reads: update the server, or the app');
+      a = await this.ask(line, o.person, { t: 'claim', claim: line.claim }, CLAIM_ASK_MS);
+    } finally {
+      await release();
+    }
     const { claim, ...rest } = line;
+    void claim;
     const before = o.servers.find((x) => x.key === line.key);
-    const a = await this.ask(line, o.person, { t: 'claim', claim });
     if (a.t !== 'claimed') throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
     const s: YourServer = {
       ...rest,

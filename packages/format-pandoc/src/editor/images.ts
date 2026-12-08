@@ -195,6 +195,22 @@ class ImageView implements NodeView {
     });
   }
 
+  /**
+   * Its label, asked for (0501): `fig-` and its file's name offered for one it has not, kept to a label Quarto reads (letters,
+   * digits, `-`, `_`, `fig-` before it if left out); nothing takes it away.
+   */
+  private label() {
+    if (!this.view.editable) return;
+    const parts = parseAttrs(String(this.node.attrs.attrs ?? ''));
+    const stem = String(this.node.attrs.src).split(/[\\/]/).pop()!.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+    void this.ctx.ui.askText('Its label, to number it as a figure and refer to it as @fig-… (nothing: not numbered)', parts.id || `fig-${stem || 'figure'}`, 'Save').then((value) => {
+      if (value === null || this.view.isDestroyed) return;
+      const clean = value.trim().replace(/^[@#]/, '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+      const id = !clean ? '' : clean.startsWith('fig-') ? clean : `fig-${clean}`;
+      this.setAttrs(formatAttrs({ ...parseAttrs(String(this.node.attrs.attrs ?? '')), id }));
+    });
+  }
+
   /** Change its attribute text (its width, its place), as one edit; it stays selected unless `select` is false. */
   private setAttrs(attrs: string, select = true) {
     const pos = this.getPos();
@@ -288,6 +304,8 @@ class ImageView implements NodeView {
     }
     button('Rotate', 'Turn it a quarter clockwise (the picture itself is kept as it is)', 'image-rotate', () => this.rotate());
     button('Describe…', 'Describe the image (its alt text, and its caption when it is alone on its line)', 'image-describe', () => this.describe());
+    // Its label, to number it and refer to it (0501): `{#fig-harbour}`, `@fig-harbour`.
+    button('Label…', 'Number it as a figure, to refer to it as @fig-…', 'image-label', () => this.label());
     // Its file, seen whole and zoomed (0209), where it is one of the workspace's.
     if (this.workspaceFile()) button('Open', 'Open the image in a tab, to see it whole and zoom (⌘-click it)', 'image-open', () => this.openFile());
   }

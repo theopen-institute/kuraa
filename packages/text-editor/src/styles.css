@@ -325,6 +325,16 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 
 /* An inline atom shown as a chip (a citation, inline math, raw markup: nodeviews.ts' AtomView), double-clicked to edit. */
 .editor-atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
+/* Math typeset (0495): a formula in the line, in the text's colour, the chip only where it cannot be typeset (in the
+   deleted colour, why in its tooltip); a block's formula where its drawing would be, its TeX above it while edited. */
+.editor-atom.editor-atom-typeset { font: inherit; background: none; padding: 0 0.05em; border-radius: var(--r-4); }
+.editor-atom.editor-atom-typeset:hover, .ProseMirror-selectednode > .editor-atom.editor-atom-typeset, .editor-atom.editor-atom-typeset.ProseMirror-selectednode { background: var(--accent-soft); }
+.editor-atom.editor-atom-failed { color: var(--tok-deleted); }
+.editor-typeset .katex { font-size: 1.1em; }
+.editor-typeset .katex-display { margin: 0; }
+span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
+.editor-code-node.editor-typeset-math > .editor-code-drawing { cursor: text; padding: var(--sp-6) var(--sp-8); }
+.editor-typeset-defines { font: var(--fs-13)/1.4 var(--mono); color: var(--muted); text-align: left; }
 
 /* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
 .editor-chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }

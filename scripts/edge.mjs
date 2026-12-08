@@ -15,47 +15,21 @@
 // quicker). KURAA_SIGN_IDENTITY: the certificate to sign with (the keychain's one Developer ID Application, if unset).
 // The app is left in <worktree>/apps/tauri/src-tauri/target/release/bundle/macos/Kuraa.app.
 import { execFileSync } from 'node:child_process';
-import console from 'node:console';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { buildEnv, mainWorktree, run, voice } from './edge-worktree.mjs';
 
 const BUNDLE_ID = 'org.kuraa.desktop';
 const open = !process.argv.includes('--no-open');
-const say = (line) => console.log(`edge: ${line}`);
-const fail = (line) => {
-  console.error(`edge: ${line}`);
-  process.exit(1);
-};
-const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opts }).trim();
+const { say, fail } = voice('edge');
 
 if (process.platform !== 'darwin') fail('builds and runs the Mac app: run it on a Mac (elsewhere, see docs/wiki/Desktop-app.md).');
 
-// The repository whose local main is built, whichever of its worktrees this is run from.
-const repo = resolve(run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: import.meta.dirname }), '..');
-const git = (...args) => run('git', args, { cwd: repo });
-const main = git('rev-parse', '--verify', 'refs/heads/main');
 const dir = resolve(process.env.KURAA_EDGE_DIR || join(homedir(), 'Library/Caches/kuraa-edge'));
-
-// The worktree, made once and moved to main's commit each time.
-git('worktree', 'prune');
-const registered = git('worktree', 'list', '--porcelain')
-  .split('\n')
-  .filter((l) => l.startsWith('worktree '))
-  .map((l) => realpathSync.native(l.slice('worktree '.length)));
-if (existsSync(dir) && registered.includes(realpathSync.native(dir))) {
-  const changed = run('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: dir });
-  if (changed) fail(`${dir} has changes of its own; it only builds main. Undo them (git -C "${dir}" checkout .) and run it again.`);
-  run('git', ['checkout', '--quiet', '--detach', main], { cwd: dir });
-} else if (existsSync(dir)) {
-  fail(`${dir} is there but is not a worktree of ${repo}: move it away, or set KURAA_EDGE_DIR.`);
-} else {
-  say(`making its worktree in ${dir} (the first build takes a while: Rust from the start)`);
-  git('worktree', 'add', '--quiet', '--detach', dir, main);
-}
-say(`building main at ${main.slice(0, 8)}: ${run('git', ['log', '-1', '--format=%s'], { cwd: dir })}`);
+const { main } = mainWorktree(dir, { say, fail, variable: 'KURAA_EDGE_DIR' });
 
 // Signed as the downloaded app is, where this keychain has its certificate.
 function identity() {
@@ -70,16 +44,9 @@ function identity() {
 }
 const sign = identity();
 
-const env = { ...process.env };
-// Never a release: it does not update itself, sign updates, or wait on notarizing.
-for (const name of ['KURAA_UPDATES', 'TAURI_UPDATER_PUBKEY', 'TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD',
-  'APPLE_KEYCHAIN_PROFILE', 'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID', 'APPLE_API_KEY', 'APPLE_API_KEY_ID', 'APPLE_API_ISSUER']) delete env[name];
+const env = buildEnv();
 if (sign) env.KURAA_SIGN_IDENTITY = sign;
 else delete env.KURAA_SIGN_IDENTITY;
-// On an Apple silicon Mac whose rustup proxy (~/.cargo/bin) is an Intel one, linking fails under Rosetta: the
-// arm64 toolchain first.
-const arm64 = join(homedir(), '.rustup/toolchains/stable-aarch64-apple-darwin/bin');
-if (process.arch === 'arm64' && existsSync(arm64)) env.PATH = `${arm64}:${env.PATH}`;
 
 const inherit = { cwd: dir, env, stdio: 'inherit' };
 execFileSync('pnpm', ['install', '--frozen-lockfile'], inherit);

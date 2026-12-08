@@ -12,6 +12,7 @@ pnpm --filter @kuraa-writer/tauri build:test   # the app the desktop tests drive
 pnpm test:e2e --project tauri           # those tests (KURAA_TAURI_BUILT=1: the app built already)
 node apps/tauri/scripts/test-linux.mjs  # the same on Linux, in a Podman container, from any computer
 pnpm edge                               # on a Mac: local main's app, built and opened as your own
+pnpm edge:ios                           # on a Mac: local main's iPhone app, built and installed on your iPhone
 ```
 
 **`pnpm edge`** runs the app as local `main` has it, as you, in place of the downloaded one (`scripts/edge.mjs`). It
@@ -22,6 +23,15 @@ keychain's Developer ID Application certificate (or `KURAA_SIGN_IDENTITY`), as t
 app's Keychain items without asking; signed ad hoc, the Keychain asks after each build. It says the last release's
 version. Quitting it and opening the downloaded app goes back to the release, though data written by newer code may
 not read the same there. `--no-open` builds it only.
+
+**`pnpm edge:ios`** does the same for the iPhone (`scripts/edge-ios.mjs`): it builds local `main` in a worktree of its
+own (`~/Library/Caches/kuraa-edge-ios`, or `KURAA_EDGE_IOS_DIR`), with libgit2 for iOS the first time and after it
+changes, then `apps/ios/build.mjs --device`. That signs it for development with your Apple team (the one on the keychain's
+Apple Development certificate, or `KURAA_APPLE_TEAM`), installs it on the iPhone paired with this Mac
+(`KURAA_IOS_DEVICE` names one, if several) and starts it. It has TestFlight's bundle id and team, so it replaces the
+app installed there, keeping its data and Keychain items; installing Kuraa from TestFlight again goes back to the
+release. It needs Xcode and Rust's iOS targets (`rustup target add aarch64-apple-ios aarch64-apple-ios-sim`).
+`--no-install` builds it only.
 
 It takes flags (on a Mac, `Kuraa.app/Contents/MacOS/Kuraa`; elsewhere the program):
 

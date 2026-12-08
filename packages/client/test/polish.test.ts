@@ -67,6 +67,12 @@ describe('keys', () => {
     const e = (key: string, code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) =>
       ({ key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
     expect(keyMatches(e('ø', 'KeyO', { metaKey: true, altKey: true }), 'Mod-Alt-o')).toBe(true);
+    // A letter by the layout, as the editor takes it: ⌃Y on a German keyboard (the key a US one has Z on) is ⌃Y, not ⌃Z.
+    expect(keyMatches(e('y', 'KeyZ', { ctrlKey: true }), 'Mod-z')).toBe(false);
+    expect(keyMatches(e('y', 'KeyZ', { ctrlKey: true }), 'Mod-y')).toBe(true);
+    expect(keyMatches(e('z', 'KeyY', { ctrlKey: true }), 'Mod-z')).toBe(true);
+    // A layout that is not Latin: by the physical key.
+    expect(keyMatches(e('я', 'KeyZ', { ctrlKey: true }), 'Mod-z')).toBe(true);
     expect(keyMatches(e('o', 'KeyO', { metaKey: true }), 'Mod-Alt-o')).toBe(false);
     expect(keyMatches(e('F', 'KeyF', { ctrlKey: true, shiftKey: true }), 'Mod-Shift-f')).toBe(true);
     expect(keyMatches(e('f', 'KeyF', { ctrlKey: true }), 'Mod-Shift-f')).toBe(false);

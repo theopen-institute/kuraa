@@ -42,7 +42,7 @@ async function openSettingsAnyhow(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-window')).toBeVisible();
 }
 
-test('Settings › Host: its features, each with its settings here, kept by the hub; not a workspace’s to switch', async ({ page }) => {
+test('Settings › Host: its features this device runs, each with its settings here, kept by the hub; not a workspace’s to switch', async ({ page }) => {
   const hub = await ownHub();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -50,7 +50,9 @@ test('Settings › Host: its features, each with its settings here, kept by the 
     await openSettings(page);
     await page.getByTestId('settings-tab-host').click();
     const device = page.getByTestId('settings-device');
-    for (const id of ['notifications', 'menu-bar', 'popup-menus', 'haptics']) await expect(device.getByTestId(`component:device-feature:${id}`)).toBeVisible();
+    await expect(device.getByTestId('component:device-feature:notifications')).toBeVisible();
+    // What a browser does not offer (the menu bar, the system's menus, touch feedback) is not listed here (0548).
+    for (const id of ['menu-bar', 'popup-menus', 'haptics']) await expect(device.getByTestId(`component:device-feature:${id}`)).toHaveCount(0);
     const on = device.getByTestId('device-feature-notifications');
     await expect(on).toBeChecked();
     // Its settings for this device, under its switch.

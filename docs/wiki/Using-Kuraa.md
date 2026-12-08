@@ -184,7 +184,7 @@ by the core, which refuses keys something else has ([0091](../decisions/0091-the
 Not every feature is a workspace's to switch. A few are about **the device**: the menu bar, pop-up menus, taps
 felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
 device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
-every device). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
+every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
 open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
 switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),

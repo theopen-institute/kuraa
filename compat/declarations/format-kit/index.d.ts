@@ -993,6 +993,13 @@ interface FormatViewContext {
      * pages calls it never.
      */
     layer?(page: PageLayer): (() => void) | void;
+    /**
+     * Open in… (0527): the file handed to another app on this device, as it is (a list of this computer's apps, a
+     * phone's Open In… sheet). Present only where the device can and the file is the workspace's, shown in its own tab:
+     * the view offers it then, with the words *Open in…*, where it has a bar of its own.
+     * @since shown.view 1.2
+     */
+    openIn?(): void;
 }
 /**
  * A page of a file shown, as a layer over it is given it (`FormatViewContext.layer`, 0426 H9): an element of its own

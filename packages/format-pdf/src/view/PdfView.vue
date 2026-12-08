@@ -39,6 +39,8 @@ const S = {
   zoomOut: 'Smaller',
   zoomIn: 'Larger',
   fitWidth: 'Fit width',
+  openIn: 'Open in…',
+  openInTitle: 'Open this PDF in another app',
   pdfFailed: (why: string) => `The PDF could not be shown: ${why}`,
   find: 'Find',
   findIn: 'Find in this PDF',
@@ -61,6 +63,8 @@ const props = defineProps<{
   place?: unknown;
   /** Put over each page as it is drawn (FormatViewContext.layer): the page, an element over it, its size in points, its scale and its share of the selection; returns how to take it away. */
   layer?: (page: PageLayer) => (() => void) | void;
+  /** Open in… another app (FormatViewContext.openIn, 0527), where the device can. */
+  openIn?: () => void;
 }>();
 const emit = defineEmits<{
   /** Its text, read (with `places`): what places in it are counted in. */
@@ -717,6 +721,7 @@ const step = (by: number) => {
       <button type="button" :aria-label="S.zoomIn" @click="step(0.25)">+</button>
       <button type="button" :aria-pressed="zoom === null" @click="zoom = null">{{ S.fitWidth }}</button>
       <button type="button" :aria-expanded="finding" :title="`${S.findIn} (${SAID.find})`" data-testid="pdf-find" :disabled="!pages" @click="openFind">{{ S.find }}</button>
+      <button v-if="openIn" type="button" :title="S.openInTitle" data-testid="pdf-open-in" @click="openIn?.()">{{ S.openIn }}</button>
     </div>
     <div v-if="finding" class="format-pdf-bar format-pdf-find" role="search" :aria-label="S.findIn" data-testid="pdf-find-bar" @mousedown="keepFocus">
       <input ref="findInput" v-model="query" data-testid="pdf-find-input" :placeholder="S.findIn" :aria-label="S.findIn" spellcheck="false">

@@ -11,4 +11,6 @@ export const S = {
   address: (label: string) => `The address for the ${label.toLowerCase()}`,
   add: 'Add',
   remove: 'Remove',
+  /** What git itself said about a sync that did not go through, folded away. */
+  details: 'Details',
 };

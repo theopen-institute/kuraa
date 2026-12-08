@@ -238,6 +238,42 @@ describe('your workspaces between two computers (0376)', () => {
     }, 30_000, 'the laptop to offer it back, from the desktop');
   });
 
+  it('copies two workspaces asked for at once, each from the computer that holds it', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const desktop = await computer(ada, 'Desktop');
+    await desktop.you.join((await laptop.you.source())!);
+    for (const name of ['Grant', 'Thesis']) {
+      const made = await laptop.call('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) });
+      expect(made.status).toBe(201);
+    }
+    let offered: { id: string; name: string }[] = [];
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: typeof offered }>('/hub/api/yours');
+      offered = r.status === 200 ? r.body.workspaces : [];
+      return offered.length === 2;
+    }, 60_000, 'the desktop to be offered both');
+
+    const copying = Promise.all(offered.map((w) => desktop.call<{ workspace?: { id: string; name: string; peers: boolean }; error?: string }>(`/hub/api/yours/${w.id}`, { method: 'POST' })));
+    // Listed as opening while they come; what is asked of one meanwhile (chosen in the menu, or the app's list read
+    // again as the other ends) waits until it is here, rather than being told there is no such workspace.
+    let opening: { id: string; name: string } | undefined;
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: { id: string; name: string; opening?: boolean }[] }>('/hub/api/workspaces');
+      opening = r.body.workspaces.find((w) => w.opening);
+      return !!opening;
+    }, 30_000, 'a copy listed as opening');
+    const asked = await desktop.call<{ name?: string; error?: string }>(`/w/${opening!.id}/api/workspace`);
+    expect([asked.status, asked.body.error]).toEqual([200, undefined]);
+    expect(asked.body.name).toBe(opening!.name);
+    const copied = await copying;
+    expect(copied.map((c) => [c.status, c.body.error])).toEqual([[201, undefined], [201, undefined]]);
+    expect(copied.map((c) => c.body.workspace!.name).sort()).toEqual(['Grant', 'Thesis']);
+    const list = await desktop.call<{ workspaces: { id: string; name: string }[] }>('/hub/api/workspaces');
+    expect(list.body.workspaces.map((w) => w.name).sort()).toEqual(['Grant', 'Thesis']);
+    expect((await desktop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
+  });
+
   it('keeps a workspace’s backup on the computer that copies it from your list, with nothing to add there (0422, 0440)', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');

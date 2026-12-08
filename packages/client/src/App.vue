@@ -68,6 +68,8 @@ import ContextMenu from './ContextMenu.vue';
 import HelpSheet from './HelpSheet.vue';
 import ReleaseNotesDialog from './ReleaseNotesDialog.vue';
 import DocumentMenu from './DocumentMenu.vue';
+import OpenInDialog from './OpenInDialog.vue';
+import { offerToDevice, openInWay } from './openIn.js';
 import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
@@ -262,6 +264,18 @@ function openPermissions(p: string) {
 /** The document's ⋯ menu, if open: where it opens (under its button). */
 /** The ⋯ menu, open under its button. */
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
+/** Open in… (0527): the file whose apps the dialog lists, on a computer whose host opens files. */
+const openInFor = ref<string | null>(null);
+/** How this device hands a file to another app, if it can (openIn.ts). */
+const openInWayOf = (p: string) => openInWay(p, !!workspace.value?.opensFiles, props.shell.platform ?? NO_PLATFORM);
+/** For the open file's ⋯ menu; a draft, not yet a file, is not offered (below). */
+const openInHow = computed(() => (path.value ? openInWayOf(path.value) : null));
+/** Open in…: Kuraa's list of this computer's apps, else the device's own sheet. */
+async function openInApp(p: string) {
+  const way = openInWayOf(p);
+  if (way === 'apps') openInFor.value = p;
+  else if (way) await offerToDevice(api.value, p, props.shell.platform ?? NO_PLATFORM, way).catch((e: unknown) => notify(S.openIn.failed(e instanceof Error ? e.message : String(e)), 'warn'));
+}
 const helpOpen = ref(false);
 /** The shortcuts sheet opened to change them (0526: Go to file's Change shortcuts…). */
 const helpChanging = ref(false);
@@ -1207,6 +1221,8 @@ const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, tre
 });
 // Files shown as they are (0198: a PDF): which, how each is drawn, a search match brought into view in one (shownFiles.ts).
 const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
+  // Open in… from a shown file's own bar (0527: a PDF's, an image's, a book's).
+  openIn: (p) => (openInWayOf(p) ? () => void openInApp(p) : null),
   api: () => api.value,
   shownTypes,
   views: () => allViews.value,
@@ -1844,6 +1860,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :format-bar="formatBar"
       :feature-menu="featureMenu()"
       :feature-footer="featureFooter()"
+      :open-in="!!openInHow && !drafts.has(path!)"
+      @open-in="void openInApp(path!)"
       @toggle-source="showSource = !showSource"
       @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
@@ -1862,6 +1880,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @close="helpOpen = false; helpChanging = false"
     />
     <ReleaseNotesDialog v-if="releaseNotes" :releases="releaseNotes" :restart="props.shell.restartToUpdate ? () => props.shell.restartToUpdate?.() : undefined" @close="releaseNotes = null" />
+    <OpenInDialog v-if="openInFor" :api="api" :path="openInFor" :name="openInFor === path ? fileName : null" @close="openInFor = null" />
     <PermissionsDialog v-if="permissionsFor" :api="api" :path="permissionsFor.path" :name="permissionsFor.name" @close="permissionsFor = null" @saved="(what) => { permissionsFor = null; notice = { kind: 'info', text: what }; void refreshTree(); loadAllAccess(); }" />
     <InviteDialog v-if="inviting" :api="api" :workspace="workspace?.name ?? S.app.thisWorkspace" :syncing="inviting.syncing" :share="shell.platform?.get('share')" @close="inviting = null; void loadHub(); void checkShared()" />
     <AddWorkspaceDialog

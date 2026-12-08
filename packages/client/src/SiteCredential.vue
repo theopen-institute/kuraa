@@ -6,7 +6,7 @@ import type { CredentialView, HostApi } from './api.js';
 import CredentialRow from './CredentialRow.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 
-const props = defineProps<{ api: HostApi; /** The online copy's address (https). */ url: string; /** Its component (the sync). */ component: string }>();
+const props = defineProps<{ api: HostApi; /** The online copy's address (https). */ url: string }>();
 
 const view = shallowRef<CredentialView | null>(null);
 const canConnect = shallowRef(false);
@@ -17,7 +17,10 @@ async function load() {
   canConnect.value = !!r?.canConnect;
   onServer.value = !!r?.onServer;
   // Not here (the host keeps no person's credentials): nothing shown.
-  view.value = r?.credentials.find((c) => c.kind === 'backups' && c.component === props.component && !!r.forUrl?.includes(c.name)) ?? null;
+  // By its name for this address's site (`online/<site>`): one token serves every backup there, whichever kind. Not by
+  // component: the host names a backup's credential by its feature (`sync-git`), the backup by its kind
+  // (`sync-git.git`), and matching the two hid the row everywhere, leaving no place to give a token.
+  view.value = r?.credentials.find((c) => c.kind === 'backups' && !!r.forUrl?.includes(c.name)) ?? null;
 }
 onMounted(() => {
   void load();

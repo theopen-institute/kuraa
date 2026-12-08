@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="format-pdf-file" data-testid="pdf-file">
-    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" :layer="ctx.layer" @ready="ready" @selection="selected" @mark="clicked" @point="(o) => pointListeners.forEach((fn) => fn(o))" @place="(p) => ctx.keep?.(p)" />
+    <PdfView v-if="blob" ref="view" :blob="blob" :title="ctx.name" :places="!!ctx.offer" :marks="marks" :place="ctx.place" :layer="ctx.layer" :open-in="ctx.openIn" @ready="ready" @selection="selected" @mark="clicked" @point="(o) => pointListeners.forEach((fn) => fn(o))" @place="(p) => ctx.keep?.(p)" />
     <div v-else-if="failed" class="format-pdf-file-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>
       <button type="button" data-testid="pdf-file-again" @click="load">{{ S.again }}</button>

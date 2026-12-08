@@ -18,6 +18,7 @@
 import type { BackupKind } from '@kuraa-writer/host-kit';
 import { BACKUP_NAME, shownUrl, type BackupChange, type StoredBackup } from './you.js';
 import { seatAddressRefused, type SyncGit } from './syncGit.js';
+import { errorKind, type ErrorKind } from './error-kinds.js';
 
 /** Your settings, as far as backups go (the hub's YouKeeper). */
 export interface BackupStore {
@@ -45,6 +46,8 @@ export interface BackupStanding {
   lastSync: string | null;
   /** Why the last sync with it did not go through, if it did not. */
   error: string | null;
+  /** What kind of error that is (0325: a sign-in refused, the server not reached …), where it is one the page has words for. */
+  errorKind?: ErrorKind;
   /** Syncing with it now. */
   busy: boolean;
   /** Commits here it does not have yet, as far as this device knows (from its last fetch or push); null if unknown. */
@@ -213,14 +216,19 @@ export class Backups {
   /** How each backup of this workspace stands. */
   async list(): Promise<BackupStanding[]> {
     const targets = await this.current();
-    return Promise.all([...targets.values()].map(async (t) => ({
-      name: t.backup.name,
-      kind: t.kind.key,
-      label: t.kind.kind.label,
-      url: t.backup.url,
-      ...(this.status.get(t.backup.name) ?? { lastSync: null, error: null, busy: false }),
-      pending: await this.pending(t.remote),
-    })));
+    return Promise.all([...targets.values()].map(async (t) => {
+      const s = this.status.get(t.backup.name) ?? { lastSync: null, error: null, busy: false };
+      const kind = s.error ? errorKind(s.error) : null;
+      return {
+        name: t.backup.name,
+        kind: t.kind.key,
+        label: t.kind.kind.label,
+        url: t.backup.url,
+        ...s,
+        ...(kind ? { errorKind: kind } : {}),
+        pending: await this.pending(t.remote),
+      };
+    }));
   }
 
   /** The names of this workspace's backups. */
@@ -414,8 +422,13 @@ export class Backups {
   }
 }
 
-/** Git's own answer, shortened, and where credentials come from. */
-function gitSays(r: { said: string }): string {
-  const why = r.said.trim().split('\n').filter((l) => !l.startsWith('To ') && l !== 'Done').slice(-2).join(' ');
+/**
+ * Git's own answer, shortened, and where credentials come from. Where Kuraa can say what to do (a site asking for a
+ * token), that comes first, a line of its own, and git's words after it: the page shows the first, the rest under Details.
+ */
+function gitSays(r: { said: string; hint?: string }): string {
+  const lines = r.said.trim().split('\n').filter((l) => !l.startsWith('To ') && l !== 'Done' && l !== r.hint);
+  if (r.hint) return `${r.hint}\n${lines.slice(-2).join(' ') || 'It did not go through.'}`;
+  const why = lines.slice(-2).join(' ');
   return `${why || 'It did not go through'}. Over https, Kuraa signs in with the token you gave it for the site; on a computer of yours, your own git sign-in (an SSH key, a credential helper) too.`;
 }

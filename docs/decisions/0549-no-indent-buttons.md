@@ -1,4 +1,4 @@
-# 0547 · No indent buttons on the formatting bar
+# 0549 · No indent buttons on the formatting bar
 
 > Revises [0315](0315-a-formatting-bar-on-touch-screens.md)'s and
 > [0396](0396-a-formatting-bar-over-the-text.md)'s buttons: Out a level and In a level are taken off the bar.

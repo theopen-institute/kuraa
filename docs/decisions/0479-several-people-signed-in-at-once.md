@@ -223,3 +223,10 @@ Each a merge of its own.
      page.
    - **Left for later**: the app starts at the window's person's page whoever was shown last; a link, a search result or
      a notification of someone else's says whose it is (step 3) rather than switching to their page.
+
+**Found in the Simulator (2026-12-08):** a phone signing in by its words (Add a device… typed on the computer, 0454)
+kept your identity and then failed at the settings key the answer carries: `keepSealKey` was called with no person's
+file, and on a device that keeps its people the default refuses (*whose keys are these?*). The answer threw, the
+computer was told *the other device did not finish*, and a minute later the phone made a store of your settings of its
+own instead of taking yours. Both routes that keep that key (a device vouched for; an identity's line pasted) now give
+the host's person's file, as the hub's own sign-in already did.

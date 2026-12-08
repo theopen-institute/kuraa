@@ -65,8 +65,9 @@ export const DOCUMENT_ICON: FileIcon = {
  * 7: a link to a document by its id, `<doc:k7f3q2>`, is an element of its own (0182).
  * 8: and `[doc:k7f3q2](doc:k7f3q2)`, which every Markdown reads as a link, its form kept (0182).
  * 9: and to a heading in it, `doc:k7f3q2#the-harbour` (0182).
+ * 10: display math with its label, `$$` … `$$ {#eq-x}`, is a block of math with its attributes (0496).
  */
-export const PANDOC_VERSION = 9;
+export const PANDOC_VERSION = 10;
 
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };

@@ -1,0 +1,134 @@
+// What a document numbers, and what refers to it, as Quarto has them (0496): a figure, table, equation, section or
+// theorem-like block labelled `{#fig-harbour}`, `{#tbl-…}`, `{#eq-…}`, `{#sec-…}`, `{#thm-…}`, and referred to as a
+// citation of its label, `@fig-harbour`, shown as "Figure 2". The file keeps Quarto's syntax; Kuraa's renders number
+// them as the editor does (render-pandoc's crossrefs.ts, on Pandoc's tree, keeps its own copy of the kinds).
+import type { Node as PMNode } from 'prosemirror-model';
+import { parseAttrs } from './attributes.js';
+
+/** The kinds a label's prefix names, as Quarto names them, and what each is called before its number. */
+export const CROSSREF_KINDS: Readonly<Record<string, string>> = Object.freeze({
+  fig: 'Figure',
+  tbl: 'Table',
+  eq: 'Equation',
+  sec: 'Section',
+  thm: 'Theorem',
+  lem: 'Lemma',
+  cor: 'Corollary',
+  prp: 'Proposition',
+  cnj: 'Conjecture',
+  def: 'Definition',
+  exm: 'Example',
+  exr: 'Exercise',
+});
+
+/** A label's kind, from its prefix (`fig-harbour`: `fig`), or null where it is no label Kuraa numbers. */
+export function crossrefKind(id: string): string | null {
+  const m = /^([a-z]+)-./.exec(id);
+  return m && Object.prototype.hasOwnProperty.call(CROSSREF_KINDS, m[1]!) ? m[1]! : null;
+}
+
+/** One thing numbered: its label, kind, number as shown (`2`, `2.1`, `1a`), caption where it has one, and place. */
+export interface Crossref {
+  id: string;
+  kind: string;
+  number: string;
+  /** Its caption's text, where it has one (a figure's description, a table's caption). */
+  caption: string;
+  pos: number;
+  /** A figure within a figure (a panel's), lettered: `(a)`. */
+  sub?: boolean;
+}
+
+/** A table's caption as written (`Table: Results {#tbl-results}`): its text, and its label. */
+export function tableCaption(raw: string): { text: string; id: string } {
+  const body = raw.replace(/^(Table)?:[ \t]+/, '');
+  const m = /\s*\{([^{}]*)\}\s*$/.exec(body);
+  const id = m ? parseAttrs(`{${m[1]}}`).id : '';
+  return { text: (m && id ? body.slice(0, m.index) : body).trim(), id };
+}
+
+/** A block's or image's label, from its attributes, where it is one Kuraa numbers. */
+function labelOf(attrs: unknown): string {
+  const id = parseAttrs(String(attrs ?? '')).id;
+  return id && crossrefKind(id) ? id : '';
+}
+
+const read = new WeakMap<PMNode, Map<string, Crossref>>();
+
+/**
+ * What a document numbers, by label, in its order: each kind counted on its own through the document; a section by
+ * its place among the headings (`2.1`); a figure within a figure lettered after its panel's number (`1a`). Read once
+ * for each state of the document.
+ */
+export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
+  const known = read.get(doc);
+  if (known) return known;
+  const out = new Map<string, Crossref>();
+  const counts = new Map<string, number>();
+  const next = (kind: string) => {
+    const n = (counts.get(kind) ?? 0) + 1;
+    counts.set(kind, n);
+    return n;
+  };
+  const sections: number[] = [];
+  /** The figure panel being read, and how many of its figures are lettered so far. */
+  let panel: { number: string; end: number; letters: number } | null = null;
+  const add = (id: string, c: Omit<Crossref, 'id' | 'kind'>) => {
+    if (!out.has(id)) out.set(id, { id, kind: crossrefKind(id)!, ...c });
+  };
+  doc.descendants((node, pos) => {
+    if (panel && pos >= panel.end) panel = null;
+    const name = node.type.name;
+    if (name === 'heading') {
+      const level = Number(node.attrs.level) || 1;
+      sections.length = level;
+      for (let i = 0; i < level - 1; i++) sections[i] ??= 0;
+      sections[level - 1] = (sections[level - 1] ?? 0) + 1;
+      const id = labelOf(node.attrs.attrs);
+      if (id && crossrefKind(id) === 'sec') add(id, { number: sections.join('.'), caption: node.textContent, pos });
+      return false;
+    }
+    if (name === 'image') {
+      const id = labelOf(node.attrs.attrs);
+      if (!id || crossrefKind(id) !== 'fig') return false;
+      if (panel) add(id, { number: `${panel.number}${String.fromCharCode(97 + panel.letters++)}`, caption: String(node.attrs.alt ?? ''), pos, sub: true });
+      else add(id, { number: String(next('fig')), caption: String(node.attrs.alt ?? ''), pos });
+      return false;
+    }
+    if (name === 'table') {
+      const { text, id } = tableCaption(String(node.attrs.caption ?? ''));
+      if (id && crossrefKind(id) === 'tbl') add(id, { number: String(next('tbl')), caption: text, pos });
+      return false;
+    }
+    if (name === 'math_display') {
+      const id = labelOf(node.attrs.attrs);
+      if (id && crossrefKind(id) === 'eq') add(id, { number: String(next('eq')), caption: '', pos });
+      return false;
+    }
+    if (name === 'fenced_div') {
+      const id = labelOf(node.attrs.attrs);
+      const kind = id ? crossrefKind(id) : null;
+      if (!id || !kind || kind === 'sec' || kind === 'eq') return true;
+      // A div's caption is its last paragraph, as Quarto reads a figure's or table's div.
+      const last = node.lastChild;
+      const caption = (kind === 'fig' || kind === 'tbl') && last?.type.name === 'paragraph' ? last.textContent : '';
+      const number = String(next(kind));
+      add(id, { number, caption, pos });
+      if (kind === 'fig' && !panel) panel = { number, end: pos + node.nodeSize, letters: 0 };
+      return true;
+    }
+    return node.isBlock;
+  });
+  read.set(doc, out);
+  return out;
+}
+
+/** A number as a reference shows it: a panel's figure `1 (a)`, as Quarto shows it. */
+export function crossrefNumber(c: Crossref): string {
+  return c.sub ? `${c.number.slice(0, -1)} (${c.number.slice(-1)})` : c.number;
+}
+
+/** What a reference to a label says, "Figure 2", "Figure 1 (a)"; the number alone where it is suppressed (`-@fig-a`). */
+export function crossrefText(c: Crossref, bare = false): string {
+  return bare ? crossrefNumber(c) : `${CROSSREF_KINDS[c.kind]} ${crossrefNumber(c)}`;
+}

@@ -22,6 +22,9 @@ export interface CompileRequest {
   author?: string;
   /** A table of contents. */
   toc?: boolean;
+  /** Lists of figures and of tables (0496). */
+  lof?: boolean;
+  lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (1, 1.1, …). */
   numbering?: 'chapters' | 'sections';
   /** Between two documents with no heading between them: a rule (`* * *`, `---`), or this text, centred. */
@@ -55,6 +58,8 @@ interface Options {
   subtitle: string | null;
   author: string | null;
   toc: boolean;
+  lof: boolean;
+  lot: boolean;
   numbering: 'chapters' | 'sections' | null;
   separator: string | null;
   style: string | null;
@@ -83,6 +88,8 @@ export function optionsOf(folder: string, request: Json): Options {
     subtitle: text(r.subtitle),
     author: text(r.author),
     toc: r.toc === true,
+    lof: r.lof === true,
+    lot: r.lot === true,
     numbering: r.numbering === 'chapters' || r.numbering === 'sections' ? r.numbering : null,
     separator: text(r.separator, 100),
     style: typeof r.style === 'string' && STYLE_ID.test(r.style) ? r.style : null,
@@ -195,6 +202,6 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
     } else parts.push({ kind: 'document', level: i.level, title, text, anchor });
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
-  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, numbering: o.numbering, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
+  const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, lof: o.lof, lot: o.lot, numbering: o.numbering, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
   return { text, folders: [...new Set(docs.map(folderOf))], files, anchors };
 }

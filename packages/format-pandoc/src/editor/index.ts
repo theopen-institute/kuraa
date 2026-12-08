@@ -26,6 +26,7 @@ import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.j
 import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
 import { markerPlugin } from './markers.js';
 import { texDefinitions } from './math.js';
+import { crossrefPlugin } from './crossrefs.js';
 
 export { arrangeNotes } from './notes.js';
 export { pandocHeaderFields } from '../header.js';
@@ -276,7 +277,7 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
     ),
     Backspace: chainCommands(undoInputRule, untask(n.list_item!), liftAtItemStart(n.list_item!), columnBackspace, joinAfterList),
     Delete: columnDelete,
-    ...tableKeys(),
+    ...tableKeys(ctx.ui.askText),
     Tab: chainCommands(tableKeys().Tab!, sinkListItem(n.list_item!)),
     'Shift-Tab': chainCommands(tableKeys()['Shift-Tab']!, liftListItem(n.list_item!)),
     F8: nextConflict,
@@ -341,7 +342,8 @@ export const pandocViews: Record<string, NodeLook> = {
   code_block: { kind: 'code', languageAttr: 'info' },
   raw_block: { kind: 'code', language: 'markdown', header: { attr: '', prefix: 'raw' } },
   // Typeset in the page (0495), its TeX shown to be changed.
-  math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' }, typeset: 'tex' },
+  // Its label after `math` (0496: `{#eq-energy}`, numbered and referred to as `@eq-energy`).
+  math_display: { kind: 'code', language: 'latex', header: { attr: 'attrs', prefix: 'math', placeholder: '{#eq-…} to number it' }, typeset: 'tex' },
   raw_inline: { kind: 'atom', attr: 'text', className: 'format-pandoc-raw-inline' },
   citation: { kind: 'atom', attr: 'text', className: 'format-pandoc-citation' },
   math_inline: { kind: 'atom', attr: 'tex', className: 'format-pandoc-math-inline', prefix: '$', suffix: '$', typeset: 'tex', displayAttr: 'display' },
@@ -361,7 +363,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);
-      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), markerPlugin(), imagePlacement()];
+      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), markerPlugin(), imagePlacement(), crossrefPlugin()];
       const keys = pandocKeys(schema, ctx, ext, notes);
       return [
         pandocDoc(),
@@ -375,6 +377,8 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         ...notes.plugins,
         taskPlugin(false),
         markerPlugin(),
+        // Figures, tables and equations numbered as they are written (0496).
+        crossrefPlugin(),
         // Quotation marks by the document's language, dashes and the ellipsis as typed (0274, step 4), where the person wants them.
         ...smartPunctuation({ language: () => ctx.language?.() ?? null, on: () => ctx.typing?.().smartPunctuation ?? true }),
       ];

@@ -22,6 +22,7 @@ import { CITATION_KEY, citeKey, readCitation } from '../citations.js';
 import { bibliographyPaths, entryLabel, headerReferences, headerWithBibliography, readBibliography, type BibEntry } from '../bibliography.js';
 import { relativeTarget, workspacePath } from './paths.js';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/format-kit';
+import { CROSSREF_KINDS, crossrefKind, crossrefsOf, crossrefText, type Crossref } from '../crossrefs.js';
 
 const CITE = 'citation';
 
@@ -144,19 +145,31 @@ export function describeEntry(e: BibEntry): string {
   return [who, e.year ? `(${e.year})` : '', e.title].filter(Boolean).join(' ');
 }
 
-/** What a citation chip says: "Smith 2020", "(see Smith 2020, p. 3; 2019)". Unknown keys as @key. */
-export function citationLabel(text: string, bib: Bibliography): { label: string; unknown: string[] } {
+/**
+ * What a citation chip says: "Smith 2020", "(see Smith 2020, p. 3; 2019)". Unknown keys as @key. A key that is a label
+ * the document numbers (0496: `@fig-harbour`) says what it refers to, "Figure 2"; one it lacks, `?@fig-harbour`.
+ */
+export function citationLabel(text: string, bib: Bibliography, refs?: ReadonlyMap<string, Crossref>): { label: string; unknown: string[] } {
   const c = readCitation(text);
   if (!c) return { label: text, unknown: [] };
   const unknown: string[] = [];
+  // References alone (`@fig-a`, `[@fig-a; @fig-b]`) are no citation in brackets: Quarto writes them as words.
+  const onlyRefs = !!refs && c.items.every((it) => crossrefKind(it.key));
   const parts = c.items.map((it) => {
+    if (refs && crossrefKind(it.key)) {
+      const r = refs.get(it.key);
+      if (!r) unknown.push(it.key);
+      const said = r ? crossrefText(r, it.suppressAuthor) : `?@${it.key}`;
+      const suffix = it.suffix ? (/^[,;.:]/.test(it.suffix) ? it.suffix : ` ${it.suffix}`) : '';
+      return `${it.prefix ? `${it.prefix} ` : ''}${said}${suffix}`;
+    }
     const e = bib.entries.get(it.key);
     if (!e && bib.loaded) unknown.push(it.key);
     const name = e ? (it.suppressAuthor ? e.year || entryLabel(e) : entryLabel(e)) : `${it.suppressAuthor ? '-' : ''}@${it.key}`;
     const suffix = it.suffix ? (/^[,;.:]/.test(it.suffix) ? it.suffix : `, ${it.suffix}`) : '';
     return `${it.prefix ? `${it.prefix} ` : ''}${name}${suffix}`;
   });
-  return { label: c.bracketed ? `(${parts.join('; ')})` : parts.join('; '), unknown };
+  return { label: c.bracketed && !onlyRefs ? `(${parts.join('; ')})` : parts.join(onlyRefs ? ', ' : '; '), unknown };
 }
 
 // ---------------------------------------------------------------------------
@@ -188,11 +201,17 @@ class CitationView implements NodeView {
 
   private render() {
     const text = String(this.node.attrs.text);
-    const { label, unknown } = citationLabel(text, this.bib);
-    this.dom.className = `format-pandoc-atom format-pandoc-citation${unknown.length ? ' format-pandoc-citation-unknown' : ''}`;
-    this.dom.textContent = label;
+    const refs = crossrefsOf(this.view.state.doc);
+    const { label, unknown } = citationLabel(text, this.bib, refs);
     const c = readCitation(text);
+    const isRef = !!c?.items.length && c.items.every((it) => crossrefKind(it.key));
+    this.dom.className = `format-pandoc-atom format-pandoc-citation${isRef ? ' format-pandoc-crossref-ref' : ''}${unknown.length ? ' format-pandoc-citation-unknown' : ''}`;
+    this.dom.textContent = label;
     const lines = (c?.items ?? []).map((it) => {
+      if (crossrefKind(it.key)) {
+        const r = refs.get(it.key);
+        return r ? [crossrefText(r), r.caption].filter(Boolean).join(': ') : `No ${CROSSREF_KINDS[crossrefKind(it.key)!]!.toLowerCase()} in this document is labelled ${it.key}`;
+      }
       const e = this.bib.entries.get(it.key);
       return e ? describeEntry(e) : this.bib.loaded ? `Not in the bibliography: ${it.key}` : `@${it.key}`;
     });
@@ -354,7 +373,11 @@ function describeMatch(m: ReferenceMatch): string {
   return [who, m.year ? `(${m.year})` : '', m.title].filter(Boolean).join(' ');
 }
 
-type Option = { entry: BibEntry; match?: undefined; el: HTMLElement } | { entry?: undefined; match: ReferenceMatch; el: HTMLElement };
+type Option =
+  | { entry: BibEntry; match?: undefined; ref?: undefined; el: HTMLElement }
+  | { entry?: undefined; match: ReferenceMatch; ref?: undefined; el: HTMLElement }
+  /** What the document numbers (0496): a figure, table, equation, section or theorem, referred to by its label. */
+  | { entry?: undefined; match?: undefined; ref: Crossref; el: HTMLElement };
 
 /** The text of a header with `path` among its bibliographies, as a transaction's step; false where the header cannot be read. */
 function addToHeader(tr: Transaction, path: string): boolean {
@@ -479,7 +502,11 @@ class PickerView {
   private fill(p: PickerState) {
     const was = this.items[this.active];
     this.dom.replaceChildren();
-    const own: Option[] = this.bib.search(p.query).map((entry, i) => ({ entry, el: this.option(describeEntry(entry) || entry.key, `@${entry.key}`, `citation-option:${entry.key}`, i) }));
+    // What the document numbers first, where the query names it (its label, kind or caption): `@fig` lists the figures.
+    const q = p.query.toLowerCase();
+    const numbered = [...crossrefsOf(this.view.state.doc).values()].filter((r) => !q || r.id.toLowerCase().includes(q) || CROSSREF_KINDS[r.kind]!.toLowerCase().startsWith(q) || (q.length > 1 && r.caption.toLowerCase().includes(q)));
+    const refs: Option[] = numbered.map((ref, i) => ({ ref, el: this.option([crossrefText(ref), ref.caption].filter(Boolean).join(': '), `@${ref.id}`, `crossref-option:${ref.id}`, i) }));
+    const own: Option[] = [...refs, ...this.bib.search(p.query).map((entry, i) => ({ entry, el: this.option(describeEntry(entry) || entry.key, `@${entry.key}`, `citation-option:${entry.key}`, refs.length + i) }))];
     const lib = this.library?.query === p.query ? this.library : null;
     // Its own key, if it has one, and its library, where matches come from more than one.
     const side = (m: ReferenceMatch) => [m.key ? `@${m.key}` : '', m.library ?? ''].filter(Boolean).join(' · ');
@@ -495,7 +522,7 @@ class PickerView {
       for (const it of theirs) this.dom.append(it.el);
     }
     // The one chosen stays chosen when the library's matches come in below.
-    const keep = was ? this.items.findIndex((it) => (was.entry ? it.entry === was.entry : it.match?.id === was.match?.id)) : -1;
+    const keep = was ? this.items.findIndex((it) => (was.entry ? it.entry === was.entry : was.ref ? it.ref?.id === was.ref.id : it.match?.id === was.match?.id)) : -1;
     this.active = keep >= 0 ? keep : 0;
     this.highlight();
   }
@@ -543,7 +570,7 @@ class PickerView {
     const it = this.items[this.active];
     if (!p || !it) return;
     if (it.match) return this.pickFromLibrary(p, it.match);
-    this.view.dispatch(this.cite(this.view.state.tr, p, it.entry.key).scrollIntoView());
+    this.view.dispatch(this.cite(this.view.state.tr, p, it.ref ? it.ref.id : it.entry.key).scrollIntoView());
     this.hide();
   }
 

@@ -336,7 +336,8 @@ describe('constructs written again from the document', () => {
       expect(Date.now() - t).toBeLessThan(LINEAR_MS);
       expect(parsed.doc.firstChild!.type.name).not.toBe('raw_block');
       let maths = 0;
-      parsed.doc.descendants((node) => { if (node.type.name === 'math_inline') maths++; });
+      // A labelled one is a block of math (0496), the others math within their paragraphs.
+      parsed.doc.descendants((node) => { if (node.type.name === 'math_inline' || (node.type.name === 'math_display' && node.attrs.attrs)) maths++; });
       expect(maths).toBe(unit.endsWith('> a\n') ? 0 : 20000);
       expect(md.serialize(parsed.doc, parsed)).toBe(text);
     }
@@ -372,10 +373,16 @@ describe('constructs written again from the document', () => {
 
   it('math that is not a block of its own does not take in what follows it', () => {
     expect(kinds(CASES['display math opened and closed on lines of LaTeX']!)).toEqual(['paragraph', 'paragraph', 'paragraph', 'heading', 'paragraph']);
-    expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['paragraph', 'paragraph']);
+    // With its label after its closing fence, the whole paragraph: the block of math, its label kept (0496).
+    expect(kinds(CASES['display math with a label after its closing fence']!)).toEqual(['math_display', 'paragraph']);
+    expect(md.parse(CASES['display math with a label after its closing fence']!).doc.firstChild!.attrs.attrs).toBe('{#eq:one}');
+    expect(md.parse(CASES['display math with a label after its closing fence']!).doc.firstChild!.textContent).toBe('x = 1');
+    // Not so written (on one line, more after it): math within its paragraph, as before.
+    expect(kinds('$$x$$ {#eq-a}\n')).toEqual(['paragraph']);
+    expect(kinds('$$\nx\n$$ {#eq-a} and more\n')).toEqual(['paragraph']);
     expect(kinds(CASES['display math so written, then a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
     expect(kinds(CASES['a block of math as the editor writes one']!)).toEqual(['paragraph', 'math_display', 'paragraph']);
-    expect(kinds(CASES['display math with a label, then a block of math']!)).toEqual(['paragraph', 'math_display']);
+    expect(kinds(CASES['display math with a label, then a block of math']!)).toEqual(['math_display', 'math_display']);
     // Within a list item, a quote or a note, as at the top (0136): math in a paragraph, its item ended where it ends.
     const blocks = (text: string) => {
       const out: string[] = [];

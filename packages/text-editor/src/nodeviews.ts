@@ -150,7 +150,7 @@ class CodeView implements NodeView {
       this.input.className = 'editor-code-node-attr';
       this.input.spellcheck = false;
       this.input.value = String(node.attrs[editableAttr] ?? '');
-      this.input.placeholder = hint.languageAttr ? S.code.language : '';
+      this.input.placeholder = h?.placeholder ?? (hint.languageAttr ? S.code.language : '');
       this.input.readOnly = !this.isEditable;
       this.input.addEventListener('change', () => this.setAttr(editableAttr, this.input!.value));
       header.append(this.input);

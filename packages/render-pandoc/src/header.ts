@@ -23,6 +23,9 @@ export interface HeaderOptions {
   latex: string | null;
   /** Whether it has a title (or a page title) of its own. */
   titled: boolean;
+  /** Lists of figures and of tables at its start (0496: `lof`, `lot`, as Pandoc's LaTeX and Quarto name them). */
+  lof: boolean;
+  lot: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -70,5 +73,7 @@ export function headerOptions(header: Obj, format: RenderFormat): HeaderOptions 
     css: [...strs(opts.css), ...strs(top('css'))],
     latex: format === 'pdf' && wanted && LATEX.includes(wanted) ? wanted : null,
     titled: !!str(header.title) || !!str(header.pagetitle),
+    lof: said(top('lof')) === true,
+    lot: said(top('lot')) === true,
   };
 }

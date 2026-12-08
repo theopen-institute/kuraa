@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.3";
+    readonly 'kuraa.prosemirror': "1.4";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -155,11 +155,15 @@ type NodeLook = {
     language?: string;
     /** The attribute its info string is in (`info`): its language read from it for highlighting, and edited above it. */
     languageAttr?: string;
-    /** A line above it: the attribute it edits (`header`, or none: `''`), and what is shown around it (`{` … `}`). */
+    /**
+     * A line above it: the attribute it edits (`header`, or none: `''`), and what is shown around it (`{` … `}`); what
+     * its field says while empty (`placeholder`, @since kuraa.prosemirror 1.4).
+     */
     header?: {
         attr: string;
         prefix?: string;
         suffix?: string;
+        placeholder?: string;
     };
     /** Wrap long lines (the default), or keep each line on one line and scroll sideways. */
     wrap?: boolean;

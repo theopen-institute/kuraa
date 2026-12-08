@@ -16,6 +16,7 @@
 //   subtitle: A novel
 //   author: Ada Byron
 //   toc: true               a table of contents
+//   lof: true               a list of figures (0496), and lot: true a list of tables
 //   numbering: chapters     Chapter 1: …; or sections: 1, 1.1, …
 //   separator: "#"          between documents with no heading between them
 //   style: manuscript       its export style (0471: .kuraa/styles/manuscript/)
@@ -80,6 +81,9 @@ export interface FolderCompile {
   subtitle: string | null;
   author: string | null;
   toc: boolean;
+  /** Lists of the figures and the tables it numbers (0496). */
+  lof: boolean;
+  lot: boolean;
   numbering: Numbering | null;
   separator: string | null;
   /** Its export style's id (0471), in place of the workspace's default. */
@@ -92,7 +96,7 @@ export interface FolderCompile {
 /** A folder Compile says nothing of. */
 export const emptyCompile = (folder: string): FolderCompile => ({
   folder, title: null, format: null, heading: true, target: null, exclude: [],
-  titles: true, subtitle: null, author: null, toc: false, numbering: null, separator: null, style: null, referenceDoc: null, cover: null,
+  titles: true, subtitle: null, author: null, toc: false, lof: false, lot: false, numbering: null, separator: null, style: null, referenceDoc: null, cover: null,
 });
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -128,6 +132,8 @@ export function readCompile(folder: string, text: string): FolderCompile {
     subtitle: words(o.subtitle),
     author: words(o.author),
     toc: o.toc === true,
+    lof: o.lof === true,
+    lot: o.lot === true,
     numbering: NUMBERINGS.includes(o.numbering as Numbering) ? (o.numbering as Numbering) : null,
     separator: words(o.separator),
     style: typeof o.style === 'string' && STYLE_ID.test(o.style.trim()) ? o.style.trim() : null,
@@ -144,6 +150,8 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
   if (c.subtitle) body.subtitle = c.subtitle;
   if (c.author) body.author = c.author;
   if (c.toc) body.toc = true;
+  if (c.lof) body.lof = true;
+  if (c.lot) body.lot = true;
   if (c.numbering) body.numbering = c.numbering;
   if (c.separator) body.separator = c.separator;
   if (c.style) body.style = c.style;
@@ -157,7 +165,7 @@ function bodyOf(c: FolderCompile): Record<string, unknown> {
 }
 
 /** The keys Compile writes; any other in the file is whoever wrote it's. */
-const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'numbering', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude'] as const;
+const KEYS = ['title', 'format', 'subtitle', 'author', 'toc', 'lof', 'lot', 'numbering', 'separator', 'style', 'reference-doc', 'cover-image', 'heading', 'titles', 'target-words', 'exclude'] as const;
 
 /**
  * A folder's Compile file; null (none) where it says nothing.

@@ -71,6 +71,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
   }),
 
   math_display: codeText('block', {
+    // attrs: its closing fence's attributes, `$$ {#eq-energy}`, as Quarto numbers an equation by (0496); '' for none.
+    attrs: { attrs: { default: '' } },
     parseDOM: [{ tag: 'pre.format-pandoc-math-display', preserveWhitespace: 'full' }],
     toDOM: () => ['pre', { class: 'format-pandoc-math-display', dir: 'ltr' }, ['code', 0]],
   }),

@@ -298,6 +298,47 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/let w = calc\.min\(size\.width, measure\(image\("[^"]*wide\.png"\)\)\.height \* 1\)/);
   });
 
+  // 0496: figures, tables, equations, sections and theorems numbered, as the editor numbers them, and referred to.
+  const NUMBERED = '---\nlof: true\nlot: true\n---\n\n# Results {#sec-results}\n\n![A pixel](art/pixel.png){#fig-pixel}\n\n'
+    + '| a | b |\n|---|---|\n| 1 | 2 |\n\n: Counts {#tbl-counts}\n\n$$\nE = mc^2\n$$ {#eq-energy}\n\n'
+    + '::: {#thm-line}\n## Line\nA line is straight.\n:::\n\n'
+    + 'See @fig-pixel, [@tbl-counts], @eq-energy, @sec-results and @thm-line; also @fig-missing.\n';
+
+  it('numbers what is labelled and refers to it in HTML: captions, an equation’s number, a theorem, lists, links', async () => {
+    const html = await render(doc(NUMBERED), 'html');
+    expect(html.ok).toBe(true);
+    const page = readFileSync(html.file!, 'utf8').replace(/\s+/g, ' ');
+    expect(page).toMatch(/<figcaption[^>]*><strong>Figure 1:<\/strong> A pixel/);
+    expect(page).toMatch(/<caption><strong>Table 1:<\/strong> Counts/);
+    expect(page).toMatch(/id="eq-energy"[\s\S]*<math[\s\S]*\(1\)/);
+    expect(page).toContain('<strong>Theorem 1 (Line).</strong> A line is straight.');
+    expect(page).toContain('<a href="#fig-pixel">Figure 1</a>');
+    expect(page).toContain('<a href="#tbl-counts">Table 1</a>');
+    expect(page).toContain('<a href="#eq-energy">Equation 1</a>');
+    expect(page).toContain('<a href="#sec-results">Section 1</a>');
+    expect(page).toContain('<a href="#thm-line">Theorem 1</a>');
+    expect(page).toContain('<strong>?@fig-missing</strong>');
+    expect(page).toMatch(/List of Figures[\s\S]*Figure 1: A pixel[\s\S]*List of Tables[\s\S]*Table 1: Counts/);
+    expect(html.message).toContain('#fig-missing');
+    // No citation of a label, nor a bibliography made for one.
+    expect(page).not.toContain('(fig-pixel?)');
+  });
+
+  it('numbers what is labelled in Word, and in a PDF Typst makes with no numbers of its own', async () => {
+    const word = await render(doc(NUMBERED), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('Figure 1:');
+    expect(body).toContain('Table 1:');
+    expect(body).toContain('Theorem 1');
+    expect(body).toContain('(1)');
+    if (!typstParts()) return;
+    const pdf = await render(doc(NUMBERED), 'pdf');
+    expect(pdf.ok).toBe(true);
+    expect(pdf.message).toMatch(/^Rendered to PDF\. Nothing in the document is labelled #fig-missing/);
+    expect(readFileSync(pdf.file!).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
   // 0439: text colours, backgrounds and alignment by named classes, in each format.
   const LOOKS = 'A [red words]{.red} and [**marked**]{.yellow-background} here.\n\n::: text-center\nCentred words.\n:::\n\n# Right {.text-right}\n';
 

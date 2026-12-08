@@ -148,8 +148,11 @@ export type NodeLook =
       language?: string;
       /** The attribute its info string is in (`info`): its language read from it for highlighting, and edited above it. */
       languageAttr?: string;
-      /** A line above it: the attribute it edits (`header`, or none: `''`), and what is shown around it (`{` … `}`). */
-      header?: { attr: string; prefix?: string; suffix?: string };
+      /**
+       * A line above it: the attribute it edits (`header`, or none: `''`), and what is shown around it (`{` … `}`); what
+       * its field says while empty (`placeholder`, @since kuraa.prosemirror 1.4).
+       */
+      header?: { attr: string; prefix?: string; suffix?: string; placeholder?: string };
       /** Wrap long lines (the default), or keep each line on one line and scroll sideways. */
       wrap?: boolean;
       /**

@@ -45,6 +45,14 @@ document in the other workspace too, as yours there, from any computer of yours 
 one away here and it goes there too
 ([decision 0415](../decisions/0415-documents-imported-from-another-workspace.md)).
 
+Figures, tables, equations, sections and theorems are numbered as Quarto numbers them: give one a label
+(`![The harbour](harbour.png){#fig-harbour}`, a table's caption ending `{#tbl-counts}`, `$$` … `$$ {#eq-energy}`,
+`# Arrival {#sec-arrival}`, `::: {#thm-line}`; an image's **Label…**, a table's **Caption…**, the field after a math
+block's *math*) and refer to it as a citation, `@fig-harbour`, which reads *Figure 1* in the editor and in every
+render; `@` offers what the document numbers first. Images in a `::: {#fig-views}` div are a figure of figures,
+lettered (a), (b); the header's `lof: true` and `lot: true` list the figures and tables at the start
+([decision 0496](../decisions/0496-numbered-figures-tables-and-equations.md)).
+
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
@@ -164,7 +172,7 @@ the order does not name is shown first, by name ([0306](../decisions/0306-whats-
 **Sort by name** on the folder's menu forgets the order. **Compile…** on any folder's
 menu makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
-down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
+down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
 
 ## Importing

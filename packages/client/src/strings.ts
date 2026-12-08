@@ -1154,14 +1154,14 @@ export const S = {
 
   rules: {
     title: 'Permissions',
-    about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it).',
+    about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it). A file’s or folder’s own permissions count instead of those of the folders it is in, and the Default counts where none says otherwise.',
     change: 'Change…',
     private: 'A file or folder you cannot read',
     says: (read: string[] | null, write: string[] | null) => [read ? `read by ${list(read)}` : '', write ? `changed by ${list(write)}` : ''].filter(Boolean).join('; '),
     setFor: 'Set permissions…',
     none: 'No file or folder has permissions of its own.',
     anyone: 'Anyone in the workspace can change it.',
-    everything: 'Everything',
+    everything: 'Default',
     by: (who: string[]) => list(who),
     admins: 'admins',
     path: 'File or folder',

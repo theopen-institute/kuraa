@@ -716,6 +716,11 @@ export class HubApi extends HostApi {
     return this.json<{ path: string; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, path, to, folder }) });
   }
 
+  /** Several files and folders chosen together (0150) moved so, at once: each checked before any goes. */
+  moveAllAcross(from: string, paths: string[], to: string, folder: string) {
+    return this.json<{ paths: string[]; left: string[]; stayed: string[] }>('/hub/api/move', { method: 'POST', body: JSON.stringify({ from, paths, to, folder }) });
+  }
+
   /**
    * A document of one workspace imported into another (0415), for a link to it: the import's path there, the id a
    * link names it by, and whether it was imported before.

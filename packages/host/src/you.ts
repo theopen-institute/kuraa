@@ -521,7 +521,7 @@ export const BACKUP_KIND = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
 const MOST_ADDRESS = 2048;
 
 /**
- * A repository Kuraa made for a backup (0466), as the site knows it (0542): the site, and the id the site gave it, the
+ * A repository Kuraa made for a backup (0466), as the site knows it (0544): the site, and the id the site gave it, the
  * same while it is renamed or moved. Kept so that only one Kuraa made is ever deleted from Kuraa, and that one alone.
  */
 export interface MadeRepository {
@@ -536,7 +536,7 @@ export interface StoredBackup {
   name: string;
   kind: string;
   url: string;
-  /** Where Kuraa made its repository (0542): which, on which site. */
+  /** Where Kuraa made its repository (0544): which, on which site. */
   made?: MadeRepository;
 }
 

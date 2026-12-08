@@ -49,7 +49,7 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
   add.dataset.testid = 'sync-add';
   form.append(input, add);
   const help = el('p', 'muted sync-git-note', kind.help);
-  // Removing one whose repository Kuraa made (0542): asked first, here, kept while the list is drawn again.
+  // Removing one whose repository Kuraa made (0544): asked first, here, kept while the list is drawn again.
   const confirm = el('div', 'sync-git-confirm');
   confirm.setAttribute('role', 'group');
   confirm.dataset.testid = 'sync-remove-confirm';

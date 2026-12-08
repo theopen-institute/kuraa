@@ -5,7 +5,7 @@
 // token it signs in to a site with. Which backups there are is the person's settings, by workspace, kept on each of
 // their computers; it is a person's feature (`"scope": "person"`), on for them everywhere unless they turn it off. On
 // GitHub it makes the repository for a new workspace too, where the person ticks it (0466, github.ts), and deletes one
-// it made as its backup is removed, where they tick that (0542).
+// it made as its backup is removed, where they tick that (0544).
 import { BACKUPS, contribute, defineHost } from '@kuraa-writer/host-kit';
 import { githubMaker } from './github.js';
 

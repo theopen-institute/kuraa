@@ -19,7 +19,7 @@ with access to all repositories and *Administration* and *Contents* set to read 
 cannot be made, the workspace is made all the same, and the dialog says why before it opens. For a
 workspace you already have, make the repository on GitHub and paste its address as above.
 
-**Deleted with its backup, where you tick it** ([decision 0542](../decisions/0542-a-repository-kuraa-made-deleted-with-its-backup.md)).
+**Deleted with its backup, where you tick it** ([decision 0544](../decisions/0544-a-repository-kuraa-made-deleted-with-its-backup.md)).
 **Remove** on a backup whose repository Kuraa made asks first, with **Also delete its repository on
 github.com**, unticked. Ticked, Kuraa deletes that repository, found by the id GitHub gave it, and no
 other: it leaves one that is no longer yours, has been made public, has forks, or is shared with or

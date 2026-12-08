@@ -43,7 +43,7 @@ describe('repositories made for a new workspace’s backups (0466)', () => {
   });
 });
 
-describe('a repository Kuraa made, deleted with its backup (0542)', () => {
+describe('a repository Kuraa made, deleted with its backup (0544)', () => {
   const kindOf = (make?: Partial<BackupMaker>) => (feature('backup', make).contributes![0]!.contribution as BackupKind);
 
   it('keeps which it made only where its kind can delete it', async () => {

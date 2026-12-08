@@ -54,7 +54,7 @@ describe('a repository made on GitHub for a new workspace (0466)', () => {
   });
 });
 
-describe('a repository Kuraa made, deleted with its backup (0542)', () => {
+describe('a repository Kuraa made, deleted with its backup (0544)', () => {
   const del = { id: '4242', url: 'https://github.com/ada/My-novel.git', site: 'github.com', token: 'ghp_x', user: 'oauth2' };
   const repo = (more: Record<string, unknown> = {}): Answer => ({ status: 200, body: { id: 4242, full_name: 'ada/Renamed', private: true, owner: { login: 'ada' }, forks_count: 0, ...more } });
   const owner: Answer = { status: 200, body: [{ login: 'ada' }] };

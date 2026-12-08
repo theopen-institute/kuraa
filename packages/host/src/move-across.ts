@@ -48,16 +48,77 @@ async function removeEmptyFolders(abs: string): Promise<void> {
   await rmdir(abs).catch(() => undefined);
 }
 
+/** A move checked, before anything is done: what goes, and where. */
+interface Planned {
+  rel: string;
+  abs: string;
+  isFolder: boolean;
+  dest: string;
+  own: string;
+  /** Every file that goes with it, here. */
+  paths: string[];
+  /** Those of them that go there (others' own files only where the other workspace lets this person add them). */
+  carried: string[];
+  target: (p: string) => string;
+}
+
+/** Whether this person may take a file out of a workspace. */
+const mayTakeFrom = (from: Host) => async (p: string) => !from.peers || (await from.peers.access(p)).canWrite;
+
 /**
  * Move `path` (a file, or a folder with everything in it) from the workspace `from` into `folder` ('' the top) of the
  * workspace `to`. `names` are the two workspaces' names, for the commits.
  */
 export async function moveAcross(from: Host, path: string, to: Host, folder: string, names: { from: string; to: string }): Promise<MovedAcross> {
+  return carry(from, to, await plan(from, path, to, folder, names), names);
+}
+
+/** What became of several moved at once: where each went, and what they left behind, as for one. */
+export interface MovedAllAcross {
+  paths: string[];
+  left: string[];
+  stayed: string[];
+}
+
+/**
+ * Several files and folders chosen together (0150) moved into one folder ('' the top) of another workspace: each
+ * checked before any goes (a name taken there, two of one name, a link, one not this person's to move), so that one
+ * refused moves none; then each moved as one is, in turn. What is in a folder moved, or kept beside a document moved,
+ * goes with it, and is not moved again.
+ */
+export async function moveAllAcross(from: Host, paths: string[], to: Host, folder: string, names: { from: string; to: string }): Promise<MovedAllAcross> {
+  const rels = [...new Set(paths.map((p) => p.replace(/\/+$/, '')).filter(Boolean))];
+  const within = (p: string, r: string) => p.startsWith(`${r}/`);
+  const outer = rels.filter((p) => !rels.some((r) => r !== p && within(p, r)));
+  if (!outer.length) throw new HttpError(400, 'Nothing to move');
+  const plans: Planned[] = [];
+  for (const p of outer) plans.push(await plan(from, p, to, folder, names));
+  // Kept beside one that is moved (a companion, its own files): goes with it.
+  const carriedBy = (q: Planned, p: string) => q.paths.some((f) => f === p || within(f, p));
+  const going = plans.filter((p) => !plans.some((q) => q !== p && carriedBy(q, p.rel)));
+  const dests = new Set<string>();
+  for (const p of going) {
+    if (dests.has(p.dest)) throw new HttpError(409, `Two named ${p.dest.slice(p.dest.lastIndexOf('/') + 1)} cannot both go into ${folder.replace(/\/+$/, '') || 'the top level'} of ${names.to}`);
+    dests.add(p.dest);
+  }
+  const moved: MovedAcross[] = [];
+  for (const p of going) moved.push(await carry(from, to, p, names));
+  // A document linking to one moved, itself moved after: not left behind.
+  const gone = (d: string) => going.some((p) => d === p.rel || within(d, p.rel) || p.paths.includes(d));
+  return {
+    paths: moved.map((m) => m.path),
+    left: [...new Set(moved.flatMap((m) => m.left))].filter((d) => !gone(d)),
+    stayed: moved.flatMap((m) => m.stayed),
+  };
+}
+
+/** A move of `path` into `folder` ('' the top) of `to`, checked: refused (HttpError) where it cannot be done. */
+async function plan(from: Host, path: string, to: Host, folder: string, names: { from: string; to: string }): Promise<Planned> {
   const rel = from.relPath(path.replace(/\/+$/, ''), { link: 'self' });
   const into = folder.replace(/\/+$/, '');
   if (!rel || rel === '.kuraa' || rel.startsWith('.kuraa/')) throw new HttpError(400, 'That is not a file or folder of the workspace’s to move');
   const abs = from.resolvePath(rel, { link: 'self' });
-  if (!lexists(abs)) throw new HttpError(404, 'No such file or folder');
+  if (!lexists(abs)) throw new HttpError(404, `No such file or folder: ${rel}`);
   const stat = lstatSync(abs);
   if (stat.isSymbolicLink()) throw new HttpError(400, 'A link cannot be moved to another workspace');
   const isFolder = stat.isDirectory();
@@ -77,7 +138,7 @@ export async function moveAcross(from: Host, path: string, to: Host, folder: str
     if (lstatSync(from.resolvePath(p, { link: 'self' }), { throwIfNoEntry: false })?.isSymbolicLink()) throw new HttpError(400, `${p} is a link: a link cannot be moved to another workspace`);
   }
   // Each must be this person's to take out of here, but others' own files (which then stay).
-  const mayTake = async (p: string) => !from.peers || (await from.peers.access(p)).canWrite;
+  const mayTake = mayTakeFrom(from);
   for (const p of paths) {
     if (!ownerOf(p) && !(await mayTake(p))) throw new HttpError(403, `You may not move ${p} out of ${names.from}`);
   }
@@ -87,6 +148,13 @@ export async function moveAcross(from: Host, path: string, to: Host, folder: str
     if (ownerOf(p) && to.peers && !(await to.peers.access(target(p))).canWrite) continue;
     carried.push(p);
   }
+  return { rel, abs, isFolder, dest, own, paths, carried, target };
+}
+
+/** A move checked (`plan`) done: there first, then out of here. */
+async function carry(from: Host, to: Host, planned: Planned, names: { from: string; to: string }): Promise<MovedAcross> {
+  const { rel, abs, isFolder, dest, own, paths, carried, target } = planned;
+  const mayTake = mayTakeFrom(from);
 
   let result: MovedAcross | null = null;
   await from.serial(async () => {

@@ -3,7 +3,7 @@
 // wherever a token for that site is kept, here or among your settings' shared ones (0440). Ticked, the workspace is made,
 // then the repository, with the site's token, and its address kept as the workspace's backup (0422) as one pasted is.
 // The maker reaches only the hosts it declares, over https (network.ts). The id the site gave it is kept with the backup,
-// so that it, and no other repository, may be deleted from Kuraa as its backup is removed (0542, `deleteMade`).
+// so that it, and no other repository, may be deleted from Kuraa as its backup is removed (0544, `deleteMade`).
 import { BACKUPS, type BackupKind, type BackupMaker, type HostFeature } from '@kuraa-writer/host-kit';
 import { knownFeatures } from './features.js';
 import { checkedFetch } from './network.js';
@@ -81,12 +81,12 @@ export async function makeBackup(o: {
   const fetch = checkedFetch({ id: m.feature, may: () => true, hosts: () => m.maker.hosts });
   const { url, id } = await m.maker.make({ name: o.name, site: m.site, token: login.password, user: login.username }, { fetch, log: o.log });
   if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error(`${m.label}: no https address came back for the repository.`);
-  // Which one it made, as the site knows it (0542): only where its kind could delete it, so that nothing else is kept.
+  // Which one it made, as the site knows it (0544): only where its kind could delete it, so that nothing else is kept.
   const made = typeof id === 'string' && id && typeof m.maker.delete === 'function' ? { site: m.site, id } : undefined;
   return { kind: m.kind, url, label: m.label, ...(made ? { made } : {}) };
 }
 
-/** The site a backup's repository was made on, for a kind whose maker can delete what it made there (0542); else null. */
+/** The site a backup's repository was made on, for a kind whose maker can delete what it made there (0544); else null. */
 export function deletableOn(kind: BackupKind | undefined, made: { site: string } | undefined): string | null {
   const maker = kind?.make;
   if (!made || !maker || typeof maker.delete !== 'function' || !Array.isArray(maker.sites) || !maker.sites.includes(made.site)) return null;
@@ -94,7 +94,7 @@ export function deletableOn(kind: BackupKind | undefined, made: { site: string }
 }
 
 /**
- * Delete the repository Kuraa made for a backup (0542), by the id its site gave it, with that site's token: its kind's
+ * Delete the repository Kuraa made for a backup (0544), by the id its site gave it, with that site's token: its kind's
  * maker asked, reaching its own hosts alone. Throws, in words for people, where there is no such maker or token, or the
  * site would not (or the maker would not: one not the token's own, not private, or shared).
  */

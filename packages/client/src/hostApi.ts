@@ -240,7 +240,7 @@ export class HostApi {
   backups() { return this.json<BackupsInfo>('/api/backups'); }
   /** A personal backup added, of a kind: kept in your settings for this workspace, on each of your computers. */
   addBackup(kind: string, target: string) { return this.json<BackupsInfo>('/api/backups', { method: 'POST', body: JSON.stringify({ kind, target }) }); }
-  /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0542). */
+  /** One removed; with `repository`, the repository Kuraa made for it deleted on its site first (0544). */
   removeBackup(name: string, repository = false) { return this.json<BackupsInfo>(`/api/backups/${encodeURIComponent(name)}${repository ? '?repository=1' : ''}`, { method: 'DELETE' }); }
   /**
    * The person's credentials (0298): every one a component here asks for, whose account each reaches (never the

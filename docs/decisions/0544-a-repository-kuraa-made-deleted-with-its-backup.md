@@ -1,4 +1,4 @@
-# 0542 · A repository Kuraa made, deleted with its backup where you tick it
+# 0544 · A repository Kuraa made, deleted with its backup where you tick it
 
 > Changes [0466](0466-a-backup-made-with-the-workspace.md)'s *removing a workspace or a backup never touches the
 > repository* (from [0036](0036-backups.md)), for a repository Kuraa made alone. `kuraa.backup-kinds` 1.1 → 1.2,

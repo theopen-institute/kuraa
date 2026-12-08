@@ -1025,7 +1025,7 @@ const backupRoutes: Route[] = [
     }
     send(res, 201, await backupsInfo(host));
   }),
-  // `?repository=1`: the repository Kuraa made for it deleted on its site first (0542); where it could not be, 409 and why.
+  // `?repository=1`: the repository Kuraa made for it deleted on its site first (0544); where it could not be, 409 and why.
   route('DELETE', /^\/api\/backups\/([A-Za-z0-9._-]+)$/, async ({ host, res, params, q }) => {
     const backups = backupsOf(host);
     try {

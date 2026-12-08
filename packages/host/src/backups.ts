@@ -53,11 +53,11 @@ export interface BackupStanding {
   busy: boolean;
   /** Commits here it does not have yet, as far as this device knows (from its last fetch or push); null if unknown. */
   pending: number | null;
-  /** Its repository Kuraa made, and may delete from here as it is removed (0542): on which site. */
+  /** Its repository Kuraa made, and may delete from here as it is removed (0544): on which site. */
   made?: { site: string };
 }
 
-/** A repository Kuraa made that could not be deleted (0542): the backup is kept, and this says why. */
+/** A repository Kuraa made that could not be deleted (0544): the backup is kept, and this says why. */
 export class RepositoryNotDeleted extends Error {}
 
 export interface BackupsOptions {
@@ -82,7 +82,7 @@ export interface BackupsOptions {
   /** Bring the branches fetched into refs/remotes/<remote>/ into the workspace's, as every device merges; what the merge into the open branch kept, to say. */
   bringIn(remote: string): Promise<string>;
   /**
-   * The token kept for a site (`github.com`), to delete a repository Kuraa made there (0542): on a computer of the
+   * The token kept for a site (`github.com`), to delete a repository Kuraa made there (0544): on a computer of the
    * person's own alone. Absent: none is deleted from here.
    */
   siteToken?(site: string): Promise<{ username: string; password: string } | null>;
@@ -261,7 +261,7 @@ export class Backups {
   /**
    * Add a backup of a kind: an address, or the name of a remote that has one. Kept in the person's settings for this
    * workspace (so each of their computers keeps it), synced with at once. Its name. `made`: its repository was made by
-   * Kuraa, as the workspace was (0466), and which it is on its site (0542).
+   * Kuraa, as the workspace was (0466), and which it is on its site (0544).
    */
   async add(kind: string, target: string, made?: MadeRepository): Promise<string> {
     const store = this.o.store();
@@ -298,7 +298,7 @@ export class Backups {
 
   /**
    * No longer a backup, on any of the person's computers. A remote made for it goes too; the repository there is not
-   * touched, unless `repository` is asked for one Kuraa made (0542): that one is deleted on its site first, by the id
+   * touched, unless `repository` is asked for one Kuraa made (0544): that one is deleted on its site first, by the id
    * the site gave it, and where it could not be (RepositoryNotDeleted), the backup stays.
    */
   async remove(name: string, options: { repository?: boolean } = {}): Promise<void> {

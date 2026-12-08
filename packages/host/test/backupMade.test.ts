@@ -1,6 +1,6 @@
 // A repository made for a new workspace's backup, through the hub (0466): offered once a token for its site is kept,
 // made as the workspace is (by a stand-in for GitHub's, on a site that never answers), and kept as its backup; one
-// not made said, and the workspace made all the same. Deleted as its backup is removed, where asked (0542): by the id
+// not made said, and the workspace made all the same. Deleted as its backup is removed, where asked (0544): by the id
 // the site gave it, and the backup kept where it could not be.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -112,7 +112,7 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
     const backups = host(made.body.workspace.id)!.backups!;
     const [backup] = await backups.list();
     expect([backup!.kind, backup!.url]).toEqual(['maker.git', url]);
-    // Made by Kuraa, so it may be deleted with it (0542).
+    // Made by Kuraa, so it may be deleted with it (0544).
     expect(backup!.made).toEqual({ site: SITE });
 
     // The site would not delete it: said, nothing removed.

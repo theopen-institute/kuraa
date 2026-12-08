@@ -709,6 +709,8 @@ export const S = {
     addFilesMenu: (where: string) => `Add files${where}…`,
     /** Moved into a folder chosen from a list (0312): as a drag does, for a finger or the keyboard. */
     moveTo: 'Move to…',
+    /** On a row chosen with others (0150): all of them moved. */
+    moveSeveralTo: (n: number) => `Move ${count(n, 'item', 'items')} to…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -733,6 +735,8 @@ export const S = {
     delete: (name: string) => `delete ${quote(name)}`,
     rename: (name: string) => `rename ${quote(name)}`,
     move: (name: string) => `move ${quote(name)}`,
+    /** Several chosen together moved at once (0150). */
+    moveSeveral: (n: number) => `move ${count(n, 'item', 'items')}`,
     arrange: (folder: string) => (folder ? `arrange ${quote(folder)}` : 'arrange the top level'),
     newFolder: (name: string) => `new folder ${quote(name)}`,
     newFile: (name: string) => `new file ${quote(name)}`,
@@ -964,6 +968,10 @@ export const S = {
     reached: 'Reached just now',
     reachedRefused: (why: string) => `Reached just now. ${why}`,
     notReached: 'not reached',
+    /** The tag beside a server not reached: what it says, and what clicking it does. */
+    notReachedCheck: 'not reached · check again',
+    /** That tag while it asks again, kept in its place. */
+    checkingAgain: 'checking…',
     notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,
@@ -1312,9 +1320,9 @@ export const S = {
     member: 'member',
     admin: 'admin',
     takeOut: 'Take out',
-    clashes: 'Changes made at the same time',
-    clashesAbout: 'Two changes made at the same time could not both count: the one that gives less counted.',
-    clashesAboutAdmin: 'Two changes made at the same time could not both count: the one that gives less counted. Make the other again to have it count.',
+    clashes: 'Changes that did not count',
+    clashesAbout: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why.',
+    clashesAboutAdmin: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why. Make it again to have it count now.',
     redo: 'Make it again',
     redoTitle: 'Make the change that did not count again, now.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
@@ -1717,8 +1725,8 @@ export const S = {
   /** Move to… (0312): a file or folder moved into a folder chosen from the workspace's. */
   moveTo: {
     title: (name: string) => `Move ${quote(name)} to`,
-    top: 'The top level',
-    here: 'where it is',
+    /** The folder it is in now, not offered (the top level is shown by the workspace's name). */
+    here: 'already here',
     filter: 'Find a folder',
     none: 'No folder by that name.',
     folders: 'Folders',
@@ -1728,6 +1736,11 @@ export const S = {
     loading: 'Reading its folders…',
     /** Said once it has gone to another workspace: where, and what it left behind. */
     moved: (name: string, workspace: string) => `Moved ${quote(name)} to ${workspace}.`,
+    /** Several chosen together (0150): what the dialog calls them, and what is said once they have gone. */
+    titleSeveral: (n: number) => `Move ${count(n, 'item', 'items')} to`,
+    movedSeveral: (n: number, workspace: string) => `Moved ${count(n, 'item', 'items')} to ${workspace}.`,
+    /** Two chosen together have one name, or the name is taken where they would go: none is moved. */
+    nameTaken: (name: string) => `Nothing was moved: ${quote(name)} is there already, or two chosen are called that.`,
     linksLeft: (paths: string[]) => ` ${listOf(paths)} ${paths.length === 1 ? 'links' : 'link'} to it here, and now ${paths.length === 1 ? 'leads' : 'lead'} nowhere.`,
     othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} beside it (their comments and marks) stayed here.`,
   },

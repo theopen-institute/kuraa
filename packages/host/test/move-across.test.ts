@@ -111,4 +111,38 @@ describe('moving to another workspace (0393)', () => {
     expect((await call(h, '/hub/api/move', { from: one.id, path: 'a.md', to: one.id, folder: 'x' })).status).toBe(400);
     expect((await call(h, '/hub/api/move', { from: one.id, path: 'nothing.md', to: two.id, folder: '' })).status).toBe(404);
   });
+
+  it('moves several chosen together, a file inside a folder chosen going with it, and says what linked to them', async () => {
+    const h = await hub();
+    const one = await workspace(h, 'One');
+    const two = await workspace(h, 'Two');
+    await file(h, one.id, 'Drafts/one.md', '# One\n');
+    await file(h, one.id, 'Notes/a.md', '# A\n\nSee [one](../Drafts/one.md).\n');
+    await file(h, one.id, 'b.md', '# B\n');
+    await file(h, one.id, 'c.md', '# C\n\nSee [b](b.md).\n');
+
+    const r = await call(h, '/hub/api/move', { from: one.id, paths: ['Drafts/', 'Drafts/one.md', 'Notes/a.md', 'b.md'], to: two.id, folder: '' });
+    expect(r.status, await r.clone().text()).toBe(200);
+    // a.md linked to Drafts/one.md, but went too: only c.md is left linking to what went.
+    expect(await r.json()).toEqual({ paths: ['Drafts', 'a.md', 'b.md'], left: ['c.md'], stayed: [] });
+    expect(tracked(two.path).sort()).toEqual(['Drafts/one.md', 'a.md', 'b.md']);
+    expect(tracked(one.path)).toEqual(['c.md']);
+  });
+
+  it('moves none of several where one cannot go: a name taken there, or two of one name', async () => {
+    const h = await hub();
+    const one = await workspace(h, 'One');
+    const two = await workspace(h, 'Two');
+    await file(h, one.id, 'a.md', '# A\n');
+    await file(h, one.id, 'b.md', '# B here\n');
+    await file(h, one.id, 'Notes/a.md', '# Another A\n');
+    await file(h, two.id, 'b.md', '# B there\n');
+    const head = git(one.path, 'rev-parse', 'HEAD');
+
+    expect((await call(h, '/hub/api/move', { from: one.id, paths: ['a.md', 'b.md'], to: two.id, folder: '' })).status).toBe(409);
+    expect((await call(h, '/hub/api/move', { from: one.id, paths: ['a.md', 'Notes/a.md'], to: two.id, folder: '' })).status).toBe(409);
+    expect(git(one.path, 'rev-parse', 'HEAD')).toBe(head);
+    expect(tracked(one.path).sort()).toEqual(['Notes/a.md', 'a.md', 'b.md']);
+    expect(tracked(two.path)).toEqual(['b.md']);
+  });
 });

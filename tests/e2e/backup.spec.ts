@@ -69,7 +69,7 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
   }
 });
 
-test('removing a backup whose repository Kuraa made asks first, its repository kept unless ticked (0542)', async ({ page }) => {
+test('removing a backup whose repository Kuraa made asks first, its repository kept unless ticked (0544)', async ({ page }) => {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-backup-made-'));
   const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
   git(dir, 'init', '-q', '-b', 'main');

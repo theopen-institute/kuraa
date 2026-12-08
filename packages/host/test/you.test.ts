@@ -127,7 +127,7 @@ describe('your settings’ file (0205)', () => {
 
 describe('your backups (0422)', () => {
   const ws = 'ab'.repeat(16);
-  it('keep which repository Kuraa made, by its site and the id it gave (0542); one not as they look, left out', () => {
+  it('keep which repository Kuraa made, by its site and the id it gave (0544); one not as they look, left out', () => {
     const text = changeBackups('', [
       { workspace: ws, name: 'online-ada-notes', backup: { kind: 'sync-git.git', url: 'https://github.com/ada/notes.git', made: { site: 'github.com', id: '4242' } } },
       { workspace: ws, name: 'online-ada-pasted', backup: { kind: 'sync-git.git', url: 'https://github.com/ada/pasted.git' } },

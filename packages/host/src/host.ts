@@ -694,7 +694,7 @@ export class Host {
         log: (m) => this.log(m),
         serial: (fn) => this.serial(fn),
         bringIn: (remote) => this.bringInFrom(remote),
-        // A repository Kuraa made, deleted with its backup where asked (0542): with the site's token, on a computer of
+        // A repository Kuraa made, deleted with its backup where asked (0544): with the site's token, on a computer of
         // the person's own (not a seat's, on a server).
         ...(this.options.managePerson ? { siteToken: (site: string) => siteSignIn(this, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
       });

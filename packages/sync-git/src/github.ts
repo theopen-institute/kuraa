@@ -3,7 +3,7 @@
 // (POST /user/repos), another name tried where that one is taken. The core keeps its address as the workspace's backup
 // and pushes to it, as to one whose address was pasted, with the id GitHub gave it.
 //
-// Deleted again as its backup is removed, where the person ticks it (0542): found by that id (GET /repositories/:id),
+// Deleted again as its backup is removed, where the person ticks it (0544): found by that id (GET /repositories/:id),
 // never by name, and only where GitHub still says it is the token's own, private, and shared with no one (no
 // collaborator or invitation but its owner, no fork); then DELETE /repos/:owner/:name.
 import type { BackupDeleteRequest, BackupMakeContext, BackupMakeRequest, BackupMaker } from '@kuraa-writer/host-kit';
@@ -122,7 +122,7 @@ export const githubMaker: BackupMaker = {
         const made = (await res.json()) as { clone_url?: unknown; full_name?: unknown; id?: unknown };
         const url = typeof made.clone_url === 'string' ? made.clone_url : `https://github.com/${login}/${tried}.git`;
         log(`made a private repository on GitHub for ${name}: ${typeof made.full_name === 'string' ? made.full_name : `${login}/${tried}`}`);
-        // Which it is, as GitHub knows it whatever it is renamed to (0542): for deleting it, and no other, later.
+        // Which it is, as GitHub knows it whatever it is renamed to (0544): for deleting it, and no other, later.
         return typeof made.id === 'number' && Number.isSafeInteger(made.id) ? { url, id: String(made.id) } : { url };
       }
       const why = await said(res);

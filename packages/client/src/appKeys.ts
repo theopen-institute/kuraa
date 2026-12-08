@@ -26,8 +26,8 @@ export interface AppKeysContext {
   openSettings: () => void;
   toggleHelp: () => void;
   newDocument: () => void;
-  openFolder: () => Promise<void>;
-  toggleBeside: () => void;
+  /** The active pane split right or down (0489). */
+  splitPane: (side: 'right' | 'down') => void;
   goTab: (dir: -1 | 1, group?: string) => void;
   /** A workspace's key (0394): that workspace opened; true where it was one. */
   workspaceKey: (e: KeyboardEvent) => boolean;
@@ -39,11 +39,6 @@ export interface AppKeysContext {
 
 /** Redo as the editors also take it (editing.ts), beside ⇧⌘Z. */
 const REDO_ELSEWHERE = 'Mod-y';
-
-/** What the desktop app's menu asks, done only while no dialog is open: one opened beneath it would be what it then acts on. */
-const unlessDialog = (fn: () => void) => () => {
-  if (!dialogOpen()) fn();
-};
 
 export function useAppKeys(ctx: AppKeysContext) {
   const { ready, layout, helpOpen, pageAlone } = ctx;
@@ -76,10 +71,10 @@ export function useAppKeys(ctx: AppKeysContext) {
     } else if (k(APP_KEYS.navigation) && ctx.navigationDrawn() && !pageAlone.value) {
       e.preventDefault();
       ctx.setNavHidden(!ctx.navHidden.value);
-    } else if (k(APP_KEYS.beside) && ready.value && !pageAlone.value) {
-      // The pane beside, opened or closed (0192).
+    } else if ((k(APP_KEYS.beside) || k(APP_KEYS.splitDown)) && ready.value && !pageAlone.value) {
+      // The active pane split right, or down (0489).
       e.preventDefault();
-      ctx.toggleBeside();
+      ctx.splitPane(k(APP_KEYS.beside) ? 'right' : 'down');
     } else if ((k(APP_KEYS.back) || k(APP_KEYS.forward)) && ready.value) {
       // Back and forward in the active pane's tab (0192).
       e.preventDefault();
@@ -108,14 +103,12 @@ export function useAppKeys(ctx: AppKeysContext) {
     window.addEventListener('keydown', onKey);
     window.addEventListener('mouseup', onMouseBack);
     const shell = ctx.shell();
-    // The desktop app's own menus: Settings… (its menu bar icon's, 0244) and Open Folder (⌘O) are the page's, as in a
-    // browser. New Document, the shortcuts and Settings in its menu bar are the System menu bar component's (0369,
-    // step 4), as commands.
+    // The desktop app's own menus: Settings… (its menu bar icon's, 0244) is the page's, as in a browser. New Document,
+    // Add a workspace…, the shortcuts and Settings in its menu bar are the System menu bar component's (0369, step 4),
+    // as commands.
     shell.onPreferences?.(() => {
       if (!ctx.settingsOpen.value) ctx.openSettings();
     });
-    // Not under a dialog: another workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
-    shell.onOpenFolder?.(unlessDialog(() => void ctx.openFolder()));
     // The desktop app downloaded an update (decision 0051): it installs when the app quits, or now; what is new in it
     // is in its release notes, shown in the app where the release has them (0262), else its page in the browser (0143);
     // with them, those of each release since the version running (0296). A newer one downloaded since says so again.

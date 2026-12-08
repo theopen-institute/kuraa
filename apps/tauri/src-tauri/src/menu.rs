@@ -4,7 +4,7 @@
 // (`kuraa:<id>`); a page leaving takes them away.
 //
 // The app's own: on a Mac, the app's menu (About, Check for Updates…, Services, Hide, Quit; Kuraa's Settings among
-// them); File (Kuraa's New Document first; Your Workspaces, Open Folder… ⌘O); Edit's standard items, which the webview
+// them); File (Kuraa's New Document and Add a workspace…, then Close Window); Edit's standard items, which the webview
 // needs for ⌘C, ⌘V and the like; View (Kuraa's first; Reload, the developer tools on ⌥⌘J, not ⌥⌘I, which is the page's
 // own: a new R chunk; zoom; full screen); Kuraa's menus of their own (Go, Document, Tools); Window; Help (Kuraa's
 // Markdown and Shortcuts, and Show Log File). Find (⌘F) is the page's own, so no item of the app's takes its key. Keep
@@ -25,6 +25,8 @@ struct KuraaItem {
     id: String,
     label: String,
     accelerator: Option<String>,
+    /// Greyed, not to be chosen now (menuBar 1.1, 0488): a menu kept in its place with nothing in it to do.
+    disabled: bool,
 }
 
 /// One of the menus Kuraa's items go in: the app's own (`app`, `file`, `edit`, `view`, `window`, `help`), else one of
@@ -49,7 +51,7 @@ const MOST_MENUS: usize = 12;
 const MOST_ITEMS: usize = 400;
 const LONGEST: usize = 200;
 
-/// Kuraa's menus as the page says them (`[{ id, label, items: [{ id, label, accelerator? } | null] }]`): what is
+/// Kuraa's menus as the page says them (`[{ id, label, items: [{ id, label, accelerator?, disabled? } | null] }]`): what is
 /// not one left out, within the limits.
 fn kuraa_menus(said: &Value) -> Vec<KuraaMenu> {
     let text = |v: &Value| v.as_str().filter(|s| !s.is_empty() && s.chars().count() <= LONGEST).map(String::from);
@@ -66,7 +68,7 @@ fn kuraa_menus(said: &Value) -> Vec<KuraaMenu> {
             if i.is_null() {
                 items.push(None);
             } else if let (Some(id), Some(label)) = (text(&i["id"]), text(&i["label"])) {
-                items.push(Some(KuraaItem { id, label, accelerator: text(&i["accelerator"]) }));
+                items.push(Some(KuraaItem { id, label, accelerator: text(&i["accelerator"]), disabled: i["disabled"].as_bool().unwrap_or(false) }));
             }
         }
         out.push(KuraaMenu { id, label, items });
@@ -133,7 +135,7 @@ impl Items {
             for i in &m.items {
                 match i {
                     Some(i) if keep(&i.id) => {
-                        self.item(MenuItem::with_id(app, format!("{PREFIX}{}", i.id), &i.label, true, i.accelerator.as_deref())?);
+                        self.item(MenuItem::with_id(app, format!("{PREFIX}{}", i.id), &i.label, !i.disabled, i.accelerator.as_deref())?);
                     }
                     Some(_) => {}
                     None => {
@@ -198,7 +200,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
 
     let mut file = Items::new();
-    file.kuraa(app, "file")?.line(app)?.item(item("workspaces", M::YOUR_WORKSPACES, None)?).item(item("open", M::OPEN_FOLDER, Some("CmdOrCtrl+O"))?);
+    file.kuraa(app, "file")?;
     if !mac {
         file.line(app)?;
         if let Some(keep) = keep {
@@ -445,16 +447,6 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     let shell = app.state::<Shared>().inner().clone();
     let app = app.clone();
     match id {
-        "workspaces" => {
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = shell.show_workspaces(&app, None, None).await {
-                    shell::error_box(&app, crate::strings::errors::WORKSPACES, &e).await;
-                }
-            });
-        }
-        "open" => {
-            tauri::async_runtime::spawn(async move { shell.pick_folder(&app).await });
-        }
         "updates" => {
             tauri::async_runtime::spawn(async move { shell::show_updates(&app).await });
         }

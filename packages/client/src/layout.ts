@@ -2,8 +2,9 @@
 // groups, each with its tabs, one of them shown. One group is the active one: the open document is its tab's, and
 // what is opened goes there: in place of what its tab shows (the tab keeping the way back, as a browser's tab does), in
 // a tab of its own (⌘), or beside (⌥). Plain data and pure functions: every change makes a new layout, so the app
-// keeps one in a ref, draws it, and keeps it in the browser as JSON. The tree is the engine's, any shape (0178); what
-// the app offers of it now is one pane, or two side by side (0192, `MAX_GROUPS` and `beside`).
+// keeps one in a ref, draws it, and keeps it in the browser as JSON. The tree is any shape (0178), and the app offers
+// it all (0489, after 0192's two side by side): a pane split either way, a pane along an edge of the whole area, a pane
+// moved or two swapped, as far as each pane keeps room enough to be used (`fits`).
 
 import type { Json } from '@kuraa-writer/feature-kit';
 
@@ -38,8 +39,8 @@ export type OpenIn = 'here' | 'tab' | 'beside';
 
 /** How far back a tab remembers. */
 export const HISTORY = 50;
-/** The most panes the app's own ways of making them make (0192: one, or two side by side); the tree takes any number. */
-export const MAX_GROUPS = 2;
+/** The least room a pane is given where the app makes or moves one (0489), in CSS pixels: no count of panes, but this. */
+export const MIN_PANE = { w: 300, h: 180 } as const;
 
 export interface Group {
   id: string;
@@ -248,54 +249,75 @@ export function closeOthers(l: Layout, group: string, tab: string): Layout {
   return withGroup(l, { ...g, tabs: g.tabs.filter((t) => t.id === tab), shown: tab });
 }
 
-/** A group taken out of the tree; its share goes to the neighbour before it (else after), and a split left with one child is that child. */
+/**
+ * The tree with each group's leaf made what `f` says (itself, another node, or nothing): a share freed going to the
+ * neighbour before it (else after it), a split left with one child that child, and a split in one running the same way
+ * taken into it, so that there are no more splits, nor dividers, than the shape needs.
+ */
+function mapLeaves(n: Node, f: (group: string) => Node | null): Node | null {
+  if (!isSplit(n)) return f(n.group);
+  const kept: { node: Node; size: number }[] = [];
+  let pending = 0;
+  n.children.forEach((c, i) => {
+    const r = mapLeaves(c, f);
+    const size = n.sizes[i]!;
+    if (r) {
+      kept.push({ node: r, size: size + pending });
+      pending = 0;
+    } else if (kept.length) kept[kept.length - 1]!.size += size;
+    else pending += size;
+  });
+  if (!kept.length) return null;
+  if (kept.length === 1) return kept[0]!.node;
+  const total = kept.reduce((s, k) => s + k.size, 0) || 1;
+  const children: Node[] = [];
+  const sizes: number[] = [];
+  for (const k of kept) {
+    const share = k.size / total;
+    if (isSplit(k.node) && k.node.dir === n.dir) {
+      const inner = k.node;
+      inner.children.forEach((c, j) => {
+        children.push(c);
+        sizes.push(share * inner.sizes[j]!);
+      });
+    } else {
+      children.push(k.node);
+      sizes.push(share);
+    }
+  }
+  return { dir: n.dir, children, sizes };
+}
+
+/** The tree without a group's leaf (null where it was all of it). */
+const without = (root: Node, group: string): Node | null => mapLeaves(root, (g) => (g === group ? null : { group: g }));
+
+/** A group taken out of the tree; its share goes to the neighbour before (else after), and a split left with one child is that child. */
 export function removeGroup(l: Layout, group: string): Layout {
   if (!l.groups[group] || Object.keys(l.groups).length <= 1) return l;
   const order = groupOrder(l);
   const near = order[order.indexOf(group) + 1] ?? order[order.indexOf(group) - 1]!;
-  const remove = (n: Node): Node | null => {
-    if (!isSplit(n)) return n.group === group ? null : n;
-    const kept: { node: Node; size: number }[] = [];
-    let freed = 0;
-    let freedAt = -1;
-    n.children.forEach((c, i) => {
-      const r = remove(c);
-      if (r) kept.push({ node: r, size: n.sizes[i]! });
-      else {
-        freed += n.sizes[i]!;
-        freedAt = kept.length;
-      }
-    });
-    if (!kept.length) return null;
-    if (kept.length === 1) return kept[0]!.node;
-    if (freedAt >= 0) kept[Math.max(0, freedAt - 1)]!.size += freed;
-    const total = kept.reduce((s, k) => s + k.size, 0) || 1;
-    return { dir: n.dir, children: kept.map((k) => k.node), sizes: kept.map((k) => k.size / total) };
-  };
   const { [group]: _gone, ...groups } = l.groups;
-  return { root: remove(l.root) ?? { group: near }, groups, active: l.active === group ? near : l.active };
+  return { root: without(l.root, group) ?? { group: near }, groups, active: l.active === group ? near : l.active };
 }
 
+const dirOf = (side: Side): Split['dir'] => (side === 'left' || side === 'right' ? 'row' : 'column');
+const isBefore = (side: Side): boolean => side === 'left' || side === 'up';
+
 /**
- * A new group beside one (on the side said), with a tab in it (what it shows, without its history), made active.
- * Beside it in its split where that runs the same way (the group's share halved between them); else the group becomes
- * a split of the two.
+ * A group's leaf put beside another's, on the side said: beside it in its split where that runs the same way (the
+ * other's share halved between them); else the other becomes a split of the two.
  */
-export function split(l: Layout, group: string, side: Side, tab: TabTarget | null): Layout {
-  if (!l.groups[group]) return l;
-  const id = newId('g');
-  const t: Tab | null = tab ? { ...targetOf(tab), id: newId('t') } : null;
-  const fresh: Group = { id, tabs: t ? [t] : [], shown: t?.id ?? null };
-  const dir: Split['dir'] = side === 'left' || side === 'right' ? 'row' : 'column';
-  const before = side === 'left' || side === 'up';
+function insertBeside(root: Node, target: string, id: string, side: Side): Node {
+  const dir = dirOf(side);
+  const before = isBefore(side);
   const place = (n: Node, parent: Split | null): Node => {
     if (!isSplit(n)) {
-      if (n.group !== group) return n;
+      if (n.group !== target) return n;
       // Its parent runs the same way: it takes the new one in (below); else the group becomes a split of the two.
       if (parent?.dir === dir) return n;
       return { dir, children: before ? [{ group: id }, n] : [n, { group: id }], sizes: [0.5, 0.5] };
     }
-    const at = n.dir === dir ? n.children.findIndex((c) => !isSplit(c) && c.group === group) : -1;
+    const at = n.dir === dir ? n.children.findIndex((c) => !isSplit(c) && c.group === target) : -1;
     if (at >= 0) {
       const half = n.sizes[at]! / 2;
       const children = [...n.children];
@@ -306,7 +328,83 @@ export function split(l: Layout, group: string, side: Side, tab: TabTarget | nul
     }
     return { dir: n.dir, children: n.children.map((c) => place(c, n)), sizes: n.sizes };
   };
-  return { root: place(l.root, null), groups: { ...l.groups, [id]: fresh }, active: id };
+  return place(root, null);
+}
+
+/**
+ * A group's leaf put along an edge of the whole area (0489): in the top split, where that runs the same way, with as
+ * much as each of its others (theirs made less to match); else the whole of what was there and it, half each.
+ */
+function insertAtEdge(root: Node, id: string, side: Side): Node {
+  const dir = dirOf(side);
+  const before = isBefore(side);
+  if (isSplit(root) && root.dir === dir) {
+    const share = 1 / (root.children.length + 1);
+    const sizes = root.sizes.map((s) => s * (1 - share));
+    return before
+      ? { dir, children: [{ group: id }, ...root.children], sizes: [share, ...sizes] }
+      : { dir, children: [...root.children, { group: id }], sizes: [...sizes, share] };
+  }
+  return { dir, children: before ? [{ group: id }, root] : [root, { group: id }], sizes: [0.5, 0.5] };
+}
+
+/** A new group with a tab in it (what it shows, without its history), or none. */
+function freshGroup(tab: TabTarget | null): Group {
+  const id = newId('g');
+  const t: Tab | null = tab ? { ...targetOf(tab), id: newId('t') } : null;
+  return { id, tabs: t ? [t] : [], shown: t?.id ?? null };
+}
+
+/**
+ * A new group beside one (on the side said), with a tab in it (what it shows, without its history), made active.
+ * Beside it in its split where that runs the same way (the group's share halved between them); else the group becomes
+ * a split of the two.
+ */
+export function split(l: Layout, group: string, side: Side, tab: TabTarget | null): Layout {
+  if (!l.groups[group]) return l;
+  const fresh = freshGroup(tab);
+  return { root: insertBeside(l.root, group, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
+}
+
+/** A new group along an edge of the whole area (0489: the window split), with a tab in it, or none; made active. */
+export function splitEdge(l: Layout, side: Side, tab: TabTarget | null): Layout {
+  const fresh = freshGroup(tab);
+  return { root: insertAtEdge(l.root, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
+}
+
+/** Where a pane is moved to (0489): a side of another pane, or an edge of the whole area. */
+export type PaneTo = { group: string; side: Side } | { edge: Side };
+
+/**
+ * A group moved, whole, with its tabs (0489: by its grip, or its menu): beside another, or along an edge of the whole
+ * area; made active. The same layout where that changes nothing (there already, the only one, beside itself).
+ */
+export function moveGroup(l: Layout, group: string, to: PaneTo): Layout {
+  if (!l.groups[group] || Object.keys(l.groups).length < 2) return l;
+  if ('group' in to && (to.group === group || !l.groups[to.group])) return l;
+  const rest = without(l.root, group);
+  if (!rest) return l;
+  const root = 'edge' in to ? insertAtEdge(rest, group, to.edge) : insertBeside(rest, to.group, group, to.side);
+  if (JSON.stringify(root) === JSON.stringify(l.root)) return l;
+  return { ...l, root, active: group };
+}
+
+/** Two groups' places swapped (0489: a pane dropped on another's middle), each as it was; the first made active. */
+export function swap(l: Layout, a: string, b: string): Layout {
+  if (a === b || !l.groups[a] || !l.groups[b]) return l;
+  const root = mapLeaves(l.root, (g) => ({ group: g === a ? b : g === b ? a : g }))!;
+  return { ...l, root, active: a };
+}
+
+/**
+ * Whether a layout leaves each pane room enough to be used (0489) in an area of this size: each pane at least
+ * `MIN_PANE` wide and high, or, where one was already less (a divider dragged), no less than it was.
+ */
+export function fits(before: Layout, after: Layout, area: { w: number; h: number }, min: { w: number; h: number } = MIN_PANE): boolean {
+  const was = place(before).groups;
+  const now = place(after).groups;
+  const ok = (size: number, old: number | undefined, least: number) => size >= least - 0.5 || (old !== undefined && size >= old - 0.5);
+  return Object.entries(now).every(([g, r]) => ok(r.w * area.w, was[g] && was[g].w * area.w, min.w) && ok(r.h * area.h, was[g] && was[g].h * area.h, min.h));
 }
 
 /**
@@ -346,50 +444,76 @@ export function moveToSide(l: Layout, from: string, tab: string, beside: string,
   return { ...close(next, from, tab), active: made };
 }
 
-/** A pane's tabs taken into another by `join`, the one it showed, and on which side of that other it was. */
+/** A tab moved into a new group along an edge of the whole area (0489). Nothing, where it is all there is. */
+export function moveToEdge(l: Layout, from: string, tab: string, side: Side): Layout {
+  const t = l.groups[from]?.tabs.find((x) => x.id === tab);
+  if (!t || (Object.keys(l.groups).length === 1 && l.groups[from]!.tabs.length === 1)) return l;
+  const next = splitEdge(l, side, t);
+  const made = next.active;
+  return { ...close(next, from, tab), active: made };
+}
+
+/**
+ * What `join` took in (0443), to put back as it was (0489: the whole shape, not a pane beside): the tree as it was, the
+ * pane the rest were joined into, and each pane's tabs and the one it showed.
+ */
 export interface Joined {
-  tabs: string[];
-  shown: string | null;
-  side: 'left' | 'right';
+  root: Node;
+  into: string;
+  groups: Record<string, { tabs: string[]; shown: string | null }>;
 }
 
 /**
  * Every pane's tabs in the active one (0443: where one pane is seen at a time), after its own, each pane's in order; what
  * it showed still shown. With what was joined, for `unjoin`.
  */
-export function join(l: Layout): { layout: Layout; joined: Joined[] } {
+export function join(l: Layout): { layout: Layout; joined: Joined } {
   const order = groupOrder(l);
   const into = l.active;
-  const at = order.indexOf(into);
   let next = l;
-  const joined: Joined[] = [];
-  order.forEach((g, i) => {
-    if (g === into) return;
+  const joined: Joined = { root: l.root, into, groups: {} };
+  for (const g of order) {
     const tabs = l.groups[g]!.tabs.map((t) => t.id);
+    joined.groups[g] = { tabs, shown: l.groups[g]!.shown };
+    if (g === into) continue;
     for (const t of tabs) next = move(next, g, t, into);
-    joined.push({ tabs, shown: l.groups[g]!.shown, side: i < at ? 'left' : 'right' });
-  });
+  }
   return { layout: activate({ ...next, active: into }, into, l.groups[into]!.shown ?? undefined), joined };
 }
 
+/** One `join` undone: its panes made again, in its tree, from the tabs of theirs the one pane still has. */
+function unjoinOne(l: Layout, j: Joined): Layout {
+  const home = l.groups[j.into] ? j.into : l.active;
+  const h = l.groups[home];
+  if (!h) return l;
+  let left = h.tabs;
+  const made = new Map<string, Group>();
+  for (const g of groupOrder({ ...l, root: j.root })) {
+    const was = j.groups[g];
+    if (g === j.into || !was) continue;
+    const tabs = was.tabs.map((id) => left.find((t) => t.id === id)).filter((t): t is Tab => !!t);
+    // Nothing of it still open, or all that is: it stays as it is.
+    if (!tabs.length || tabs.length === left.length) continue;
+    const id = l.groups[g] ? newId('g') : g;
+    made.set(g, { id, tabs, shown: was.shown && tabs.some((t) => t.id === was.shown) ? was.shown : tabs[0]!.id });
+    left = left.filter((t) => !tabs.includes(t));
+  }
+  if (!made.size) return l;
+  const root = mapLeaves(j.root, (g) => (g === j.into ? l.root : made.has(g) ? { group: made.get(g)!.id } : null)) ?? l.root;
+  const groups: Record<string, Group> = { ...l.groups, [home]: { ...h, tabs: left, shown: left.some((t) => t.id === h.shown) ? h.shown : left[0]?.id ?? null } };
+  for (const g of made.values()) groups[g.id] = g;
+  return { ...l, root, groups };
+}
+
 /**
- * What `join` took in, in panes of their own again beside the active one (0443: room for them again), each tab as it
- * was (its way back too): those still open there, while it keeps one of its own. The tab shown stays shown, in whichever
- * pane it is now.
+ * What `join` took in, in panes of their own again where they were (0443, 0489: room for them again), each tab as it
+ * was (its way back too): those still open there, while the pane they joined keeps one of its own. Several joins (a pane
+ * made while narrow, joined too) are undone the latest first. The tab shown stays shown, in whichever pane it is now.
  */
 export function unjoin(l: Layout, joined: Joined[]): Layout {
-  const home = l.active;
-  const was = l.groups[home]?.shown ?? null;
+  const was = l.groups[l.active]?.shown ?? null;
   let next = l;
-  for (const j of joined) {
-    const g = next.groups[home];
-    const tabs = j.tabs.filter((t) => g?.tabs.some((x) => x.id === t));
-    if (!g || !tabs.length || tabs.length === g.tabs.length) continue;
-    next = split(next, home, j.side, null);
-    const made = next.active;
-    for (const t of tabs) next = move(next, home, t, made);
-    next = activate(next, made, j.shown && tabs.includes(j.shown) ? j.shown : tabs[0]);
-  }
+  for (const j of [...joined].reverse()) next = unjoinOne(next, j);
   const holder = Object.values(next.groups).find((g) => g.tabs.some((t) => t.id === was));
   return holder ? activate(next, holder.id, was!) : next;
 }

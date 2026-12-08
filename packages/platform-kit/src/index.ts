@@ -20,7 +20,7 @@ export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
 // added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394); notify 1.1: `clear`
-// (0402).
+// (0402); menuBar 1.1: an item's `disabled` (0488).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -116,6 +116,11 @@ export interface MenuBarItem {
   label: string;
   /** As key bindings write them ('Mod-Shift-z'); the app binds them where it can, else shows the item without. */
   keys?: string;
+  /**
+   * Shown greyed, not to be chosen now, so that a menu keeps its place in the menu bar with nothing in it to do (0488).
+   * @since platform.menuBar 1.1
+   */
+  disabled?: boolean;
 }
 
 /**
@@ -720,7 +725,7 @@ const menuBarJson = (menus: MenuBarMenu[]): Json =>
   menus.map((m) => ({
     id: String(m.id),
     label: String(m.label),
-    items: m.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.keys ? { keys: String(i.keys) } : {}) } : null)),
+    items: m.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.keys ? { keys: String(i.keys) } : {}), ...(i.disabled ? { disabled: true } : {}) } : null)),
   }));
 
 /** The methods a service is nothing without, where the app may give only some of them. */

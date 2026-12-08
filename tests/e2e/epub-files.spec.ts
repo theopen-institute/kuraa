@@ -117,7 +117,7 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   const view = page.getByTestId('shown-file').getByTestId('epub-file');
   await expect(view.getByTestId('epub-file-title')).toHaveText('The Test Voyage', { timeout: 15_000 });
   await expect.poll(() => chapterWith(page, 'The Outward Passage').then(Boolean), { timeout: 15_000 }).toBe(true);
-  await expect(view.getByTestId('epub-file-pages')).toHaveAttribute('aria-pressed', 'true');
+  await expect(view.getByTestId('epub-file-flow')).toHaveText('Pages');
   const contents = view.getByTestId('epub-file-contents');
   await expect(contents.locator('option')).toHaveText(['Contents', 'The Outward Passage', 'The Homecoming']);
   await expect(contents).toHaveValue(/c1\.xhtml$/);
@@ -140,8 +140,8 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   const was = parseFloat((await fontSize())!);
   await view.getByTestId('epub-file-larger').click();
   await expect.poll(async () => parseFloat((await fontSize()) ?? '0')).toBeGreaterThan(was);
-  await view.getByTestId('epub-file-scroll').click();
-  await expect(view.getByTestId('epub-file-scroll')).toHaveAttribute('aria-pressed', 'true');
+  await view.getByTestId('epub-file-flow').click();
+  await expect(view.getByTestId('epub-file-flow')).toHaveText('Scroll');
 
   // Nothing in the book ran: neither its script file, nor one inline, nor a handler, nor a javascript: link clicked.
   const first = await (async () => {
@@ -165,7 +165,7 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   await expect(page.getByTestId('editor')).toBeVisible();
   await page.getByTestId(`file:${path}`).click();
   const again = page.getByTestId('shown-file').getByTestId('epub-file');
-  await expect(again.getByTestId('epub-file-scroll')).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+  await expect(again.getByTestId('epub-file-flow')).toHaveText('Scroll', { timeout: 15_000 });
   await expect(again.getByTestId('epub-file-contents')).toHaveValue(/c1\.xhtml$/);
 
   expect(readFileSync(join(E2E.dir, path)).equals(bytes)).toBe(true);

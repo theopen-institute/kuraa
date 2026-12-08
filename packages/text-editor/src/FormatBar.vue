@@ -6,12 +6,13 @@
 // over the text, where the system's own bar for a selection (Copy, Look Up) is drawn too.
 // On a computer (0396), the same bar over the text, while the person has it shown: no keyboard to put away, the
 // selection's actions beside the selection as before, a list of the text's styles where the format gives one
-// (`choices`: Normal text, Heading 1, …), and each button's keys in its tooltip, so the bar teaches them.
-import { computed, nextTick } from 'vue';
+// (`choices`: Normal text, Heading 1, …), and each button's keys in its tooltip, so the bar teaches them. While you
+// type, faded where you keep it so (0518: `fades`), back once the pointer moves, text is selected or the text is left.
+import { computed, nextTick, ref, watch } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { FormatBarChoice, FormatBarItem } from '@kuraa-writer/prosemirror-kit';
-import { KeyboardOff, Redo2, Undo2 } from 'lucide';
+import { ChevronDown, KeyboardOff, Redo2, Undo2 } from 'lucide';
 import { S } from './strings.js';
 
 const props = withDefaults(defineProps<{
@@ -27,12 +28,15 @@ const props = withDefaults(defineProps<{
   place?: 'foot' | 'top';
   /** Keys as this system shows them (the editor's context's `keyLabel`). */
   keyLabel: (keys: string) => string;
-}>(), { place: 'foot', actions: () => [] });
+  /** Over the text: faded while you type (0518), as you keep it in the editor's settings. */
+  fades?: boolean;
+}>(), { place: 'foot', actions: () => [], fades: false });
 
 // The bar's own icons are Lucide's, as the format's are.
 const UNDO = { icon: Undo2 };
 const REDO = { icon: Redo2 };
 const DONE = { icon: KeyboardOff };
+const CHEVRON = { icon: ChevronDown };
 
 interface Choice { id: string; label: string; can: boolean; on: boolean; run(): void }
 interface Button {
@@ -103,6 +107,54 @@ function choose(b: Button, el: HTMLSelectElement) {
   });
 }
 
+/**
+ * Faded while you type (0518): a key that writes or rubs out in the text fades the bar; the pointer moved (by some
+ * distance: a page scrolled under a still pointer moves it by none), a selection made, or the text left, it is back.
+ * Hovered or holding the focus it is shown whatever this says (styles.css). Keys with ⌘ or Ctrl are commands, not
+ * typing, and leave it as it is.
+ */
+const typing = ref(false);
+const faded = computed(() => top.value && props.fades && typing.value);
+/** Where the pointer was when typing began (its first move after): the bar back once it is moved from there. */
+let at: { x: number; y: number } | null = null;
+function onKey(e: KeyboardEvent) {
+  if (e.metaKey || e.ctrlKey || e.isComposing) return;
+  if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Enter' || e.key === 'Tab') {
+    typing.value = true;
+    at = null;
+  }
+}
+function onMove(e: PointerEvent) {
+  if (!typing.value) return;
+  if (!at) {
+    at = { x: e.screenX, y: e.screenY };
+    return;
+  }
+  if (Math.abs(e.screenX - at.x) + Math.abs(e.screenY - at.y) > 3) typing.value = false;
+}
+const onLeave = () => (typing.value = false);
+watch(
+  () => [top.value && props.fades, props.view] as const,
+  ([on, v], _, cleanup) => {
+    typing.value = false;
+    if (!on) return;
+    const dom = v.dom as HTMLElement;
+    dom.addEventListener('keydown', onKey);
+    dom.addEventListener('focusout', onLeave);
+    window.addEventListener('pointermove', onMove, { passive: true });
+    cleanup(() => {
+      dom.removeEventListener('keydown', onKey);
+      dom.removeEventListener('focusout', onLeave);
+      window.removeEventListener('pointermove', onMove);
+    });
+  },
+  { immediate: true },
+);
+// A selection made (by keys too: ⇧→) shows it, for what is to be done with it.
+watch(() => props.tick, () => {
+  if (typing.value && !props.view.isDestroyed && !props.view.state.selection.empty) typing.value = false;
+});
+
 /** The keyboard put away: the text no longer edited (its cursor stays where it was). */
 function done() {
   (props.view.dom as HTMLElement).blur();
@@ -110,7 +162,7 @@ function done() {
 </script>
 
 <template>
-  <div :class="['editor-format-bar', `editor-format-bar-${place}`]" role="toolbar" :aria-label="S.editor.bar.name" :data-testid="top ? 'format-bar-top' : 'format-bar'" @mousedown.prevent @pointerdown.prevent>
+  <div :class="['editor-format-bar', `editor-format-bar-${place}`, { 'editor-format-bar-faded': faded }]" role="toolbar" :aria-label="S.editor.bar.name" :data-testid="top ? 'format-bar-top' : 'format-bar'" @mousedown.prevent @pointerdown.prevent>
     <div class="editor-format-bar-items">
       <template v-if="!top && actions.length">
         <button
@@ -127,8 +179,7 @@ function done() {
       <template v-for="b in buttons" :key="b.id">
         <span v-if="b.divided" class="editor-format-bar-divider" aria-hidden="true" />
         <!-- A list to choose from (0396): the text's style. It takes the focus to open, so the bar's own press is not prevented for it. -->
-        <select
-          v-if="b.choices"
+        <span v-if="b.choices" class="editor-format-bar-choice"><select
           class="editor-format-bar-choices"
           :aria-label="S.editor.bar.style"
           :title="S.editor.bar.style"
@@ -140,7 +191,7 @@ function done() {
         >
           <option v-if="!b.choices.some((c) => c.on)" value="" disabled>{{ S.editor.bar.noStyle }}</option>
           <option v-for="c in b.choices" :key="c.id" :value="c.id" :disabled="!c.can && !c.on">{{ c.label }}</option>
-        </select>
+        </select><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><component :is="tag" v-for="([tag, attrs], i) in CHEVRON.icon" :key="i" v-bind="attrs" /></svg></span>
         <button
           v-else
           type="button"

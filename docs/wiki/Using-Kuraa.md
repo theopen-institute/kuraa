@@ -29,9 +29,13 @@ A flag given at start wins over its setting, and the window says so. The desktop
 
 ## Writing
 
-The editor has no toolbar: type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and
-so on) and it is formatted as you type; Backspace straight afterwards undoes the conversion. The
-full list is in [decision 0008](../decisions/0008-markdown-cues.md).
+Type markdown (`**bold**`, `## `, ```` ```{r} ````, `[text](url)` and so on) and it is formatted as you type;
+Backspace straight afterwards undoes the conversion. The full list is in
+[decision 0008](../decisions/0008-markdown-cues.md). Or use the **formatting bar** over the text, shown at first,
+each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
+([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
+move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Components,
+yours, Editor, turns that off ([decision 0518](../decisions/0518-a-quiet-formatting-bar.md)).
 
 **Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
 names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or

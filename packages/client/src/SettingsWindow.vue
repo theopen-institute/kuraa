@@ -3,9 +3,9 @@
 // applies to and where it is kept:
 //
 // - You (SettingsYou): yours alone, in this browser.
-// - This document (SettingsDocument): the open document's, in its file.
-// - This workspace (SettingsWorkspace): the open workspace's, in the workspace.
-// - This host (0485): the features switched on for this device, and their settings for it, kept on it (SettingsDevice,
+// - Document (SettingsDocument): the open document's, in its file.
+// - Workspace (SettingsWorkspace): the open workspace's, in the workspace.
+// - Host (0485): the features switched on for this device, and their settings for it, kept on it (SettingsDevice,
 //   0417 §10); then the host's (SettingsHost), for everyone using it, changed by whoever runs it. One section, on a
 //   computer running its own host and in a browser on a server alike.
 // - Components (SettingsComponents, 0095): every component, with a column for
@@ -129,7 +129,7 @@ const emit = defineEmits<{
   hiddenFeatures: [ids: string[]];
 }>();
 
-/** This device's features are This host's since 0485: a place asking for them (a component's) opens it there. */
+/** This device's features are Host's since 0485: a place asking for them (a component's) opens it there. */
 const section = ref<SettingsSection>(props.section === 'device' ? 'host' : props.section);
 
 const you = useTemplateRef<InstanceType<typeof SettingsYou>>('you');
@@ -277,7 +277,7 @@ function onEscape() {
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
           />
-          <!-- This host (0485): this device's features first, as they are changed here whoever runs the host; then the host's. -->
+          <!-- Host (0485): this device's features first, as they are changed here whoever runs the host; then the host's. -->
           <SettingsDevice
             v-show="section === 'host'"
             :features="deviceFeatures"

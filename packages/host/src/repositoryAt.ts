@@ -16,7 +16,7 @@ import { LibgitRepository } from './repositoryLibgit.js';
  */
 type GitMode = { git: 'libgit2' | 'libgit2-alone'; why?: string };
 
-/** The owner's setting (Settings › This host, `gitProgram`, 0283): off, the host has libgit2 alone where it loads. */
+/** The owner's setting (Settings › Host, `gitProgram`, 0283): off, the host has libgit2 alone where it loads. */
 let programWanted = true;
 
 /**

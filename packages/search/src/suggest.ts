@@ -10,8 +10,10 @@ import { asTyped, tokens, unquoted } from './quotes.js';
 import { S } from './strings.js';
 
 export interface Suggestion {
-  /** What it is shown as: a key with its colon, or a value. */
+  /** What it is shown as: a property by its name with a colon (Importance to Mateo:), or a value. */
   label: string;
+  /** The key it puts in the field, where it is shown by another name (`importance-to-mateo`). */
+  key?: string;
   /** A word about it: what a built-in is, in how many files a value is. */
   detail: string;
   /** The query with it taken, and where the cursor is then. */
@@ -29,6 +31,26 @@ export function tokenAt(q: string, caret: number): { start: number; end: number;
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/**
+ * What a property is called where it is shown, not typed: a built-in by Search's word for it (`created-by`: created by),
+ * another component's by its key, a field by what its sets call it (`importance-to-mateo`: Importance to Mateo), else by
+ * its key as written. `header.<key>`, a field named as a built-in, is shown as typed.
+ */
+export function nameOf(key: string, list: PropertyList | null): string {
+  const named = builtIn(key);
+  if (named) return S.builtInName[named] ?? named;
+  if (!list || key.startsWith(HEADER_PREFIX)) return key;
+  const k = key.toLowerCase();
+  if (addedOf(list).some((a) => a.key === k)) return key;
+  return list.fields.find((f) => f.key.toLowerCase() === k)?.name ?? key;
+}
+
+/** Whether what is typed begins a key, its name, or a word of its name (`mat`: Importance to Mateo). */
+const begins = (want: string, key: string, name: string) => {
+  const n = plain(name);
+  return plain(key).startsWith(want) || n.startsWith(want) || n.split(/\s+/).some((w) => w.startsWith(want));
+};
+
 /** What other components add (0218), where the host says (one from before them says nothing). */
 const addedOf = (list: PropertyList) => list.added ?? [];
 
@@ -36,18 +58,24 @@ const addedOf = (list: PropertyList) => list.added ?? [];
  * The built-ins, what other components add (0218) and the fields not named as either, as keys to offer: built-ins
  * first, then the added, then fields, most used first. `count`: in how many files have an added one.
  */
-function keys(list: PropertyList): { key: string; detail: string; count?: number }[] {
+function keys(list: PropertyList): { key: string; name: string; detail: string; count?: number }[] {
   const added = addedOf(list);
   const named = new Set<string>([...BUILT_IN, ...added.map((a) => a.key)]);
   return [
-    ...BUILT_IN.map((k) => ({ key: k, detail: S.builtIn[k] ?? '' })),
-    ...added.map((a) => ({ key: a.key, detail: a.count ? `${a.about} · ${S.files(a.count)}` : a.about, count: a.count })),
-    ...list.fields.map((f) => ({ key: named.has(f.key.toLowerCase()) ? `${HEADER_PREFIX}${f.key}` : f.key, detail: S.files(f.count) })),
+    ...BUILT_IN.map((k) => ({ key: k, name: S.builtInName[k] ?? k, detail: S.builtIn[k] ?? '' })),
+    ...added.map((a) => ({ key: a.key, name: a.key, detail: a.count ? `${a.about} · ${S.files(a.count)}` : a.about, count: a.count })),
+    ...list.fields.map((f) => {
+      const key = named.has(f.key.toLowerCase()) ? `${HEADER_PREFIX}${f.key}` : f.key;
+      return { key, name: key === f.key ? (f.name ?? key) : key, detail: S.files(f.count) };
+    }),
   ];
 }
 
+/** A key as suggested: by its name, with the key it puts in the field where that differs. */
+const shown = (k: { key: string; name: string }) => ({ label: `${k.name}:`, ...(k.name !== k.key ? { key: k.key } : {}) });
+
 /** What can follow a key's colon: values with how many files have each, or words with what they mean. */
-function valuesFor(key: string, list: PropertyList): { value: string; detail: string }[] {
+function valuesFor(key: string, list: PropertyList): { value: string; name?: string; detail: string }[] {
   const named = builtIn(key);
   const field = (k: string): PropertyInfo | undefined => list.fields.find((f) => f.key.toLowerCase() === k.toLowerCase());
   const counted = (vs: readonly { value: string; count: number }[]) => vs.map((v) => ({ value: v.value, detail: v.count ? S.files(v.count) : '' }));
@@ -69,7 +97,7 @@ function valuesFor(key: string, list: PropertyList): { value: string; detail: st
     case 'type':
       return list.types.map((t) => ({ value: t.id, detail: `${t.label} · ${S.files(t.count)}` }));
     case 'has':
-      return keys(list).map((k) => ({ value: k.key, detail: k.detail }));
+      return keys(list).map((k) => ({ value: k.key, ...(k.name !== k.key ? { name: k.name } : {}), detail: k.detail }));
     case 'created':
     case 'modified':
       return dates();
@@ -107,9 +135,9 @@ export function suggest(q: string, caret: number, list: PropertyList): Suggestio
     if (body.length < (minus ? 1 : 2)) return [];
     const want = plain(body);
     return keys(list)
-      .filter((k) => plain(k.key).startsWith(want) || (k.key.startsWith(HEADER_PREFIX) && plain(k.key.slice(HEADER_PREFIX.length)).startsWith(want)))
+      .filter((k) => begins(want, k.key, k.name) || (k.key.startsWith(HEADER_PREFIX) && plain(k.key.slice(HEADER_PREFIX.length)).startsWith(want)))
       .slice(0, MAX_SUGGESTIONS)
-      .map((k) => ({ label: `${k.key}:`, detail: k.detail, ...take(`${minus}${k.key}:`, false) }));
+      .map((k) => ({ ...shown(k), detail: k.detail, ...take(`${minus}${k.key}:`, false) }));
   }
   const key = body.slice(0, colon);
   const known = builtIn(key) !== null || key.startsWith(HEADER_PREFIX) || [...addedOf(list), ...list.fields].some((f) => f.key.toLowerCase() === key.toLowerCase());
@@ -119,10 +147,14 @@ export function suggest(q: string, caret: number, list: PropertyList): Suggestio
   const partial = unquoted(rest.slice(op.length));
   const want = plain(partial);
   const values = valuesFor(key, list);
-  const found = want ? [...values.filter((v) => plain(v.value).startsWith(want)), ...values.filter((v) => !plain(v.value).startsWith(want) && plain(v.value).includes(want))] : values;
+  // A value that begins with what is typed first (a property, `has:`, by its name too), then one that holds it.
+  const first = (v: { value: string; name?: string }) => plain(v.value).startsWith(want) || (!!v.name && begins(want, v.value, v.name));
+  const found = want ? [...values.filter(first), ...values.filter((v) => !first(v) && plain(v.value).includes(want))] : values;
   // What is typed is all there is: nothing to take.
   if (found.length === 1 && plain(found[0]!.value) === want) return [];
-  return found.slice(0, MAX_SUGGESTIONS).map((v) => ({ label: v.value, detail: v.detail, ...take(`${minus}${key}:${op}${asTyped(v.value)}`, true) }));
+  return found
+    .slice(0, MAX_SUGGESTIONS)
+    .map((v) => ({ label: v.name ?? v.value, ...(v.name ? { key: v.value } : {}), detail: v.detail, ...take(`${minus}${key}:${op}${asTyped(v.value)}`, true) }));
 }
 
 /** While nothing is typed: what a search can be narrowed by, each key taken with its colon (its values then suggested). */
@@ -130,5 +162,5 @@ export function narrowBy(list: PropertyList): Suggestion[] {
   return keys(list)
     // Of the history, when it last changed and who changed it; another component's property where some file has it.
     .filter((k) => (!(HISTORY as readonly string[]).includes(k.key) || k.key === 'modified' || k.key === 'by') && k.count !== 0)
-    .map((k) => ({ label: `${k.key}:`, detail: k.detail, query: `${k.key}:`, caret: k.key.length + 1 }));
+    .map((k) => ({ ...shown(k), detail: k.detail, query: `${k.key}:`, caret: k.key.length + 1 }));
 }

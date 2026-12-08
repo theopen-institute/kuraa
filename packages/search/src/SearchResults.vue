@@ -16,7 +16,7 @@ import { openIn, type PageContext, type SearchField } from '@kuraa-writer/page-k
 import { useForHost, useForHostPages } from '@kuraa-writer/feature-ui';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import type { PropertyList } from './properties.js';
-import { narrowBy, suggest, type Suggestion } from './suggest.js';
+import { nameOf, narrowBy, suggest, type Suggestion } from './suggest.js';
 import { sameName, sameQuery, type SavedSearch } from './saved.js';
 import { S } from './strings.js';
 import { PROPERTIES, SAVE_SEARCH, SEARCH, SEARCHES } from './routes.js';
@@ -246,13 +246,13 @@ function move(e: KeyboardEvent, by: 1 | -1) {
       <h3 class="muted">{{ S.narrowBy }}</h3>
       <ul>
         <li v-for="sg in narrowing" :key="sg.label">
-          <button type="button" :title="sg.detail" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label search-suggest-key">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
+          <button type="button" :title="sg.key ? `${sg.key}:` : sg.detail" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
         </li>
       </ul>
     </section>
     <ul v-if="suggestions.length" class="search-suggest" :aria-label="S.suggestions" data-testid="search-suggestions">
       <li v-for="sg in suggestions" :key="sg.label">
-        <button type="button" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label" :class="{ 'search-suggest-key': sg.label.endsWith(':') }">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
+        <button type="button" :title="sg.key" data-testid="search-suggestion" @click="take(sg)"><span class="search-suggest-label">{{ sg.label }}</span> <span class="muted">{{ sg.detail }}</span></button>
       </li>
     </ul>
     <div v-if="query.trim()" class="search-bar">
@@ -280,7 +280,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
     </form>
     <p v-if="conditions.length && query.trim()" class="search-where" data-testid="search-where">
       <span class="muted">{{ S.where }}</span>
-      <span v-for="(c, i) in conditions" :key="i" class="search-condition" data-testid="search-condition">{{ S.condition(c.key, c.op, c.value, c.to, c.not) }}</span>
+      <span v-for="(c, i) in conditions" :key="i" class="search-condition" data-testid="search-condition">{{ S.condition(nameOf(c.key, properties), c.op, c.key === 'has' ? nameOf(c.value, properties) : c.value, c.to, c.not) }}</span>
     </p>
     <div v-if="error" class="banner warn" role="alert" data-testid="error">
       <span>{{ error.text }}</span>
@@ -295,7 +295,7 @@ function move(e: KeyboardEvent, by: 1 | -1) {
           <span class="search-file-title">{{ f.title || fileName(f.path) }}</span>
           <span v-if="f.title || f.path.includes('/')" class="muted search-file-path">{{ f.path }}</span>
           <span v-if="f.values?.length" class="search-values" data-testid="search-values">
-            <span v-for="v in f.values" :key="v.key"><span class="muted">{{ v.key }}</span> {{ v.value }}</span>
+            <span v-for="v in f.values" :key="v.key"><span class="muted">{{ nameOf(v.key, properties) }}</span> {{ v.value }}</span>
           </span>
         </button>
         <ol class="search-matches">

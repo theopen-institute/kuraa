@@ -19,6 +19,20 @@ export const S = {
   /** Suggestions (0217): what each built-in is, in how many files, and what a period or a checkbox's value means. */
   suggestions: 'Suggestions',
   narrowBy: 'Narrow by',
+  /** What each built-in is called where it is shown (the chips, suggestions, results): typed by its key, `created-by:`. */
+  builtInName: {
+    words: 'words',
+    title: 'title',
+    tag: 'tag',
+    in: 'in',
+    type: 'type',
+    has: 'has',
+    created: 'created',
+    modified: 'modified',
+    'created-by': 'created by',
+    'modified-by': 'modified by',
+    by: 'by',
+  } as Record<string, string>,
   builtIn: {
     words: 'its words',
     title: 'a document’s title',

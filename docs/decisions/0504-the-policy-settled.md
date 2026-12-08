@@ -109,8 +109,8 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
    a server holds) as the records before each operation in the order say, not as all of them do: a key revoked, or
    marked held, cuts only what comes after it, as a dropped key does; what it signed before counts, its revoker's view
    of the policy no longer asked. Who is who is worked out again only where a record bearing on it came in between.
-   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; not yet used by the app (there is no order
-   until step 3).
+   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; used by the app since step 3, over the
+   base's order (`policyOf`, policyOrder.ts).
 2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, kept in `.git/kuraa/base/` beside
    the records; written to and read in its order; carried over the links devices already have (Corestore's
    replication on the link's own protomux, beside our channels); no fast-forwarding. After each batch its writers and

@@ -177,7 +177,7 @@ async function pair(first: Parameters<typeof start>[1] = {}, second: Parameters<
   const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
   dirs.push(parent);
   const dirB = join(parent, 'notes');
-  await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, log: process.env.PEER_LOG ? (m) => console.log(`[join] ${m}`) : undefined });
+  await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, log: process.env.PEER_LOG ? (m) => console.log(`[join] ${m}`) : undefined });
   git(dirB, 'config', 'user.name', 'Bo');
   git(dirB, 'config', 'user.email', 'bo@example.org');
   const b = await start(dirB, second);
@@ -359,7 +359,7 @@ describe('devices of one workspace', () => {
       const dirB = join(parent, 'notes');
       process.env.KURAA_GIT = 'libgit2-alone';
       // Its own person and key from the start, as an app's (the host started with the same: start).
-      await joinWorkspaceAs({ dir: dirB, invitation, name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: await personFor(dirB), signing: signingKeyFor(dirB), log: process.env.PEER_LOG ? (m) => console.log(`[join] ${m}`) : undefined });
+      await joinWorkspaceAs({ dir: dirB, invitation, name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: await personFor(dirB), signing: signingKeyFor(dirB), log: process.env.PEER_LOG ? (m) => console.log(`[join] ${m}`) : undefined });
       git(dirB, 'config', 'user.name', 'Bo');
       git(dirB, 'config', 'user.email', 'bo@example.org');
       const b = await start(dirB);
@@ -718,7 +718,7 @@ describe('joining, and staying connected', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     const steps: JoinProgress['step'][] = [];
-    const joined = await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, keep: true, progress: (p) => steps.push(p.step) });
+    const joined = await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, keep: true, progress: (p) => steps.push(p.step) });
     expect(steps[0]).toBe('looking');
     expect(steps.at(-1)).toBe('copying');
     const node = joined.node!;
@@ -747,7 +747,7 @@ describe('joining, and staying connected', () => {
     const invitation = await inviteFrom(a);
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
     dirs.push(parent);
-    const joined = await joinWorkspace({ dir: join(parent, 'notes'), invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, keep: true });
+    const joined = await joinWorkspace({ dir: join(parent, 'notes'), invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, keep: true });
     const b = await start(join(parent, 'notes'), { node: joined.node });
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.name === 'bee' && d.online), 10_000, 'bee online on Ada’s device');
     return { a, b };
@@ -877,7 +877,7 @@ describe('equal members, and forks', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
     expect(git(dirB, 'config', 'kuraa.genesis')).toBe(git(dirA, 'config', 'kuraa.genesis'));
     const b = await start(dirB, { person: bo });
     const role = async (h: RunningHost, id: string) => (await h.host.peers!.people()).people.find((p) => p.id === id)?.role ?? null;
@@ -947,7 +947,7 @@ describe('equal members, and forks', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
-    await joinWorkspace({ dir: dirB, invitation: reading, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    await joinWorkspace({ dir: dirB, invitation: reading, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
     const b = await start(dirB, { person: bo });
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 15_000, 'Bo in the workspace');
     expect((await a.host.peers!.people()).people.find((p) => p.id === bo.id)?.changes).toBe(false);
@@ -997,7 +997,7 @@ describe('equal members, and forks', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
     const b = await start(dirB, { person: bo });
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 15_000, 'Bo in the workspace');
     // Only Ada may change chapters/.
@@ -1039,7 +1039,7 @@ describe('equal members, and forks', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: boP, signing: signingKeys.get(dirB) });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: boP, signing: signingKeys.get(dirB) });
     const b = await start(dirB, { person: boP });
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === boP.id), 15_000, 'Bo in the workspace');
     await a.host.peers!.setRule('notes.md', [adaP.id]);
@@ -1070,7 +1070,7 @@ describe('equal members, and forks', () => {
       dirs.push(parent);
       const dir = join(parent, 'notes');
       signingKeys.set(dir, crypto.keyPair());
-      await joinWorkspace({ dir, invitation: await inviteFrom(a), name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: who, signing: signingKeys.get(dir) });
+      await joinWorkspace({ dir, invitation: await inviteFrom(a), name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: who, signing: signingKeys.get(dir) });
       return { dir, h: await start(dir, { person: who }) };
     };
     const { dir: dirB, h: b } = await join_(bo, 'bee');
@@ -1145,7 +1145,7 @@ describe('equal members, and forks', () => {
       dirs.push(parent);
       const dir = join(parent, 'notes');
       signingKeys.set(dir, crypto.keyPair());
-      await joinWorkspace({ dir, invitation: await inviteFrom(a), name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dir) });
+      await joinWorkspace({ dir, invitation: await inviteFrom(a), name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dir) });
       return start(dir, { person: bo });
     };
     const laptop = await joinAs('laptop');
@@ -1171,7 +1171,7 @@ describe('equal members, and forks', () => {
       const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
       dirs.push(parent);
       const dirB = join(parent, 'notes');
-      await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: ada });
+      await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: ada });
       const b = await start(dirB, { person: ada });
       const phone = b.host.peers!.node.myKey;
       await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online), 20_000, 'the phone online on the laptop');
@@ -1229,7 +1229,7 @@ describe('equal members, and forks', () => {
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, signingKeyFor(dirA));
     people.set(dirB, await personFor(dirA));
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'second-copy', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'second-copy', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     const b = await start(dirB);
     const aKey = a.host.peers!.node.myKey;
     await until(async () => (await b.host.peers!.status()).devices.some((d) => d.key === aKey && d.online), 15_000, 'the copies meet');
@@ -1278,7 +1278,7 @@ describe('equal members, and forks', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
     const b = await start(dirB, { person: bo });
     await until(async () => (await a.host.peers!.people()).people.length === 2, 15_000, 'Bo in');
 
@@ -1333,7 +1333,7 @@ describe('equal members, and forks', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
     dirs.push(parent);
     const dirB = join(parent, 'notes');
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo });
     const b = await start(dirB, { person: bo });
     // A member's work comes in, with no rule to pass.
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapters/bo.md', content: '# Bo’s\n' }) })).status).toBe(201);
@@ -1355,7 +1355,7 @@ describe('equal members, and forks', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
     dirs.push(parent);
     const dirC = join(parent, 'notes');
-    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(b), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(b), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     const c = await start(dirC, { invites: {} });
     await until(() => git(dirA, 'remote').split('\n').includes('cee'), 15_000, 'Ada’s device knows cee through bee');
     await until(async () => (await c.host.peers!.status()).devices.filter((d) => d.online).length === 2, 15_000, 'cee meets both');
@@ -1394,7 +1394,7 @@ describe('equal members, and forks', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
     dirs.push(parent);
     const dirC = join(parent, 'notes');
-    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'joe', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'joe', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
     expect(git(dirB, 'remote').split('\n')).not.toContain('joe');
@@ -1499,7 +1499,7 @@ describe('a shared room and a third device', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
     dirs.push(parent);
     const dirC = join(parent, 'notes');
-    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     git(dirC, 'config', 'user.name', 'Cy');
     git(dirC, 'config', 'user.email', 'cy@example.org');
     // Cee edits apart (its host not running); Ada and Bo have the document open together.
@@ -1530,7 +1530,7 @@ describe('a shared room and a third device', () => {
 // A room kept warm on one device while the other goes on (0075): sessions.test.ts (0077).
 
 describe('invite links', () => {
-  async function joinBy(link: string, name: string, timeoutMs = 20_000): Promise<string> {
+  async function joinBy(link: string, name: string, timeoutMs = 20_000 * SLOW): Promise<string> {
     const parent = mkdtempSync(join(tmpdir(), `kuraa-peer-${name}-`));
     dirs.push(parent);
     const dir = join(parent, 'notes');
@@ -1767,7 +1767,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-lan-'));
     dirs.push(parent);
     const dirB = join(parent, 'notes');
-    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: nowhere as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: nowhere as never, timeoutMs: 20_000 * SLOW });
     expect(file(dirB)).toBe(NOTES);
     const b = await start(dirB, { bootstrap: nowhere });
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.online) && (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'both online');
@@ -1782,7 +1782,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-lan-'));
     dirs.push(parent);
     const dirB = join(parent, 'notes');
-    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: nowhere as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: nowhere as never, timeoutMs: 20_000 * SLOW });
     const b = await start(dirB, { bootstrap: nowhere });
     const online = async (h: RunningHost) => (await h.host.peers!.status()).devices.some((d) => d.online);
     await until(async () => (await online(a)) && (await online(b)), 15_000, 'both online');
@@ -1818,7 +1818,7 @@ describe('finding each other, and what it costs (0050)', () => {
     // The device joining gets the secret from the device that lets it in.
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
     dirs.push(parent);
-    await joinWorkspace({ dir: join(parent, 'notes'), invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: join(parent, 'notes'), invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     expect(git(join(parent, 'notes'), 'config', 'kuraa.secret')).toBe(secret);
     await a.host.peers!.revokeLink(l.id);
     expect(on()).not.toContain(l.topic);
@@ -1829,7 +1829,7 @@ describe('finding each other, and what it costs (0050)', () => {
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
     dirs.push(parent);
     const dirC = join(parent, 'notes');
-    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 });
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     const c = await start(dirC);
     await until(async () => (await c.host.peers!.status()).devices.filter((d) => d.online).length === 2, 15_000, 'cee online with both');
     const old = git(dirA, 'config', 'kuraa.secret');
@@ -1928,7 +1928,7 @@ describe('reaching each other however the networks are (0053)', () => {
     const parent = mkdtempSync(join(tmpdir(), `kuraa-peer-${name}-`));
     dirs.push(parent);
     const dir = join(parent, 'notes');
-    await joinWorkspace({ dir, invitation, name, bootstrap: (o.bootstrap ?? testnet.bootstrap) as never, timeoutMs: 20_000, lan: o.lan });
+    await joinWorkspace({ dir, invitation, name, bootstrap: (o.bootstrap ?? testnet.bootstrap) as never, timeoutMs: 20_000 * SLOW, lan: o.lan });
     git(dir, 'config', 'user.name', name);
     git(dir, 'config', 'user.email', `${name}@example.org`);
     return dir;
@@ -2028,7 +2028,7 @@ describe('the policy settled in the workspace’s base (0504)', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
     const b = await start(dirB, { person: bo });
     const idB = b.host.peers!.node.identity;
     const bKey = b.host.peers!.node.myKey;
@@ -2058,7 +2058,7 @@ describe('the policy settled in the workspace’s base (0504)', () => {
     dirs.push(parent);
     const dirB = join(parent, 'notes');
     signingKeys.set(dirB, crypto.keyPair());
-    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
     const b = await start(dirB, { person: bo });
     const idB = b.host.peers!.node.identity;
     const bKey = b.host.peers!.node.myKey;

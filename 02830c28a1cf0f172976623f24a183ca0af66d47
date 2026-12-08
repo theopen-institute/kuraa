@@ -1,0 +1,37 @@
+Kuraa-Release: v0.26.1
+
+## New
+
+- **Open in another app** (0527). From a document's ⋯ menu, or a viewer's bar: on a computer, choose from the apps that open its kind of file; on a phone, the system's Open In… sheet.
+- **Compile is now Export** (0529). *Export…* on a folder's menu makes the folder one book; on the top level, the whole workspace. It sits after *Import…* on the menus.
+- **Comment and Code above the title** (0530), beside Add icon and Add cover.
+- **Workspace keys by their place** (0532). ⌘1 opens your first workspace, ⌘2 the second, up to the ninth, in the order you set in Settings › You. Keys you chose for workspaces before no longer apply.
+- **Adding a workspace says how it goes** (0534): a copy's progress in the workspace menu, and each step of creating one.
+- **A set's toolbar**: Filter and Columns drop down from their buttons, and Sort is a menu (0535).
+- **Search shows a property by its name** (0538), though you can still type its key.
+- **A server and its browsers are one row** among your devices (0533). *Remove…* signs them all out together.
+- **A browser on a server says what is sealed** (0539), and that it isn't kept there. Your servers names the server you're on and your role there.
+
+## Changed
+
+- A row changed in a sorted set stays where it is until you sort or filter again (0540).
+- A server's people show at once, then update (0528).
+- A workspace being copied here is listed as soon as its copy begins.
+- *Confirm with your passkey* appears only where a passkey is asked for.
+- A browser tab asks before closing while a workspace is opening (0531).
+- When adding images or files, the size bar shows the history's share, and is left out where what you add is small.
+- A set's row says how many images it has in words.
+
+## Fixed
+
+- **A device could stop letting people join** a workspace, waiting for good on a part of the workspace's order it already held (0504). It no longer waits.
+- Adding a cover and an image that lands at the same moment are each their own undo step, and the cursor returns to the text afterwards (0537).
+- Two of your workspaces copied at once no longer break the page or take you out of the other.
+- The phone's drawer stays open when you choose another workspace in it.
+- The personal backup's token is shown again, and its errors are in plain words.
+- No empty *Your servers* card in a browser signed in to a server.
+- The console stays quiet about a workspace that is gone, or a search that found nothing (0536).
+
+## Updating
+
+- Devices on 0.26.0 and 0.26.1 work together. Update servers to 0.26.1 too.

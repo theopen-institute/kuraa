@@ -251,8 +251,25 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     const [found] = await listed(again);
     expect(found).toMatchObject({ id: ws!.id, path: join(second, 'Documents', ws!.path.slice(join(first, 'Documents').length + 1)) });
     expect(found!.error).toBeUndefined();
-    // Asked while the workspace is still opening, as the app's page does as it starts: held, then passed on.
-    expect(await (await api({ url: `${again.url}/w/${ws!.id}`, token: again.token }, '/api/files?path=notes.md')).text()).toContain('Typed live. Written on the phone.');
+    // Asked while the workspace is still opening, as the app's page does as it starts: held, then handed to its host
+    // (in the hub's process, on no port of its own: 0497), what is sent whole.
+    const w2 = { url: `${again.url}/w/${ws!.id}`, token: again.token };
+    const [made, read] = await Promise.all([make(w2, 'later.md', '# Later\n'), api(w2, '/api/files?path=notes.md').then((r) => r.text())]);
+    expect(read).toContain('Typed live. Written on the phone.');
+    expect(made.status).toBe(201);
+    expect(readFileSync(join(found!.path, 'later.md'), 'utf8')).toBe('# Later\n');
+
+    // Taken off the list with a WebSocket open to it: its host closes, under Bare, with no port, and ends the socket.
+    const socket = new WebSocket(`${w2.url.replace(/^http/, 'ws')}/collab`);
+    const ended = new Promise<void>((r) => socket.addEventListener('close', () => r()));
+    await new Promise<void>((r, reject) => {
+      socket.addEventListener('open', () => r());
+      socket.addEventListener('error', () => reject(new Error('no WebSocket to the workspace')));
+    });
+    const removed = await Promise.race([api(again, `/hub/api/workspaces/${ws!.id}`, { method: 'DELETE' }).then((r) => r.status), new Promise((r) => setTimeout(() => r('still closing'), 20_000 * SLOW))]);
+    expect(removed).toBe(200);
+    expect(await Promise.race([ended.then(() => 'ended'), new Promise((r) => setTimeout(() => r('still open'), 5000 * SLOW))])).toBe('ended');
+    expect(await listed(again)).toEqual([]);
   });
 
   it('keeps a personal backup from the phone’s hub, by libgit2 alone: pushed to after a save, and fetched from (0383)', async () => {

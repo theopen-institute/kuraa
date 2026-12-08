@@ -18,6 +18,7 @@ import type { TextEditorHandle, TextEditorOptions } from '@kuraa-writer/editor/c
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, type Questions } from './editing.js';
 import { headerPlugins } from './docHeader.js';
 import { placeholderPlugin } from './placeholder.js';
+import { escapeUntaken } from './escape.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
 import { S } from './strings.js';
 
@@ -36,7 +37,7 @@ export function mountTextEditor(
   const stateOf = (text: string) => EditorState.create({
     schema: type.schema,
     doc: type.parse(text).doc,
-    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...headerPlugins(type, ctx), history(), historyKeys(steps), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)],
+    plugins: [...(formatEditor?.plugins?.(ctx) ?? []), ...headerPlugins(type, ctx), history(), historyKeys(steps), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined), escapeUntaken()],
   });
   // Its language (0274): told once from the text it opens with, unknown until then.
   let language: string | null = null;

@@ -64,7 +64,8 @@ your browser keeps with your passkey, so the server cannot ask in your name.
 
 **Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
 and ↓). The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
-Windows and Linux; ⌃⌘ in a browser on a Mac; none in other browsers, whose tabs have those keys). Each row shows its
+Windows and Linux; ⌃⌘ in a browser on a Mac; none in other browsers, whose tabs have those keys), in Settings too, which
+stays open on the workspace opened ([0552](../decisions/0552-another-workspace-from-settings.md)). Each row shows its
 key, and moving a workspace moves its key. The menu lists them as they were added until arranged, and one added since
 goes at the bottom. The order is your setting, the same on all your computers, unless **Set differently on this
 device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),

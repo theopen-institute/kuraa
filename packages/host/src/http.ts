@@ -1267,6 +1267,14 @@ const peerRoutes: Route[] = [
     send(res, 200, { ok: true });
   }),
 
+  // Settling begun again (0504, step 4): the owner's, a new base carrying on from the old one's order.
+  route('POST', '/api/peers/settle-again', async ({ host, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(409, 'This workspace is not syncing here, so it has no base to settle its policy in');
+    await allowed(() => peers.settleAgain());
+    send(res, 200, { ok: true });
+  }),
+
   // A server taken out (0099): the owner's; it keeps its copy. Invited back by a new link, unless ?for-good=1 (its key
   // lost or stolen), after which that key never comes in again.
   route('DELETE', /^\/api\/peers\/servers\/([0-9a-f]{64})$/, async ({ host, res, params, q }) => {

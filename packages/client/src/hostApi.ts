@@ -211,6 +211,7 @@ export class HostApi {
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, you its owner. */
   startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }
+  settleAgain() { return this.json<{ ok: boolean }>('/api/peers/settle-again', { method: 'POST' }); }
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.

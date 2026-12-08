@@ -413,3 +413,35 @@ describe('a server in a workspace (0099)', () => {
     await expect(join_(link, cy, crypto.keyPair(), 'cee')).rejects.toThrow('This invite link is for a server');
   });
 });
+
+describe('the policy settled with a server (0504)', () => {
+  /** Whose logs settling counts on now in a host's base (its keeper's, private). */
+  const settlers = (h: RunningHost) => (h.host.peers!.node as unknown as { keeping: { base: { settlers: string[] } | null } }).keeping.base?.settlers ?? [];
+  /** A device's log in the base, as its latest signs record names it. */
+  const logOf = (o: { records: { kind: string; by: string; writer?: string }[] } | null, key: string) => o?.records.findLast((r) => r.kind === 'signs' && r.by === key && r.writer)?.writer ?? null;
+
+  it('settled by the server alone; the owner taking the only server out begins settling again on her device, everything carried over', async () => {
+    const { a, s, sk } = await withServer();
+    const idA = a.host.peers!.node.identity;
+    const adaDevice = a.host.peers!.node.myKey;
+    const serverDevice = s.host.peers!.node.myKey;
+    // The server's log named in the order, and settling counting on it alone.
+    await until(async () => {
+      const log = logOf(await idA.baseOrder(), serverDevice);
+      return !!log && settlers(a).join() === log;
+    }, 20_000, 'the server settling Ada’s base');
+    const before = (await idA.baseRecord())!.subject;
+    // Gone for good, then taken out: nothing it counted on can sign the change, so it would never settle.
+    await stop(s);
+    expect((await api(a, `/api/peers/servers/${sk}`, { method: 'DELETE' })).status).toBe(200);
+    await until(async () => (await idA.baseRecord())?.subject !== before, 20_000, 'settling begun again in a new base');
+    // Carried over, the server's removal with it, and all of it settled by Ada's device alone.
+    await until(async () => {
+      const o = await idA.baseOrder();
+      return !!o && o.base !== before && o.settled === o.records.length && settlers(a).join() === logOf(o, adaDevice);
+    }, 20_000, 'everything settled again, by Ada’s device');
+    const o = (await idA.baseOrder())!;
+    expect(o.records.some((r) => r.kind === 'policy' && r.op?.t === 'revoke' && r.op.who === sk)).toBe(true);
+    expect(a.host.peers!.node.settling).toMatchObject({ unmovedSince: null, stopped: false });
+  });
+});

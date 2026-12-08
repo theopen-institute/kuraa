@@ -151,7 +151,9 @@ async function bundle(name, source, start, more = []) {
     platform: 'node',
     target: 'es2023',
     format: 'cjs',
-    external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), 'sodium-native', 'udx-native', 'bare-*'],
+    // The native addons, found where it runs (each its prebuilds, by require.addon): Hyperswarm's, and the policy base's
+    // (0504).
+    external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), 'sodium-native', 'udx-native', 'rocksdb-native', 'fs-native-extensions', 'quickbit-native', 'simdle-native', 'bare-*'],
     // import.meta, as CommonJS has it.
     define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
     banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
@@ -248,6 +250,8 @@ await bundle('host', join(HERE, 'src/main.ts'), start);
 await bundle('phone', join(HERE, 'src/phone.ts'), start);
 // What starting programs does under Bare (src/programs-probe.ts, 0366), for bare.test.ts: on a computer.
 if (!argv.includes('--ios')) await bundle('programs-probe', join(HERE, 'src/programs-probe.ts'), start);
+// A workspace's base (src/policy-base-probe.ts, 0504) under Bare, for bare.test.ts: RocksDB and Autobase's other addons.
+if (!argv.includes('--ios')) await bundle('policy-base-probe', join(HERE, 'src/policy-base-probe.ts'), start);
 // espeak's process under Bare (src/espeak-runner.ts, 0367), and Kokoro saying a passage (src/kokoro-probe.ts), for
 // bare.test.ts: ONNX Runtime's binding from onnxruntime-node's own folder for this computer, as the app's bundle loads it
 // from where it was fetched (its bindingPlugin). On a computer: a phone starts no program, and speaks with its own.
@@ -270,7 +274,7 @@ if (measured.length) {
   await bundle('micro-worker', join(HERE, 'src/micro-worker.ts'), GLOBALS);
   await bundle('wire-probe', join(HERE, 'src/wire-probe.ts'), GLOBALS);
 }
-if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
+if (!argv.includes('--ios')) for (const name of ['host', 'phone', 'git-worker', 'programs-probe', 'policy-base-probe', 'espeak', 'kokoro-probe', ...measured]) pack(name, OUT);
 else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry

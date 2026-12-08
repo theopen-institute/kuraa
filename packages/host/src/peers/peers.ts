@@ -27,6 +27,7 @@ import { spaceRef } from '../spaces.js';
 import { onlyHere } from './onlyHere.js';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, saidByPeer, type NodeEvents } from './node.js';
+import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import { Rooms } from './rooms.js';
@@ -266,6 +267,8 @@ export interface PeersStatus {
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
   tooLarge?: string;
+  /** How far the workspace's policy has settled here (0504); null with no base yet. */
+  settling: Settling | null;
 }
 
 /** Who may change a file (0066). */
@@ -2161,6 +2164,15 @@ export class Peers {
    * owner (identity.ts, startAfresh). This device's syncing stops first; the
    * host starts it again after, as a new workspace's (Host, startAfresh).
    */
+  /**
+   * Begin settling the workspace's policy again (0504, step 4): the owner's, where settling has not moved for long
+   * (most of those it counts on gone, and not coming back). A new base carries on from the old one's order.
+   */
+  async settleAgain(): Promise<void> {
+    if (!(await this.node.identity.baseRecord())) throw new HttpError(409, 'This workspace has no base to settle its policy in yet');
+    await this.node.settleAgain();
+  }
+
   async startAfresh(): Promise<void> {
     if (!(await this.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
     const person = (await this.node.me())!;
@@ -2205,6 +2217,7 @@ export class Peers {
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
+      settling: this.node.settling,
     };
   }
 

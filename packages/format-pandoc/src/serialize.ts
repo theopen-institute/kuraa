@@ -83,7 +83,7 @@ export function createSerializer(hooks: SerializeHooks[] = []) {
       case 'raw_block':
         return node.textContent;
       case 'math_display':
-        return `$$\n${withNewline(node.textContent)}$$`;
+        return `$$\n${withNewline(node.textContent)}$$${a.attrs ? ` ${String(a.attrs)}` : ''}`;
       case 'bullet_list':
       case 'ordered_list':
         return list(node);

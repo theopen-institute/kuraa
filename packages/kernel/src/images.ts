@@ -10,6 +10,8 @@
 // neither the DOM nor Node: bytes in, bytes out. Cleaning what is already clean
 // changes nothing, so the host cleaning what the page cleaned is the same file.
 
+import { crc32 } from './crc32.js';
+
 /** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
 export type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 
@@ -338,21 +340,6 @@ const PNG_TEXT: Record<string, ImageDetail> = {
   Title: 'description', Description: 'description', Comment: 'description', Disclaimer: 'description', Warning: 'description',
   Author: 'author', Copyright: 'author', 'Creation Time': 'date', Software: 'software', Source: 'camera',
 };
-
-let crcTable: Uint32Array | null = null;
-function crc32(b: Uint8Array): number {
-  if (!crcTable) {
-    crcTable = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      crcTable[n] = c >>> 0;
-    }
-  }
-  let c = 0xffffffff;
-  for (const x of b) c = crcTable[(c ^ x) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
 
 function pngChunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length);

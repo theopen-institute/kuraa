@@ -31,6 +31,7 @@ import {
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
 import { gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
+import { readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
 
@@ -43,7 +44,7 @@ const SETTINGS_LOCK_WAIT_MS = 2000;
 const TYPES: Record<string, string> = { Blob: 'blob', Tree: 'tree', Commit: 'commit', Tag: 'tag' };
 
 /** A tree's entry as stored: its mode as git writes it (40000 for a folder), its name and object. */
-interface Raw { mode: string; name: string; oid: string }
+type Raw = StoredEntry;
 
 const isTree = (mode: string) => mode === '40000' || mode === '040000';
 const typeOf = (mode: string): TreeEntry['type'] => (isTree(mode) ? 'tree' : mode === '160000' ? 'commit' : 'blob');
@@ -55,19 +56,6 @@ const byKey = (a: Buffer, b: Buffer) => Buffer.compare(a, b);
 
 /** Bytes from the module as a Buffer: under Bare, Node-API's buffers are plain Uint8Arrays (wrapped, not copied). */
 const asBuffer = (b: Uint8Array): Buffer => (Buffer.isBuffer(b) ? b : Buffer.from(b.buffer, b.byteOffset, b.byteLength));
-
-function parseTree(data: Buffer, idBytes: number): Raw[] {
-  const out: Raw[] = [];
-  let i = 0;
-  while (i < data.length) {
-    const sp = data.indexOf(0x20, i);
-    const nul = data.indexOf(0, sp);
-    if (sp < 0 || nul < 0) throw new Error('a tree git cannot read');
-    out.push({ mode: data.toString('latin1', i, sp), name: data.toString('utf8', sp + 1, nul), oid: data.toString('hex', nul + 1, nul + 1 + idBytes) });
-    i = nul + 1 + idBytes;
-  }
-  return out;
-}
 
 function serializeTree(entries: Raw[]): Buffer {
   const sorted = [...entries].sort((a, b) => byKey(sortKey(a.name, a.mode), sortKey(b.name, b.mode)));
@@ -615,7 +603,10 @@ export class LibgitRepository implements Repository {
   private async tree(oid: string): Promise<Raw[]> {
     const got = await this.object(oid);
     if (got?.type !== 'tree') throw new Error(`git has no tree ${oid}`);
-    return parseTree(got.data, this.idBytes());
+    // Read as what a pack brings is (objectCheck.ts): one reading of git's trees.
+    const entries = readTree(got.data, this.idBytes());
+    if (typeof entries === 'string') throw new Error(`${entries} (${oid})`);
+    return entries;
   }
 
   async list(rev: string, o: { recursive?: boolean; paths?: string[]; sizes?: boolean; mayFail?: boolean } = {}): Promise<TreeEntry[]> {

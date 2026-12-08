@@ -70,7 +70,6 @@ import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
-import SignInBeside from './SignInBeside.vue';
 import { usePeopleSignedIn } from './peopleSignedIn.js';
 import PresentSign from './PresentSign.vue';
 import IdentityLineAsk from './IdentityLineAsk.vue';
@@ -952,9 +951,9 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
 // (workspaceSync.ts).
-// Several people signed in at once (0479, step 5): the header menu's people, and the window's colour band.
-const peopleSignedIn = usePeopleSignedIn(hubApi);
-const { several: severalSignedIn, signingIn: signingInBeside, here: peopleHere } = peopleSignedIn;
+// Several people signed in at once (0479, step 5): the window's colour band. Who is signed in, and signing in someone
+// else, are in Settings › You and the app's People menu, not the header's.
+const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
 const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   hubApi,
   savingBattery,
@@ -973,7 +972,6 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
   addWorkspace: () => (addingWorkspace.value = true),
   openYours: (w) => openYours(w),
   openSettings: (place) => openSettingsAt(place),
-  peopleItems: () => peopleSignedIn.items(),
 });
 
 // Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,
@@ -1789,7 +1787,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     />
 
     <AwaySignIn v-if="awayName" :hub="hubApi" :name="awayName" />
-    <SignInBeside v-if="signingInBeside" :hub="hubApi" :here="peopleHere" @done="peopleSignedIn.started" @cancel="signingInBeside = false" />
     <SettingsDialog
       v-if="editingSettings && !awayName"
       :initial="settings"

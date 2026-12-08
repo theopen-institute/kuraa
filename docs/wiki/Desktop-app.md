@@ -52,18 +52,18 @@ then keeps, so a bookmark works after a restart too), and can open Kuraa at logi
 where the desktop shows no tray, opening Kuraa again shows its window.
 
 **Several people signed in at once** on one computer, each in a window of their own
-([0479](../decisions/0479-several-people-signed-in-at-once.md)): **Sign in someone else…** in the header's
-menu (or the **People** menu's **New Window As**) signs in someone kept on this computer, or someone new, whose
+([0479](../decisions/0479-several-people-signed-in-at-once.md)): **Sign in someone else…** in Settings › You,
+beside Sign Out… (or the **People** menu's **New Window As**) signs in someone kept on this computer, or someone new, whose
 window then asks who they are, beside whoever is signed in; nobody is signed out. Each person's workspaces sync
-while the app runs, their window closed or not. The **People** menu in the menu bar, the header's menu and the
+while the app runs, their window closed or not. The **People** menu in the menu bar, Settings › You and the
 menu bar icon's menu list everyone signed in, each bringing their window forward; each window has its person's
 name in its title and a thin band of their colour along its top. **Sign Out…** signs out the person of the window in
 front alone; someone new who has not said who they are yet is signed out at once, and asking for someone new again
 while they are signed in brings back their window rather than making another. Where memory runs short, the workspaces
 of those whose window is not in front stop syncing for a while, and start again as their window comes forward.
 Anyone using the computer's login can open everyone's windows and folders: a password on a person is
-left for later. Notifications, search results and links open in their person's window. On a phone, the header's menu
-switches the app's one window to whoever is chosen, everyone's workspaces syncing meanwhile.
+left for later. Notifications, search results and links open in their person's window. On a phone, Settings › You
+switches the app's one window to whoever is chosen (**Show**), everyone's workspaces syncing meanwhile.
 
 **Settings…** is the client's dialog, as in a browser ([above](Using-Kuraa.md#settings)). What stays the
 desktop app's own: its native menus, the system's spell checker (with suggestions in the right-click

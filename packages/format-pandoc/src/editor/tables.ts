@@ -325,7 +325,33 @@ const tableOnEnter: Command = (state, dispatch, view) => {
   return cells ? placeTable(cells, true)(state, dispatch, view) : false;
 };
 
-export function tableKeys(): Record<string, Command> {
+/** A question asked of the person, as the editor's window asks it (a table's caption). */
+type Ask = EditorContext['ui']['askText'];
+
+/**
+ * The table's caption, asked for and written as Pandoc reads one (`: The harbour, 1890–1910`), the way it was written
+ * before kept (`Table:`); its label at its end numbers it, as Quarto does (0501: `{#tbl-harbour}`, `@tbl-harbour`).
+ */
+function captionItem(view: EditorView, ask: Ask): MenuItem {
+  return {
+    label: 'Caption…',
+    testid: 'table:caption',
+    run: () => {
+      const at = cellAt(view.state);
+      if (!at) return;
+      const raw = String(at.table.attrs.caption ?? '');
+      const lead = /^Table:/.test(raw) ? 'Table: ' : ': ';
+      void ask('The table’s caption. End it with {#tbl-name} to number it, and refer to it as @tbl-name.', raw.replace(/^(Table)?:[ \t]+/, ''), 'Save').then((value) => {
+        const now = view.isDestroyed ? null : view.state.doc.nodeAt(at.pos);
+        if (value === null || now?.type.name !== 'table') return;
+        const text = value.replace(/\s+/g, ' ').trim();
+        view.dispatch(view.state.tr.setNodeMarkup(at.pos, undefined, { ...now.attrs, caption: text ? `${lead}${text}` : '' }));
+      });
+    },
+  };
+}
+
+export function tableKeys(ask?: Ask): Record<string, Command> {
   return {
     Tab: goToCell(1),
     'Shift-Tab': goToCell(-1),
@@ -333,7 +359,7 @@ export function tableKeys(): Record<string, Command> {
     'Shift-F10': (state, _dispatch, view) => {
       if (!view || !cellAt(state)) return false;
       const at = view.coordsAtPos(state.selection.from);
-      openTableMenu(view, at.left, at.bottom);
+      openTableMenu(view, at.left, at.bottom, [], ask);
       return true;
     },
   };
@@ -403,7 +429,7 @@ async function spellingItems(view: EditorView, spelling: Spelling | undefined, a
   ];
 }
 
-function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[] = []): void {
+function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[] = [], ask?: Ask): void {
   document.querySelector('.format-pandoc-table-menu')?.remove();
   const menu = document.createElement('div');
   menu.className = 'format-pandoc-table-menu';
@@ -427,6 +453,7 @@ function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[
       divided: i === 0 && before.length > 0,
       run: () => item.run(view.state, view.dispatch, view),
     })),
+    ...(ask ? [{ ...captionItem(view, ask), divided: true }] : []),
   ];
   for (const item of items) {
     if (item.divided) {
@@ -553,7 +580,7 @@ export function tablePlugins(ctx?: EditorContext): Plugin[] {
             if (!hit) return false;
             if (inSelectedCells(view.state, hit.pos)) {
               e.preventDefault();
-              openTableMenu(view, e.clientX, e.clientY);
+              openTableMenu(view, e.clientX, e.clientY, [], ctx?.ui.askText);
               return true;
             }
             const sel = TextSelection.near(view.state.doc.resolve(hit.pos));
@@ -563,7 +590,7 @@ export function tablePlugins(ctx?: EditorContext): Plugin[] {
             view.dispatch(view.state.tr.setSelection(sel));
             // Once the spell checker has answered: at once in the Electron app, a moment later in the Tauri app.
             const { clientX, clientY } = e;
-            void spellingItems(view, ctx?.ui.spelling, hit.pos).then((before) => openTableMenu(view, clientX, clientY, before));
+            void spellingItems(view, ctx?.ui.spelling, hit.pos).then((before) => openTableMenu(view, clientX, clientY, before, ctx?.ui.askText));
             return true;
           },
         },

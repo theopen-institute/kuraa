@@ -111,11 +111,48 @@ export function typstCompiler() {
   return join(dirname(require.resolve('@myriaddreamin/typst-ts-web-compiler/package.json')), 'pkg');
 }
 
+/**
+ * Mermaid's ES build, as installed (@kuraa-writer/blocks-mermaid's dependency, pinned by the lockfile), where the app
+ * keeps the one it downloads (0492: blocks-mermaid's host.ts, which this lays out as its flatMermaid does): so that a
+ * checkout's host, `pnpm dev`'s and the tests', draws diagrams without asking. Nothing fetched.
+ */
+export function placeMermaid(cache = cacheDir()) {
+  const require = createRequire(join(import.meta.dirname, '..', 'packages', 'blocks-mermaid', 'package.json'));
+  const pkg = dirname(require.resolve('mermaid/package.json'));
+  const { version } = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8'));
+  const dir = join(cache, `mermaid-${version}`);
+  if (existsSync(join(dir, '.kuraa-fetched'))) return dir;
+  const tmp = `${dir}.${pid}.tmp`;
+  rmSync(tmp, { recursive: true, force: true });
+  mkdirSync(tmp, { recursive: true });
+  try {
+    const chunks = join(pkg, 'dist', 'chunks', 'mermaid.esm.min');
+    for (const name of readdirSync(chunks)) if (name.endsWith('.mjs')) cpSync(join(chunks, name), join(tmp, name));
+    const entry = readFileSync(join(pkg, 'dist', 'mermaid.esm.min.mjs'), 'utf8');
+    writeFileSync(join(tmp, 'mermaid.esm.min.mjs'), entry.replaceAll('"./chunks/mermaid.esm.min/', '"./'));
+    writeFileSync(join(tmp, '.kuraa-fetched'), 'placed from node_modules\n');
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(tmp, dir);
+  } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw e;
+  }
+  stdout.write(`Mermaid ${version} (ES build): placed from node_modules\n`);
+  return dir;
+}
+
 async function main() {
   const args = argv.slice(2);
   const quiet = args.includes('--quiet-fail');
   const at = args.indexOf('--into');
   const into = at >= 0 ? resolve(args[at + 1]) : null;
+  // Before anything is fetched: it needs no network.
+  try {
+    placeMermaid();
+  } catch (e) {
+    if (!quiet) throw e;
+    stderr.write(`Could not place Mermaid (${e.message}); this checkout's host offers to download it.\n`);
+  }
   try {
     const pandoc = await fetchPandoc();
     const fonts = await fetchFonts();

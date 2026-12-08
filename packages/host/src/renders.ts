@@ -38,6 +38,7 @@ import { extensionOf, type Runner } from './runner.js';
 import type { SentComment, WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { writeAtomic } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
+import PQueue from 'p-queue';
 import { withAuthor } from './render-author.js';
 
 export type { RenderFormat, RenderFormatInfo };
@@ -59,10 +60,12 @@ const span = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 120_000 ? `${Math.ro
 /** The most renders with no environment (0107) at once on a host: each a worker in the host's process, with pandoc's memory. */
 const STANDALONE_RENDERS = 2;
 
-/** So many at a time; the rest wait their turn, in order. */
+/**
+ * So many at a time, the most read at each turn (it may change as the host runs); the rest wait their turn, in order
+ * (p-queue).
+ */
 class Slots {
-  private used = 0;
-  private readonly waiting: (() => void)[] = [];
+  private readonly queue = new PQueue();
 
   constructor(private readonly most: () => number) {}
 
@@ -71,32 +74,22 @@ class Slots {
    * `signal` is aborted first (the host closing).
    */
   take(signal: AbortSignal, waits: () => void): Promise<() => void> {
-    let given = false;
-    const release = () => {
-      if (given) return;
-      given = true;
-      // Handed on to whoever waited longest, else free.
-      const next = this.waiting.shift();
-      if (next) next();
-      else this.used--;
-    };
-    if (this.used < this.most()) {
-      this.used++;
-      return Promise.resolve(release);
+    this.queue.concurrency = this.most();
+    if (this.queue.pending >= this.queue.concurrency || this.queue.size > 0) {
+      if (signal.aborted) return Promise.reject(new Error('The host is closing.'));
+      waits();
     }
-    if (signal.aborted) return Promise.reject(new Error('The host is closing.'));
-    waits();
+    // Given up while it waits, if the host closes first; never once it is held, which p-queue would count let go of
+    // while its render still runs.
+    const waiting = new AbortController();
+    const stop = () => waiting.abort();
+    signal.addEventListener('abort', stop, { once: true });
     return new Promise((resolve, reject) => {
-      const go = () => {
+      this.queue.add(() => {
         signal.removeEventListener('abort', stop);
-        resolve(release);
-      };
-      const stop = () => {
-        this.waiting.splice(this.waiting.indexOf(go), 1);
-        reject(new Error('The host is closing.'));
-      };
-      this.waiting.push(go);
-      signal.addEventListener('abort', stop, { once: true });
+        // Held from here until it is given back.
+        return new Promise<void>((given) => resolve(given));
+      }, { signal: waiting.signal }).catch(() => reject(new Error('The host is closing.')));
     });
   }
 }

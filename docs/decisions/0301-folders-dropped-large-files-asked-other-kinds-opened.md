@@ -71,5 +71,5 @@ your computer's own app*). A file Kuraa cannot open at all (a link to somewhere 
 
 - **Folders through Add files…**: the system's dialog chooses files or folders, not both; a separate **Add folder…**
   could be offered.
-- **Opening from the file list's menu** (*Open in its app*) for kinds Kuraa does show too (a PDF in Preview).
+- **Opening from the file list's menu** (*Open in its app*) for kinds Kuraa does show too (a PDF in Preview). For the file open in front of you: **Open in…** in its ⋯ menu ([0527](0527-open-in-another-app.md)).
 - **A dropped folder merged into one of its name** where the person means to add to it.

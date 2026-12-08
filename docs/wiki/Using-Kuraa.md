@@ -350,8 +350,8 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
 document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
-for each of its documents, with its title, its text below (an image by its description, or 🖼; a - where there is
-nothing), and the set's columns, each a field of the
+for each of its documents, with its title, its text below (an image by its description, and the images it has said
+first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
 without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's
@@ -416,7 +416,11 @@ file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or f
 workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
-([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). The other way, files or folders dropped on a
+([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a
+PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu (on a PDF, an image or a book, at the end of the bar above it): on a computer, a list of the apps
+that open it, the usual one first (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
+In… sheet. The other app gets the file as it is, with what you just typed in it
+([decision 0527](../decisions/0527-open-in-another-app.md)). The other way, files or folders dropped on a
 folder are added to it as they are, a folder with everything in it; or copy them in the Finder (File Explorer) and
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
 add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for

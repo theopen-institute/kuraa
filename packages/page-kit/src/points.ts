@@ -49,8 +49,8 @@ export const POINTS = Object.freeze({
   // `editor.embed`) are its component's (0423 step 4), provided by text-editor's manifest, their versions in the
   // contract's own `POINTS`; these three are the core's, which no manifest provides (0434 §1).
   'editor.footer': '1.0', 'shown.places': '1.0', // contribution point
-  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9).
-  'shown.view': '1.1', // service point
+  // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527).
+  'shown.view': '1.2', // service point
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`.
   'kuraa.file-marks': '1.0', // contribution point, passed on by the tab's frame (TabNavigation.marks())
   // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked

@@ -76,9 +76,17 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
       return li;
     }));
     errors.replaceChildren(...mine.filter((b) => b.error).map((b) => {
-      const line = el('div', 'error-line', ctx.explain(b.error).text);
+      // In plain words: the host's own where it leads with them (a site asking for a token), else its kind's (0325);
+      // what git said under Details.
+      const said = ctx.explain(Object.assign(new Error(b.error!), { body: { kind: b.errorKind } }));
+      const line = el('div', 'error-line', said.text);
       line.setAttribute('role', 'alert');
       line.dataset.testid = 'error';
+      if (said.details) {
+        const more = el('details', 'error-details');
+        more.append(el('summary', undefined, S.details), el('pre', undefined, said.details));
+        line.append(more);
+      }
       return line;
     }));
     for (const [name, d] of drawn) {

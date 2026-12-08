@@ -1282,7 +1282,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.surfaces': "2.1";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
-    readonly 'shown.view': "1.1";
+    readonly 'shown.view': "1.2";
     readonly 'kuraa.file-marks': "1.0";
     readonly 'shell.menus': "2.0";
     readonly 'shell.settings': "1.0";
@@ -2835,6 +2835,11 @@ interface BackupView {
     lastSync: string | null;
     /** Why the last sync with it did not go through, if it did not. */
     error: string | null;
+    /**
+     * What kind of error that is, as the host tells it (0325: `remote-auth`, `remote-unreachable`, `remote-missing` …),
+     * where it is one the page has words for: given with the error to `ctx.explain`, said in those words.
+     */
+    errorKind?: string;
     /** Syncing with it now. */
     busy: boolean;
     /** Saves here it does not have yet, as far as this device knows; null if unknown. */

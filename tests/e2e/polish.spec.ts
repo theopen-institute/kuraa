@@ -386,7 +386,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   await page.keyboard.press('Shift+F10');
   const menu = page.getByTestId('context-menu');
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitem')).toHaveText(['Open in a new tab', 'Open beside', 'Save as template', 'Rename…', 'Move to…', 'Delete', 'Document settings…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open in a new tab', 'Open beside', 'Open in a side peek', 'Open in a centre peek', 'Save as template', 'Rename…', 'Move to…', 'Delete', 'Document settings…']);
   for (let i = 0; i < 10 && !(await menu.getByTestId('context:document-settings').evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   // Settings, at the document's section, with its header (decision 0064).

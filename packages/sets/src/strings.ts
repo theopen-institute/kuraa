@@ -96,7 +96,7 @@ export const S = {
   tagOps: { contains: 'has', 'not-contains': 'does not have' } as Partial<Record<Op, string>>,
   body: 'Text',
   // Where a document clicked opens (0490).
-  openAs: 'Open in',
+  openAs: (choice: string) => `Open in · ${choice}`,
   openAsHelp: 'Where a document opens when you click it: as a page, in a peek over this one (which Esc closes), or in a new tab or pane',
   openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek', tab: 'New tab', beside: 'New pane' } satisfies Record<OpenAs, string>,
   // Columns.

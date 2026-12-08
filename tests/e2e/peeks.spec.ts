@@ -88,8 +88,12 @@ test('a set whose documents open in a peek, as its file says', async ({ page }) 
   await page.getByTestId(`mark:set:${folder}`).click();
   await expect(page.getByTestId(`set-row:${folder}/moby.md`)).toBeVisible();
   // As a page, unsaid.
-  await expect(page.getByTestId('set-open-as')).toHaveValue('page');
-  await page.getByTestId('set-open-as').selectOption('side-peek');
+  await expect(page.getByTestId('set-open-as')).toHaveText('Open in · Page');
+  await page.getByTestId('set-open-as').click();
+  const openMenu = page.getByTestId('context-menu');
+  await expect(openMenu.getByTestId('set-open-as:page')).toHaveAttribute('aria-checked', 'true');
+  await openMenu.getByTestId('set-open-as:side-peek').click();
+  await expect(page.getByTestId('set-open-as')).toHaveText('Open in · Side peek');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - type: list\n    open: side-peek\n');
 
   // A click on its title opens it in a peek (0493), the set still under it; another row's, in the same peek.

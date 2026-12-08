@@ -6,6 +6,7 @@
 // Pure functions over the query, where the cursor is, and what the host says the workspace has (GET properties).
 import { BUILT_IN, builtIn, HEADER_PREFIX, HISTORY, PERIODS } from './keys.js';
 import type { PropertyInfo, PropertyList } from './properties.js';
+import { asTyped, tokens, unquoted } from './quotes.js';
 import { S } from './strings.js';
 
 export interface Suggestion {
@@ -21,22 +22,12 @@ export interface Suggestion {
 /** The most suggestions shown at once. */
 export const MAX_SUGGESTIONS = 8;
 
-/** The query's parts between spaces, a part in quotes whole (closed or still being typed). */
-const TOKEN = /(?:[^\s"“„«]+|"[^"]*"?|“[^”]*”?|„[^“”]*[“”]?|«[^»]*»?)+/g;
-
-/** The part of the query the cursor is in or at the end of; null where it is between parts. */
+/** The part of the query the cursor is in or at the end of (quotes.ts: a part in quotes whole); null where it is between parts. */
 export function tokenAt(q: string, caret: number): { start: number; end: number; text: string } | null {
-  for (const m of q.matchAll(TOKEN)) {
-    const start = m.index;
-    const end = start + m[0].length;
-    if (start <= caret && caret <= end) return { start, end, text: m[0] };
-  }
-  return null;
+  return tokens(q).find((t) => t.start <= caret && caret <= t.end) ?? null;
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-/** A value as typed after a key: in quotes where it has a space or a quote. */
-const typed = (v: string) => (/[\s"“”„«»]/.test(v) ? `"${v.replace(/"/g, '')}"` : v);
 
 /** What other components add (0218), where the host says (one from before them says nothing). */
 const addedOf = (list: PropertyList) => list.added ?? [];
@@ -125,13 +116,13 @@ export function suggest(q: string, caret: number, list: PropertyList): Suggestio
   if (!known) return [];
   const rest = body.slice(colon + 1);
   const op = /^(<=|>=|<|>)/.exec(rest)?.[1] ?? '';
-  const partial = rest.slice(op.length).replace(/^["“„«]|["”“»]$/g, '');
+  const partial = unquoted(rest.slice(op.length));
   const want = plain(partial);
   const values = valuesFor(key, list);
   const found = want ? [...values.filter((v) => plain(v.value).startsWith(want)), ...values.filter((v) => !plain(v.value).startsWith(want) && plain(v.value).includes(want))] : values;
   // What is typed is all there is: nothing to take.
   if (found.length === 1 && plain(found[0]!.value) === want) return [];
-  return found.slice(0, MAX_SUGGESTIONS).map((v) => ({ label: v.value, detail: v.detail, ...take(`${minus}${key}:${op}${typed(v.value)}`, true) }));
+  return found.slice(0, MAX_SUGGESTIONS).map((v) => ({ label: v.value, detail: v.detail, ...take(`${minus}${key}:${op}${asTyped(v.value)}`, true) }));
 }
 
 /** While nothing is typed: what a search can be narrowed by, each key taken with its colon (its values then suggested). */

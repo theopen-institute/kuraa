@@ -9,6 +9,7 @@ import type { Json } from '@kuraa-writer/host-kit';
 import { KURAA_FIELD_PREFIX } from '@kuraa-writer/feature-kit/workspace';
 import { fold } from './analyze.js';
 import { builtIn, HEADER_PREFIX, HISTORY, type Comparison, type Condition, type PropertyKind } from './keys.js';
+import { tokens, unquoted, valueEnd } from './quotes.js';
 
 export { BUILT_IN, HEADER_PREFIX, HISTORY, type BuiltIn, type Comparison, type Condition, type PropertyKind } from './keys.js';
 
@@ -32,11 +33,11 @@ export const needsHistory = (conditions: readonly Condition[]): boolean =>
 const TAG_FIELDS = ['keywords', 'tags'];
 
 /**
- * A condition in a query: `-`? key `:` comparison? value, the value in quotes (straight or typographic, closed or
- * still being typed) or up to the next space. At the start of the query or after a space.
+ * A condition in a query, at the start of one of its parts (quotes.ts: between spaces, a part in quotes whole): `-`? key
+ * `:` comparison? value, the value in quotes (straight or typographic, closed or still being typed) or up to the next
+ * space.
  */
-const CONDITION = /(^|\s)(-?)([\p{L}\p{N}_][\p{L}\p{N}_.-]*):(<=|>=|<|>)?("[^"]*"?|“[^”]*”?|„[^“”]*[“”]?|«[^»]*»?|[^\s]*)/gu;
-const UNQUOTE = /^["“„«]|["”“»]$/g;
+const CONDITION = /^(-?)([\p{L}\p{N}_][\p{L}\p{N}_.-]*):(<=|>=|<|>)?/u;
 const RANGE = /^(.+?)\.\.(.+)$/;
 
 /**
@@ -46,26 +47,35 @@ const RANGE = /^(.+?)\.\.(.+)$/;
  */
 export function takeConditions(q: string, known: (key: string) => boolean, added: (key: string) => AddedKey | null = () => null): { conditions: Condition[]; rest: string } {
   const conditions: Condition[] = [];
-  const rest = q.replace(CONDITION, (all: string, before: string, minus: string, key: string, op: string | undefined, raw: string) => {
+  let rest = '';
+  let from = 0;
+  for (const t of tokens(q)) {
+    const m = CONDITION.exec(t.text);
+    if (!m) continue;
+    const [taken, minus, key, op] = m as unknown as [string, string, string, string | undefined];
+    const at = t.start + taken.length;
+    const end = valueEnd(q, at);
     const named = builtIn(key);
     // Another component's (0218), before a header field of the same name (reached as header.<key>).
     const by = named ? null : added(key);
-    if (!named && !by && !(key.startsWith(HEADER_PREFIX) && key.length > HEADER_PREFIX.length) && !known(key)) return all;
-    const value = raw.replace(UNQUOTE, '').trim();
+    if (!named && !by && !(key.startsWith(HEADER_PREFIX) && key.length > HEADER_PREFIX.length) && !known(key)) continue;
+    const value = unquoted(q.slice(at, end)).trim();
     const range = !op ? RANGE.exec(value) : null;
     // `has:` another component's property: asked of it.
     const asked = named === 'has' ? added(value) : null;
-    const from = by?.from ?? asked?.from;
+    const source = by?.from ?? asked?.from;
     conditions.push({
       key: named ?? by?.key ?? key,
       op: (op as Comparison | undefined) ?? ':',
       value: asked ? asked.key : range ? range[1]!.trim() : value,
       ...(range && !asked ? { to: range[2]!.trim() } : {}),
       not: minus === '-',
-      ...(from ? { from } : {}),
+      ...(source ? { from: source } : {}),
     });
-    return `${before} `;
-  });
+    rest += `${q.slice(from, t.start)} `;
+    from = end;
+  }
+  rest += q.slice(from);
   return { conditions, rest };
 }
 

@@ -1,6 +1,7 @@
 // What is searched for (0154): its words, each to be found in any of its forms, and its phrases in quotes, to be found
 // as they are written.
 import { analyze, stemmed, termOf, unspaced } from './analyze.js';
+import { quotedParts } from './quotes.js';
 import type { Clause } from './words.js';
 
 export interface Query {
@@ -10,8 +11,6 @@ export interface Query {
   phrases: string[];
 }
 
-/** A phrase in quotes, straight or typographic, or one whose quote is not closed yet (being typed). */
-const QUOTED = /"([^"]*)"|“([^”]*)”|„([^“”]*)[“”]|«([^»]*)»|"([^"]*)$|“([^”]*)$|„([^“”]*)$|«([^»]*)$/g;
 const WORD_END = /[\p{L}\p{M}\p{N}]$/u;
 const LETTERS = /^\p{L}+$/u;
 
@@ -29,12 +28,17 @@ function forms(word: string, langs: readonly string[]): string[] {
  * it are found too. A query of no words at all (`->`, `.*`) is one phrase.
  */
 export function parseQuery(q: string, langs: readonly string[]): Query {
+  // Its phrases in quotes (quotes.ts: straight or typographic, or one not closed yet, being typed), each a space in the rest.
   const phrases: string[] = [];
-  const rest = q.replace(QUOTED, (...m: unknown[]) => {
-    const phrase = (m.slice(1, 9).find((x) => typeof x === 'string') as string).trim();
+  let rest = '';
+  let from = 0;
+  for (const p of quotedParts(q)) {
+    const phrase = p.inner.trim();
     if (phrase) phrases.push(phrase);
-    return ' ';
-  });
+    rest += `${q.slice(from, p.start)} `;
+    from = p.end;
+  }
+  rest += q.slice(from);
   const clauses: Clause[] = [];
   for (const p of phrases) {
     for (const t of analyze(p, null, true)) clauses.push({ terms: unspaced(t.term) ? [t.term] : forms(p.slice(t.start, t.end), langs) });

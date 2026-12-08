@@ -844,15 +844,14 @@ function setEditorsOff(ids: string[]) {
   you.change({ editorsOff: ids });
 }
 
-// Workspaces' keys (0394): none until given in Settings › You; and their order (0463), arranged there. Settings of yours,
-// kept in step as the rest are.
+// Workspaces' order (0463), arranged in Settings › You, a setting of yours kept in step as the rest are; and their keys,
+// which follow it: the first ⌘1, the second ⌘2, to the ninth (0532).
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
   workspaces: () => hub.value,
   current: () => (ready.value ? chosen.value : null),
   open: (id) => void switchWorkspace(id),
-  changed: (keys) => you.change({ workspaceKeys: keys }),
   orderChanged: (order) => you.change({ workspaceOrder: order }),
 });
 /** The hub's workspaces as you arranged them (0463): as the menu, Move to… and imports list them. */
@@ -865,7 +864,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceKeys: workspaceKeys.state.keys.value, workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -878,7 +877,6 @@ const you = useYou({
     }
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
-    if (s.workspaceKeys) workspaceKeys.apply(s.workspaceKeys);
     if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
     if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
       formatBar.value = s.formatBar;
@@ -1255,6 +1253,9 @@ const rejected = computed(() => status.value?.connection === 'unauthorized');
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
 watch(() => rooms.unsent(), (n) => props.shell.unsent?.(n));
+// How many workspaces are still opening, or being copied here (listed as opening), told likewise (0531): the tab asks
+// before it is closed while any are. The list is read again every second meanwhile (workspaces.ts), so this follows.
+watch(() => hub.value?.filter((w) => w.opening).length ?? 0, (n) => props.shell.opening?.(n), { immediate: true });
 function reconnect() {
   if (props.shell.reconnect) props.shell.reconnect();
   else location.reload();

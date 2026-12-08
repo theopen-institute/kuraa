@@ -1,5 +1,5 @@
 /* Document sets' look (0142; sealed, 0426 §3): every class starting "sets-". */
-/* A set's list (SetView), its filters, sort and columns (SetFilters, SetSort, SetColumns). */
+/* A set's list (SetView), its filters and columns (SetFilters, SetColumns), each dropped down from its button. */
 .sets-view { padding: var(--sp-14) var(--sp-20) var(--sp-30); font-size: var(--fs-13); }
 .sets-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; margin-bottom: 10px; }
 .sets-head h2 { margin: 0; font-size: var(--fs-18); }
@@ -24,17 +24,17 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-x:hover:not(:disabled) { color: var(--text); }
 .sets-x:disabled { opacity: 0.35; cursor: default; }
 .sets-link { border: 0; background: none; padding: var(--sp-2) 0; font: inherit; font-size: var(--fs-12); color: var(--accent); cursor: pointer; justify-self: start; }
-.sets-filters, .sets-sort, .sets-columns { position: relative; display: grid; gap: var(--sp-6); margin: 0 0 10px; padding: var(--sp-10) calc(var(--sp-12) + 1.25em) var(--sp-10) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); }
-/* Each box closed by the × in its upper right, as its toolbar button does. */
-.sets-close { position: absolute; top: var(--sp-4); right: var(--sp-4); padding: var(--sp-4); font-size: var(--fs-14); }
+/* Filter and Columns drop down from their buttons (0535): the window's popover, boxed as a menu is; Escape, a press
+   outside or the button again closes it. */
+.sets-drop { width: max-content; max-width: min(36rem, calc(100vw - 16px)); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
+.sets-drop.window-sheet { width: auto; max-width: none; }
+.sets-filters, .sets-columns { display: grid; gap: var(--sp-6); padding: var(--sp-10) var(--sp-12); }
 .sets-filter { display: flex; gap: var(--sp-6); align-items: center; flex-wrap: wrap; }
 .sets-filter-word { width: 3.5em; color: var(--muted); font-size: var(--fs-12); }
-.sets-filters select, .sets-filters input, .sets-sort select, .sets-columns select, .sets-columns input:not([type='checkbox']) { font: inherit; font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4); }
+.sets-filters select, .sets-filters input, .sets-columns select, .sets-columns input:not([type='checkbox']) { font: inherit; font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4); }
 .sets-help { margin: 0 0 4px; font-size: var(--fs-12); color: var(--muted); }
 /* The columns (0437): a short list, a grip on each row to drag it by; a column's settings, or adding one, in its place. */
-.sets-columns { max-width: 24rem; gap: var(--sp-4); padding: var(--sp-6); }
-/* Its first line (the heading, or ‹ Columns) shares the × in the upper right; the rows below reach the box's edge. */
-.sets-columns > .sets-columns-head, .sets-columns > .sets-columns-back { margin-right: 1.75em; }
+.sets-columns { width: 22rem; max-width: 100%; gap: var(--sp-4); padding: var(--sp-6); }
 .sets-columns-head { padding: var(--sp-4) var(--sp-6); font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
 .sets-columns > .sets-help, .sets-columns > .sets-found, .sets-columns > .sets-column-new, .sets-columns > .sets-body-toggle { margin-inline: var(--sp-6); }
 .sets-icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }

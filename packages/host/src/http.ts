@@ -51,6 +51,12 @@ import { create as contentDisposition } from 'content-disposition';
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 const MAX_BODY = 64 * 1024 * 1024;
 
+/** Nothing there (204): asked where there may be none, and there is none. */
+function send204(res: ServerResponse): void {
+  res.writeHead(204, { 'cache-control': 'no-store' });
+  res.end();
+}
+
 export function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -433,6 +439,12 @@ const fileRoutes: Route[] = [
   route('GET', '/api/files', async ({ host, res, q }) => {
     const path = host.relPath(query(PathIn, q).path);
     const abs = host.resolvePath(path);
+    // A read that may find nothing (a workspace's bibliography, not made yet): `if-any=1` has none answered as nothing
+    // there (204), not as a failure, which a page's console shows as an error each time it reads.
+    const none = () => {
+      if (q.get('if-any') === '1') return void send204(res);
+      throw new HttpError(404, 'No such file');
+    };
     // Opened refusing a link, then read from what was opened: a link put there since it was checked is not followed (0037).
     let fh;
     try {
@@ -440,12 +452,12 @@ const fileRoutes: Route[] = [
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
       if (code === 'ELOOP') throw new HttpError(403, `${path} is a link to somewhere else: the app does not open or follow links`);
-      if (code === 'ENOENT' || code === 'ENOTDIR') throw new HttpError(404, 'No such file');
+      if (code === 'ENOENT' || code === 'ENOTDIR') return none();
       throw e;
     }
     if (!(await fh.stat()).isFile()) {
       await fh.close();
-      throw new HttpError(404, 'No such file');
+      return none();
     }
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
     // A read that fails half-way ends the answer, not the host.
@@ -723,7 +735,9 @@ async function deviceSigner(host: Host, p: import('./peers/person.js').Person): 
 const LineIn = body({ line: given('line') });
 
 const personRoutes: Route[] = [
-  route('GET', '/api/person', async ({ host, res }) => send(res, 200, { person: await hostPerson(host) })),
+  // Asked by every page as it opens: where the identity is not this host's to manage, none (null), not a refusal (an
+  // error in the page's console each time); what is done to it is refused there as before.
+  route('GET', '/api/person', async ({ host, res }) => send(res, 200, { person: host.options.managePerson ? await hostPerson(host) : null })),
   route('POST', '/api/person', async ({ host, req, res }) => {
     await hostPerson(host);
     const { name } = await readChecked(req, body({ name: given('name') }));

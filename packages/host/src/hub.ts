@@ -2678,6 +2678,9 @@ export class Hub {
     // This device's name (0332): what it is called in every workspace, the owner's to give.
     if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
     // The people on this device (0402): who is kept here, and switching to another, or signing out (folder null).
+    // The list asked where there is none to give (a page not the owner's, a server's; a host of one person's): no one
+    // (null), not a refusal, as every page asks it as it opens and a refusal is an error in its console each time.
+    if (route === 'GET /hub/api/people' && (!this.owner || !this.o.people)) return send(res, 200, null);
     if (route.startsWith('GET /hub/api/people') || route.startsWith('POST /hub/api/people/')) {
       this.mayOwn();
       const people = this.o.people;
@@ -3126,7 +3129,12 @@ export class Hub {
         if (!res.destroyed) this.pass(heldRequest(req, b), res, id, path);
       });
     }
-    if (!h) return send(res, this.entries.some((e) => e.id === id) ? 503 : 404, { error: this.errors.get(id) ?? `No workspace ${id}` });
+    // Not the hub's (any longer: taken off, or left, since the page read the list): said so (noWorkspace), for the page
+    // to read the list again, not to keep asking a workspace that is gone.
+    if (!h) {
+      const listed = this.entries.some((e) => e.id === id);
+      return send(res, listed ? 503 : 404, { error: this.errors.get(id) ?? `No workspace ${id}`, ...(listed ? {} : { noWorkspace: true }) });
+    }
     // The same request and answer: a client gone (a clone cancelled, a page left with a long poll open) is the
     // workspace's to hear, and its work for it (git's http-backend, a format service's poll) stops then.
     req.url = path;

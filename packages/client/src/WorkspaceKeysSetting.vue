@@ -1,16 +1,15 @@
 <script setup lang="ts">
-// Settings › You › Workspaces (decisions 0394, 0463): each workspace on this computer's list, in the order you arranged
-// them, which the workspaces' menu follows, with the number its key has, or none (as each is at first). A row is
-// dragged to its place, or moved by its ↑ and ↓. Giving a number that is taken moves it. Numbers given to workspaces
-// not on this computer are listed apart, each to be freed. Where workspaces have no keys (a browser off a Mac, whose
-// tabs have them), it says so, and they are still arranged here. Settings of yours, kept in step among your computers
-// (0205); set differently on this device, the order and the keys together, where they are (0241). One section with your
-// workspaces on your other devices and not here (0484), given beneath the order as its slot (YourWorkspacesSetting).
+// Settings › You › Workspaces (decisions 0463, 0532): each workspace on this computer's list, in the order you arranged
+// them, which the workspaces' menu follows, with its key, which follows the order too: the first ⌘1, the second ⌘2, to
+// the ninth. A row is dragged to its place, or moved by its ↑ and ↓. Where workspaces have no keys (a browser off a
+// Mac, whose tabs have them), it says so, and they are still arranged here. A setting of yours, kept in step among your
+// computers (0205); set differently on this device where it is (0241). One section with your workspaces on your other
+// devices and not here (0484), given beneath the order as its slot (YourWorkspacesSetting).
 import { computed, inject, onBeforeUnmount, ref, type Directive } from 'vue';
 import type { HubWorkspace } from './api.js';
 import DeviceOverride from './DeviceOverride.vue';
 import HelpTip from './HelpTip.vue';
-import { keyLabel, WORKSPACE_NUMBERS } from './keys.js';
+import { keyLabel } from './keys.js';
 import { pageDrag } from './pageDrags.js';
 import { S } from './strings.js';
 import { WORKSPACE_KEYS } from './workspaceKeys.js';
@@ -21,12 +20,11 @@ defineProps<{ here?: DeviceOverrides | null }>();
 const wk = inject(WORKSPACE_KEYS, null);
 /** Workspaces on this device's list, to arrange. */
 const listed = computed(() => !!wk && wk.workspaces.value.length > 0);
-const label = (n: number) => keyLabel(wk!.spec(n)!);
-const numberOf = (w: HubWorkspace) => wk!.numberOf(w) ?? 0;
-function choose(w: HubWorkspace, value: string) {
-  const n = Number(value);
-  wk!.set(w, n ? n : null);
-}
+/** A workspace's key, as the app spells keys: none after the ninth. */
+const keyOf = (w: HubWorkspace) => {
+  const k = wk!.keyOf(w);
+  return k ? keyLabel(k) : '';
+};
 
 /** Where a workspace is among them now. */
 const placeOf = (id: string) => wk!.workspaces.value.findIndex((w) => w.id === id);
@@ -108,7 +106,7 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
   <fieldset v-if="listed || $slots.default" class="pref-group you-setting" data-testid="settings-workspace-keys">
     <legend>
       {{ S.workspaceKeys.legend }}<HelpTip :text="S.workspaceKeys.about" :about="S.workspaceKeys.legend" />
-      <DeviceOverride v-if="here && listed" setting="workspaceKeys" :also="['workspaceOrder']" :overrides="here" part="offer" offered />
+      <DeviceOverride v-if="here && listed" setting="workspaceOrder" :overrides="here" part="offer" offered />
     </legend>
     <template v-if="wk && listed">
     <p class="muted">{{ S.workspaceKeys.intro }}</p>
@@ -126,20 +124,11 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
           <button type="button" :disabled="i === 0" :title="S.workspaceKeys.up(w.name)" :aria-label="S.workspaceKeys.up(w.name)" :data-testid="`workspace-up:${w.id}`" @click="nudge(w, -1)">↑</button>
           <button type="button" :disabled="i === wk.workspaces.value.length - 1" :title="S.workspaceKeys.down(w.name)" :aria-label="S.workspaceKeys.down(w.name)" :data-testid="`workspace-down:${w.id}`" @click="nudge(w, 1)">↓</button>
         </span>
-        <select v-if="wk.available" :id="`workspace-key:${w.id}`" :aria-label="S.workspaceKeys.keyOf(w.name)" :value="String(numberOf(w))" :data-testid="`workspace-key:${w.id}`" @change="choose(w, ($event.target as HTMLSelectElement).value)">
-          <option value="0">{{ S.workspaceKeys.none }}</option>
-          <option v-for="n in WORKSPACE_NUMBERS" :key="n" :value="String(n)">{{ label(n) }}</option>
-        </select>
+        <span v-if="wk.available" class="workspace-key" :data-testid="`workspace-key:${w.id}`">{{ keyOf(w) }}</span>
       </li>
-      <template v-if="wk.available">
-        <li v-for="n in wk.elsewhere.value" :key="`elsewhere:${n}`" class="workspace-key-row workspace-key-elsewhere">
-          <span class="muted workspace-key-name">{{ S.workspaceKeys.elsewhere(label(n)) }}</span>
-          <button type="button" class="link" :data-testid="`workspace-key-free:${n}`" @click="wk.clear(n)">{{ S.workspaceKeys.free }}</button>
-        </li>
-      </template>
     </ul>
     <p v-if="!wk.available" class="muted" data-testid="workspace-keys-none">{{ S.workspaceKeys.notHere }}</p>
-    <DeviceOverride v-if="here" setting="workspaceKeys" :also="['workspaceOrder']" :overrides="here" part="note" kind="choices" />
+    <DeviceOverride v-if="here" setting="workspaceOrder" :overrides="here" part="note" kind="choices" />
     </template>
     <!-- Your workspaces on your other devices and not here (0376), beneath. -->
     <slot />

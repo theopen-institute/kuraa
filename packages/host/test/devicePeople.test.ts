@@ -386,7 +386,9 @@ describe('one hub on a device', () => {
     });
     try {
       const h = await device.ensure();
-      expect((await fetch(`${h.url}/hub/api/people`, { headers: { authorization: 'Bearer tok' } })).status).toBe(404);
+      // No one listed (null), not refused: every page asks as it opens.
+      const listed = await fetch(`${h.url}/hub/api/people`, { headers: { authorization: 'Bearer tok' } });
+      expect([listed.status, await listed.json()]).toEqual([200, null]);
       await expect(device.switchTo(null)).rejects.toThrow(/one person/);
     } finally {
       await device.stop();

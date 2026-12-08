@@ -9,7 +9,7 @@ import { needsValue, opsFor, usedValues as used, type FilterKind, type SetItem }
 import { S } from './strings.js';
 
 const props = defineProps<{ set: DocumentSet; items: readonly SetItem[] }>();
-const emit = defineEmits<{ update: [filters: Filter[], now: boolean]; close: [] }>();
+const emit = defineEmits<{ update: [filters: Filter[], now: boolean] }>();
 const usedValues = (key: string, type: PropertyType, options: string[]) => used(props.items, key, type, options);
 
 /** What a condition can be on: the document's own title and text, then each property. */
@@ -57,7 +57,6 @@ const valueText = (f: Filter) => (f.value === null ? '' : Array.isArray(f.value)
 
 <template>
   <div class="sets-filters" data-testid="set-filters">
-    <button type="button" class="sets-x sets-close" :title="S.closeFilters" :aria-label="S.closeFilters" data-testid="set-filters-close" @click="emit('close')">×</button>
     <div v-for="(f, i) in set.list.filters" :key="i" class="sets-filter" :data-testid="`set-filter:${i}`">
       <span class="sets-filter-word">{{ i === 0 ? S.where : S.and }}</span>
       <select :value="f.key" :aria-label="S.filter" :data-testid="`set-filter-key:${i}`" @change="changeKey(i, ($event.target as HTMLSelectElement).value)">

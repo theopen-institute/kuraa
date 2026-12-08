@@ -4,7 +4,7 @@
 > ([0205](0205-your-settings-kept-in-step.md), [0241](0241-set-differently-on-this-device.md)). The first piece of
 > [0196](0196-components-from-elsewhere.md)'s *keys a person can change*, kept so the general one can take it in.
 
-**Status: built; arranged beside an order of their own by [0463](0463-workspaces-in-the-order-you-give-them.md).** The owner: *"What about hotkeys for switching between workspaces? This shouldn't happen by default,
+**Status: built; arranged beside an order of their own by [0463](0463-workspaces-in-the-order-you-give-them.md); the keys given by their place in that order since [0532](0532-workspace-keys-by-their-place.md), no longer chosen.** The owner: *"What about hotkeys for switching between workspaces? This shouldn't happen by default,
 but specific hotkeys can be assigned from the settings (just numbers?)"*; then, on the proposal, *"go ahead, no keys
 in Windows browsers"*.
 

@@ -44,7 +44,7 @@ export interface WorkspaceMenuState {
    * see them; an item opening Add a workspace, where they are asked.
    */
   elsewhereAsk?: boolean;
-  /** A workspace's key (0394), where it was given one. */
+  /** A workspace's key (0532): one of the first nine's. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The open workspace not checked: the layout shows a place of its own, checked among its items (0429). */
   unchecked?: boolean;

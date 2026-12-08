@@ -1092,6 +1092,9 @@ button.device-tag:disabled { cursor: progress; }
 .pane-history button:disabled { opacity: 0.35; cursor: default; }
 /* A folder's view or a page under them: moved over, clear of them. */
 .pane-history ~ .folder-view-pane { padding-left: var(--sp-58); }
+/* At a phone's width a column for them takes too much of the page (a sixth): a row of their own over it instead, as a
+   phone's back is, the view below at its whole width. */
+@media (max-width: 700px) { .pane-history ~ .folder-view-pane { padding-left: 0; padding-top: var(--sp-44); } }
 /* The way back from a document in a set (0167), beside them. */
 .pane-history ~ .centre-stack .document-crumbs { left: 76px; max-width: calc(100% - 140px); }
 /* On a touch screen they are a finger's size (44px each, 0318), and what is beside them keeps clear of that: 108px,
@@ -1286,6 +1289,7 @@ button.device-tag:disabled { cursor: progress; }
   --sp-32: calc(32px * var(--density));
   --sp-34: calc(34px * var(--density));
   --sp-40: calc(40px * var(--density));
+  --sp-44: calc(44px * var(--density));
   --sp-48: calc(48px * var(--density));
   --sp-56: calc(56px * var(--density));
   --sp-58: calc(58px * var(--density));

@@ -17,7 +17,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
-import { OPEN_AS, isInnate, type DocumentSet, type Filter, type OpenAs, type Property } from './set.js';
+import { OPEN_AS, isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
@@ -293,10 +293,12 @@ type Part = 'filters' | 'columns' | 'fields';
 const filterButton = ref<HTMLButtonElement>();
 const columnsButton = ref<HTMLButtonElement>();
 const sortButton = ref<HTMLButtonElement>();
+const openButton = ref<HTMLButtonElement>();
 /** The part dropped down, and the popover's element it is drawn into while it is. */
 const dropped = ref<Part | null>(null);
 const dropTarget = shallowRef<HTMLElement | null>(null);
 const sorting = ref(false);
+const choosingOpen = ref(false);
 let drop: WindowTransient | null = null;
 function toggle(part: Part) {
   const was = drop?.open() ? dropped.value : null;
@@ -394,6 +396,21 @@ async function sortMenu() {
   sorting.value = true;
   await ctx.window.menu(button, items);
   sorting.value = false;
+}
+/** Open in: a menu of where a document clicked opens, as Sort's is (a select, iOS drew in a style of its own). */
+async function openMenu() {
+  const s = set.value;
+  const button = openButton.value;
+  if (!s || !button) return;
+  const items: WindowMenuItem[] = OPEN_AS.map((o) => ({
+    label: S.openAsChoice[o],
+    checked: s.list.open === o,
+    testid: `set-open-as:${o}`,
+    run: () => s.list.open !== o && change({ list: { open: o } }),
+  }));
+  choosingOpen.value = true;
+  await ctx.window.menu(button, items);
+  choosingOpen.value = false;
 }
 function updateFilters(filters: Filter[], now: boolean) {
   change({ list: { filters } }, now);
@@ -760,12 +777,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
-        <label class="sets-open-as" :title="S.openAsHelp">
-          {{ S.openAs }}
-          <select :value="set.list.open" data-testid="set-open-as" @change="change({ list: { open: ($event.target as HTMLSelectElement).value as OpenAs } })">
-            <option v-for="o in OPEN_AS" :key="o" :value="o">{{ S.openAsChoice[o] }}</option>
-          </select>
-        </label>
+        <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(S.openAsChoice[set.list.open]) }}</button>
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />

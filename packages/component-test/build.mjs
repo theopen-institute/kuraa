@@ -4,7 +4,9 @@
 //
 // - what the host shares with components (the contracts, ProseMirror's own): peers, the author's own copies, one of
 //   each, which the host's resolve hook gives the component too (shared-hook.mjs, beside the bundle);
-// - Hyperswarm's native addons: dependencies, which npm installs for the author's platform;
+// - the host's native addons, Hyperswarm's and the policy base's (0504: RocksDB and the rest, through autobase), as
+//   scripts/native-addons.mjs lists them for the server and the app: dependencies, which npm installs for the author's
+//   platform;
 // - TypeScript, which the check reads a component's sources with (0403, step 6): a dependency, as large as the rest.
 //
 // libgit2, the host's only git (0346), is carried beside the bundle where a shipped host has it (native/<platform>-<arch>/
@@ -17,11 +19,10 @@ import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { arch, platform } from 'node:process';
 import { NODE_BANNER, sharedExternal } from '../../scripts/host-shared.mjs';
+import { NATIVE } from '../../scripts/native-addons.mjs';
 
 const HERE = import.meta.dirname;
 const ROOT = resolve(HERE, '../..');
-/** Native addons, installed by npm for the platform: never built in. */
-export const NATIVE = ['sodium-native', 'udx-native'];
 
 rmSync(join(HERE, 'dist'), { recursive: true, force: true });
 mkdirSync(join(HERE, 'dist'), { recursive: true });

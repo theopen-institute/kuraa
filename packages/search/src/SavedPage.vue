@@ -3,8 +3,9 @@
 // search finds (up to a thousand: Search's list), its title and folder, and a column for each property a condition is
 // on with the file's value for it, as the results show them. A heading sorts by its column (again: the other way). A
 // row opens its file (⌘: in a tab). Searched again as the workspace's files change, and on Refresh.
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
+import { useForHost } from '@kuraa-writer/feature-ui';
 import type { SearchResult } from './search.js';
 import { S } from './strings.js';
 import { SEARCH } from './routes.js';
@@ -15,26 +16,16 @@ const arg = props.tab.arg() as { query?: unknown; title?: unknown } | null;
 const query = typeof arg?.query === 'string' ? arg.query : '';
 const name = typeof arg?.title === 'string' && arg.title ? arg.title : query;
 
-const result = shallowRef<SearchResult | null>(null);
-const error = shallowRef<{ text: string; details: string | null } | null>(null);
-const loading = ref(false);
-let asked = 0;
-
-async function load() {
-  const n = ++asked;
-  loading.value = true;
-  try {
-    const r = await props.ctx.route(SEARCH, { query: { q: query, list: '1' } });
-    if (n !== asked) return;
-    result.value = r;
-    error.value = null;
-  } catch (e) {
-    if (n === asked) error.value = props.ctx.explain(e);
-  } finally {
-    if (n === asked) loading.value = false;
-  }
-}
-void load();
+/**
+ * The list, through the page's cache of answers (feature-ui's useForHost, 0524): one search at a time, those asked for
+ * meanwhile (the files changed again, Refresh) one more after it; the list shown stays while it is searched again, and
+ * where that fails.
+ */
+const asked = useForHost<SearchResult>(['search', 'list', query], () => props.ctx.route(SEARCH, { query: { q: query, list: '1' } }));
+const result = computed(() => asked.value.value ?? null);
+const error = computed(() => (asked.error.value ? props.ctx.explain(asked.error.value) : null));
+const loading = asked.asking;
+const load = asked.load;
 // The files changed: searched again, after a moment (several changes at once, one search).
 let timer: ReturnType<typeof setTimeout> | undefined;
 const stopChange = props.tab.navigation.onChange(() => {

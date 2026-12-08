@@ -2,12 +2,13 @@
 import { createApp } from 'vue';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import App from './App.vue';
-import { makeQueryClient } from './forApi.js';
+import { pageQueryClient } from '@kuraa-writer/feature-ui/queries';
 import { longPress } from './longPress.js';
 import { keyboardFit } from './keyboard.js';
 import { putCommonStyles } from './style.js';
 import { refuseStrayDrops } from './strayDrops.js';
 import { trackLastInput } from './focusRing.js';
+import { trackScrollBars } from './scrollBars.js';
 import type { AppProps } from './types.js';
 
 export { App };
@@ -29,9 +30,12 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   putCommonStyles(element.ownerDocument);
   // No focus ring on a button after a click, in WebKit as in Chromium (0462).
   const stopLastInput = trackLastInput(element.ownerDocument);
+  // Scroll bars that take room drawn thin, and shown only under the pointer.
+  const stopScrollBars = trackScrollBars(element.ownerDocument);
   const app = createApp(App, { ...props });
-  // What Settings reads of a host, kept and asked for by TanStack Query (forApi.ts, 0363).
-  app.use(VueQueryPlugin, { queryClient: makeQueryClient() });
+  // What Settings reads of a host, kept and asked for by TanStack Query (forApi.ts, 0363): the page's one cache, which
+  // components' parts read too, through feature-ui's useForHost, in whatever app they mount (0524).
+  app.use(VueQueryPlugin, { queryClient: pageQueryClient() });
   app.mount(element);
   // The page fitted above the on-screen keyboard (0314).
   const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);
@@ -42,6 +46,7 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
     stopKeyboard();
     stopStrayDrops();
     stopLastInput();
+    stopScrollBars();
     app.unmount();
   };
 }

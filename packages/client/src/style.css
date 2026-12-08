@@ -713,7 +713,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .add-images-adds { display: flex; flex-wrap: wrap; column-gap: var(--sp-6); align-items: baseline; }
 .add-images-adds span { color: var(--muted); font-size: var(--fs-12_5); }
 .add-images-bar { display: flex; height: 6px; border-radius: var(--r-3); overflow: hidden; background: var(--bg); }
-.add-images-bar-now { background: var(--border); }
+.add-images-bar-now { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .add-images-bar-added { background: var(--accent); }
 .add-images-total.large .add-images-bar-added { background: var(--warn); }
 .add-images-large { color: var(--warn); font-size: var(--fs-12_5); }

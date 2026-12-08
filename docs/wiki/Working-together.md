@@ -46,7 +46,7 @@ settled for an hour, Workspace settings says so, and the owner may **Begin settl
 devices and the servers settle from then on, everything carried over; the owner's device does it by
 itself where the owner took out the only server. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
-change past the rules. How every device works the policy out is in [docs/policy.md](../policy.md).
+change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 
 **Who can change things** ([0508](../decisions/0508-people-who-only-read.md)): everyone in the workspace, or
 only the people an admin chooses, at the top of Workspace settings' **Permissions**. Choosing changes no

@@ -21,3 +21,10 @@
 - While git is in the middle of an operation in the folder (a rebase, a merge with conflicts), or no
   branch is checked out, nothing is saved: edits wait in the app until it is done. A branch switched
   outside the app moves open files to that branch's version, saving their edits on the old branch.
+- A change to who is in, or to who may do what, counts as soon as it arrives, but is settled only once most
+  of the devices that settle the policy have it (the workspace's servers, else the owner's devices): until
+  then, a change made elsewhere at the same time may still come before it. While those devices are away,
+  nothing settles; the owner may begin settling again after an hour
+  ([0504](../decisions/0504-the-policy-settled.md); [The policy](Policy.md)). A workspace whose owner's
+  device has not opened it since it was updated has no base to settle in yet: there, as before, a change
+  made on a device long offline can still undo one made long ago.

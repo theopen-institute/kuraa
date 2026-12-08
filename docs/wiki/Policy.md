@@ -1,0 +1,242 @@
+# The policy: who is in, and who may do what
+
+A shared workspace has no server in charge of it. Who is in it, with which role, and who may read and
+change what is its **policy**, and every device works the policy out for itself, from signed changes it
+holds ([0066](../decisions/0066-permissions-without-a-centre.md)). The changes go into one order that every
+device agrees on, and each change is judged by everything before it in that order; once most of the devices
+that settle the order have a part of it, that part is settled and never changes again
+([0504](../decisions/0504-the-policy-settled.md)). So every device reaches the same policy, and a change made
+late, on a device long offline, can take back nothing that was settled before it. This page explains how. How
+the app shows the policy (People, Permissions, invite links) is in [Working together](Working-together.md);
+the operations in full are in [docs/policy.md](../policy.md), with the code in
+`packages/host/src/peers/policy.ts` (`evaluateInOrder`) and `packages/host/src/peers/who.ts` (`policyInOrder`).
+
+## What the policy says
+
+- **People and roles.** Whoever made the workspace is its **owner**, its one admin who makes and unmakes
+  other admins ([0070](../decisions/0070-an-owner.md)). Admins invite people, take them out, and say who
+  may change what. Everyone else in it is a member. There is always exactly one owner, so there is always
+  an admin.
+- **Groups**, named in rules (`group:editors`), each with its own admins and members.
+- **Servers** in the workspace ([0099](../decisions/0099-servers.md)): they read everything, change
+  nothing, and are in no group.
+- **Who may change a file or folder** (a *rule*), and **who reads one** (a folder's readers, or a
+  *space*'s audience: files fewer people read are kept in a history of their own, sent only to their
+  readers).
+- **Invite links** used, and links that no longer let anyone in.
+- **Pages published** from a server, and pages taken down
+  ([0268](../decisions/0268-pages-published-from-a-server.md)).
+
+Which **devices** are in follows from it, with no change of its own: a device is in where it signs with
+a key that a person in the workspace vouched for, and that key has been neither dropped nor revoked
+([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)).
+
+## Changes to it: operations
+
+Each change is an **operation**. It is signed with its maker's signing key and names the operations
+its maker's device held when it was made (its *parents*), so the operations form a history like git's
+commits. Its ID is the hash of what it says, its parents and its signer.
+
+| In the app, or `pnpm host` | The operation |
+| --- | --- |
+| Making a workspace | `genesis`: its first admin, the owner. Every invite link carries it, so a device joins only the workspace it was invited to |
+| Someone joining by an invite link | `admit`, by the device that let them in, then their own `join` |
+| Revoking an invite link | `unlink` |
+| Making someone an admin or a member (`role`); adding to a group (`group`) | `grant` |
+| Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*) |
+| Block… a computer; a key lost or stolen | `drop` of its key, for good |
+| Make owner… (`owner`) | `owner` |
+| A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
+| Publish, and taking a page down | `publish`, `unpublish` |
+| The owner's device moving the workspace to newer rules | `rules` (below) |
+
+Who may make which is the table in [docs/policy.md](../policy.md#operations).
+
+## How it travels between devices
+
+**Gossip delivers; the base orders.** Policy operations are **records**, alongside the other records a
+workspace keeps about itself: people's identities and their key changes (`key-event`, and `witness` where two
+changes to one identity compete, [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing
+key is whose (`vouch`, `revoke-key`, `signs`), keys a server holds for someone (`held`), invite links (`link`,
+`revoke-link`), the workspace's secret (`secret`) and a mark that one was made (`rekey`), the workspace's base
+(`base`), and how much of the policy a device holds (`ack`). Each device keeps them in
+`.git/kuraa/records.json` and passes them on, so a record reaches every device through any other
+([records.ts](../../packages/host/src/peers/records.ts)).
+
+1. **A hello says what a device holds.** As two devices connect, each says in its hello a hash of
+   all the records it holds. The same records give the same hash, in any order.
+2. **Different hashes: asked for.** A device whose hash differs sends a `want`, listing what it holds; the
+   other sends the records it lacks, and asks once in turn for any it lacks itself
+   ([gossip.ts](../../packages/host/src/peers/gossip.ts)).
+3. **Each record judged as it comes.** A record signed through and through by its maker (a policy
+   operation, an identity's event, a vouch) is taken from whoever passed it on: no device can forge one.
+   An invite link or a secret is taken only from a device already in. From a stranger, only the records
+   that show it is in. A device removed is never sent the workspace's new secret, nor the base's key, so it
+   cannot find the others again, nor read what they write. One message carries only so many records, and a
+   device asking again and again is answered in batches: no member can make the others do unbounded work.
+4. **Taken, then acted on.** Once the members change, the device connects to those now in, tells and lets go
+   of those now out, and says its new hash to the rest. A device that learns it is itself out first tells the
+   others what it holds that they lack, then stops syncing.
+
+**The base puts them in one order.** Each workspace has one **base**, an
+[Autobase](https://github.com/holepunchto/autobase) kept in `.git/kuraa/base/` beside the records
+([policyBase.ts](../../packages/host/src/peers/policyBase.ts),
+[baseKeeper.ts](../../packages/host/src/peers/baseKeeper.ts)). Each device that writes to it appends to a log
+of its own, and Autobase puts all the logs in one order, the same on every device. Into it go the policy's
+operations and the records that say who is who as the policy reads them (`key-event`, `witness`, `vouch`,
+`revoke-key`, `held`, `signs`), and the marks of secrets made (`rekey`). Invite links, acknowledgements and
+the secret itself stay in gossip only: every device ever let in holds the base, one removed later too, so the
+secret must never go into it. Which secret counts is the one the last mark in the order names
+([0517](../decisions/0517-the-secret-by-the-order.md)).
+
+- **Writers** are the devices in the workspace, as the order so far says, each by the log its `signs` record
+  names. A device just let in is not a writer until its join is in the order, so what it makes reaches the
+  base through a device that writes: every writer appends whatever records of these kinds it holds that the
+  base lacks, as it makes or takes them. A record appended twice counts once.
+- **Indexers** are the writers that settle the order: the workspace's servers in the order they came, or
+  where it has none, the owner's devices in the order they came. Always an odd number: one while there are
+  one or two to choose from (the owner's laptop and phone: whichever made the workspace), three from three
+  on. Never admins as such, who are many and often away. Who writes and who settles follows from the order
+  itself, never from a setting ([policyOrder.ts](../../packages/host/src/peers/policyOrder.ts)).
+- **Settled** is what most of the indexers have signed. It never changes again: no later change, however old
+  its parents, is put before it.
+- **Settling is not deciding.** Indexers make no change and judge none: every device still judges each one
+  by the rules (0066: no role makes a server an authority). They only fix an order, so that every device
+  comes to the same one.
+- **The base's key.** A `base` record, made by a device of the owner's, says which base the workspace has and
+  the key it is encrypted with, a key of its own for the base's life (the secret is made anew whenever a
+  device is removed). It is carried as the secret is, never to a removed device. The base is carried over the
+  links devices already have, beside their own messages. Each device works the whole order out itself,
+  never taking a settled view from its peers.
+- **A workspace from before** moves into a base when its owner's device next opens it: that device makes the
+  base and appends the records it holds in the order the policy was judged in before, so what counted
+  counts. A new workspace makes its base with its genesis. A device still joining has no base yet.
+
+**Commits name the policy they were made under.** A signed commit carries a `Kuraa-Policy` trailer: the
+latest operations its maker's device held. A device bringing those commits in first waits until it
+holds that much of the policy, asking the device they came from (an `ops` message) for any operation it
+lacks, with everything that operation descends from. So no device judges a commit by less than its maker
+knew. An operation the sending device says it does not hold is no one's, and is not waited for.
+
+## How a device works it out
+
+The order a device judges by is the base's, and after it whatever has come here that is not in it yet
+(placed parents first, then by ID), so that a change takes effect as it arrives and takes its place once it
+is in the order. Going through it, every device does the same:
+
+1. **Which count at all.** The signature is good, the key is a person's as the records before it in the
+   order say (or a server's own, for its own join), and the operation descends from the workspace's genesis.
+   An operation that reaches the order before one of its parents waits until right after the last of them,
+   the same on every device; one whose parents never come is left out. A key revoked, or marked as held by a
+   server, cuts off only what comes after that in the order; a dropped key's operations after its drop count
+   for nothing.
+2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
+   everything before it in the order makes ([the table](../policy.md#operations)). Not by its own past, and
+   not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever
+   made an admin of, the spaces made, and the rules' version are as far as the order has come, never what
+   comes after. From rules 13 on, a change about someone who was ever an admin (or the owner) counts only
+   from the owner or that person themselves.
+3. **Two changes made apart are simply ordered.** Ada, an admin, adds Bo to the editors while the owner,
+   offline, takes Ada out: the base puts one before the other, the same on every device, by no merit. If the
+   removal comes first, Ada is no longer in when her change falls, and it is refused; if Ada's comes first,
+   Bo is an editor and Ada is then out. A late removal is an ordinary removal from where it falls: it takes back nothing
+   that came before it. Of two rules for one path, the later in the order says.
+4. **A refused change is shown.** One not allowed where it falls is on record as a clash (`refused`), and
+   listed in Workspace settings under the changes made at the same time. Whoever may can **Make it again**:
+   the same change, made now, so it falls after both and counts.
+5. **Taking effect, then taking its place.** A change counts on a device as soon as it arrives there, so
+   someone let in can work at once, and a removal closes links at once. Until it is settled, a change made
+   elsewhere at the same time may still be put before it, and what it did may then change (a grant refused
+   after all). Once settled, nothing ever changes how it was judged.
+
+Nothing in these steps reads a clock: devices whose clocks differ would reach different policies. An invite
+link's expiry is checked once, by the device letting its holder in, which says so in its `admit`.
+
+**Where there is no base yet** (a workspace whose owner's device has not opened it since it was updated, or
+a device still joining), the device works the policy out as it did before 0504: each operation judged by its
+own past, and of two made at the same time the one that gives less counts
+([0078](../decisions/0078-restrictive-wins.md)), as [docs/policy.md](../policy.md#working-it-out) describes
+step by step. Once it holds the base's order, it uses that.
+
+## What the policy is used for
+
+- **Commits coming in** ([gate.ts](../../packages/host/src/peers/gate.ts)). Each new commit is judged by who
+  signed it, against the rules. A file changed by someone who may not change it keeps this device's
+  version in the merge; the change stays in the history, listed as *not kept*. A commit by someone taken
+  out, or by a key revoked, counts only if it is among the commits their removal named. A server's commits
+  change nothing. Every device holding the same policy judges the same commits alike.
+- **Who is sent what.** A space's history goes only to the devices of the people who read it.
+- **Live editing.** A document opens read only for whoever may not change it, and a person's own files
+  (their comments, say) take changes only from them.
+- **Who is connected.** A device out has its links closed as soon as the others hold its removal: nothing
+  that takes away ever waits.
+
+## Versions of the rules
+
+The rules change now and then. Which version a workspace is judged by is its owner's to say, by a `rules`
+operation ([0121](../decisions/0121-server-review.md)), which the owner's device makes once it runs a version
+that knows newer rules; where none says, version 12. The current one is 16: 13 chiefly limits who may override
+changes about admins, 14 makes keys a server holds for someone change nothing about the workspace
+([0174](../decisions/0174-keys-a-server-holds-change-no-one.md)), 16 adds published pages.
+
+In the base's order a version applies **from where its `rules` operation falls**, not to the whole history:
+with the order fixed by no one's choice, a maker can no longer dodge a rule by naming parents from before it.
+(Where there is no base yet, a version still applies to the whole history, as before.) Settling in the base
+is not a version of the rules of its own: it began with the base.
+
+A device that does not know the version a workspace is on says it is to be updated. The version of the
+rules is not the version of the protocol devices speak to each other, which each says in its hello.
+
+## What always holds
+
+`packages/host/test/policy-properties.test.ts` checks these over histories made at random, honest and with
+adversaries (strangers' keys, people taken out who keep going, operations made on an old view of the policy,
+parents no one holds, a rival genesis). For the policy in one order, it checks them on every device whatever
+each holds, in any order Autobase might settle on (parents first):
+
+- there is exactly one owner, and so always an admin; the owner reads every space;
+- nothing counts from a key that is no one's, from someone never let in, or naming a parent no one holds;
+- of someone out of the workspace, nothing counts after their removal in the order (but their leaving);
+  nothing signed with a dropped key counts after the drop; no join counts after its link was unlinked, nor
+  without someone letting its maker in before it;
+- a server is in no group, may change no file and reads every space; one taken out is back only by a join
+  of its own after;
+- every change judged that did not count is on record as refused, and none on record as refused counted;
+- **nothing that comes later changes how one before it was judged**: settled stays settled;
+- the same order, with any operation repeated, gives the same policy.
+
+The same file still checks the way used where there is no base yet (the same operations, in any order, give
+the same policy everywhere; a removal stands against whatever it beats; every change that lost is listed).
+
+## How settling stops, and begins again
+
+Settling needs most of the indexers. While they are away, changes go on taking effect on every device,
+unsettled, and settle once they are back.
+
+- **Most of them taken out for good** (the workspace's only server, taken out by the owner, is cut off before
+  it can sign its own removal): nothing could ever settle there, so the owner's device **begins settling
+  again** at once, by itself.
+- **Not moved for an hour** (the indexers only away, or lost without being taken out): Workspace settings
+  says so. The owner may **Begin settling again…** (`POST /api/peers/settle-again`, refused to anyone else);
+  everyone else is told only that settling has not moved.
+
+Beginning again makes a new base: the owner's device makes it, says so in a `base` record naming the one
+before (`previous`), and appends the old order to it whole, settled and not, before anything else. Every other
+device follows the owner's word, closes the old base and takes its store away, and writes to the new one; its
+indexers are again the servers, else the owner's devices, as the order says. Starting afresh
+([0138](../decisions/0138-a-blocked-computer-starts-afresh.md)) begins the policy again in a base of its own
+too.
+
+What remains:
+
+- **Unsettled is not yet fixed.** Until the indexers have a change, one made elsewhere at the same time may
+  still come before it. With one indexer (a single server, or the owner's laptop where the owner has a
+  laptop and a phone), nothing settles while that device is away.
+- **Indexers are trusted to settle, not to decide.** They cannot make or alter a change, nor make a device
+  judge one otherwise. As 0504 reads Autobase (not tried), they could settle early, stop settling, or never
+  take in one device's changes, which then count unsettled; two different orders signed by them are found
+  as soon as devices holding them meet, and settling then stops for the owner to begin again. The indexers
+  being the owner's devices and the workspace's servers, this is accepted.
+- **Until the owner's device has moved a workspace**, it has no base, and nothing bounds how far back "at the
+  same time" reaches there, as before. A device not yet updated knows nothing of the base and works the
+  policy out the old way until it is.

@@ -15,6 +15,7 @@ Running it
 - [Running a host](Running-a-host.md)
 - [Many workspaces: a hub](Workspaces-and-hubs.md)
 - [Servers](Servers.md)
+- [The policy](Policy.md)
 
 Building it
 

@@ -619,7 +619,7 @@ interface HeaderField {
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.2";
+    readonly 'kuraa.format': "4.3";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -821,6 +821,12 @@ interface WorkspaceFiles {
     text(path: string): Promise<string | null>;
     /** An address an `<img>` can show a workspace image at (made for this page, not shared); null if there is none. */
     imageUrl(path: string): Promise<string | null>;
+    /**
+     * A workspace image's file as it is, its bytes (0543: an image copied, given to other apps as its picture and known
+     * again by them when pasted); null if there is none, or it is not an image. Absent on a page of 4.2 or older.
+     * @since kuraa.format 4.3
+     */
+    imageFile?(path: string): Promise<Blob | null>;
     /**
      * Keep an image in the workspace, in the `images/` folder next to the
      * document, under a safe name not yet taken. Resolves to its path relative to

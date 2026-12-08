@@ -650,11 +650,13 @@ test('the Library is yours (0429): the library, how far down and what is typed, 
   expect(at).toBeGreaterThan(0);
 
   // Another view, and back: the view taken down and drawn again, as it was, all hundred rows there and as far down.
+  // (Its pages are the page's cache's, 0524, asked again as it is drawn: the first for as many as were shown, so the
+  // rest of the library may come after them.)
   await showView(page, 'files:files');
   await expect(library).toHaveCount(0);
   await showView(page, 'library:library');
   await expect(library.getByTestId('library-choose').locator('option:checked')).toHaveText('Refuge group');
-  await expect(rows).toHaveCount(100);
+  await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(100);
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(at);
 
   // What is typed: kept, after a reload too, with the library.

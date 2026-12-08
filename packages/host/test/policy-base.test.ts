@@ -81,6 +81,22 @@ async function rounds(devices: PolicyBase[], n = 8): Promise<void> {
   for (const d of devices) await d.update();
 }
 
+/** How much longer to wait on a slow computer (KURAA_TEST_SLOW=2: twice as long). */
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
+
+/**
+ * Rounds until `cond` holds: how many it takes depends on how soon each device's blocks reach the others over their
+ * streams, which no number of rounds bounds on a busy runner. Only the time is limited.
+ */
+async function roundsUntil(devices: PolicyBase[], cond: () => boolean | Promise<boolean>, what: string, ms = 10_000): Promise<void> {
+  const end = Date.now() + ms * SLOW;
+  for (;;) {
+    await rounds(devices, 1);
+    if (await cond()) return;
+    if (Date.now() > end) throw new Error(`Timed out waiting for ${what}`);
+  }
+}
+
 const said = async (b: PolicyBase) => (await b.order()).map((i) => (i.entry as BaseEntry).op ?? (i.entry.add ? 'add' : 'drop'));
 
 describe('a workspace’s base (0504)', () => {
@@ -130,7 +146,8 @@ describe('a workspace’s base (0504)', () => {
     meet(laptop, phone);
     meet(laptop, tablet);
     const pt = meet(phone, tablet);
-    await rounds([laptop, phone, tablet], 12);
+    const all = [laptop, phone, tablet];
+    await roundsUntil(all, () => all.every((d) => d.isIndexer) && laptop.settled === laptop.length, 'three indexers, all settled');
     expect([laptop.isIndexer, phone.isIndexer, tablet.isIndexer]).toEqual([true, true, true]);
     const together = laptop.settled;
     expect(together).toBe(laptop.length);
@@ -140,7 +157,7 @@ describe('a workspace’s base (0504)', () => {
     pt();
     await laptop.append({ op: 'phone away' });
     await laptop.append({ drop: phone.writerKey });
-    await rounds([laptop, tablet], 12);
+    await roundsUntil([laptop, tablet], () => laptop.settled === laptop.length, 'the two settle on, the drop with it');
     expect(laptop.settled).toBe(laptop.length);
     expect(laptop.settled).toBeGreaterThan(together);
 
@@ -148,12 +165,14 @@ describe('a workspace’s base (0504)', () => {
     await laptop.append({ add: phone2.writerKey, indexer: true });
     meet(laptop, phone2);
     meet(tablet, phone2);
-    await rounds([laptop, tablet, phone2], 12);
+    const now = [laptop, tablet, phone2];
+    await roundsUntil(now, () => phone2.writable, 'the new phone a writer');
     expect(phone2.writable).toBe(true);
     // Named an indexer with the tablet, which was one before, the new phone is one once it has written (Autobase 7.28:
     // its acknowledgement alone is sometimes passed over, 0504's to know).
     await phone2.append({ op: 'new phone' });
-    await rounds([laptop, tablet, phone2], 12);
+    const same = async () => JSON.stringify(await said(phone2)) === JSON.stringify(await said(laptop));
+    await roundsUntil(now, async () => now.every((d) => d.isIndexer) && laptop.settled === laptop.length && (await same()), 'the new phone an indexer, all settled, the same order on it');
     expect([laptop.isIndexer, tablet.isIndexer, phone2.isIndexer]).toEqual([true, true, true]);
     expect(laptop.settled).toBe(laptop.length);
     expect(await said(phone2)).toEqual(await said(laptop));

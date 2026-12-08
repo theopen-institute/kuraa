@@ -25,7 +25,7 @@ import { PEER_SPACES } from './transfer.js';
 import { spaceRef } from '../spaces.js';
 import { onlyHere } from './onlyHere.js';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
-import { PeerNode, type NodeEvents } from './node.js';
+import { PeerNode, saidByPeer, type NodeEvents } from './node.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import { Rooms } from './rooms.js';
@@ -148,6 +148,11 @@ export interface PeerOptions {
   webOrigin?: string;
   /** false: never serve the public DHT. */
   serveDht?: boolean;
+  /**
+   * Say in the log as each device of the workspace connects and goes (the command line's, a server's above all: its
+   * output is how whoever runs it sees it working). Not the desktop app's, whose log no one watches.
+   */
+  sayConnections?: boolean;
   /** Tests (node.ts): whether a device can be reached directly, which computer this one is on, how soon to go through another device. */
   direct?: (key: string) => boolean;
   computer?: string;
@@ -436,6 +441,7 @@ export class Peers {
 
   private readonly events: NodeEvents = {
     accepted: (link) => {
+      if (this.opts.sayConnections) this.host.log(`peers: ${this.said(link)} connected`);
       this.rooms.connected(link);
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);
@@ -444,6 +450,7 @@ export class Peers {
       void this.waitingRuns?.tryAll();
     },
     closed: (link) => {
+      if (this.opts.sayConnections && link.accepted) this.host.log(`peers: ${this.said(link)} gone`);
       this.rooms.disconnected(link);
       this.yours.closed(link);
       if (!this.node.links.get(link.key)?.accepted) this.work.gone(link.key);
@@ -809,6 +816,11 @@ export class Peers {
   }
 
   /** Try every sync that waits now (records came). */
+  /** A device as the log says it: its name (said by it, so made safe to log) and the start of its key. */
+  private said(link: PeerLink): string {
+    return `${saidByPeer(link.remote ?? link.hello?.name ?? 'a device', 60)} (${link.key.slice(0, 8)}…)`;
+  }
+
   private retryNow(): void {
     for (const [remote, timer] of [...this.retries]) {
       clearTimeout(timer);

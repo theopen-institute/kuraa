@@ -158,6 +158,27 @@ export class ServerPart implements ServerRole {
   }
 
   /**
+   * How it stands, in a line for its log (said once an hour, so whoever reads the log sees it working, and how): since
+   * when it runs, the workspaces it holds and how many it is in, its members' devices connected of those it knows,
+   * when work last came in, and the room left on its disk. No folder sizes: those are worked out on the disk.
+   */
+  async summary(now = Date.now()): Promise<string> {
+    const listed = await this.listing();
+    const rows = await Promise.all(listed.map((w) => this.members(w.id)));
+    const free = await statfs(this.hub.root()).then((f) => f.bavail * f.bsize, () => null);
+    const last = Math.max(0, ...rows.map((r) => r.brought ?? 0));
+    const online = rows.reduce((n, r) => n + r.online, 0);
+    const devices = rows.reduce((n, r) => n + r.devices, 0);
+    const parts = [
+      `${listed.length} workspace${listed.length === 1 ? '' : 's'}${listed.length ? ` (in ${listed.filter((w) => w.in && !w.out).length}${listed.some((w) => w.error) ? `, ${listed.filter((w) => w.error).length} not open` : ''})` : ''}`,
+      `members' devices online ${online} of ${devices}`,
+      `work last brought in ${last ? `${ago(now - last)} ago` : 'not since it started'}`,
+      ...(free !== null ? [`${free < 1024 ** 3 ? `${Math.round(free / 1024 ** 2)} MB` : `${(free / 1024 ** 3).toFixed(1)} GB`} free on its disk`] : []),
+    ];
+    return `running for ${ago(now - this.started)}: ${parts.join('; ')}`;
+  }
+
+  /**
    * Folders' sizes, worked out two at a time (0121: a status asked of a server with many workspaces is no burst on its
    * disk); the next begun as either finishes (p-limit: by hand, it waited for the last begun).
    */
@@ -239,4 +260,10 @@ async function folderBytes(dir: string): Promise<number | null> {
       resolveBytes(Number.isFinite(kb) ? kb * 1024 : null);
     });
   });
+}
+
+/** A length of time, said roughly: `40 min`, `5 h`, `3 days`. */
+function ago(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return m < 60 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
 }

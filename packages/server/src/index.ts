@@ -149,6 +149,8 @@ export interface RunningServer {
   data: string;
   /** Let go of the copies of workspaces it is out of, as it does each minute (hub-server.ts); `now` for a test's later. */
   sweep(now?: number): Promise<void>;
+  /** How it stands, in a line for its log (hub-server.ts): its command line says it once an hour. */
+  summary(): Promise<string>;
   close(): Promise<void>;
 }
 
@@ -211,6 +213,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     webOrigin: webAt,
     bootstrap: o.bootstrap,
     relays: o.relays,
+    // Each member device said as it connects and goes: a server's log is how whoever runs it sees it working.
+    sayConnections: true,
   }).filter(([, v]) => v !== undefined));
   // Its own part of the hub (0311): its routes, and letting go of what it is out of.
   const part = new ServerPart(o.keepRemovedDays !== undefined ? { keepRemovedMs: o.keepRemovedDays * 24 * 3600_000 } : {});
@@ -329,6 +333,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   return {
     hub, key, data, ...(web ? { web } : {}),
     sweep: (now) => part.sweep(now),
+    summary: () => part.summary(),
     close: async () => {
       try {
         // The web side first: no one signed in, every seat stopped (each its edits written and committed), then the server.

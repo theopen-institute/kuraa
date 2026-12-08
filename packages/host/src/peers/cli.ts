@@ -20,7 +20,8 @@
 // Every member has the same say (0038): any device may invite people, remove
 // devices and revoke links. Each change is signed by the device that made it
 // and passed on (records.ts), and every other device takes it.
-import { parseArgs } from 'node:util';
+import { parseOrExplain } from '../cli-help.js';
+import { hostTopics } from '../cli-topics.js';
 import { join, resolve } from 'node:path';
 import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
@@ -85,7 +86,8 @@ async function identityAt(dir: string): Promise<{ git: Repository; id: Identity 
 
 /** A peer command, as typed. */
 export async function peerCommand(argv: string[]): Promise<void> {
-  const { values, positionals } = parseArgs({
+  // An option typed wrong: the nearest of this command's, or whose it is (cli-help.ts), not Node's error.
+  const { values, positionals } = parseOrExplain({
     args: argv,
     allowPositionals: true,
     options: {
@@ -98,7 +100,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       relay: { type: 'string', multiple: true },
       admin: { type: 'boolean', default: false },
     },
-  });
+  }, { program: 'kuraa-host', command: ALIASES[argv[0] ?? ''] ?? argv[0] ?? '', topics: hostTopics(), say: (m) => console.error(m.split('\n').map((l) => `[kuraa] ${l}`).join('\n')) });
   const [given, arg, ...more] = positionals;
   const command = ALIASES[given ?? ''] ?? given;
   const say = (m: string) => console.log(m);
@@ -262,6 +264,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       return say(`Took ${arg} out of this workspace, with their devices. Other devices learn of it when they next meet this one.`);
     }
     case 'remove-device': {
+      if (!arg) throw new Error('Usage: kuraa-host remove-device <name or key> (kuraa-host devices lists them)');
       const { git, id } = await identityAt(values.dir!);
       const m = (await id.members()).find((x) => x.name === arg || x.key === arg);
       if (!m) throw new Error(`No paired device called ${arg}`);

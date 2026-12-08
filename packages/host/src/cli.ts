@@ -49,7 +49,7 @@
 //   --run-for nobody|own|members       whom this host runs code for besides its own people (0368; default nobody)
 //   --render-for nobody|own|members    whom it renders for without running code (0368; default own: its person's devices)
 
-import { parseArgs } from 'node:util';
+import { existsSync, mkdirSync } from 'node:fs';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
@@ -59,15 +59,57 @@ import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
 import { releasedHost } from './cli-released.js';
 import { personFile } from './peers/person.js';
 import { youDir } from './youStore.js';
+import { closest, helpFor, helpWanted, parseOrExplain, startTip } from './cli-help.js';
+import { hostTopics } from './cli-topics.js';
 
-if (PEER_COMMANDS.includes(process.argv[2] ?? '')) {
+const PROGRAM = 'kuraa-host';
+const argv = process.argv.slice(2);
+const topics = hostTopics(PROGRAM);
+const released = releasedHost();
+
+// Help (cli-help.ts): `help`, `help <command>`, `<command> --help`. A release answers it before this (the server
+// package's release.ts, with the server's commands and its own); from the repository, here.
+const wanted = helpWanted(argv);
+if (wanted) {
+  const h = helpFor(wanted, PROGRAM, topics, {
+    intro: [`${PROGRAM}: Kuraa's host, serving your workspaces to the app in a browser and syncing them with your other devices.`],
+    outro: ['Run from the repository: pnpm host <command> is kuraa-host, and pnpm server is a server (pnpm server help). A release has both in one program (kuraa-host server), and install and update.'],
+  });
+  (h.ok ? process.stdout : process.stderr).write(h.text);
+  process.exit(h.ok ? 0 : 2);
+}
+if (argv[0] === '--version' || argv[0] === '-v' || argv[0] === 'version') {
+  console.log('kuraa-host from the repository: no release (git log -1 says which commit)');
+  process.exit(0);
+}
+
+if (PEER_COMMANDS.includes(argv[0] ?? '')) {
   try {
-    await peerCommand(process.argv.slice(2));
+    await peerCommand(argv);
     process.exit(0);
   } catch (e) {
-    console.error(`[kuraa] ${(e as Error).message}`);
-    process.exit(1);
+    const m = (e as Error).message;
+    console.error(`[kuraa] ${m}`);
+    // Typed wrong: how it is typed, and where to read more.
+    if (/^Usage:/.test(m)) console.error(`[kuraa] ${PROGRAM} help ${argv[0]} says how it works.`);
+    else if (/^Not a git repository/.test(m)) console.error(`[kuraa] Run it in a workspace's folder, or name one with --dir <folder>.`);
+    process.exit(/^Usage:/.test(m) ? 2 : 1);
   }
+}
+
+// A word that is no command: the nearest one, if one is near, and where they are listed.
+if (argv[0] !== undefined && !argv[0].startsWith('-')) {
+  const word = argv[0];
+  const lines = [`${PROGRAM} has no command "${word}".`];
+  if (word === 'server') lines.push('Run from the repository, a server is pnpm server (pnpm server help); a release runs one as kuraa-host server.');
+  else if (word === 'install' || word === 'update') lines.push(`${word} is a release's: run from the repository, update with git pull, pnpm install and pnpm web:build.`);
+  else {
+    const near = closest(word, [...PEER_COMMANDS, 'server', 'help']);
+    if (near) lines.push(`Did you mean "${near}"? (${PROGRAM} help ${near})`);
+  }
+  lines.push(`${PROGRAM} help lists the commands; with no command, ${PROGRAM} serves your workspaces.`);
+  for (const l of lines) console.error(`[kuraa] ${l}`);
+  process.exit(2);
 }
 
 // Flags that are gone (decision 0047): what they turned on now follows from where the server listens.
@@ -83,7 +125,8 @@ for (const arg of process.argv.slice(2)) {
   }
 }
 
-const { values } = parseArgs({
+const { values } = parseOrExplain({
+  args: argv,
   allowNegative: true,
   options: {
     dir: { type: 'string' },
@@ -130,7 +173,7 @@ const { values } = parseArgs({
     'auto-update-all': { type: 'boolean', default: false },
     'commit-ms': { type: 'string' },
   },
-});
+}, { program: PROGRAM, command: '', topics, say: (m) => { for (const l of m.split('\n')) console.error(`[kuraa] ${l}`); } });
 
 /** A number flag, if given: refused at once rather than failing later as NaN. */
 function numberFlag(flag: string, value: string | undefined, o: { min: number; whole: boolean }): number | undefined {
@@ -193,6 +236,23 @@ const settingsFile = resolve(values.settings ?? join(defaultDataDir(), 'settings
 const settings = new SettingsStore(settingsFile, flags);
 
 
+// The web client named: said at once if it is not one, rather than a page that never loads (not refused: the host
+// serves the app's API and git all the same).
+if (values.static && !existsSync(join(values.static, 'index.html'))) {
+  console.log(`[kuraa] warning: no web client in ${resolve(values.static)} (it has no index.html), so its page will not load: build it with pnpm web:build, and give --static apps/web/dist`);
+}
+// A folder to serve that is not there: said at once, with what makes one; with --init, made.
+if (values.dir && !existsSync(values.dir)) {
+  if (!values.init) {
+    console.error(`[kuraa] ${resolve(values.dir)} does not exist: give a workspace's folder, or add --init to make a new workspace there`);
+    process.exit(2);
+  }
+  mkdirSync(values.dir, { recursive: true });
+  console.log(`[kuraa] made ${resolve(values.dir)}, for a new workspace`);
+}
+
+console.log(`[kuraa] starting: ${values.dir ? `the workspace in ${resolve(values.dir)}` : values.workspaces ? `your workspaces in ${resolve(values.workspaces)}` : 'your workspaces'}, on ${values.host}:${port}…`);
+
 // Every server is a hub (docs/decisions/0030-one-kind-of-server.md): of one folder (--dir), or of
 // your workspaces, in --workspaces or the settings' folder.
 const hub = await startHub({
@@ -235,8 +295,16 @@ const hub = await startHub({
     publicAddress: values['public-address'],
     dhtPort: numberFlag('dht-port', values['dht-port'], { min: 1, whole: true }),
     serveDht: values['serve-dht'],
+    // Said as devices connect and go: its output is how whoever runs it sees it working.
+    sayConnections: true,
   }).filter(([, v]) => v !== undefined)),
   log: (m) => console.log(`[kuraa] ${m}`),
+}).catch((e: Error) => {
+  // Why, and what to do about it where that is known (a port taken, one that needs leave).
+  console.error(`[kuraa] could not start: ${e.message}`);
+  const tip = startTip(e, { '--port': String(port), '--peer-port': values['peer-port'] ?? '' });
+  if (tip) console.error(`[kuraa] ${tip}`);
+  process.exit(1);
 });
 const close = () => hub.close();
 if (!values.dir) console.log(`[kuraa] workspaces: ${hub.hub.root}`);
@@ -249,7 +317,6 @@ console.log(`[kuraa] git:       ${gitInUse()}`);
 const gitSays = gitWarning();
 if (gitSays) console.log(`[kuraa] warning:   ${gitSays}`);
 // As a service its output is a log file, so its access code is not written there: it is in the service's own settings.
-const released = releasedHost();
 const service = released?.service ?? false;
 const token = service ? '<token>' : hub.token;
 console.log(`[kuraa] token:     ${service ? 'KURAA_TOKEN in the service (not shown in its log)' : token}`);
@@ -258,6 +325,8 @@ if (values.dir) {
   const [w] = hub.hub.list();
   console.log(`[kuraa] git clone: git clone http://kuraa:${token}@${hub.url.replace(/^https?:\/\//, '')}/w/${w!.id}/git ${w!.id}`);
 }
+
+console.log(`[kuraa] ready${service ? '' : ': Ctrl+C stops it, writing and committing every edit first'}`);
 
 // Write and commit pending edits, then exit. A signal often arrives twice at once
 // (from the terminal to the whole process group, and relayed by a supervisor such

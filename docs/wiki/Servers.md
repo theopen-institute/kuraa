@@ -64,7 +64,12 @@ loginctl enable-linger "$USER"                                         # to run 
 ~/.kuraa/server/kuraa-host server list                                 # what it holds, and whether each took it in
 ~/.kuraa/server/kuraa-host server status                               # how it stands: release, updates, members, latest work
 ~/.kuraa/server/kuraa-host server remove <id>                          # let a workspace go (its copy here taken away)
+~/.kuraa/server/kuraa-host help server                                 # every option of a server, and its commands
 ```
+
+Each command explains itself: `kuraa-host server help <command>`, or `<command> --help`. Running, a server says
+what it does in its log: each workspace as it opens, each member's device as it connects and goes, and once an hour
+how it stands ([Running a server](../running-a-server.md#ports-logs-and-updates)).
 
 ### Your server: paired once, it takes your new workspaces
 

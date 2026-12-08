@@ -722,9 +722,10 @@ export function evaluate(entries: PolicyEntry[], ctx: PolicyContext): Policy {
  * nothing narrowed together: one not allowed where it falls is refused (a clash, `refused`, won by no one). What anyone
  * ever made an admin, the spaces made with a nonce and the rules' version are as far as the order has come, never what
  * comes after: so nothing later changes how one before it was judged, which is what settling needs. `order` must put
- * each operation after its parents (Autobase's does); one whose parents are not all before it is left out.
+ * each operation after its parents (Autobase's does); one whose parents are not all before it is left out. `at`: who
+ * is who for each operation, as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all.
  */
-export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Policy {
+export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry) => PolicyContext): Policy {
   const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
   if (!genesis) return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
   // Each one's past, as apply() has it: what a revoked key's revoker, or a held key's marks, had seen is asked of it.
@@ -767,12 +768,13 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   const clashes: Clash[] = [];
   for (const e of ops) {
     const op = e.op;
-    const who = ctx.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
+    const c = (env.ctx = at?.(e) ?? ctx);
+    const who = c.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) continue;
-    const cut = ctx.cutKey?.(e.signer);
+    const cut = c.cutKey?.(e.signer);
     if (cut && !cut.some((h) => h === e.id || anc.get(h)?.has(e.id))) continue;
     if (env.rules >= 14) {
-      const held = CHANGES_WORKSPACE.has(op.t) ? ctx.heldKey?.(e.signer) : op.t === 'join' ? ctx.heldKey?.(op.granter) : undefined;
+      const held = CHANGES_WORKSPACE.has(op.t) ? c.heldKey?.(e.signer) : op.t === 'join' ? c.heldKey?.(op.granter) : undefined;
       if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
     }
     judged.push(e);

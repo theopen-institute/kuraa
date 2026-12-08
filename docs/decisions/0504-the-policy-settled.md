@@ -1,6 +1,6 @@
 # 0504 · The policy settled, on Autobase
 
-**Status: asked for by the owner (2026-12-08); the spike done (its findings below); not built.** It interprets how changes made at the same
+**Status: asked for by the owner (2026-12-08); the spike done (its findings below); being built in steps (below), step 1 built.** It interprets how changes made at the same
 time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back
 "at the same time" reaches. It builds [0066](0066-permissions-without-a-centre.md)'s sequencer of policy changes, which
 that record left for later, and makes it any workspace's, not only a shared server's. It would be rules 17.
@@ -107,8 +107,10 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
 
 1. **Who is who as far as the order has come.** `evaluateInOrder` asks who a key is (its person, a key revoked, a key
    a server holds) as the records before each operation in the order say, not as all of them do: a key revoked, or
-   marked held, cuts only what comes after it, as a dropped key does. Worked out from records in one order; not yet
-   used by the app (there is no order until step 3).
+   marked held, cuts only what comes after it, as a dropped key does; what it signed before counts, its revoker's view
+   of the policy no longer asked. Who is who is worked out again only where a record bearing on it came in between.
+   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; not yet used by the app (there is no order
+   until step 3).
 2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, encrypted with its secret, kept in
    `.git/kuraa/` beside the records; written to and read in its order; carried over the links devices already have
    (Corestore's replication beside our own channels); no fast-forwarding. Its `apply` adds a device as a writer when

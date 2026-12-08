@@ -84,8 +84,8 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats', 'Cliffs*'] }]);
   await expect(row.getByTestId('tab-strip')).toBeVisible();
   await expect(pane(0).getByTestId('tab-strip')).toHaveCount(0);
-  // Its own way back: none yet.
-  await expect(page.getByTestId('pane-history')).toHaveCount(0);
+  // Its own way back: none yet; the buttons there all the same, greyed (0514).
+  await expect(row.getByTestId('pane-back')).toBeDisabled();
   await page.getByTestId(`tab:${folder}/b.md`).click();
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Boats');
   await expect(row.getByTestId('pane-back')).toBeEnabled();

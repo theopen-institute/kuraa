@@ -83,12 +83,13 @@ const navTip = computed(() => `${props.navButton?.hidden ? S.app.showNavigation 
     </div>
     <div class="window-row-main" data-tauri-drag-region="deep">
       <template v-if="pane">
-        <!-- Back and forward in its tab (0192), while there is somewhere to go. -->
-        <nav v-if="(pane.back || pane.forward) && !pane.pane.viewing" class="window-row-history" :aria-label="S.panes.history" data-testid="pane-history">
-          <button type="button" class="window-row-button" :disabled="!pane.back" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="app.goTab(-1, pane.id)">
+        <!-- Back and forward in its tab (0192), always there, so its tabs keep their place: greyed where there is nowhere
+             to go, and while a past version is shown. -->
+        <nav class="window-row-history" :aria-label="S.panes.history" data-testid="pane-history">
+          <button type="button" class="window-row-button" :disabled="!pane.back || !!pane.pane.viewing" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="app.goTab(-1, pane.id)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
-          <button type="button" class="window-row-button" :disabled="!pane.forward" :title="`${S.panes.forward} (${keyLabel(APP_KEYS.forward)})`" :aria-label="S.panes.forward" data-testid="pane-forward" @click="app.goTab(1, pane.id)">
+          <button type="button" class="window-row-button" :disabled="!pane.forward || !!pane.pane.viewing" :title="`${S.panes.forward} (${keyLabel(APP_KEYS.forward)})`" :aria-label="S.panes.forward" data-testid="pane-forward" @click="app.goTab(1, pane.id)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
           </button>
         </nav>

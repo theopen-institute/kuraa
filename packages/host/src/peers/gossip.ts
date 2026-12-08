@@ -35,7 +35,8 @@ const MAX_OPS_WAITING = 1000;
 
 /**
  * The records to give a device: all, but the workspace's secret, and its base's key (0504), never to a removed one
- * (told it was removed, it must not learn where the others are, nor read what they write).
+ * (told it was removed, it must not learn where the others are, nor read what they write). A secret's mark (`rekey`,
+ * 0517) goes with the rest: it names the secret's record by a hash of its signature, and is in the base it holds anyway.
  */
 function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
   return removed.has(key) ? records.filter((r) => r.kind !== 'secret' && r.kind !== 'base') : records;
@@ -250,7 +251,7 @@ export class Gossip {
       else if (r.kind === 'link') this.ctx.log(`peers: ${who} made invite link ${r.subject}`);
       else if (r.kind === 'secret') this.ctx.log(`peers: ${who} made the workspace's secret anew`);
     }
-    if (taken.some((r) => r.kind === 'secret')) await this.ctx.secretChanged();
+    if (taken.some((r) => r.kind === 'secret' || r.kind === 'rekey')) await this.ctx.secretChanged();
     for (const r of taken) if (r.kind === 'revoke-key' && r.lost) this.ctx.lost(r);
     if (taken.some((r) => r.kind === 'key-event')) await this.ctx.keyEvents().catch((e: Error) => this.ctx.log(`peers: your identity’s log: ${e.message}`));
     await this.membersChanged(link);

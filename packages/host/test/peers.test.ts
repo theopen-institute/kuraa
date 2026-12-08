@@ -2099,7 +2099,7 @@ describe('the policy settled in the workspace’s base (0504)', () => {
       dirs.push(parent);
       const dir = join(parent, 'notes');
       signingKeys.set(dir, crypto.keyPair());
-      await joinWorkspace({ dir, invitation: await inviteFrom(a), name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing: signingKeys.get(dir) });
+      await joinWorkspace({ dir, invitation: await inviteFrom(a), name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person, signing: signingKeys.get(dir) });
       return { h: await start(dir, { person }), dir };
     };
     const { h: b } = await joined('bee', bo);

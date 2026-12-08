@@ -1125,6 +1125,15 @@ export const S = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'Connected through another device of the workspace, as their networks block a direct connection.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** Whether it has this computer's latest work (0551): connected, as it says its branch; else when it last had. */
+    synced: 'synced',
+    syncedTitle: 'It has everything written on this computer.',
+    syncing: 'syncing…',
+    syncingTitle: 'It is taking in what was just written on this computer.',
+    notSynced: (since: string) => `not synced since ${since}`,
+    notSyncedTitle: 'It is connected, but has not taken in what was written on this computer since then.',
+    lastSynced: (when: string) => `last synced ${when}`,
+    lastSyncedTitle: 'When it last had everything written on this computer.',
     /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
     runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
     /** The formats it renders to. */
@@ -1860,6 +1869,9 @@ export const S = {
     noDocument: 'Open a document to change its settings.',
     documentNone: 'This kind of document has no settings of its own.',
     noWorkspace: 'Open a workspace to change its settings.',
+    /** At the foot of the list (0552): another workspace opened, Settings staying open on it. */
+    switchWorkspace: 'Workspace',
+    switchWorkspaceTitle: (key: string | null) => `Open another workspace, Settings staying open on it.${key ? ` Its key (${key} for the first) does the same.` : ''}`,
     name: 'Name',
     components: 'Components',
     /** Beneath Document in the list, with none open. */

@@ -1,7 +1,7 @@
 // Whether a server holds this device's latest work, as People and its view say (peopleView.ts, 0112): held only where
 // it is (0459), taking it in for a moment, behind after that, and flagged once it has been for long.
 import { describe, expect, it } from 'vitest';
-import { serverHolds, type Device } from '../src/peopleView.js';
+import { deviceSync, serverHolds, type Device } from '../src/peopleView.js';
 
 const device = (o: Partial<Device>): Device => ({ name: 'srv', key: 'ab'.repeat(32), person: null, online: true, through: [], related: false, otherVersion: false, server: true, ...o }) as Device;
 
@@ -18,5 +18,26 @@ describe('a server holding your work (0112)', () => {
   it('says nothing where none of its devices is connected', () => {
     expect(serverHolds([device({ online: false })], now)).toBeNull();
     expect(serverHolds([], now)).toBeNull();
+  });
+});
+
+describe('a device having your work (0551)', () => {
+  const now = 1_000_000_000;
+  const mac = (o: Partial<Device>) => device({ name: 'mac', person: 'Ada', server: false, ...o });
+  it('connected: synced, syncing for a moment, not synced since after that', () => {
+    expect(deviceSync(mac({ holdsMine: true, behindSince: null }), now)).toMatchObject({ text: 'synced', behind: false });
+    expect(deviceSync(mac({ holdsMine: false, behindSince: now - 30_000 }), now)).toMatchObject({ text: 'syncing…', behind: false });
+    expect(deviceSync(mac({ holdsMine: false, behindSince: now - 5 * 60_000 }), now)).toMatchObject({ text: expect.stringMatching(/^not synced since /), behind: true });
+  });
+
+  it('away: when it last had it, if it ever did', () => {
+    expect(deviceSync(mac({ online: false, lastSynced: now - 3600_000 }), now)).toMatchObject({ text: expect.stringMatching(/^last synced /), behind: false });
+    expect(deviceSync(mac({ online: false, lastSynced: null }), now)).toBeNull();
+  });
+
+  it('says nothing of a server connected (its view says it), nor of a separate workspace’s device', () => {
+    expect(deviceSync(device({ holdsMine: true }), now)).toBeNull();
+    expect(deviceSync(device({ online: false, lastSynced: now - 60_000 }), now)).toMatchObject({ text: expect.stringMatching(/^last synced /) });
+    expect(deviceSync(mac({ related: true, holdsMine: true }), now)).toBeNull();
   });
 });

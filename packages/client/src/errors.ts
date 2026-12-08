@@ -3,7 +3,9 @@
 // ones, by the kind the host says they are (0325), are said in plain words with
 // what to do next, and the original is kept for the Details disclosure
 // (ErrorBanner.vue). A message that already reads as a sentence (the host's own,
-// mostly) is shown as it is.
+// mostly) is shown as it is; one that leads with such a sentence, a line of its
+// own, and git's words after it (a backup's: what to do, then what git said),
+// shows the sentence, the rest under Details.
 import { S } from './strings.js';
 
 export interface Explained {
@@ -52,9 +54,15 @@ export function explain(error: unknown): Explained {
   const raw = message.trim();
   if (status === 401) return { text: S.errors.accessCode, details: raw || null };
   if (status === 0 || UNREACHABLE.test(raw)) return { text: S.errors.unreachable, details: raw || null };
+  // The host's own words first, then what git said: its words say more than a kind's.
+  const [lead, ...rest] = raw.split('\n');
+  if (rest.length && readable(lead!)) return { text: lead!.trim(), details: rest.join('\n').trim() || null };
   const known = kind ? BY_KIND[kind] : undefined;
   if (known) return { text: known, details: raw === known ? null : raw || null };
   if (!raw) return { text: S.errors.generic, details: null };
-  if (raw.length > 240 || TECHNICAL.test(raw)) return { text: S.errors.generic, details: raw };
+  if (!readable(raw)) return { text: S.errors.generic, details: raw };
   return { text: raw, details: null };
 }
+
+/** Whether text reads as a sentence for people: not too long, nor like a program's output. */
+const readable = (text: string) => !!text.trim() && text.length <= 240 && !TECHNICAL.test(text);

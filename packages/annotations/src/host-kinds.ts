@@ -22,6 +22,17 @@ export function annotationsDocOf(ctx: Pick<WorkspaceContext, 'belongsTo'>, path:
   return dir.endsWith(SUFFIX) && path.endsWith(EXTENSION) ? ctx.belongsTo(path) : null;
 }
 
+/**
+ * The text a file's passages are found in (0509): a document's, its file's text; a file shown as it is (0202: a PDF), the
+ * text its format reads of it (`shownText`, 0213), in which the view counts its places, so that a passage found there
+ * opens at it. Null where it has none. Read the first time asked for a file shown as it is, which may take a while.
+ */
+export async function textForFinding(ctx: Pick<WorkspaceContext, 'read' | 'shownText'>, path: string): Promise<string | null> {
+  const text = await ctx.read(path);
+  if (text !== null) return text;
+  return (await ctx.shownText(path).catch(() => null))?.text ?? null;
+}
+
 /** Everyone's annotations on the documents asked for, this device holds: each person's file's items, by document. */
 export async function annotationsOf(ctx: Pick<WorkspaceContext, 'belongsTo' | 'list' | 'read'>, paths: Iterable<string>): Promise<Map<string, Item[][]>> {
   const wanted = new Set(paths);

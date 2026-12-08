@@ -3,7 +3,7 @@
 > Asked by the owner (2026-12-08): *"what would it take to let the coding component do full-featured coding on pdfs
 > as well?"*, then, of what that would take: *"yes, draft this up"*.
 
-**Status: drafted; not built.** It adds to [0202](0202-highlights-and-comments-on-pdfs.md) (highlights and comments on
+**Status: drafted; step 1 built (the host's half), step 2 not yet.** It adds to [0202](0202-highlights-and-comments-on-pdfs.md) (highlights and comments on
 PDFs) a third type, coding, on the annotations base of [0299](0299-comments-and-coding-on-one-base.md). It answers
 0202's *a box on a page … left for later* in its step 3, for every type at once.
 
@@ -84,8 +84,11 @@ highlights on PDFs are as 0202 left them.
 ## Build order
 
 1. **Text passages, on the host**: coding's `takes`; the `shown` route naming a target that is a name; the base's
-   `textForFinding`, Retrieve and Recent comments using it. Unit tests for `takes` and for finding a PDF's passage in its
-   text.
+   `textForFinding`, Retrieve and Recent comments using it. *Built:* a test through a real host
+   (`packages/host/test/annotations.test.ts`, *codes a PDF*): a passage of a two-page PDF and the PDF as a whole coded
+   through the `shown` route, a coding of no code and one of an annotation refused, both counted, the passage retrieved
+   at its quote in the PDF's text (its stale place passed over), and a comment on the PDF found there by Recent
+   comments.
 2. **Text passages, on the page**: `coding/src/client/shown.ts` (Code in the bar, ⌥⌘U, the code box, the marks and
    their menu, the PDF coded as a whole), `PassageMark.kind: 'coding'`, the panels beside a PDF. A browser spec: code a
    passage of a PDF, see it marked, find it in Retrieve, open it from there, remove it. The wiki’s Using Kuraa, where it says what is done in

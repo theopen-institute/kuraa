@@ -15,6 +15,8 @@ import { ASKED_BY, type Json } from '@kuraa-writer/feature-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { createPerson } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa-writer/features';
+import { pdfFile } from '@kuraa-writer/format-pdf';
+import { pagesPdf } from '../../../tests/e2e/pdfs.js';
 
 const NOTES = `---
 title: Field notes
@@ -350,8 +352,58 @@ describe('comments', () => {
     // Refused: a file not here, a document (its annotations are kept as it is edited), and what is not a highlight, comment or reply on its kind of target.
     expect((await shown({ put: highlight }, 'gone.pdf')).status).toBe(404);
     expect((await shown({ put: highlight }, 'notes.md')).status).toBe(400);
+    // (A coding naming no code: 0509.)
     expect((await shown({ put: { ...highlight, motivation: 'classifying' } })).status).toBe(400);
     expect((await shown({ put: { ...reply, target } })).status).toBe(400);
     expect((await shown({ put: { ...highlight, id: 'not-a-uuid' } })).status).toBe(400);
+  });
+
+  it('codes a PDF (0509): codings of a passage and of the whole kept beside it, and found in its text by Retrieve and Recent comments', async () => {
+    // A PDF of two pages, its text as its format reads it: what places in it are counted in.
+    writeFileSync(join(dir, 'smith.pdf'), pagesPdf([['After the flood the council', 'never came back'], ['Kelp on the tidal flats']]));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A source');
+    const shown = (body: object) => api('/api/features/annotations/shown', { method: 'POST', headers: asAlice, body: JSON.stringify({ path: 'smith.pdf', ...body }) });
+    const json = async (p: string) => (await (await api(p)).json()) as never;
+    const add = async (label: string) => ((await (await api('/api/features/coding/codebook', { method: 'POST', headers: asAlice, body: JSON.stringify({ op: 'add', label }) })).json()) as { id: string }).id;
+    const shore = await add('Shore');
+    const source = await add('Source');
+    const now = new Date().toISOString();
+    const creator = { id: `urn:kuraa:person:${ME}`, type: 'Person', name: 'Alice Ng' };
+    // Named as the page names a passage (0202): its page, its quote, its place, which may be stale (the quote is the truth).
+    const fragment: Json = { type: 'FragmentSelector', conformsTo: 'http://tools.ietf.org/rfc/rfc3778', value: 'page=2' };
+    const passage: { source: string; selector: Json[] } = { source: 'smith.pdf', selector: [fragment, { type: 'TextQuoteSelector', exact: 'tidal flats', prefix: 'Kelp on the ', suffix: '' }, { type: 'TextPositionSelector', start: 3, end: 14 }] };
+    const coding = (id: string, code: string | null, target: Json): Item => ({ id, type: 'Annotation', motivation: 'classifying', created: now, modified: now, creator, ...(code ? { body: { type: 'SpecificResource', source: code, purpose: 'classifying' } } : {}), target });
+    const ofPassage = coding('urn:uuid:00000000-0000-4000-8000-00000000000a', shore, passage);
+    const ofWhole = coding('urn:uuid:00000000-0000-4000-8000-00000000000b', source, 'smith.pdf');
+    for (const put of [ofPassage, ofWhole]) {
+      const r = await shown({ put });
+      expect(r.status, await r.clone().text()).toBe(200);
+    }
+    const mine = `smith.pdf.annotations/@${ME}.jsonld`;
+    const items = readPage(file(mine));
+    expect(items.map((i) => [i.id, codeOf(i)])).toEqual([[ofPassage.id, shore], [ofWhole.id, source]]);
+    // The whole PDF named as a name, from its own file, not taken apart into an object.
+    expect(items[0]!.target).toEqual({ ...passage, source: '../smith.pdf' });
+    expect(items[1]!.target).toBe('../smith.pdf');
+    expect(aboutOf(items[1]!)).toEqual({ kind: 'document' });
+    // Refused: no code, and a coding of an annotation.
+    expect((await shown({ put: coding('urn:uuid:00000000-0000-4000-8000-00000000000c', null, passage) })).status).toBe(400);
+    expect((await shown({ put: coding('urn:uuid:00000000-0000-4000-8000-00000000000d', shore, String(ofPassage.id)) })).status).toBe(400);
+
+    // Counted; retrieved where its quote is in the PDF's text (its place there stale), the whole first.
+    expect(await json('/api/features/coding/counts')).toEqual({ [shore]: 1, [source]: 1 });
+    // The text the view counts places in, as the PDF's format reads it.
+    const { text } = await pdfFile.text!(readFileSync(join(dir, 'smith.pdf')));
+    const rows = (await json(`/api/features/coding/retrieve?code=${encodeURIComponent(shore)}&below=1`)) as { id: string; quote: string; at: { from: number; to: number } | null }[];
+    expect(rows).toEqual([expect.objectContaining({ id: ofPassage.id, quote: 'tidal flats', at: expect.objectContaining({ from: expect.any(Number) }) })]);
+    expect(text.slice(rows[0]!.at!.from, rows[0]!.at!.to)).toBe('tidal flats');
+    expect(await json(`/api/features/coding/retrieve?code=${encodeURIComponent(source)}&below=1`)).toEqual([expect.objectContaining({ id: ofWhole.id, whole: true, at: null })]);
+
+    // A comment on the PDF found there too, in the newest comments.
+    const said = comment('commenting', 'urn:uuid:00000000-0000-4000-8000-00000000000e', 'Which winter?', { ...passage, selector: [fragment, { type: 'TextQuoteSelector', exact: 'the council', prefix: 'After the flood ', suffix: '' }] });
+    expect((await shown({ put: said })).status).toBe(200);
+    const recent = (await json('/api/features/comments/recent')) as { id: string; at: { from: number; to: number } | null }[];
+    expect(recent).toEqual([expect.objectContaining({ id: said.id, at: expect.objectContaining({ from: expect.any(Number) }) })]);
   });
 });

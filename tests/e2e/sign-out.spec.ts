@@ -51,8 +51,16 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     await expect(welcome.getByLabel('Your name')).toHaveValue('');
     expect(people.signedIn()).not.toBe(FIRST);
 
+    // Her page kept nothing at this address (the desktop app's hub takes a new port each run, and a browser keeps a
+    // page's storage by its address), nor did the link suggest her name: it is the hub's, not asked again.
+    await page.evaluate(() => {
+      localStorage.removeItem('kuraa:settings');
+      const tab = JSON.parse(sessionStorage.getItem('kuraa:connection') ?? '{}') as { defaults?: unknown };
+      sessionStorage.setItem('kuraa:connection', JSON.stringify({ ...tab, defaults: {} }));
+    });
     await who.getByTestId('who-is:Ada').click();
     await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
+    await expect(welcome).toHaveCount(0);
     expect(people.signedIn()).toBe(FIRST);
     // The folder no one was in let go of: Ada alone is kept.
     expect(people.read().people.map((p) => p.folder)).toEqual([FIRST]);

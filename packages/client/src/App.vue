@@ -133,6 +133,23 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
+// Someone kept on this device whose page kept no name in this browser (0402): chosen in Who is using Kuraa?, or the
+// app's hub at a new address (a browser keeps a page's storage by its address, and the desktop app's hub takes a new
+// port each run). The hub knows them: their name, email and colour from their settings it keeps (0205), else their
+// identity's name, so the welcome is not asked again, nor shown while the hub is asked.
+const askingWho = ref(editingSettings.value && !settings.value.name && !!settings.value.hostUrl && !!settings.value.token);
+if (askingWho.value) void whoFromHub().finally(() => (askingWho.value = false));
+
+async function whoFromHub() {
+  const h = hubApi.value;
+  const asked = <T,>(p: Promise<T>) => Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+  const [yours, here] = await Promise.all([asked(h.you()), asked(h.people())]);
+  const me = here?.people.find((p) => p.folder === here.signedIn && p.signedIn);
+  const name = yours?.name || me?.name;
+  if (!name || !editingSettings.value || settings.value.name) return;
+  useSettings({ ...settings.value, name, ...(yours?.email ? { email: yours.email } : {}), ...(yours?.color ? { color: yours.color } : {}) });
+  editingSettings.value = false;
+}
 // The host's other workspaces, open, which Move to… offers (0393): none for a host of one workspace.
 const moveElsewhere = computed(() => {
   const here = hub.value?.find((w) => w.id === chosen.value);
@@ -1880,7 +1897,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
 
     <AwaySignIn v-if="awayName" :hub="hubApi" :name="awayName" />
     <SettingsDialog
-      v-if="editingSettings && !awayName"
+      v-if="editingSettings && !awayName && !askingWho"
       :initial="settings"
       :shell="shell"
       :cancellable="isComplete(settings)"

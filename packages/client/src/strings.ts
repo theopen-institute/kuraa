@@ -968,6 +968,10 @@ export const S = {
     reached: 'Reached just now',
     reachedRefused: (why: string) => `Reached just now. ${why}`,
     notReached: 'not reached',
+    /** The tag beside a server not reached: what it says, and what clicking it does. */
+    notReachedCheck: 'not reached · check again',
+    /** That tag while it asks again, kept in its place. */
+    checkingAgain: 'checking…',
     notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,
@@ -1316,9 +1320,9 @@ export const S = {
     member: 'member',
     admin: 'admin',
     takeOut: 'Take out',
-    clashes: 'Changes made at the same time',
-    clashesAbout: 'Two changes made at the same time could not both count: the one that gives less counted.',
-    clashesAboutAdmin: 'Two changes made at the same time could not both count: the one that gives less counted. Make the other again to have it count.',
+    clashes: 'Changes that did not count',
+    clashesAbout: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why.',
+    clashesAboutAdmin: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why. Make it again to have it count now.',
     redo: 'Make it again',
     redoTitle: 'Make the change that did not count again, now.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
@@ -1721,8 +1725,8 @@ export const S = {
   /** Move to… (0312): a file or folder moved into a folder chosen from the workspace's. */
   moveTo: {
     title: (name: string) => `Move ${quote(name)} to`,
-    top: 'The top level',
-    here: 'where it is',
+    /** The folder it is in now, not offered (the top level is shown by the workspace's name). */
+    here: 'already here',
     filter: 'Find a folder',
     none: 'No folder by that name.',
     folders: 'Folders',

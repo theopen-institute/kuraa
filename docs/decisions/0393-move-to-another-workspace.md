@@ -52,7 +52,7 @@ A move cut off between 3 and 4 leaves two copies, never none.
 ## Not decided here
 
 A drag from the file list onto another workspace in the workspace menu; a move between two devices' workspaces.
-Several chosen files at once (0150) are built since: [0541](0541-several-moved-together.md). Folders' orders within a moved folder go with it (their files are in it); its place
+Several chosen files at once (0150) are built since: [0542](0542-several-moved-together.md). Folders' orders within a moved folder go with it (their files are in it); its place
 in the order of the folder it lands in is the top, as for anything new there (0306).
 
 ## Tested

@@ -1,4 +1,4 @@
-# 0541 · Several moved together
+# 0542 · Several moved together
 
 Files and folders chosen together in the file tree ([0150](0150-files-chosen-together.md): ⇧⌘-click, Shift-click)
 could only be moved one at a time: Move to… ([0312](0312-move-to.md)) moved the row pressed, and to another workspace

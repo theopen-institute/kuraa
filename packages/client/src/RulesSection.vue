@@ -5,8 +5,9 @@
 // the groups. Everyone sees them; admins change them. Where there is no policy
 // yet (a workspace on this computer only), nothing is shown.
 //
-// Changes made at the same time that could not both count (0078): each said in
-// words, the one giving less having counted, in a tile of their own. Everyone in the workspace sees
+// Changes that did not count, in a tile of their own: refused where they fell in
+// the one order (0504), each with why; or, where there is no order yet, two made
+// at the same time that could not both count, the one giving less having counted (0078). Everyone in the workspace sees
 // them (every device holds the changes anyway, and a member whose place one
 // decided should see why); admins, or whoever the change needs, have **Make it
 // again**, which makes the losing change after both. A workspace from before
@@ -136,7 +137,7 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
   <!-- Clashes (0078): shown, never settled silently; the one that lost made again on purpose. -->
   <section v-if="rules.clashes?.length" class="menu-section">
     <h3>{{ S.rules.clashes }}<HelpTip :text="rules.clashes.some((c) => c.redo) ? S.rules.clashesAboutAdmin : S.rules.clashesAbout" :about="S.rules.clashes" /></h3>
-    <ul class="menu-devices" data-testid="clashes">
+    <ul class="menu-devices clash-list" data-testid="clashes">
       <li v-for="c in rules.clashes" :key="c.lost" :data-testid="`clash:${c.lost}`">
         <span class="device-who">{{ c.words }}</span>
         <button v-if="c.redo" type="button" :disabled="busy" :title="S.rules.redoTitle" :data-testid="`redo:${c.lost}`" @click="errorIn = 'clashes'; act(() => api.redoClash(c.lost))">{{ S.rules.redo }}</button>

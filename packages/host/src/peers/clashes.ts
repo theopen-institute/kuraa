@@ -2,7 +2,7 @@
 // could not both count, of which the one giving less did. Each is said as it
 // happened ("Ada added Bo while Chen took Bo out: Bo is out"), for Settings ›
 // Workspace, with whether this person may make the one that lost again.
-import { WORKSPACE, type ClashWhy, type Policy, type PolicyEntry, type PolicyOp } from './policy.js';
+import { WORKSPACE, type ClashWhy, type Policy, type PolicyEntry, type PolicyOp, type Refusal } from './policy.js';
 
 /** A clash as the app shows it. */
 export interface ClashInfo {
@@ -36,7 +36,9 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     const wonBy = won ? await personOf(won.signer) : null;
     const said = (e: PolicyEntry, by: string | null) => `${cap(name(by))} ${doing(e.op, by, name, path)}`;
     const what = won ? `${said(lost, lostBy)} while ${said(won, wonBy).replace(/^You /, 'you ')}` : said(lost, lostBy);
-    out.push({ lost: c.lost, won: c.won, why: c.why, words: `${what}: ${outcome(c.why, lost, won, lostBy, policy, name, path)}`, redo: mayRedo(policy, lost.op, lostBy, me) });
+    // Refused where it fell in the one order (0504): said with why, as nothing else explains it.
+    const words = c.why === 'refused' ? `${what}: it did not count, as ${refusedWhy(c.refused, lost.op, lostBy, me, name)}` : `${what}: ${outcome(c.why, lost, won, lostBy, policy, name, path)}`;
+    out.push({ lost: c.lost, won: c.won, why: c.why, words, redo: mayRedo(policy, lost.op, lostBy, me, c.refused) });
   }
   return out;
 }
@@ -91,14 +93,53 @@ function outcome(why: ClashWhy, lost: PolicyEntry, won: PolicyEntry | undefined,
       return `the narrower counts${where}: ${of.t === 'space' || (of.t === 'perm' && of.read && !of.write) ? `read by ${list(now?.read)}` : `changed by ${list(now?.write)}`}`;
     }
     case 'unfounded': return `${name(lostBy)}’s say came from a change that did not count, so this did not either`;
-    // In one order (0504, its spike): not allowed where it fell, after the changes before it.
-    case 'refused': return `${name(lostBy)} could no longer make it, after the changes before it`;
+    // In one order (0504), said by refusedWhy (above, in clashWords).
+    case 'refused': return 'it did not count';
   }
 }
 
-/** Whether a person may make a change again now (the host checks again as it does). */
-function mayRedo(policy: Policy, op: PolicyOp, by: string | null, me: string | null): boolean {
+/** Why a change was refused where it fell in the one order (0504), after "it did not count, as". */
+function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null, me: string | null, name: (id: string | null) => string): string {
+  const maker = name(lostBy);
+  const was = (n: string) => (n === 'you' ? 'were' : 'was');
+  // Whom it was about, said once already in the change's own words: "you" or "they".
+  const about = op.t === 'grant' || op.t === 'revoke' || op.t === 'owner' ? (op.who === me ? 'you' : 'they') : null;
+  const group = (op.t === 'grant' || op.t === 'revoke' || op.t === 'unlink') && op.group !== WORKSPACE ? op.group : null;
+  switch (r) {
+    case 'droppedKey': return 'the computer it was made on had been removed';
+    case 'notIn': return `${maker} ${was(maker)} not in the workspace by then`;
+    case 'notAdmin': return `${maker} ${was(maker)} not an admin${group ? ` of ${group}` : ''} by then`;
+    case 'ownersOnly':
+      switch (op.t) {
+        case 'owner': return 'only the owner hands on the owner’s role';
+        case 'rules': return 'only the owner changes the workspace’s rules';
+        case 'drop': return 'only the owner removes an admin’s computer, or a server’s';
+        case 'grant': case 'revoke': return 'only the owner makes and unmakes admins, and takes out a server';
+        default: return 'only the owner can make it';
+      }
+    case 'wasAdmin': return about === 'you' ? 'you had been an admin, so only the owner, or you yourself, could make it' : `${about ? 'they' : 'whoever it was about'} had been an admin, so only the owner, or they themselves, could make it`;
+    case 'theOwner': return op.t === 'grant' ? 'the owner stays an admin' : op.t === 'revoke' && op.who === lostBy ? 'the owner hands on the role before leaving' : 'the owner is not taken out';
+    case 'alreadyOut': return op.t === 'revoke' && op.who === lostBy ? `${maker} had already left` : `${about ?? 'they'} were already ${group ? `not in ${group}` : 'out'}`;
+    case 'notMember': return `${about ?? 'they'} were not in the workspace`;
+    case 'aServer': return 'a server is in no group';
+    case 'unlinked': return 'the invite link had been revoked';
+    case 'linkUsed': return 'the invite link was for one person, and had been used';
+    case 'notLetIn': return 'no one in the workspace had let them in by the link';
+    case 'badLink': return 'the invite link was not a valid one';
+    case 'linkMaker': return op.t === 'join' && op.role === 'admin' ? 'only the owner’s invite links make admins' : 'whoever made the invite link was not an admin by then';
+    case 'alreadyDone': return op.t === 'drop' ? 'that computer had already been removed' : 'it had already been done';
+    case 'notTheirs': return `it was not ${maker === 'you' ? 'yours' : 'theirs'} to change`;
+    default: return `${maker} could not make it at that point, after the changes before it`;
+  }
+}
+
+/** Whether a person may make a change again now (the host checks again as it does); not where it would change nothing. */
+function mayRedo(policy: Policy, op: PolicyOp, by: string | null, me: string | null, refused?: Refusal): boolean {
   if (!me || !policy.founded) return false;
+  // What was not to be made at all, or is already so.
+  if (refused === 'theOwner' || refused === 'aServer' || refused === 'alreadyDone' || refused === 'badLink' || refused === 'other') return false;
+  if (op.t === 'revoke' && !policy.role(op.who, op.group)) return false;
+  if (op.t === 'grant' && policy.role(op.who, op.group) === op.role) return false;
   const admin = policy.isAdmin(me);
   switch (op.t) {
     case 'owner': return policy.isOwner(me);

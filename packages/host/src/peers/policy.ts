@@ -176,7 +176,28 @@ export interface Clash {
   /** Null where none counted whole (two rules, narrowed to what both name), or its maker's say did not count. */
   won: string | null;
   why: ClashWhy;
+  /** Where it was refused in the one order (0504): why its maker could not make it there. */
+  refused?: Refusal;
 }
+
+/**
+ * Why an operation was refused where it fell in the one order (0504), for the app to say:
+ * - droppedKey: the computer it was signed on had been removed;
+ * - notIn / notAdmin: its maker was not in the workspace, or not an admin (of the group), by then;
+ * - ownersOnly: only the owner makes it (admins made and unmade, the owner's role handed on, the rules, a server out);
+ * - wasAdmin: it is about someone who has been an admin, whom only the owner (or they themselves) changes;
+ * - theOwner: the owner is not taken out, nor made a member only;
+ * - alreadyOut: whom it takes out was no longer in;
+ * - notMember: whom it puts in a group, or gives the owner's role, was not in the workspace;
+ * - aServer: a server is in no group;
+ * - unlinked / linkUsed / notLetIn / badLink / linkMaker: a join by a link revoked, for one person and used already,
+ *   by which no device in the workspace let them in, not signed as it should be, or whose maker could not give it;
+ * - alreadyDone: a computer removed, or a file unpublished, already;
+ * - notTheirs: a space or a publication not its maker's to change;
+ * - other: none of these (a malformed operation, say).
+ */
+export type Refusal = 'droppedKey' | 'notIn' | 'notAdmin' | 'ownersOnly' | 'wasAdmin' | 'theOwner' | 'alreadyOut' | 'notMember' | 'aServer'
+  | 'unlinked' | 'linkUsed' | 'notLetIn' | 'badLink' | 'linkMaker' | 'alreadyDone' | 'notTheirs' | 'other';
 
 export const WORKSPACE = 'workspace';
 const groupName = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -778,8 +799,9 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
       if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
     }
     judged.push(e);
-    if (!allowed(e, who, s, env)) {
-      clashes.push({ lost: e.id, won: null, why: 'refused' });
+    const refused = refusal(e, who, s, env);
+    if (refused) {
+      clashes.push({ lost: e.id, won: null, why: 'refused', refused });
       continue;
     }
     env.by.set(e.id, who);
@@ -1013,111 +1035,133 @@ function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
 
 /** Whether `by` may make operation `e`, with the policy as `s` (its past) has it. */
 function allowed(e: PolicyEntry, by: string, s: State, env: Judging): boolean {
+  return refusal(e, by, s, env) === null;
+}
+
+/**
+ * Why `by` may not make operation `e`, with the policy as `s` (its past) has it; null where they may. Where several
+ * reasons hold, the one most telling to whoever made it (a removal of someone already out says so, before whether
+ * its maker could have made it).
+ */
+function refusal(e: PolicyEntry, by: string, s: State, env: Judging): Refusal | null {
   const now = view(s, env.ctx.workspace);
   const ws = s.groups.get(WORKSPACE)!;
   const op = e.op;
   // By the rules of 0121: what anyone ever made an admin, or the owner, is, only the owner undoes (or they themselves):
   // judged by who they ever were, not who they were in the operation's past, which its maker chooses (its parents).
   const guarded = (who: string | null) => env.rules >= 13 && !!who && env.everAdmins.has(who) && who !== by && !now.isOwner(by);
+  /** Not an admin where it needed one: not one, or not in the workspace at all. */
+  const notAdmin = (): Refusal => (now.role(by) ? 'notAdmin' : 'notIn');
   // Signed by a key dropped in its past: no one's word (0072).
-  if (s.dropped.has(e.signer)) return false;
+  if (s.dropped.has(e.signer)) return 'droppedKey';
   switch (op.t) {
     case 'grant': {
       const nested = op.who.startsWith('group:');
       // A server is no person: in no group (0099).
-      if (s.servers.has(op.who)) return false;
-      if (nested && (op.group === WORKSPACE || op.role !== 'member' || op.who.slice(6) === op.group)) return false;
+      if (s.servers.has(op.who)) return 'aServer';
+      if (nested && (op.group === WORKSPACE || op.role !== 'member' || op.who.slice(6) === op.group)) return 'other';
       // A new group is the workspace's admins' to make.
       const may = s.groups.has(op.group) ? now.isAdmin(by, op.group) : now.isAdmin(by);
       // Admins are the owner's to make and unmake; the owner is not made a member (0070).
-      if (op.group === WORKSPACE && (op.role === 'admin' || ws.get(op.who) === 'admin') && !now.mayAssignAdmins(by)) return false;
-      if (op.group === WORKSPACE && op.who === s.owner && op.role !== 'admin') return false;
-      if (op.group === WORKSPACE && guarded(op.who)) return false;
+      if (op.group === WORKSPACE && (op.role === 'admin' || ws.get(op.who) === 'admin') && !now.mayAssignAdmins(by)) return 'ownersOnly';
+      if (op.group === WORKSPACE && op.who === s.owner && op.role !== 'admin') return 'theOwner';
+      if (op.group === WORKSPACE && guarded(op.who)) return 'wasAdmin';
+      if (!may) return notAdmin();
       // Into another group, only someone in the workspace.
-      return may && (op.group === WORKSPACE || nested || ws.has(op.who));
+      return op.group === WORKSPACE || nested || ws.has(op.who) ? null : 'notMember';
     }
     case 'revoke': {
       // A server (0099): taken out of the workspace by the owner, to be invited back if they choose.
-      if (s.servers.has(op.who)) return op.group === WORKSPACE && now.isOwner(by);
+      if (s.servers.has(op.who)) return op.group !== WORKSPACE ? 'aServer' : now.isOwner(by) ? null : 'ownersOnly';
       const may = now.isAdmin(by, op.group) || op.who === by;
       // The owner does not leave, nor is taken out (they give the role first); an admin is taken out by the owner, or leaves (0070).
-      if (op.group === WORKSPACE && op.who === s.owner) return false;
-      if (op.group === WORKSPACE && ws.get(op.who) === 'admin' && op.who !== by && !now.mayAssignAdmins(by)) return false;
-      if (op.group === WORKSPACE && guarded(op.who)) return false;
-      return may && !!s.groups.get(op.group)?.has(op.who);
+      if (op.group === WORKSPACE && op.who === s.owner) return 'theOwner';
+      if (op.group === WORKSPACE && ws.get(op.who) === 'admin' && op.who !== by && !now.mayAssignAdmins(by)) return 'ownersOnly';
+      if (op.group === WORKSPACE && guarded(op.who)) return 'wasAdmin';
+      if (!s.groups.get(op.group)?.has(op.who)) return 'alreadyOut';
+      return may ? null : notAdmin();
     }
     case 'join': {
       // Not by a link unlinked in its past.
-      if (s.unlinked.has(`${op.link} ${op.group}`)) return false;
-      if (!grantOf(e, env)) return false;
+      if (s.unlinked.has(`${op.link} ${op.group}`)) return 'unlinked';
+      if (!grantOf(e, env)) return 'badLink';
       // Only for whom a device in the workspace let in by the link, in its past.
-      if (!s.admitted.has(`${op.link} ${e.signer}`)) return false;
+      if (!s.admitted.has(`${op.link} ${e.signer}`)) return 'notLetIn';
       // By a link for anyone (0112), only where a person let them in: a server lets in by a link for one person alone,
       // as its admit would otherwise let anyone in by any such link's grant, which every join by it carries, expired or not.
-      if (!op.once && op.role !== 'server' && !s.admittedByPerson.has(`${op.link} ${e.signer}`)) return false;
+      if (!op.once && op.role !== 'server' && !s.admittedByPerson.has(`${op.link} ${e.signer}`)) return 'notLetIn';
       const granter = env.ctx.personOf(op.granter);
+      const used = op.once && s.usedLinks.has(op.link);
       // A server (0099): by the owner's link for one server, let in by a device in the workspace, signed by a key no
       // one's (made by the key itself: by), not one already.
       if (op.role === 'server') {
-        return op.group === WORKSPACE && op.once && by === e.signer && now.isOwner(granter) && !s.servers.has(e.signer) && !s.usedLinks.has(op.link) && (op.reads ?? 'all') === 'all';
+        if (op.group === WORKSPACE && op.once && by === e.signer && now.isOwner(granter) && !s.servers.has(e.signer) && !used && (op.reads ?? 'all') === 'all') return null;
+        return used ? 'linkUsed' : now.isOwner(granter) ? 'other' : 'linkMaker';
       }
       // A link that makes admins of the workspace, only the owner's (0070).
-      if (op.group === WORKSPACE && op.role === 'admin' && !now.mayAssignAdmins(granter)) return false;
-      return !!granter && s.groups.has(op.group) && now.isAdmin(granter, op.group) && !(op.once && s.usedLinks.has(op.link));
+      if (op.group === WORKSPACE && op.role === 'admin' && !now.mayAssignAdmins(granter)) return 'linkMaker';
+      if (!granter || !now.isAdmin(granter, op.group)) return 'linkMaker';
+      if (!s.groups.has(op.group)) return 'other';
+      return used ? 'linkUsed' : null;
     }
     case 'owner':
       // The owner gives the role to someone in the workspace.
-      return by === s.owner && op.who !== by && ws.has(op.who);
+      if (by !== s.owner) return 'ownersOnly';
+      if (op.who === by) return 'other';
+      return ws.has(op.who) ? null : 'notMember';
     case 'drop': {
       // A server blocking its own key (0112: given a new one, kuraa-host server new-key), in every workspace at once.
-      if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return !s.dropped.has(op.key);
+      if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return s.dropped.has(op.key) ? 'alreadyDone' : null;
       // One's own computer; or an admin, a member's (the owner, anyone's: 0070).
-      if (s.dropped.has(op.key) || !now.role(by)) return false;
+      if (s.dropped.has(op.key)) return 'alreadyDone';
+      if (!now.role(by)) return 'notIn';
       // A server's key, now or once (0099): the owner's to drop, taken out or not.
-      if (s.servers.has(op.key) || s.wasServer.has(op.key)) return now.isOwner(by);
+      if (s.servers.has(op.key) || s.wasServer.has(op.key)) return now.isOwner(by) ? null : 'ownersOnly';
       const whose = env.ctx.personOf(op.key);
-      if (whose === by) return true;
-      if (guarded(whose)) return false;
+      if (whose === by) return null;
+      if (guarded(whose)) return 'wasAdmin';
       const ofAdmin = !!whose && (ws.get(whose) === 'admin' || whose === s.owner);
-      return now.isAdmin(by) && (!ofAdmin || now.mayAssignAdmins(by));
+      if (!now.isAdmin(by)) return 'notAdmin';
+      return !ofAdmin || now.mayAssignAdmins(by) ? null : 'ownersOnly';
     }
     case 'unlink':
-      return now.isAdmin(by, op.group);
+      return now.isAdmin(by, op.group) ? null : notAdmin();
     case 'admit':
       // Anyone in the workspace lets someone in by a link, as a device of theirs checks it; or a server (0099), always
       // there to: the link's grant, an admin's, is what lets them in, the admit only that the link held when it did.
-      return !!now.role(by) || s.servers.has(by);
+      return now.role(by) || s.servers.has(by) ? null : 'notIn';
     case 'rule':
     case 'perm':
-      return now.isAdmin(by);
+      return now.isAdmin(by) ? null : notAdmin();
     case 'space': {
       // Made by anyone in the workspace who is in it themselves; changed by whoever made it, or the owner (0110: before,
       // or any admin, who could so read any space by adding themselves).
       const had = s.spaces.get(op.id);
-      if (!now.role(by)) return false;
+      if (!now.role(by)) return 'notIn';
       const holdsMaker = op.audience.some((w) => w === by || (w === 'admins' && now.isAdmin(by)) || (w.startsWith('group:') && now.role(by, w.slice(6)) !== null));
-      if (had) return had.by === by || now.isOwner(by);
+      if (had) return had.by === by || now.isOwner(by) ? null : 'notTheirs';
       // Made with a nonce (0121): its ID must be its maker's. A space some made so, no one makes again without one.
-      if (op.nonce) return holdsMaker && op.id === spaceIdFor(env.ctx.workspace, by, op.nonce);
-      return holdsMaker && !env.nonceSpaces.has(op.id);
+      if (op.nonce) return holdsMaker && op.id === spaceIdFor(env.ctx.workspace, by, op.nonce) ? null : 'other';
+      return holdsMaker && !env.nonceSpaces.has(op.id) ? null : 'other';
     }
     case 'rules':
       // The owner's to say (0121).
-      return now.isOwner(by);
+      return now.isOwner(by) ? null : 'ownersOnly';
     case 'publish':
     case 'unpublish': {
       // Under the rules that know it (0268); whoever may say who reads the file, as its past has it.
-      if (env.rules < PUBLISHING_RULES || !now.role(by)) return false;
+      if (env.rules < PUBLISHING_RULES) return 'other';
+      if (!now.role(by)) return 'notIn';
       const had = s.publications.get(op.id);
       const may = (space: string | null) => (space ? now.mayChangeSpace(by, space) : now.isAdmin(by));
-      if (op.t === 'unpublish') return !!had && may(had.space);
+      if (op.t === 'unpublish') return !had ? 'alreadyDone' : may(had.space) ? null : 'notTheirs';
       // An update names the same file, in the same space; an ID unpublished is not published again.
-      if (s.unpublished.has(op.id)) return false;
-      if (had && (had.path !== op.path || had.space !== (op.space ?? null))) return false;
-      return may(op.space ?? null);
+      if (s.unpublished.has(op.id)) return 'alreadyDone';
+      if (had && (had.path !== op.path || had.space !== (op.space ?? null))) return 'other';
+      return may(op.space ?? null) ? null : 'notTheirs';
     }
     case 'genesis':
-      return false;
+      return 'other';
   }
 }
 

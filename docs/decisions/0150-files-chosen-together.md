@@ -37,6 +37,6 @@ headed by how many were chosen (*4 chosen*).
 ## Not yet
 
 - Dragging or deleting the rows chosen together (each is done one at a time). Moving them together by Move to… is
-  built: [0541](0541-several-moved-together.md).
+  built: [0542](0542-several-moved-together.md).
 - The corkboard and outline offering selections.
 - Choosing in other navigation views, or from a search's results.

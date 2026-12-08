@@ -40,6 +40,8 @@ const props = defineProps<{
   narrow?: boolean;
   /** Whether you may make a file in a folder (0508, mayMake.ts): New file and New folder say so where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
+  /** This workspace's name: Move to… calls its top level by it. */
+  workspaceName?: string;
   /**
    * The host's other workspaces, which Move to… offers too (0393), and this one's name: none where it has no others.
    * Their files, to offer their folders; and a file or folder moved into a folder ('' the top) of one.
@@ -702,7 +704,9 @@ async function moveAcross(from: string, name: string, id: string, folder: string
   try {
     const r = await elsewhere.move(from, id, folder);
     const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
-    emit('notice', S.moveTo.moved(name, where) + (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : ''));
+    // Said in passing, and fading, when nothing was left behind; kept until dismissed when something was.
+    const behind = (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : '');
+    emit('say', { kind: behind ? 'warn' : 'info', text: S.moveTo.moved(name, where) + behind });
     changed(was, went ? null : undefined);
   } catch (e) {
     emit('error', e);
@@ -881,7 +885,7 @@ defineExpose({ create, newFolder, rename, renameInPlace, remove, move, place, so
     :from="moving.from"
     :name="moving.name"
     :folders="folders"
-    :workspace="elsewhere?.workspace"
+    :workspace="elsewhere?.workspace ?? workspaceName"
     :workspaces="elsewhere?.workspaces"
     :folders-in="elsewhere ? foldersIn : undefined"
     @chosen="movedTo"

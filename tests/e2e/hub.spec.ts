@@ -548,7 +548,7 @@ test('a file moved to another workspace by Move to…: its folders offered once 
   }
 });
 
-test('several chosen together moved by Move to…: within the workspace, still chosen where they went; then to another workspace (0541)', async ({ page }) => {
+test('several chosen together moved by Move to…: within the workspace, still chosen where they went; then to another workspace (0542)', async ({ page }) => {
   test.setTimeout(60_000);
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-move-all-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });

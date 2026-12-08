@@ -1084,6 +1084,13 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-1) var(--sp-4); cursor: pointer;
 }
 .role-menu:hover { border-color: var(--muted); }
+/* A line in People or Servers (MemberRow), or a removal not yet heard everywhere (DevicesSection): all of it opens a view. */
+.member-row {
+  display: flex; align-items: center; gap: var(--sp-6); width: calc(100% + 16px); text-align: left; padding: var(--sp-6) var(--sp-8); margin: 0 -8px;
+  box-sizing: border-box; border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: inherit; cursor: pointer;
+}
+.member-row:hover, .member-row:focus-visible { background: var(--selected); }
+.member-go { margin-left: auto; color: var(--muted); font-size: var(--fs-16); line-height: 1; }
 /* Removing someone: apart, at the row's end, as removing a computer is. */
 .person-line button.danger { margin-left: auto; color: var(--warn); }
 /* A folder in a component's view, in the main area (0096: a corkboard, an outline). */

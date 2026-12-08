@@ -1,6 +1,6 @@
 // Clicking the editor's empty space puts the cursor somewhere useful: the end of
 // the document below the text, the nearest point on the line beside it.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
@@ -78,6 +78,78 @@ test('below a document that ends with a table, a click starts a new paragraph', 
   await expect(editor.locator('p:not(td p):not(th p)')).toHaveText('More text');
   await expect(editor.locator('table')).not.toContainText('More text');
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${start}\nMore text\n`);
+});
+
+/** Click halfway down the space between two blocks, a little in from their left edge. */
+async function clickBetween(page: Page, above: Locator, below: Locator): Promise<void> {
+  const a = (await above.boundingBox())!;
+  const b = (await below.boundingBox())!;
+  await page.mouse.click(a.x + 8, (a.y + a.height + b.y) / 2);
+}
+
+test('between two tables, a click puts the cursor in the space between them, and typing there starts a paragraph', async ({ page }) => {
+  const path = `runs/click-${Date.now().toString(36)}.md`;
+  const one = '| a | b |\n|---|---|\n| 1 | 2 |\n';
+  const two = '| c | d |\n|---|---|\n| 3 | 4 |\n';
+  await openNew(page, path, `${one}\n${two}`);
+  const editor = page.getByTestId('editor');
+  const tables = editor.locator('table');
+  await expect(tables).toHaveCount(2);
+
+  await clickBetween(page, tables.nth(0), tables.nth(1));
+  await expect(editor.locator('.ProseMirror-gapcursor')).toHaveCount(1);
+  await page.keyboard.type('Between');
+  await expect(tables).toHaveCount(2);
+  await expect(tables.nth(0)).not.toContainText('Between');
+  await expect(tables.nth(1)).not.toContainText('Between');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${one}\nBetween\n\n${two}`);
+});
+
+test('the arrows stop between two tables, and Enter there starts a paragraph', async ({ page }) => {
+  const path = `runs/arrows-${Date.now().toString(36)}.md`;
+  const one = '| a | b |\n|---|---|\n| 1 | 2 |\n';
+  const two = '| c | d |\n|---|---|\n| 3 | 4 |\n';
+  await openNew(page, path, `${one}\n${two}`);
+  const editor = page.getByTestId('editor');
+  // The cursor in the first table's last cell, at its end: a letter typed there and taken out again, as the editor has
+  // the place a first click in it puts the cursor only a moment later.
+  const cell = editor.locator('table').first().locator('td').last();
+  await cell.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('5');
+  await expect(cell).toHaveText('25');
+  await page.keyboard.press('Backspace');
+  await expect(cell).toHaveText('2');
+  await page.keyboard.press('ArrowDown');
+  await expect(editor.locator('.ProseMirror-gapcursor')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Between');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${one}\nBetween\n\n${two}`);
+});
+
+test('between two code blocks, a click or the arrows put the cursor between them', async ({ page }) => {
+  const path = `runs/arrows-${Date.now().toString(36)}.md`;
+  const one = '```r\nx <- 1\n```\n';
+  const two = '```r\ny <- 2\n```\n';
+  const three = '```r\nz <- 3\n```\n';
+  await openNew(page, path, `${one}\n${two}\n${three}`);
+  const editor = page.getByTestId('editor');
+  const blocks = editor.locator('.editor-code-node');
+  await expect(blocks).toHaveCount(3);
+
+  // From the end of the first block's code, down: between the blocks, not in the second.
+  await blocks.first().locator('.cm-line').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowDown');
+  await expect(editor.locator('.ProseMirror-gapcursor')).toHaveCount(1);
+  await page.keyboard.type('Between');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${one}\nBetween\n\n${two}\n${three}`);
+
+  // The space between the second and the third clicked.
+  await clickBetween(page, blocks.nth(1), blocks.nth(2));
+  await expect(editor.locator('.ProseMirror-gapcursor')).toHaveCount(1);
+  await page.keyboard.type('Clicked');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe(`${one}\nBetween\n\n${two}\nClicked\n\n${three}`);
 });
 
 test('Copy in a code block’s header puts all of its code on the clipboard', async ({ page }) => {

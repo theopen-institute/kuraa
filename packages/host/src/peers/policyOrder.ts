@@ -4,11 +4,14 @@
 import { identitiesOf, policyInOrder, whoOf, devicesFrom } from './who.js';
 import { linearOrder, type Policy } from './policy.js';
 import { latestEach } from './recordIndex.js';
-import { policyEntry, readRecord, type MemberRecord, type RecordKind } from './records.js';
+import { policyEntry, readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
 import { oddIndexers, type BaseMembers, type OrderItem } from './policyBase.js';
 
-/** The records the base holds: the policy's operations, and who is who as it reads them (a device's log in `signs`). */
-export const BASE_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held', 'witness', 'signs']);
+/**
+ * The records the base holds: the policy's operations, and who is who as it reads them (a device's log in `signs`); and
+ * the marks that a secret was made (`rekey`, 0512), whose order says which secret counts. Never a secret itself.
+ */
+export const BASE_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held', 'witness', 'signs', 'rekey']);
 
 /** Each entry read once (its signatures checked), however often the order is read again. */
 const readOnce = new WeakMap<object, MemberRecord | null>();
@@ -96,4 +99,39 @@ export function movingOrder(records: MemberRecord[], workspace: string): MemberR
   const out = [...mine.filter((r) => r.kind !== 'policy' && r.kind !== 'revoke-key' && r.kind !== 'held'), ...(after.get(-1) ?? [])];
   linear.forEach((r, i) => out.push(r, ...(after.get(i) ?? [])));
   return [...out, ...last];
+}
+
+/**
+ * The workspace's secret that counts (0512), of the secret records held: the one the last mark (`rekey`) in `order`
+ * names whose maker is not out (`out`), and whose record, made by that maker, is held here; a mark whose record has
+ * not come yet is passed over for the one before it, until the record comes. `order`: the base's order, then what has
+ * come that is not in it yet, placed as the policy places it (Identity, inOrder); null where there is no order (no base
+ * yet, a device still joining). With no order, or no mark that names a secret held (a workspace from before marks),
+ * the latest by its maker's clock (`at`, then `sig`), as before. Null: none held.
+ */
+export function currentSecret(records: readonly MemberRecord[], workspace: string, out: ReadonlySet<string>, order: readonly MemberRecord[] | null): MemberRecord | null {
+  const held = records.filter((r) => r.kind === 'secret' && r.workspace === workspace && !out.has(r.by));
+  if (order) {
+    const named = new Map(held.map((r) => [rekeyOf(r), r]));
+    for (let i = order.length - 1; i >= 0; i--) {
+      const m = order[i]!;
+      if (m.kind !== 'rekey' || m.workspace !== workspace || out.has(m.by)) continue;
+      const s = named.get(m.subject);
+      if (s && s.by === m.by) return s;
+    }
+  }
+  let latest: MemberRecord | null = null;
+  for (const r of held) if (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig)) latest = r;
+  return latest;
+}
+
+/**
+ * Whether the secret was made anew after `revocation` by a device not out (0473 M7, 0512): in `order` (as
+ * currentSecret's), a mark after it, its secret's record come or not (it will, and then counts); with no order, or the
+ * revocation not in it, a secret dated at or after it, as before.
+ */
+export function secretAnewSince(records: readonly MemberRecord[], workspace: string, out: ReadonlySet<string>, order: readonly MemberRecord[] | null, revocation: Pick<MemberRecord, 'at'> & { sig?: string }): boolean {
+  const at = order && revocation.sig ? order.findIndex((r) => r.sig === revocation.sig) : -1;
+  if (order && at >= 0) return order.slice(at + 1).some((m) => m.kind === 'rekey' && m.workspace === workspace && !out.has(m.by));
+  return records.some((r) => r.kind === 'secret' && r.workspace === workspace && !out.has(r.by) && r.at >= revocation.at);
 }

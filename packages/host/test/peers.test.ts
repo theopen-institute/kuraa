@@ -2080,4 +2080,49 @@ describe('the policy settled in the workspace’s base (0504)', () => {
     await until(async () => (await role(b, bo.id)) === 'admin', 15_000, 'Bo an admin on his device');
     expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
   });
+
+  it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0512)', async () => {
+    const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+    dirs.push(people);
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const cy = await createPerson('Cy', join(people, 'cy', 'person.json'));
+    const a = await start(repo(), { person: ada });
+    const idA = a.host.peers!.node.identity;
+    const joined = async (name: string, person: Person) => {
+      const parent = mkdtempSync(join(tmpdir(), `kuraa-peer-${name}-`));
+      dirs.push(parent);
+      const dir = join(parent, 'notes');
+      signingKeys.set(dir, crypto.keyPair());
+      await joinWorkspace({ dir, invitation: await inviteFrom(a), name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing: signingKeys.get(dir) });
+      return { h: await start(dir, { person }), dir };
+    };
+    const { h: b } = await joined('bee', bo);
+    const { h: c, dir: dirC } = await joined('cee', cy);
+    const idB = b.host.peers!.node.identity;
+    const [bKey, cKey] = [b.host.peers!.node.myKey, c.host.peers!.node.myKey];
+    const writes = (o: Awaited<ReturnType<typeof idA.baseOrder>>, key: string) => !!o?.records.some((r) => r.kind === 'signs' && r.by === key && r.writer);
+    await until(async () => writes(await idA.baseOrder(), bKey) && writes(await idA.baseOrder(), cKey) && writes(await idB.baseOrder(), cKey), 20_000, 'Bo’s and Cy’s devices writing in the base');
+    const secretOf = async (id: Identity) => (await id.workspace())!.secret;
+    // Bo's device's clock runs an hour ahead: the secret it makes is dated then (the others wait for a record so dated).
+    idB.clock = () => Date.now() + 3600_000;
+    await b.host.peers!.node.newSecret();
+    const ahead = (await idB.records()).find((r) => r.kind === 'secret' && r.by === bKey)!;
+    expect(await secretOf(idB)).toBe(ahead.subject);
+    await until(async () => !!(await idA.baseOrder())?.records.some((r) => r.kind === 'rekey' && r.by === bKey), 15_000, 'Bo’s mark in the order on Ada’s device');
+    // Ada takes Cy out, and makes the secret anew, dated now: before Bo's.
+    await a.host.peers!.removePerson(cy.id);
+    const made = await secretOf(idA);
+    const madeAt = (await idA.records()).find((r) => r.kind === 'secret' && r.subject === made)!.at;
+    expect(madeAt).toBeLessThan(ahead.at);
+    await until(async () => (await secretOf(idB)) === made, 15_000, 'Bo’s device on the secret made after the removal');
+    // An hour on, Ada's device takes Bo's secret too: the later by the clocks, it is before Ada's in the order, and counts not.
+    idA.clock = () => Date.now() + 3600_000;
+    await idA.takeRecords(await idB.records());
+    expect((await idA.records()).some((r) => r.sig === ahead.sig)).toBe(true);
+    expect(await secretOf(idA)).toBe(made);
+    expect(await secretOf(idB)).toBe(made);
+    // Cy's device, out, never had it.
+    expect(readFileSync(join(dirC, '.git', 'kuraa', 'records.json'), 'utf8')).not.toContain(made);
+  }, 120_000);
 });

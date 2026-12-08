@@ -5,7 +5,8 @@
 // name; its passage is highlighted only while it, or the passage, is pointed at; a tag opens what can be done (remove
 // yours, find every passage with the code). Codes on the document as a whole are chips under its title. The Codes panel
 // (the codebook as a tree, with counts: add, rename, define, colour, nest, merge, delete); the Retrieve panel (every
-// passage coded with a code, and those under it, across the workspace).
+// passage coded with a code, and those under it, across the workspace). A file shown as it is (./shown; 0509: a PDF):
+// its passages, and it as a whole, coded.
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
@@ -15,6 +16,7 @@ import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewL
 import STYLES from '../styles.css?inline';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
+import { shownFile } from './shown.js';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
 
 const CODE_KEYS = 'Mod-Alt-u';
@@ -313,11 +315,7 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
         store.hoverTag = null;
         store.base.tell();
       } }] : []),
-      ...(g.code ? [{ label: `Everything coded “${label}”`, testid: 'code-retrieve', run: () => {
-        retrieveWanted = { code: g.code!.id, below: true };
-        for (const fn of [...retrieveListeners]) fn();
-        ownCtx?.window.open(RETRIEVE_SURFACE);
-      } }] : []),
+      ...(g.code ? [{ label: `Everything coded “${label}”`, testid: 'code-retrieve', run: () => retrieve(g.code!.id) }] : []),
       { label: 'The codebook…', testid: 'code-codebook', run: () => ownCtx?.window.open(CODES_SURFACE) },
     ],
   });
@@ -497,6 +495,12 @@ function newCoding(ctx: PeopleContext, me: string, code: string, target: Json): 
 /** What the Retrieve panel is to show, when a code's Retrieve was chosen. */
 let retrieveWanted: { code: string; below: boolean } | null = null;
 const retrieveListeners = new Set<() => void>();
+/** Everything coded with a code (and those under it), in the Retrieve panel, opened. */
+function retrieve(code: string) {
+  retrieveWanted = { code, below: true };
+  for (const fn of [...retrieveListeners]) fn();
+  ownCtx?.window.open(RETRIEVE_SURFACE);
+}
 
 function mountCodes(root: HTMLElement, ctx: PageContext, surface: SurfaceFrame): () => void {
   const body = el('div', { cls: 'annotations-panel coding-codes', testid: 'annotations-codes' });
@@ -802,11 +806,22 @@ function ownEditor(): EditorParts {
   };
 }
 
-/** What it contributes to the base: its drawing in each open document. */
+/** What it contributes to the base: its drawing in each open document, and on a file shown as it is. */
 export const codingKind: ClientKind = {
   editor: (base) => {
     return editor(base);
   },
+  // A file shown as it is (0509: a PDF), with the base's context (whose route writes the files there): its passages, and
+  // it as a whole, coded. The codebook through coding's own context, as in a document.
+  shown: (ctx) => shownFile(ctx, {
+    codes: codesOf(ctx),
+    suggestions,
+    newCode: (label) => newCode(ctx, codesOf(ctx), label),
+    newCoding: (me, code, target) => newCoding(ctx, me, code, target),
+    retrieve,
+    openCodebook: () => ownCtx?.window.open(CODES_SURFACE),
+    notify: (text, kind) => (ownCtx ?? ctx).notify(text, kind),
+  }),
 };
 
 // Its page part (0417 §3): the workspace's codebook read as it comes into use, through its own context, kept while it

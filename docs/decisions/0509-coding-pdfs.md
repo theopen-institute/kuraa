@@ -3,7 +3,7 @@
 > Asked by the owner (2026-12-08): *"what would it take to let the coding component do full-featured coding on pdfs
 > as well?"*, then, of what that would take: *"yes, draft this up"*.
 
-**Status: drafted; step 1 built (the host's half), step 2 not yet.** It adds to [0202](0202-highlights-and-comments-on-pdfs.md) (highlights and comments on
+**Status: steps 1 and 2 built (text passages and the PDF as a whole); step 3 (areas) later.** It adds to [0202](0202-highlights-and-comments-on-pdfs.md) (highlights and comments on
 PDFs) a third type, coding, on the annotations base of [0299](0299-comments-and-coding-on-one-base.md). It answers
 0202's *a box on a page … left for later* in its step 3, for every type at once.
 
@@ -34,25 +34,34 @@ a PDF before the PDF was corrected is found again by its quote, as a comment is.
 Coding contributes `shown` to `annotations.kinds`, as comments does (`coding/src/client/shown.ts`), drawing over the
 PDF through its view's places (`FilePlaces`), and writing through the base's `shown` route.
 
-- **Coding a passage.** **Code** in the bar above a selection in the PDF, beside Highlight and Comment, and ⌥⌘U with
-  the focus in the PDF, open the code box (`codebox.ts`, the same one, placed by the selection's rectangle): a code
-  found by name, or a new one made of what is typed, as in a document. `#` is not offered: nothing is typed in a PDF.
-- **Codings shown.** Each coded passage marked over the page in its code's colour, as a coding is shown in a
-  document while it is pointed at; where codes overlap, each is drawn, the later over the earlier. A coded passage
-  clicked opens the menu a coding's tag in the margin opens in a document, one line for each code there: its code
-  and who coded it, **Remove** where it is yours, **Everything coded “…”** (Retrieve). The marks are their own layer
-  (`coding`), so turning coding off takes them away and leaves the comments' layer as it is.
-- **Whose are shown** is the base's choice (everyone's, or yours), as in a document.
+- **Coding a passage.** **Code** in the bar above a selection in the PDF, beside Highlight and Comment, opens the code
+  box (`codebox.ts`, the same one, placed by the selection's rectangle): a code found by name, or a new one made of
+  what is typed, as in a document. A code you have already given that passage is not given again. `#` is not offered:
+  nothing is typed in a PDF. *As built:* ⌥⌘U does not reach a PDF: the core binds a command `about: 'editor'` in the
+  open document's editor alone, and comments' keys do not reach a PDF either; a key for both on a shown file is the
+  core's to give, later.
+- **Codings shown.** Each code at each passage marked over the page in its code's colour, always, not only while
+  pointed at as in a document (a PDF has no margin to point at its tags in): lighter than a highlight and underlined,
+  so that codes over each other still let the text be read. A coded passage clicked opens the menu a coding's tag in
+  the margin opens in a document, for every code over it (*N codes here*, one line for each code and who coded it):
+  **Remove your coding “…”** where it is yours, **Everything coded “…”** (Retrieve), **The codebook…**. The marks are
+  their own layer (`coding`), so turning coding off takes them away and leaves the comments' layer as it is. Where a
+  passage is both commented on and coded, a click opens whichever the view finds first; the other is reached from its
+  panel.
+- **Whose are shown**: everyone's, as comments and highlights on a PDF are (0202); the base's choice (everyone's, or
+  yours) is a document's.
 - **The PDF coded as a whole.** A document's codes as a whole are chips in the band under its title; a PDF has no
-  band. Its view's bar takes a contribution's chips (a line of them, with **Code the PDF…** at its end), so that the
-  codes on the PDF are seen as it opens. *To settle when built:* whether the format contract gains a place in the
-  bar for any feature (`FilePlaces.bar`, a format contract minor), or coding draws them in the layer over the file.
-- **Its panels beside a PDF.** The Codes panel and Retrieve say they are shown beside a file shown as it is
-  (`FeaturePanel.shown`, 0214), so they stay open as a PDF is shown, and Codes' counts take the PDF's codings in as
-  they already do.
+  band. *As built:* coding draws them in the layer over the file (`ShownFile.layer`), as comments draw their count
+  there: a row at the PDF's foot, on the left (comments' is on the right), its codes as chips in their colours (*Coded*
+  first, a chip's menu as a document's), and **# Code the PDF** at its end. No change to the format contract for it.
+- **Its panels beside a PDF.** The Codes and Retrieve panels are the workspace's, not the document's (no
+  `about: 'document'`), so they already stay open as a PDF is shown, and Codes' counts take the PDF's codings in. A
+  Retrieve row for a PDF's passage opens the PDF there. *As built:* the core's `files.open(path, at)` brought a range
+  into view only in a document; for a file shown as it is it now does as a search match found there does (0213):
+  brought into view once its view offers its places, and marked a moment (`shownFiles.ts`, a range beside a match).
 
-The format contract's `PassageMark.kind` gains `'coding'` (a mark of its code's colour, no underline, something to
-open), a minor version of the format contract; a view that does not know it draws it as a highlight.
+The format contract's `PassageMark.kind` gains `'coding'` (`kuraa.format` 4.2): a mark of its code's colour, lighter,
+underlined, something to open; a view of 4.1 draws it as a highlight.
 
 ### On the host: codings taken, and found
 
@@ -89,10 +98,11 @@ highlights on PDFs are as 0202 left them.
    through the `shown` route, a coding of no code and one of an annotation refused, both counted, the passage retrieved
    at its quote in the PDF's text (its stale place passed over), and a comment on the PDF found there by Recent
    comments.
-2. **Text passages, on the page**: `coding/src/client/shown.ts` (Code in the bar, ⌥⌘U, the code box, the marks and
-   their menu, the PDF coded as a whole), `PassageMark.kind: 'coding'`, the panels beside a PDF. A browser spec: code a
-   passage of a PDF, see it marked, find it in Retrieve, open it from there, remove it. The wiki’s Using Kuraa, where it says what is done in
-   a PDF, says it is coded as a document is.
+2. **Text passages, on the page**: `coding/src/client/shown.ts` (Code in the bar, the code box, the marks and
+   their menu, the PDF coded as a whole), `PassageMark.kind: 'coding'`. *Built:* the browser spec
+   `tests/e2e/pdf-coding.spec.ts` (a passage coded with a new code and another, the same code not given twice, drawn
+   again after a reload, the menu over it, Retrieve beside the PDF, the PDF coded as a whole from its foot, each removed);
+   the wiki's Using Kuraa says a PDF is coded as a document is.
 3. **Areas of a page, for every type** (later, its own record when started): an area drawn on a page (a figure, a table,
    a photograph, a page of a scan with no text) highlighted, commented on or coded. Named as W3C names one: the page and
    a rectangle on it (a FragmentSelector `page=3`, refined by a FragmentSelector of `xywh=` in the page's units). The

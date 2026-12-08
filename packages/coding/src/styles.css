@@ -36,3 +36,10 @@
 .coding-top-code::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kuraa-code); }
 .coding-top-code:hover, .coding-top-code:focus-visible { background: color-mix(in srgb, var(--kuraa-code) 22%, var(--surface, #fff)); }
 .coding-top-count { color: var(--muted, #666); font-size: 11px; }
+/* On a PDF (0509): a row at its foot, its codes as a whole and Code the PDF, over the pages (its layer takes no pointer itself). */
+.coding-shown-row { position: absolute; left: 20px; bottom: 14px; max-width: calc(100% - 140px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: none; }
+.coding-shown-row > * { pointer-events: auto; }
+.coding-shown-row > .coding-top-label { padding: 1px 8px; border-radius: 999px; background: var(--surface, #fff); }
+.coding-shown-begin { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+.coding-shown-begin:hover, .coding-shown-begin:focus-visible { color: inherit; border-color: var(--muted, #888); }
+.coding-shown-row .coding-top-code { box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }

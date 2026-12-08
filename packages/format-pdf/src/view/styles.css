@@ -27,6 +27,8 @@
 .format-pdf-page .format-pdf-marks { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .format-pdf-page .format-pdf-mark { position: absolute; border-radius: var(--r-2); background: color-mix(in srgb, var(--mark) 35%, transparent); mix-blend-mode: multiply; }
 .format-pdf-page .format-pdf-mark-comment { box-shadow: inset 0 -2px 0 var(--mark); }
+/* A coded passage (0509): lighter than a highlight, so that codes over each other still let the text be read; underlined in its code's colour. */
+.format-pdf-page .format-pdf-mark-coding { background: color-mix(in srgb, var(--mark) 16%, transparent); box-shadow: inset 0 -2px 0 var(--mark); }
 /*
  * The caller's layer over each page (0252: a device's ink; 0426 H9): over its text and its links, taking no pointer
  * itself, so the text is still selected and the links followed through it; what is drawn in it takes the pointer where

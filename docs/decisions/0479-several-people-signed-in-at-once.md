@@ -74,7 +74,8 @@ The owner's words are quoted; the rest is how it is to be built.
     two ways);
   - **Sign out…** for the person of the window in front.
 - **The same under your name in the page's header menu**, on every device: the others signed in, to switch to, and
-  **Sign in someone else…**.
+  **Sign in someone else…**. *Moved to Settings › You, beside Sign out…, by
+  [0493](0493-people-out-of-the-workspace-picker.md): the header's menu picks workspaces alone.*
 - **The menu-bar icon's menu** (0244) lists everyone signed in, each opening their window.
 - **A window says whose it is** where more than one person is signed in: their name in its title, and their colour.
 

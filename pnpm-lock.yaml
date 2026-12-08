@@ -903,6 +903,36 @@ importers:
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+      mdast-util-from-markdown:
+        specifier: ^2.1.0
+        version: 2.1.0(supports-color@7.2.0)
+      mdast-util-gfm-footnote:
+        specifier: ^2.1.0
+        version: 2.1.0(supports-color@7.2.0)
+      mdast-util-gfm-strikethrough:
+        specifier: ^2.0.1
+        version: 2.0.1(supports-color@7.2.0)
+      mdast-util-gfm-table:
+        specifier: ^2.0.1
+        version: 2.0.1(supports-color@7.2.0)
+      mdast-util-gfm-task-list-item:
+        specifier: ^2.0.1
+        version: 2.0.1(supports-color@7.2.0)
+      micromark-extension-gfm-footnote:
+        specifier: ^2.1.0
+        version: 2.1.0
+      micromark-extension-gfm-strikethrough:
+        specifier: ^2.1.0
+        version: 2.1.0
+      micromark-extension-gfm-table:
+        specifier: ^2.1.2
+        version: 2.1.2
+      micromark-extension-gfm-task-list-item:
+        specifier: ^2.1.0
+        version: 2.1.0
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

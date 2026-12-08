@@ -212,6 +212,20 @@ kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-w
 /* After a click, no ring on a button, a tab or a link (0462, focusRing.ts): WebKit shows one where focus was moved for
    the person (a dialog's first control) and keeps it there while they click about. A field being typed in keeps its. */
 html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range']), textarea, select, [contenteditable]:not([contenteditable='false'])) { outline: none; }
+/* Scroll bars that take room (scrollBars.ts: a mouse attached, or the system set to show them always) drawn thin and
+   faint, with no track: a thumb only, darker under the pointer. Not hidden until the pointer is over what scrolls, as
+   WebKit never repaints such a bar for a change of the element it scrolls (its :hover, a class): it is drawn as it was
+   when made. Bars drawn over the content (a trackpad on macOS) are the system's, shown only while scrolling, untouched.
+   In :where(), so a component's own rule (a strip with none) wins. */
+:where(html[data-scroll-bars='beside'] :not(.scroll-bar-probe))::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
+:where(html[data-scroll-bars='beside'] :not(.scroll-bar-probe))::-webkit-scrollbar-track,
+:where(html[data-scroll-bars='beside'] :not(.scroll-bar-probe))::-webkit-scrollbar-corner { background: transparent; }
+:where(html[data-scroll-bars='beside'] :not(.scroll-bar-probe))::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text) 16%, transparent); background-clip: padding-box; border: 2px solid transparent; border-radius: var(--r-5); min-height: 32px; }
+:where(html[data-scroll-bars='beside'] :not(.scroll-bar-probe))::-webkit-scrollbar-thumb:hover,
+:where(html[data-scroll-bars='beside'] :not(.scroll-bar-probe))::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--text) 36%, transparent); }
+@supports not selector(::-webkit-scrollbar) {
+  :where(html[data-scroll-bars='beside'] :not(.scroll-bar-probe)) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 16%, transparent) transparent; }
+}
 
 /* --nav: the first column's width, navigation's (0087, 0424): whichever surface is in the navigation region (the
    sidebar, or another) is drawn in it; what is inside is the surface's, styled by its component. */
@@ -765,6 +779,18 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .invite-way .pairing-words { margin: 0; }
 .pairing-words { display: block; margin: 8px 0; padding: var(--sp-12); border: 1px dashed var(--border); border-radius: var(--r-8); font-size: var(--fs-22); font-weight: 600; line-height: 1.3; word-spacing: 0.2em; text-align: center; user-select: all; }
 .pairing-words.done { opacity: 0.45; }
+/* The words used (0518): said in their place, unmistakably; the mark pops in once. */
+.invite-handed { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-16); border: 1px solid var(--accent); border-radius: var(--r-8); background: var(--accent-soft); animation: invite-handed-in 0.25s ease-out; }
+.invite-handed-mark { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--bg); font-size: var(--fs-22); font-weight: 700; line-height: 1; animation: invite-handed-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.invite-handed-text { display: grid; gap: var(--sp-2); min-width: 0; }
+.invite-handed-text strong { font-size: var(--fs-18); }
+.invite-handed-text span { color: var(--muted); font-size: var(--fs-13); }
+.invite-handed[data-state='in'] .invite-handed-mark { animation-name: invite-handed-pop-again; }
+@keyframes invite-handed-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes invite-handed-pop { from { transform: scale(0.3); opacity: 0; } }
+/* Popped again once they are in: another name, so the animation starts over. */
+@keyframes invite-handed-pop-again { from { transform: scale(0.3); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .invite-handed, .invite-handed-mark { animation: none; } }
 /* The row that opens the links made here, and their panel: a section for each state. */
 .invite-links-open { display: flex; align-items: center; gap: var(--sp-8); width: 100%; padding: var(--sp-8) var(--sp-12); text-align: left; }
 .invite-links-open > :first-child { flex: 1; }

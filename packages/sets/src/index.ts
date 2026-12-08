@@ -141,7 +141,7 @@ export const setsFeature = defineHost({
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     // One change of a set's file at a time: each reads it, changes it and writes it, and two at once would lose one.
-    let last: Promise<unknown> = Promise.resolve();
+    const one = ctx.serial();
     // Documents' histories, for the innate columns (0166): what each commit changed kept while the workspace is open.
     const histories = new Histories(ctx);
     const readings: Readings = new Map();
@@ -155,11 +155,6 @@ export const setsFeature = defineHost({
       } catch {
         // Read when a set is shown, as before; said there if it fails.
       }
-    };
-    const one = <T>(fn: () => Promise<T>): Promise<T> => {
-      const next = last.then(fn, fn);
-      last = next.catch(() => undefined);
-      return next;
     };
     const save = async (s: DocumentSet, by?: Person | null) => {
       const file = setFileOf(s.folder);

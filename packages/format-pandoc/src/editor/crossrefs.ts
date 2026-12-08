@@ -1,4 +1,4 @@
-// What a document numbers, numbered as it is written (0496): a labelled figure's and table's caption shown under it,
+// What a document numbers, numbered as it is written (0501): a labelled figure's and table's caption shown under it,
 // "Figure 1: The harbour"; a labelled equation's number beside it; references to them, `@fig-harbour`, drawn as what
 // they refer to by the citation chips (citations.ts), drawn again here as the numbers change. Nothing is written: the
 // numbers are the page's, as the renders' are theirs.

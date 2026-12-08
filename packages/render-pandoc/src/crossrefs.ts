@@ -1,4 +1,4 @@
-// What a document numbers, numbered in its render as the editor numbers it (0496), on Pandoc's tree before it is
+// What a document numbers, numbered in its render as the editor numbers it (0501), on Pandoc's tree before it is
 // written: Quarto's labels, `{#fig-…}`, `{#tbl-…}`, `{#eq-…}`, `{#sec-…}` and the theorem-like `{#thm-…}` and kin, and
 // references to them, `@fig-harbour`, which Pandoc reads as citations and citeproc would take for unknown keys.
 //

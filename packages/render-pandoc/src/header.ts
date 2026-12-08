@@ -23,7 +23,7 @@ export interface HeaderOptions {
   latex: string | null;
   /** Whether it has a title (or a page title) of its own. */
   titled: boolean;
-  /** Lists of figures and of tables at its start (0496: `lof`, `lot`, as Pandoc's LaTeX and Quarto name them). */
+  /** Lists of figures and of tables at its start (0501: `lof`, `lot`, as Pandoc's LaTeX and Quarto name them). */
   lof: boolean;
   lot: boolean;
 }

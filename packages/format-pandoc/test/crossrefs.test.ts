@@ -1,4 +1,4 @@
-// What a document numbers, as the editor numbers it (0496): Quarto's labels read from the document, counted by kind,
+// What a document numbers, as the editor numbers it (0501): Quarto's labels read from the document, counted by kind,
 // a figure's panel's figures lettered, sections by their place; references said as what they refer to.
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown as md } from '../src/index.js';

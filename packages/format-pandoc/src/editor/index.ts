@@ -356,7 +356,7 @@ export const pandocViews: Record<string, NodeLook> = {
   code_block: { kind: 'code', languageAttr: 'info' },
   raw_block: { kind: 'code', language: 'markdown', header: { attr: '', prefix: 'raw' } },
   // Typeset in the page (0495), its TeX shown to be changed.
-  // Its label after `math` (0496: `{#eq-energy}`, numbered and referred to as `@eq-energy`).
+  // Its label after `math` (0501: `{#eq-energy}`, numbered and referred to as `@eq-energy`).
   math_display: { kind: 'code', language: 'latex', header: { attr: 'attrs', prefix: 'math', placeholder: '{#eq-…} to number it' }, typeset: 'tex' },
   raw_inline: { kind: 'atom', attr: 'text', className: 'format-pandoc-raw-inline' },
   citation: { kind: 'atom', attr: 'text', className: 'format-pandoc-citation' },
@@ -391,7 +391,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         ...notes.plugins,
         taskPlugin(false),
         markerPlugin(),
-        // Figures, tables and equations numbered as they are written (0496).
+        // Figures, tables and equations numbered as they are written (0501).
         crossrefPlugin(),
         // Quotation marks by the document's language, dashes and the ellipsis as typed (0274, step 4), where the person wants them.
         ...smartPunctuation({ language: () => ctx.language?.() ?? null, on: () => ctx.typing?.().smartPunctuation ?? true }),

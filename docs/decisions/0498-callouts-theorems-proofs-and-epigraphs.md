@@ -1,7 +1,7 @@
 # 0498 · Callouts, theorems, proofs and epigraphs
 
 Adds to [0439](0439-text-colour-and-alignment-by-named-classes.md) (divs by their classes) and
-[0496](0496-numbered-figures-tables-and-equations.md) (theorems numbered). Blocks of a kind of their own for research
+[0501](0501-numbered-figures-tables-and-equations.md) (theorems numbered). Blocks of a kind of their own for research
 and long-form writing, written as Quarto writes them, drawn as what they are in the editor and in every render.
 
 **Status: built.** The owner asked (2026-12-08) which block types would serve research and long-form writing, and then
@@ -12,7 +12,7 @@ for three of them: *"implement 1, 2, and 6"*, 2 being callouts, theorem-like blo
 | Block | Written |
 |---|---|
 | a callout | `::: {.callout-note}`, and `-tip`, `-warning`, `-caution`, `-important`; a `title="…"` of its own, or a heading at its start as its title |
-| a theorem and its kin | `::: {#thm-line}`, and `lem`, `cor`, `prp`, `cnj`, `def`, `exm`, `exr` (numbered: 0496); a `name="…"`, or a heading at its start as its name |
+| a theorem and its kin | `::: {#thm-line}`, and `lem`, `cor`, `prp`, `cnj`, `def`, `exm`, `exr` (numbered: 0501); a `name="…"`, or a heading at its start as its name |
 | a proof | `::: proof` (or `{.proof name="…"}`) |
 | an epigraph | `::: epigraph`, its last paragraph whose it is |
 
@@ -27,7 +27,7 @@ file and not drawn.
   in italic for a theorem, lemma, corollary, proposition or conjecture (LaTeX's plain style) and upright for a
   definition, example or exercise. A proof begins *Proof.* and ends with ∎. An epigraph is set to the right in
   italic, its last paragraph aligned right.
-- **Numbered as they change.** A theorem's number is the document's (0496's numbering), drawn again when one before
+- **Numbered as they change.** A theorem's number is the document's (0501's numbering), drawn again when one before
   it is added or taken away; `@thm-line` reads *Theorem 2*.
 - **Named by a click.** A click on a callout's title line gives it a title of its own (nothing: its kind's); on a
   theorem's line, its name; its label, shown at its right while the pointer is over it, is changed the same way and
@@ -50,7 +50,7 @@ before the looks (render-pandoc's `blocks.ts`, `shapeBlocks`):
 | | HTML, EPUB | PDF (Typst) | Word |
 |---|---|---|---|
 | callout | a box: a coloured rule at its left, its background, by inline styles; its title bold in its colour | a Typst `#block` so | its title bold in its colour, its text as a quote |
-| theorem | **Theorem 1 (Line).** before its text, italic as in the editor (0496's numbering) | the same | the same |
+| theorem | **Theorem 1 (Line).** before its text, italic as in the editor (0501's numbering) | the same | the same |
 | proof | *Proof.* before it, ∎ at the right of its last line | ∎ pushed to the right (`#h(1fr)`) | ∎ after its text |
 | epigraph | set in from the left by a third, italic, its last paragraph right | `#pad(left: 35%)` | as a quote |
 
@@ -60,7 +60,7 @@ colours `[words]{.orange}`. A title or name, once said in words, is taken out of
 
 ## 4. Not done
 
-- **Not pandoc's or Quarto's own Lua filters.** As in 0496: Kuraa renders with pandoc.wasm and no Lua, and a pass on
+- **Not pandoc's or Quarto's own Lua filters.** As in 0501: Kuraa renders with pandoc.wasm and no Lua, and a pass on
   the tree in TypeScript is what its renders already do for columns, looks and numbers.
 - **No collapsing callouts**, no `appearance="minimal"`: the file keeps them for Quarto.
 - **No remark, solution or exercise-answer blocks**, Quarto's other proof-like kinds; `::: {.remark}` and the like stay

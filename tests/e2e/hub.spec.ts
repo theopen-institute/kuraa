@@ -188,14 +188,14 @@ test('your workspaces on your other devices are offered with none here and in Ad
     await expect(empty).toContainText('Grant from MacBook');
     await expect(empty.getByTestId('empty-yours-sync')).toHaveText('Not connected to MacBook (last connected 2 hours ago). A workspace added there since shows here once it is on.');
 
-    // In Add workspace too: Copy here… closes it and asks first.
+    // In Add workspace too: choosing it closes it and asks first.
     await page.getByTestId('add-workspace-button').click();
     const dialog = page.getByTestId('add-workspace');
     await expect(dialog.getByTestId('add-workspace-yours-sync')).toContainText('Not connected to MacBook');
     await dialog.getByTestId('add-workspace-yours:f00dfeedf00dfeed').click();
     await expect(dialog).toHaveCount(0);
     const ask = page.getByTestId('ask');
-    await expect(ask).toContainText('Copy “Grant” to this device from MacBook? It must be on.');
+    await expect(ask).toContainText('“Grant” is not on this device yet. It will be downloaded from MacBook, which must be on.');
     await ask.getByRole('button', { name: 'Cancel' }).click();
     await expect(ask).toHaveCount(0);
   } finally {

@@ -16,7 +16,7 @@
 //   subtitle: A novel
 //   author: Ada Byron
 //   toc: true               a table of contents
-//   lof: true               a list of figures (0496), and lot: true a list of tables
+//   lof: true               a list of figures (0501), and lot: true a list of tables
 //   numbering: chapters     Chapter 1: …; or sections: 1, 1.1, …
 //   separator: "#"          between documents with no heading between them
 //   style: manuscript       its export style (0471: .kuraa/styles/manuscript/)
@@ -81,7 +81,7 @@ export interface FolderCompile {
   subtitle: string | null;
   author: string | null;
   toc: boolean;
-  /** Lists of the figures and the tables it numbers (0496). */
+  /** Lists of the figures and the tables it numbers (0501). */
   lof: boolean;
   lot: boolean;
   numbering: Numbering | null;

@@ -298,7 +298,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/let w = calc\.min\(size\.width, measure\(image\("[^"]*wide\.png"\)\)\.height \* 1\)/);
   });
 
-  // 0496: figures, tables, equations, sections and theorems numbered, as the editor numbers them, and referred to.
+  // 0501: figures, tables, equations, sections and theorems numbered, as the editor numbers them, and referred to.
   const NUMBERED = '---\nlof: true\nlot: true\n---\n\n# Results {#sec-results}\n\n![A pixel](art/pixel.png){#fig-pixel}\n\n'
     + '| a | b |\n|---|---|\n| 1 | 2 |\n\n: Counts {#tbl-counts}\n\n$$\nE = mc^2\n$$ {#eq-energy}\n\n'
     + '::: {#thm-line}\n## Line\nA line is straight.\n:::\n\n'

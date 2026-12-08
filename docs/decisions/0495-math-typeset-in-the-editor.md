@@ -59,7 +59,7 @@ attribute that makes it display math. An editor module may give the TeX a docume
 ## Not done
 
 - Numbered equations and references to them (`$$ … $$ {#eq-x}`, `@eq-x`): with figures' and tables', in
-  [0496](0496-numbered-figures-tables-and-equations.md).
+  [0501](0501-numbered-figures-tables-and-equations.md).
 - A formula in the line is changed in a dialog, not in place with its formula shown as it is typed.
 - TeX that KaTeX does not read (some of `amsmath`'s environments, packages) is shown as TeX in the editor, though the
   render, through LaTeX, may typeset it.

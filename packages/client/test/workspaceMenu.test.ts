@@ -57,13 +57,15 @@ describe('the workspaces menu', () => {
     expect(pressed).toEqual(['b', 'a']);
   });
 
-  it('offers, apart below them, your workspaces on your other computers (0376), each copied here when chosen; none where nothing may be added', () => {
+  it('offers, apart below them, your workspaces on your other computers (0376), by name in grey italics (0496), each copied here when chosen; none where nothing may be added', () => {
     const opened: string[] = [];
     const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook', 'iPhone'] }];
     const items = menu([], { elsewhere, opened });
     const offered = items.find((i) => i.testid === 'workspace-yours:f00dfeedf00dfeed')!;
     expect(items.indexOf(offered)).toBe(workspaces.length);
-    expect(offered.label).toBe('Copy “Grant” here from MacBook or iPhone…');
+    expect(offered.label).toBe('Grant');
+    expect(offered.muted).toBe(true);
+    expect(offered.title).toBe('Not on this device: on MacBook or iPhone');
     expect(offered.divided).toBe(true);
     offered.run();
     expect(opened).toEqual(['f00dfeedf00dfeed']);

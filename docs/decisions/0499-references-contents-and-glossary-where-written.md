@@ -1,6 +1,6 @@
 # 0499 · References, contents, lists and a glossary where they are written
 
-Adds to [0040](0040-writing-in-the-editor.md) (citations), [0496](0496-numbered-figures-tables-and-equations.md)
+Adds to [0040](0040-writing-in-the-editor.md) (citations), [0501](0501-numbered-figures-tables-and-equations.md)
 (lists of figures and tables) and [0498](0498-callouts-theorems-proofs-and-epigraphs.md) (divs of a kind of their
 own). What a document makes from itself (its bibliography, its contents, its lists, its glossary) placed where the
 writer puts it, shown there in the editor as it will be rendered.
@@ -15,7 +15,7 @@ blocks.
 |---|---|
 | the references | `::: {#refs}` … `:::`: Pandoc's (and Quarto's) place for the bibliography; else it goes at the end, as before |
 | the contents | `::: toc` … `:::`: the headings, levels 1 to 3 |
-| a list of figures, of tables | `::: lof`, `::: lot`: 0496's lists, here rather than at the start (the header's `lof`/`lot` still put them there) |
+| a list of figures, of tables | `::: lof`, `::: lot`: 0501's lists, here rather than at the start (the header's `lof`/`lot` still put them there) |
 | a glossary | `::: glossary` holding a definition list (`Term` / `: Its meaning`); a term referred to as `@gls-mean-free-path` |
 
 What the div holds is its title (`## Contents`, or words); with nothing in it and no heading straight before it, it is
@@ -23,7 +23,7 @@ given one: *Contents*, *References*, *List of Figures*, *List of Tables*. The co
 `{.unlisted}`, one in a callout (its title) or naming a theorem (its name), as 0498 reads those, and the made blocks'
 own. `toc`, `lof`, `lot` and `glossary` are Kuraa's: Quarto keeps them as plain divs, their titles kept, and puts its own
 contents where its header says. A glossary's label is `gls-` and its term's words (`Mean free path`:
-`gls-mean-free-path`), so a reference is written as the term reads; its kind is 0496's, so `@` offers the terms with the
+`gls-mean-free-path`), so a reference is written as the term reads; its kind is 0501's, so `@` offers the terms with the
 document's numbered things.
 
 ## 2. In the editor
@@ -42,15 +42,15 @@ document's numbered things.
 
 ## 3. In renders
 
-On Pandoc's tree, as 0496's and 0498's passes:
+On Pandoc's tree, as 0501's and 0498's passes:
 
 - **The references**: citeproc fills `#refs` where it is; what the div held, its title, is put before it (citeproc
   replaces what it holds).
 - **The contents**: in HTML, EPUB and Word a list of links to the headings, each level within its parent's; in a PDF,
   Typst's outline (with page numbers), three levels deep. Its own title unlisted.
-- **The lists**: 0496's, where `::: lof` and `::: lot` are.
+- **The lists**: 0501's, where `::: lof` and `::: lot` are.
 - **The glossary**: its terms sorted alphabetically (by letter, case and accents aside), each with its label; a
-  reference is the term's words, a link to it (words alone in a PDF, as 0496's references).
+  reference is the term's words, a link to it (words alone in a PDF, as 0501's references).
 
 ## 4. Not done
 

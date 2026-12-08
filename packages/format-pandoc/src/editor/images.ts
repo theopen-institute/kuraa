@@ -196,7 +196,7 @@ class ImageView implements NodeView {
   }
 
   /**
-   * Its label, asked for (0496): `fig-` and its file's name offered for one it has not, kept to a label Quarto reads (letters,
+   * Its label, asked for (0501): `fig-` and its file's name offered for one it has not, kept to a label Quarto reads (letters,
    * digits, `-`, `_`, `fig-` before it if left out); nothing takes it away.
    */
   private label() {
@@ -304,7 +304,7 @@ class ImageView implements NodeView {
     }
     button('Rotate', 'Turn it a quarter clockwise (the picture itself is kept as it is)', 'image-rotate', () => this.rotate());
     button('Describe…', 'Describe the image (its alt text, and its caption when it is alone on its line)', 'image-describe', () => this.describe());
-    // Its label, to number it and refer to it (0496): `{#fig-harbour}`, `@fig-harbour`.
+    // Its label, to number it and refer to it (0501): `{#fig-harbour}`, `@fig-harbour`.
     button('Label…', 'Number it as a figure, to refer to it as @fig-…', 'image-label', () => this.label());
     // Its file, seen whole and zoomed (0209), where it is one of the workspace's.
     if (this.workspaceFile()) button('Open', 'Open the image in a tab, to see it whole and zoom (⌘-click it)', 'image-open', () => this.openFile());

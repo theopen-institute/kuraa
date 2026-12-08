@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@kuraa-writer/blocks-dagitty": "workspace:*",
+    "@kuraa-writer/blocks-mermaid": "workspace:*",
     "@kuraa-writer/device-remarkable": "workspace:*",
     "@kuraa-writer/engine-r": "workspace:*",
     "@kuraa-writer/env-podman": "workspace:*",

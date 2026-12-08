@@ -212,7 +212,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // The style it takes (0471): its header's, else the workspace's default; its settings where the header has none.
   const style = await styleOf(ctx, header.style, fromWorkspace ? posix.dirname(toPosix(relative(workspace, input))).replace(/^\.$/, '') : '', ext, notes);
   const styled = style ? await styleInto(style, ext, { work, meta, read: ctx.read, copy: (p) => provideOwn(join(workspace, p)), notes }) : null;
-  // Figures, tables, equations, sections and theorems numbered, and references to them made words (0496), before
+  // Figures, tables, equations, sections and theorems numbered, and references to them made words (0501), before
   // citeproc, which would take `@fig-harbour` for a key, and before the layout, which lays an equation's number beside it.
   const crossrefs = numberCrossrefs(tree as { blocks?: [] }, { format: ext, lof: o.lof, lot: o.lot });
   if (crossrefs.unknown.length) notes.push(`Nothing in the document is labelled ${crossrefs.unknown.slice(0, 5).map((id) => `#${id}`).join(', ')}${crossrefs.unknown.length > 5 ? ', …' : ''}, so ${crossrefs.unknown.length === 1 ? 'its reference shows' : 'their references show'} as ?@… .`);
@@ -305,7 +305,7 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     // Tables across pages: pandoc puts each table in a figure, which Typst keeps whole, so a table longer than what is
     // left of a page went to the next, leaving its heading alone, and one longer than a page ran off its bottom.
     const typ = join(out, 'document.typ');
-    // Numbered as the other formats number them (0496), in words: Typst's own numbers for figures left out.
+    // Numbered as the other formats number them (0501), in words: Typst's own numbers for figures left out.
     const numbering = crossrefs.numbered ? '#set figure(numbering: none)\n' : '';
     await writeFile(typ, `#show figure.where(kind: table): set block(breakable: true)\n${numbering}\n${await readFile(typ, 'utf8')}`);
     ctx.status('Making the PDF…');

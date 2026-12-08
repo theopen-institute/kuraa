@@ -1,0 +1,10 @@
+{
+  "mermaid": {
+    "version": "12.4.0",
+    "licence": "MIT",
+    "source": "https://github.com/mermaid-js/mermaid",
+    "url": "https://registry.npmjs.org/mermaid/-/mermaid-12.4.0.tgz",
+    "sha512": "j2gvsGUFeS/53WdYLl9H5G2YtMZX9G/PlCvV3E5Pf4j5XSnK19DwazU6wki7OTcKeYKed7+qujRDLhy8NV2zBg==",
+    "bytes": 28052459
+  }
+}

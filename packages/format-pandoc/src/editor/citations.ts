@@ -147,7 +147,7 @@ export function describeEntry(e: BibEntry): string {
 
 /**
  * What a citation chip says: "Smith 2020", "(see Smith 2020, p. 3; 2019)". Unknown keys as @key. A key that is a label
- * the document numbers (0496: `@fig-harbour`) says what it refers to, "Figure 2"; one it lacks, `?@fig-harbour`.
+ * the document numbers (0501: `@fig-harbour`) says what it refers to, "Figure 2"; one it lacks, `?@fig-harbour`.
  */
 export function citationLabel(text: string, bib: Bibliography, refs?: ReadonlyMap<string, Crossref>): { label: string; unknown: string[] } {
   const c = readCitation(text);
@@ -376,7 +376,7 @@ function describeMatch(m: ReferenceMatch): string {
 type Option =
   | { entry: BibEntry; match?: undefined; ref?: undefined; el: HTMLElement }
   | { entry?: undefined; match: ReferenceMatch; ref?: undefined; el: HTMLElement }
-  /** What the document numbers (0496): a figure, table, equation, section or theorem, referred to by its label. */
+  /** What the document numbers (0501): a figure, table, equation, section or theorem, referred to by its label. */
   | { entry?: undefined; match?: undefined; ref: Crossref; el: HTMLElement };
 
 /** The text of a header with `path` among its bibliographies, as a transaction's step; false where the header cannot be read. */

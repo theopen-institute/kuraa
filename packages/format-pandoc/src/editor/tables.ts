@@ -329,7 +329,7 @@ type Ask = EditorContext['ui']['askText'];
 
 /**
  * The table's caption, asked for and written as Pandoc reads one (`: The harbour, 1890–1910`), the way it was written
- * before kept (`Table:`); its label at its end numbers it, as Quarto does (0496: `{#tbl-harbour}`, `@tbl-harbour`).
+ * before kept (`Table:`); its label at its end numbers it, as Quarto does (0501: `{#tbl-harbour}`, `@tbl-harbour`).
  */
 function captionItem(view: EditorView, ask: Ask): MenuItem {
   return {

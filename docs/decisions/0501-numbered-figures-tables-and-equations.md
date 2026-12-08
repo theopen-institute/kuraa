@@ -1,4 +1,4 @@
-# 0496 · Numbered figures, tables and equations, and references to them
+# 0501 · Numbered figures, tables and equations, and references to them
 
 Adds to [0040](0040-writing-in-the-editor.md) (citations), [0130](0130-images-sized-and-placed-and-columns.md)
 (figures) and [0106](0106-compile.md) (Compile); builds on [0495](0495-math-typeset-in-the-editor.md). Quarto's

@@ -1,4 +1,4 @@
-// What a document numbers, and what refers to it, as Quarto has them (0496): a figure, table, equation, section or
+// What a document numbers, and what refers to it, as Quarto has them (0501): a figure, table, equation, section or
 // theorem-like block labelled `{#fig-harbour}`, `{#tbl-…}`, `{#eq-…}`, `{#sec-…}`, `{#thm-…}`, and referred to as a
 // citation of its label, `@fig-harbour`, shown as "Figure 2". The file keeps Quarto's syntax; Kuraa's renders number
 // them as the editor does (render-pandoc's crossrefs.ts, on Pandoc's tree, keeps its own copy of the kinds).

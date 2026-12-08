@@ -22,7 +22,7 @@ export interface CompileRequest {
   author?: string;
   /** A table of contents. */
   toc?: boolean;
-  /** Lists of figures and of tables (0496). */
+  /** Lists of figures and of tables (0501). */
   lof?: boolean;
   lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (1, 1.1, …). */

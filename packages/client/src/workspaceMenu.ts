@@ -11,7 +11,7 @@
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
 // Apart below the workspaces, those you are in that another computer of yours holds and this one does not (0376),
-// each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked. One whose computers
+// each by its name alone in grey italics (0496), downloaded here when chosen, asked first. Nothing is copied unasked. One whose computers
 // are all offline has an icon after its words saying so (0480); under them, while your settings are still arriving
 // here, a line saying so (0461): one added there may not show yet.
 import type { HubWorkspace, YourWorkspace, YoursNow } from './api.js';
@@ -100,7 +100,9 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     ...(s.canAdd ? (s.elsewhere ?? []).map((w, i): ContextItem => {
       const status = offlineStatus(w, s.computers, at);
       return {
-        label: S.workspaceSwitcher.elsewhere(w.name, w.on, w.backups),
+        label: w.name,
+        muted: true,
+        title: S.workspaceSwitcher.elsewhere(w.on, w.backups),
         run: () => act.openHere(w),
         testid: `workspace-yours:${w.id}`,
         divided: i === 0 && s.workspaces.length > 0,

@@ -310,10 +310,23 @@ fn popup_answer(id: Option<String>) {
     }
 }
 
-/// A pop-up menu's items as the page says them (`[{ id, label, disabled?, checked?, keys? } | null]`): id, words,
-/// enabled, checked (None: not a check item), the keys shown at its right (0394). What is not one left out, within the
+/// An item of a pop-up menu as the page says it (`{ id, label, disabled?, checked?, keys?, muted? }`).
+struct PopupEntry {
+    id: String,
+    label: String,
+    enabled: bool,
+    /// None: not a check item.
+    checked: Option<bool>,
+    /// The keys shown at its right (0394).
+    keys: Option<String>,
+    /// Its words in grey italics (popupMenus 1.2, 0496: a workspace of yours not on this device), where the system's
+    /// menus can say so (a Mac's); plain elsewhere.
+    muted: bool,
+}
+
+/// A pop-up menu's items as the page says them, `None` a line between them. What is not one left out, within the
 /// limits.
-type PopupItem = Option<(String, String, bool, Option<bool>, Option<String>)>;
+type PopupItem = Option<PopupEntry>;
 
 /// Keys as the page spells them (`Mod-1`, `Ctrl-Mod-1`) as the system's accelerator (`CmdOrCtrl+1`), shown at an
 /// item's right (0394); None where they are not keys of a letter or a number with modifiers it knows.
@@ -348,7 +361,14 @@ fn popup_items(said: &Value) -> Vec<PopupItem> {
                 return Some(None);
             }
             let keys = i["keys"].as_str().and_then(accelerator);
-            Some(Some((text(&i["id"])?, text(&i["label"])?, !i["disabled"].as_bool().unwrap_or(false), i["checked"].as_bool(), keys)))
+            Some(Some(PopupEntry {
+                id: text(&i["id"])?,
+                label: text(&i["label"])?,
+                enabled: !i["disabled"].as_bool().unwrap_or(false),
+                checked: i["checked"].as_bool(),
+                keys,
+                muted: i["muted"].as_bool().unwrap_or(false),
+            }))
         })
         .collect()
 }
@@ -368,19 +388,26 @@ pub async fn popup(app: &AppHandle, window: tauri::Window, said: &Value) -> Resu
     tauri::async_runtime::spawn_blocking(move || {
         let shown = (|| -> tauri::Result<()> {
             let mut list = Items::new();
+            // Where the muted items are among the menu's own (a line the list leaves out is not one of them).
+            let mut muted = Vec::new();
             for item in &items {
-                match item {
-                    None => {
-                        list.line(&app)?;
-                    }
-                    Some((id, label, enabled, None, keys)) => {
-                        list.item(MenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, keys.as_deref())?);
-                    }
-                    Some((id, label, enabled, Some(checked), keys)) => {
-                        list.item(CheckMenuItem::with_id(&app, format!("{POPUP_PREFIX}{id}"), label, *enabled, *checked, keys.as_deref())?);
-                    }
+                let Some(i) = item else {
+                    list.line(&app)?;
+                    continue;
+                };
+                if i.muted {
+                    muted.push(list.0.len());
                 }
+                let id = format!("{POPUP_PREFIX}{}", i.id);
+                match i.checked {
+                    None => list.item(MenuItem::with_id(&app, id, &i.label, i.enabled, i.keys.as_deref())?),
+                    Some(checked) => list.item(CheckMenuItem::with_id(&app, id, &i.label, i.enabled, checked, i.keys.as_deref())?),
+                };
             }
+            #[cfg(target_os = "macos")]
+            muted_items::next(list.0.len(), muted);
+            #[cfg(not(target_os = "macos"))]
+            let _ = muted;
             // Shown on the main thread, and returns once the menu is closed.
             window.popup_menu_at(&list.submenu(&app, "")?, at)
         })();
@@ -393,6 +420,54 @@ pub async fn popup(app: &AppHandle, window: tauri::Window, said: &Value) -> Resu
         let _ = app.run_on_main_thread(|| popup_answer(None));
     });
     rx.await.map_err(|_| "The menu was not answered.".to_string())
+}
+
+/// A pop-up menu's muted items (0496), in grey italics on a Mac. Tauri's menus take plain words only and keep their
+/// NSMenu to themselves, so the menu is styled as it begins tracking, when the system names it: the next one to, as a
+/// pop-up menu is modal and the menu bar's cannot open while it is. One without the number of items expected is left
+/// as it is.
+#[cfg(target_os = "macos")]
+mod muted_items {
+    use block2::RcBlock;
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{AnyThread, MainThreadMarker};
+    use objc2_app_kit::{NSColor, NSFont, NSFontAttributeName, NSFontDescriptorSymbolicTraits, NSForegroundColorAttributeName, NSMenu, NSMenuDidBeginTrackingNotification};
+    use objc2_foundation::{NSAttributedString, NSDictionary, NSNotification, NSNotificationCenter};
+    use std::ptr::NonNull;
+    use std::sync::{Mutex, Once};
+
+    /// The next pop-up menu's: its number of items, and where the muted ones are among them.
+    static NEXT: Mutex<Option<(usize, Vec<usize>)>> = Mutex::new(None);
+    static WATCH: Once = Once::new();
+
+    /// The menu about to be shown: its muted items styled once it begins tracking. None muted, none waited for.
+    pub fn next(count: usize, muted: Vec<usize>) {
+        *NEXT.lock().unwrap() = (!muted.is_empty()).then_some((count, muted));
+        WATCH.call_once(|| {
+            let block = RcBlock::new(|n: NonNull<NSNotification>| began(unsafe { n.as_ref() }));
+            // Kept for as long as the app runs.
+            let observer = unsafe { NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(NSMenuDidBeginTrackingNotification), None, None, &block) };
+            std::mem::forget(observer);
+        });
+    }
+
+    fn began(n: &NSNotification) {
+        let Some((count, muted)) = NEXT.lock().unwrap().take() else { return };
+        let Some(menu) = n.object().and_then(|o| o.downcast::<NSMenu>().ok()) else { return };
+        if MainThreadMarker::new().is_none() || menu.numberOfItems() as usize != count {
+            return;
+        }
+        let font = NSFont::menuFontOfSize(0.0);
+        let italic = NSFont::fontWithDescriptor_size(&font.fontDescriptor().fontDescriptorWithSymbolicTraits(NSFontDescriptorSymbolicTraits::TraitItalic), 0.0).unwrap_or(font);
+        let grey = NSColor::secondaryLabelColor();
+        let attributes: Retained<NSDictionary<_, AnyObject>> = NSDictionary::from_slices(unsafe { &[NSFontAttributeName, NSForegroundColorAttributeName] }, &[italic.as_ref(), grey.as_ref()]);
+        for i in muted {
+            let Some(item) = menu.itemAtIndex(i as isize) else { continue };
+            let title = unsafe { NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &item.title(), Some(&attributes)) };
+            item.setAttributedTitle(Some(&title));
+        }
+    }
 }
 
 /// The window that has the keys (the key window, on a Mac), if one has: what the menu's choices are for. The menu is

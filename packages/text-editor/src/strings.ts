@@ -91,5 +91,10 @@ export const S = messages('editor', {
     language: 'language',
     editAtom: message('Edit {what}', 'what'),
     doubleClick: 'Double-click to edit',
+    /** Math typeset (0495): its TeX shown to be changed as it is clicked; a formula in the line, double-clicked. */
+    mathTitle: 'Click to change the formula',
+    mathInlineTitle: message('${tex}$ (double-click to edit)', 'tex'),
+    mathCannot: message('This cannot be typeset: {why} (double-click to edit)', 'why'),
+    mathDefines: message('Defines {names}', 'names'),
   },
 });

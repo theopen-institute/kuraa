@@ -19,7 +19,7 @@ export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
-// added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394); notify 1.1: `clear`
+// added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496); notify 1.1: `clear`
 // (0402); menuBar 1.1: an item's `disabled` (0488).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
@@ -191,6 +191,11 @@ export interface PopupMenuItem {
    * show, not to take. @since platform.popupMenus 1.1
    */
   keys?: string;
+  /**
+   * Its words in grey italics, standing apart from the others (0496: a workspace of yours not on this device), where
+   * the system's menus can show them so; plain elsewhere. @since platform.popupMenus 1.2
+   */
+  muted?: boolean;
 }
 
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. */

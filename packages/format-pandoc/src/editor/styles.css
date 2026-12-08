@@ -32,6 +32,22 @@
    from the views' look (its AtomView's `editor-atom`) takes the citation's look too. */
 .format-pandoc-doc .format-pandoc-citation { font: inherit; font-size: 0.92em; background: var(--accent-soft); color: var(--text); padding: 0 0.35em; }
 .format-pandoc-doc .format-pandoc-citation-unknown { background: var(--warn-soft); color: var(--warn); text-decoration: underline dotted; }
+
+/* What the document numbers (0501): a reference to it reads as words ("Figure 2"), in the accent's colour; a labelled
+   figure's or table's caption under it, its number first; an equation's number at its right; a figure's or table's
+   div, its last paragraph its caption. */
+.format-pandoc-doc .format-pandoc-citation.format-pandoc-crossref-ref { background: none; padding: 0; font-size: inherit; color: var(--accent); }
+.format-pandoc-doc .format-pandoc-citation.format-pandoc-crossref-ref.format-pandoc-citation-unknown { color: var(--warn); }
+.format-pandoc-doc .format-pandoc-crossref-caption { display: block; margin: var(--sp-4) 0 var(--sp-8); font: var(--fs-13)/1.45 var(--font); color: var(--muted); text-align: center; white-space: normal; user-select: none; -webkit-user-select: none; }
+.format-pandoc-doc table + .format-pandoc-crossref-caption, .format-pandoc-doc .tableWrapper + .format-pandoc-crossref-caption { margin-top: calc(-1 * var(--sp-8)); margin-bottom: 1em; }
+.format-pandoc-doc .format-pandoc-crossref-number { font-weight: 600; color: var(--text); }
+.format-pandoc-doc .format-pandoc-numbered { position: relative; }
+.format-pandoc-doc .format-pandoc-numbered::after {
+  content: var(--format-pandoc-number); position: absolute; right: var(--sp-12); bottom: var(--sp-12);
+  font: var(--fs-13) var(--font); color: var(--muted); pointer-events: none;
+}
+.format-pandoc-doc .format-pandoc-div-caption { font-size: var(--fs-13); color: var(--muted); text-align: center; }
+.format-pandoc-doc .format-pandoc-div-caption::before { content: attr(data-crossref) " "; font-weight: 600; color: var(--text); }
 .format-pandoc-citation-picker {
   position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 260px; overflow: auto; padding: var(--sp-4);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
@@ -304,3 +320,60 @@
   .format-pandoc-swatch { width: 44px; height: 44px; }
   .format-pandoc-looks-row { min-height: 44px; font-size: var(--fs-15); }
 }
+
+/* Callouts, theorems, proofs and epigraphs (0498, blockdivs.ts): a callout a box in its colour under its title; a theorem
+   its number before its text, italic where LaTeX's plain style is; a proof "Proof." and ∎; an epigraph to the right. */
+.format-pandoc-doc .format-pandoc-box { position: relative; margin: 1em 0; }
+.format-pandoc-doc .format-pandoc-box-body > :first-child { margin-top: 0; }
+.format-pandoc-doc .format-pandoc-box-body > :last-child { margin-bottom: 0; }
+.format-pandoc-doc .format-pandoc-box-head { user-select: none; -webkit-user-select: none; }
+.format-pandoc-doc .format-pandoc-box[data-kind="callout"] {
+  padding: var(--sp-8) var(--sp-12); border-left: 3px solid var(--format-pandoc-box); border-radius: var(--r-5);
+  background: var(--format-pandoc-box-bg);
+}
+.format-pandoc-doc .format-pandoc-box[data-kind="callout"] .format-pandoc-box-head {
+  display: flex; align-items: center; gap: var(--sp-6); margin-bottom: var(--sp-4);
+  font: 600 var(--fs-13)/1.4 var(--font); color: var(--format-pandoc-box);
+}
+.format-pandoc-doc .format-pandoc-box-head svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* A theorem's number runs into its first line, as LaTeX sets it; its label, to refer to it by, at the right. */
+.format-pandoc-doc .format-pandoc-box[data-kind="theorem"] .format-pandoc-box-head { float: left; margin-right: 0.35em; font-weight: 700; font-style: normal; }
+.format-pandoc-doc .format-pandoc-box-label {
+  position: absolute; right: 0; top: -1.5em; font: var(--fs-12) var(--mono); color: var(--muted); cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+.format-pandoc-doc .format-pandoc-box:hover .format-pandoc-box-label, .format-pandoc-doc .format-pandoc-box:focus-within .format-pandoc-box-label { opacity: 1; }
+.format-pandoc-doc .format-pandoc-box[data-kind="callout"] .format-pandoc-box-title, .format-pandoc-doc .format-pandoc-box[data-kind="theorem"] .format-pandoc-box-title { cursor: pointer; }
+.format-pandoc-doc .format-pandoc-box:is([data-theorem="thm"], [data-theorem="lem"], [data-theorem="cor"], [data-theorem="prp"], [data-theorem="cnj"]) .format-pandoc-box-body { font-style: italic; }
+/* A name written as a heading in it (Quarto's other way): in brackets after the number, as the text's size. */
+.format-pandoc-doc .format-pandoc-box[data-kind="theorem"] .format-pandoc-box-body > :is(h1, h2, h3, h4, h5, h6):first-child { font-size: inherit; line-height: inherit; font-weight: 700; font-style: normal; margin: 0; }
+.format-pandoc-doc .format-pandoc-box[data-kind="theorem"] .format-pandoc-box-body > :is(h1, h2, h3, h4, h5, h6):first-child::before { content: "("; }
+.format-pandoc-doc .format-pandoc-box[data-kind="theorem"] .format-pandoc-box-body > :is(h1, h2, h3, h4, h5, h6):first-child::after { content: ")."; }
+.format-pandoc-doc .format-pandoc-div[data-classes~="proof"] { margin: 1em 0; }
+.format-pandoc-doc .format-pandoc-div[data-classes~="proof"] > :first-child::before { content: "Proof. "; font-style: italic; }
+.format-pandoc-doc .format-pandoc-div[data-classes~="proof"] > :last-child::after { content: "∎"; float: right; }
+.format-pandoc-doc .format-pandoc-div[data-classes~="epigraph"] { margin: 1em 0 1.5em 35%; font-style: italic; }
+.format-pandoc-doc .format-pandoc-div[data-classes~="epigraph"] > :last-child:not(:first-child) { text-align: right; font-style: normal; font-size: var(--fs-13); }
+.format-pandoc-doc .format-pandoc-box[data-kind="callout"][data-headed] .format-pandoc-box-head { display: none; }
+.format-pandoc-doc .format-pandoc-box[data-kind="callout"][data-headed] .format-pandoc-box-body > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin: 0 0 var(--sp-4); font: 600 var(--fs-13)/1.4 var(--font); color: var(--format-pandoc-box);
+}
+
+/* What the document makes where it is written (0499, made.ts): its title (what the div holds; the one renders give it
+   shown in its place where it has none), then the list, not edited; a glossary's terms in bold. */
+.format-pandoc-doc .format-pandoc-made { margin: 1em 0; }
+.format-pandoc-doc .format-pandoc-made[data-untitled] .format-pandoc-made-title > p:only-child::before {
+  content: var(--format-pandoc-made-title); font-weight: 700; font-size: 1.25em; color: var(--muted); pointer-events: none;
+}
+.format-pandoc-doc .format-pandoc-made-title > :first-child { margin-top: 0; }
+.format-pandoc-doc .format-pandoc-made-list {
+  border-left: 2px solid var(--border); padding: var(--sp-2) 0 var(--sp-2) var(--sp-12);
+  font-size: 0.92em; user-select: none; -webkit-user-select: none;
+}
+.format-pandoc-doc .format-pandoc-made-entry { padding: 1px 0 1px calc(var(--format-pandoc-made-level, 0) * 1.2em); }
+.format-pandoc-doc .format-pandoc-made-entry[data-pos] { cursor: pointer; }
+.format-pandoc-doc .format-pandoc-made-entry[data-pos]:hover { color: var(--accent); }
+.format-pandoc-doc .format-pandoc-made[data-made="refs"] .format-pandoc-made-entry { padding-left: 1.5em; text-indent: -1.5em; }
+.format-pandoc-doc .format-pandoc-made-unknown { color: var(--warn); }
+.format-pandoc-doc .format-pandoc-made-empty { color: var(--muted); font-style: italic; }
+.format-pandoc-doc .format-pandoc-div[data-classes~="glossary"] dt { font-weight: 700; }

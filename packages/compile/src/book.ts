@@ -152,6 +152,9 @@ export interface BookMeta {
   author?: string | null;
   /** A table of contents. */
   toc?: boolean;
+  /** Lists of figures and of tables (0501). */
+  lof?: boolean;
+  lot?: boolean;
   /** Its top-level headings as chapters (Chapter 1: …), or every heading numbered (pandoc's `number-sections`). */
   numbering?: 'chapters' | 'sections' | null;
   /** Between two documents with no heading between them: a rule (`* * *`, `---`, `___`), or this text, centred. */
@@ -227,6 +230,8 @@ export function joinBook(book: BookMeta | string, parts: readonly BookPart[]): s
   if (meta.subtitle) header.push(`subtitle: ${yaml(meta.subtitle)}`);
   if (meta.author) header.push(`author: ${yaml(meta.author)}`);
   if (meta.toc) header.push('toc: true');
+  if (meta.lof) header.push('lof: true');
+  if (meta.lot) header.push('lot: true');
   if (meta.numbering === 'sections') header.push('number-sections: true');
   if (meta.style) header.push(`style: ${yaml(meta.style)}`);
   if (meta.referenceDoc) header.push(`reference-doc: ${yaml(meta.referenceDoc)}`);

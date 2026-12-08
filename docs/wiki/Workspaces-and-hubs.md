@@ -22,8 +22,9 @@ keeps in sync says so, as those services hold back its files while they upload t
 minutes to open), and **Move it…** moves it into that folder (0103).
 
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
-workspace you are in that another computer of yours holds, and this one does not, is offered as **Copy “…”
-here from …** in the workspaces' menu, naming the devices it would come from, and as **Copy here…** in Settings ›
+workspace you are in that another computer of yours holds, and this one does not, is offered in the workspaces'
+menu by its name alone, in grey italics; pointed at, it names the devices it would come from, and chosen, a dialog
+says it will be downloaded and from where ([0496](../decisions/0496-yours-offered-by-name.md)). It is offered as **Copy here…** in Settings ›
 You › Your workspaces (under *On your other devices*), in Add a workspace and on the page shown with no workspace here
 ([0461](../decisions/0461-your-workspaces-say-how-far-heard.md)). Nothing is copied until you ask. It comes from a
 device connected now if one is, else from the one heard from latest; a device removed in Settings › You is not

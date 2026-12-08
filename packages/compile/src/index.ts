@@ -93,6 +93,8 @@ export const compileFeature = defineHost({
         if ('subtitle' in body) now.subtitle = text(body.subtitle);
         if ('author' in body) now.author = text(body.author);
         if ('toc' in body) now.toc = body.toc === true;
+        if ('lof' in body) now.lof = body.lof === true;
+        if ('lot' in body) now.lot = body.lot === true;
         if ('numbering' in body) now.numbering = body.numbering ?? null;
         if ('separator' in body) now.separator = text(body.separator, 100);
         if ('style' in body) {

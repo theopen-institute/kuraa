@@ -48,6 +48,13 @@
         "group": "editing"
       },
       {
+        "name": "KaTeX",
+        "licence": "MIT",
+        "url": "https://katex.org",
+        "about": "Typesetting math as it is written.",
+        "group": "editing"
+      },
+      {
         "name": "franc",
         "licence": "MIT",
         "url": "https://github.com/wooorm/franc",
@@ -79,6 +86,7 @@
     "emoji-picker-element": "^1.30.0",
     "emoji-picker-element-data": "^1.9.0",
     "franc": "^6.2.0",
+    "katex": "^0.18.10",
     "lucide": "^1.87.0",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.1",

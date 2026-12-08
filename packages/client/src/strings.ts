@@ -1845,21 +1845,22 @@ export const S = {
     askYours: 'Workspaces on your other devices…',
     allSettings: 'Settings…',
     /**
-     * A workspace of yours on another device and not here (0376): chosen, it is copied here (asked first). Said as a
-     * copy from them (0464), not "on" them, which read as if it were on this device already.
+     * A workspace of yours on another device and not here (0376): its name alone in grey italics (0496, in place of
+     * 0464's "Copy … here from …"), this said when pointed at; chosen, it is downloaded here (asked first).
      */
-    elsewhere: (name: string, on: string[], backups: string[] = []) => `Copy ${quote(name)} here from ${on.length ? either(on) : `your backup at ${backups[0] ?? ''}`}…`,
+    elsewhere: (on: string[], backups: string[] = []) => `Not on this device: on ${on.length ? either(on) : `your backup at ${backups[0] ?? ''}`}`,
     /** Its icon's words, where every computer of yours holding it is offline (0480, in place of 0461's line under them). */
     holdersOffline: (on: string[], ago: string | null) => `${list(on)} ${on.length > 1 ? 'are' : 'is'} offline${ago ? ` (last connected ${ago})` : ''}.`,
     /** Where none of your computers holding it answers, or none holds it, it comes from its backup (0445). */
     openHereAsk: (name: string, on: string[], backups: string[] = []) => {
-      if (!on.length) return `Copy ${quote(name)} to this device from your backup at ${backups[0] ?? ''}?`;
+      const what = `${quote(name)} is not on this device yet. It will be downloaded`;
+      if (!on.length) return `${what} from your backup at ${backups[0] ?? ''}.`;
       const from = either(on);
-      if (backups.length) return `Copy ${quote(name)} to this device? It comes from ${from}, or from your backup at ${backups[0]} if ${on.length > 1 ? 'none of them is' : 'it is not'} on.`;
-      return `Copy ${quote(name)} to this device from ${from}? ${on.length > 1 ? 'One of them' : 'It'} must be on.`;
+      if (backups.length) return `${what} from ${from}, or from your backup at ${backups[0]} if ${on.length > 1 ? 'none of them is' : 'it is not'} on.`;
+      return `${what} from ${from}, which must be on.`;
     },
-    openHere: 'Copy here',
-    copying: (name: string, from: string) => `Copying ${quote(name)} from ${from}…`,
+    openHere: 'Download',
+    copying: (name: string, from: string) => `Downloading ${quote(name)} from ${from}…`,
     copied: (name: string, backup?: string) => (backup
       ? `${quote(name)} is on this device now, copied from your backup at ${backup}.`
       : `${quote(name)} is on this device now, and syncs here.`),

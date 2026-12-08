@@ -189,6 +189,9 @@ async function keepForTab(keys: Unsealed): Promise<void> {
   makeBrowserStorage({ scope: seat, shared: false }).tab.set(TAB_KEYS, JSON.stringify(keys));
 }
 
+/** Settings › You › Add a device… › A browser, on a server, in the Kuraa app (0502): this server's address, never its code. */
+const appLink = (): string => `kuraa://settings?section=you&open=add-browser&server=${encodeURIComponent(location.origin)}`;
+
 /** How long a code is shown before a new one: short of the two minutes the server approves one for, to be typed. */
 const CODE_SHOWN_MS = 100_000;
 
@@ -205,6 +208,9 @@ function pair(): void {
       el('p', {}, 'In the Kuraa app on your computer, open ', el('strong', { textContent: 'Settings › You › Add a device… › A browser, on a server' }), ', and give it this server’s address and this code:'),
       el('p', { className: 'key', textContent: location.origin }),
       el('div', { className: 'code', textContent: code, dataset: { testid: 'auth-code' } }),
+      // Where the app is on this computer, a link opens it there (0502), this server's address filled in: the code is
+      // never in it, typed by the person, and the app asks them to approve, naming the server.
+      el('p', {}, el('a', { href: appLink(), textContent: 'Open it in the Kuraa app', dataset: { testid: 'auth-open-app' } }), ' (on this computer), then type the code there.'),
       el('p', { className: 'muted', textContent: 'Signed in here in another browser already? Approve this one from there: your name › Approve a browser.' }),
       el('p', { className: 'muted', textContent: 'Waiting for your approval… A new code shows every two minutes. No one from Kuraa will ever ask you for this code: type it only in your own Kuraa app, now.' }),
       err,

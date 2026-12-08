@@ -3,16 +3,34 @@
 // Asked first (which server, its key, as whom), then approved: your identity, on this computer,
 // vouches for the key of your seat there, and never leaves it. The browser then makes its passkey. Said plainly
 // (0454): the browser waiting and how long ago it asked; its own key named among your devices once approved.
-import { ref } from 'vue';
+import { nextTick, ref, useTemplateRef, watch } from 'vue';
 import type { ServerAsk } from './api.js';
 import type { PersonShell } from './shell.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ person: PersonShell }>();
+const props = defineProps<{
+  person: PersonShell;
+  /**
+   * The server's address, where a link from its sign-in page gave it (0502): filled in, the code left for the person
+   * to type (a link never gives it), and their approval asked as ever, naming the server.
+   */
+  givenAddress?: string;
+}>();
 /** Approved: the browser's present key (0174), if it sent one, and what to call it among your devices (0454). */
 const emit = defineEmits<{ approved: [key: string, name: string] }>();
 const address = ref('');
 const code = ref('');
+const codeField = useTemplateRef<HTMLInputElement>('codeField');
+watch(
+  () => props.givenAddress,
+  async (given) => {
+    if (!given) return;
+    address.value = given;
+    await nextTick();
+    codeField.value?.focus();
+  },
+  { immediate: true },
+);
 const asked = ref<ServerAsk | null>(null);
 const error = ref('');
 const done = ref(false);
@@ -73,7 +91,7 @@ function cancel(): void {
       </label>
       <label class="field">
         <span>{{ S.person.serverCode }}</span>
-        <input v-model="code" placeholder="maple guitar sunset ocean" autocomplete="off" spellcheck="false" data-testid="server-code" @keydown.enter="ask" />
+        <input ref="codeField" v-model="code" placeholder="maple guitar sunset ocean" autocomplete="off" spellcheck="false" data-testid="server-code" @keydown.enter="ask" />
       </label>
       <div class="menu-actions">
         <button type="button" class="primary" :disabled="busy || !address.trim() || !code.trim()" data-testid="server-continue" @click="ask">{{ S.person.serverContinue }}</button>

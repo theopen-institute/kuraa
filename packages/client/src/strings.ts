@@ -135,6 +135,8 @@ export const S = {
     showFormatBar: 'Show the formatting bar',
     hideFormatBar: 'Hide the formatting bar',
     insertTable: 'Insert a table',
+    /** A `kuraa://open` link to the open document, for other apps (0502). */
+    copyLink: 'Copy Kuraa link',
     nextConflict: 'Next conflict',
     settings: 'Settings',
   },
@@ -212,7 +214,10 @@ export const S = {
     noCommand: (id: string) => `A link from another app names a command there is not here: ${id}.`,
     failed: (why: string) => `A link from another app could not be followed: ${why}`,
     allowed: 'Links from other apps may make and add to documents, and run commands, without asking',
-    allowedHint: 'Shortcuts and scripts open kuraa: links; so may any web page. Opening a document is never asked about.',
+    allowedHint: 'Shortcuts and scripts open kuraa: links; so may any web page. Opening a document or Settings is never asked about.',
+    /** The open document's link copied (0502). */
+    copied: (doc: string) => `A link to “${doc}” is on the clipboard: other apps open it in Kuraa.`,
+    notCopied: 'The link could not be put on the clipboard.',
   },
   app: {
     title: 'Kuraa',

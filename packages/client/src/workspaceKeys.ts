@@ -1,56 +1,25 @@
-// Workspaces' keys (decision 0394) and their order (0463). Keys: none at first; in Settings › You a workspace may be given a number, 1 to 9, and its
-// key (⌘ with the number in an app, ⌃⌘ in a browser on a Mac: keys.ts's workspaceKeySpec) then opens it, as choosing
-// it from the workspaces' menu does. A number belongs to one workspace and a workspace has one number: giving a number
-// that is taken moves it.
+// Workspaces' order (decision 0463) and their keys (0394, 0532). The order: the workspaces as the menu, Settings › You
+// and Move to… list them, as you arranged them in Settings › You. The keys follow it, with nothing to set: the first is
+// ⌘1, the second ⌘2, and so on to the ninth (⌘ with the number in an app, ⌃⌘ in a browser on a Mac: keys.ts's
+// workspaceKeySpec); a key opens its workspace as choosing it from the workspaces' menu does.
 //
-// A setting of yours (0205), kept in step among your computers, so that ⌘2 is the same workspace on each of them: a
-// workspace is named by its own id where it syncs (the same on every device that holds it), else by its id on the list
-// of the computer that gave it the key (on another, the workspace listed there by that id, if one is). A number given
-// to a workspace not on this computer opens nothing here. Kept in this browser too, for a host that does not keep your
-// settings.
-//
-// The order (0463): the workspaces as the menu, Settings › You and Move to… list them, as you arranged them in Settings ›
-// You, kept in step as the keys are and naming each workspace as they do. One you never placed (one added since, or
-// first opened on this computer) comes after those you did, in the order they were added here. Moving one here keeps
-// the places of those that are only on your other computers, so arranging the workspaces here leaves theirs as they were.
+// The order is a setting of yours (0205), kept in step among your computers, naming each workspace by its own id where
+// it syncs (the same on every device that holds it), else by its id on the list of the computer that placed it. Kept
+// in this browser too, for a host that does not keep your settings. One you never placed (one added since, or first
+// opened on this computer) comes after those you did, in the order they were added here. Moving one here keeps the
+// places of those that are only on your other computers, so arranging the workspaces here leaves theirs as they were.
 import { computed, ref, type InjectionKey, type Ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HubWorkspace } from './api.js';
 import { keyMatches, WORKSPACE_NUMBERS, workspaceKeySpec } from './keys.js';
 
-/** The workspaces given keys: by number ("1" to "9"), each a workspace's ref (workspaceRef). */
-export type WorkspaceKeys = Record<string, string>;
-
-const KEY = 'kuraa:workspace-keys';
 const ORDER_KEY = 'kuraa:workspace-order';
 
 /** The workspaces as you arranged them (0463): each a workspace's ref (workspaceRef), the first first. */
 export type WorkspaceOrder = string[];
 
-/** What a key names a workspace by: its own id where it syncs, else its id on this list. */
+/** What the order names a workspace by: its own id where it syncs, else its id on this list. */
 export const workspaceRef = (w: Pick<HubWorkspace, 'id' | 'workspace'>): string => w.workspace ?? w.id;
-
-/** Only the numbers 1 to 9, each with a workspace's ref. */
-export function cleanKeys(v: unknown): WorkspaceKeys {
-  const out: WorkspaceKeys = {};
-  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
-  for (const [n, r] of Object.entries(v)) if (/^[1-9]$/.test(n) && typeof r === 'string' && r) out[n] = r;
-  return out;
-}
-
-/** As kept in this browser. */
-export function loadWorkspaceKeys(): WorkspaceKeys {
-  try {
-    return cleanKeys(JSON.parse(browserStorage().local.get(KEY) ?? '{}'));
-  } catch {
-    return {};
-  }
-}
-
-function saveWorkspaceKeys(keys: WorkspaceKeys): void {
-  if (Object.keys(keys).length) browserStorage().local.set(KEY, JSON.stringify(keys));
-  else browserStorage().local.remove(KEY);
-}
 
 /** Only refs, each once, at most MOST_PLACED of them. */
 export function cleanOrder(v: unknown): WorkspaceOrder {
@@ -73,31 +42,10 @@ function saveWorkspaceOrder(order: WorkspaceOrder): void {
   else browserStorage().local.remove(ORDER_KEY);
 }
 
-/** Whether `ref` is this workspace: by its own id, or by its id on this list (a key given before it synced). */
+/** Whether `ref` is this workspace: by its own id, or by its id on this list (placed before it synced). */
 const names = (w: HubWorkspace, r: string) => r === w.workspace || r === w.id;
 
-/** The keys with the workspace `w` given number `n`, or none: `n` taken from whatever had it, `w`'s old number freed. */
-export function assignKey(keys: WorkspaceKeys, w: HubWorkspace, n: number | null): WorkspaceKeys {
-  const out: WorkspaceKeys = {};
-  for (const [k, r] of Object.entries(keys)) if (!names(w, r) && k !== String(n)) out[k] = r;
-  if (n !== null) out[String(n)] = workspaceRef(w);
-  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => Number(a) - Number(b)));
-}
-
-/** The number a workspace on the list has, if any. */
-export function numberOf(keys: WorkspaceKeys, w: HubWorkspace): number | null {
-  const hit = Object.entries(keys).find(([, r]) => names(w, r));
-  return hit ? Number(hit[0]) : null;
-}
-
-/** The workspace on the list a number opens: one whose own id it is first, else one with it as its id here. */
-export function workspaceFor(keys: WorkspaceKeys, n: number, list: HubWorkspace[]): HubWorkspace | undefined {
-  const r = keys[String(n)];
-  if (!r) return undefined;
-  return list.find((w) => w.workspace === r) ?? list.find((w) => w.id === r);
-}
-
-/** Where in the order a workspace is placed, or -1 where it is not: by its own id first, as workspaceFor finds it. */
+/** Where in the order a workspace is placed, or -1 where it is not: by its own id first. */
 function placeOf(order: WorkspaceOrder, w: HubWorkspace): number {
   const own = w.workspace ? order.indexOf(w.workspace) : -1;
   return own >= 0 ? own : order.indexOf(w.id);
@@ -113,8 +61,8 @@ export function ordered(list: readonly HubWorkspace[], order: WorkspaceOrder): H
 
 /**
  * The order with `w` moved to place `to` among the workspaces on the list (as `ordered` shows them): every workspace on
- * the list placed, each named as a key names it now (by its own id where it has one), and the places of those not on
- * the list (on your other computers) kept, those here taking the places those here had.
+ * the list placed, each named by its own id where it has one now, and the places of those not on the list (on your
+ * other computers) kept, those here taking the places those here had.
  */
 export function moveTo(order: WorkspaceOrder, list: readonly HubWorkspace[], w: HubWorkspace, to: number): WorkspaceOrder {
   const shown = ordered(list, order);
@@ -140,10 +88,14 @@ export function moveTo(order: WorkspaceOrder, list: readonly HubWorkspace[], w: 
   return slots.map((r) => r ?? workspaceRef(next[i++]!)).slice(0, MOST_PLACED);
 }
 
-/** What Settings › You, the menu and the shortcuts sheet need of workspaces' keys. */
+/** A workspace's number (0532): its place among the first nine of `list`, 1 first; null after the ninth. */
+export function numberAt(list: readonly HubWorkspace[], w: HubWorkspace): number | null {
+  const at = list.findIndex((x) => x.id === w.id);
+  return at >= 0 && at < WORKSPACE_NUMBERS.length ? at + 1 : null;
+}
+
+/** What Settings › You, the menu and the shortcuts sheet need of workspaces' order and keys. */
 export interface WorkspaceKeysState {
-  /** The workspaces given keys, as they apply here. */
-  keys: Readonly<Ref<WorkspaceKeys>>;
   /** The workspaces on this computer's list (none for a host of one workspace), as arranged (0463). */
   workspaces: Readonly<Ref<HubWorkspace[]>>;
   /** Move a workspace on the list to a place among them (0463): 0 first. */
@@ -152,18 +104,8 @@ export interface WorkspaceKeysState {
   ordered: (list: readonly HubWorkspace[]) => HubWorkspace[];
   /** Whether workspaces have keys here (not in a browser off a Mac). */
   available: boolean;
-  /** A number's key here, as the app spells keys; null where there are none. */
-  spec: (n: number) => string | null;
-  /** The number of a workspace on the list, if it has one. */
-  numberOf: (w: HubWorkspace) => number | null;
-  /** The key of a workspace on the list, if it has one here. */
+  /** The key of a workspace on the list, by its place (0532), if it has one here. */
   keyOf: (w: HubWorkspace) => string | null;
-  /** Give a workspace a number, or none. */
-  set: (w: HubWorkspace, n: number | null) => void;
-  /** Numbers given to workspaces not on this computer's list. */
-  elsewhere: Readonly<Ref<number[]>>;
-  /** Take a number back from whatever has it. */
-  clear: (n: number) => void;
 }
 
 export const WORKSPACE_KEYS: InjectionKey<WorkspaceKeysState> = Symbol('workspace-keys');
@@ -177,21 +119,18 @@ export interface WorkspaceKeysOptions {
   current: () => string | null;
   /** Open a workspace, by its id on the list. */
   open: (id: string) => void;
-  /** The keys changed here: to keep in step (0205). */
-  changed: (keys: WorkspaceKeys) => void;
-  /** The order changed here (0463): likewise. */
+  /** The order changed here (0463): to keep in step (0205). */
   orderChanged: (order: WorkspaceOrder) => void;
 }
 
 export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
-  const keys = ref<WorkspaceKeys>(loadWorkspaceKeys());
   const order = ref<WorkspaceOrder>(loadWorkspaceOrder());
   const spec = (n: number) => workspaceKeySpec(n, o.inBrowser);
   const available = spec(1) !== null;
   // A host of one workspace (its id on the list '') has nothing to switch to.
   const workspaces = computed(() => ordered((o.workspaces() ?? []).filter((w) => w.id !== ''), order.value));
 
-  /** The order as your settings have it now: kept here too. */
+  /** The order as your settings have it now (another computer's change, or this device's own): kept here too. */
   function applyOrder(next: WorkspaceOrder) {
     const clean = cleanOrder(next);
     if (JSON.stringify(clean) === JSON.stringify(order.value)) return;
@@ -199,20 +138,7 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     saveWorkspaceOrder(clean);
   }
 
-  /** The keys as your settings have them now (another computer's change, or this device's own): kept here too. */
-  function apply(next: WorkspaceKeys) {
-    const clean = cleanKeys(next);
-    if (JSON.stringify(clean) === JSON.stringify(keys.value)) return;
-    keys.value = clean;
-    saveWorkspaceKeys(clean);
-  }
-  function change(next: WorkspaceKeys) {
-    apply(next);
-    o.changed(keys.value);
-  }
-
   const state: WorkspaceKeysState = {
-    keys,
     workspaces,
     move: (w, to) => {
       const before = order.value;
@@ -221,24 +147,19 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     },
     ordered: (list) => ordered(list, order.value),
     available,
-    spec,
-    numberOf: (w) => numberOf(keys.value, w),
     keyOf: (w) => {
-      const n = numberOf(keys.value, w);
+      const n = numberAt(workspaces.value, w);
       return n === null ? null : spec(n);
     },
-    set: (w, n) => change(assignKey(keys.value, w, n)),
-    elsewhere: computed(() => Object.keys(keys.value).map(Number).filter((n) => !workspaceFor(keys.value, n, workspaces.value))),
-    clear: (n) => change(Object.fromEntries(Object.entries(keys.value).filter(([k]) => k !== String(n)))),
   };
 
-  /** A key pressed: a workspace's, on the list here, opened (the open one left as it is). True where it was one. */
+  /** A key pressed: the workspace in its place on the list here opened (the open one left as it is). True where it was one. */
   function onKey(e: KeyboardEvent): boolean {
     if (!available) return false;
     for (const n of WORKSPACE_NUMBERS) {
       const s = spec(n);
       if (!s || !keyMatches(e, s)) continue;
-      const w = workspaceFor(keys.value, n, workspaces.value);
+      const w = workspaces.value[n - 1];
       if (!w) return false;
       e.preventDefault();
       if (w.id !== o.current()) o.open(w.id);
@@ -247,12 +168,8 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     return false;
   }
 
-  /** The shortcuts sheet's lines: each workspace on the list with a key, by its number. */
-  const help = computed(() => WORKSPACE_NUMBERS.flatMap((n) => {
-    const w = workspaceFor(keys.value, n, workspaces.value);
-    const s = spec(n);
-    return w && s ? [{ name: w.name, keys: s }] : [];
-  }));
+  /** The shortcuts sheet's lines: the first nine workspaces on the list, each with its key. */
+  const help = computed(() => (available ? workspaces.value.slice(0, WORKSPACE_NUMBERS.length).map((w, i) => ({ name: w.name, keys: spec(i + 1)! })) : []));
 
-  return { state, order, apply, applyOrder, onKey, help };
+  return { state, order, applyOrder, onKey, help };
 }

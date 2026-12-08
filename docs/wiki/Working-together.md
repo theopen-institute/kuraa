@@ -164,7 +164,10 @@ words (Sign in from another device, in its welcome or Settings › You) and you 
 your identity, which says what the device asking is called and, once you say **It’s mine**, vouches for the new one's
 key and hands it your settings (**Not mine** signs nothing, and its words still stand); your identity stays where it is
 ([0454](../decisions/0454-one-place-holds-your-identity.md), [0473](../decisions/0473-the-second-identity-review.md)); for a browser on a server it takes the four words that server's sign-in page shows,
-and vouches for the key the server keeps for you, never giving it your identity; **Remove…** beside one of your devices asks first,
+and vouches for the key the server keeps for you and the browser's own, never giving it your identity. The server is then
+one row among your devices (*On field-server · browser on a server · Safari on macOS*), each browser signing in there
+within it, and several each with a **Remove…** of their own ([0533](../decisions/0533-a-server-and-its-browsers-one-row.md));
+removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your

@@ -443,6 +443,8 @@ export const S = {
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
     removeWhat: 'It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.',
     recentlySeen: (ago: string) => `It was in use ${ago}. Is it really gone?`,
+    /** A server's place removed with the browsers signing in through it (0533). */
+    removeBrowsers: (browsers: string[]) => `${listOf(browsers)} ${browsers.length === 1 ? 'signs' : 'sign'} in there, and ${browsers.length === 1 ? 'is' : 'are'} signed out with it.`,
     elsewhere: 'It is lost or stolen: block it from my workspaces',
     elsewhereWarning: 'Warning: this alone does not shut it out for good.',
     elsewhereWhat: 'It still holds your identity, so whoever has it can sign in as you again. Recover your identity next (Settings › You › Lost a device…) to block it for good.',
@@ -641,10 +643,10 @@ export const S = {
     splitDown: 'Split the pane down',
     back: 'Back, to what this tab showed before',
     forward: 'Forward again',
-    /** A workspace given a key (0394). */
+    /** One of the first nine workspaces, by its key (0532). */
     openWorkspace: (name: string) => `Open ${name}`,
-    /** Given in Settings › You (0394), not here. */
-    workspaceNote: 'given in Settings › You',
+    /** Its key is its place in the workspaces' order (0532), arranged in Settings › You, not here. */
+    workspaceNote: 'by its place in the workspaces menu',
     menu: 'Settings',
     /** ⌥⌘, (0483: Settings at You, as ⌘, opens it), the one Safari lets the page have (0526). */
     preferences: 'Settings, another key for it',
@@ -1832,21 +1834,17 @@ export const S = {
     scheme: 'Appearance',
     schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
   }, 'theme'),
-  /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
+  /** Settings › You › Your workspaces (0463, 0532): their order, which their keys follow. */
   workspaceKeys: messages('core', {
     legend: 'Your workspaces',
     /** The list to arrange, beneath the section's legend (0484). */
     order: 'Workspace order and keys',
-    about: 'The order the workspaces menu lists your workspaces in, and a number from 1 to 9 that opens one: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Both follow you to your other devices.',
-    intro: 'Drag a workspace to where it goes in the menu. The order and the keys follow you to your other devices.',
+    about: 'The order the workspaces menu lists your workspaces in. The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on Windows and Linux; ⌃⌘ in a browser on a Mac). The order follows you to your other devices.',
+    intro: 'Drag a workspace to where it goes in the menu. The first is ⌘1, the second ⌘2, and so on. The order follows you to your other devices.',
     drag: 'Drag to change where it is in the menu',
     up: message('Move {name} up', 'name'),
     down: message('Move {name} down', 'name'),
-    keyOf: message('Key for {name}', 'name'),
-    none: 'None',
     notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
-    elsewhere: message('{key}: a workspace not on this device', 'key'),
-    free: 'Free it',
   }, 'workspaceKeys'),
   /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
   language: messages('core', {

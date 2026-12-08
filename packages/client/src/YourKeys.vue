@@ -7,7 +7,8 @@
 // - your devices, by name, this one first, each other with when it was last seen and Remove… (RemoveDeviceDialog: one
 //   act, asked, named; no key shown outside Keys); Add a device…, a subpanel with a way back, the rest of You hidden
 //   meanwhile (`sub`), which asks where (0435): another computer or phone (your identity copied or shown as words,
-//   0171), or a browser on a server (its sign-in approved here, 0170);
+//   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
+//   browsers signing in there within it (0533: yourDevices.ts);
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
 //   devices are listed), with who is signed in beside you and Sign in someone else… (0479; not in the header's menu);
 // - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
@@ -25,6 +26,7 @@ import type { DeviceAsking, PersonInfo, PersonShell, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
+import { devicesWithBrowsers, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
@@ -60,26 +62,30 @@ const signingOut = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
 
 /**
- * Names for keys no device names (0454: a browser's present key), from your settings; where the host keeps none
- * (0205: the page keeps your settings then), this page's own.
+ * Names for keys no device names (0454: a browser's present key), and which seat each browser signs in through (0533),
+ * from your settings; where the host keeps none (0205: the page keeps your settings then), this page's own.
  */
 const keyNames = shallowRef<Record<string, string>>({});
+const browserSeats = shallowRef<Record<string, string>>({});
 const LOCAL_KEY_NAMES = 'key-names';
-const localKeyNames = (): Record<string, string> => {
+const LOCAL_BROWSER_SEATS = 'browser-seats';
+const localMap = (name: string): Record<string, string> => {
   try {
-    const v = JSON.parse(browserStorage().local.get(LOCAL_KEY_NAMES) ?? '{}') as unknown;
+    const v = JSON.parse(browserStorage().local.get(name) ?? '{}') as unknown;
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
   } catch {
     return {};
   }
 };
-const keptNames = async () => (props.hub ? await props.hub.you().catch(() => null) : null)?.keyNames ?? null;
+/** Your settings as the hub keeps them, or null where it keeps none. */
+const keptYou = async () => (props.hub ? await props.hub.you().catch(() => null) : null);
 /** The device keeping your identity, by its signing key, as your settings say (0454); null: not said. */
 const holder = ref<string | null>(null);
 const load = async () => {
   if (person.value) me.value = await person.value.get();
-  const you = props.hub ? await props.hub.you().catch(() => null) : null;
-  keyNames.value = { ...localKeyNames(), ...(you?.keyNames ?? {}) };
+  const you = await keptYou();
+  keyNames.value = { ...localMap(LOCAL_KEY_NAMES), ...(you?.keyNames ?? {}) };
+  browserSeats.value = { ...localMap(LOCAL_BROWSER_SEATS), ...(you?.browserSeats ?? {}) };
   holder.value = you?.identityHolder ?? null;
   // Kept here alone (made, moved or recovered here): said in your settings, for your other devices to name it.
   const m = me.value;
@@ -88,15 +94,20 @@ const load = async () => {
   }
 };
 
-/** A browser approved here (0454): its present key named among your devices, as it said what it is and where. */
-async function approvedBrowser(key: string, name: string) {
-  const kept = await keptNames();
-  const stored = kept && props.hub ? await props.hub.changeYou({ keyNames: { ...kept, [key]: name } }).then(() => true, () => false) : false;
+/**
+ * A browser approved here (0454): its present key named among your devices, as it said what it is and where, and,
+ * where it signs in through a seat (`seat`, its key), shown within that seat's row (0533). A device added: its name alone.
+ */
+async function approvedBrowser(key: string, name: string, seat?: string) {
+  const you = await keptYou();
+  const change = { keyNames: { ...(you?.keyNames ?? {}), [key]: name }, ...(seat ? { browserSeats: { ...(you?.browserSeats ?? {}), [key]: seat } } : {}) };
+  const stored = you && props.hub ? await props.hub.changeYou(change).then(() => true, () => false) : false;
   if (!stored) {
     try {
-      browserStorage().local.set(LOCAL_KEY_NAMES, JSON.stringify({ ...localKeyNames(), [key]: name }));
+      browserStorage().local.set(LOCAL_KEY_NAMES, JSON.stringify({ ...localMap(LOCAL_KEY_NAMES), [key]: name }));
+      if (seat) browserStorage().local.set(LOCAL_BROWSER_SEATS, JSON.stringify({ ...localMap(LOCAL_BROWSER_SEATS), [key]: seat }));
     } catch {
-      // Not kept: the key is still listed, by its number.
+      // Not kept: the key is still listed, by its number, a row of its own.
     }
   }
   await load();
@@ -180,7 +191,7 @@ const holderKey = computed(() => (me.value?.identity?.keyHere ? me.value.signing
 /** The device keeping it, by name, where it is another of yours known here. */
 const holderName = computed(() => {
   const k = holderKey.value;
-  return k && k !== me.value?.signing ? devices.value.find((d) => d.key === k)?.name ?? null : null;
+  return k && k !== me.value?.signing ? keyRows.value.find((d) => d.key === k)?.name ?? null : null;
 });
 
 /** Move…, on the device keeping it: the words the device to keep it shows, typed here. */
@@ -245,12 +256,11 @@ async function keepOnlyHere() {
 
 // Your devices ---------------------------------------------------------------
 
-type Row = { key: string; name: string; names: string[]; here: boolean; seat: boolean; seen: number | null };
-/** This device first, then the others by when they were last seen. */
-const devices = computed<Row[]>(() => {
+/** Your keys, each a row: this device first, then the others by when they were last seen. */
+const keyRows = computed<KeyRow[]>(() => {
   const m = me.value;
   if (!m?.identity) return [];
-  const rows = m.keys.map((k): Row => ({
+  const rows = m.keys.map((k): KeyRow => ({
     key: k.key,
     names: k.names ?? [],
     name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? keyNames.value[k.key] ?? S.account.unnamed(short(k.key)),
@@ -258,14 +268,30 @@ const devices = computed<Row[]>(() => {
     seat: !!k.held,
     seen: k.seen ?? null,
   }));
-  return rows.sort((a, b) => Number(b.here) - Number(a.here) || (b.seen ?? 0) - (a.seen ?? 0) || a.name.localeCompare(b.name));
+  return rows.sort(byHereAndSeen);
 });
-const facts = (d: Row) => [d.seat ? S.account.seat : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
+const byHereAndSeen = (a: KeyRow, b: KeyRow) => Number(b.here) - Number(a.here) || (b.seen ?? 0) - (a.seen ?? 0) || a.name.localeCompare(b.name);
+/** Your devices: each browser on a server within its server's row (0533), seen when it or a browser of it last was. */
+const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, browserSeats.value).sort(byHereAndSeen));
+/** What a row says beside its name: a seat's one browser by name (several are listed beneath it), and when last seen. */
+const facts = (d: DeviceRow) =>
+  [d.seat ? S.account.seat : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
 
-/** The device being removed, in RemoveDeviceDialog. */
-const removing = shallowRef<Row | null>(null);
+/** The device being removed, in RemoveDeviceDialog: a row, its browsers with it; or one browser of a seat's several. */
+const removing = shallowRef<DeviceRow | null>(null);
 async function removeIt(elsewhere: boolean): Promise<string | null> {
-  return person.value && removing.value ? person.value.revoke(removing.value.key, elsewhere) : null;
+  const r = removing.value;
+  if (!person.value || !r) return null;
+  // The seat first, so its browsers are signed out there, then each browser's own key (its passkey goes with it).
+  for (const key of [r.key, ...r.browsers.map((b) => b.key)]) {
+    const why = await person.value.revoke(key, elsewhere);
+    if (why) return why;
+  }
+  return null;
+}
+function removeBrowser(b: BrowserRow) {
+  removing.value = { key: b.key, name: b.name, names: [], here: false, seat: false, seen: b.seen, browsers: [] };
+  message.value = null;
 }
 async function removed(elsewhere: boolean, recovered: boolean) {
   const name = removing.value?.name ?? '';
@@ -494,6 +520,14 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
                 <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
               </div>
+              <!-- Several browsers signing in through one server (0533): each beneath it, removed alone. -->
+              <ul v-if="d.browsers.length > 1" class="account-browsers">
+                <li v-for="b in d.browsers" :key="b.key" class="account-device-line" :data-testid="`device-browser:${b.label}`">
+                  <span>{{ b.label }}</span>
+                  <span v-if="b.seen" class="menu-facts">{{ S.account.seen(ago(b.seen)) }}</span>
+                  <button type="button" class="account-device-remove" :title="S.account.removeTitle(b.name)" :data-testid="`remove-device:${b.name}`" @click="removeBrowser(b)">{{ S.account.remove }}</button>
+                </li>
+              </ul>
             </li>
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
@@ -613,8 +647,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <p class="menu-facts">{{ S.person.toUseAnother }}</p>
             <div class="menu-actions"><button type="button" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button></div>
           </template>
-          <ul v-if="devices.length > 1" class="person-keys">
-            <li v-for="d in devices" :key="d.key" :data-testid="`key:${d.key.slice(0, 8)}`">{{ d.name }} <code :title="d.key">{{ short(d.key) }}</code></li>
+          <ul v-if="keyRows.length > 1" class="person-keys">
+            <li v-for="d in keyRows" :key="d.key" :data-testid="`key:${d.key.slice(0, 8)}`">{{ d.name }} <code :title="d.key">{{ short(d.key) }}</code></li>
           </ul>
         </details>
       </section>
@@ -622,7 +656,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
     <p v-if="message" :class="['menu-facts', message.ok ? '' : 'person-error']" data-testid="person-status" role="status">{{ message.text }}</p>
     <LostCredentials v-if="recoveredNow && person && !sub" :person="person" />
-    <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :remove="removeIt" :device-key="removing.key" :person="person" :holds="holderKey ? removing.key === holderKey : null" @cancel="removing = null" @removed="removed" />
+    <RemoveDeviceDialog v-if="removing" :name="removing.name" :seen="removing.seen" :browsers="removing.browsers.map((b) => b.label)" :remove="removeIt" :device-key="removing.key" :person="person" :holds="holderKey ? removing.key === holderKey : null" @cancel="removing = null" @removed="removed" />
   </div>
 </template>
 
@@ -641,6 +675,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 .account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }
+.account-browsers { list-style: none; margin: var(--sp-6) 0 0; padding: 0 0 0 var(--sp-16); }
+.account-browsers li { border-bottom: none; padding: var(--sp-2) 0; }
 .account-folded details { margin: 6px 0; }
 .account-folded summary { cursor: pointer; }
 .account-warning { border-left: 3px solid var(--warn); padding-left: 0.75rem; margin: 0.25rem 0 0.75rem; }

@@ -872,7 +872,7 @@ describe('equal members, and forks', () => {
     const dirA = repo();
     const a = await start(dirA, { person: ada });
     // A workspace made now: its genesis names Ada its admin, and is pinned.
-    expect((await a.host.peers!.people()).people).toEqual([{ id: ada.id, role: 'owner', name: 'Ada', devices: [a.host.peers!.node.myKey], you: true }]);
+    expect((await a.host.peers!.people()).people).toEqual([{ id: ada.id, role: 'owner', name: 'Ada', devices: [a.host.peers!.node.myKey], you: true, changes: true }]);
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
     dirs.push(parent);
     const dirB = join(parent, 'notes');
@@ -954,6 +954,10 @@ describe('equal members, and forks', () => {
     // On Bo's device: read only, told so with whom to ask; no file marked for it.
     await until(async () => !(await b.host.peers!.access('notes.md')).canWrite, 15_000, 'read only on Bo’s device');
     expect((await b.host.peers!.access('notes.md')).onlyReading).toEqual(['Ada']);
+    // Nor may he make a file, at the top or in a folder; Ada may.
+    expect(await b.host.peers!.mayMake('')).toBe(false);
+    expect(await b.host.peers!.mayMake('chapters')).toBe(false);
+    expect(await a.host.peers!.mayMake('')).toBe(true);
     expect((await b.host.peers!.marks(['notes.md'])).files.get('notes.md')).toBeUndefined();
     await expect(b.host.peers!.setChanges(bo.id, true)).rejects.toThrow();
     await expect(a.host.peers!.setChanges(ada.id, false)).rejects.toThrow('An admin can always change');
@@ -961,6 +965,7 @@ describe('equal members, and forks', () => {
     // Ticked: Bo may change it.
     await a.host.peers!.setChanges(bo.id, true);
     await until(async () => (await b.host.peers!.access('notes.md')).canWrite, 15_000, 'Bo may change it');
+    expect(await b.host.peers!.mayMake('')).toBe(true);
     // Everyone again: the rule gone, the group emptied (not shown among the groups).
     await a.host.peers!.setChangers('everyone');
     expect((await a.host.peers!.people()).changers).toBe('everyone');

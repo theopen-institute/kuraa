@@ -656,6 +656,9 @@ export const S = {
 
   tree: {
     label: 'Files',
+    /** New file or New folder where you may not make one (0508). */
+    mayNotMake: 'You can read this workspace, but not add to it.',
+    mayNotMakeIn: (folder: string) => `You can’t add files to ${folder}.`,
     newFile: 'New file',
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} ${paths.length === 1 ? 'still points' : 'still point'} to the old place: ${paths.length === 1 ? 'it is' : 'they are'} not yours to change.`,
     newFileMenu: (where: string) => `New file${where}…`,
@@ -736,6 +739,8 @@ export const S = {
   },
 
   addFiles: {
+    /** Files dropped, added or pasted where you may not make one (0508). */
+    mayNot: (folder: string) => (folder ? `Nothing was added: you can’t add files to ${folder}.` : 'Nothing was added: you can read this workspace, but not add to it.'),
     tooLarge: 'it is larger than 50 MB.',
     tooMany: (most: number) => `Nothing was added: more than ${most.toLocaleString()} files at once. Copy a folder that large into the workspace’s folder instead.`,
     title: (n: number) => (n === 1 ? 'Add a large file' : `Add ${n.toLocaleString()} files`),

@@ -66,12 +66,14 @@ other rows.
   rows; ⌥↑ ⌥↓ moving a file, F2, Shift+F10, Delete), and reka's model would mean writing most of the view again, its
   dragging (0161), naming in the row (0310) and touches (0309) with it, for type-ahead, a few lines of `treeKey`, and
   rows drawn only where seen, which waits for a workspace large enough to need it. And the files component would take
-  reka-ui on (0350).
+  reka-ui on (0350). *Overruled by the owner the same day: the tree is on reka-ui's Tree,
+  [0512](0512-the-file-tree-on-reka-ui.md).*
 
 - **proper-lockfile**: it keeps a lock by touching it every few seconds and counts it lost once it misses, which a
   laptop asleep or a phone's app in the background does; it removes a stale lock and makes its own in two steps, the
   race youStore's closes; and graceful-fs and signal-exit are untried on Bare.
-- **The hub's workspaces answered in its own process, not passed to their ports**: not yet. Only the hub's proxy uses
+- **The hub's workspaces answered in its own process, not passed to their ports**: not yet; built since, as
+  [0509](0509-the-hubs-workspaces-in-its-own-process.md), which says how each of these was answered. Only the hub's proxy uses
   a workspace host's port, but a workspace still opening (0103) holds its request's body on Bare, Hocuspocus would be
   given requests by a server that never listens, and closing that server on Bare is untried. Its way: the relay
   (session `server.ts`) answers a request and an upgrade handed to it, a host the hub keeps listens on no port, the

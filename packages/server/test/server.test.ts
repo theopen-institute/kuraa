@@ -367,9 +367,10 @@ describe('a server, run from its folder (0099)', () => {
       ws.onclose = () => done(true);
     });
     expect(closed).toBe(true);
-    // Its workspace's own host, on this computer, takes not the server's access code.
+    // Its workspace's own host takes not the server's access code, and listens on no port of its own (0497): nothing
+    // reaches it past the hub.
     const inner = s.hub.hub.hostOf(w.id)!;
     expect(inner.token).not.toBe(s.hub.token);
-    expect((await fetch(`${inner.url}/api/peers`, { headers: { authorization: `Bearer ${s.hub.token}` } })).status).toBe(401);
+    expect(inner.host.address).toBeNull();
   });
 });

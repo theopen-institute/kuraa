@@ -43,6 +43,8 @@ export interface NewFilesContext {
   refreshTree: () => Promise<void>;
   notice: Ref<Notice | null>;
   person: () => { name: string; email: string; color?: string };
+  /** Whether you may make a file in a folder (0508, mayMake.ts): no blank page, and no files added, where you may not. */
+  mayMakeIn?: (folder: string) => Promise<boolean>;
 }
 
 export function useNewFiles(ctx: NewFilesContext) {
@@ -107,11 +109,17 @@ export function useNewFiles(ctx: NewFilesContext) {
   function newDocument() {
     void ctx.fileActions()?.create(newDocumentFolder.value);
   }
-  /** A blank page at the top, a new document with no file until something is written in it (0097): no row of its own. */
-  function makeBlank() {
+  /**
+   * A blank page at the top, a new document with no file until something is written in it (0097): no row of its own.
+   * None where you may not make a file there (0508: someone who only reads): nothing is open instead.
+   */
+  async function makeBlank(still: () => boolean = () => true) {
+    if (ctx.mayMakeIn && !(await ctx.mayMakeIn(''))) return;
+    // Asked of the host first: made only if it is still wanted.
+    if (!still()) return;
     makingBlank = true;
     try {
-      void ctx.fileActions()?.create('');
+      void ctx.fileActions()?.create('', { checked: true });
     } finally {
       makingBlank = false;
     }
@@ -119,10 +127,11 @@ export function useNewFiles(ctx: NewFilesContext) {
   /** Nothing open: a blank page. */
   function blankPage() {
     if (path.value && drafts.value.has(path.value)) return;
-    makeBlank();
+    void makeBlank();
   }
+  const nothingOpen = () => ctx.ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && !!ctx.fileActions() && !ctx.editingSettings.value;
   watch([ctx.ready, path, ctx.mainView, ctx.mainPage, ctx.fileActions], () => {
-    if (ctx.ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && ctx.fileActions() && !ctx.editingSettings.value) makeBlank();
+    if (nothingOpen()) void makeBlank(nothingOpen);
   });
 
   /** An image, by its type or its name: one to ask about in the dialog (which says if it cannot be added). */
@@ -142,6 +151,11 @@ export function useNewFiles(ctx: NewFilesContext) {
    *   nothing in it too.
    */
   async function addFiles(folder: string, dropped: File[], paths?: string[], emptyFolders: string[] = []): Promise<string[]> {
+    // Where you may not make a file (0508), nothing is sent: no one else would keep it.
+    if (ctx.mayMakeIn && !(await ctx.mayMakeIn(folder))) {
+      notice.value = { kind: 'warn', text: S.addFiles.mayNot(folder ? folder.slice(folder.lastIndexOf('/') + 1) : '') };
+      return [];
+    }
     const asked = api.value;
     const items = dropped.map((file, i) => ({ file, path: paths?.[i] || file.name, i }));
     const empties = emptyFolders.map((path) => ({ path }));

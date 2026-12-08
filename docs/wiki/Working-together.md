@@ -18,6 +18,7 @@ moved to, and prose rewrapped on one side merges with words changed on the other
 pnpm host invite --dir ~/research/notes          # an invite link for one person, for a week, as a member
 pnpm host invite --anyone --forever --dir ~/research/notes   # or for anyone with it, with no expiry
 pnpm host invite --admin --dir ~/research/notes  # who joins by it is an admin
+pnpm host invite --read-only --dir ~/research/notes  # who joins by it only reads (0508)
 # On another device:
 pnpm host join kuraa-invite:… --dir ~/notes      # fetches the workspace
 pnpm host --dir ~/notes --static apps/web/dist
@@ -55,7 +56,10 @@ everything and comments, as theirs, but whatever they change reaches no one else
 are told so, and which admin to ask. Admins can always change things. Whoever joins by a link made before
 the choice can only read until they are ticked. Behind it is an ordinary group (`can-change`) and the
 whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
-where the Default permission names anyone else, it says so and leaves it to that permission.
+where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you
+may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, a
+folder's right-click menu has no New file…, New folder… or Add files…, and files dropped or pasted there
+say so and make nothing.
 
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
 vouched for by someone the workspace has in it; taking someone out takes their computers out, and

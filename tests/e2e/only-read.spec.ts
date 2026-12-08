@@ -4,7 +4,7 @@
 // things, and ticking them lets them change it. On a local DHT.
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,8 @@ test('someone invited to only read is told so, ticked by an admin to change thin
   git(dirA, 'config', 'user.name', 'Ada');
   git(dirA, 'config', 'user.email', 'ada@example.org');
   writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n');
+  mkdirSync(join(dirA, 'drafts'));
+  writeFileSync(join(dirA, 'drafts', 'shore.md'), 'Low water.\n');
   git(dirA, 'add', '-A');
   git(dirA, 'commit', '-q', '-m', 'Initial');
   const peers = { bootstrap: testnet.bootstrap as never };
@@ -62,6 +64,22 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     // Bo reads only: told so, and whom to ask.
     await expect(bo.getByTestId('read-only')).toContainText('You can read this workspace, and comment, but not change it. Ask Ada if you should.', { timeout: 20_000 });
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
+    // Nor offered ＋: nothing he made would be kept. Ada is.
+    await expect(bo.getByTestId('new-menu')).toHaveCount(0, { timeout: 20_000 });
+    await expect(ada.getByTestId('new-menu')).toBeVisible();
+    // Nor, in a folder's menu, New file, New folder or Add files…: what is done to the folder is.
+    const folderMenu = async (page: typeof bo) => {
+      await page.keyboard.press('Escape');
+      await page.locator('.files-tree-dir-row', { hasText: 'drafts' }).click({ button: 'right' });
+      await expect(page.getByTestId('context:rename-folder')).toBeVisible();
+    };
+    await folderMenu(bo);
+    await expect(bo.getByTestId('context:new-file')).toHaveCount(0);
+    await expect(bo.getByTestId('context:new-folder')).toHaveCount(0);
+    await expect(bo.getByTestId('context:add-files')).toHaveCount(0);
+    await folderMenu(ada);
+    await expect(ada.getByTestId('context:new-file')).toBeVisible();
+    await ada.keyboard.press('Escape');
 
     // Ada: the people chosen, Bo unticked, she ticked and fixed (an admin).
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 15_000 }).toBe(2);
@@ -80,6 +98,10 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     await expect(changers.getByTestId('changes:Bo')).toBeChecked();
     await expect(bo.getByTestId('read-only')).toHaveCount(0, { timeout: 20_000 });
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'true');
+    await expect(bo.getByTestId('new-menu')).toBeVisible({ timeout: 20_000 });
+    await folderMenu(bo);
+    await expect(bo.getByTestId('context:new-file')).toBeVisible();
+    await bo.keyboard.press('Escape');
 
     // An invite link says what whoever joins by it can do; an admin's only with Read and change.
     await ada.keyboard.press('Escape');

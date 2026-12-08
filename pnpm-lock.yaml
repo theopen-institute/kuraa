@@ -661,6 +661,18 @@ importers:
 
   packages/component-test:
     dependencies:
+      fs-native-extensions:
+        specifier: 1.6.0
+        version: 1.6.0(bare-url@2.5.8)
+      quickbit-native:
+        specifier: 2.4.9
+        version: 2.4.9(bare-url@2.5.8)
+      rocksdb-native:
+        specifier: 3.21.0
+        version: 3.21.0(bare-abort-controller@1.1.3)(bare-url@2.5.8)
+      simdle-native:
+        specifier: 1.3.10
+        version: 1.3.10(bare-url@2.5.8)
       sodium-native:
         specifier: 5.2.1
         version: 5.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)

@@ -25,10 +25,14 @@
 //
 // A box a component draws itself by something on screen (a menu at the text, a list that follows typing) is placed as
 // the window's popovers are: `placeBy` (./place.ts, Floating UI's, 0497).
+//
+// What a part reads of the host, and reads again, it reads as the core's parts do, through the page's one cache of
+// answers (TanStack Query's, 0363): `useForHost`, and `useForHostPages` for a list a page at a time (./query.ts, 0524).
 import type { FileIcon } from '@kuraa-writer/kernel';
 
 export { COMMON_CLASSES, COMMON_STYLES } from './common.js';
 export { placeBy, type PlaceAt, type PlaceOptions, type Placed } from './place.js';
+export { useForHost, useForHostPages, type ForHost, type ForHostOptions, type ForHostPages, type ForHostPagesOptions } from './query.js';
 
 /** A file's icon (the kernel's), as a format defines it: given here so that feature-ui needs nothing unpublished (0196). */
 export type { FileIcon };

@@ -43,6 +43,18 @@ test('typing markdown formats the text, and the file keeps that markdown', async
   await expect(editor.locator('sub')).toHaveText('2');
   await expect(editor.locator('a[href="https://example.org"]')).toHaveText('site');
   await expect(editor.locator('.format-pandoc-math-inline')).toHaveCount(1);
+  // Typeset in KaTeX's look, its stylesheet scoped as the page was built (0523), and its font found where the build put it.
+  const katex = editor.locator('.editor-typeset .katex').first();
+  await expect(katex).toBeVisible();
+  await expect.poll(() => katex.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('KaTeX_Main');
+  await expect.poll(() => page.evaluate(async () => (await document.fonts.load('1em KaTeX_Main')).length), { timeout: 10_000 }).toBeGreaterThan(0);
+  expect(await page.evaluate(() => {
+    const selectors: string[] = [];
+    for (const sheet of [...document.styleSheets, ...document.adoptedStyleSheets]) {
+      for (const rule of sheet.cssRules) if (rule instanceof CSSStyleRule) selectors.push(rule.selectorText);
+    }
+    return { scoped: selectors.some((s) => s.startsWith('.editor-typeset .katex .mfrac')), bare: selectors.some((s) => s.startsWith('.katex .mfrac')) };
+  })).toEqual({ scoped: true, bare: false });
 
   // Backspace straight after a cue undoes it, leaving the typed markdown.
   await type(' **raw**');

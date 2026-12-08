@@ -7,7 +7,7 @@ import { contribute, contributeOpened, defineHost, ownerOf, route, type Workspac
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
 import { watchComments } from './notices.js';
 import { RECENT } from './routes.js';
-import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, textOf, type Item } from '@kuraa-writer/annotations/contract';
+import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, textForFinding, textOf, type Item } from '@kuraa-writer/annotations/contract';
 
 /**
  * What a search can be narrowed by of a document's comments (Search's point, 0218): `comments`, how many comments are on
@@ -51,13 +51,16 @@ export const commentsFeature = defineHost({
           // Each with whose own file it is in (`person`), which says who wrote it (0136); `by` is the name written
           // inside, which proves nothing: for the client to show only where it knows nobody by that ID.
           const out: { path: string; person: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] = [];
+          // Each document's text, read once for everyone's files beside it: a PDF's as its format reads it (0511).
+          const texts = new Map<string, Promise<string | null>>();
           for (const p of await ctx.list()) {
             const doc = annotationsDocOf(ctx, p);
             const person = ownerOf(p);
             if (!doc || !person) continue;
             const items = readPage(await ctx.read(p));
             if (!items.length) continue;
-            const docText = await ctx.read(doc);
+            if (!texts.has(doc)) texts.set(doc, textForFinding(ctx, doc));
+            const docText = await texts.get(doc)!;
             for (const item of items) {
               const kind = kindOf(item);
               if (kind !== 'comment' && kind !== 'reply') continue;

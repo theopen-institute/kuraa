@@ -193,8 +193,11 @@ export interface MenuItem {
   danger?: boolean;
 }
 
-/** A small menu beside an element (a tag in the margin): a heading, lines about it, and what can be done. Returns how to close it. */
-export function openMenu(at: HTMLElement, o: { title: string; color?: string; lines: string[]; items: MenuItem[] }): () => void {
+/**
+ * A small menu beside an element (a tag in the margin), or a place on the screen (a coded passage on a PDF, 0511): a
+ * heading, lines about it, and what can be done. Returns how to close it.
+ */
+export function openMenu(at: HTMLElement | ScreenBox, o: { title: string; color?: string; lines: string[]; items: MenuItem[] }): () => void {
   const box = el('div', 'annotations-box coding-codemenu');
   box.dataset.testid = 'code-menu';
   box.setAttribute('role', 'menu');
@@ -226,7 +229,7 @@ export function openMenu(at: HTMLElement, o: { title: string; color?: string; li
     box.append(b);
   }
   const outside = (e: MouseEvent) => {
-    if (!(e.target instanceof globalThis.Node) || (!box.contains(e.target) && !at.contains(e.target))) close();
+    if (!(e.target instanceof globalThis.Node) || (!box.contains(e.target) && !(at instanceof HTMLElement && at.contains(e.target)))) close();
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close();

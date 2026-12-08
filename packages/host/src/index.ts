@@ -30,7 +30,7 @@ export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './words.js'
 export { serveStaticFrom } from './http.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
-export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
+export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type SeatServer, type SeatServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
 export { DeviceBudget, SAVING_BATTERY } from './budget.js';
 export { DeviceMemory } from './memory.js';
 export { appPlatform, hostReport, type AppCall, type AppPlatform } from './appPlatform.js';

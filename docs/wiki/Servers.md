@@ -177,6 +177,15 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
 The server keeps a key that signs as each person signed in to it, so whoever runs it could make
 changes in their name; anyone may block their seat under their computers, as a lost laptop is.
 
+What your computers keep sealed in your settings is never opened in a browser on a server, as the server could then
+read it too: your servers' pairings, the credentials your computers share, and which workspaces you are in
+([decision 0539](../decisions/0539-a-browser-on-a-server-says-what-is-sealed.md)). Where they would be, the browser
+says what it may and that the rest is not available while signed in to a server: **Settings › You › Your servers**
+names the server you are on, your role there, and how many other servers you paired; a feature's key it cannot keep
+(Header art's Unsplash key) says whether your computers share one; one it keeps (a backup's token, a tablet's pairing)
+is kept for that server only. Your workspaces are asked of your computers
+([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)).
+
 HTTPS is needed (passkeys need it, and a fixed domain), in one of three ways:
 
 ```sh

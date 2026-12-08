@@ -28,7 +28,7 @@ import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
 
 /**
  * How a seat is its person's: their identity elsewhere vouched for its key (their computer: `vouched`; their browser,
@@ -116,6 +116,8 @@ export interface SeatsOptions {
   server: Hub;
   /** The web client, served by each seat's hub. */
   staticDir?: string;
+  /** This server as a seat's person's Your servers shows it (0539): its name and key, and what it counts them as. */
+  here?: (person: string) => SeatServer | null;
   /** What the server is called, in seats' device names (`On <name>`). */
   name: string;
   /** How seats reach the network: as the server does (its DHT nodes, relays), on no local network. */
@@ -701,6 +703,7 @@ export class Seats {
       // Its person's settings (0384): taken from their computer where they approved the seat from one; founded by their
       // browser's key, once they confirm, where they only use a browser. A seat from before 0174 (`held`) keeps none.
       ...(e.kind === 'held' ? {} : { you: { dir: join(dir, 'you'), seat: { found: e.kind === 'browser', source: () => this.youSource(id) } } }),
+      ...(this.o.here ? { seatServer: () => this.o.here!(e.person) } : {}),
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });
     this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });

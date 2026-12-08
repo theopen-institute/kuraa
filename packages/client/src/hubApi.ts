@@ -40,6 +40,15 @@ export interface YourServer {
   recovered?: boolean;
 }
 
+/**
+ * Your servers as a browser signed in to a server is told them (0539): the server it is on (as it names itself, and
+ * what it counts you as) and whether you paired it, and how many others you did; the rest is sealed for your computers.
+ */
+export interface SeatServers {
+  here: { key: string; name: string; role: 'owner' | 'admin' | null; paired: boolean } | null;
+  others: number;
+}
+
 /** A repository that could be made for a new workspace's backup (0466): a box in Add a workspace. */
 export interface BackupOffer {
   /** What it is asked for by (`sync-git.git@github.com`). */
@@ -431,6 +440,16 @@ export class HubApi extends HostApi {
   }
 
   /** The servers paired with you (0442); null where this host keeps no settings of yours. */
+  /** In a browser signed in to a server (0539): what it may know of your servers; null anywhere else. */
+  async seatServers(): Promise<SeatServers | null> {
+    try {
+      return (await this.json<{ seat?: SeatServers }>('/hub/api/servers')).seat ?? null;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
   async yourServers(): Promise<YourServer[] | null> {
     try {
       return (await this.json<{ servers: YourServer[] }>('/hub/api/servers')).servers;

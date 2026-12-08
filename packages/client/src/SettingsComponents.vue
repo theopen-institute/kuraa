@@ -598,7 +598,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                         <!-- Its credentials (0417's credentials step), yours whether or not a workspace has it on: each in a subpanel, as a device's. -->
                         <template v-if="tier === 'you'">
                           <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-links" :data-testid="`feature-key-${c.name}`">
-                            <span class="component-about">{{ c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
+                            <span class="component-about">{{ c.seat && !c.seat.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
                             <button type="button" class="link" :data-testid="`open-feature-key-${c.name}`" @click="sub = { kind: 'feature-key', id: c.name }">{{ S.components.featureKey(c.credential.label) }} ›</button>
                           </span>
                         </template>

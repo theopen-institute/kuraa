@@ -318,6 +318,11 @@ export interface CredentialView {
   credential: { label: string; placeholder: string | null; help: string | null; reach: string | null; user: { label: string; placeholder?: string } | null };
   account: { name: string; limits?: string } | null;
   sharing: CredentialSharing | null;
+  /**
+   * In a browser signed in to a server (0539): whether it is kept here (the server's, for you), and whether your
+   * computers share one, sealed for them alone; absent anywhere else.
+   */
+  seat?: { here: boolean; onComputers: boolean };
 }
 
 export interface CredentialsInfo {

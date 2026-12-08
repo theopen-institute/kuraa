@@ -14,7 +14,7 @@ import { vouchMessage } from '../src/peers/records.js';
 import { WaitingSigner, type PresentVouch } from '../src/peers/present.js';
 import { yoursAskMessage, yoursNonce, type YoursAsk } from '../src/peers/yoursAsk.js';
 import { forSeat, type YouKeeper } from '../src/youStore.js';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub, type SeatServer, type SeatServers } from '../src/index.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -73,7 +73,7 @@ async function computer(ada: Person, name: string) {
 }
 
 /** A seat of Ada's on a server, approved from her laptop: its key held by the server; a present key in her browser. */
-async function seat(ada: Person, source: Parameters<typeof forSeat>[0]) {
+async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServer?: () => SeatServer | null) {
   const home = temp('kuraa-seat-yours-seat-');
   const signing = crypto.keyPair();
   const browser = crypto.keyPair();
@@ -86,6 +86,7 @@ async function seat(ada: Person, source: Parameters<typeof forSeat>[0]) {
   const h = await startHub({
     defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
     you: { dir: join(home, 'you'), seat: { found: false, source: async () => forSeat(source) } }, hosts: { timings: FAST },
+    ...(seatServer ? { seatServer } : {}),
     peers: {
       bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name, { held: true }),
       heldByServer: true, present: { signer, vouches: [present] }, lan: false, computer: 'seat:test',
@@ -219,6 +220,31 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       // Too old.
       const old = { ...base, at: Date.now() - 10 * 60_000, nonce: yoursNonce() };
       await expect(peers.yours.ask(link, { ...old, key: hex(s.browser), signature: crypto.sign(yoursAskMessage(peers.node.myKey, old), s.browser.secretKey).toString('hex') })).rejects.toThrow(/too long ago/);
+    } finally {
+      await s.stop();
+    }
+  });
+});
+
+describe('a seat says what it may of your servers (0539)', () => {
+  it('names the server it is on and your role there, counts the others, and does nothing with them', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const here = 'ab'.repeat(32);
+    // Two servers paired on the laptop (their entries sealed there: what each holds is nothing a seat reads).
+    await laptop.you.changeServers({ [here]: 'sealed-here', ['cd'.repeat(32)]: 'sealed-other' });
+    const s = await seat(ada, (await laptop.you.source())!, () => ({ name: 'docs.example.org', key: here, role: 'owner' }));
+    try {
+      let got: { servers: null; seat: SeatServers } | undefined;
+      await until(async () => {
+        const r = await s.call<NonNullable<typeof got>>('/hub/api/servers');
+        got = r.status === 200 ? r.body : undefined;
+        return !!got?.seat.here?.paired;
+      }, 60_000, 'the seat to have Ada’s settings, her servers listed in them');
+      expect(got).toEqual({ servers: null, seat: { here: { name: 'docs.example.org', key: here, role: 'owner', paired: true }, others: 1 } });
+      // The rest stays the app's on her computers.
+      expect((await s.call(`/hub/api/servers/${here}/people`)).status).toBe(403);
+      expect((await s.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: 'a b c' }) })).status).toBe(403);
     } finally {
       await s.stop();
     }

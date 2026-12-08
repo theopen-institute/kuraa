@@ -3,7 +3,7 @@
 // the type's `semantics.code` (0428 §3).
 import type { NodeLook } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
-import { Selection, TextSelection } from 'prosemirror-state';
+import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import { Compartment } from '@codemirror/state';
 import type { EditorView as PMView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, type ViewUpdate, type KeyBinding } from '@codemirror/view';
@@ -103,8 +103,6 @@ class CodeView implements NodeView {
   private runner: DocumentRunner | null = null;
   private actions: HTMLElement | null = null;
   private output: HTMLElement | null = null;
-  /** Delete, at the header's right: shown only where the document can be changed. */
-  private deleteBtn: HTMLButtonElement;
   private unsubscribe: (() => void) | null = null;
   /** What draws its run controls and output (0322), how to stop that, and who is told as it changes. */
   private drawnBy: CodeChunkDrawer | null = null;
@@ -159,7 +157,16 @@ class CodeView implements NodeView {
       this.label = Object.assign(document.createElement('span'), { className: 'editor-code-node-label', textContent: h.prefix });
       header.append(this.label);
     }
-    // At the header's right: a chunk's run controls (a component's to draw), then Copy and Delete, which every block has.
+    // A press on the header, not on what is in it to use, selects the whole block: Delete takes it away, typing replaces it.
+    header.title = S.code.headerTitle;
+    header.dataset.testid = 'code-header';
+    header.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || (e.target as Element | null)?.closest?.('input, button, a, select, textarea, label')) return;
+      if (this.actions?.contains(e.target as Node)) return;
+      e.preventDefault();
+      this.selectWhole();
+    });
+    // At the header's right: a chunk's run controls (a component's to draw), then Copy, which every block has.
     const tools = document.createElement('span');
     tools.className = 'editor-code-node-tools';
     this.code = ctx.code;
@@ -168,8 +175,7 @@ class CodeView implements NodeView {
       this.actions = document.createElement('span');
       tools.append(this.actions);
     }
-    this.deleteBtn = this.deleteButton();
-    tools.append(this.copyButton(), this.deleteBtn);
+    tools.append(this.copyButton());
     header.append(tools);
     this.dom.append(header);
 
@@ -705,32 +711,24 @@ class CodeView implements NodeView {
     return b;
   }
 
-  /** Delete: the whole block, code and header, gone from the document (⌘Z brings it back). */
-  private deleteButton(): HTMLButtonElement {
-    const b = this.button(S.common.delete, S.code.deleteTitle, () => this.remove(false), 'editor-chunk-delete');
-    b.dataset.testid = 'code-delete';
-    b.hidden = !this.isEditable;
-    return b;
+  /**
+   * The whole block selected, code and header, as the document's: Delete or Backspace takes it away, typing puts what
+   * is typed in its place (ProseMirror's own, for a selected block), ⌘C copies it, and Undo brings it back.
+   */
+  private selectWhole(): void {
+    const pos = this.getPos();
+    if (pos === undefined) return;
+    this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
+    this.view.focus();
   }
 
-  /**
-   * The block taken out of the document; the cursor where it was. Where it was its parent's only block, or `typeHere`
-   * (Backspace in an empty block), an empty paragraph takes its place, to type in.
-   */
-  private remove(typeHere: boolean): boolean {
+  /** Backspace in an empty block: the block taken away, an empty paragraph in its place, to type in. */
+  private remove(): boolean {
     const pos = this.getPos();
-    if (pos === undefined || !this.view.editable) return false;
-    const { state } = this.view;
-    const $pos = state.doc.resolve(pos);
-    const block = defaultBlock(state.schema);
-    const tr = state.tr;
-    if (block && (typeHere || $pos.parent.childCount === 1)) {
-      tr.replaceWith(pos, pos + this.node.nodeSize, block.create());
-      tr.setSelection(TextSelection.create(tr.doc, pos + 1));
-    } else {
-      tr.delete(pos, pos + this.node.nodeSize);
-      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1));
-    }
+    const block = defaultBlock(this.view.state.schema);
+    if (pos === undefined || !block || !this.view.editable) return false;
+    const tr = this.view.state.tr.replaceWith(pos, pos + this.node.nodeSize, block.create());
+    tr.setSelection(TextSelection.create(tr.doc, pos + 1));
     this.view.dispatch(tr.scrollIntoView());
     this.view.focus();
     return true;
@@ -741,7 +739,6 @@ class CodeView implements NodeView {
     const now = this.view.editable;
     if (now === this.isEditable) return;
     this.isEditable = now;
-    this.deleteBtn.hidden = !now;
     // No longer theirs to change: its drawing, not its editor (0475).
     if (!now && this.visual) this.closeVisual();
     this.showSwitch();
@@ -791,7 +788,7 @@ class CodeView implements NodeView {
       { key: CODE_RUN_KEYS.line, run: () => (this.drawnBy && this.runnable() ? this.runLine() : this.exitBelow()) },
       { key: CODE_RUN_KEYS.chunk, run: () => this.runChunk() },
       // Backspace in a block with nothing in it takes the block away, as in a word processor's empty list item.
-      { key: 'Backspace', run: () => this.cm.state.doc.length === 0 && this.remove(true) },
+      { key: 'Backspace', run: () => this.cm.state.doc.length === 0 && this.remove() },
       {
         // The markdown cue: a closing fence on the last line, then Enter, ends the block.
         key: 'Enter',
@@ -907,7 +904,9 @@ class CodeView implements NodeView {
     return true;
   }
 
-  selectNode() { this.cm.focus(); }
+  /** Selected whole (its header pressed, or a selection that takes in only it): outlined, its code not focused. */
+  selectNode() { this.dom.classList.add('ProseMirror-selectednode'); }
+  deselectNode() { this.dom.classList.remove('ProseMirror-selectednode'); }
   stopEvent(e: Event) { return this.dom.contains(e.target as Node) && !(e.type === 'mousedown' && e.target === this.dom); }
   ignoreMutation() { return true; }
   destroy() {

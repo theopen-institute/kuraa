@@ -82,7 +82,6 @@
     },
     "editor": {
       "code.copyTitle": "Copy all of this code",
-      "code.deleteTitle": "Delete this block (Undo brings it back)",
       "code.doubleClick": "Double-click to edit",
       "code.download": "Download",
       "code.downloading": "Downloading…",
@@ -90,6 +89,7 @@
       "code.drawingTitle": "Click to change what it draws, or to delete it",
       "code.drawingUnreadable": "What was drawn could not be shown.",
       "code.editAtom": "Edit {what}",
+      "code.headerTitle": "Click to select the whole block: Delete takes it away, typing replaces it",
       "code.language": "language",
       "code.mathCannot": "This cannot be typeset: {why} (double-click to edit)",
       "code.mathDefines": "Defines {names}",

@@ -103,7 +103,7 @@ export type AddRequest =
 export type AddAnswer =
   | { t: 'joining' }
   | { t: 'claimed'; role: ServerPeopleRole }
-  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }
+  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string }
   | { t: 'words'; code: string; expires: number }
   | { t: 'done' }
   | { t: 'refused'; message: string };

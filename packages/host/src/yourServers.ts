@@ -75,6 +75,8 @@ export interface ServerStatusShown {
   role: ServerPeopleRole | null;
   /** Why it was not reached; or, reached, what it refused (anything but your having no role there). */
   why?: string;
+  /** The release it runs, as it last said (none: one that does not say, or never said it to you). */
+  release?: string;
 }
 
 /** Your settings' store, as far as servers go: null where it is not open here. */
@@ -152,6 +154,8 @@ export class YourServers {
   private readonly heard = new Map<string, { at: number; why?: string }>();
   /** What each server (by its DHT key) last said of its owner and admins, and when (0528): shown again within the minute. */
   private readonly saidPeople = new Map<string, { at: number; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }>();
+  /** The release each server (by its DHT key) last said it runs, with its people: shown beside its name. */
+  private readonly releases = new Map<string, string>();
   /** The DHT node held between requests (0528), let go of WARM_MS after the last; none once closed. */
   private warm: { held: Promise<(() => Promise<void>) | null>; timer?: NodeJS.Timeout } | null = null;
   private closed = false;
@@ -234,7 +238,10 @@ export class YourServers {
       const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person), ...(ms ? { ms } : {}) });
       const at = Date.now();
       this.heard.set(s.at, { at });
-      if (a.t === 'people') this.saidPeople.set(s.at, { at, owner: a.owner, admins: a.admins, you: a.you });
+      if (a.t === 'people') {
+        this.saidPeople.set(s.at, { at, owner: a.owner, admins: a.admins, you: a.you });
+        if (typeof a.release === 'string' && a.release) this.releases.set(s.at, a.release.slice(0, 40));
+      }
       return a;
     } catch (e) {
       this.saidPeople.delete(s.at);
@@ -423,9 +430,13 @@ export class YourServers {
    */
   async status(serverKey: string): Promise<ServerStatusShown> {
     const o = await this.one(serverKey);
+    const withRelease = (st: ServerStatusShown): ServerStatusShown => {
+      const release = this.releases.get(o.s.at);
+      return release ? { ...st, release } : st;
+    };
     const h = this.heard.get(o.s.at);
     if (h && Date.now() - h.at < REACHED_MS && !(h.why && /not this server’s owner/.test(h.why))) {
-      return { reached: true, role: o.s.role ?? null, ...(h.why ? { why: h.why } : {}) };
+      return withRelease({ reached: true, role: o.s.role ?? null, ...(h.why ? { why: h.why } : {}) });
     }
     let role: ServerPeopleRole | null = o.s.role ?? null;
     let out: ServerStatusShown;
@@ -435,14 +446,14 @@ export class YourServers {
       out = { reached: true, role };
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
-      if (e.status >= 500) return { reached: false, role, why: e.message };
+      if (e.status >= 500) return withRelease({ reached: false, role, why: e.message });
       if (/not this server’s owner/.test(e.message)) {
         role = null;
         out = { reached: true, role };
       } else out = { reached: true, role, why: e.message };
     }
     await this.keepRole(o, o.s, role).catch((e: Error) => this.o.log(`your servers: ${o.s.name}’s role not kept: ${e.message}`));
-    return out;
+    return withRelease(out);
   }
 
   /** Words making whoever types them an admin of a server of yours (0451): its owner's, to pass on. */

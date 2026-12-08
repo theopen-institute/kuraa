@@ -5,7 +5,7 @@
 // `kuraa-host server pair` shows on it (making you its owner where it has none, else an admin) or its owner passes on.
 // Shown where this device keeps your settings, as Your workspaces is, its card too; asked of the hub as You opens.
 //
-// A dot beside each name says whether it is reached (0520): each asked as You opens, and once paired; one not reached
+// A dot beside each name says whether it is reached (0520), and a tag the release it runs, as it said then: each asked as You opens, and once paired; one not reached
 // says so (*not reached · check again*), and is asked again when that is clicked, the tag saying *checking…* meanwhile.
 //
 // In a browser signed in to a server (a seat, 0539), which never opens them: the server it is on, what it counts you as
@@ -35,6 +35,9 @@ onMounted(async () => {
 
 /** Whether each is reached (0520), by key: absent or `checking` while asked. */
 const status = ref<Record<string, YourServerStatus | 'checking'>>({});
+/** The release each runs, as it last said with its status: kept while it is asked again. */
+const releases = ref<Record<string, string>>({});
+const release = (key: string): string | null => releases.value[key] ?? null;
 
 /** One asked whether it is reached; the role it says shown, as the hub keeps it. */
 async function check(key: string) {
@@ -47,6 +50,7 @@ async function check(key: string) {
     st = { reached: false, role: servers.value?.find((x) => x.key === key)?.role ?? null, why: e instanceof Error ? e.message : String(e) };
   }
   status.value[key] = st;
+  if (st.release) releases.value[key] = st.release;
   if (servers.value?.some((x) => x.key === key && x.role !== st.role)) {
     servers.value = servers.value.map((x) => (x.key === key ? { ...x, role: st.role } : x));
   }
@@ -216,6 +220,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           <span class="your-server-name">
             <span :class="['device-dot', dot(s.key).class]" role="img" :aria-label="dot(s.key).label" :title="dot(s.key).label" :data-testid="`your-server-status:${s.name}`" :data-status="dot(s.key).class" />{{ s.name }}
             <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
+            <span v-if="release(s.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(s.key)!)" :data-testid="`your-server-release:${s.name}`">{{ release(s.key) }}</span>
             <button v-if="rechecking[s.key]" type="button" class="device-tag warn" disabled aria-busy="true" :title="S.yourServers.checking" :data-testid="`your-server-unreached:${s.name}`">{{ S.yourServers.checkingAgain }}</button>
             <button v-else-if="unreached(s.key)" type="button" class="device-tag warn" :title="S.yourServers.notReachedAbout(unreached(s.key)!.why ?? '')" :data-testid="`your-server-unreached:${s.name}`" @click="checkAgain(s.key)">{{ S.yourServers.notReachedCheck }}</button>
             <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole" :data-testid="`your-server-recovered:${s.name}`">{{ S.yourServers.recovered }}</span>

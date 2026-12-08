@@ -31,6 +31,8 @@ export interface PairedOptions {
    * so removed asks nothing more as its person.
    */
   keyRevoked?: (key: string) => Promise<boolean>;
+  /** The release it runs (none: from the repository), said with its people to its owner and admins (Settings › You). */
+  release?: string | null;
   log?: (m: string) => void;
 }
 
@@ -250,7 +252,7 @@ export class Paired {
       return { t: 'claimed', role: got };
     }
     if (!role) return { t: 'refused', message: NO_ROLE };
-    if (r.t === 'people') return { t: 'people', ...this.people.list(), you: role };
+    if (r.t === 'people') return { t: 'people', ...this.people.list(), you: role, ...(this.o.release ? { release: this.o.release } : {}) };
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
     if (r.t === 'remove-admin' && r.id === me.id) {
       await this.people.remove(me.id);

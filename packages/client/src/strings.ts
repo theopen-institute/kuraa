@@ -960,6 +960,7 @@ export const S = {
     /** Your role on a server (0451), beside its name; none (it said so, or it was paired before 0456): pair it again. */
     role: (role: 'owner' | 'admin' | null) => (role === 'owner' ? 'owner' : role === 'admin' ? 'admin' : 'not paired'),
     noRoleAbout: 'This server no longer counts you as its owner or an admin: pair it again to hand it workspaces.',
+    releaseTitle: (version: string) => `It runs Kuraa ${version}`,
     /** Since your identity was recovered (0473 M9), until you look at its people. */
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Open People… and take off anyone you do not know.',

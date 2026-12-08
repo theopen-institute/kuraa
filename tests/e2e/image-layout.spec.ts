@@ -343,6 +343,8 @@ test('an image copied gives other apps its picture as shown; pasted into this wo
   await paste(written.html.replace(/&quot;print&quot;:&quot;[^&]*&quot;/, '&quot;print&quot;:&quot;0:0&quot;'));
   const dialog = page.getByTestId('add-images');
   await expect(dialog.getByTestId('add-image-alt')).toHaveValue('The coast');
+  // Enter adds it once its picture is read (the button enabled then): before, it does nothing.
+  await expect(dialog.getByTestId('add-images-ok')).toBeEnabled();
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
   await expect.poll(saved(otherFile)).toMatch(/!\[The coast\]\(other\.md\.files\/blue\.png\)\{width=50%\}/);

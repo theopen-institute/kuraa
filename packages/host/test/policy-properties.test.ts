@@ -20,7 +20,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
-import { CHANGES_WORKSPACE, admittedGrantMessage, evaluate, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { CHANGES_WORKSPACE, admittedGrantMessage, evaluate, evaluateInOrder, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyContext, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
 
 /** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
 const grantBefore = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
@@ -541,6 +541,136 @@ describe('the policy, over histories made at random', () => {
           const { ctx, devices, all, forged, marks } = play(steps);
           for (const held of [...devices, all]) expect(broken(evaluate(held, ctx), held, forged, (k) => marks.get(k))).toEqual([]);
         }), { numRuns: RUNS, seed: SEED + 1 });
+      });
+    });
+  }
+});
+
+// 0504, its spike: the policy in one order (Autobase's), each operation judged by all before it in the order. Over the
+// same histories, in any order Autobase might settle on (parents first, ties at random): the rules that say what the
+// policy is hold as before; those of operations at the same time (restrictive wins) say instead "after it in the
+// order"; and nothing later changes how an operation before it was judged, which is what settling needs.
+
+/** An order of `entries` Autobase might settle on: each after its parents (those held), ties broken by `seed`. */
+function causalOrder(entries: PolicyEntry[], seed: number): PolicyEntry[] {
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  const done = new Set<string>();
+  const out: PolicyEntry[] = [];
+  let s = seed >>> 0 || 1;
+  const next = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0), s);
+  const ready = (e: PolicyEntry) => e.parents.every((p) => done.has(p) || !byId.has(p));
+  const left = [...entries];
+  while (left.length) {
+    const can = left.filter(ready);
+    // Parents no one holds (forged): what is left, in any order (each left out by the policy, its parents not before it).
+    const from = can.length ? can : left;
+    const pick = from[next() % from.length]!;
+    out.push(pick);
+    done.add(pick.id);
+    left.splice(left.indexOf(pick), 1);
+  }
+  return out;
+}
+
+/** The rules of docs/policy.md as they read in one order (0504): what breaks them. */
+function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): string[] {
+  const out: string[] = [];
+  const ws = p.groups.get(WORKSPACE)!;
+  const at = new Map(order.map((e, i) => [e.id, i]));
+  const byId = new Map(order.map((e) => [e.id, e]));
+  if (!p.owner) out.push('no owner');
+  if (p.owner && ws.get(p.owner) !== 'admin') out.push('the owner is not an admin');
+  if (![...ws].some(([w, r]) => isPerson(w) && r === 'admin')) out.push('the workspace has no admin');
+  for (const [g, members] of p.groups) for (const w of members.keys()) {
+    if (isPerson(w) && !ws.has(w)) out.push(`${w.slice(0, 6)} is in ${g} but not the workspace`);
+    if (w === ids[EVE]) out.push(`Eve, never let in, is in ${g}`);
+  }
+  const counted = [...p.counted].map((id) => byId.get(id)!).filter((e) => e.op.t !== 'genesis');
+  for (const e of counted) {
+    const serverJoin = e.op.t === 'join' && e.op.role === 'server';
+    const serverAdmit = e.op.t === 'admit' && serverIds.includes(e.signer);
+    const serverSelfDrop = e.op.t === 'drop' && e.op.key === e.signer && serverIds.includes(e.signer);
+    if (!personOf(e.signer) && !serverJoin && !serverAdmit && !serverSelfDrop) out.push('an operation signed by no one counted');
+    if (strangerKeys.has(e.signer)) out.push('a stranger’s operation counted');
+    if (personOf(e.signer) && serverJoin) out.push('a server’s join signed by a person’s key counted');
+    if (forged.has(e.id)) out.push('an operation naming a parent no one holds counted');
+    if (personOf(e.signer) === ids[EVE]) out.push('an operation of Eve’s counted');
+  }
+  const applied = p.applied.map((id) => byId.get(id)!).filter((e) => e.op.t !== 'genesis');
+  const after = (a: PolicyEntry, b: PolicyEntry) => at.get(a.id)! > at.get(b.id)!;
+  // Of someone out of the workspace: nothing after their last removal in the order (but their leaving).
+  for (const e of applied) {
+    const who = personOf(e.signer);
+    if (!who || ws.has(who) || (e.op.t === 'revoke' && e.op.who === who)) continue;
+    const removals = applied.filter((r) => r.op.t === 'revoke' && r.op.group === WORKSPACE && r.op.who === who);
+    if (!removals.some((r) => after(r, e))) out.push(`${e.op.t} by ${who.slice(0, 6)}, out of the workspace, counted after their removal`);
+  }
+  // Of a dropped key: nothing after the drop in the order. By a link unlinked: no join after the unlink.
+  for (const d of applied) if (d.op.t === 'drop') for (const e of applied) if (e !== d && e.signer === d.op.key && after(e, d)) out.push(`${e.op.t} signed by a dropped key counted after the drop`);
+  for (const j of applied) {
+    const op = j.op;
+    if (op.t !== 'join') continue;
+    for (const u of applied) if (u.op.t === 'unlink' && u.op.link === op.link && u.op.group === op.group && after(j, u)) out.push('a join counted after its link was unlinked');
+    const admitted = crypto.verify(admittedGrantMessage(WS, p.geneses[0]!, op.link, op.group, op.role, op.once, op.expires, op.issuer), Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
+    if (!admitted) out.push('a join counted by a grant from before links were let in by');
+    else if (!applied.some((a) => a.op.t === 'admit' && a.op.link === op.link && a.op.key === j.signer && after(j, a))) out.push('a join counted with no one letting its maker in before it');
+  }
+  for (const r of applied) {
+    if (r.op.t !== 'revoke' || !serverIds.includes(r.op.who)) continue;
+    const who = r.op.who;
+    const rejoined = applied.some((j) => j.signer === who && j.op.t === 'join' && j.op.role === 'server' && after(j, r));
+    if (p.servers.has(who) && !rejoined) out.push('a server taken out is back with no join of its own after');
+    if (!p.servers.has(who) && !p.cutoffs.has(who)) out.push('a server taken out with no cutoff on record');
+  }
+  for (const sv of p.servers) {
+    for (const [g, members] of p.groups) if (members.has(sv)) out.push(`a server is in ${g}`);
+    if (p.dropped.has(sv)) out.push('a dropped key is a server');
+    if (personOf(sv)) out.push('a person’s key is a server');
+    for (const path of PATHS) if (p.mayWrite(sv, `${path}x.md`)) out.push('a server may change a file');
+    for (const sp of SPACES) if (p.mayRead(sv, sp) !== p.spaces.has(sp)) out.push('a server does not read a space, or reads one not made');
+  }
+  for (const sp of SPACES) if (p.spaces.has(sp) && !p.mayRead(p.owner, sp)) out.push('the owner does not read a space');
+  // Every one judged that did not count is on record, refused (or a link for one person used again).
+  const lost = new Set(p.clashes.map((c) => c.lost));
+  for (const id of p.judged) if (!p.counted.has(id) && !lost.has(id)) out.push(`${byId.get(id)!.op.t} did not count, with no clash on record`);
+  for (const c of p.clashes) if (c.why === 'refused' && p.counted.has(c.lost)) out.push('a refused operation counted');
+  return out;
+}
+
+describe('the policy in one order (0504, its spike)', () => {
+  for (const [name, step] of [['honest', honestStep], ['with adversaries', fc.oneof(honestStep, adversarialStep)]] as const) {
+    describe(name, () => {
+      it('keeps its rules, read in the order, on every device and in any order Autobase might settle on', () => {
+        fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
+          const { ctx, devices, all, forged } = play(steps);
+          for (const held of [...devices, all]) {
+            const order = causalOrder(held, seed);
+            expect(brokenInOrder(evaluateInOrder(order, ctx), order, forged)).toEqual([]);
+          }
+        }), { numRuns: RUNS, seed: SEED + 3 });
+      });
+
+      it('never changes how one before was judged, whatever comes after it (settled stays settled)', () => {
+        fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
+          const { ctx, all } = play(steps);
+          const order = causalOrder(all, seed);
+          const whole = evaluateInOrder(order, ctx);
+          for (let k = 1; k < order.length; k++) {
+            const part = evaluateInOrder(order.slice(0, k), ctx);
+            const ids = new Set(order.slice(0, k).map((e) => e.id));
+            expect([...part.counted].sort()).toEqual([...whole.counted].filter((id) => ids.has(id)).sort());
+            expect(part.applied).toEqual(whole.applied.filter((id) => ids.has(id)));
+            expect(part.clashes).toEqual(whole.clashes.filter((c) => ids.has(c.lost)));
+          }
+        }), { numRuns: RUNS, seed: SEED + 4 });
+      });
+
+      it('is the same from the same order, any operation repeated', () => {
+        fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
+          const { ctx, all } = play(steps);
+          const order = causalOrder(all, seed);
+          expect(summary(evaluateInOrder([...order, ...order.slice(0, 5)], ctx))).toEqual(summary(evaluateInOrder(order, ctx)));
+        }), { numRuns: RUNS, seed: SEED + 5 });
       });
     });
   }

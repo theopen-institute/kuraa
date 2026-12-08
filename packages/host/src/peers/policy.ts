@@ -168,7 +168,7 @@ export interface PolicyEntry {
  * - narrower: a rule, permission or audience: what both name counts;
  * - unfounded: its maker's say came from an operation that did not count.
  */
-export type ClashWhy = 'removed' | 'demoted' | 'dropped' | 'less' | 'unlinked' | 'once' | 'owner' | 'narrower' | 'unfounded';
+export type ClashWhy = 'removed' | 'demoted' | 'dropped' | 'less' | 'unlinked' | 'once' | 'owner' | 'narrower' | 'unfounded' | 'refused';
 
 /** A clash settled (0078): the operation that did not count (or counted narrowed), the one it lost to, and why. */
 export interface Clash {
@@ -714,6 +714,101 @@ export function evaluate(entries: PolicyEntry[], ctx: PolicyContext): Policy {
     return again.rulesVersion > 12 ? again : first;
   }
   return first;
+}
+
+/**
+ * The policy in one order (0504, its spike): each operation judged by everything before it in `order` (Autobase's, the
+ * same on every device), not by its own past; none made at the same time as another, so no restrictive wins (0078) and
+ * nothing narrowed together: one not allowed where it falls is refused (a clash, `refused`, won by no one). What anyone
+ * ever made an admin, the spaces made with a nonce and the rules' version are as far as the order has come, never what
+ * comes after: so nothing later changes how one before it was judged, which is what settling needs. `order` must put
+ * each operation after its parents (Autobase's does); one whose parents are not all before it is left out.
+ */
+export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Policy {
+  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
+  if (!genesis) return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
+  // Each one's past, as apply() has it: what a revoked key's revoker, or a held key's marks, had seen is asked of it.
+  const place = new Map<string, number>([[genesis.id, 0]]);
+  const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
+  const ops: PolicyEntry[] = [];
+  const seen = new Set<string>();
+  for (const e of order) {
+    if (e.op.t === 'genesis' || seen.has(e.id) || !e.parents.length || !e.parents.every((p) => anc.has(p))) continue;
+    seen.add(e.id);
+    const at = ops.length + 1;
+    const bits = new Uint32Array((at >>> 5) + 1);
+    for (const p of e.parents) {
+      const i = place.get(p)!;
+      bits[i >>> 5]! |= 1 << (i & 31);
+      const theirs = anc.get(p)!;
+      for (let w = 0; w < theirs.bits.length; w++) bits[w]! |= theirs.bits[w]!;
+    }
+    place.set(e.id, at);
+    anc.set(e.id, new Past(place, bits));
+    ops.push(e);
+  }
+  if (ops.length > OPERATIONS_MOST) throw new PolicyTooLarge(ops.length);
+  // For effect(): each one's past is everything before it in the order (permissions and audiences are never narrowed
+  // together, as nothing is at the same time).
+  const before = new Map<string, Past>();
+  const all = new Uint32Array((ops.length + 1 >>> 5) + 1);
+  all[0]! |= 1;
+  for (const e of ops) {
+    before.set(e.id, new Past(place, all.slice()));
+    const i = place.get(e.id)!;
+    all[i >>> 5]! |= 1 << (i & 31);
+  }
+  const everAdmins = new Set<string>(genesis.op.t === 'genesis' ? genesis.op.admins : []);
+  const nonceSpaces = new Set<string>();
+  const env: Env = { genesis, order: [genesis, ...ops], anc: before, by: new Map(), before: new Map(), work: { done: 0 }, removal: new Map(), ctx, grants: new Map(), rules: 12, everAdmins, nonceSpaces };
+  const s = freshState(genesis);
+  const judged: PolicyEntry[] = [];
+  const counted = new Set<string>();
+  const clashes: Clash[] = [];
+  for (const e of ops) {
+    const op = e.op;
+    const who = ctx.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
+    if (!who) continue;
+    const cut = ctx.cutKey?.(e.signer);
+    if (cut && !cut.some((h) => h === e.id || anc.get(h)?.has(e.id))) continue;
+    if (env.rules >= 14) {
+      const held = CHANGES_WORKSPACE.has(op.t) ? ctx.heldKey?.(e.signer) : op.t === 'join' ? ctx.heldKey?.(op.granter) : undefined;
+      if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
+    }
+    judged.push(e);
+    if (!allowed(e, who, s, env)) {
+      clashes.push({ lost: e.id, won: null, why: 'refused' });
+      continue;
+    }
+    env.by.set(e.id, who);
+    env.before.set(e.id, { owner: s.owner, ...(op.t === 'rule' ? { perm: s.perms.get(op.path) } : {}), ...(op.t === 'space' ? { space: s.spaces.has(op.id) } : {}) });
+    counted.add(e.id);
+    if (effect(e, who, s, env)) s.applied.push(e.id);
+    // As far as the order has come (0121's whole history, which a maker's choice of parents could reach into, is no
+    // longer needed: the order is no one's choice).
+    if (op.t === 'grant' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(op.who);
+    else if (op.t === 'owner') everAdmins.add(op.who);
+    else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
+    else if (op.t === 'space' && op.nonce) nonceSpaces.add(op.id);
+    env.rules = Math.min(s.rules, KNOWN_RULES);
+  }
+  clashes.push(...s.once);
+  clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
+  const parents = new Set(ops.flatMap((e) => e.parents));
+  const heads = [genesis, ...ops].filter((e) => !parents.has(e.id)).map((e) => e.id).sort();
+  const cutoffs = new Map<string, string[]>();
+  const appliedSet = new Set(s.applied);
+  for (const e of judged) {
+    const op = e.op;
+    if (op.t !== 'revoke' || op.group !== WORKSPACE || s.groups.get(WORKSPACE)!.has(op.who) || s.servers.has(op.who) || !appliedSet.has(e.id)) continue;
+    cutoffs.set(op.who, [...new Set([...(cutoffs.get(op.who) ?? []), ...(op.cutoff ?? [])])].sort());
+  }
+  return new Policy({
+    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, cutoffs,
+    spaces: s.spaces, owner: s.owner, dropped: s.dropped, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
+    unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
+    rulesVersion: s.rules, publications: s.publications,
+  });
 }
 
 /** Parents first, then by hash; operations whose parents are not all known wait (left out). */

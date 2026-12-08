@@ -1,0 +1,16 @@
+{
+  "name": "kuraa-spike-autobase",
+  "private": true,
+  "description": "Decision 0504's spike: the policy settled on Autobase, tried apart from the app. Not part of the app; installed on its own (pnpm install --ignore-workspace).",
+  "type": "module",
+  "dependencies": {
+    "autobase": "^7.28.2",
+    "b4a": "^1.9.1",
+    "corestore": "^7.16.1",
+    "hypercore": "^11.41.1",
+    "hypercore-crypto": "^3.7.0"
+  },
+  "devDependencies": {
+    "bare-runtime": "1.39.0"
+  }
+}

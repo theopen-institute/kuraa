@@ -1,4 +1,4 @@
-// Peeks over the page (docs/decisions/0488-peeks-over-the-page.md): a document opened from a file's menu in a side
+// Peeks over the page (docs/decisions/0490-peeks-over-the-page.md): a document opened from a file's menu in a side
 // peek or a centre peek, the page under it kept; closed by Esc, its × or a click on the page; opened as a page, its
 // way back kept; a set whose documents open in a peek, as its file says; never kept in the saved layout.
 import { expect, test, type Page } from '@playwright/test';

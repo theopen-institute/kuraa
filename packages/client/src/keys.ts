@@ -22,8 +22,13 @@ export const APP_KEYS = {
   newDocument: 'Mod-Alt-n',
   /** Navigation (the sidebar, or another surface in its column) hidden or shown again (0168). */
   navigation: 'Mod-\\',
-  /** The pane beside opened (what the active one shows, again) or closed (0178, 0192). */
+  /**
+   * The active pane split right (0489, which made 0192's pane beside a split): what it shows, again; with one pane, the
+   * pane last closed opened again as it was.
+   */
   beside: "Mod-'",
+  /** The active pane split down (0178, again in 0489). */
+  splitDown: "Mod-Shift-'",
   /**
    * Back and forward in the active pane's tab (0192): ⌃⌘← and ⌃⌘→ on a Mac, as editors there have them (⌘[ is a
    * list's, out of it, in the editor; ⌘← the line's start); Alt+← and Alt+→ elsewhere, as browsers have them.

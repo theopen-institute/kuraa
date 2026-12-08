@@ -51,6 +51,7 @@ import { useYou, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
+import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
@@ -852,8 +853,7 @@ useAppKeys({
   openSettings: () => openSettings(),
   toggleHelp,
   newDocument: () => newDocument(),
-  openFolder: () => openFolder(),
-  toggleBeside: () => toggleBeside(),
+  splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
   fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
@@ -1224,7 +1224,7 @@ let joined: L.Joined[] = [];
 watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) => {
   if (narrow && panes > 1) {
     const r = L.join(layout.value);
-    joined = [...joined, ...r.joined];
+    joined = [...joined, r.joined];
     layout.value = r.layout;
   } else if (!narrow && joined.length) {
     const was = joined;
@@ -1234,7 +1234,9 @@ watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) =
 }, { immediate: true });
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
-const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
+/** The main area, where the panes are: its size says what room each would have (0489). */
+const panesArea = useTemplateRef<HTMLElement>('panesArea');
+const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
   layout,
   tabOf,
   files,
@@ -1243,6 +1245,8 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   letGoOfCarried: (p) => rooms.letGoOfCarried(p),
   coreMenu,
   narrow: () => oneAtATime.value,
+  area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
+  noRoom: () => notify(S.panes.noRoom),
 });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
@@ -1260,8 +1264,15 @@ const { commandList } = useAppCommands({
   stillThere,
   newDocumentKeys: () => newDocumentKeys[0],
   newDocument: () => newDocument(),
+  canAddWorkspace: () => canAdd.value,
+  // Not under a dialog: a workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
+  addWorkspace: () => {
+    if (!dialogOpen()) addingWorkspace.value = true;
+  },
   goTab: (dir) => goTab(dir),
-  toggleBeside: () => toggleBeside(),
+  splitPane: (side) => splitPane(side),
+  splitWindow: (side) => splitWindow(side),
+  closePane: () => closeActivePane(),
   closeTab: (group, tab) => closeTab(group, tab),
   navigationDrawn: () => !!layoutMount.value,
   navHidden,
@@ -1353,13 +1364,13 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,
   };
 }));
-/** The panes in the tree, as drawn; and a peek over them (0488), where one is open. */
+/** The panes in the tree, as drawn; and a peek over them (0490), where one is open. */
 const treeViews = computed(() => paneViews.value.filter((v) => v.id !== layout.value.peek?.group));
 const peekView = computed(() => paneViews.value.find((v) => v.id === layout.value.peek?.group) ?? null);
-/** The peek's own (0488), for what is within it. */
+/** The peek's own (0490), for what is within it. */
 const peekEl = ref<HTMLElement | null>(null);
 /**
- * Escape closes the peek (0488), wherever the focus is (in it, in the file tree it was opened from, nowhere), but where
+ * Escape closes the peek (0490), wherever the focus is (in it, in the file tree it was opened from, nowhere), but where
  * something took the key first (a menu, a search, the editor's own) or is a place of its own to type or choose in: a
  * dialog, a menu, a field outside the peek.
  */
@@ -1372,14 +1383,14 @@ function peekKey(e: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener('keydown', peekKey));
 onBeforeUnmount(() => window.removeEventListener('keydown', peekKey));
-// A peek opened is where the keys go (0488): the focus moved into it, once what opened it (a menu) has given it back.
+// A peek opened is where the keys go (0490): the focus moved into it, once what opened it (a menu) has given it back.
 watch(() => layout.value.peek?.group, (g) => {
   if (g) requestAnimationFrame(() => requestAnimationFrame(() => {
     const el = peekEl.value;
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
   }));
 });
-/** Each pane's body a place to drop a tab or a file (paneDrops.ts), once; not a peek's (0488: it shows one thing). */
+/** Each pane's body a place to drop a tab or a file (paneDrops.ts), once; not a peek's (0490: it shows one thing). */
 const bodyRefs = new Map<string, (el: unknown) => void>();
 function bodyRef(group: string) {
   if (group === layout.value.peek?.group) return () => {};
@@ -1402,7 +1413,7 @@ function bodyRef(group: string) {
 watch(groupIds, (ids) => {
   for (const id of [...bodyRefs.keys()]) if (!ids.includes(id)) bodyRefs.delete(id);
 });
-/** The style that puts a pane where the layout places it; a peek's (0488), all of the peek. */
+/** The style that puts a pane where the layout places it; a peek's (0490), all of the peek. */
 function paneStyle(group: string) {
   if (group === layout.value.peek?.group) return { left: '0', top: '0', width: '100%', height: '100%' };
   const r = placed.value.groups[group];
@@ -1431,7 +1442,8 @@ const paneApp: PaneGroupApp = {
   showTab,
   closeTab,
   tabMenu,
-  toggleBeside,
+  paneMenu,
+  splitPane,
   get narrow() { return oneAtATime.value; },
   // ＋ in a pane's tabs (0352): a new document in a new tab there, as the sidebar's ＋ makes one; held, one chosen.
   newTab: (group) => {
@@ -1487,7 +1499,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
-      <!-- A click in it closes a peek over the page first (0488), so that what it opens is the page's; a drag from it does not. -->
+      <!-- A click in it closes a peek over the page first (0490), so that what it opens is the page's; a drag from it does not. -->
       <FeatureMount v-if="layoutMount && !navAway" :key="navLayoutKey" class="layout-area" :mount="layoutMount" @click.capture="closePeek" />
       <div v-else class="layout-none" data-testid="layout-none" />
       <!-- A phone's width (0294): behind the drawer, the page dimmed; pressed, the drawer goes. -->
@@ -1537,7 +1549,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
           </div>
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
-        <div v-else class="panes-area" data-testid="panes">
+        <div v-else ref="panesArea" class="panes-area" data-testid="panes">
           <PaneGroup v-for="v in treeViews" :key="v.id" :v="v" :count="treeViews.length" :app="paneApp" />
           <PaneDivider
             v-for="d in placed.dividers"
@@ -1550,8 +1562,15 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
             @sizes="(s) => { holdLayout(true); resizeSplit(d.at, s); }"
             @done="holdLayout(false)"
           />
+          <!-- Where a drop would land (0489): the room what is dragged would take there, one at a time. -->
+          <div
+            v-if="drops.zone.value"
+            class="drop-zone"
+            :style="{ left: `${drops.zone.value.rect.x * 100}%`, top: `${drops.zone.value.rect.y * 100}%`, width: `${drops.zone.value.rect.w * 100}%`, height: `${drops.zone.value.rect.h * 100}%` }"
+            data-testid="drop-zone"
+          />
           <!--
-            A peek over the page (0488): a sheet at its right, or a card in its middle over the page dimmed; what it shows
+            A peek over the page (0490): a sheet at its right, or a card in its middle over the page dimmed; what it shows
             a pane's (its document, ⋯, Back), worked in while it is open. Closed by its ×, Esc, a click outside it.
           -->
           <div v-if="peekView && layout.peek?.how === 'center'" class="peek-scrim" aria-hidden="true" data-testid="peek-scrim" @pointerdown="closePeek" />

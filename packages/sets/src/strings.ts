@@ -96,7 +96,7 @@ export const S = {
   dateOps: { lt: 'is before', le: 'is on or before', gt: 'is after', ge: 'is on or after' } as Partial<Record<Op, string>>,
   tagOps: { contains: 'has', 'not-contains': 'does not have' } as Partial<Record<Op, string>>,
   body: 'Text',
-  // Where a document clicked opens (0488).
+  // Where a document clicked opens (0490).
   openAs: 'Open in',
   openAsHelp: 'Where a document opens when you click it: as a page, or in a peek over this one, which Esc closes',
   openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek' } satisfies Record<OpenAs, string>,

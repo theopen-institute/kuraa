@@ -26,7 +26,7 @@ const DocumentSet = z.object({
     body: z.boolean(),
     titleAt: z.number(),
     hideFinished: z.boolean(),
-    // Where a document clicked opens (0488): as a page where a host from before it does not say.
+    // Where a document clicked opens (0490): as a page where a host from before it does not say.
     open: z.enum(OPEN_AS).catch('page'),
     filters: z.array(z.object({ key: z.string(), op: z.enum(OPS), value: Value })),
     sort: z.object({ key: z.string(), descending: z.boolean() }).nullable(),

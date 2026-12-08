@@ -16,7 +16,7 @@ export const S = {
   bubble: 'Link',
   open: 'Open',
   openKeys: (keys: string) => `Open the link (${keys})`,
-  /** A link to a document here, opened over the page without leaving it (0488). */
+  /** A link to a document here, opened over the page without leaving it (0490). */
   sidePeek: 'Side peek',
   sidePeekTitle: 'Open the document in a peek at the side, over this one (Esc closes it)',
   centerPeek: 'Centre peek',

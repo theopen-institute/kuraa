@@ -22,6 +22,7 @@
     "schemas": "tsx scripts/json-schemas.ts",
     "compat": "tsx scripts/compat.ts",
     "try": "tsx scripts/try.ts",
+    "edge": "node scripts/edge.mjs",
     "host": "tsx packages/host/src/cli.ts",
     "server": "tsx packages/server/src/main.ts",
     "web:dev": "pnpm --filter @kuraa-writer/web dev",

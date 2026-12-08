@@ -1,4 +1,4 @@
-# 0488 · Peeks over the page: a side peek and a centre peek
+# 0490 · Peeks over the page: a side peek and a centre peek
 
 **Status: asked for by the owner (2026-12-08); built.** It adds two ways of opening to
 [0192](0192-one-page-tabs-and-beside.md)'s three (in place, a tab of its own, a pane beside). What 0192 says of those
@@ -29,7 +29,8 @@ databases have, and the menus; ⌘ and ⌥ keep their meaning.
 - **It closes** with its ×, with **Esc** (where nothing else took the key: a menu, a search, a dialog, a field outside
   it), with a press on the page under it (as activating a pane there), with a click in the sidebar (a click, not a
   press, so that a file dragged from the tree into the peek's document does not close it), with the browser's Back to
-  a place in the page, and with ⌘'. The pane it was opened from is the one worked in again.
+  a place in the page, and with ⌘' or ⇧⌘' ([0489](0489-panes-of-any-shape.md)'s splits, which split the page's pane
+  under it). The pane it was opened from is the one worked in again.
 - **From a peek, a tab or a pane beside is the page's**: ⌘-click or ⌥-click in it closes it and opens there.
 - **Not kept**: the layout saved in the browser (0178) is the page without its peek, so a reload shows the page.
 - Page alone (0120) with a peek open shows the peek's document alone.

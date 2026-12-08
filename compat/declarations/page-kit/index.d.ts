@@ -2586,8 +2586,8 @@ interface WorkspaceMenuItem {
 /**
  * Where something opened goes (0192): in place of what the pane worked in shows (`here`, the way back kept, as a
  * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`. Or over the
- * page, without leaving it (0488): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
- * ×, Esc or a click outside it. A core from before 0488 opens those in place.
+ * page, without leaving it (0490): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
+ * ×, Esc or a click outside it. A core from before 0490 opens those in place.
  */
 type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek';
 /** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */

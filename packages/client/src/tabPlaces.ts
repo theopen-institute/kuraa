@@ -164,7 +164,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     ctx.layoutRestored();
     tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
   }, { immediate: true });
-  // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is. Nor is a peek (0488): reloaded,
+  // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is. Nor is a peek (0490): reloaded,
   // the page it was over.
   function keepLayout() {
     if (layoutOf !== layoutKey()) return;

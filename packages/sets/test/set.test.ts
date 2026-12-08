@@ -120,7 +120,7 @@ describe('a set’s file', () => {
     expect(odd.list.hideFinished).toBe(false);
   });
 
-  it('says where its documents open only where it is not as a page (0488)', () => {
+  it('says where its documents open only where it is not as a page (0490)', () => {
     const s: DocumentSet = { ...emptySet('reading'), list: { ...emptySet('reading').list, open: 'side-peek' } };
     const text = writeSet(s);
     expect(text).toContain('  - type: list\n    open: side-peek\n');

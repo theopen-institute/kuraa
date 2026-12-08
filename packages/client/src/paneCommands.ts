@@ -1,11 +1,12 @@
-// What is done to the panes and their tabs (0178, 0192, App.vue's): something opened in them, a tab shown, closed,
-// gone back or forward in, the pane beside opened or closed, a tab's menu, a split resized, and drops on the panes.
+// What is done to the panes and their tabs (0178, 0192, 0489, App.vue's): something opened in them, a tab shown, closed,
+// gone back or forward in, a pane split either way or along an edge of the whole area, moved, closed, a tab's menu and a
+// pane's, a split resized, and drops on the panes.
 import type { Ref, ShallowRef } from 'vue';
 import type { OpenIn } from '@kuraa-writer/page-kit';
 import type { TreeFile } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import * as L from './layout.js';
-import { usePaneDrops, type DropZone } from './paneDrops.js';
+import { usePaneDrops, type Dragged, type Where } from './paneDrops.js';
 import { S } from './strings.js';
 
 export interface PaneCommandsContext {
@@ -21,6 +22,10 @@ export interface PaneCommandsContext {
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
   narrow: () => boolean;
+  /** The main area's size now, in CSS pixels (0489: what room each pane would have); null before it is drawn. */
+  area: () => { w: number; h: number } | null;
+  /** Said where a split asked for by a key or by name has no room (0489). */
+  noRoom: () => void;
 }
 
 export function usePaneCommands(ctx: PaneCommandsContext) {
@@ -29,7 +34,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /**
    * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
    * tab shows (`here`, the way back kept), a tab of its own (`tab`), or beside (`beside`); in a group said, if one is.
-   * Or in a peek over them (0488: `side-peek`, `center-peek`). From a peek, a tab or a pane beside is the page's: the
+   * Or in a peek over them (0490: `side-peek`, `center-peek`). From a peek, a tab or a pane beside is the page's: the
    * peek closed first.
    */
   function openTarget(target: L.TabTarget, o: { in?: OpenIn; group?: string } = {}) {
@@ -61,26 +66,26 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     else openTarget(target, { in: how });
   }
 
-  /** Whether a peek is open and worked in (0488). */
+  /** Whether a peek is open and worked in (0490). */
   const inPeek = () => !!layout.value.peek && layout.value.active === layout.value.peek.group;
   /**
    * A pane made the active one (a click or the focus in it): what is open is its tab's. A pane under a peek, so: the
-   * peek closed (0488), as a click outside it closes it.
+   * peek closed (0490), as a click outside it closes it.
    */
   function activateGroup(group: string) {
     if (layout.value.peek && group !== layout.value.peek.group && layout.value.groups[group]) layout.value = L.closePeek(layout.value);
     if (layout.value.active !== group && layout.value.groups[group]) layout.value = L.activate(layout.value, group);
   }
-  /** The peek closed (0488: its ×, Esc, a click outside it). */
+  /** The peek closed (0490: its ×, Esc, a click outside it). */
   function closePeek() {
     layout.value = L.closePeek(layout.value);
   }
-  /** The peek shown the other way (0488): at the page's right, or in its middle. */
+  /** The peek shown the other way (0490): at the page's right, or in its middle. */
   function turnPeek() {
     const p = layout.value.peek;
     if (p) layout.value = { ...layout.value, peek: { ...p, how: p.how === 'side' ? 'center' : 'side' } };
   }
-  /** What the peek shows, opened as a page (0488): in place of what the page shows, or beside it. */
+  /** What the peek shows, opened as a page (0490): in place of what the page shows, or beside it. */
   function unpeek(where: 'here' | 'beside') {
     layout.value = L.unpeek(layout.value, where === 'beside' && ctx.narrow() ? 'here' : where);
   }
@@ -100,69 +105,160 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function goTab(dir: -1 | 1, group = layout.value.active) {
     layout.value = L.go(layout.value, group, dir, stillThere);
   }
-  /** The pane beside closed by ⌘' (0192), to be opened again as it was by the next. */
-  let closedBeside: L.Group | null = null;
   /**
-   * ⌘' (0192): the pane beside, opened or closed, the pane worked in staying the one worked in. Opened: as it was when
-   * last closed, else what the active pane shows, again; closed: the one not worked in.
+   * A layout the app would make, if each pane keeps room enough to be used (0489: `L.fits`, in the main area as it is
+   * now); null where one would not, or where one pane is seen at a time (0343), or where it changes nothing.
    */
-  function toggleBeside() {
-    layout.value = L.closePeek(layout.value);
-    const order = L.groupOrder(layout.value);
-    const here = layout.value.active;
-    if (order.length > 1) {
-      const other = order.find((g) => g !== here)!;
-      closedBeside = layout.value.groups[other] ?? null;
-      layout.value = L.removeGroup(layout.value, other);
+  function fitting(next: L.Layout): L.Layout | null {
+    if (next === layout.value || ctx.narrow()) return null;
+    const area = ctx.area();
+    return !area || L.fits(layout.value, next, area) ? next : null;
+  }
+  /** A layout made, where one was. */
+  const apply = (next: L.Layout | null) => {
+    if (next) layout.value = next;
+  };
+  /** What a pane shows, again: for a pane made beside it. */
+  const shownIn = (group: string): L.TabTarget | null => {
+    const t = tabOf(group);
+    return t ? L.targetOf(t) : null;
+  };
+  /** The last pane closed by its × or its menu (0192), for ⌘' to open again as it was, while there is one pane. */
+  let lastClosed: L.Group | null = null;
+  /**
+   * ⌘' and ⇧⌘' (0489, which makes 0192's ⌘' a split): a pane to the right of a pane (the active one, unless said) or
+   * below it, showing what it shows, again; the pane worked in stays the one worked in. While there is one pane, ⌘'
+   * opens the pane last closed as it was, where it was closed and its tabs are still there.
+   */
+  function splitLayout(side: 'right' | 'down', group = layout.value.active): L.Layout | null {
+    // Over a peek (0490): the page's pane split, the peek closed.
+    const l = L.closePeek(layout.value);
+    if (!l.groups[group]) group = l.active;
+    const again = side === 'right' && L.groupOrder(l).length === 1 ? lastClosed?.tabs.filter((t) => stillThere(t)) ?? [] : [];
+    let next = L.split(l, group, side, again[0] ?? shownIn(group));
+    for (const t of again.slice(1)) next = L.open(next, t, { tab: true });
+    return fitting(L.activate(next, l.active));
+  }
+  function splitPane(side: 'right' | 'down', group = layout.value.active) {
+    const next = splitLayout(side, group);
+    if (!next) {
+      if (!ctx.narrow()) ctx.noRoom();
       return;
     }
-    const again = closedBeside?.tabs.filter((t) => stillThere(t)) ?? [];
-    closedBeside = null;
-    let next = again.length ? L.split(layout.value, here, 'right', again[0]!) : L.beside(layout.value, null);
-    for (const t of again.slice(1)) next = L.open(next, t, { tab: true });
-    layout.value = L.activate(next, here);
+    if (side === 'right' && L.groupOrder(layout.value).length === 1) lastClosed = null;
+    layout.value = next;
   }
-  /** Open beside (a file's menu, ⌥-click): in the other pane, else in a new one at the right (0192). */
+  /** A pane along an edge of the whole area (0489: the window split), showing what the active one shows, again. */
+  function splitWindowLayout(side: 'right' | 'down'): L.Layout | null {
+    const l = L.closePeek(layout.value);
+    if (L.groupOrder(l).length < 2) return null;
+    return fitting(L.activate(L.splitEdge(l, side, shownIn(l.active)), l.active));
+  }
+  function splitWindow(side: 'right' | 'down') {
+    const next = splitWindowLayout(side);
+    if (next) layout.value = next;
+    else if (!ctx.narrow()) ctx.noRoom();
+  }
+  /** Open beside (a file's menu, ⌥-click): in the pane after the active one, else in a new one at the right (0192). */
   function openToSide(p: string) {
     select(p, { in: 'beside' });
   }
-  /** A pane closed, with all its tabs (0192: its × while there are two); the one beside then all of the area. */
+  /** A pane closed, with all its tabs (its ×, its menu); its room to the one before it (0178). */
   function closePane(group: string) {
-    closedBeside = layout.value.groups[group] ?? null;
+    if (L.groupOrder(layout.value).length < 2) return;
+    lastClosed = layout.value.groups[group] ?? null;
     layout.value = L.removeGroup(layout.value, group);
+  }
+  /** The active pane closed (0489: by name), while there are several. */
+  function closeActivePane() {
+    closePane(layout.value.active);
   }
   /** A tab's right-click menu. */
   function tabMenu(group: string, tab: string, at: { x: number; y: number }) {
     const t = layout.value.groups[group]?.tabs.find((x) => x.id === tab);
     if (!t) return;
-    const two = L.groupOrder(layout.value).length > 1;
-    const other = L.groupOrder(layout.value).find((g) => g !== group);
+    const order = L.groupOrder(layout.value);
+    const next = order[order.indexOf(group) + 1] ?? order[order.indexOf(group) - 1];
     const items: MenuItem[] = [
       { label: S.panes.closeTab, run: () => closeTab(group, tab), testid: 'tab-menu:close' },
       { label: S.panes.closeOthers, run: () => (layout.value = L.closeOthers(layout.value, group, tab)), testid: 'tab-menu:close-others' },
     ];
-    // A pane beside is not offered where it could not be seen (0343); a tab is still moved to the other, where one is.
-    if (two) items.push({ label: S.panes.moveBeside, run: () => (layout.value = L.move(layout.value, group, tab, other!)), testid: 'tab-menu:move-beside', divided: true });
-    else if (!ctx.narrow()) items.push({ label: S.panes.openBeside, run: () => (layout.value = L.split(layout.value, group, 'right', t)), testid: 'tab-menu:open-beside', divided: true });
+    // What it shows, again in a pane to the right or below (0489), where there is room for one (none where one pane is
+    // seen at a time, 0343); and moved to the pane after its own, where there are several.
+    let divided = true;
+    const splitTab = (side: 'right' | 'down') => fitting(L.activate(L.split(layout.value, group, side, t), layout.value.active));
+    for (const side of ['right', 'down'] as const) {
+      if (!splitTab(side)) continue;
+      // Made again as it is chosen: the layout may have changed while the menu was open.
+      items.push({ label: side === 'right' ? S.panes.splitRight : S.panes.splitDown, run: () => apply(splitTab(side)), testid: `tab-menu:split-${side}`, divided });
+      divided = false;
+    }
+    if (next) items.push({ label: S.panes.moveToNext, run: () => (layout.value = L.move(layout.value, group, tab, next)), testid: 'tab-menu:move-beside', divided });
     coreMenu.value = { x: at.x, y: at.y, items };
   }
   /**
-   * Drops on the panes (0178): a tab or a file from the file tree, into a pane, or a new one at its side. The layout
-   * takes any; what the app offers (0192) is a pane beside, to the left or right, while there is one.
+   * A pane's menu (0489: its grip, clicked or by the keys): split it either way, move it along an edge of the whole
+   * area, close it. Only what would leave every pane room enough is offered.
+   */
+  function paneMenu(group: string, at: { x: number; y: number }) {
+    if (!layout.value.groups[group]) return;
+    const items: MenuItem[] = [];
+    // Each made again as it is chosen: the layout may have changed while the menu was open.
+    for (const side of ['right', 'down'] as const) {
+      if (splitLayout(side, group)) items.push({ label: side === 'right' ? S.panes.splitRight : S.panes.splitDown, run: () => apply(splitLayout(side, group)), testid: `pane-menu:split-${side}` });
+    }
+    let divided = true;
+    const toEdge = (edge: L.Side) => fitting(L.moveGroup(layout.value, group, { edge }));
+    for (const edge of ['left', 'right', 'up', 'down'] as const) {
+      if (!toEdge(edge)) continue;
+      items.push({ label: S.panes.moveToEdge(edge), run: () => apply(toEdge(edge)), testid: `pane-menu:edge-${edge}`, divided });
+      divided = false;
+    }
+    if (L.groupOrder(layout.value).length > 1) items.push({ label: S.panes.closePane, run: () => closePane(group), testid: 'pane-menu:close', divided: true });
+    coreMenu.value = { x: at.x, y: at.y, items };
+  }
+  /** The layout a drop would make (0489), where it may land: a new pane, or one moved, with room enough. */
+  function landing(d: Dragged, w: Where): L.Layout | null {
+    const l = layout.value;
+    const file = (path: string): L.TabTarget => ({ kind: 'file', path });
+    if ('edge' in w) {
+      // With one pane its sides are the area's edges.
+      if (L.groupOrder(l).length < 2) return null;
+      if (d.kind === 'pane') return fitting(L.moveGroup(l, d.group, { edge: w.edge }));
+      return fitting(d.kind === 'tab' ? L.moveToEdge(l, d.group, d.tab, w.edge) : L.splitEdge(l, w.edge, file(d.path)));
+    }
+    if (w.side === 'middle') return null;
+    if (d.kind === 'pane') return fitting(L.moveGroup(l, d.group, { group: w.group, side: w.side }));
+    return fitting(d.kind === 'tab' ? L.moveToSide(l, d.group, d.tab, w.group, w.side) : L.split(l, w.group, w.side, file(d.path)));
+  }
+  /**
+   * Drops on the panes (0178, 0489): a tab or a file from the file tree into a pane, or a new pane at a side of one or
+   * along an edge of the whole area; a pane, whole, beside another, along an edge, or swapped with another (its middle).
    */
   const drops = usePaneDrops({
-    sides: () => (L.groupOrder(layout.value).length < L.MAX_GROUPS ? ['left', 'right'] : []),
-    onlyTab: (group, tab) => {
-      const g = layout.value.groups[group];
-      return !!g && g.tabs.length === 1 && g.tabs[0]!.id === tab;
+    land: (d, w) => {
+      if (!('edge' in w) && w.side === 'middle') {
+        const l = layout.value;
+        // A pane's only tab dropped back on its middle, or a pane on its own: nothing.
+        if (d.kind === 'tab' && d.group === w.group && l.groups[w.group]?.tabs.length === 1) return null;
+        if (d.kind === 'pane' && d.group === w.group) return null;
+        return L.place(l).groups[w.group] ?? null;
+      }
+      const next = landing(d, w);
+      return next ? L.place(next).groups[next.active] ?? null : null;
     },
-    onPane: (d, z: DropZone) => {
-      if (d.kind === 'tab') {
-        layout.value = z.side === 'middle' ? L.move(layout.value, d.group, d.tab, z.group) : L.moveToSide(layout.value, d.group, d.tab, z.group, z.side);
-      } else if (z.side === 'middle') select(d.path, { group: z.group, in: 'tab' });
-      else layout.value = L.split(layout.value, z.group, z.side, { kind: 'file', path: d.path });
+    onDrop: (d, w) => {
+      if (!('edge' in w) && w.side === 'middle') {
+        if (d.kind === 'pane') layout.value = L.swap(layout.value, d.group, w.group);
+        else if (d.kind === 'tab') layout.value = L.move(layout.value, d.group, d.tab, w.group);
+        else select(d.path, { group: w.group, in: 'tab' });
+        return;
+      }
+      const next = landing(d, w);
+      if (next) layout.value = next;
     },
     onStrip: (d, group, index) => {
+      if (d.kind === 'pane') return;
       if (d.kind === 'tab') {
         // Within its own strip, an index past itself counts without it.
         const from = layout.value.groups[d.group]?.tabs.findIndex((t) => t.id === d.tab) ?? -1;
@@ -180,5 +276,5 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     layout.value = L.resize(layout.value, at, sizes);
   }
 
-  return { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
+  return { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
 }

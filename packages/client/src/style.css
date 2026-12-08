@@ -596,7 +596,8 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button { border: 0; border-radius: var(--r-5); text-align: left; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); }
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
-.context-menu button.emphasis { font-style: italic; }
+/* Makes something new (0516: Add a workspace…): ＋ and its words in the accent colour, an action among the things listed. */
+.context-menu button.adds { color: var(--accent); }
 /* Not here, but to be had (0496: a workspace of yours on another device): grey italics. */
 .context-menu button.muted { font-style: italic; color: var(--muted); }
 /* A line to read (0461), wrapped: no width of its own (0, then the menu's), so the menu is as wide as its items make it,

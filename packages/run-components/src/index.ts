@@ -28,6 +28,8 @@
 //                       own account (0181): a provider of Devices (0427 §4), and a seat's too (0385)
 //   @kuraa-writer/blocks-dagitty  DAGitty's library, downloaded on request (GPL, never shipped), which
 //                       its block renderer, the page's, draws causal diagrams with (0475)
+//   @kuraa-writer/blocks-mermaid  Mermaid, downloaded on request (but by the iPhone app, which carries it),
+//                       which its block renderer, the page's, draws diagrams with (0491)
 //
 // No environment that runs code on the host's computer itself ships; one can be written against @kuraa-writer/run-kit
 // as a feature and loaded with --component (and, being unsandboxed, used only with --allow-unsandboxed).
@@ -51,6 +53,8 @@ import cloudVoicesFeature from '@kuraa-writer/voice-cloud';
 import cloudVoicesPackage from '@kuraa-writer/voice-cloud/package.json' with { type: 'json' };
 import dagittyFeature from '@kuraa-writer/blocks-dagitty/host';
 import dagittyPackage from '@kuraa-writer/blocks-dagitty/package.json' with { type: 'json' };
+import mermaidFeature from '@kuraa-writer/blocks-mermaid/host';
+import mermaidPackage from '@kuraa-writer/blocks-mermaid/package.json' with { type: 'json' };
 
 /** The features that run code (0427 §6), a device's: passed beside @kuraa-writer/features' (`features`). */
 export const codeFeatures = [rFeature, podmanFeature, pandocFeature, tinytexFeature];
@@ -65,7 +69,7 @@ export const deviceKinds = [remarkableFeature];
 export const deviceKindManifests: readonly { readonly id: string }[] = [remarkablePackage.kuraa];
 
 /** Every feature that runs under Node alone, those that run code among them, passed beside @kuraa-writer/features' (`features`). */
-export const nodeFeatures = [...codeFeatures, zoteroFeature, cslFileFeature, kokoroFeature, cloudVoicesFeature, dagittyFeature, ...deviceKinds];
+export const nodeFeatures = [...codeFeatures, zoteroFeature, cslFileFeature, kokoroFeature, cloudVoicesFeature, dagittyFeature, mermaidFeature, ...deviceKinds];
 
 /** Their manifests (0403), passed beside @kuraa-writer/features' (`manifests`). */
-export const nodeManifests: readonly { readonly id: string }[] = [...codeManifests, zoteroPackage.kuraa, cslFilePackage.kuraa, kokoroPackage.kuraa, cloudVoicesPackage.kuraa, dagittyPackage.kuraa, ...deviceKindManifests];
+export const nodeManifests: readonly { readonly id: string }[] = [...codeManifests, zoteroPackage.kuraa, cslFilePackage.kuraa, kokoroPackage.kuraa, cloudVoicesPackage.kuraa, dagittyPackage.kuraa, mermaidPackage.kuraa, ...deviceKindManifests];

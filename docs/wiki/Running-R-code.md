@@ -12,6 +12,12 @@ Every code block, a chunk or not, has **Copy** and **Delete** at the right of it
 a deleted block back), and Backspace in an empty block takes it away. A block drawn (a Mermaid
 diagram) shows its header once it is clicked.
 
+A `mermaid` block is drawn as its diagram by Mermaid. Most people never draw one, so the desktop app and servers do not
+carry Mermaid ([0491](../decisions/0491-smaller-downloads.md)): the first `mermaid` block offers to **Download** it
+(28 MB from npm's registry, checked against the checksum Kuraa was built with, of which about 5 MB is kept once per computer and listed
+with the host's other downloads in Settings › Components › Host). The iPhone app, which may download no code, carries
+it, and draws Mermaid diagrams without asking.
+
 A `dagitty` block is drawn as its causal diagram by DAGitty ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md)),
 and is changed in the drawing itself: a click on it opens it to be changed there, and each change is written into the
 block's text (DAGitty's own form of it, with each variable's place). Drag a variable to move it, click empty space to

@@ -8,6 +8,9 @@ const devHost = process.env.KURAA_DEV_HOST;
 export default defineConfig({
   // What the page shares with components' client halves, in a build (0196, step 6): shared-modules.ts.
   plugins: [vue(), sharedModules()],
+  // Whether the page carries Mermaid (0491): only the iPhone app's (apps/ios/build.mjs), which may download no code;
+  // every other page leaves it out, the host downloading it when the person asks (blocks-mermaid).
+  define: { __KURAA_CARRY_MERMAID__: JSON.stringify(process.env.KURAA_CARRY_MERMAID === '1') },
   // Relative asset paths, so the same build loads from a host, a static server or a file:// URL (desktop).
   base: './',
   // Three pages: the app, signing in to a server (auth.html, 0170), which the server serves before anyone is signed in,

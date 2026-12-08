@@ -37,6 +37,7 @@ import { useWorkspaceTree } from './workspaceTree.js';
 import { useRenames } from './renames.js';
 import { useRooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
+import { useMayMake } from './mayMake.js';
 import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
 import { usePaneCommands } from './paneCommands.js';
@@ -473,6 +474,7 @@ const navApp: NavigationApp = {
   newDocument: () => newDocument(),
   newDocumentKeys: () => newDocumentKeys[0]!,
   newDocumentIn: () => newDocumentFolder.value,
+  mayMakeHere: () => mayMake.here.value,
   hideNavigation: () => setNavHidden(true),
   showNavigation: () => setNavHidden(false),
   navigationHidden: () => navHidden.value,
@@ -911,7 +913,10 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   refreshTree: () => refreshTree(),
   notice,
   person,
+  mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
 });
+/** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
+const mayMake = useMayMake({ api, folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, savingBattery });
 // Files and folders copied in the Finder and pasted outside text, a field or the file list (0481: pastedFiles.ts): added
 // where ＋ makes a new document (0378), as dropped files are.
 onBeforeUnmount(
@@ -1492,7 +1497,7 @@ const paneApp: PaneGroupApp = {
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here], () => navEvents.layout.tell());
 watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
@@ -1683,6 +1688,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :orders="orders"
       :narrow="oneAtATime"
       :elsewhere="moveElsewhere"
+      :may-make-in="mayMake.mayMakeIn"
       @document-settings="openDocumentSettings"
       @side="openToSide"
       @tab="(p) => select(p, { in: 'tab' })"

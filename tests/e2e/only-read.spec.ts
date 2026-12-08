@@ -62,6 +62,9 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     // Bo reads only: told so, and whom to ask.
     await expect(bo.getByTestId('read-only')).toContainText('You can read this workspace, and comment, but not change it. Ask Ada if you should.', { timeout: 20_000 });
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'false');
+    // Nor offered ＋: nothing he made would be kept. Ada is.
+    await expect(bo.getByTestId('new-menu')).toHaveCount(0, { timeout: 20_000 });
+    await expect(ada.getByTestId('new-menu')).toBeVisible();
 
     // Ada: the people chosen, Bo unticked, she ticked and fixed (an admin).
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 15_000 }).toBe(2);
@@ -80,6 +83,7 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     await expect(changers.getByTestId('changes:Bo')).toBeChecked();
     await expect(bo.getByTestId('read-only')).toHaveCount(0, { timeout: 20_000 });
     await expect(bo.getByTestId('editor')).toHaveAttribute('contenteditable', 'true');
+    await expect(bo.getByTestId('new-menu')).toBeVisible({ timeout: 20_000 });
 
     // An invite link says what whoever joins by it can do; an admin's only with Read and change.
     await ada.keyboard.press('Escape');

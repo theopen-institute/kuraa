@@ -38,6 +38,8 @@ const props = defineProps<{
   orders?: Record<string, string[]>;
   /** One pane seen at a time (0343): a file is not offered beside, where it could not be seen. */
   narrow?: boolean;
+  /** Whether you may make a file in a folder (0508, mayMake.ts): New file and New folder say so where you may not. */
+  mayMakeIn?: (folder: string) => Promise<boolean>;
   /**
    * The host's other workspaces, which Move to… offers too (0393), and this one's name: none where it has no others.
    * Their files, to offer their folders; and a file or folder moved into a folder ('' the top) of one.
@@ -265,8 +267,17 @@ const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)),
  * the file that had it last. The moment it is made is in the name too (0270):
  * the title's placeholder and the sidebar show it until there is a title.
  */
-async function create(folder = ''): Promise<string | null> {
+/** Whether you may make a file in a folder (0508); where you may not, said, and nothing is made. */
+async function mayMake(folder: string): Promise<boolean> {
+  if (!props.mayMakeIn || (await props.mayMakeIn(folder))) return true;
+  emit('notice', folder ? S.tree.mayNotMakeIn(nameOf(folder)) : S.tree.mayNotMake);
+  return false;
+}
+
+/** A new document in a folder, opened as a draft. `checked`: whether you may make it there was asked already (the blank page). */
+async function create(folder = '', o: { checked?: boolean } = {}): Promise<string | null> {
   folder = folder.replace(/\/+$/, '');
+  if (!o.checked && !(await mayMake(folder))) return null;
   const dir = folder ? `${folder}/` : '';
   const type = typeChoices.value.find((t) => t.id === newType.value);
   if (!type) return null;
@@ -354,6 +365,7 @@ async function made(file: { path: string; type: string; title: string | null }) 
 async function newFolder(inside?: string) {
   const at = inside?.replace(/\/+$/, '');
   const base = at !== undefined ? (at ? `${at}/` : '') : here();
+  if (!(await mayMake(base.replace(/\/+$/, '')))) return;
   const path = (await askText(S.tree.newFolder, `${base}new-folder`, S.common.create))?.trim().replace(/\/+$/, '');
   if (!path) return;
   emit('reveal', `${path}/`);

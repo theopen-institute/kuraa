@@ -54,10 +54,27 @@ owner chose the group: *"Option A feels a lot safer to me. If there's a glitch, 
   `POST /api/peers/people/<id>/changes`, `changes` on `POST /api/peers/links`; `PeopleInfo.changers`,
   `changersGroup` and each person's `changes`; `FileAccess.onlyReading`.
 
+## Added after (2026-12-08)
+
+The owner, of the two left for later: *"continue with 1 and 2 in the not-done-yet list (hide + button, add a flag to
+`invite` for editor status)"*.
+
+- **The command line's `invite`** says it as the app does: whoever joins changes things (put among the people chosen
+  where only they may), or only reads with `--read-only` (the people chosen first where everyone could change it);
+  not with `--admin`. Before, a link from it put its holder in the workspace alone, so where the people were chosen it
+  let them only read, unsaid. The app and the command line share what changes it (`changers.ts`: `setChangers`,
+  `setChanges`, `changersFor`, each given the policy and how an admin's operation is made).
+- **＋ only where you may make a file**, for every rule, not this one alone: the host says whether this person may
+  make a file in a folder (`GET /api/access/make?folder=`, `Peers.mayMake`: the permission nearest it, which a file made
+  there would have). Navigation offers no ＋ ▾ where you may not make one where ＋ would (`NavigationApp.mayMakeHere`,
+  shell.surfaces 2.1, optional: a core before it offers it); New file and New folder, from any menu or key, say so and
+  make nothing (*You can read this workspace, but not add to it*; *You can’t add files to …*); files dropped, added or
+  pasted are not sent; and no blank page is opened where nothing is (one could not be kept). Asked again as the
+  history moves and every ten seconds (a minute while the battery is saved), as who may change a file is
+  (`mayMake.ts`); until the host says, or where it cannot, offered.
+
 ## Not yet
 
-- The command line's `invite` has no `--read-only`: `rule` and `group` there do it by hand.
 - A person's own view (People) does not say whether they change things; Permissions does.
-- Someone who only reads is still offered ＋ (a new document), dropping and pasting files: what they make is kept out
-  on every other device, as for any rule naming fewer than everyone. Offering them only where one may make a file
-  is for every rule, not this one alone.
+- The file list's menus still offer New file, New folder and Add files… in a folder you may not add to; chosen, they say
+  why and make nothing.

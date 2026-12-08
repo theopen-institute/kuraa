@@ -40,7 +40,7 @@ export const POINTS = Object.freeze({
   // 2.0 (0434 §5): without the editor's views (`SurfaceFrame.editor`, `SurfaceDocument.view()`), now
   // `kuraa.prosemirror`'s; 1.2 served (SERVED), a component naming it given them as before
   // (src/translate/shell-surfaces-1.ts).
-  'shell.surfaces': '2.0', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
+  'shell.surfaces': '2.1', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,

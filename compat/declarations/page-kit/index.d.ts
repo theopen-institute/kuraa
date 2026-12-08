@@ -1279,7 +1279,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.1";
     readonly 'kuraa.page.window': "1.0";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.0";
+    readonly 'shell.surfaces': "2.1";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.1";
@@ -2408,6 +2408,12 @@ interface NavigationRegion {
      * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so.
      */
     newDocumentIn(): string;
+    /**
+     * Whether the person may make a file where `newDocument` makes it (0508): not someone who only reads the workspace,
+     * nor in a folder whose permission names others. Where not, navigation offers no ＋. Absent from a core before it:
+     * offered. @since shell.surfaces 2.1
+     */
+    mayMakeHere?(): boolean;
     /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
     panelButtons(): {
         feature: string;

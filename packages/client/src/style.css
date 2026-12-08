@@ -1019,6 +1019,9 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .pref-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
 .pref-timing { display: grid; grid-template-columns: 1fr 6em; gap: var(--sp-6) var(--sp-10); align-items: center; font-size: var(--fs-13); }
 .preferences input[type='text'], .preferences input[type='number'], .preferences textarea, .preferences select { font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); width: 100%; box-sizing: border-box; }
+/* A select in Settings as tall as the fields beside it, with room round its words (WebKit, the desktop app's engine,
+   gives a styled select no room for its padding, nor a minimum height: a height). A touch screen's are 44px (0318). */
+@media not (pointer: coarse) { .preferences select { height: calc(34px * var(--density)); padding-inline: var(--sp-10); } }
 .preferences textarea { min-height: 3.2em; resize: vertical; font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-12); }
 .preferences details > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-13); }
 .preferences details[open] > summary { margin-bottom: 8px; }

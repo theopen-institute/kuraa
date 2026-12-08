@@ -346,13 +346,10 @@ export const S = {
 
   /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
   device: {
-    label: 'This device',
-    about: 'What your other devices, and everyone in your workspaces, call this one.',
+    label: 'This device’s name, seen by everyone in your workspaces',
     /** A suggestion: your first name and the device's kind. */
     suggestion: (first: string, kind: string) => `${first}’s ${kind}`,
     kinds: { iphone: 'iPhone', ipad: 'iPad', phone: 'phone', tablet: 'tablet', mac: 'Mac', pc: 'PC', computer: 'computer' },
-    /** The suggestion, offered in Settings › You while the device keeps the computer's name. */
-    take: (name: string) => `Call it “${name}”`,
     failed: (why: string) => `This device could not be named: ${why}`,
   },
 
@@ -548,7 +545,7 @@ export const S = {
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
-    email: 'Email, for co-author credit',
+    email: 'Email (optional), saved with your changes for everyone in your workspaces',
     colour: 'Cursor colour',
     /**
      * A setting of yours set differently on this device (0201, step 2), where your settings follow you (0205): offered
@@ -1683,11 +1680,17 @@ export const S = {
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',
-    add: 'Add a theme from a file…',
     remove: 'Remove this theme',
+    /** A save the theme editor makes after its theme is removed (as it is let go): not kept. */
+    removed: 'it was removed',
     notAdded: message('That theme was not added: {problem}.', 'problem'),
     newTheme: 'New theme…',
     newLabel: 'My theme',
+    /** New theme…'s dialog: a name to begin one under, or a theme saved as a file. */
+    newTitle: 'New theme',
+    newName: 'Name',
+    orFile: 'Or open a theme saved as a file:',
+    fromFile: 'Choose a file…',
     edit: 'Edit…',
     editCopy: 'Edit a copy…',
     copyOf: message('{label} (copy)', 'label'),

@@ -190,7 +190,6 @@ onBeforeUnmount(() => {
           <label :for="`${id}-device`">{{ S.device.label }}</label>
         </div>
         <input :id="`${id}-device`" v-model="deviceName" name="deviceName" autocomplete="off" maxlength="60" data-testid="device-name">
-        <p class="menu-facts">{{ S.device.about }}</p>
       </div>
     </template>
     <template v-if="part !== 'profile' && !shell.managesHost">

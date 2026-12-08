@@ -94,7 +94,7 @@ defineExpose({ pending });
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
       <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
-      <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" @named="(n) => (deviceName = n)" />
+      <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" @named="(n) => (deviceName = n)" />
     </section>
     <!-- The language of the app's words, chosen here for this person alone (0269). -->
     <section v-show="!sub" class="settings-part">

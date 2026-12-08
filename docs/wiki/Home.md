@@ -30,6 +30,8 @@ design doc are recorded in the [decision records](../decisions/).
 - [Many workspaces: a hub](Workspaces-and-hubs.md)
 - [Servers](Servers.md): one that updates itself, and one in your workspaces; looking after one is
   [Running a server](../running-a-server.md)
+- [The policy](Policy.md): who is in and who may do what, how every device works it out, and how it
+  travels between them
 
 ## Building it
 

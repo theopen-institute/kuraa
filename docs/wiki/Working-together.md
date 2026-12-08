@@ -41,7 +41,7 @@ out did meanwhile; of two rules, the narrower), and each such clash is listed in
 where whoever may can **Make it again** after both
 ([0078](../decisions/0078-restrictive-wins.md)). What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
-change past the rules. How every device works the policy out is in [docs/policy.md](../policy.md).
+change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
 vouched for by someone the workspace has in it; taking someone out takes their computers out, and

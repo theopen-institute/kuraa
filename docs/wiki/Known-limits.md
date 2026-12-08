@@ -21,3 +21,6 @@
 - While git is in the middle of an operation in the folder (a rebase, a merge with conflicts), or no
   branch is checked out, nothing is saved: edits wait in the app until it is done. A branch switched
   outside the app moves open files to that branch's version, saving their edits on the old branch.
+- A change to who is in, made on a device long offline (or backdated on purpose), can still undo one
+  settled long ago: nothing yet bounds how far back "at the same time" reaches. [The policy](Policy.md)
+  says what will change that ([0504](../decisions/0504-the-policy-settled.md)).

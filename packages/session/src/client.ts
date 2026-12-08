@@ -11,6 +11,7 @@ import { FRAGMENT, type FeatureJson, type PresenceUser, type RoomMessage } from 
 import { applyDocument, trackAcknowledged, unsentSince } from './acked.js';
 import { anchorIn, entriesIn, observeFeature, onSeeded, peopleIn, positionIn, seededIn, updateIn } from './features.js';
 import { caretBuilder, presencePlugin, trackTyping } from './presence.js';
+import { undoSteps } from './undoSteps.js';
 
 export type { PresenceUser, RoomMessage, ChunkOutput, ChunkRef, RunRecord, RunState, RunStep, RunBasis, MadeFrom, RunSessionInfo, RunSessionState, FeatureJson } from './model.js';
 
@@ -305,6 +306,8 @@ export function connectRoom(options: RoomOptions): RoomConnection {
       // Others quietly (0436): a monogram in the margin at their line, their caret only while they type.
       presencePlugin(awareness, someoneElse),
       yUndoPlugin(),
+      // An edit marked an undo step of its own (0532) never taken back with the edits beside it.
+      undoSteps(),
     ],
     undo: (state, dispatch) => (dispatch ? undo(state) : true),
     isRemote: (tr) => (tr.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin === true,

@@ -16,7 +16,7 @@
 // (none, or a format's that keeps it elsewhere) has none of this.
 import { untitledName, type DocumentHeader, type DocumentHeaderBlock, type DocumentType } from '@kuraa-writer/format-kit';
 import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
-import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/prosemirror-kit';
+import { DELIBERATE_EDIT, UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view';
@@ -99,7 +99,10 @@ export function writeTitle(view: Pick<EditorView, 'state' | 'dispatch'>, block: 
   view.dispatch(tr.setMeta(DELIBERATE_EDIT, true));
 }
 
-/** Put the header's block in the document whole (null: take it away), as a deliberate edit that the guard lets through. */
+/**
+ * Put the header's block in the document whole (null: take it away), as a deliberate edit that the guard lets through,
+ * and an undo step of its own (0532): a field a feature sets (Add cover, once one is found) is taken back alone.
+ */
 function writeBlock(view: Pick<EditorView, 'state' | 'dispatch'>, block: DocumentHeaderBlock, text: string | null): void {
   const { state } = view;
   const first = headerNode(state.doc, block);
@@ -114,7 +117,7 @@ function writeBlock(view: Pick<EditorView, 'state' | 'dispatch'>, block: Documen
     if (first) tr.replaceWith(0, first.nodeSize, node);
     else tr.insert(0, node);
   }
-  view.dispatch(tr.setMeta(DELIBERATE_EDIT, true));
+  view.dispatch(tr.setMeta(DELIBERATE_EDIT, true).setMeta(UNDO_STEP, true));
 }
 
 /**

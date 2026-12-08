@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.5";
+    readonly 'kuraa.prosemirror': "1.6";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -260,6 +260,14 @@ interface HelpItem {
  * typing) lets them through.
  */
 declare const DELIBERATE_EDIT = "kuraa:deliberate-edit";
+/**
+ * Transactions that are an undo step of their own carry this meta, set to true: never merged with the edits just
+ * before or after them, as edits close together are (typing). For an edit that lands when something it waited for
+ * answers (an image once it is uploaded, a cover once one is found) and so may land beside another, which one ⌘Z
+ * would otherwise take back with it; and for a header's field set by a feature (Add cover, Add icon).
+ * @since kuraa.prosemirror 1.6
+ */
+declare const UNDO_STEP = "kuraa:undo-step";
 /** A format's page half, its editor module ProseMirror's. */
 interface EditorFormat extends Format {
     editor?: FormatEditor;
@@ -293,5 +301,5 @@ interface ProseMirrorRoom {
     snapshot(): Node;
 }
 
-export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, defineFormat };
+export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, defineFormat };
 export type { EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatEditor, HelpItem, IconNode, NodeLook, ProseMirrorRoom };

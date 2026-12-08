@@ -64,6 +64,23 @@ function choose(value: string | null) {
   if (props.readOnly) return;
   header()?.set({ [ICON_FIELD]: value });
 }
+/**
+ * Before what changes the document from the row (Add icon, Add cover): the focus back in the text, where it was, so ⌘Z
+ * takes it back (0532). Left on the button, which goes once it has done its work, the focus would be nowhere (Chromium,
+ * Firefox: Safari leaves it in the text), and ⌘Z there undoes the files' last change (0397), not the document's.
+ */
+function textFocused() {
+  const v = props.view();
+  if (v && !v.isDestroyed && !v.hasFocus()) v.focus();
+}
+function addIcon() {
+  textFocused();
+  choose(randomIcon());
+}
+function runOffer(o: { run: (el: HTMLElement) => void; changes: boolean }, el: HTMLElement) {
+  if (o.changes) textFocused();
+  o.run(el);
+}
 function pick() {
   picker?.close();
   const t = props.dialog((element, transient) => {
@@ -147,8 +164,8 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
       <span v-else data-testid="doc-icon"><DocIcon :icon="icon" /></span>
     </div>
     <div v-if="!readOnly || offered.length" class="editor-over-title-actions">
-      <button v-if="!icon && !readOnly" type="button" data-testid="add-icon" @click="choose(randomIcon())">{{ S.overTitle.addIcon }}</button>
-      <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" :title="o.title" :aria-label="o.title" @click="o.run($event.currentTarget as HTMLElement)">{{ o.label }}</button>
+      <button v-if="!icon && !readOnly" type="button" data-testid="add-icon" @click="addIcon">{{ S.overTitle.addIcon }}</button>
+      <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" :title="o.title" :aria-label="o.title" @click="runOffer(o, $event.currentTarget as HTMLElement)">{{ o.label }}</button>
     </div>
   </Teleport>
 </template>

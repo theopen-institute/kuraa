@@ -121,6 +121,57 @@ test('header art is set by chance, changed to one uploaded through the dialog fo
   }
 });
 
+test('Add cover pressed while an image is added: each is a step of its own for ⌘Z (0532)', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  try {
+    // A screenshot in the document already; an image pasted below it.
+    mkdirSync(join(dir, 'trip.md.files'));
+    writeFileSync(join(dir, 'trip.md.files', 'shot.png'), Buffer.from(PNG, 'hex'));
+    writeFileSync(join(dir, 'trip.md'), '---\ntitle: The trip\n---\n\n![Shot](trip.md.files/shot.png)\n');
+    execFileSync('git', ['add', '-A'], { cwd: dir });
+    execFileSync('git', ['commit', '-q', '-m', 'Shot'], { cwd: dir });
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await page.getByTestId('file:trip.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
+    const images = editor.getByTestId('image');
+    await expect(images).toHaveCount(1);
+    await images.click();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await editor.evaluate((el, hex) => {
+      const bytes = new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));
+      const data = new DataTransfer();
+      data.items.add(new File([bytes], 'image.png', { type: 'image/png' }));
+      el.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+    }, PNG);
+    // Add cover pressed as the image is added: the two land within a moment of each other, which the session's undo
+    // took back together, as it does typing.
+    await page.getByTestId('add-images').getByTestId('add-images-ok').click();
+    await page.getByTestId('offer:cover:art').dispatchEvent('click');
+    await expect.poll(onDisk(dir)).toMatch(/cover: /);
+    await expect.poll(onDisk(dir)).toContain('trip.md.files/pasted-');
+    await expect(images).toHaveCount(2);
+    await expect(page.getByTestId('cover-image')).toBeVisible();
+
+    // ⌘Z, the focus back in the text after Add cover: one of the two taken back, whichever landed last, and not the
+    // other with it; ⌘Z again, the other.
+    const cover = () => (/^cover: /m.test(onDisk(dir)()) ? 1 : 0);
+    const pasted = () => (onDisk(dir)().includes('trip.md.files/pasted-') ? 1 : 0);
+    await page.keyboard.press('ControlOrMeta+z');
+    // (Taken back together, both go in one write: never one left.)
+    await expect.poll(() => cover() + pasted()).toBe(1);
+    await expect(page.getByTestId('cover-band')).toHaveCount(cover());
+    await expect(images).toHaveCount(1 + pasted());
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => cover() + pasted()).toBe(0);
+    await expect(page.getByTestId('cover-band')).toHaveCount(0);
+    await expect(images).toHaveCount(1);
+  } finally {
+    await host.close();
+  }
+});
+
 test('header art’s Unsplash key is entered in Settings, where the picker sends you, and checked as it is entered (0417)', async ({ page }) => {
   const { host } = await ownHost({ managePerson: true });
   try {

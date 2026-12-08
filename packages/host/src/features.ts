@@ -617,7 +617,7 @@ export class HostFeatures {
   async compileFolder(folder: string, request: Json, format: string): Promise<CompiledFolder | string> {
     const one = this.slotted('compileFolder', this.toCore(COMPILE_FOLDER));
     if (one) return one.value.compile(folder, request, format);
-    return 'Nothing here compiles folders: Compile is off for this workspace.';
+    return 'Nothing here compiles folders: Export is off for this workspace.';
   }
 
   /** Links in what is about to be rendered, resolved by the feature in use that does (0182), the one chosen where several do (0417 §7). */

@@ -131,6 +131,15 @@ describe('a set’s file', () => {
     expect(readSet('x', 'views: [{ type: list, open: sideways }]').list.open).toBe('page');
   });
 
+  it('changes where its documents open over what the file said, back to a page too', () => {
+    const was = writeSet({ ...emptySet('reading'), list: { ...emptySet('reading').list, open: 'side-peek' } });
+    const center = writeSet({ ...emptySet('reading'), list: { ...emptySet('reading').list, open: 'center-peek' } }, was);
+    expect(readSet('reading', center).list.open).toBe('center-peek');
+    const page = writeSet(emptySet('reading'), was);
+    expect(readSet('reading', page).list.open).toBe('page');
+    expect(page).not.toMatch(/open:/);
+  });
+
   it('says a column is shown under each document’s title only where so (0375)', () => {
     const s: DocumentSet = {
       ...emptySet('requests'),

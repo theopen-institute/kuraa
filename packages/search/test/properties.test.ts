@@ -165,6 +165,14 @@ describe('dates as periods, and the history (0203, step 2)', () => {
     expect(period('draft', TODAY)).toBeNull();
   });
 
+  it('takes months and years ago to the month’s last day where it has no such day, not over into the next', () => {
+    expect(period('1m', new Date(2026, 2, 31, 15))).toEqual(['2026-02-28', '2026-03-31']);
+    expect(period('3m', new Date(2026, 4, 31, 15))).toEqual(['2026-02-28', '2026-05-31']);
+    expect(period('1m', new Date(2024, 2, 30, 15))).toEqual(['2024-02-29', '2024-03-30']);
+    expect(period('1y', new Date(2024, 1, 29, 15))).toEqual(['2023-02-28', '2024-02-29']);
+    expect(period('2m', new Date(2027, 0, 31, 15))).toEqual(['2026-11-30', '2027-01-31']);
+  });
+
   it('finds by when a file was made and last changed, a period taken whole', () => {
     expect(when('modified:7d')).toBe(true);
     expect(when('modified:last-week')).toBe(true);

@@ -1,5 +1,6 @@
 // Files shown as they are (0198: a PDF, App.vue's): which those are, how each is drawn by its type's view with a layer
-// for features over it, and a search match brought into view in one once it offers its places (0213).
+// for features over it, and a search match (0213) or a range of its text a feature opened it at (0511: a coded passage
+// from Retrieve) brought into view in one once it offers its places.
 import type { ComputedRef } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
 import type { FilePlaces, FormatView } from '@kuraa-writer/format-kit';
@@ -7,6 +8,9 @@ import type { ShownSource, ShownView, ShownViewOptions } from '@kuraa-writer/edi
 import type { HostApi, TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
 import { cachedMount, keepMount } from './mountCache.js';
+
+/** Where in a shown file's text to open it: a search match (0213), or a range of its text (0511). */
+export type ShownTarget = MatchTarget | { from: number; to: number };
 
 export interface ShownFilesContext {
   api: () => HostApi;
@@ -31,32 +35,32 @@ export interface ShownFilesContext {
 export function useShownFiles(ctx: ShownFilesContext) {
   /** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0213). */
   const shownPlaces = new Map<string, FilePlaces>();
-  /** A match to bring into view in a shown file once its view offers its places (it is still loading). */
-  const shownMatches = new Map<string, MatchTarget>();
+  /** A match, or a range of its text, to bring into view in a shown file once its view offers its places (it is still loading). */
+  const shownMatches = new Map<string, ShownTarget>();
   const shownKey = (p: string) => `${ctx.api().baseUrl}|${p}`;
   /** How long a match brought into view in a shown file stays marked. */
   const MATCH_MARKED_MS = 2500;
   let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
   /**
-   * A search match brought into view in a shown file, by its place in the file's text (the text search found it in),
-   * and marked a moment (under search's layer).
+   * A search match brought into view in a shown file, by its place in the file's text (the text search found it in), or
+   * a range of that text (0511), and marked a moment (under search's layer).
    */
-  function revealInShown(places: FilePlaces, target: MatchTarget) {
-    const at = matchInShown(places.text, target);
+  function revealInShown(places: FilePlaces, target: ShownTarget) {
+    const at = 'from' in target ? (target.from >= 0 && target.from < target.to && target.to <= places.text.length ? target : null) : matchInShown(places.text, target);
     if (!at) return;
     places.reveal(at.from);
     if (matchMarked) {
       clearTimeout(matchMarked.timer);
       matchMarked.places.mark('search', []);
     }
-    places.mark('search', [{ id: 'match', from: at.from, to: at.to, color: '#f2b705', title: target.query }]);
+    places.mark('search', [{ id: 'match', from: at.from, to: at.to, color: '#f2b705', ...('query' in target ? { title: target.query } : {}) }]);
     matchMarked = { places, timer: setTimeout(() => {
       places.mark('search', []);
       matchMarked = null;
     }, MATCH_MARKED_MS) };
   }
-  /** A search match in a shown file opened: brought into view now if its view offers its places, else once it does. */
-  function revealMatch(p: string, target: MatchTarget) {
+  /** A search match, or a range of its text, in a shown file opened: brought into view now if its view offers its places, else once it does. */
+  function revealMatch(p: string, target: ShownTarget) {
     const key = shownKey(p);
     const places = shownPlaces.get(key);
     if (places) revealInShown(places, target);

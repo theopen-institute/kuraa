@@ -363,7 +363,7 @@ function drawMarks(n: number) {
       for (const r of range.getClientRects()) {
         if (!r.width || !r.height) continue;
         const el = document.createElement('div');
-        el.className = `format-pdf-mark${m.kind === 'comment' ? ' format-pdf-mark-comment' : ''}`;
+        el.className = `format-pdf-mark${m.kind === 'comment' ? ' format-pdf-mark-comment' : m.kind === 'coding' ? ' format-pdf-mark-coding' : ''}`;
         el.dataset.mark = m.id;
         el.dataset.testid = `pdf-mark:${m.id}`;
         el.style.left = `${r.left - origin.left}px`;

@@ -95,8 +95,8 @@ export const annotationsFeature = defineHost({
       contributes: [contribute(SEND_BACK, { send: (o) => sentBack(o) })],
       routes: [
         // Your annotations on a file shown as it is (0202: a PDF), which has no room: one added or changed (`put`, by
-        // its id), or taken away (`remove`, an id), in your own file beside it, committed. Highlights, comments and
-        // replies; a document's are kept in its room, not here.
+        // its id), or taken away (`remove`, an id), in your own file beside it, committed. Those a type takes there
+        // (highlights, comments and replies; codings, 0511); a document's are kept in its room, not here.
         route(SHOWN, ({ body: { path, put, remove }, person }) => inTurn(async () => {
           const me = ctx.me();
           if (!me) throw routeError('conflict', 'You have no identity here yet, so nothing of yours can be kept');
@@ -115,7 +115,8 @@ export const annotationsFeature = defineHost({
             if (!id || said === undefined) throw routeError('bad-request', 'Not an annotation of a type kept on a file shown as it is');
             if (said !== null) throw routeError('bad-request', said);
             // Named as the file it is beside, from its own file (JSON-LD resolves it there), wherever the page said.
-            const target: Json = aboutOf(item)?.kind === 'annotation' ? (item.target as Json) : { ...(item.target as Item), source: sourceOf(path) };
+            // A target that is the file's name alone (the file as a whole: 0511, a coding of the whole PDF) named again as a name.
+            const target: Json = aboutOf(item)?.kind === 'annotation' ? (item.target as Json) : typeof item.target === 'string' ? sourceOf(path) : { ...(item.target as Item), source: sourceOf(path) };
             // Made now: modified as made (so not shown as edited); changed: modified now, made when it was.
             const made = items.get(id)?.created ?? (typeof item.created === 'string' ? item.created : new Date().toISOString());
             items.set(id, ownedBy({ ...item, target, created: made, modified: items.has(id) ? new Date().toISOString() : made }, me));

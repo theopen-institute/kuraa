@@ -332,8 +332,11 @@ export interface PassageMark {
   to: number;
   /** #rrggbb. */
   color: string;
-  /** A highlight, or a comment's passage (underlined too, something to open). */
-  kind?: 'highlight' | 'comment';
+  /**
+   * A highlight, a comment's passage (underlined too, something to open), or a coded passage (0511: lighter, underlined
+   * in its code's colour, something to open; @since 4.2, drawn as a highlight by a view of 4.1).
+   */
+  kind?: 'highlight' | 'comment' | 'coding';
   /** Said when the pointer rests on it. */
   title?: string;
 }

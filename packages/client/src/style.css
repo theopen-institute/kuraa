@@ -507,6 +507,13 @@ dialog.modal-backdrop:focus { outline: none; }
   .peek.side { top: calc(-1 * env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
   /* …which the page's area, clipping what is wider than it, would cut off at its top. */
   .pane-centre { overflow: clip visible; }
+  /* The page too: the strip its top's colour, the page's or, where its tabs are shown, theirs (painted only there). */
+  .app .panes.nav-drawer .pane-group.active {
+    top: calc(-1 * env(safe-area-inset-top)) !important; padding-top: env(safe-area-inset-top);
+    background: linear-gradient(var(--surface) 0 0) top / 100% env(safe-area-inset-top) no-repeat;
+  }
+  .app .panes.nav-drawer .pane-group.active.tabs-shown { background-image: linear-gradient(var(--panel) 0 0); }
+  .pane-group:not(.alone).active::before { top: env(safe-area-inset-top); }
   .panes.nav-drawer .nav-show {
     z-index: 26; width: 44px; height: 44px; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); opacity: 0.9;
     border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);

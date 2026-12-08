@@ -4,7 +4,7 @@
 // connection's light, or one of yours (the Library, Devices), its menu the places
 // (the core's workspaces, yours apart below them, Settings at its foot, in place
 // of the ⚙ the foot had); at the row's end ＋, a new
-// document, with ▾ for the core's menu (new files and folders, what the views add).
+// document, quiet, with ▾ for the core's menu (new files and folders, what the views add).
 // Below it, the view shown (0190): the files or another of the workspace's views,
 // peers (0276), each with a quiet bar above it, its name (a menu of the
 // workspace's views, 0232) and at its right a magnifier, Search; at one of yours,
@@ -13,7 +13,7 @@
 // view is remembered for you in this browser, the workspace's by workspace.
 // Search's view is its field, and what the search finds for what is typed there.
 // At its foot, the button that puts the sidebar away (at its left, where the
-// core's button that brings it back is drawn). A file dragged onto the header goes to the top level. Sealed (0424): the app reached
+// core's button that brings it back is drawn), unless the core has it in the window's row above (0514). A file dragged onto the header goes to the top level. Sealed (0424): the app reached
 // only through its frame (`nav`) and its context (`ctx`); its look its own (styles.css, every class it draws starting "sidebar-").
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, type FileIcon as FileIconType, type NavigationRegion, type PageContext, type SearchField, type WindowMenuItem } from '@kuraa-writer/page-kit';
@@ -34,8 +34,13 @@ const views = shallowRef(nav.views());
 const newOpen = ref(nav.newMenuOpen());
 /** Where ＋ makes a new document (0378), for its tooltip. */
 const newIn = ref(nav.newDocumentIn());
+/** Whether a new document may be made there (0508: not by someone who only reads); a core before it does not say. */
+const mayMake = ref(nav.mayMakeHere?.() ?? true);
 const search = shallowRef(nav.search());
+/** The core draws the button that puts the sidebar away, in the window's row (0514): none at the foot. */
+const rowButton = ref(nav.navigationButton?.() ?? false);
 const stop = nav.onChange(() => {
+  rowButton.value = nav.navigationButton?.() ?? false;
   workspace.value = nav.workspace();
   connection.value = nav.connection();
   buttons.value = nav.panelButtons();
@@ -45,6 +50,7 @@ const stop = nav.onChange(() => {
   if (sig(next) !== sig(views.value)) views.value = next;
   newOpen.value = nav.newMenuOpen();
   newIn.value = nav.newDocumentIn();
+  mayMake.value = nav.mayMakeHere?.() ?? true;
 });
 onBeforeUnmount(stop);
 
@@ -305,8 +311,8 @@ onBeforeUnmount(() => stopDrop());
             :data-testid="`${b.id}-button`"
             @click="nav.askPanel(b.feature, b.id)"
           ><FileIcon :icon="b.icon" /></button>
-          <!-- ＋, a new document at once (0097), solid; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). -->
-          <span class="sidebar-new-split">
+          <!-- ＋, a new document at once (0097), quiet; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). Not where you may not make a file (0508). -->
+          <span v-if="mayMake" class="sidebar-new-split">
             <button
               type="button"
               class="sidebar-new-main"
@@ -408,9 +414,10 @@ onBeforeUnmount(() => stopDrop());
         <div v-else class="sidebar-view" />
       </div>
     </div>
-    <!-- Its foot (0190): at its left, the sidebar put away (the core's button that brings it back is drawn there).
-         Settings is at the foot of the header's menu (0429), no longer here (0186's ⚙). -->
-    <div class="sidebar-foot">
+    <!-- Its foot (0190): at its left, the sidebar put away (the core's button that brings it back is drawn there), none
+         where the core has it in the window's row (0514). Settings is at the foot of the header's menu (0429), no longer
+         here (0186's ⚙). -->
+    <div v-if="!rowButton" class="sidebar-foot">
       <button
         type="button"
         class="sidebar-foot-button"

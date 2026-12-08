@@ -405,8 +405,10 @@ function restorePlace(v: EditorView, place: Place) {
   // as it was clicked, so the place told as the document went says none, and a selection without the focus is not
   // drawn. Not when the tabs are gone through by the keyboard: it stays there. Told by the pointer's press on the tab
   // (TabStrip's data-pointed), not :focus-visible, which Firefox does not give focus a script moves (reka-ui's arrows).
+  // Its pane's tab, by the pane's id: the strip is in the pane, or in the window's row (0514), which names it too.
+  const groupOf = (el: Element | null | undefined) => el?.closest('[data-group]')?.getAttribute('data-group') ?? null;
   const tabClicked = !!active && active.getAttribute('role') === 'tab' && active.hasAttribute('data-pointed')
-    && !!mount.value && active.closest('[data-group]') === mount.value.closest('[data-group]');
+    && !!mount.value && groupOf(active) !== null && groupOf(active) === groupOf(mount.value);
   const free = !props.ctx.window.modalOpen() && (!active || active === document.body || tabClicked || !!mount.value?.contains(active));
   const focus = place.focus ?? (tabClicked ? 'text' : null);
   if (free && focus === 'title') {

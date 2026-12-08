@@ -1321,6 +1321,11 @@ const peerRoutes: Route[] = [
     const { path } = query(PathIn, q);
     send(res, 200, host.peers ? await host.peers.access(path) : { canWrite: true, rule: null, admin: false, you: null, readers: null, notKept: [] });
   }),
+  // Whether this person may make a file in a folder ('' the top), by the rules that hold there (0508): ＋ offered or not.
+  route('GET', '/api/access/make', async ({ host, res, q }) => {
+    const folder = (q.get('folder') ?? '').replace(/^\/+|\/+$/g, '');
+    send(res, 200, { may: host.peers ? await host.peers.mayMake(folder) : true });
+  }),
   // A file's or folder's permissions (0069): who may change it, who reads it (a folder's: what is made in it).
   route('GET', '/api/permissions', async ({ host, res, q }) => {
     const peers = host.peers;

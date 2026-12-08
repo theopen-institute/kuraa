@@ -249,6 +249,17 @@ export const S = {
     openFolder: 'Open a folder…',
     /** The quiet button where navigation was, while it is hidden (0168): the sidebar, or another surface (0424). */
     showNavigation: 'Show navigation',
+    /** The window's row (0514): the button that puts navigation away, at the row's part over it. */
+    hideNavigation: 'Hide navigation',
+    /** In the window's row (0514), while an update waits: pressed, what it is is said again. */
+    updateReadySign: 'Update ready',
+    updateReadySignTip: (version: string) => `Kuraa ${version} is ready: restart to put it in place`,
+    updateHeldSign: 'Update waiting',
+    updateHeldSignTip: (version: string) => `Kuraa ${version} is out, held for your servers`,
+    /** Who else has the open document open, in the window's row (0514). */
+    hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
+    /** Whose window this is, where several people are signed in on this computer (0479), in its row (0514). */
+    whoseWindow: (name: string) => `${name}’s window: Settings › You`,
     /** The page alone (0120) left, on a touch screen, where there is no Escape key (0349). */
     leavePageAlone: 'Done',
     leavePageAloneLabel: 'Show everything again',
@@ -656,6 +667,9 @@ export const S = {
 
   tree: {
     label: 'Files',
+    /** New file or New folder where you may not make one (0508). */
+    mayNotMake: 'You can read this workspace, but not add to it.',
+    mayNotMakeIn: (folder: string) => `You can’t add files to ${folder}.`,
     newFile: 'New file',
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} ${paths.length === 1 ? 'still points' : 'still point'} to the old place: ${paths.length === 1 ? 'it is' : 'they are'} not yours to change.`,
     newFileMenu: (where: string) => `New file${where}…`,
@@ -736,6 +750,8 @@ export const S = {
   },
 
   addFiles: {
+    /** Files dropped, added or pasted where you may not make one (0508). */
+    mayNot: (folder: string) => (folder ? `Nothing was added: you can’t add files to ${folder}.` : 'Nothing was added: you can read this workspace, but not add to it.'),
     tooLarge: 'it is larger than 50 MB.',
     tooMany: (most: number) => `Nothing was added: more than ${most.toLocaleString()} files at once. Copy a folder that large into the workspace’s folder instead.`,
     title: (n: number) => (n === 1 ? 'Add a large file' : `Add ${n.toLocaleString()} files`),
@@ -911,7 +927,9 @@ export const S = {
     anyoneAbout: 'Anyone with the link can join, until it expires or you revoke it.',
     until: (when: string) => `until ${when}`,
     noExpiry: 'with no expiry',
-    linkFor: (once: boolean, until: string) => (once ? `The link, for one person, ${until}` : `The link, for anyone with it, ${until}`),
+    /** The link made, for someone to join whenever they like (0515). */
+    later: 'To join later: send them this link',
+    laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Join from an invite link.`,
     howToUse: 'They add it under Add a workspace… › Join from an invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */
@@ -930,8 +948,12 @@ export const S = {
     making: 'Making…',
     make: 'Make the link',
     another: 'Make another',
-    showWords: 'Show as words',
-    wordsAbout: 'Or read these words out while both computers have Kuraa open. They type them under Add a workspace… › Join from an invite link.',
+    /** The same link as three words, shown as soon as it is made, for someone with Kuraa open now (0515). */
+    now: 'To join right now: read them these words',
+    wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Join from an invite link.',
+    /** Once the words were stopped. */
+    nowAbout: 'Three words to read out, for someone with Kuraa open now.',
+    showWords: 'Show the words',
   },
 
   // Pairing words (0171): a line shown as three words for another computer to type, while both are online.

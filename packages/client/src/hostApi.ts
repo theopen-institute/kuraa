@@ -170,6 +170,8 @@ export class HostApi {
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
   access(path: string) { return this.json<FileAccess>(`/api/access?path=${encodeURIComponent(path)}`); }
+  /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
+  async mayMake(folder: string) { return (await this.json<{ may?: boolean }>(`/api/access/make?folder=${encodeURIComponent(folder)}`)).may !== false; }
   rules() { return this.json<RulesInfo>('/api/rules'); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
   redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${encodeURIComponent(op)}/redo`, { method: 'POST' }); }

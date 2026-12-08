@@ -271,7 +271,7 @@ export function writeSet(s: DocumentSet, was?: string | null): string {
     const items = isSeq(views) ? (views.toJSON() as unknown[]) : [];
     const at = items.findIndex((x) => obj(x).type === 'list' || obj(x).type === undefined);
     // What the list says besides ours (a name, say) stays in it.
-    const known = ['type', 'body', 'titleAt', 'hideFinished', 'filter', 'sort'];
+    const known = ['type', 'body', 'titleAt', 'hideFinished', 'open', 'filter', 'sort'];
     const kept = at < 0 ? {} : Object.fromEntries(Object.entries(obj(items[at])).filter(([k]) => !known.includes(k)));
     const next = { ...list, ...kept };
     if (at < 0) items.unshift(next);

@@ -9,7 +9,7 @@ import { oddIndexers, type BaseMembers, type OrderItem } from './policyBase.js';
 
 /**
  * The records the base holds: the policy's operations, and who is who as it reads them (a device's log in `signs`); and
- * the marks that a secret was made (`rekey`, 0516), whose order says which secret counts. Never a secret itself.
+ * the marks that a secret was made (`rekey`, 0517), whose order says which secret counts. Never a secret itself.
  */
 export const BASE_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held', 'witness', 'signs', 'rekey']);
 
@@ -102,7 +102,7 @@ export function movingOrder(records: MemberRecord[], workspace: string): MemberR
 }
 
 /**
- * The workspace's secret that counts (0516), of the secret records held: the one the last mark (`rekey`) in `order`
+ * The workspace's secret that counts (0517), of the secret records held: the one the last mark (`rekey`) in `order`
  * names whose maker is not out (`out`), and whose record, made by that maker, is held here; a mark whose record has
  * not come yet is passed over for the one before it, until the record comes. `order`: the base's order, then what has
  * come that is not in it yet, placed as the policy places it (Identity, inOrder); null where there is no order (no base
@@ -126,7 +126,7 @@ export function currentSecret(records: readonly MemberRecord[], workspace: strin
 }
 
 /**
- * Whether the secret was made anew after `revocation` by a device not out (0473 M7, 0516): in `order` (as
+ * Whether the secret was made anew after `revocation` by a device not out (0473 M7, 0517): in `order` (as
  * currentSecret's), a mark after it, its secret's record come or not (it will, and then counts); with no order, or the
  * revocation not in it, a secret dated at or after it, as before.
  */

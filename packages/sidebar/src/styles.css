@@ -62,11 +62,11 @@
 .sidebar-header .sidebar-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
 .sidebar-header .sidebar-icon-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-icon-button svg { display: block; }
-.sidebar-new-split { display: flex; flex: none; height: 28px; border-radius: var(--r-7); background: var(--accent); color: var(--bg); overflow: hidden; }
-.sidebar-header .sidebar-new-split button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; }
-.sidebar-header .sidebar-new-split button:hover:not(:disabled), .sidebar-header .sidebar-new-split button[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 16%, transparent); }
-.sidebar-header .sidebar-new-split .sidebar-new-main { width: 30px; }
-.sidebar-header .sidebar-new-split .sidebar-new-more { width: 19px; border-left: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); }
+.sidebar-new-split { display: flex; flex: none; height: 28px; border-radius: var(--r-6); color: var(--muted); overflow: hidden; }
+.sidebar-header .sidebar-new-split button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: inherit; }
+.sidebar-header .sidebar-new-split button:hover:not(:disabled), .sidebar-header .sidebar-new-split button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
+.sidebar-header .sidebar-new-split .sidebar-new-main { width: 28px; }
+.sidebar-header .sidebar-new-split .sidebar-new-more { width: 16px; }
 .sidebar-new-split svg { display: block; }
 .sidebar-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-7); height: 28px; padding: 0 var(--sp-6) 0 var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-7); background: var(--surface); color: var(--muted); cursor: text; }
 .sidebar-search:hover { border-color: color-mix(in srgb, var(--muted) 45%, var(--border)); }

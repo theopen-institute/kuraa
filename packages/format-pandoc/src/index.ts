@@ -69,6 +69,14 @@ export const DOCUMENT_ICON: FileIcon = {
  */
 export const PANDOC_VERSION = 10;
 
+/**
+ * Its merge's own version (merge.ts), bumped where the merge changes and the schema does not (0428 §8): devices tell
+ * each other a type's merge as `id@mergeVersion`, here its `version` and this. Every type built on Pandoc's merges by
+ * it, so each says it with its own version.
+ * 1: the header merged by its fields, not its lines (0247, as amended in 0513).
+ */
+const PANDOC_MERGE_VERSION = 1;
+
 export function createPandocType(ext?: PandocExtension): DocumentType {
   const nodes: Record<string, NodeSpec> = { ...pandocNodes };
   // Keep `text` and the inline nodes after the block nodes, as ProseMirror prefers.
@@ -80,6 +88,7 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
   return {
     id: ext?.id ?? 'pandoc-markdown',
     version: ext ? ext.version : PANDOC_VERSION,
+    mergeVersion: (ext ? ext.version : PANDOC_VERSION) * 100 + PANDOC_MERGE_VERSION,
     label: ext?.label ?? 'Pandoc markdown',
     priority: ext?.priority ?? 0,
     match: ext?.match ?? ((path) => /\.(md|markdown)$/i.test(path)),

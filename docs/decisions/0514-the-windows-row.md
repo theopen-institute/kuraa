@@ -1,0 +1,81 @@
+# 0514 · The window's row
+
+> Asked by the owner (2026-12-08), of the desktop app on a Mac: *"the top bar is currently unattractive. Most apps are
+> using that space for content, with just the three buttons in the corner."* Shown mockups of a row in place of the
+> title bar, they chose one row shared by the whole window, then: *"don't put the search there. It's too cluttered"*,
+> the workspace's name and the green ＋ back down in the sidebar (*"the New document button is too big and glaring, and
+> the green status icon clashes with the three window controls"*), and *"I like having the sidebar close widget at the
+> top rather than the bottom"*. Then: *"That looks good. Build that."*
+
+**Status: built.**
+
+## Where it stood
+
+On a Mac the window had its title bar, 28px saying the open document, the workspace and, where several people are
+signed in, whose window it is (0479): each said again just below it, by the page. Below that the page began with the
+sidebar's header (the workspace's name, its light and a green ＋) and, over the document, the pane's Back and Forward
+floating at its top left and its tabs in a strip of their own (0178, 0192). The sidebar was put away from a button at
+its foot, and brought back from the same corner (0168, 0190); whose window it was, a band of their colour (0479).
+
+## What is decided
+
+### One row along the window's top
+
+The page draws a row along the window's top, 44px (a finger's 52px on a touch screen), above navigation and the panes
+(`WindowRow.vue`). Its part over navigation's column has the column's colour and width; the rest, the page's.
+
+- **Over navigation:** room for the window's buttons, where the window's title bar is over the page (below); then what
+  waits for you, quiet, and only while something does; then, at the column's right, the button that puts navigation
+  away (⌘\\). Put away, the same button brings it back, at the row's left, after the window's buttons.
+- **Over the panes, while there is one:** its Back and Forward (while there is somewhere to go) and its tabs (while
+  there are several), as rounded tabs with no strip under them. With several panes, each keeps its own tabs and Back
+  and Forward, as before: the row is the window's, not any pane's.
+- **At the right:** who else has the open document open, by their monograms in their colours, overlapping a little;
+  and, where several people are signed in on this computer (0479), whose window it is, their monogram and name, which
+  opens Settings › You. That is in place of the band of their colour.
+
+No search in the row: the sidebar has it, and the row would be crowded. Nor the workspace's name: it stays the
+sidebar's heading, a level below the window.
+
+### What waits for you
+
+The space between the window's buttons and navigation's button is left empty, to drag the window by, but for one quiet
+sign while something waits for you. For now, an update: **Update ready** once one is downloaded (0051), **Update
+waiting** while one is held for your servers (0293). Its notice is shown as before; pressed, the sign shows it again,
+with Restart now or Update anyway. Other things that wait (being offline, a change to confirm with your passkey) may
+take the same place later.
+
+### The sidebar quieter
+
+The sidebar's ＋ is drawn as its other buttons are, grey until pointed at, in place of the green one; its ▾ beside it as
+before. Where the row has navigation's button, the sidebar draws none at its foot: the core says so in its frame,
+`NavigationRegion.navigationButton()` (`shell.surfaces` 2.1, optional: a core without it, or a surface that does not
+ask, keeps the button at the foot).
+
+### On a Mac, the row is the title bar
+
+The desktop app's windows on a Mac have their title bar drawn over the page (Tauri's `TitleBarStyle::Overlay`, the
+title kept for the Window menu and Mission Control but not drawn), the window's three buttons moved into the row,
+16px in and centred in its height (`traffic_light_position`). The app tells the page so (`window.__kuraaFrame`, the
+bridge's `frame: 'overlay'`, the shell's `frame`), and the page leaves room for the buttons, except in full screen,
+where they are not drawn. What in the row is not a control drags the window, and a double click zooms it, as the title
+bar did (Tauri's `data-tauri-drag-region`; the pages are given `start_dragging` and `internal_toggle_maximize`).
+
+A page that draws no row (the app's own pages, a joined host's page of an older Kuraa, the client with its page alone,
+0120) would be under the buttons with nothing to drag the window by. The bridge, the app's script in every page, gives
+any such page a 28px strip at its top, the window dragged by it, the page moved below it; a page that draws its row
+says so (`data-window-row` on its root element) and has none.
+
+### Elsewhere
+
+The row is the same in a browser and in the desktop app on Windows and Linux, below the window's own title bar there,
+which stays: drawing the window's buttons in the page would lose what the systems do with theirs (Windows 11's snap
+layouts, a Linux desktop's own buttons and theme). Where the window is a phone's width (0294), the row is drawn only
+where the window's buttons are over the page, with them and the people alone: navigation is a drawer there, with its
+own button, and each pane keeps its tabs.
+
+## Left for later
+
+- The other things that wait for you, in the sign's place.
+- The window's buttons drawn by the page on Windows and Linux, if they are wanted there too.
+- The document's ⋯ menu stays the pane's, at its top right; it could be the row's while there is one pane.

@@ -1,4 +1,4 @@
-# 0516 · The workspace's secret chosen by the base's order
+# 0517 · The workspace's secret chosen by the base's order
 
 Changes how the current secret is chosen ([0050](0050-networking-review.md)'s secret made anew when a
 device is removed; [0136](0136-what-a-review-of-the-whole-application-found.md): the latest of a device not out), using

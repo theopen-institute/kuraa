@@ -28,7 +28,8 @@ describe('what R Markdown means (format 3.4, 0428)', () => {
     const doc = rmarkdown.parse('---\ntitle: Knit\n---\n\nText.\n').doc;
     expect(rmarkdown.header!.block!.is(doc.firstChild!)).toBe(true);
     expect(rmarkdown.header!.block!.make('title: A').type.schema).toBe(rmarkdown.schema);
-    expect(rmarkdown.mergeVersion).toBeUndefined();
+    // Pandoc's merge, at its version: told apart from its schema's (0428 §8).
+    expect(Math.floor(rmarkdown.mergeVersion! / 100)).toBe(rmarkdown.version);
   });
 });
 

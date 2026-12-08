@@ -954,6 +954,10 @@ describe('equal members, and forks', () => {
     // On Bo's device: read only, told so with whom to ask; no file marked for it.
     await until(async () => !(await b.host.peers!.access('notes.md')).canWrite, 15_000, 'read only on Bo’s device');
     expect((await b.host.peers!.access('notes.md')).onlyReading).toEqual(['Ada']);
+    // Nor may he make a file, at the top or in a folder; Ada may.
+    expect(await b.host.peers!.mayMake('')).toBe(false);
+    expect(await b.host.peers!.mayMake('chapters')).toBe(false);
+    expect(await a.host.peers!.mayMake('')).toBe(true);
     expect((await b.host.peers!.marks(['notes.md'])).files.get('notes.md')).toBeUndefined();
     await expect(b.host.peers!.setChanges(bo.id, true)).rejects.toThrow();
     await expect(a.host.peers!.setChanges(ada.id, false)).rejects.toThrow('An admin can always change');
@@ -961,6 +965,7 @@ describe('equal members, and forks', () => {
     // Ticked: Bo may change it.
     await a.host.peers!.setChanges(bo.id, true);
     await until(async () => (await b.host.peers!.access('notes.md')).canWrite, 15_000, 'Bo may change it');
+    expect(await b.host.peers!.mayMake('')).toBe(true);
     // Everyone again: the rule gone, the group emptied (not shown among the groups).
     await a.host.peers!.setChangers('everyone');
     expect((await a.host.peers!.people()).changers).toBe('everyone');
@@ -2081,7 +2086,7 @@ describe('the policy settled in the workspace’s base (0504)', () => {
     expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
   });
 
-  it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0516)', async () => {
+  it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0517)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));

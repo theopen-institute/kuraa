@@ -154,6 +154,46 @@ code { font-family: var(--mono); font-size: 0.92em; }
 .app { display: flex; flex-direction: column; height: 100%; }
 /* Whose window this is, where several people are signed in (0479): a thin band of their colour along its top. */
 .person-band { flex: none; height: 3px; }
+/* The window's row (0514): along its top, its part over navigation's column in the column's colour, the rest in the
+   page's. Where the window's title bar is over the page (a Mac's), its buttons sit at the row's left, in room left for
+   them (desktop.rs puts them 16px in, three of them 54px wide). Nothing in it is chosen as text. */
+.window-row { flex: none; display: flex; height: 44px; background: var(--surface); border-bottom: 1px solid var(--border); user-select: none; -webkit-user-select: none; }
+.window-row-start { display: flex; align-items: center; gap: var(--sp-6); flex: none; box-sizing: border-box; min-width: 0; padding: 0 var(--sp-8); }
+.window-row-nav .window-row-start { width: var(--row-nav); background: var(--panel); border-right: 1px solid var(--border); }
+.window-row-buttons { flex: none; width: 62px; }
+/* What waits for the person (an update): quiet, in the middle of what is left, only while there is something. */
+.window-row-waiting { display: flex; justify-content: center; flex: 1; min-width: 0; }
+.window-row-sign { display: inline-flex; align-items: center; gap: var(--sp-6); max-width: 100%; height: 24px; padding: 0 var(--sp-10); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--surface); color: var(--text); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.window-row-sign svg { flex: none; color: var(--muted); }
+.window-row-main { display: flex; align-items: center; gap: var(--sp-4); flex: 1; min-width: 0; padding: 0 var(--sp-12) 0 var(--sp-8); }
+.window-row-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
+.window-row-button svg { display: block; }
+.window-row-history { display: flex; gap: var(--sp-2); flex: none; }
+.window-row-gap { flex: 1; align-self: stretch; min-width: var(--sp-12); }
+@media (hover: hover) {
+  .window-row-button:hover:not(:disabled), .window-row-sign:hover, .window-row-person:hover { background: var(--selected); color: var(--text); }
+}
+.window-row-button:active:not(:disabled), .window-row-person:active { background: var(--selected); color: var(--text); }
+/* Who else is here, overlapping a little; whose window this is, after a line. */
+.window-row-others { display: flex; flex: none; }
+.window-row-monogram { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-11); font-weight: 600; line-height: 1; box-shadow: 0 0 0 2px var(--surface); }
+.window-row-others .window-row-monogram + .window-row-monogram { margin-left: calc(-1 * var(--sp-6)); }
+.window-row-divider { flex: none; width: 1px; height: 20px; margin: 0 var(--sp-6); background: var(--border); }
+.window-row-person { display: flex; align-items: center; gap: var(--sp-6); flex: none; height: 30px; padding: 0 var(--sp-8) 0 var(--sp-3); border: 0; border-radius: var(--r-10); background: none; color: var(--text); font-size: var(--fs-13); font-weight: 500; }
+.window-row-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The only pane's tabs (0178), in the row: quiet, rounded, the one shown marked; no strip of their own under them. */
+.window-row .tab-strip { flex: 0 1 auto; align-items: center; min-width: 0; height: 100%; margin-left: var(--sp-4); background: none; border: 0; }
+.window-row .tab-strip-tabs { align-items: center; gap: var(--sp-4); }
+.window-row .tab { height: 30px; box-sizing: border-box; border: 1px solid transparent; border-radius: var(--r-7); }
+.window-row .tab.shown { background: var(--selected); border-color: var(--border); }
+.window-row .tab.shown::after { display: none; }
+.window-row .tab-strip.active .tab.shown { box-shadow: none; }
+.window-row .tab-strip-split { width: 28px; height: 28px; border-radius: var(--r-6); }
+@media (pointer: coarse) {
+  .window-row { height: 52px; }
+  .window-row-button { width: 44px; height: 44px; }
+  .window-row .tab-strip { height: 100%; }
+}
 /* The notch, the Dynamic Island, a phone's rounded corners (0314): the page drawn to the screen's edges
    (viewport-fit=cover), what is in it kept clear of them. The foot is each part's own (a sheet, the drawer, the
    drawer's button pad themselves by the home indicator), as the page's text runs under it and scrolls clear. */
@@ -556,7 +596,8 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button { border: 0; border-radius: var(--r-5); text-align: left; padding: var(--sp-5) var(--sp-10); font-size: var(--fs-13); }
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
-.context-menu button.emphasis { font-style: italic; }
+/* Makes something new (0516: Add a workspace…): ＋ and its words in the accent colour, an action among the things listed. */
+.context-menu button.adds { color: var(--accent); }
 /* Not here, but to be had (0496: a workspace of yours on another device): grey italics. */
 .context-menu button.muted { font-style: italic; color: var(--muted); }
 /* A line to read (0461), wrapped: no width of its own (0, then the menu's), so the menu is as wide as its items make it,
@@ -717,6 +758,11 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .invite .segmented { justify-self: start; }
 .invite .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
 /* A pairing code shown (PairingCode.vue, 0171): three words, read out or typed. */
+/* A link made, offered two ways (0515): to send for later, and as words for now. */
+.invite-way { display: grid; gap: var(--sp-8); }
+.invite-way + .invite-way { padding-top: var(--sp-12); border-top: 1px solid var(--border); }
+.invite-way h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.invite-way .pairing-words { margin: 0; }
 .pairing-words { display: block; margin: 8px 0; padding: var(--sp-12); border: 1px dashed var(--border); border-radius: var(--r-8); font-size: var(--fs-22); font-weight: 600; line-height: 1.3; word-spacing: 0.2em; text-align: center; user-select: all; }
 .pairing-words.done { opacity: 0.45; }
 /* The row that opens the links made here, and their panel: a section for each state. */

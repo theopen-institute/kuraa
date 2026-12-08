@@ -1,4 +1,4 @@
-// Which of the workspace's secrets counts (0516): the one the base's order last marks, not the latest by a clock.
+// Which of the workspace's secrets counts (0517): the one the base's order last marks, not the latest by a clock.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -23,7 +23,7 @@ function made(key: { publicKey: Buffer; secretKey: Buffer }, value: string, at: 
 
 const none = new Set<string>();
 
-describe('the secret that counts (0516)', () => {
+describe('the secret that counts (0517)', () => {
   // Cy's clock runs an hour ahead; Ada makes hers after, dated earlier.
   const ahead = made(cy, 'c1'.repeat(32), now + 3600_000);
   const later = made(ada, 'a2'.repeat(32), now);
@@ -84,7 +84,7 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-describe('a secret made anew (0516)', () => {
+describe('a secret made anew (0517)', () => {
   it('is made with its mark, which names its record and not the secret', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-secret-'));
     dirs.push(dir);

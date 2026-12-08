@@ -19,7 +19,7 @@ import { NamesSeen } from './namesSeen.js';
 import { commitSigner } from '../signing.js';
 import { digestOf } from './gossip.js';
 import { clashWords } from './clashes.js';
-import { changersName, changersOf, changes, type Changers } from './changers.js';
+import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
 import { mergeTrailerValue } from '../merging.js';
 import { isoTime } from '../repository.js';
 import { PEER_SPACES } from './transfer.js';
@@ -95,8 +95,6 @@ export function rootedOps(ops: { id: string; parents: string[] }[]): Set<string>
 const PERSON_WAIT_MS = 10 * 60_000;
 /** How long a server has to take in a member's latest, as they said it, before it is fetched from them directly (0121). */
 const SERVER_CATCHUP_MS = 30_000;
-/** Where the whole workspace's permission is of a shape the app does not show as people chosen (0508, changers.ts). */
-const CHANGERS_SET = 'Who can change this workspace is set by its Default permission, under Permissions: change it there';
 /** Why someone may not change who reads a space (0110). */
 const SPACE_CHANGERS = 'Only whoever chose who reads it, or the workspace’s owner, changes that';
 
@@ -1352,67 +1350,24 @@ export class Peers {
     return link;
   }
 
-  /**
-   * The group a link for a person puts its holder in, besides the workspace (0508): where only the people chosen
-   * may change the workspace, theirs, for one who may change it; none, for one who only reads, the people chosen
-   * first where everyone may. An admin may always change it (the rule names the admins).
-   */
-  private async changersFor(admin: boolean, may: boolean): Promise<string | undefined> {
-    const { policy } = await this.node.policy();
-    // No policy, no one reading only: refused rather than letting them change it after all.
-    if (!policy.founded) {
-      if (!may) throw new NotAllowed('Letting someone only read is for a workspace shared with other people, once it has a policy');
-      return undefined;
-    }
-    if (!may && admin) throw new NotAllowed('An admin can always change everything: invite them as a member to let them only read');
-    const c = changersOf(policy);
-    if (may) return c.state === 'chosen' && !admin ? c.group : undefined;
-    if (c.state === 'set') throw new NotAllowed(CHANGERS_SET);
-    if (c.state === 'everyone') await this.setChangers('chosen');
-    return undefined;
+  /** What changers.ts changes (0508), as this person: the policy as it stands, and their operations. */
+  private changersWork(): ChangersWork {
+    return { policy: async () => (await this.node.policy()).policy, op: (op) => this.adminOp(op) };
   }
 
-  /**
-   * Who can change the workspace as a whole (0508): everyone in it, or the people chosen. Choosing changes no one's
-   * say at once: everyone in it now is put among the chosen (in a group of the name changers.ts gives, or an empty one
-   * of it from before), and only then does the whole workspace's permission name that group and the admins; whoever
-   * comes in after reads only, unless their link or an admin says otherwise. Everyone again: the permission goes,
-   * then the group is emptied, so that it is not mistaken for one an admin made.
-   */
+  /** The group a link for a person puts its holder in, besides the workspace (0508, changers.ts). */
+  private changersFor(admin: boolean, may: boolean): Promise<string | undefined> {
+    return changersFor(this.changersWork(), admin, may);
+  }
+
+  /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (changers.ts). */
   async setChangers(to: 'everyone' | 'chosen'): Promise<void> {
-    const { policy } = await this.node.policy();
-    if (!policy.founded) throw new NotAllowed('Who can change what is for a workspace shared with other people, once it has a policy');
-    const c = changersOf(policy);
-    if (c.state === 'set') throw new NotAllowed(CHANGERS_SET);
-    if (c.state === to) return;
-    if (to === 'everyone' && c.state === 'chosen') {
-      await this.setPermissions('', { write: null });
-      for (const p of (await this.node.policy()).policy.people(c.group)) await this.adminOp({ t: 'revoke', group: c.group, who: p.id });
-      return;
-    }
-    const group = changersName(policy);
-    for (const p of policy.people()) if (policy.role(p.id, group) === null) await this.adminOp({ t: 'grant', group, who: p.id, role: 'member' });
-    await this.setPermissions('', { write: [`group:${group}`, 'admins'] });
+    await setChangers(this.changersWork(), to);
   }
 
-  /**
-   * Whether a person may change the workspace as a whole, or only read it (0508): among the people chosen, or not;
-   * where everyone may, letting one only read chooses first. An admin always may.
-   */
+  /** Whether a person may change the workspace as a whole, or only read it (0508, changers.ts). An admin always may. */
   async setChanges(person: string, may: boolean): Promise<void> {
-    const before = (await this.node.policy()).policy;
-    if (!before.founded) throw new NotAllowed('Who can change what is for a workspace shared with other people, once it has a policy');
-    if (before.role(person) === null) throw new NotAllowed('They are not in this workspace');
-    if (!may && before.isAdmin(person)) throw new NotAllowed('An admin can always change everything: make them a member first');
-    const c = changersOf(before);
-    if (c.state === 'set') throw new NotAllowed(CHANGERS_SET);
-    if (may && c.state === 'everyone') return;
-    if (!may && c.state === 'everyone') await this.setChangers('chosen');
-    const now = changersOf((await this.node.policy()).policy);
-    if (now.state !== 'chosen') return;
-    const inIt = (await this.node.policy()).policy.groups.get(now.group)?.has(person) ?? false;
-    if (may && !inIt) await this.adminOp({ t: 'grant', group: now.group, who: person, role: 'member' });
-    if (!may && inIt) await this.adminOp({ t: 'revoke', group: now.group, who: person });
+    await setChanges(this.changersWork(), person, may);
   }
 
   /** The invite links this device made, and whether each still lets people in. */
@@ -1648,6 +1603,15 @@ export class Peers {
       readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(policy.spaces.get(space)?.audience ?? [], me, names, policy) } : null,
       notKept: await this.notKeptOf(path, me),
     };
+  }
+
+  /**
+   * Whether this person may make a file in a folder ('' the top, else without its `/`): by the permission nearest it,
+   * which a file made there would have (0508: ＋, dropping and adding files offered only where they would be kept).
+   */
+  async mayMake(folder: string): Promise<boolean> {
+    const { policy, me } = await this.node.policy();
+    return !policy.founded || policy.mayWrite(me, folder ? `${folder}/` : '');
   }
 
   /** A person's changes to a file that were not kept (Host.notKept), the latest few: whose each is, by its signature. */
@@ -2130,7 +2094,7 @@ export class Peers {
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
    * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation by a device still in (another device's, after it in the base's order: 0516).
+   * made since the revocation by a device still in (another device's, after it in the base's order: 0517).
    */
   async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;

@@ -66,7 +66,8 @@ test('a document in a peek over the page: side and centre, closed by Esc, × or 
   await page.getByTestId('peek-open').click();
   await expect(peek).toBeHidden();
   await expect(under.locator('h1.editor-title')).toHaveText('Lighthouse');
-  await under.getByTestId('pane-back').click();
+  // Back: the only pane's, in the window's row (0514).
+  await page.getByTestId('window-row').getByTestId('pane-back').click();
   await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
 });
 

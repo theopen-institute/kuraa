@@ -26,7 +26,7 @@ months ago, and with it all that grant let its holder do. Records travel by goss
   identity records the policy reads go in too (`key-event`, `vouch`, `revoke-key`, `held`); invite links and the
   workspace's secret stay in gossip (the secret must never reach a removed device). Which secret counts is the base's
   order's to say, by a mark of each secret made that names its record and not the secret
-  ([0516](0516-the-secret-by-the-order.md)).
+  ([0517](0517-the-secret-by-the-order.md)).
 - **Settled is fixed.** What the indexers have signed (`signedLength`) never changes again.
 - **Each change judged in the order, by all before it** (the owner chose this after the spike, 2026-12-08: *"do A"*):
   not by its own past, and no restrictive wins (0078) between changes at the same time; a late change, ordered after
@@ -162,6 +162,11 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
      named.
    - **The order is kept whole**, not looked up in the records kept: those keep only the latest of what says the same
      (a renamed key's vouch), and a vouch moved later would change how an operation before it was judged.
+   - **An operation can reach the order before its parent** (found after merging, 2026-12-08: spaces.test failed 4
+     times in 6): one made while the base was still opening is appended only when the base opens, after one made
+     on it meanwhile. Judging dropped the later one for good, its parent not yet seen, with no clash said. Now each
+     operation waits in the order until right after the last of its parents (who.ts `parentsFirst`), the same on
+     every device; one whose parents never come is still left out.
    - **Removing the only indexer stops settling**: the workspace's one server, taken out by the owner, is cut off
      before it can sign its own removal. Changes go on taking effect, unsettled. Step 4 begins settling again.
 4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a

@@ -1,6 +1,6 @@
 # 0142 · Document sets
 
-*Since [0541](0541-a-set-that-does-not-fit-is-a-list.md):* where its columns do not fit the width there is, the list is a list of documents, not a table: the first checkbox before each title, its values after it as they read, pressed for a sheet of its fields.
+*Since [0546](0546-a-set-that-does-not-fit-is-a-list.md):* where its columns do not fit the width there is, the list is a list of documents, not a table: the first checkbox before each title, its values after it as they read, pressed for a sheet of its fields.
 
 *Since [0210](0210-the-inspector.md):* a document of a set shows the set's columns in the inspector, edited there; the workspace's own fields have a set's properties' shape.
 

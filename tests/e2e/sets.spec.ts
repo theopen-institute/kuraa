@@ -8,7 +8,7 @@
 // checked while a list asked for before it is on its way, that list answering after;
 // a set left without columns opened again, its columns not opened then (0437: only a set just made);
 // a set's columns under its documents' titles, Done checked there (0375); a set whose columns do not fit drawn as a
-// list, its values pressed for a sheet of its fields (0541).
+// list, its values pressed for a sheet of its fields (0546).
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -635,7 +635,7 @@ test('a set’s columns under its documents’ titles, changed there: Done check
   await expect(page.locator('.editor-title-block > .editor-under-title')).toBeHidden();
 });
 
-test('a set whose columns do not fit is a list of its documents: the first checkbox before each title, the values pressed for a sheet of its fields (0541)', async ({ page }) => {
+test('a set whose columns do not fit is a list of its documents: the first checkbox before each title, the values pressed for a sheet of its fields (0546)', async ({ page }) => {
   const folder = `narrow-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/dark.md`, '---\ntitle: Dark mode for the editor\npriority: high\ntags: [ui, theme]\ndue: 2026-12-12\nowner: Mira\n---\n\nInvert pages.\n')).status).toBe(201);
   expect((await doc(`${folder}/spell.md`, '---\ntitle: Spell check\ndone: true\n---\n\nIn German.\n')).status).toBe(201);

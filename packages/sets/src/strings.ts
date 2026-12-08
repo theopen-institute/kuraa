@@ -49,7 +49,7 @@ export const S = {
   open: (title: string) => `Open ${title}`,
   rename: (title: string) => `Edit the title: ${title}`,
   bodyOpen: 'Open the document',
-  // A narrow list's (0541): a document's values pressed, its fields in a sheet.
+  // A narrow list's (0546): a document's values pressed, its fields in a sheet.
   fieldsOf: (title: string) => `${title}: its fields`,
   openDocument: 'Open',
   noBody: '-',
@@ -97,8 +97,8 @@ export const S = {
   body: 'Text',
   // Where a document clicked opens (0490).
   openAs: 'Open in',
-  openAsHelp: 'Where a document opens when you click it: as a page, or in a peek over this one, which Esc closes',
-  openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek' } satisfies Record<OpenAs, string>,
+  openAsHelp: 'Where a document opens when you click it: as a page, in a peek over this one (which Esc closes), or in a new tab or pane',
+  openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek', tab: 'New tab', beside: 'New pane' } satisfies Record<OpenAs, string>,
   // Columns.
   columnsHelp: 'Each column is a field in the documents’ headers. Taking one away leaves the documents’ fields as they are.',
   columnName: 'Column name',

@@ -11,7 +11,7 @@
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
 // the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388); a row changed here
 // while it is sorted stays where it was, likewise (0540). Where its columns do not fit the width it has (a phone's, a
-// narrow pane's), it is a list of documents, not a table (0541): each its title, its first checkbox before it, its
+// narrow pane's), it is a list of documents, not a table (0546): each its title, its first checkbox before it, its
 // values after it as they read, pressed for a sheet of its fields.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
@@ -82,8 +82,8 @@ let pending: Partial<{ properties: Property[]; list: Partial<DocumentSet['list']
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
 /**
- * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490:
- * as a page, in place of the set, or in a peek over it).
+ * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490,
+ * 0541: as a page, in place of the set, in a peek over it, in a new tab or in a new pane beside).
  */
 function openRow(path: string, e: MouseEvent) {
   const how = openIn(e);
@@ -189,7 +189,7 @@ const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width)
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
 const titleColumn = computed(() => titleAt.value + 1);
 
-// The list's two forms (0541): a table where its columns fit, else a list of documents. Whether they fit is worked out
+// The list's two forms (0546): a table where its columns fit, else a list of documents. Whether they fit is worked out
 // from the values (./fit), against the width the view has, whatever its window or pane; the same in either form, so
 // it never goes back and forth.
 const view = ref<HTMLElement>();
@@ -759,7 +759,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="filterButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'filters'" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="toggle('filters')">{{ S.filters(set.list.filters.length) }}</button>
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
-        <!-- Where a document clicked opens (0490): as a page, or in a peek over it, as Notion's databases offer. -->
+        <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <label class="sets-open-as" :title="S.openAsHelp">
           {{ S.openAs }}
           <select :value="set.list.open" data-testid="set-open-as" @change="change({ list: { open: ($event.target as HTMLSelectElement).value as OpenAs } })">
@@ -810,7 +810,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           @dragstart="fromField"
           @contextmenu.prevent="nav.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
-          <!-- As a list (0541): its first checkbox, its title (wrapping), its values as they read, its text. -->
+          <!-- As a list (0546): its first checkbox, its title (wrapping), its values as they read, its text. -->
           <template v-if="narrow">
             <span v-if="lead" :class="['sets-card-check', { 'sets-imputed': cell(i, lead).imputed }]">
               <input

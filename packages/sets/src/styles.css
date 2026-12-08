@@ -138,7 +138,7 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-row.sets-row-finished .sets-item-title input { text-decoration: line-through; }
 .sets-finished { margin: 8px 6px 0; font-size: var(--fs-12); color: var(--muted); }
 .sets-new > input { border: 1px dashed var(--border); border-radius: var(--r-4); background: none; font: inherit; padding: var(--sp-3) var(--sp-6); }
-/* Where the columns do not fit (0541): a list of documents, not a table. Each its first checkbox, its title (wrapping,
+/* Where the columns do not fit (0546): a list of documents, not a table. Each its first checkbox, its title (wrapping,
    at most two lines), then its values as they read and its text, below the title. */
 .sets-view.sets-narrow { padding-inline: var(--sp-12); }
 .sets-narrow .sets-rows { display: block; }
@@ -177,7 +177,7 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-row.sets-row-finished > .sets-card-values { opacity: 0.5; }
 .sets-narrow .sets-new { display: block; padding-inline: var(--sp-6); }
 .sets-narrow .sets-new > input { width: 100%; box-sizing: border-box; }
-/* A document's fields, pressed in a narrow list (0541): in the window's popover, a sheet at the foot on a phone. */
+/* A document's fields, pressed in a narrow list (0546): in the window's popover, a sheet at the foot on a phone. */
 .sets-fields-drop { width: 22rem; }
 .sets-fields { display: grid; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12) var(--sp-14); }
 .sets-fields-head { display: flex; align-items: baseline; gap: var(--sp-10); padding-bottom: var(--sp-4); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }

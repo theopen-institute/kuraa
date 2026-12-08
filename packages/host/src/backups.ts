@@ -16,7 +16,8 @@
 // queue of git work, with the token the person gave Kuraa for an https address's site, or on a computer of theirs their
 // own git sign-in; only the merge runs in the queue.
 import type { BackupKind } from '@kuraa-writer/host-kit';
-import { BACKUP_NAME, shownUrl, type BackupChange, type StoredBackup } from './you.js';
+import { BACKUP_NAME, shownUrl, type BackupChange, type MadeRepository, type StoredBackup } from './you.js';
+import { deletableOn, deleteMade } from './backupMaking.js';
 import { seatAddressRefused, type SyncGit } from './syncGit.js';
 import { errorKind, type ErrorKind } from './error-kinds.js';
 
@@ -52,7 +53,12 @@ export interface BackupStanding {
   busy: boolean;
   /** Commits here it does not have yet, as far as this device knows (from its last fetch or push); null if unknown. */
   pending: number | null;
+  /** Its repository Kuraa made, and may delete from here as it is removed (0544): on which site. */
+  made?: { site: string };
 }
+
+/** A repository Kuraa made that could not be deleted (0544): the backup is kept, and this says why. */
+export class RepositoryNotDeleted extends Error {}
 
 export interface BackupsOptions {
   git: SyncGit;
@@ -75,6 +81,11 @@ export interface BackupsOptions {
   serial<T>(fn: () => Promise<T>): Promise<T>;
   /** Bring the branches fetched into refs/remotes/<remote>/ into the workspace's, as every device merges; what the merge into the open branch kept, to say. */
   bringIn(remote: string): Promise<string>;
+  /**
+   * The token kept for a site (`github.com`), to delete a repository Kuraa made there (0544): on a computer of the
+   * person's own alone. Absent: none is deleted from here.
+   */
+  siteToken?(site: string): Promise<{ username: string; password: string } | null>;
 }
 
 /** An address as a remote's name: github.com/ada/notes → online-ada-notes. */
@@ -219,6 +230,7 @@ export class Backups {
     return Promise.all([...targets.values()].map(async (t) => {
       const s = this.status.get(t.backup.name) ?? { lastSync: null, error: null, busy: false };
       const kind = s.error ? errorKind(s.error) : null;
+      const site = this.o.siteToken ? deletableOn(t.kind.kind, t.backup.made) : null;
       return {
         name: t.backup.name,
         kind: t.kind.key,
@@ -227,6 +239,7 @@ export class Backups {
         ...s,
         ...(kind ? { errorKind: kind } : {}),
         pending: await this.pending(t.remote),
+        ...(site ? { made: { site } } : {}),
       };
     }));
   }
@@ -247,9 +260,10 @@ export class Backups {
 
   /**
    * Add a backup of a kind: an address, or the name of a remote that has one. Kept in the person's settings for this
-   * workspace (so each of their computers keeps it), synced with at once. Its name.
+   * workspace (so each of their computers keeps it), synced with at once. Its name. `made`: its repository was made by
+   * Kuraa, as the workspace was (0466), and which it is on its site (0544).
    */
-  async add(kind: string, target: string): Promise<string> {
+  async add(kind: string, target: string, made?: MadeRepository): Promise<string> {
     const store = this.o.store();
     if (!store) throw new Error(NOT_HERE);
     const offered = (await this.o.kinds()).find((k) => k.key === kind);
@@ -276,20 +290,37 @@ export class Backups {
     const base = remotes.has(t) && BACKUP_NAME.test(t) ? t : backupName(url);
     let name = base;
     for (let i = 2; taken.has(name); i++) name = `${base}-${i}`;
-    await store.changeBackups([{ workspace: id, name, backup: { kind, url } }], `Keep a backup of this workspace at ${shownUrl(url)}`);
+    await store.changeBackups([{ workspace: id, name, backup: { kind, url, ...(made ? { made } : {}) } }], `Keep a backup of this workspace at ${shownUrl(url)}`);
     this.targets = null;
     void this.sync(name).catch(() => undefined);
     return name;
   }
 
-  /** No longer a backup, on any of the person's computers. A remote made for it goes too; the repository there is not touched. */
-  async remove(name: string): Promise<void> {
+  /**
+   * No longer a backup, on any of the person's computers. A remote made for it goes too; the repository there is not
+   * touched, unless `repository` is asked for one Kuraa made (0544): that one is deleted on its site first, by the id
+   * the site gave it, and where it could not be (RepositoryNotDeleted), the backup stays.
+   */
+  async remove(name: string, options: { repository?: boolean } = {}): Promise<void> {
     const store = this.o.store();
     if (!store) throw new Error(NOT_HERE);
     const t = (await this.current()).get(name);
     const id = await this.o.workspaceId();
     if (!t || !id) throw new Error(`No backup called ${name}`);
-    await store.changeBackups([{ workspace: id, name, backup: null }], `No longer keep a backup at ${t.backup.url}`);
+    let deleted = false;
+    if (options.repository) {
+      const made = t.backup.made;
+      const siteToken = this.o.siteToken;
+      if (!made || !siteToken || !deletableOn(t.kind.kind, made)) throw new RepositoryNotDeleted(`Kuraa did not make the repository at ${t.backup.url}, or can’t delete it from here: nothing was deleted or removed.`);
+      try {
+        await deleteMade({ feature: t.kind.feature, kind: t.kind.kind, made, url: t.backup.url, signIn: siteToken, log: (m) => this.o.log(`backup ${name}: ${m}`) });
+      } catch (e) {
+        throw new RepositoryNotDeleted((e as Error).message);
+      }
+      deleted = true;
+      this.o.log(`backup ${name}: deleted the repository Kuraa made at ${t.backup.url}`);
+    }
+    await store.changeBackups([{ workspace: id, name, backup: null }], deleted ? `No longer keep a backup at ${t.backup.url}, its repository deleted` : `No longer keep a backup at ${t.backup.url}`);
     this.targets = null;
     await this.current();
     this.status.delete(name);

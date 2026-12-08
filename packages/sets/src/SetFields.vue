@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document's fields in a set drawn as a list (0541): its values pressed, every column the list shows, each edited as
+// A document's fields in a set drawn as a list (0546): its values pressed, every column the list shows, each edited as
 // its kind says (as the inspector's set section edits them, 0210), a default drawn faint and not written; the columns
 // from its history shown, not edited. In the window's popover, a sheet at the window's foot on a phone. The field
 // pressed is brought into sight, marked, and given focus where there is a pointer (on a touch screen focus would bring

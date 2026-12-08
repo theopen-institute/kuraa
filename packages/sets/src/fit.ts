@@ -1,4 +1,4 @@
-// Whether a set's columns fit the width its list has (0541): about how wide its table would be with each column as
+// Whether a set's columns fit the width its list has (0546): about how wide its table would be with each column as
 // wide as its heading or its widest value (a long text's no wider than 20em, as the table draws it), worked out from
 // the values' text, not drawn and measured, so that a list never goes back and forth between its two forms while it
 // decides. Where they do not fit, the list is drawn as a list of documents, each with its values after its title, not

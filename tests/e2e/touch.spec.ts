@@ -93,7 +93,7 @@ test('Move to… (0312): a file and a folder moved by a folder chosen from a lis
   await menu.getByTestId('context:move-to').tap();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId(`move-to:${from}`)).toBeDisabled();
-  await expect(dialog.getByTestId(`move-to:${from}`)).toContainText('where it is');
+  await expect(dialog.getByTestId(`move-to:${from}`)).toContainText('already here');
   for (const item of await dialog.locator('.move-to-list button').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await dialog.getByTestId(`move-to:${to}`).tap();
   await expect(dialog).toHaveCount(0);

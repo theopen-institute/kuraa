@@ -165,6 +165,7 @@ const moveElsewhere = computed(() => {
     workspaces: others.map((w) => ({ id: w.id, name: w.name })),
     files: async (id: string) => (await hubApi.value.workspaceApi(id).tree()).files,
     move: (path: string, to: string, folder: string) => hubApi.value.moveAcross(from, path, to, folder),
+    moveAll: (paths: string[], to: string, folder: string) => hubApi.value.moveAllAcross(from, paths, to, folder),
   };
 });
 // The same workspaces, as a link may import a document of theirs into the open one (0415).
@@ -1837,6 +1838,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :orders="orders"
       :narrow="oneAtATime"
       :elsewhere="moveElsewhere"
+      :chosen="shownFolderView?.paths ?? null"
+      :workspace-name="workspace?.name ?? S.app.files"
       :may-make-in="mayMake.mayMakeIn"
       @document-settings="openDocumentSettings"
       @side="openToSide"

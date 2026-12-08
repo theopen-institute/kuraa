@@ -33,7 +33,10 @@ the core or by a component. A point is one of two kinds ([decision
 
 - **A contribution point** is contributed to: components give it something, a **contribution**, and its owner gathers
   what they give. `contribute(SHELL_MENUS_2, { commands })` gives the shell a command, which it puts in the menus, the
-  palette and the shortcuts sheet.
+  palette and the shortcuts sheet. A command's `keys` are its keys at first: people may change them on the sheet
+  ([decision 0526](../decisions/0526-your-shortcuts.md)), so a component that shows its keys shows them through
+  `ctx.keyLabel(keys)`, which says them as they are now, and an editor module's keys listed in its `help` may be
+  changed too without the module doing anything.
 - **A service point** is called: its owner offers a **service**, and components ask for it by its token. `ctx.service(KURAA_ROOMS)`
   gives a document's live state; the contexts a part is given (`kuraa.page`, `kuraa.host`) are services too, given
   without being asked for.

@@ -9,6 +9,8 @@ import { S } from './strings.js';
 /** The core's commands, by id, and the menu each goes in. */
 const PLACE: { readonly [id: string]: string } = {
   'core:settings': 'app',
+  // Your shortcuts (0526): beside Settings, as a computer's apps have their keyboard's.
+  'core:change-shortcuts': 'app',
   'core:new-document': 'file',
   'core:add-workspace': 'file',
   'core:close-tab': 'file',

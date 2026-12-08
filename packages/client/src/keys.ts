@@ -3,6 +3,7 @@
 // 'Shift-F10'), so one spelling serves the key bindings, the handlers here and
 // the Markdown and shortcuts sheet (HelpSheet.vue): what the sheet lists is
 // what the keys do.
+import { reactive } from 'vue';
 import { CODE_RUN_KEYS } from '@kuraa-writer/page-kit';
 
 /** Whether this is a Mac (⌘ rather than Ctrl). */
@@ -13,8 +14,23 @@ export const isMac = (): boolean =>
 export const isWindows = (): boolean =>
   typeof navigator !== 'undefined' && /Win/.test(navigator.platform || navigator.userAgent);
 
-/** The keys the client itself handles, by what they do. */
-export const APP_KEYS = {
+/**
+ * Whether this page is in Safari, which keeps some keys for itself before a page has them (0526: ⌘, opens Safari's own
+ * Settings, whatever the page does). Not the desktop app's web view (WebKit too), whose user agent does not say Safari.
+ */
+export const isSafari = (): boolean =>
+  typeof navigator !== 'undefined' && /Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Edg|Firefox|OPR/.test(navigator.userAgent);
+
+/**
+ * Keys the browser this page is in keeps for itself, never given to the page (0526): Safari's ⌘, (on Apple's systems,
+ * the only ones it runs on; not a WebKit browser elsewhere); none in the desktop app.
+ */
+export function browserKeys(inBrowser: boolean): string[] {
+  return inBrowser && isMac() && isSafari() ? ['Mod-,'] : [];
+}
+
+/** The keys the client itself handles, by what they do, as they are at first (0526: you may change most of them). */
+export const APP_KEY_DEFAULTS = {
   menu: 'Mod-,',
   preferences: 'Mod-Alt-,',
   help: 'Mod-/',
@@ -41,6 +57,15 @@ export const APP_KEYS = {
   runChunk: CODE_RUN_KEYS.chunk,
   runLine: CODE_RUN_KEYS.line,
 } as const;
+
+export type AppKeyName = keyof typeof APP_KEY_DEFAULTS;
+
+/**
+ * The keys the client itself handles, by what they do, as they are now (0526): the defaults, with your changes
+ * (shortcuts.ts writes them here), and none where the browser keeps a key for itself. Reactive, so what shows a key
+ * shows the one that works; '' where it has none.
+ */
+export const APP_KEYS: { [K in AppKeyName]: string } = reactive({ ...APP_KEY_DEFAULTS });
 
 /**
  * A workspace's key, by its number (0394), where workspaces have keys at all: ⌘1–⌘9 (Ctrl+1–9) in an app, which has no
@@ -80,7 +105,13 @@ export const RESERVED_KEYS = {
   paste: 'Mod-v',
 } as const;
 
-interface Parsed { mod: boolean; ctrl: boolean; alt: boolean; shift: boolean; key: string }
+export interface ParsedKeys { mod: boolean; ctrl: boolean; alt: boolean; shift: boolean; key: string }
+type Parsed = ParsedKeys;
+
+/** Keys as their modifiers and the key itself. */
+export function parseKeys(spec: string): ParsedKeys {
+  return parse(spec);
+}
 
 function parse(spec: string): Parsed {
   // The key itself may be '-' ('Mod--'), so split off modifiers from the front only.
@@ -107,8 +138,9 @@ const PC_NAMES: Record<string, string> = {
   Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ' ': 'Space',
 };
 
-/** A key as people read it: '⇧⌘F' on a Mac, 'Ctrl+Shift+F' elsewhere. */
+/** A key as people read it: '⇧⌘F' on a Mac, 'Ctrl+Shift+F' elsewhere ('' for none). */
 export function keyLabel(spec: string, mac = isMac()): string {
+  if (!spec) return '';
   const p = parse(spec);
   const key = p.key.length === 1 ? p.key.toUpperCase() : p.key;
   if (mac) {
@@ -120,10 +152,10 @@ export function keyLabel(spec: string, mac = isMac()): string {
 }
 
 /** The physical key (KeyboardEvent.code) a spec's key is on, where the character may change with ⌥ (⌥O types ø). */
-function codeFor(key: string): string | null {
+export function codeFor(key: string): string | null {
   if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
   if (/^[0-9]$/.test(key)) return `Digit${key}`;
-  return ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', "'": 'Quote' } as Record<string, string>)[key] ?? null;
+  return ({ ',': 'Comma', '.': 'Period', '/': 'Slash', '[': 'BracketLeft', ']': 'BracketRight', '\\': 'Backslash', "'": 'Quote', '-': 'Minus', '=': 'Equal', ';': 'Semicolon', '`': 'Backquote' } as Record<string, string>)[key] ?? null;
 }
 
 /**
@@ -136,6 +168,7 @@ export function keyMatches(
   spec: string,
   windows = isWindows(),
 ): boolean {
+  if (!spec) return false;
   const p = parse(spec);
   // AltGr types a character (ó on a Polish keyboard, @ on a German one) and is no shortcut (0136):
   // Windows tells it as Ctrl and Alt, so by the physical key it was Mod-Alt-o, and the character

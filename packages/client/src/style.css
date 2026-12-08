@@ -871,6 +871,19 @@ button.device-tag { border: 0; font: inherit; font-size: var(--fs-11); cursor: p
 .help-keys { white-space: nowrap; text-align: right; }
 .help-keys kbd { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-5); }
 .help-or { color: var(--muted); margin: 0 4px; }
+/* Changing shortcuts (0526): each key that may be changed a button; yours marked; what was refused or is asked above. */
+.help-changes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); margin: var(--sp-12) 0 0; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-6); background: var(--surface); font-size: var(--fs-13); }
+.help-changes > span { flex: 1; min-width: 0; }
+.help-reset-all { margin-left: auto; }
+.help-slot { font: inherit; background: none; border: 1px dashed var(--border); border-radius: var(--r-4); padding: 0 var(--sp-4); color: var(--muted); cursor: pointer; }
+.help-slot kbd { border-style: solid; }
+.help-slot:has(kbd) { border-color: transparent; padding: 0; }
+.help-slot:hover kbd, .help-slot:focus-visible kbd { border-color: var(--accent); }
+.help-slot-changed kbd { border-color: var(--accent); color: var(--accent); }
+.help-slot-recording { border: 1px solid var(--accent); color: var(--accent); padding: 0 var(--sp-5); }
+.help-fixed { opacity: 0.55; }
+.help-reset { font: inherit; background: none; border: none; color: var(--muted); cursor: pointer; padding: 0 var(--sp-4); margin-left: var(--sp-4); }
+.help-reset:hover { color: var(--text); }
 @media (max-width: 760px) {
   .help-head { flex-wrap: wrap; }
   .help-filter { width: 100%; order: 3; }

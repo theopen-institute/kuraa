@@ -1,5 +1,5 @@
-// What is dropped on the main area's panes (0178, 0487), by Pragmatic drag and drop (0161): a tab, dragged from a
-// pane's strip; a file, dragged from the file tree (FILE_DRAG); or a whole pane, dragged by its grip (0487). On a pane's
+// What is dropped on the main area's panes (0178, 0489), by Pragmatic drag and drop (0161): a tab, dragged from a
+// pane's strip; a file, dragged from the file tree (FILE_DRAG); or a whole pane, dragged by its grip (0489). On a pane's
 // middle a tab or file goes into that pane, and a pane swaps places with it; near one of its sides, into a new pane
 // there, or the pane moved there; near an edge of the whole area, along all of that edge. Where it would land is shown
 // as the pointer moves (`zone`, with the room it would take), and only where the app says it may land (`land`).
@@ -11,13 +11,13 @@ import type { Rect, Side } from './layout.js';
 
 /** What a tab's drag carries, kept in the page. */
 export const TAB_DRAG = 'kuraa-tab';
-/** What a pane's drag carries (0487: by its grip), kept in the page. */
+/** What a pane's drag carries (0489: by its grip), kept in the page. */
 export const PANE_DRAG = 'kuraa-pane';
 
 /** What is dragged: a tab of a pane, a workspace file, or a pane, whole. */
 export type Dragged = { kind: 'tab'; group: string; tab: string } | { kind: 'file'; path: string } | { kind: 'pane'; group: string };
 
-/** Where a drop lands: a pane's middle or one of its sides, or an edge of the whole area (0487). */
+/** Where a drop lands: a pane's middle or one of its sides, or an edge of the whole area (0489). */
 export type Where = { group: string; side: Side | 'middle' } | { edge: Side };
 
 /** Where a drop would land now, and the room (shares of the main area) what is dropped would take there. */
@@ -25,7 +25,7 @@ export type DropZone = Where & { rect: Rect };
 
 /** How near a side (as a share of the pane's width or height) a drop makes a new pane there. */
 const EDGE = 0.25;
-/** How near an edge of the whole area (in pixels) a drop goes along all of it (0487). */
+/** How near an edge of the whole area (in pixels) a drop goes along all of it (0489). */
 export const AREA_EDGE = 28;
 const SIDES: readonly Side[] = ['left', 'right', 'up', 'down'];
 
@@ -72,7 +72,7 @@ export interface PaneDrops {
   tab(el: HTMLElement, group: () => string, tab: () => string, index: () => number): () => void;
   /** A pane's strip of tabs made a place to drop (at its end); its cleanup. */
   strip(el: HTMLElement, group: () => string, count: () => number): () => void;
-  /** A pane's grip made to drag the pane by (0487); its cleanup. */
+  /** A pane's grip made to drag the pane by (0489); its cleanup. */
   grip(el: HTMLElement, group: () => string): () => void;
 }
 

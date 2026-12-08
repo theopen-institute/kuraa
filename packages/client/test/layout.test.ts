@@ -1,4 +1,4 @@
-// The main area's panes (0178, 0192, 0487): a tree of splits and groups of tabs, each tab with its way back; panes
+// The main area's panes (0178, 0192, 0489): a tree of splits and groups of tabs, each tab with its way back; panes
 // split either way or along an edge of the whole area, moved whole, swapped, and each kept room enough.
 import { describe, expect, it } from 'vitest';
 import { activate, beside, canGo, close, closeOthers, closeWhere, fits, go, groupOrder, isSplit, join, move, moveGroup, moveToEdge, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, splitEdge, swap, unjoin, type Layout, type TabTarget } from '../src/layout.js';
@@ -468,7 +468,7 @@ describe('one pane where there is room for one (0443)', () => {
     expect(paths(back, groupOrder(back)[1])).toEqual(['a.md']);
   });
 
-  it('puts back the whole shape (0487): a pane below another, one along the foot', () => {
+  it('puts back the whole shape (0489): a pane below another, one along the foot', () => {
     let l = single(file('a.md'));
     const a = l.active;
     l = split(l, a, 'right', file('b.md'));
@@ -502,7 +502,7 @@ describe('one pane where there is room for one (0443)', () => {
   });
 });
 
-describe('panes of any shape (0487)', () => {
+describe('panes of any shape (0489)', () => {
   /** A row of a, b; b over c on the right. */
   const three = () => {
     let l = single(file('a.md'));

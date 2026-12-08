@@ -1,4 +1,4 @@
-// What is done to the panes and their tabs (0178, 0192, 0487, App.vue's): something opened in them, a tab shown, closed,
+// What is done to the panes and their tabs (0178, 0192, 0489, App.vue's): something opened in them, a tab shown, closed,
 // gone back or forward in, a pane split either way or along an edge of the whole area, moved, closed, a tab's menu and a
 // pane's, a split resized, and drops on the panes.
 import type { Ref, ShallowRef } from 'vue';
@@ -22,9 +22,9 @@ export interface PaneCommandsContext {
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
   narrow: () => boolean;
-  /** The main area's size now, in CSS pixels (0487: what room each pane would have); null before it is drawn. */
+  /** The main area's size now, in CSS pixels (0489: what room each pane would have); null before it is drawn. */
   area: () => { w: number; h: number } | null;
-  /** Said where a split asked for by a key or by name has no room (0487). */
+  /** Said where a split asked for by a key or by name has no room (0489). */
   noRoom: () => void;
 }
 
@@ -80,7 +80,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     layout.value = L.go(layout.value, group, dir, stillThere);
   }
   /**
-   * A layout the app would make, if each pane keeps room enough to be used (0487: `L.fits`, in the main area as it is
+   * A layout the app would make, if each pane keeps room enough to be used (0489: `L.fits`, in the main area as it is
    * now); null where one would not, or where one pane is seen at a time (0343), or where it changes nothing.
    */
   function fitting(next: L.Layout): L.Layout | null {
@@ -100,7 +100,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /** The last pane closed by its × or its menu (0192), for ⌘' to open again as it was, while there is one pane. */
   let lastClosed: L.Group | null = null;
   /**
-   * ⌘' and ⇧⌘' (0487, which makes 0192's ⌘' a split): a pane to the right of a pane (the active one, unless said) or
+   * ⌘' and ⇧⌘' (0489, which makes 0192's ⌘' a split): a pane to the right of a pane (the active one, unless said) or
    * below it, showing what it shows, again; the pane worked in stays the one worked in. While there is one pane, ⌘'
    * opens the pane last closed as it was, where it was closed and its tabs are still there.
    */
@@ -120,7 +120,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     if (side === 'right' && L.groupOrder(layout.value).length === 1) lastClosed = null;
     layout.value = next;
   }
-  /** A pane along an edge of the whole area (0487: the window split), showing what the active one shows, again. */
+  /** A pane along an edge of the whole area (0489: the window split), showing what the active one shows, again. */
   function splitWindowLayout(side: 'right' | 'down'): L.Layout | null {
     const l = layout.value;
     if (L.groupOrder(l).length < 2) return null;
@@ -141,7 +141,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     lastClosed = layout.value.groups[group] ?? null;
     layout.value = L.removeGroup(layout.value, group);
   }
-  /** The active pane closed (0487: by name), while there are several. */
+  /** The active pane closed (0489: by name), while there are several. */
   function closeActivePane() {
     closePane(layout.value.active);
   }
@@ -155,7 +155,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
       { label: S.panes.closeTab, run: () => closeTab(group, tab), testid: 'tab-menu:close' },
       { label: S.panes.closeOthers, run: () => (layout.value = L.closeOthers(layout.value, group, tab)), testid: 'tab-menu:close-others' },
     ];
-    // What it shows, again in a pane to the right or below (0487), where there is room for one (none where one pane is
+    // What it shows, again in a pane to the right or below (0489), where there is room for one (none where one pane is
     // seen at a time, 0343); and moved to the pane after its own, where there are several.
     let divided = true;
     const splitTab = (side: 'right' | 'down') => fitting(L.activate(L.split(layout.value, group, side, t), layout.value.active));
@@ -169,7 +169,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     coreMenu.value = { x: at.x, y: at.y, items };
   }
   /**
-   * A pane's menu (0487: its grip, clicked or by the keys): split it either way, move it along an edge of the whole
+   * A pane's menu (0489: its grip, clicked or by the keys): split it either way, move it along an edge of the whole
    * area, close it. Only what would leave every pane room enough is offered.
    */
   function paneMenu(group: string, at: { x: number; y: number }) {
@@ -189,7 +189,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     if (L.groupOrder(layout.value).length > 1) items.push({ label: S.panes.closePane, run: () => closePane(group), testid: 'pane-menu:close', divided: true });
     coreMenu.value = { x: at.x, y: at.y, items };
   }
-  /** The layout a drop would make (0487), where it may land: a new pane, or one moved, with room enough. */
+  /** The layout a drop would make (0489), where it may land: a new pane, or one moved, with room enough. */
   function landing(d: Dragged, w: Where): L.Layout | null {
     const l = layout.value;
     const file = (path: string): L.TabTarget => ({ kind: 'file', path });
@@ -204,7 +204,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     return fitting(d.kind === 'tab' ? L.moveToSide(l, d.group, d.tab, w.group, w.side) : L.split(l, w.group, w.side, file(d.path)));
   }
   /**
-   * Drops on the panes (0178, 0487): a tab or a file from the file tree into a pane, or a new pane at a side of one or
+   * Drops on the panes (0178, 0489): a tab or a file from the file tree into a pane, or a new pane at a side of one or
    * along an edge of the whole area; a pane, whole, beside another, along an edge, or swapped with another (its middle).
    */
   const drops = usePaneDrops({

@@ -87,9 +87,9 @@ export interface PaneGroupApp {
   showTab: (group: string, tab: string) => void;
   closeTab: (group: string, tab: string) => void;
   tabMenu: (group: string, tab: string, at: { x: number; y: number }) => void;
-  /** A pane split right or down (0487: the strip's button, ⌥ for down). */
+  /** A pane split right or down (0489: the strip's button, ⌥ for down). */
   splitPane: (side: 'right' | 'down', group?: string) => void;
-  /** A pane's menu (0487: its grip pressed), at a place. */
+  /** A pane's menu (0489: its grip pressed), at a place. */
   paneMenu: (group: string, at: { x: number; y: number }) => void;
   /** A new document in a new tab of this pane (0343, 0352: the tabs' ＋). */
   newTab: (group: string) => void;
@@ -124,7 +124,7 @@ const props = defineProps<{
   app: PaneGroupApp;
 }>();
 
-/** Its grip made to drag the pane by (0487), while it is drawn. */
+/** Its grip made to drag the pane by (0489), while it is drawn. */
 let gripDown: (() => void) | null = null;
 let gripAt: HTMLElement | null = null;
 function gripRef(el: unknown) {
@@ -167,7 +167,7 @@ onBeforeUnmount(() => gripDown?.());
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">
       <!--
-        With several panes (0192, 0487): at its top right, as it is pointed at, its grip (dragged, the pane moved; pressed,
+        With several panes (0192, 0489): at its top right, as it is pointed at, its grip (dragged, the pane moved; pressed,
         its menu) and its × (this one closed).
       -->
       <template v-if="count > 1">

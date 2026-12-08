@@ -3,7 +3,7 @@
 // what is opened goes there: in place of what its tab shows (the tab keeping the way back, as a browser's tab does), in
 // a tab of its own (⌘), or beside (⌥). Plain data and pure functions: every change makes a new layout, so the app
 // keeps one in a ref, draws it, and keeps it in the browser as JSON. The tree is any shape (0178), and the app offers
-// it all (0487, after 0192's two side by side): a pane split either way, a pane along an edge of the whole area, a pane
+// it all (0489, after 0192's two side by side): a pane split either way, a pane along an edge of the whole area, a pane
 // moved or two swapped, as far as each pane keeps room enough to be used (`fits`).
 
 import type { Json } from '@kuraa-writer/feature-kit';
@@ -39,7 +39,7 @@ export type OpenIn = 'here' | 'tab' | 'beside';
 
 /** How far back a tab remembers. */
 export const HISTORY = 50;
-/** The least room a pane is given where the app makes or moves one (0487), in CSS pixels: no count of panes, but this. */
+/** The least room a pane is given where the app makes or moves one (0489), in CSS pixels: no count of panes, but this. */
 export const MIN_PANE = { w: 300, h: 180 } as const;
 
 export interface Group {
@@ -332,7 +332,7 @@ function insertBeside(root: Node, target: string, id: string, side: Side): Node 
 }
 
 /**
- * A group's leaf put along an edge of the whole area (0487): in the top split, where that runs the same way, with as
+ * A group's leaf put along an edge of the whole area (0489): in the top split, where that runs the same way, with as
  * much as each of its others (theirs made less to match); else the whole of what was there and it, half each.
  */
 function insertAtEdge(root: Node, id: string, side: Side): Node {
@@ -366,17 +366,17 @@ export function split(l: Layout, group: string, side: Side, tab: TabTarget | nul
   return { root: insertBeside(l.root, group, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
 }
 
-/** A new group along an edge of the whole area (0487: the window split), with a tab in it, or none; made active. */
+/** A new group along an edge of the whole area (0489: the window split), with a tab in it, or none; made active. */
 export function splitEdge(l: Layout, side: Side, tab: TabTarget | null): Layout {
   const fresh = freshGroup(tab);
   return { root: insertAtEdge(l.root, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
 }
 
-/** Where a pane is moved to (0487): a side of another pane, or an edge of the whole area. */
+/** Where a pane is moved to (0489): a side of another pane, or an edge of the whole area. */
 export type PaneTo = { group: string; side: Side } | { edge: Side };
 
 /**
- * A group moved, whole, with its tabs (0487: by its grip, or its menu): beside another, or along an edge of the whole
+ * A group moved, whole, with its tabs (0489: by its grip, or its menu): beside another, or along an edge of the whole
  * area; made active. The same layout where that changes nothing (there already, the only one, beside itself).
  */
 export function moveGroup(l: Layout, group: string, to: PaneTo): Layout {
@@ -389,7 +389,7 @@ export function moveGroup(l: Layout, group: string, to: PaneTo): Layout {
   return { ...l, root, active: group };
 }
 
-/** Two groups' places swapped (0487: a pane dropped on another's middle), each as it was; the first made active. */
+/** Two groups' places swapped (0489: a pane dropped on another's middle), each as it was; the first made active. */
 export function swap(l: Layout, a: string, b: string): Layout {
   if (a === b || !l.groups[a] || !l.groups[b]) return l;
   const root = mapLeaves(l.root, (g) => ({ group: g === a ? b : g === b ? a : g }))!;
@@ -397,7 +397,7 @@ export function swap(l: Layout, a: string, b: string): Layout {
 }
 
 /**
- * Whether a layout leaves each pane room enough to be used (0487) in an area of this size: each pane at least
+ * Whether a layout leaves each pane room enough to be used (0489) in an area of this size: each pane at least
  * `MIN_PANE` wide and high, or, where one was already less (a divider dragged), no less than it was.
  */
 export function fits(before: Layout, after: Layout, area: { w: number; h: number }, min: { w: number; h: number } = MIN_PANE): boolean {
@@ -444,7 +444,7 @@ export function moveToSide(l: Layout, from: string, tab: string, beside: string,
   return { ...close(next, from, tab), active: made };
 }
 
-/** A tab moved into a new group along an edge of the whole area (0487). Nothing, where it is all there is. */
+/** A tab moved into a new group along an edge of the whole area (0489). Nothing, where it is all there is. */
 export function moveToEdge(l: Layout, from: string, tab: string, side: Side): Layout {
   const t = l.groups[from]?.tabs.find((x) => x.id === tab);
   if (!t || (Object.keys(l.groups).length === 1 && l.groups[from]!.tabs.length === 1)) return l;
@@ -454,7 +454,7 @@ export function moveToEdge(l: Layout, from: string, tab: string, side: Side): La
 }
 
 /**
- * What `join` took in (0443), to put back as it was (0487: the whole shape, not a pane beside): the tree as it was, the
+ * What `join` took in (0443), to put back as it was (0489: the whole shape, not a pane beside): the tree as it was, the
  * pane the rest were joined into, and each pane's tabs and the one it showed.
  */
 export interface Joined {
@@ -506,7 +506,7 @@ function unjoinOne(l: Layout, j: Joined): Layout {
 }
 
 /**
- * What `join` took in, in panes of their own again where they were (0443, 0487: room for them again), each tab as it
+ * What `join` took in, in panes of their own again where they were (0443, 0489: room for them again), each tab as it
  * was (its way back too): those still open there, while the pane they joined keeps one of its own. Several joins (a pane
  * made while narrow, joined too) are undone the latest first. The tab shown stays shown, in whichever pane it is now.
  */

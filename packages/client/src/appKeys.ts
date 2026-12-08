@@ -27,7 +27,7 @@ export interface AppKeysContext {
   toggleHelp: () => void;
   newDocument: () => void;
   openFolder: () => Promise<void>;
-  /** The active pane split right or down (0487). */
+  /** The active pane split right or down (0489). */
   splitPane: (side: 'right' | 'down') => void;
   goTab: (dir: -1 | 1, group?: string) => void;
   /** A workspace's key (0394): that workspace opened; true where it was one. */
@@ -78,7 +78,7 @@ export function useAppKeys(ctx: AppKeysContext) {
       e.preventDefault();
       ctx.setNavHidden(!ctx.navHidden.value);
     } else if ((k(APP_KEYS.beside) || k(APP_KEYS.splitDown)) && ready.value && !pageAlone.value) {
-      // The active pane split right, or down (0487).
+      // The active pane split right, or down (0489).
       e.preventDefault();
       ctx.splitPane(k(APP_KEYS.beside) ? 'right' : 'down');
     } else if ((k(APP_KEYS.back) || k(APP_KEYS.forward)) && ready.value) {

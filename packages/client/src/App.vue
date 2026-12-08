@@ -1234,7 +1234,7 @@ watch([oneAtATime, () => groupIds.value.length], ([narrow, panes]) => {
 }, { immediate: true });
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
-/** The main area, where the panes are: its size says what room each would have (0487). */
+/** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit } = usePaneCommands({
   layout,
@@ -1528,7 +1528,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
             @sizes="(s) => { holdLayout(true); resizeSplit(d.at, s); }"
             @done="holdLayout(false)"
           />
-          <!-- Where a drop would land (0487): the room what is dragged would take there, one at a time. -->
+          <!-- Where a drop would land (0489): the room what is dragged would take there, one at a time. -->
           <div
             v-if="drops.zone.value"
             class="drop-zone"

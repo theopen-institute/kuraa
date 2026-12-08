@@ -255,7 +255,7 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .pane-divider:hover::before, .pane-divider.dragging::before, .pane-divider:focus-visible::before { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* While one is dragged, the text either side is not chosen by the pointer. */
 .panes-area:has(.pane-divider.dragging) { user-select: none; }
-/* Where a drop would land (0487): the room what is dragged would take there, over the main area, one at a time. */
+/* Where a drop would land (0489): the room what is dragged would take there, over the main area, one at a time. */
 .drop-zone { position: absolute; z-index: 30; pointer-events: none; transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s; }
 .drop-zone::before { content: ''; position: absolute; inset: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--r-6); }
 @media (prefers-reduced-motion: reduce) { .drop-zone { transition: none; } }
@@ -295,7 +295,7 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 /* Its ×, at its top right beside the ⋯, as the pane is pointed at. */
 .pane-close { position: absolute; top: 8px; right: 48px; z-index: 16; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-17); line-height: 1; opacity: 0; transition: opacity 0.15s; }
 .pane-group:hover .pane-close, .pane-close:focus-visible { opacity: 1; }
-/* A pane's grip (0487), beside its ×: dragged, the pane moved; pressed, its menu. */
+/* A pane's grip (0489), beside its ×: dragged, the pane moved; pressed, its menu. */
 .pane-grip { right: 76px; cursor: grab; }
 .pane-grip:active { cursor: grabbing; }
 @media (hover: hover) { .pane-close:hover { color: var(--text); background: var(--selected); border-color: var(--border); } }

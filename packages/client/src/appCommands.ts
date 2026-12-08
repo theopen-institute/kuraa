@@ -18,7 +18,7 @@ export interface AppCommandsContext {
   newDocumentKeys: () => string | undefined;
   newDocument: () => void;
   goTab: (dir: -1 | 1) => void;
-  /** The active pane split right or down; the whole area split along its right or its foot; the active pane closed (0487). */
+  /** The active pane split right or down; the whole area split along its right or its foot; the active pane closed (0489). */
   splitPane: (side: 'right' | 'down') => void;
   splitWindow: (side: 'right' | 'down') => void;
   closePane: () => void;
@@ -63,7 +63,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
     const out: PaletteCommand[] = [{ id: 'core:new-document', label: c.newDocument, keys: ctx.newDocumentKeys(), group, run: () => ctx.newDocument() }];
     if (L.canGo(t, -1, ctx.stillThere)) out.push({ id: 'core:back', label: S.panes.back, keys: APP_KEYS.back, group, run: () => ctx.goTab(-1) });
     if (L.canGo(t, 1, ctx.stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, keys: APP_KEYS.forward, group, run: () => ctx.goTab(1) });
-    // The panes (0487): split either way; with several, the whole area split along an edge, and the active one closed.
+    // The panes (0489): split either way; with several, the whole area split along an edge, and the active one closed.
     out.push(
       { id: 'core:beside', label: c.splitRight, keys: APP_KEYS.beside, group, run: () => ctx.splitPane('right') },
       { id: 'core:split-down', label: c.splitDown, keys: APP_KEYS.splitDown, group, run: () => ctx.splitPane('down') },

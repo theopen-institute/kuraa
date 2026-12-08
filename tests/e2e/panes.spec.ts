@@ -1,4 +1,4 @@
-// The main area's panes (docs/decisions/0192-one-page-tabs-and-beside.md, revising 0178 and 0184; 0487): one page, a
+// The main area's panes (docs/decisions/0192-one-page-tabs-and-beside.md, revising 0178 and 0184; 0489): one page, a
 // click opening in place of what it shows, Back and Forward to go back; ⌘-click a tab of its own (the strip drawn
 // while there are several); ⌥-click or Open beside into the pane beside; ⌘' and ⇧⌘' a split right or down; each pane
 // written in, the open document the active pane's; each place as it was left, by Back too; tabs and files dragged to a
@@ -113,7 +113,7 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
   await expect(page).toHaveTitle(/^Boats · /);
   await expect.poll(() => readIn(`${folder}/b.md`), { timeout: 15_000 }).toContain('Little ones in the harbour. Red and blue.');
 
-  // The pane beside closed by its ×; ⌘' with one pane: back as it was, the pane worked in still the one (0487).
+  // The pane beside closed by its ×; ⌘' with one pane: back as it was, the pane worked in still the one (0489).
   await pane(1).hover();
   await pane(1).getByTestId('pane-close').click();
   await expect(page.getByTestId('pane')).toHaveCount(1);
@@ -289,7 +289,7 @@ test('tabs and files dragged into a pane or to a new pane beside; dividers dragg
   await expect.poll(() => panesNow(page), { timeout: 15_000 }).toEqual([{ active: true, tabs: ['Arrival*', 'Cliffs'] }]);
 });
 
-test('panes of any shape (0487): split down and along an edge by dragging; a pane moved by its grip and its menu; two swapped; as it was after a reload', async ({ page }) => {
+test('panes of any shape (0489): split down and along an edge by dragging; a pane moved by its grip and its menu; two swapped; as it was after a reload', async ({ page }) => {
   const folder = `panes-shape-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones.')).status).toBe(201);

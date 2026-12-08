@@ -1,4 +1,4 @@
-# 0487 · Panes of any shape, with little to see
+# 0489 · Panes of any shape, with little to see
 
 **Status: built.** Revises [0192](0192-one-page-tabs-and-beside.md)'s *two side by side*, and with it its ⌘' that opened
 or closed the pane beside; does its *not yet*, "more than two panes, or one over another, in the UI". Keeps

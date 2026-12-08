@@ -10,6 +10,8 @@ export interface SyncNetworkResult {
   out: string;
   /** What it said, for people: its errors, else its answer. */
   said: string;
+  /** What to do, in Kuraa's words, where it can tell (a site asking for a token): also the last line of `said`. */
+  hint?: string;
 }
 
 /** The workspace's repository, as far as a backup needs it. */
@@ -59,7 +61,7 @@ export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Log
     const how = given
       ? `${shownSite(site)} refused the token Kuraa has for it: give a new one (Settings › Components › You, Personal backup).`
       : `${shownSite(site)} asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › You, Personal backup), or on the computer of yours that has one, leave its Use on all my computers on.`;
-    return { ...r, said: `${r.said}\n${how}` };
+    return { ...r, said: `${r.said}\n${how}`, hint: how };
   }
   return {
     get dir() {

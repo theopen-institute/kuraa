@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { PeersInfo, SyncTargetInfo } from '../src/api.js';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
 import { syncStateOf, syncTrouble, troubleOf } from '../src/syncTrouble.js';
+import { S } from '../src/strings.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
 type Device = Info['devices'][number];
@@ -35,7 +36,15 @@ describe('what keeps a workspace from syncing', () => {
 
   it('says why a backup’s last sync failed, in its first line', () => {
     const [line] = syncTrouble(null, [target({ error: 'fatal: could not read from remote repository\nPlease make sure you have access' })], NOW);
-    expect(line).toBe('Personal backup: the last sync did not go through (fatal: could not read from remote repository). It is tried again by itself.');
+    expect(line).toBe('Personal backup: the last sync did not go through. fatal: could not read from remote repository. It is tried again by itself.');
+  });
+
+  it('says it in plain words where the host leads with its own, or tells its kind', () => {
+    const hint = 'github.com asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › You, Personal backup).';
+    const [told] = syncTrouble(null, [target({ error: `${hint}\nfatal: could not read Username for 'https://github.com': terminal prompts disabled` })], NOW);
+    expect(told).toBe(`Personal backup: the last sync did not go through. ${hint} It is tried again by itself.`);
+    const [kind] = syncTrouble(null, [target({ error: "fatal: repository 'https://github.com/a/b/' not found", errorKind: 'remote-missing' })], NOW);
+    expect(kind).toBe(`Personal backup: the last sync did not go through. ${S.errors.remoteMissing} It is tried again by itself.`);
   });
 
   it('says a device on a Kuraa it does not sync with, once', () => {
@@ -98,7 +107,7 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
       ],
     };
     expect(troubleOf(service.now(), NOW)).toEqual([
-      'Personal backup: the last sync did not go through (denied). It is tried again by itself.',
+      'Personal backup: the last sync did not go through. denied. It is tried again by itself.',
       'The server srv has stopped taking in work: its disk is nearly full.',
     ]);
     now = { removed: true, offline: false, noContactSince: null, standings: [] };

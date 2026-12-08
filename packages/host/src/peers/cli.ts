@@ -1,8 +1,9 @@
 // The peer commands of kuraa-host, for whoever runs the device:
 //
-//   kuraa-host invite   [--dir .] [--anyone] [--hours 168 | --forever]
+//   kuraa-host invite   [--dir .] [--anyone] [--admin | --read-only] [--hours 168 | --forever]
 //                                                     an invite link: for one person (the first device it lets in
-//                                                     uses it up), or anyone with it; a week, unless said (link: --anyone)
+//                                                     uses it up), or anyone with it; a week, unless said (link: --anyone);
+//                                                     whoever joins changes things, or only reads (0508)
 //   kuraa-host invites  [--dir .]                     the invite links this device made, and which still work (links)
 //   kuraa-host revoke-invite <id> [--dir .]           no device lets anyone in by it any more (revoke-link)
 //   kuraa-host join <invite link> [--dir path] [--name laptop] [--bootstrap host:port]
@@ -34,6 +35,7 @@ import { useDht } from './dht.js';
 import { Relay, keptRelayKey } from './relay.js';
 import { sshPublicKey } from '../signing.js';
 import { WORKSPACE } from './policy.js';
+import { changersFor } from './changers.js';
 import type { Person } from './person.js';
 import type { KeyPair } from '../keys.js';
 import { createPerson, exportPerson, importPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, revokeKey, signingFile, signingKey } from './person.js';
@@ -99,6 +101,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       bootstrap: { type: 'string', multiple: true },
       relay: { type: 'string', multiple: true },
       admin: { type: 'boolean', default: false },
+      'read-only': { type: 'boolean', default: false },
     },
   }, { program: 'kuraa-host', command: ALIASES[argv[0] ?? ''] ?? argv[0] ?? '', topics: hostTopics(), say: (m) => console.error(m.split('\n').map((l) => `[kuraa] ${l}`).join('\n')) });
   const [given, arg, ...more] = positionals;
@@ -115,13 +118,19 @@ export async function peerCommand(argv: string[]): Promise<void> {
       // `link` was the name of a link for anyone.
       const once = !values.anyone && given !== 'link';
       // With the ways in this device knows besides the DHT (0053): servers members said take TCP, relays named.
-      // As a member, unless --admin (0066).
+      // As a member, unless --admin (0066); among those who change things, unless --read-only (0508: as the app's
+      // invite says, the people chosen first where everyone could change it).
       const role = values.admin ? 'admin' : 'member';
-      const link = await id.createLink(hours, once, await storedHints(values.dir!, id, values.relay ?? []), { key, role });
+      const reading = values['read-only']!;
+      if (reading && values.admin) throw new Error('An admin can always change everything: --admin or --read-only, not both');
+      const group = await changersFor({ policy: () => id.policy(), op: (op) => id.adminOp(op, key) }, values.admin!, !reading);
+      const link = await id.createLink(hours, once, await storedHints(values.dir!, id, values.relay ?? []), { key, role, ...(group ? { group } : {}) });
       say(link);
       const until = hours === null ? 'until it is revoked' : `for ${hours} hours, or until it is revoked`;
       say(`\n${once ? `For one person: the first device it lets in uses it up. It works ${until}.` : `Anyone with this link can join, ${until}.`}`);
-      say(role === 'admin' ? 'They join as an admin, able to read and change everything, and to invite and remove others:' : 'They join as a member, able to read and change everything; only admins invite and remove others (--admin makes them one):');
+      say(role === 'admin' ? 'They join as an admin, able to read and change everything, and to invite and remove others:'
+        : reading ? 'They join able to read everything, and comment, but change nothing, until an admin lets them (Settings › Workspace › Permissions):'
+        : 'They join as a member, able to read and change everything; only admins invite and remove others (--admin makes them one, --read-only lets them only read):');
       say('  kuraa-host join <link> --dir <new folder>');
       say('Any running device of the workspace can let them in.');
       say(`Share it only with people who may join. Revoke it: kuraa-host revoke-invite ${decodeLink(link).id}`);

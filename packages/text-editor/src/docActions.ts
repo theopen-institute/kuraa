@@ -13,17 +13,23 @@ import { Selection, TextSelection, type Transaction, type EditorState } from 'pr
  * everyone's cursors in them). Null if it already does.
  */
 export function replaceWithText(state: EditorState, type: DocumentType, text: string): Transaction | null {
-  const doc = state.doc;
   const next = type.parse(text).doc;
-  const start = doc.content.findDiffStart(next.content);
+  const r = minimalReplace(state.doc, next);
+  return r && state.tr.replace(r.start, r.endA, next.slice(r.start, r.endB));
+}
+
+/** The smallest replace that turns `from` into `to`: positions in `from`, and the end of the slice of `to`; null where they are alike. */
+export function minimalReplace(from: PMNode, to: PMNode): { start: number; endA: number; endB: number } | null {
+  const start = from.content.findDiffStart(to.content);
   if (start === null) return null;
-  let { a: endA, b: endB } = doc.content.findDiffEnd(next.content)!;
+  let { a: endA, b: endB } = from.content.findDiffEnd(to.content)!;
+  // When the change repeats nearby text, the end can run before the start.
   const overlap = start - Math.min(endA, endB);
   if (overlap > 0) {
     endA += overlap;
     endB += overlap;
   }
-  return state.tr.replace(start, endA, next.slice(start, endB));
+  return { start, endA, endB };
 }
 
 export type { MatchTarget };

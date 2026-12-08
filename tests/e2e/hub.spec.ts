@@ -286,7 +286,7 @@ test('an invite link shown as words, typed in another app’s Add workspace, whi
     await page.getByTestId('settings-tab-workspace').click();
     await page.getByTestId('invite-button').click();
     const invite = page.getByTestId('invite');
-    // The words come as the link is made, beside it (0513).
+    // The words come as the link is made, beside it (0515).
     await invite.getByTestId('invite-create').click();
     const words = invite.getByTestId('pairing-code');
     await expect(words).toHaveText(/^[a-z]+ [a-z]+ [a-z]+$/);

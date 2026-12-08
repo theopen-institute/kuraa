@@ -4,7 +4,7 @@
 // the set takes its fields to be (a property's type, its default where the document has none: @kuraa-writer/sets' contract).
 //
 // Pure functions: what a query's conditions are, and whether a file's facts hold to them. Nothing here reads files.
-import { coerce, valueOf, type FileHistory, type Property, type Value } from '@kuraa-writer/sets/contract';
+import { coerce, dayOf, valueOf, type FileHistory, type Property, type Value } from '@kuraa-writer/sets/contract';
 import type { Json } from '@kuraa-writer/host-kit';
 import { KURAA_FIELD_PREFIX } from '@kuraa-writer/feature-kit/workspace';
 import { fold } from './analyze.js';
@@ -141,14 +141,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** A day as written, here (not in UTC): YYYY-MM-DD. */
 const dayString = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const daysBefore = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - n);
-
-/** A date's day: a moment's (a time with it) as it is here, else the date as written; null where it is not one. */
-function dayOf(v: unknown): string | null {
-  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
-  if (typeof v !== 'string') return null;
-  if (v.includes('T') && !Number.isNaN(Date.parse(v))) return dayString(new Date(v));
-  return /^(\d{4}-\d{2}-\d{2})/.exec(v.trim())?.[1] ?? null;
-}
+/** The same day some months before, or that month's last where it has no such day (31 March, a month before: 28 February). */
+const monthsBefore = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth() - n, Math.min(d.getDate(), new Date(d.getFullYear(), d.getMonth() - n + 1, 0).getDate()));
 
 const AGO = /^(\d{1,4})\s*([dwmy])$/i;
 /**
@@ -191,8 +185,7 @@ export function period(typed: string, today: Date = new Date()): [string, string
   if (!m) return null;
   const n = Number(m[1]);
   const unit = m[2]!;
-  const from =
-    unit === 'd' ? daysBefore(today, n) : unit === 'w' ? daysBefore(today, 7 * n) : unit === 'm' ? new Date(today.getFullYear(), today.getMonth() - n, today.getDate()) : new Date(today.getFullYear() - n, today.getMonth(), today.getDate());
+  const from = unit === 'd' ? daysBefore(today, n) : unit === 'w' ? daysBefore(today, 7 * n) : monthsBefore(today, unit === 'm' ? n : 12 * n);
   return [dayString(from), day];
 }
 

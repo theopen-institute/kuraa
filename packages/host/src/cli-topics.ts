@@ -139,16 +139,17 @@ export function hostTopics(program = 'kuraa-host'): HelpTopic[] {
       aliases: ['link'],
       group: 'Workspaces and devices',
       summary: 'Make an invite link to the workspace, for one person or anyone',
-      usage: ['invite [--dir <folder>] [--anyone] [--admin] [--hours 168 | --forever]'],
+      usage: ['invite [--dir <folder>] [--anyone] [--admin | --read-only] [--hours 168 | --forever]'],
       about: [
         'Prints an invite link. By default it is for one person (the first device it lets in uses it up) and works for a week. Any running device of the workspace can let them in. A workspace not yet shared between devices becomes one.',
-        `They join as a member, able to read and change everything; --admin makes them an admin, who may also invite and remove others. Share a link only with people who may join; ${program} revoke-invite takes it back.`,
+        `They join as a member, able to read and change everything; --admin makes them an admin, who may also invite and remove others; --read-only lets them read everything and comment, but change nothing until an admin lets them. Share a link only with people who may join; ${program} revoke-invite takes it back.`,
       ],
       options: [{
         flags: [
           DIR,
           ['--anyone', 'Anyone with the link may join, not only the first.'],
           ['--admin', 'They join as an admin.'],
+          ['--read-only', 'They join able only to read (and comment); the workspace then lets only those chosen change it.'],
           ['--hours <number>', 'How long it works (default 168, a week).'],
           ['--forever', 'It works until it is revoked.'],
         ],
@@ -156,6 +157,7 @@ export function hostTopics(program = 'kuraa-host'): HelpTopic[] {
       examples: [
         [`${program} invite --dir ~/thesis`, 'A link for one person, for a week'],
         [`${program} invite --anyone --hours 24`, 'A link for anyone, for a day'],
+        [`${program} invite --read-only`, 'A link for one person, who only reads'],
       ],
       see: ['invites', 'revoke-invite', 'join'],
     },

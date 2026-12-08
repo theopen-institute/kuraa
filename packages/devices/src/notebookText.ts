@@ -7,9 +7,9 @@
 //   its style (`# ` a heading, `**…**` bold, `- ` a bullet, `    - ` one within it,
 //   `- [ ] ` / `- [x] ` a checkbox, `1. ` numbered, else plain), Markdown's escapes
 //   undone; its drawings (images in the document's own folder) are the notebook's and
-//   skipped. What a notebook cannot hold (words in italics or bold within a line, a
-//   link, code, a table, a quotation, another image, a footnote) is said, and nothing
-//   is sent until it is taken out.
+//   skipped. What a notebook cannot hold (words in italics, bold or struck through
+//   within a line, a link, code, math, a citation, HTML, a table, a quotation, another
+//   image, a footnote) is said, and nothing is sent until it is taken out.
 // - A paragraph is matched with the text last in step by its style and words (the
 //   merge's own matching: hunksBy), then a changed one character by character, so
 //   that every character not changed keeps its id there, and the handwriting hung
@@ -33,9 +33,17 @@ const unescaped = (s: string) => s.replace(/\\([\\`*_[\]<>{}|~#+\-.!()])/g, '$1'
 /** What a line holds that a notebook's paragraph cannot, in words; null where it holds none. */
 function cannot(line: string): string | null {
   const plain = line.replace(/\\./g, '');
-  if (/(^|[^*])\*[^*\s]|[^\s*]\*(?!\*)|(^|\W)_[^_\s]|`/.test(plain)) return 'words in italics, bold or code within a line';
-  if (/\[[^\]]*\]\(|<https?:|\[\^/.test(plain)) return 'a link or a footnote';
+  // Emphasis of any strength (`*x*`, `**x**`, `__x__`), and code.
+  if (/(^|[^*])\*+[^*\s]|[^\s*]\*+(?!\*)|(^|\W)_+[^_\s]|`/.test(plain)) return 'words in italics, bold or code within a line';
+  if (/~~|~[^\s~]+~|\^[^\s^[]+\^/.test(plain)) return 'words struck through, raised or lowered';
+  // A link of any kind (inline, by reference: `[a][b]`, `[a][]`, the reference itself, an autolink), a footnote.
+  if (/\[[^\]]*\]\(|\]\[|^\[[^\]]+\]:|<https?:|<[^\s<>@]+@[^\s<>]+>|\[\^|\^\[/.test(plain)) return 'a link or a footnote';
   if (/!\[/.test(plain)) return 'an image of its own';
+  if (/\$\$|\$[^\s$](?:[^$]*[^\s$])?\$(?!\d)/.test(plain)) return 'math';
+  if (/\[(?:[^\]]*[\s;])?-?@[\w{]/.test(plain)) return 'a citation';
+  // A span's attributes: a class (`[words]{.red}`, 0439), a language.
+  if (/\]\{/.test(plain)) return 'words styled within a line';
+  if (/<\/?[A-Za-z][\w-]*(\s[^<>]*)?\/?>|<!--|&(#\d+|#x[\da-fA-F]+|[A-Za-z]\w*);/.test(plain)) return 'HTML';
   return null;
 }
 

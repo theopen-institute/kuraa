@@ -10,7 +10,7 @@
 // only read it (0508: not among the people chosen to change it); the first link
 // for someone who only reads, where everyone could change everything, asks first,
 // as whoever joins by a link made before reads only after it. A link made is
-// offered two ways, each saying when it serves (0513): the link, to send for
+// offered two ways, each saying when it serves (0515): the link, to send for
 // someone to join later, and the same link as three words (0171), made at once,
 // to read out to someone joining now.
 import { computed, onMounted, ref, shallowRef } from 'vue';
@@ -50,7 +50,7 @@ const made = shallowRef<{ code: string; once: boolean; expires: number } | null>
 const links = shallowRef<InviteLinkInfo[]>([]);
 const busy = ref(false);
 const copied = ref(false);
-/** The link made shown as a pairing code's words (0171), for someone with Kuraa open now: at once, as it is made (0513); Stop hides them. */
+/** The link made shown as a pairing code's words (0171), for someone with Kuraa open now: at once, as it is made (0515); Stop hides them. */
 const words = ref(false);
 const pairing = computed<PairingSource | null>(() => {
   const line = made.value?.code;
@@ -203,7 +203,7 @@ function escape() {
         </p>
       </template>
 
-      <!-- Two ways in (0513): the link, sent for later; its words, read out for now. -->
+      <!-- Two ways in (0515): the link, sent for later; its words, read out for now. -->
       <template v-else>
         <section class="invite-way" data-testid="invite-later" aria-labelledby="invite-later-title">
           <h3 id="invite-later-title">{{ S.invite.later }}</h3>

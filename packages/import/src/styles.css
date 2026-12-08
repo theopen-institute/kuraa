@@ -15,7 +15,8 @@
 .import-left { margin: 0; padding-left: var(--sp-18); font-size: var(--fs-13); }
 .import-warn { margin: 0; color: var(--warn); font-size: var(--fs-13); }
 .import-kinds { display: grid; gap: var(--sp-6); }
-.import-kinds h4, .import-kinds dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-13); }
+.import-kinds h4, .import-device h4 { margin: 0; font-size: var(--fs-13); }
+.import-kinds dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-13); }
 .import-kinds dt { font-weight: 600; }
 .import-kinds dd { margin: 0; color: var(--muted); }
 .import-device { display: grid; gap: var(--sp-6); border-top: 1px solid var(--border); padding-top: var(--sp-10); }

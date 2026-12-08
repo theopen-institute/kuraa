@@ -8,8 +8,9 @@
 // openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here
 // by the app's Open here…, which asks first. Under a new one's name, your servers to hand it to (0442), and a repository
 // to make for its backup where a token for a site that makes them is kept (0466: GitHub's), each ticked at first.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
+import { useForApi } from './forApi.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -49,31 +50,38 @@ const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[]; unback
 /** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
 const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
 
-// While joining: how it is going, asked of the hub every second, and for how long it has been looking.
-const status = shallowRef<JoinStatus | null>(null);
+// While joining: how it is going, asked of the hub every second (through the page's query cache, 0363, 0492: once at
+// a time, kept under this join), and for how long it has been looking.
+const joining = shallowRef<{ id: string; started: number } | null>(null);
 const seconds = ref(0);
-let poll: ReturnType<typeof setInterval> | undefined;
-const stopPolling = () => {
-  clearInterval(poll);
-  poll = undefined;
-};
-onBeforeUnmount(stopPolling);
+const { value: answered } = useForApi<JoinStatus | null, HubApi>(
+  () => `join:${joining.value?.id ?? ''}`,
+  () => (joining.value ? props.hub : null),
+  (hub) => {
+    const j = joining.value!;
+    // Counted as it is asked: every second, while it looks.
+    seconds.value = Math.floor((Date.now() - j.started) / 1000);
+    return hub.joinStatus(j.id).catch(() => null);
+  },
+  () => null,
+  { pollMs: 1000 },
+);
+/** The last it said: a round it did not answer leaves what it said before. */
+const status = shallowRef<JoinStatus | null>(null);
+watch(answered, (s) => {
+  if (s && joining.value) status.value = s;
+});
+const stopPolling = () => void (joining.value = null);
 
 /** An id for the hub to tell this join's progress by (random; works where crypto.randomUUID does not, over plain http). */
 function joinId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function watch(id: string) {
+function follow(id: string) {
   status.value = null;
   seconds.value = 0;
-  const started = Date.now();
-  poll = setInterval(() => {
-    seconds.value = Math.floor((Date.now() - started) / 1000);
-    void props.hub.joinStatus(id).then((s) => {
-      if (s && poll) status.value = s;
-    }).catch(() => undefined);
-  }, 1000);
+  joining.value = { id, started: Date.now() };
 }
 
 const stepText = computed(() => {
@@ -132,7 +140,7 @@ async function submit() {
     }
     else {
       const id = joinId();
-      watch(id);
+      follow(id);
       w = await props.hub.join(invitation.value.trim(), id);
     }
     emit('added', w);

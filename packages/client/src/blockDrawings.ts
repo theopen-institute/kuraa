@@ -9,6 +9,8 @@ import { checkDrawing } from '@kuraa-writer/drawing-check';
 import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 import type { ToolInfo } from './apiTypes.js';
 import { S } from './strings.js';
+import { QueryObserver, type QueryClient } from '@tanstack/vue-query';
+import { hostQueryKey } from './forApi.js';
 
 /** A block drawn: SVG checked, or what is wrong (the block's, or the renderer's). */
 export type Drawn = { svg: string } | { error: string };
@@ -86,7 +88,9 @@ const MAX_KEPT_HERE = 200;
 
 /** The host's downloads, as the blocks are given them (the open workspace's: its tools' list, and where it serves files). */
 export interface BlockDownloads {
-  list(): Promise<{ tools: Pick<ToolInfo, 'id' | 'label' | 'state' | 'downloadBytes' | 'error' | 'unavailable'>[] }>;
+  /** The open workspace's host, which the list is asked of: what it answers is kept under it (0363, 0492). */
+  host(): object;
+  list(): Promise<{ tools: Tool[] }>;
   /** Start one (or join it under way). */
   download(id: string): Promise<{ ok: boolean; message: string }>;
   /** Be told when the host says one changed (fetched, removed). Returns how to stop. */
@@ -95,25 +99,54 @@ export interface BlockDownloads {
   base(): string;
 }
 
+/** A download as the host lists it. */
+type Tool = Pick<ToolInfo, 'id' | 'label' | 'state' | 'downloadBytes' | 'error' | 'unavailable'>;
+
 let hostDownloads: BlockDownloads | null = null;
-let listed: Promise<Map<string, Pick<ToolInfo, 'id' | 'label' | 'state' | 'downloadBytes' | 'error' | 'unavailable'>>> | null = null;
+/** The page's cache of answers (0363), where the downloads' states are kept. */
+let queries: QueryClient | null = null;
+
+/**
+ * The downloads' states as asked of the open workspace's host (0492): kept under it, so an answer from one no longer
+ * open never lands on the one open; read once until one changes, and once at a time.
+ */
+function statesQuery(d: BlockDownloads) {
+  const of = d.host();
+  return {
+    queryKey: hostQueryKey(of, 'block-downloads'),
+    queryFn: async () => {
+      // Asked of the host it is kept under, or not at all.
+      if (d.host() !== of) throw new Error(S.blocks.noHost);
+      const l = await d.list();
+      return new Map(l.tools.map((t) => [t.id, t]));
+    },
+    staleTime: Infinity,
+  };
+}
 
 /** The downloads, as the host says they stand: read once until one changes. */
-function downloadStates() {
+function downloadStates(): Promise<Map<string, Tool>> {
   const d = hostDownloads;
-  if (!d) return Promise.resolve(new Map());
-  return (listed ??= d.list().then((l) => new Map(l.tools.map((t) => [t.id, t])), (e: Error) => {
-    listed = null;
-    throw e;
-  }));
+  if (!d || !queries) return Promise.resolve(new Map());
+  return queries.fetchQuery(statesQuery(d));
+}
+
+/** The downloads read again at their next asking (at once, where a fetch waits on them): one changed. */
+function forgetStates(): void {
+  const d = hostDownloads;
+  if (d && queries) void queries.invalidateQueries({ queryKey: hostQueryKey(d.host(), 'block-downloads') });
 }
 
 /** What a renderer needs that is not on this computer: each as people know it. */
 async function missing(r: BlockRenderer): Promise<BlockNeed[]> {
   if (!r.needs?.length) return [];
   if (!hostDownloads) return r.needs.map((id) => ({ id, label: id, bytes: 0, unavailable: S.blocks.noHost }));
-  const states = await downloadStates();
-  return r.needs.flatMap((id) => {
+  return missingIn(r, await downloadStates());
+}
+
+/** What a renderer needs that is not here, by the downloads' states. */
+function missingIn(r: BlockRenderer, states: Map<string, Tool>): BlockNeed[] {
+  return (r.needs ?? []).flatMap((id) => {
     const t = states.get(id);
     if (!t) return [{ id, label: id, bytes: 0, unavailable: S.blocks.unknownDownload(r.label, id) }];
     return t.state === 'ready' ? [] : [{ id, label: t.label, bytes: t.downloadBytes, unavailable: t.unavailable }];
@@ -131,36 +164,30 @@ async function downloadsOf(r: BlockRenderer): Promise<{ [id: string]: string } |
 /** Fetch what a renderer needs, at the person's asking: resolves once all is here. */
 async function fetchNeeds(r: BlockRenderer): Promise<void> {
   const d = hostDownloads;
-  if (!d) throw new Error(S.blocks.noHost);
+  const q = queries;
+  if (!d || !q) throw new Error(S.blocks.noHost);
   for (const need of await missing(r)) {
     if (need.unavailable) throw new Error(need.unavailable);
     const started = await d.download(need.id);
     if (!started.ok) throw new Error(started.message);
   }
-  // Until the host says each is here, or that it failed: told as it changes, and asked again now and then besides.
+  // Until the host says each is here, or that it failed: read again as it says one changed (useBlockDownloads), and
+  // every second and a half besides, while this waits.
   await new Promise<void>((resolve, reject) => {
-    let stop = () => undefined as unknown;
-    const timer = setInterval(() => void look(), 1500);
-    const look = async () => {
-      listed = null;
-      try {
-        const states = await downloadStates();
-        const failed = (r.needs ?? []).map((id) => states.get(id)).find((t) => t && t.state === 'absent' && t.error);
-        if (failed) throw new Error(failed.error!);
-        if (!(await missing(r)).length) {
-          done();
-          resolve();
-        }
-      } catch (e) {
-        done();
-        reject(e as Error);
-      }
-    };
-    const done = () => {
-      clearInterval(timer);
+    const observer = new QueryObserver(q, { ...statesQuery(d), refetchInterval: 1500 });
+    const stop = observer.subscribe((result) => {
+      if (result.isFetching) return;
+      if (result.error) return done(() => reject(result.error));
+      const states = result.data;
+      if (!states) return;
+      const failed = (r.needs ?? []).map((id) => states.get(id)).find((t) => t && t.state === 'absent' && t.error);
+      if (failed) done(() => reject(new Error(failed.error!)));
+      else if (!missingIn(r, states).length) done(resolve);
+    });
+    function done(then: () => void) {
       stop();
-    };
-    stop = d.onChanged(() => void look());
+      then();
+    }
   });
 }
 
@@ -168,17 +195,18 @@ async function fetchNeeds(r: BlockRenderer): Promise<void> {
  * The host's downloads, for renderers that need one (0475): the open workspace's, as App gives them; drawn again when one
  * comes or goes.
  */
-export function useBlockDownloads(d: BlockDownloads): () => void {
+export function useBlockDownloads(d: BlockDownloads, cache: QueryClient): () => void {
   hostDownloads = d;
-  listed = null;
+  queries = cache;
   const stop = d.onChanged(() => {
-    listed = null;
+    forgetStates();
     for (const fn of [...changed]) fn();
   });
   return () => {
     stop();
-    if (hostDownloads === d) hostDownloads = null;
-    listed = null;
+    if (hostDownloads !== d) return;
+    hostDownloads = null;
+    queries = null;
   };
 }
 
@@ -270,7 +298,7 @@ export function blocksService(send: (d: KeptDrawing) => Promise<unknown>): Block
       if (!r) return;
       await fetchNeeds(r);
       // Every block it draws, drawn again now that it can be.
-      listed = null;
+      forgetStates();
       for (const fn of [...changed]) fn();
     },
     edit: async (claim, el, text, width, change) => {

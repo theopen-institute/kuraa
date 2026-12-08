@@ -2,9 +2,14 @@
 // feature draws (sync-git's, in Settings › Components › You): the host's `/api/backups`, read every few seconds while a
 // panel listens, and as each change returns it. The credential a backup signs in with is entered in the core's own row
 // (0298), drawn where the panel says, so what is typed there never passes through a component.
+//
+// Read through the page's query cache (0363, 0492), as Settings' parts read a host: kept under the host it is from, so
+// an answer from a workspace no longer open never lands on the one open; read once at a time, for every panel listening.
 import { createApp } from 'vue';
+import { QueryObserver, type QueryClient } from '@tanstack/vue-query';
 import type { Backups, BackupService } from '@kuraa-writer/page-kit';
 import type { HostApi } from './api.js';
+import { hostQueryKey } from './forApi.js';
 import SiteCredential from './SiteCredential.vue';
 
 /** How often they are read again while a panel listens: how each stands changes as they sync. */
@@ -17,12 +22,14 @@ export interface PageBackups {
   workspaceChanged(): void;
 }
 
-export function pageBackups(api: () => HostApi): PageBackups {
-  /** As last read, and from which workspace's host. */
-  let said: { of: HostApi; backups: Backups | null } | null = null;
+export function pageBackups(api: () => HostApi, client: QueryClient): PageBackups {
+  const keyOf = (of: HostApi) => hostQueryKey(of, 'backups');
+  // Asked of the host the key is for: not reached for a while, what was read last stays (Query keeps it on an error).
+  const options = (of: HostApi) => ({ queryKey: keyOf(of), queryFn: () => of.backups(), refetchInterval: READ_MS, notifyOnChangeProps: ['data' as const] });
+  const observer = new QueryObserver<Backups>(client, options(api()));
   const listeners = new Set<(backups: Backups | null) => void>();
-  let timer: ReturnType<typeof setInterval> | null = null;
-  const now = () => (said && said.of === api() ? said.backups : null);
+  let unsubscribe: (() => void) | null = null;
+  const now = () => client.getQueryData<Backups>(keyOf(api())) ?? null;
   function tell() {
     const b = now();
     for (const fn of [...listeners]) {
@@ -33,36 +40,24 @@ export function pageBackups(api: () => HostApi): PageBackups {
       }
     }
   }
-  function take(of: HostApi, backups: Backups | null) {
-    // An answer from a workspace no longer open is not this one's.
-    if (of !== api()) return;
-    said = { of, backups };
-    tell();
-  }
-  async function read() {
-    const of = api();
-    // Not reached for a while: what was read last stays.
-    take(of, await of.backups().catch(() => (said?.of === of ? said.backups : null)));
-  }
   async function change(fn: (of: HostApi) => Promise<Backups>): Promise<Backups> {
     const of = api();
     const backups = await fn(of);
-    take(of, backups);
+    // Under the workspace it was changed in: told, where that is the one open.
+    client.setQueryData(keyOf(of), backups);
     return backups;
   }
   const service: BackupService = {
     now,
     onChange(fn) {
       listeners.add(fn);
-      if (!timer) {
-        void read();
-        timer = setInterval(() => void read(), READ_MS);
-      }
+      // Read now and every few seconds while anyone listens (the observer polls while it has a subscriber).
+      unsubscribe ??= observer.subscribe(() => tell());
       return () => {
         listeners.delete(fn);
-        if (listeners.size || !timer) return;
-        clearInterval(timer);
-        timer = null;
+        if (listeners.size || !unsubscribe) return;
+        unsubscribe();
+        unsubscribe = null;
       };
     },
     add: (kind, address) => change((of) => of.addBackup(kind, address)),
@@ -80,8 +75,9 @@ export function pageBackups(api: () => HostApi): PageBackups {
   return {
     service,
     workspaceChanged() {
+      // The open workspace's own answers from now on (read at once, where anyone listens).
+      observer.setOptions(options(api()));
       tell();
-      if (timer) void read();
     },
   };
 }

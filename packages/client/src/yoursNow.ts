@@ -5,8 +5,9 @@
 //
 // In a browser signed in to a server (0467), the server cannot read the list: your computers are asked for it, as you
 // confirm with your passkey (ask), and it lists what they answered.
-import { onBeforeUnmount, onMounted, ref, shallowRef, type Ref } from 'vue';
+import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue';
 import type { HubApi, YoursNow } from './hubApi.js';
+import { useForApi } from './forApi.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 
@@ -20,18 +21,16 @@ export interface YoursAsking {
   ask: () => Promise<void>;
 }
 
-/** Your workspaces as the hub has them now, asked as the component mounts and every few seconds until it unmounts; null where it keeps no settings of yours. */
-export function useYoursNow(hub: () => HubApi | null): { now: Ref<YoursNow | null>; load: () => Promise<void> } & YoursAsking {
-  const now = shallowRef<YoursNow | null>(null);
+/**
+ * Your workspaces as the hub has them now, asked as the component mounts and every few seconds until it unmounts; null
+ * where it keeps no settings of yours. One answer for every list showing them (0363, 0492: the page and the Add
+ * workspace dialog), kept under the hub it is from; not asked while your computers are being asked.
+ */
+export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<YoursNow | null>>; load: () => Promise<void> } & YoursAsking {
   const asking = ref(false);
   const error = shallowRef<unknown>(null);
-  let timer: ReturnType<typeof setInterval> | undefined;
   let stopped = false;
-  async function load() {
-    const h = hub();
-    const r = h ? await h.yoursNow().catch(() => null) : null;
-    if (!stopped && !asking.value) now.value = r;
-  }
+  const { value: now, load, set } = useForApi<YoursNow | null, HubApi>('yours', hub, (h) => h.yoursNow().catch(() => null), () => null, { pollMs: YOURS_POLL_MS, enabled: () => !asking.value });
   async function ask() {
     const h = hub();
     if (!h || asking.value) return;
@@ -39,21 +38,14 @@ export function useYoursNow(hub: () => HubApi | null): { now: Ref<YoursNow | nul
     error.value = null;
     try {
       const r = await h.askYours();
-      if (!stopped) now.value = r;
+      if (!stopped) set(r);
     } catch (e) {
       if (!stopped) error.value = e;
     } finally {
       asking.value = false;
     }
   }
-  onMounted(() => {
-    void load();
-    timer = setInterval(() => void load(), YOURS_POLL_MS);
-  });
-  onBeforeUnmount(() => {
-    stopped = true;
-    clearInterval(timer);
-  });
+  onBeforeUnmount(() => void (stopped = true));
   return { now, load, asking, error, ask };
 }
 

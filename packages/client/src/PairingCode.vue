@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // A pairing code shown (0171): three words for another computer to type while
 // both have Kuraa open, instead of a line copied and pasted. Made when shown,
-// watched until taken, expired or refused, and called off when no longer shown.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+// watched until taken, expired or refused, and called off when no longer shown. Watched through the page's query
+// cache (0363, 0492): asked every second, once at a time, each code's answers kept under it.
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import type { PairingOffer, PairingSource, PairingState } from './api.js';
+import { useForApi } from './forApi.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 
@@ -11,22 +13,32 @@ const props = defineProps<{ source: PairingSource; about: string }>();
 const emit = defineEmits<{ close: []; paired: [] }>();
 
 const offer = shallowRef<PairingOffer | null>(null);
-const state = ref<PairingState>('waiting');
 const error = shallowRef<unknown>(null);
-let poll: ReturnType<typeof setInterval> | undefined;
 /** Closed: a code asked for meanwhile is let go of, and nothing is asked again. */
 let gone = false;
 
-const stop = () => {
-  clearInterval(poll);
-  poll = undefined;
-};
+// How the code shown stands: waiting until it is taken, expired or refused, and no longer asked once it is (or once
+// asking failed).
+const settled = shallowRef(false);
+const { value: answered, error: asking } = useForApi<PairingState | null, PairingSource>(
+  () => `pairing:${offer.value?.id ?? ''}`,
+  () => (offer.value ? props.source : null),
+  (source) => source.state(offer.value!.id),
+  () => null,
+  { pollMs: 1000, enabled: () => !error.value && !settled.value },
+);
+const state = computed<PairingState>(() => answered.value ?? 'waiting');
+watch(asking, (e) => {
+  if (e) error.value = e;
+});
+watch(state, (s) => {
+  settled.value = s !== 'waiting';
+  if (s === 'paired') emit('paired');
+});
 
 async function start() {
-  stop();
   offer.value = null;
   error.value = null;
-  state.value = 'waiting';
   let made: PairingOffer;
   try {
     made = await props.source.start();
@@ -36,24 +48,11 @@ async function start() {
   }
   if (gone) return void props.source.cancel(made.id).catch(() => undefined);
   offer.value = made;
-  const id = made.id;
-  poll = setInterval(() => {
-    void props.source.state(id).then((s) => {
-      if (offer.value?.id !== id) return;
-      state.value = s;
-      if (s !== 'waiting') stop();
-      if (s === 'paired') emit('paired');
-    }, (e: unknown) => {
-      stop();
-      error.value = e;
-    });
-  }, 1000);
 }
 
 onMounted(start);
 onBeforeUnmount(() => {
   gone = true;
-  stop();
   if (offer.value && state.value === 'waiting') void props.source.cancel(offer.value.id).catch(() => undefined);
 });
 

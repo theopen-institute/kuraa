@@ -3,7 +3,9 @@ import type { ComponentClient, ComponentInfo, HostLanguage, HostStyle, HostTheme
 import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
@@ -41,7 +43,7 @@ import { formatsService } from './formats-service.js';
 import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import { runProviders } from './run-providers.js';
-import { createRequestHandler, sameToken } from './http.js';
+import { createRequestHandler, sameToken, send } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
@@ -149,6 +151,11 @@ export interface HostOptions {
   token: string;
   host?: string;
   port?: number;
+  /**
+   * Whether it listens, at `host` and `port` (the default), or is handed its requests and WebSockets by another
+   * server of this process: a hub's workspace (0497), `answer` and `take`. Listening on no port, it has no address.
+   */
+  listens?: boolean;
   /**
    * Who may talk to it from a web page (origins.ts). Default: what listening at
    * `host` allows, with no other origins; a hub gives its own, as requests to its
@@ -621,7 +628,7 @@ export class Host {
   /** Run state-changing work one step at a time. */
   readonly serial = serialQueue();
 
-  async start(): Promise<AddressInfo> {
+  async start(): Promise<AddressInfo | null> {
     // Where it may make one (a workspace of a hub's), the folder must be a repository's top, not only inside
     // one: a workspace in a checkout of Kuraa (pnpm dev's, in a git worktree) is never the checkout itself.
     if (!(await (this.options.init ? this.git.isRepoTop() : this.git.isRepo()))) {
@@ -822,7 +829,8 @@ export class Host {
       // The workspace's change feed (0204), a WebSocket of its own beside the rooms'.
       socket: (path, req, socket, head) => path === CHANGES_PATH && !!this.changes?.take(req, socket, head),
     }, { host: this.options.host ?? '127.0.0.1', port: this.options.port ?? 0 });
-    this.address = await this.relay.listen();
+    // A hub's workspace listens on no port: the hub hands it what is asked of it (answer, take; 0497).
+    if (this.options.listens !== false) this.address = await this.relay.listen();
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.
     this.relay.onFeatureChange((room, id, person, keys, source) => {
       const rec = this.records.named(room);
@@ -856,8 +864,20 @@ export class Host {
     await this.serial(() => this.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
-    this.log(`host serving ${this.dir} on http://${this.address.address}:${this.address.port}`);
+    this.log(`host serving ${this.dir} ${this.address ? `on http://${this.address.address}:${this.address.port}` : 'in its hub'}`);
     return this.address;
+  }
+
+  /** A request to it, handed to it by its hub (0497), at its own path (the hub's `/w/<id>` taken off): as if it had come to its port. */
+  answer(req: IncomingMessage, res: ServerResponse): void {
+    if (!this.relay) return void send(res, 503, { error: 'That workspace is still opening' });
+    this.relay.answer(req, res);
+  }
+
+  /** A WebSocket to it (a room's, its change feed), handed to it by its hub (0497), at its own path. */
+  take(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    if (!this.relay) return void socket.destroy();
+    this.relay.take(req, socket, head);
   }
 
   /**

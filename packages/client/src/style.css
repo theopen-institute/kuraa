@@ -905,6 +905,8 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .components-part { --kinds-h: 38px; }
 .component-kinds { position: sticky; top: -20px; z-index: 2; display: flex; gap: var(--sp-2); height: var(--kinds-h); background: var(--surface); box-shadow: 0 -20px 0 var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .component-kinds::-webkit-scrollbar { display: none; }
+/* A problem said above the tabs clears that cover, which would hide its last line. */
+.components-part > .error-line { margin-bottom: calc(20px - var(--sp-10)); }
 .component-kind-tab { flex: none; display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; border-radius: var(--r-6) var(--r-6) 0 0; background: none; color: var(--muted); padding: 0 var(--sp-12); font-size: var(--fs-13_5); white-space: nowrap; }
 .component-kind-tab:hover:not(:disabled) { color: var(--text); }
 .component-kind-tab[aria-selected='true'] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }

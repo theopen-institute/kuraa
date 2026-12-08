@@ -146,7 +146,17 @@ const subTitle = computed(() => subCredential.value?.componentLabel ?? subPanel.
 // ── What the host runs: its components, and the tools it downloads, each under the feature or format it comes with.
 const components = shallowRef<ComponentsInfo | null>(null);
 const componentsError = shallowRef<unknown>(null);
-props.api.components().then((p) => (components.value = p), (e: unknown) => (componentsError.value = e));
+// Asked of the open workspace's host: with none open there is none to ask (a hub answers that it is one), and the
+// formats are the hub's, from its settings (formatRows).
+watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
+  components.value = null;
+  componentsError.value = null;
+  if (name) api.components().then((p) => {
+    if (api === props.api) components.value = p;
+  }, (e: unknown) => {
+    if (api === props.api) componentsError.value = e;
+  });
+}, { immediate: true });
 const title = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
 /** An environment's name, without a '(not sandboxed)' its label may carry: that is shown apart. */
 const envName = (label: string) => title(label.replace(/\s*\(not sandboxed\)\s*$/i, ''));
@@ -169,6 +179,12 @@ const toolBusy = (t: ToolInfo) => t.state === 'downloading' || t.state === 'addi
 /** How the tools stand; followed while one is being downloaded or removed. */
 async function loadTools() {
   clearTimeout(timer);
+  toolError.value = null;
+  // The tools are the open workspace's host's too: none to ask with no workspace open.
+  if (!props.workspaceName) {
+    tools.value = null;
+    return;
+  }
   try {
     tools.value = await props.api.tools();
     if (!gone && tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
@@ -177,7 +193,7 @@ async function loadTools() {
   }
 }
 void loadTools();
-watch(() => props.toolsKey, () => void loadTools());
+watch(() => [props.toolsKey, props.api, props.workspaceName], () => void loadTools());
 async function toolAction(t: ToolInfo, action: 'download' | 'remove') {
   toolError.value = null;
   try {

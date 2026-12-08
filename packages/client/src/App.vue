@@ -128,7 +128,7 @@ const editingSettings = ref(!isComplete(settings.value));
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, known: hubKnown, chosen, ready, api, load: loadHub } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
@@ -687,6 +687,7 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   ownerOff,
   workspacesFolder,
   loadHub,
+  whileUnderWay,
   workspace: () => workspace.value,
   settings: () => settings.value,
   shell: () => props.shell,

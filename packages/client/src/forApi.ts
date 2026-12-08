@@ -5,31 +5,13 @@
 // while it is being asked; read again every few seconds where it is polled, while something shows it, and no longer
 // once nothing does.
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import { QueryClient, useQuery, useQueryClient } from '@tanstack/vue-query';
+import { useQuery, useQueryClient } from '@tanstack/vue-query';
+import { hostKey, hostQueryKey, makeQueryClient } from '@kuraa-writer/feature-ui/queries';
 import type { HostApi } from './api.js';
 
-/**
- * The page's cache of answers. Not asked again on its own (a window focused, the network back) nor tried again on an
- * error: a part that polls asks again on its next round, as before.
- */
-export function makeQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: 60_000 } } });
-}
-
-/**
- * A number for each host's api (or the hub's, or what else is asked), for keys: another workspace shown is another
- * api, so other answers.
- */
-const ids = new WeakMap<object, number>();
-let lastId = 0;
-export function hostKey(api: object): number {
-  let id = ids.get(api);
-  if (id === undefined) ids.set(api, (id = ++lastId));
-  return id;
-}
-
-/** The key under which `what` of a host is kept. */
-export const hostQueryKey = (api: object, what: string) => ['host', hostKey(api), what] as const;
+// The page's cache and the keys, feature-ui's (0520), so that a component's parts, reading through its `useForHost`,
+// read the same cache, their hosts numbered as the core's are.
+export { hostKey, hostQueryKey, makeQueryClient };
 
 /** How a part reads (`useForApi`). */
 export interface ForApiOptions {

@@ -41,3 +41,6 @@ The review counted about forty guards; those left are not reads that a cache wou
   `onMutate` would hold only part of it.
 
 A part that reads a host anew (a component's settings, a list) uses `useForApi`.
+
+*Since [0520](0520-components-read-the-host-through-the-pages-cache.md):* a component's part, which cannot import the
+client, reads through feature-ui's `useForHost`, on the same cache, under the host the page shows.

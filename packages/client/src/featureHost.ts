@@ -28,6 +28,7 @@ import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
 import { pageBackups } from './backupService.js';
 import { makeQueryClient } from './forApi.js';
+import { showHost } from '@kuraa-writer/feature-ui/queries';
 import type { QueryClient } from '@tanstack/vue-query';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
@@ -184,6 +185,9 @@ function readInspector(): OpenPanel | null {
 
 export function useFeatureHost(o: FeatureHostOptions) {
   const { api, ready } = o;
+  // The host the page shows, said to feature-ui's cache (0520): what a component's part reads through useForHost is
+  // kept under it, so an answer from the workspace shown before never lands on this one's.
+  const stopShowingHost = showHost(() => api.value);
 
   // How each feature stands for the open workspace: asked when it opens, and again when told something changed.
   const status = shallowRef<FeatureStatus[]>([]);
@@ -1222,6 +1226,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
   }, { immediate: true });
   function dispose() {
+    stopShowingHost();
     clearTimeout(retry);
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();

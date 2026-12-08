@@ -2,7 +2,7 @@
 import { createApp } from 'vue';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import App from './App.vue';
-import { makeQueryClient } from './forApi.js';
+import { pageQueryClient } from '@kuraa-writer/feature-ui/queries';
 import { longPress } from './longPress.js';
 import { keyboardFit } from './keyboard.js';
 import { putCommonStyles } from './style.js';
@@ -30,8 +30,9 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   // No focus ring on a button after a click, in WebKit as in Chromium (0462).
   const stopLastInput = trackLastInput(element.ownerDocument);
   const app = createApp(App, { ...props });
-  // What Settings reads of a host, kept and asked for by TanStack Query (forApi.ts, 0363).
-  app.use(VueQueryPlugin, { queryClient: makeQueryClient() });
+  // What Settings reads of a host, kept and asked for by TanStack Query (forApi.ts, 0363): the page's one cache, which
+  // components' parts read too, through feature-ui's useForHost, in whatever app they mount (0520).
+  app.use(VueQueryPlugin, { queryClient: pageQueryClient() });
   app.mount(element);
   // The page fitted above the on-screen keyboard (0314).
   const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);

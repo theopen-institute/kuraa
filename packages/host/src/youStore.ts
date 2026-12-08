@@ -8,12 +8,13 @@
 import type { NamedTheme } from '@kuraa-writer/theme-kit';
 import { readThemeFont, readThemes, removeTheme, saveTheme } from './your-themes.js';
 import { existsSync } from 'node:fs';
-import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
 import { createTextType } from '@kuraa-writer/text-type';
 import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
 import { HttpError } from './errors.js';
+import { lockForProcess } from './processLock.js';
 import { writeAtomic } from './files.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { HostTimings } from './host.js';
@@ -93,76 +94,10 @@ export interface YouKeeperOptions {
   seat?: { found: boolean; source: () => Promise<YouSource | null> };
 }
 
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
-  }
-};
-
-/**
- * Take a lock file, naming `me` in it, unless one is there whose holder is `held` still (0205). Made whole or not at
- * all: written aside, then linked to its name, which fails where one is there, so no one reads one half made. One left
- * by a holder gone is taken away only as it was read: moved aside, which one process alone does, and put back if what
- * was moved is another's made since, so that two taking it over at once never each take the other's new one away and
- * both hold it. Whether it is held now.
- */
-export async function takeLock(file: string, me: string, held: (text: string) => boolean): Promise<boolean> {
-  for (let tries = 0; tries < 50; tries++) {
-    if (await placeLock(file, me)) return true;
-    const seen = await readFile(file, 'utf8').catch(() => null);
-    // Let go of meanwhile: tried again.
-    if (seen === null) continue;
-    if (held(seen)) return false;
-    // A lock left by one gone is taken away only by whoever holds the takeover, and only if it is still the one seen:
-    // moving away a lock not known to be stale (another's, placed a moment ago) would let a third place its own
-    // meanwhile, and two hold it.
-    const takeover = `${file}.takeover`;
-    if (!(await placeLock(takeover, me))) {
-      const since = await stat(takeover).then((st) => Date.now() - st.mtimeMs, () => 0);
-      // One that took over and is gone itself leaves it: let go of once it is plainly old.
-      if (since > TAKEOVER_MS) await rm(takeover, { force: true });
-      else await new Promise((r) => setTimeout(r, 5 + Math.random() * 20));
-      continue;
-    }
-    try {
-      if ((await readFile(file, 'utf8').catch(() => null)) === seen) await rm(file, { force: true });
-    } finally {
-      await rm(takeover, { force: true });
-    }
-  }
-  return false;
-}
-
-/** How old a takeover of a stale lock is let be before it is taken to be left by one gone (taking over takes ms). */
-const TAKEOVER_MS = 10_000;
-
-/** A lock file made, holding `text`, only if there is none: whether it was. */
-async function placeLock(file: string, text: string): Promise<boolean> {
-  const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
-  await writeFile(tmp, text);
-  try {
-    await link(tmp, file);
-    return true;
-  } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code === 'EEXIST') return false;
-    // A disk that keeps no links (some shared or removable ones): made only if there is none, written at once.
-    if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV') throw e;
-    return writeFile(file, text, { flag: 'wx' }).then(() => true, (err: NodeJS.ErrnoException) => {
-      if (err.code === 'EEXIST') return false;
-      throw err;
-    });
-  } finally {
-    await rm(tmp, { force: true });
-  }
-}
-
 export class YouKeeper {
   private running: RunningHost | null = null;
-  private locked = false;
+  /** How to let go of the lock beside the store, while this process holds it. */
+  private locked: (() => Promise<void>) | null = null;
   private closed = false;
   /** Joining a store from another computer of yours: nothing founds one meanwhile. */
   private joining: Promise<void> | null = null;
@@ -298,20 +233,22 @@ export class YouKeeper {
     if (aside) await this.fillFrom(aside);
   }
 
-  /** Take the lock beside the store, unless a live process here holds it. */
+  /**
+   * Take the lock beside the store, unless another process here holds it: one running since the computer started
+   * (processLock.ts), so that a lock left before a restart, naming a number another process has now, is taken over.
+   */
   private async lock(): Promise<boolean> {
     if (this.locked) return true;
-    this.locked = await takeLock(this.lockFile, String(process.pid), (text) => {
-      const pid = Number(text.trim());
-      return !!pid && pid !== process.pid && alive(pid);
-    });
-    return this.locked;
+    const took = await lockForProcess(this.lockFile);
+    if ('release' in took) this.locked = took.release;
+    return !!this.locked;
   }
 
   private async unlock(): Promise<void> {
-    if (!this.locked) return;
-    this.locked = false;
-    await rm(this.lockFile, { force: true });
+    const release = this.locked;
+    if (!release) return;
+    this.locked = null;
+    await release();
   }
 
   /** Move the store aside (`you.replaced-<time>`), for its settings to fill the next one's; where it went. */

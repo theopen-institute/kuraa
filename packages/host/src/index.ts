@@ -82,6 +82,7 @@ export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } 
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
 export { forSeat, youDir, type YouSource } from './youStore.js';
+export { lockForProcess, processAlive } from './processLock.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
 export { approveMessage, vouchMessage } from './peers/records.js';

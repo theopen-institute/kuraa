@@ -21,12 +21,12 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
-import { homedir, hostname, uptime } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, processAlive, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
 import { Paired } from './paired.js';
 import type { PeopleShown } from './people.js';
@@ -352,53 +352,30 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
 /** The folders this process holds (lockFolder). */
 const heldHere = new Set<string>();
 
-/** Whether a process is running (one that has gone: no). */
-/** When this computer started, in ms since 1970 (to a second or so: it is said by its uptime). */
-function bootedAt(): number {
-  return Math.round((Date.now() - uptime() * 1000) / 1000) * 1000;
-}
-
 /** Another server holds the folder (0121): a refusal, not a version that failed to start (selfupdate.ts counts none). */
 export class LockHeld extends Error {}
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
 /**
- * Hold a server's folder alone (0099): `server.lock`, made only if there is none,
- * naming this process; one naming a process that has gone (stopped hard) is taken
- * over. Refused if another server runs from it. Returns how to let it go.
+ * Hold a server's folder alone (0099): `server.lock`, made only if there is none, naming this process and when the
+ * computer started (0121; the host's processLock.ts, which your settings' store shares); one naming a process that has
+ * gone (stopped hard, or before a restart of the computer) is taken over. Refused if another server runs from it.
+ * Returns how to let it go.
  */
 async function lockFolder(data: string): Promise<() => Promise<void>> {
   const file = join(data, 'server.lock');
   // This process's own: a lock naming it is held, not left over, where it holds it (a second server in one process).
   if (heldHere.has(file)) throw new Error(`Another server is running from ${data} (this process)`);
-  // With when this computer started (0121): a lock left by a server before a restart of the computer names a process
-  // whose number another may have now, and is not held.
-  const booted = bootedAt();
-  for (let tries = 0; ; tries++) {
-    try {
-      await writeFile(file, `${process.pid} ${booted}\n`, { flag: 'wx', mode: 0o600 });
-      heldHere.add(file);
-      return async () => {
-        heldHere.delete(file);
-        if (Number((await readFile(file, 'utf8').catch(() => '')).trim().split(' ')[0]) === process.pid) await rm(file, { force: true });
-      };
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || tries > 2) throw e;
-      const [pidText, bootText] = (await readFile(file, 'utf8').catch(() => '')).trim().split(' ');
-      const pid = Number(pidText);
-      const sameBoot = !bootText || Math.abs(Number(bootText) - booted) < 120_000;
-      if (pid && pid !== process.pid && sameBoot && alive(pid)) throw new LockHeld(`Another server is running from ${data} (process ${pid}): stop it first (as a service: systemctl --user stop kuraa)`, { cause: e });
-      await rm(file, { force: true });
-    }
+  heldHere.add(file);
+  const took = await lockForProcess(file, { mode: 0o600 }).catch((e: unknown) => ({ failed: e }));
+  if (!('release' in took)) {
+    heldHere.delete(file);
+    if ('failed' in took) throw took.failed;
+    throw new LockHeld(`Another server is running from ${data} (process ${took.heldBy}): stop it first (as a service: systemctl --user stop kuraa)`);
   }
+  return async () => {
+    heldHere.delete(file);
+    await took.release();
+  };
 }
 
 /**
@@ -418,7 +395,7 @@ export async function readAddress(data = defaultServerData(), o: { waitMs?: numb
       const a = JSON.parse(text) as Partial<ServerAddress>;
       if (typeof a.url !== 'string' || typeof a.token !== 'string' || typeof a.key !== 'string') throw new Error(`${file} is damaged: start the server again`);
       // Left by a server stopped hard (its process gone): not one running; one may be starting.
-      if (typeof a.pid !== 'number' || alive(a.pid)) return a as ServerAddress;
+      if (typeof a.pid !== 'number' || processAlive(a.pid)) return a as ServerAddress;
     }
     if (Date.now() >= until) throw new Error(`No server is running from ${resolve(data)}: start it (as a service: systemctl --user start kuraa; by hand: kuraa-host server, or pnpm server)`);
     await new Promise((r) => setTimeout(r, 500));

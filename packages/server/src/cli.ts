@@ -17,7 +17,7 @@
 //                                      neither, from Let's Encrypt ([--acme-email a@b] [--acme-staging];
 //                                      it asks on port 80, [--http-port 80])
 //     [--behind-proxy]                 plain HTTP on this computer, behind a proxy that does HTTPS
-//                                      ([--trust-proxy <address>]... for one on another computer)
+//                                      ([--trust-proxy <address or range>]... for one on another computer)
 //     [--web-port 443] [--web-host ::]  where it listens (behind a proxy: 4323, on 127.0.0.1)
 //     [--web-origin https://…]         where its pages are, if not https://<web-domain> (a proxy's port)
 //     [--name <name>]                  what it is called to people (default: the domain)

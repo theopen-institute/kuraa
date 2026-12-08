@@ -118,6 +118,13 @@ test('chunks run on the host, and everyone sees the outputs', async ({ browser }
   await ada.keyboard.type('; Sys.sleep(30)');
   await chunk(ada, 0).getByRole('button', { name: '▶ Run' }).click();
   await expect(chunk(ada, 0).locator('.code-chunk-status')).toContainText('Running', { timeout: 30_000 });
+  // "Running" is said from when the host takes the run up, while it still asks git what the run reads: Stop pressed
+  // then cancels a run that never reached R (0136), and the chunk keeps its last output. Stopped once R has it.
+  const sessionState = async () => {
+    const r = await fetch(`${E2E.url}/api/runs?path=${encodeURIComponent(path)}`, { headers: { authorization: `Bearer ${E2E.token}` } });
+    return ((await r.json()) as { session: { state: string } }).session.state;
+  };
+  await expect.poll(sessionState, { timeout: 30_000 }).toBe('busy');
   await chunk(ada, 0).getByRole('button', { name: 'Stop' }).click();
   await expect(output(ada, 0)).toContainText('Interrupted.', { timeout: 10_000 });
   await ada.getByTestId('document-menu-button').click();

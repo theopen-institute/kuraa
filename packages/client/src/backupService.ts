@@ -61,7 +61,7 @@ export function pageBackups(api: () => HostApi, client: QueryClient): PageBackup
       };
     },
     add: (kind, address) => change((of) => of.addBackup(kind, address)),
-    remove: (name) => change((of) => of.removeBackup(name)),
+    remove: (name, options) => change((of) => of.removeBackup(name, options?.repository === true)),
     mountCredential(element, name) {
       const b = now();
       const backup = b?.backups.find((x) => x.name === name);

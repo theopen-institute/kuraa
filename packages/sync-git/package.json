@@ -22,8 +22,8 @@
       "shell.settings": "1.0"
     },
     "uses": {
-      "kuraa.backup-kinds": "1.1",
-      "kuraa.backups": "1.0"
+      "kuraa.backup-kinds": "1.2",
+      "kuraa.backups": "1.1"
     }
   },
   "exports": {

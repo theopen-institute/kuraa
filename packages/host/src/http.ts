@@ -45,6 +45,7 @@ import { fontType } from '@kuraa-writer/theme-kit';
 import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
 import { errorBody } from './error-kinds.js';
+import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
@@ -1024,12 +1025,13 @@ const backupRoutes: Route[] = [
     }
     send(res, 201, await backupsInfo(host));
   }),
-  route('DELETE', /^\/api\/backups\/([A-Za-z0-9._-]+)$/, async ({ host, res, params }) => {
+  // `?repository=1`: the repository Kuraa made for it deleted on its site first (0544); where it could not be, 409 and why.
+  route('DELETE', /^\/api\/backups\/([A-Za-z0-9._-]+)$/, async ({ host, res, params, q }) => {
     const backups = backupsOf(host);
     try {
-      await backups.remove(params[0]!);
+      await backups.remove(params[0]!, { repository: q.get('repository') === '1' });
     } catch (e) {
-      throw new HttpError(404, (e as Error).message);
+      throw new HttpError(e instanceof RepositoryNotDeleted ? 409 : 404, (e as Error).message);
     }
     send(res, 200, await backupsInfo(host));
   }),

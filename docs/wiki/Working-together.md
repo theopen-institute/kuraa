@@ -57,8 +57,9 @@ are told so, and which admin to ask. Admins can always change things. Whoever jo
 the choice can only read until they are ticked. Behind it is an ordinary group (`can-change`) and the
 whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
 where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you
-may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, and New
-file, New folder and files dropped or pasted there say so and make nothing.
+may not make a file (only reading, or a folder whose permission names others), ＋ is not offered, a
+folder's right-click menu has no New file…, New folder… or Add files…, and files dropped or pasted there
+say so and make nothing.
 
 **Devices are in as their people are** (0072): a computer is in the workspace where its key is
 vouched for by someone the workspace has in it; taking someone out takes their computers out, and

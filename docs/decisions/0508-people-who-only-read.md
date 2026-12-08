@@ -69,12 +69,13 @@ The owner, of the two left for later: *"continue with 1 and 2 in the not-done-ye
   there would have). Navigation offers no ＋ ▾ where you may not make one where ＋ would (`NavigationApp.mayMakeHere`,
   shell.surfaces 2.1, optional: a core before it offers it); New file and New folder, from any menu or key, say so and
   make nothing (*You can read this workspace, but not add to it*; *You can’t add files to …*); files dropped, added or
-  pasted are not sent; and no blank page is opened where nothing is (one could not be kept). Asked again as the
+  pasted are not sent; and no blank page is opened where nothing is (one could not be kept). A folder's right-click
+  menu, and the top level's, leave out New file…, New folder… and Add files… there (the menu opens once the host has
+  said, kept a while, so at once after the first; one left with nothing in it is not opened); chosen from a menu opened
+  before the rules changed, they say so. Asked again as the
   history moves and every ten seconds (a minute while the battery is saved), as who may change a file is
   (`mayMake.ts`); until the host says, or where it cannot, offered.
 
 ## Not yet
 
 - A person's own view (People) does not say whether they change things; Permissions does.
-- The file list's menus still offer New file, New folder and Add files… in a folder you may not add to; chosen, they say
-  why and make nothing.

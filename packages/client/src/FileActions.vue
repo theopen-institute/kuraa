@@ -259,6 +259,16 @@ const aside = new Map<string, HostApi>();
 /** Five letters or digits, by chance (getRandomValues: there in pages served over plain http too). */
 const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
 
+/** Whether you may make a file in a folder (0508), as the menus offer what makes one there or not. */
+const mayOffer = async (folder: string): Promise<boolean> => !props.mayMakeIn || (await props.mayMakeIn(folder));
+
+/** Whether you may make a file in a folder (0508); where you may not, said, and nothing is made. */
+async function mayMake(folder: string): Promise<boolean> {
+  if (await mayOffer(folder)) return true;
+  emit('notice', folder ? S.tree.mayNotMakeIn(nameOf(folder)) : S.tree.mayNotMake);
+  return false;
+}
+
 /**
  * A new document: in `folder`, or at the top level (＋ asks for where the person
  * is: the folder shown, or the open file's, 0378). Named `untitled-` and a few
@@ -266,15 +276,8 @@ const freshLetters = () => Array.from(crypto.getRandomValues(new Uint8Array(5)),
  * given back to a new file could meet the session another device still has of
  * the file that had it last. The moment it is made is in the name too (0270):
  * the title's placeholder and the sidebar show it until there is a title.
+ * `checked`: whether you may make it there was asked already (the blank page).
  */
-/** Whether you may make a file in a folder (0508); where you may not, said, and nothing is made. */
-async function mayMake(folder: string): Promise<boolean> {
-  if (!props.mayMakeIn || (await props.mayMakeIn(folder))) return true;
-  emit('notice', folder ? S.tree.mayNotMakeIn(nameOf(folder)) : S.tree.mayNotMake);
-  return false;
-}
-
-/** A new document in a folder, opened as a draft. `checked`: whether you may make it there was asked already (the blank page). */
 async function create(folder = '', o: { checked?: boolean } = {}): Promise<string | null> {
   folder = folder.replace(/\/+$/, '');
   if (!o.checked && !(await mayMake(folder))) return null;
@@ -352,6 +355,9 @@ async function nameAfterTitle(made: { path: string; title: string | null; api: H
 
 // New file…, from a menu: the kind chosen, and a document's title or a file's name (NewFileDialog).
 const creating = ref<string | null>(null);
+async function newFile(folder: string) {
+  if (await mayMake(folder)) creating.value = folder ? `${folder}/` : '';
+}
 async function made(file: { path: string; type: string; title: string | null }) {
   creating.value = null;
   const type = props.registry.get(file.type);
@@ -623,9 +629,10 @@ async function move(from: string, folder: string): Promise<boolean> {
 // The menus: a file has what is done to that file (opening it is a click); a
 // folder or the top level, what goes in it. ＋ is the top level's, with what the
 // views add.
-const menu = shallowRef<{ x: number; y: number; path: string; plus?: boolean } | null>(null);
+// `may`: whether you may make a file in the folder (0508): where not, nothing that would make one is offered.
+const menu = shallowRef<{ x: number; y: number; path: string; plus?: boolean; may?: boolean } | null>(null);
 
-function menuItems(path: string, plus = false): ContextItem[] {
+function menuItems(path: string, plus = false, may = true): ContextItem[] {
   const kind = path === '' ? 'top' : path.endsWith('/') ? 'folder' : 'file';
   if (kind === 'file') {
     const file = props.files.find((f) => f.path === path);
@@ -659,11 +666,14 @@ function menuItems(path: string, plus = false): ContextItem[] {
   const folder = path.replace(/\/+$/, '');
   const where = kind === 'folder' ? S.tree.inFolder(folder.slice(folder.lastIndexOf('/') + 1)) : '';
   return [
-    // From a menu, its kind chosen first (the dialog: a title, or a file's name); ＋ itself and a folder's ＋ make a document at once (0097).
-    { label: S.tree.newFileMenu(where), run: () => (creating.value = folder ? `${folder}/` : ''), testid: 'context:new-file' },
-    { label: S.tree.newFolderMenu(where), run: () => void newFolder(folder), testid: 'context:new-folder' },
-    // Files of their own (0209, 0297), as a drop on the folder adds them.
-    { label: S.tree.addFilesMenu(where), run: () => emit('addFiles', folder), testid: 'context:add-files' },
+    // Where you may make a file (0508): from a menu, its kind chosen first (the dialog: a title, or a file's name); ＋
+    // itself and a folder's ＋ make a document at once (0097). Each asks again as it is chosen, the rules perhaps changed.
+    ...(may ? [
+      { label: S.tree.newFileMenu(where), run: () => void newFile(folder), testid: 'context:new-file' },
+      { label: S.tree.newFolderMenu(where), run: () => void newFolder(folder), testid: 'context:new-folder' },
+      // Files of their own (0209, 0297), as a drop on the folder adds them.
+      { label: S.tree.addFilesMenu(where), run: () => emit('addFiles', folder), testid: 'context:add-files' },
+    ] : []),
     // Arranged by hand (0093): back to by name. Not in ＋, which is for making.
     ...(!plus && props.orders?.[folder] ? [{ label: S.tree.sortByName, run: () => void sortByName(folder), testid: 'context:sort-by-name' }] : []),
     ...(kind === 'folder' ? [
@@ -677,9 +687,19 @@ function menuItems(path: string, plus = false): ContextItem[] {
   ];
 }
 
-/** The menu for a file, a folder (ending in `/`) or the top level (''), at a point. */
-function fileMenu(path: string, at: { x: number; y: number }) {
-  menu.value = { x: at.x, y: at.y, path };
+/** The menu last asked for: one asked for after it, while it waits to hear whether you may make a file, wins. */
+let menuAsked = 0;
+/**
+ * The menu for a file, a folder (ending in `/`) or the top level (''), at a point: a folder's or the top's once it is
+ * known whether you may make a file there (0508; kept a while, so at once after the first).
+ */
+async function fileMenu(path: string, at: { x: number; y: number }) {
+  const asked = ++menuAsked;
+  const may = path === '' || path.endsWith('/') ? await mayOffer(path.replace(/\/+$/, '')) : true;
+  if (asked !== menuAsked) return;
+  menu.value = { x: at.x, y: at.y, path, may };
+  // Nothing left to offer (the top level, for one who only reads): no empty menu.
+  if (!menuList.value.length) menu.value = null;
 }
 
 /**
@@ -690,9 +710,9 @@ const menuList = computed((): ContextItem[] => {
   const m = menu.value;
   if (!m) return [];
   // ＋'s: what the views add too (Settings is in the strip, 0186).
-  if (m.plus) return [...menuItems('', true), ...topItems()];
+  if (m.plus) return [...menuItems('', true, m.may), ...topItems()];
   // The top level's: what the views add to ＋ too (0097: ＋ itself makes a document at once), and what features add for it (as the folder `/`: 0116).
-  return [...menuItems(m.path), ...(m.path === '' ? topItems() : [])];
+  return [...menuItems(m.path, false, m.may), ...(m.path === '' ? topItems() : [])];
 });
 
 /** What views add to ＋ and features add for the top level (as the folder `/`: Import…, Compile…), after the core's. */
@@ -706,14 +726,16 @@ function topItems(): ContextItem[] {
 let plusAt: HTMLElement | null = null;
 /** ＋'s menu was just closed by pressing ＋ itself: the click that follows only closed it. */
 let closedByPlus = false;
-function newMenu(at: HTMLElement) {
+async function newMenu(at: HTMLElement) {
   if (closedByPlus) {
     closedByPlus = false;
     return;
   }
   plusAt = at;
+  const asked = ++menuAsked;
+  const may = await mayOffer('');
   const box = at.getBoundingClientRect();
-  menu.value = { x: box.left, y: box.bottom + 2, path: '', plus: true };
+  if (asked === menuAsked) menu.value = { x: box.left, y: box.bottom + 2, path: '', plus: true, may };
 }
 function menuClosed(outside?: Event) {
   closedByPlus = !!menu.value?.plus && !!outside && !!plusAt?.contains(outside.target as Node);

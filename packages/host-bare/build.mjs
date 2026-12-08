@@ -154,9 +154,10 @@ async function bundle(name, source, start, more = []) {
     // The native addons, found where it runs (each its prebuilds, by require.addon): Hyperswarm's, and the policy base's
     // (0504).
     external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`), 'sodium-native', 'udx-native', 'rocksdb-native', 'fs-native-extensions', 'quickbit-native', 'simdle-native', 'bare-*'],
-    // import.meta, as CommonJS has it.
-    define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename' },
-    banner: { js: "var __kuraaMetaUrl = 'file://' + __filename;" },
+    // import.meta, as CommonJS has it. Its resolve is Node's alone: called only on Node's paths (host-shared.ts, for
+    // Node's host halves; repositoryThreaded.ts, for a worker in TypeScript), which say so should one be reached here.
+    define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename', 'import.meta.resolve': '__kuraaMetaResolve' },
+    banner: { js: "var __kuraaMetaUrl = 'file://' + __filename; var __kuraaMetaResolve = (s) => { throw new Error('import.meta.resolve(' + s + '): Node\\'s, not under Bare'); };" },
     plugins: [fills, halves, ...more],
     logLevel: 'warning',
   });

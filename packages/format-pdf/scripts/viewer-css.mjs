@@ -35,6 +35,17 @@ export function scopedViewerCss() {
     rule.selector = scope.processSync(rule.selector);
   });
   root.walkComments((c) => c.remove());
+  // Its images (images/*.svg, the loading icon), which the package's web/ folder has beside it: the viewer's own toolbar,
+  // sidebar, editors and alt text, none of which the view draws, and its pages' loading icon. Not carried, they are left
+  // out, so that nothing asks for a file that is not there (and the page's build says nothing of them).
+  // A cursor's image goes, the cursor it falls back to stays.
+  const image = /url\(\s*["']?images\//;
+  root.walkDecls((decl) => {
+    if (!image.test(decl.value)) return;
+    const fallback = decl.value.replace(/url\(\s*["']?images\/[^)]*\)[^,]*,\s*/g, '').trim();
+    if (fallback && !image.test(fallback)) decl.value = fallback;
+    else decl.remove();
+  });
   const head = `/* pdfjs-dist ${version}'s web/pdf_viewer.css, every selector under .${SCOPE}: written by scripts/viewer-css.mjs, not by hand. */\n`;
   return { version, css: head + root.toString().replace(/\n{3,}/g, '\n\n').trim() + '\n' };
 }

@@ -30,7 +30,7 @@ const SAME_BOOT_MS = 120_000;
 
 /**
  * The process a lock's text names, where it holds it still: another process, running, since this computer last
- * started. Else 0. A lock with no start in it (one written before 0121, or by your settings' store before 0493) is
+ * started. Else 0. A lock with no start in it (one written before 0121, or by your settings' store before 0497) is
  * taken to be of this start.
  */
 export function lockHolder(text: string): number {

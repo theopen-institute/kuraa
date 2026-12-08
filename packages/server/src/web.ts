@@ -269,7 +269,7 @@ export class Web {
 
   /**
    * What an address is counted by (TRIES_A_MINUTE): itself, or for IPv6 its /64, which one network is given whole, so
-   * that a device's thousands of addresses count as one (0493).
+   * that a device's thousands of addresses count as one (0497).
    */
   private static countedAs(who: string): string {
     if (!ipaddr.IPv6.isValid(who) || ipaddr.IPv4.isValid(who)) return who;

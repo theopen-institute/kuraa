@@ -203,7 +203,7 @@ function openMenu(view: EditorView, testid: string, label: string, fill: (menu: 
     }
   });
   document.body.append(menu);
-  // Under the selection, above it where there is no room below (0492); closed, not followed, as the page scrolls.
+  // Under the selection, above it where there is no room below (0497); closed, not followed, as the page scrolls.
   placeBy(menu, view.coordsAtPos(view.state.selection.from), { margin: 4, follow: false });
   (menu.querySelector<HTMLButtonElement>('[aria-checked="true"]:not(:disabled)') ?? menu.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
   window.addEventListener('mousedown', outside, true);

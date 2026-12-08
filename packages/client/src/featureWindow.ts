@@ -129,7 +129,7 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
     let told: (how: WindowClosing) => void = () => undefined;
     const closed = new Promise<WindowClosing>((resolve) => (told = resolve));
 
-    // Placed by what it is by, and again as that moves, the page scrolls or is resized, or it grows (0492); a sheet is
+    // Placed by what it is by, and again as that moves, the page scrolls or is resized, or it grows (0497); a sheet is
     // at the window's foot.
     let placed: Placed | null = null;
     /** Not outside it: inside it, what opened it, a menu opened from it, or a question asked over it. */

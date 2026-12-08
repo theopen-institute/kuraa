@@ -462,7 +462,7 @@ function openTableMenu(view: EditorView, x: number, y: number, before: MenuItem[
     }
   });
   document.body.append(menu);
-  // At the point, kept on the screen (0492); closed, not followed, as the page scrolls.
+  // At the point, kept on the screen (0497); closed, not followed, as the page scrolls.
   placeBy(menu, { x, y }, { gap: 0, margin: 4, follow: false });
   menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   window.addEventListener('mousedown', outside, true);

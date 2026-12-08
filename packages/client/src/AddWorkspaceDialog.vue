@@ -50,7 +50,7 @@ const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[]; unback
 /** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
 const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
 
-// While joining: how it is going, asked of the hub every second (through the page's query cache, 0363, 0492: once at
+// While joining: how it is going, asked of the hub every second (through the page's query cache, 0363, 0497: once at
 // a time, kept under this join), and for how long it has been looking.
 const joining = shallowRef<{ id: string; started: number } | null>(null);
 const seconds = ref(0);

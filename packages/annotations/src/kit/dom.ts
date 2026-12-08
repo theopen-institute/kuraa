@@ -8,7 +8,7 @@ export interface ViewLinkDocument {
 }
 
 /**
- * Where on screen, as a range's or an element's box. A box drawn by it is placed by feature-ui's `placeBy` (0492), as
+ * Where on screen, as a range's or an element's box. A box drawn by it is placed by feature-ui's `placeBy` (0497), as
  * the window's popovers are: this module is the host's too, and draws nothing.
  */
 export interface ScreenBox {

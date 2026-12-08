@@ -5,7 +5,7 @@
 // folders to fold, no dragging, no menu: how a file is opened with every
 // navigation component off.
 //
-// reka-ui's Listbox with its filter (0492): focus stays in the filter, a combobox whose active file a screen reader
+// reka-ui's Listbox with its filter (0497): focus stays in the filter, a combobox whose active file a screen reader
 // hears (aria-activedescendant), and the active row is kept in view as the arrows move.
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui';

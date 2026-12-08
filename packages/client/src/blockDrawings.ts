@@ -88,7 +88,7 @@ const MAX_KEPT_HERE = 200;
 
 /** The host's downloads, as the blocks are given them (the open workspace's: its tools' list, and where it serves files). */
 export interface BlockDownloads {
-  /** The open workspace's host, which the list is asked of: what it answers is kept under it (0363, 0492). */
+  /** The open workspace's host, which the list is asked of: what it answers is kept under it (0363, 0497). */
   host(): object;
   list(): Promise<{ tools: Tool[] }>;
   /** Start one (or join it under way). */
@@ -107,7 +107,7 @@ let hostDownloads: BlockDownloads | null = null;
 let queries: QueryClient | null = null;
 
 /**
- * The downloads' states as asked of the open workspace's host (0492): kept under it, so an answer from one no longer
+ * The downloads' states as asked of the open workspace's host (0497): kept under it, so an answer from one no longer
  * open never lands on the one open; read once until one changes, and once at a time.
  */
 function statesQuery(d: BlockDownloads) {

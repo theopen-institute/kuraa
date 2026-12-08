@@ -24,7 +24,7 @@
 // it, and a component draws inside it.
 //
 // A box a component draws itself by something on screen (a menu at the text, a list that follows typing) is placed as
-// the window's popovers are: `placeBy` (./place.ts, Floating UI's, 0492).
+// the window's popovers are: `placeBy` (./place.ts, Floating UI's, 0497).
 import type { FileIcon } from '@kuraa-writer/kernel';
 
 export { COMMON_CLASSES, COMMON_STYLES } from './common.js';

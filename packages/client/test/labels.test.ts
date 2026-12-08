@@ -1,4 +1,4 @@
-// How long ago a time was (0433), in the language the page shows (0269), by the platform's own words (0492).
+// How long ago a time was (0433), in the language the page shows (0269), by the platform's own words (0497).
 import { afterEach, describe, expect, it } from 'vitest';
 import { useLanguage } from '@kuraa-writer/language-kit';
 import { ago } from '../src/labels.js';

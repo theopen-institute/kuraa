@@ -3,7 +3,7 @@
 // panel listens, and as each change returns it. The credential a backup signs in with is entered in the core's own row
 // (0298), drawn where the panel says, so what is typed there never passes through a component.
 //
-// Read through the page's query cache (0363, 0492), as Settings' parts read a host: kept under the host it is from, so
+// Read through the page's query cache (0363, 0497), as Settings' parts read a host: kept under the host it is from, so
 // an answer from a workspace no longer open never lands on the one open; read once at a time, for every panel listening.
 import { createApp } from 'vue';
 import { QueryObserver, type QueryClient } from '@tanstack/vue-query';

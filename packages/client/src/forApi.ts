@@ -1,6 +1,6 @@
 // What a part reads of the workspace's host (its syncs, reference libraries, paired devices, styles, its devices and
 // people, your backups, the downloads a block needs) or of the hub (your workspaces elsewhere, a join's progress, a
-// pairing code's state), through TanStack Query (0363, 0492): each answer kept under the host it is from, so one asked
+// pairing code's state), through TanStack Query (0363, 0497): each answer kept under the host it is from, so one asked
 // of a host no longer shown never lands on another's; asked once for every part showing it at once, and not again
 // while it is being asked; read again every few seconds where it is polled, while something shows it, and no longer
 // once nothing does.

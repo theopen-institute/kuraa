@@ -37,7 +37,7 @@ function relativeFormat(): Intl.RelativeTimeFormat | null {
 
 /**
  * How long ago a time was (ms since 1970), as Account says when a device was last seen (0433): '2 hours ago',
- * 'yesterday', in the language the page shows, by Intl.RelativeTimeFormat (0492); in English where the platform has no
+ * 'yesterday', in the language the page shows, by Intl.RelativeTimeFormat (0497); in English where the platform has no
  * words for it.
  */
 export const ago = (ms: number, now = Date.now()) => {

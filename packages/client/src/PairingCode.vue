@@ -2,7 +2,7 @@
 // A pairing code shown (0171): three words for another computer to type while
 // both have Kuraa open, instead of a line copied and pasted. Made when shown,
 // watched until taken, expired or refused, and called off when no longer shown. Watched through the page's query
-// cache (0363, 0492): asked every second, once at a time, each code's answers kept under it.
+// cache (0363, 0497): asked every second, once at a time, each code's answers kept under it.
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import type { PairingOffer, PairingSource, PairingState } from './api.js';
 import { useForApi } from './forApi.js';

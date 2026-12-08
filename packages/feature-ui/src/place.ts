@@ -1,6 +1,6 @@
 // A box put by a place on screen, by Floating UI (the library reka-ui's menus are placed by, 0345): below what it is by,
 // above where there is no room below, kept inside the window, no taller than the room there is; and placed again as
-// what it is by moves, the page scrolls or is resized, or the box grows (0492). The window's popovers, and the boxes a
+// what it is by moves, the page scrolls or is resized, or the box grows (0497). The window's popovers, and the boxes a
 // component draws itself by the text (a code's box, a table's menu, the citation picker), are placed by it, so that
 // none writes its own sums.
 import { autoUpdate, computePosition, flip, offset, shift, size, type VirtualElement } from '@floating-ui/dom';

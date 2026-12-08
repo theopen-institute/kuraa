@@ -81,7 +81,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   let moved = false;
   type Row = { kind: 'code'; s: Suggestion } | { kind: 'new'; label: string };
   let rows: Row[] = [];
-  /** Placed by the text, and again as it grows with the codes found (0492). */
+  /** Placed by the text, and again as it grows with the codes found (0497). */
   let placed: Placed | null = null;
 
   const finish = (then: () => void) => {
@@ -232,7 +232,7 @@ export function openMenu(at: HTMLElement, o: { title: string; color?: string; li
     if (e.key === 'Escape') close();
   };
   document.body.append(box);
-  // Under the tag, shifted toward the text as it sits at the window's right; following it as the text scrolls (0492).
+  // Under the tag, shifted toward the text as it sits at the window's right; following it as the text scrolls (0497).
   const placed = placeBy(box, at);
   document.addEventListener('mousedown', outside, true);
   document.addEventListener('keydown', onKey, true);

@@ -433,7 +433,7 @@ class PickerView {
     }
     this.dom.style.display = '';
     // Under where the citation is typed, above it where there is no room below; following it as the page scrolls and
-    // as the list grows (0492).
+    // as the list grows (0497).
     if (this.placed) this.placed.move();
     else this.placed = placeBy(this.dom, () => this.anchor(), { margin: 4 });
   }

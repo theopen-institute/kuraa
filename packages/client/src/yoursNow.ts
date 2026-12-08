@@ -23,7 +23,7 @@ export interface YoursAsking {
 
 /**
  * Your workspaces as the hub has them now, asked as the component mounts and every few seconds until it unmounts; null
- * where it keeps no settings of yours. One answer for every list showing them (0363, 0492: the page and the Add
+ * where it keeps no settings of yours. One answer for every list showing them (0363, 0497: the page and the Add
  * workspace dialog), kept under the hub it is from; not asked while your computers are being asked.
  */
 export function useYoursNow(hub: () => HubApi | null): { now: Readonly<Ref<YoursNow | null>>; load: () => Promise<void> } & YoursAsking {

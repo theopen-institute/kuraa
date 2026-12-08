@@ -5,7 +5,7 @@
 // give it (the Outline, the comments, Details), each ticked while open; what
 // components add to do with it (each in a group of its own: composition mode,
 // Export…, the code session's: 0082, 0092; Publish…: 0328); Save version; and the way to its
-// settings (Settings › This document), its permissions and the Markdown and shortcuts
+// settings (Settings › Document), its permissions and the Markdown and shortcuts
 // sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
 // to someone who may not change it); below them, its words and when it was last saved. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but

@@ -3,34 +3,44 @@
 // The host's owner's themes (components) and this person's own, added from a file and kept in this browser. Every
 // theme is checked before it is shown or kept (themeProblem): one that is not data, or that would hide text or
 // warnings, is refused, saying why.
-// Components' theme editors (0212) are offered here: New theme…, and Edit… for one of the person's own (Edit a copy…
-// for a host's), each opening the editor in the chooser's place (SettingsYou).
+// New theme… asks how (NewThemeDialog): begun under a name in a component's theme editor (0212), or opened from a
+// file. Edit… for one of the person's own (Edit a copy… for a host's) opens the editor in the chooser's place
+// (SettingsYou), where one of the person's own is removed too (ThemeEditorMount).
 // And light or dark, or as the system has it (0302), whatever the theme: each theme has both.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { NamedTheme } from '@kuraa-writer/theme-kit';
 import type { HostApi } from './api.js';
 import HelpTip from './HelpTip.vue';
+import NewThemeDialog from './NewThemeDialog.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
-import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, onThemesChanged, ownThemes, removeOwnTheme, type EditStart, type SchemeChoice } from './theme.js';
+import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, onThemesChanged, ownThemes, type EditStart, type SchemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
 const emit = defineEmits<{ edit: [editor: Editor, start: EditStart] }>();
 
-/** Each editor's way in: New theme…, and the chosen theme edited (one of yours) or copied (a host's). Named by the editor where there are several. */
-const edits = computed(() => (props.editors ?? []).map((editor) => {
-  const named = (text: string) => ((props.editors?.length ?? 0) > 1 ? `${text} (${editor.panel.label})` : text);
+/** Each editor's way into the chosen theme: edited (one of yours) or copied (a host's). Named by the editor where there are several. */
+const edits = computed(() => {
   const c = chosen.value;
-  return {
-    editor,
-    fresh: { label: named(S.theme.newTheme), start: { theme: { label: S.theme.newLabel }, own: null, source: null } },
-    chosen: !c ? null
-      : c.from === 'own' ? { label: named(S.theme.edit), testid: 'theme-edit', start: { theme: c.theme, own: c.id, source: c } }
-      : { label: named(S.theme.editCopy), testid: 'theme-edit-copy', start: { theme: { ...c.theme, label: S.theme.copyOf(c.theme.label) }, own: null, source: c } },
-  };
-}));
+  if (!c) return [];
+  return (props.editors ?? []).map((editor) => {
+    const named = (text: string) => ((props.editors?.length ?? 0) > 1 ? `${text} (${editor.panel.label})` : text);
+    return {
+      editor,
+      ...(c.from === 'own' ? { label: named(S.theme.edit), testid: 'theme-edit', start: { theme: c.theme, own: c.id, source: c } }
+        : { label: named(S.theme.editCopy), testid: 'theme-edit-copy', start: { theme: { ...c.theme, label: S.theme.copyOf(c.theme.label) }, own: null, source: c } }),
+    };
+  });
+});
+
+/** New theme…'s dialog open. */
+const asking = ref(false);
+function create(editor: Editor, name: string): void {
+  asking.value = false;
+  emit('edit', editor, { theme: { label: name }, own: null, source: null });
+}
 
 const hostThemes = shallowRef<NamedTheme[]>([]);
 const own = shallowRef<NamedTheme[]>(ownThemes());
@@ -59,7 +69,6 @@ onMounted(async () => {
 
 /** The choice as the select shows it: '' for the app's own, else `host:<id>` or `own:<id>`. */
 const value = computed(() => (chosen.value ? `${chosen.value.from}:${chosen.value.id}` : ''));
-const chosenOwn = computed(() => (chosen.value?.from === 'own' ? chosen.value.id : null));
 const description = computed(() => chosen.value?.theme.description ?? null);
 
 function choose(v: string): void {
@@ -75,6 +84,8 @@ function choose(v: string): void {
 const platform = usePlatform();
 /** A theme's file, chosen with the system's picker (0369). */
 async function add(): Promise<void> {
+  asking.value = false;
+  problem.value = null;
   const [picked] = (await platform().get('pick')?.files({ accept: ['.json', '.zip', 'application/json', 'application/zip'] })) ?? [];
   if (!picked) return;
   const result = await addOwnThemeFile(await fileOf(picked));
@@ -84,13 +95,6 @@ async function add(): Promise<void> {
   }
   own.value = ownThemes();
   choose(`own:${result.id}`);
-}
-
-function remove(): void {
-  if (!chosenOwn.value) return;
-  removeOwnTheme(chosenOwn.value);
-  own.value = ownThemes();
-  chosen.value = chosenTheme();
 }
 </script>
 
@@ -117,16 +121,11 @@ function remove(): void {
       </label>
     </div>
     <p v-if="problem" class="theme-problem" role="alert" data-testid="theme-problem">{{ problem }}</p>
-    <div v-if="edits.length" class="menu-actions">
-      <template v-for="e in edits" :key="e.editor.id">
-        <button type="button" data-testid="theme-new" @click="emit('edit', e.editor, e.fresh.start)">{{ e.fresh.label }}</button>
-        <button v-if="e.chosen" type="button" :data-testid="e.chosen.testid" @click="emit('edit', e.editor, e.chosen.start)">{{ e.chosen.label }}</button>
-      </template>
-    </div>
     <div class="menu-actions">
-      <button type="button" data-testid="theme-add" @click="add">{{ S.theme.add }}</button>
-      <button v-if="chosenOwn" type="button" data-testid="theme-remove" @click="remove">{{ S.theme.remove }}</button>
+      <button type="button" data-testid="theme-new" @click="asking = true">{{ S.theme.newTheme }}</button>
+      <button v-for="e in edits" :key="e.editor.id" type="button" :data-testid="e.testid" @click="emit('edit', e.editor, e.start)">{{ e.label }}</button>
     </div>
+    <NewThemeDialog v-if="asking" :editors="editors ?? []" @create="create" @file="add" @cancel="asking = false" />
   </fieldset>
 </template>
 

@@ -1,5 +1,5 @@
 // The git program beside libgit2 (0248, 0346): what the host asks of it, where this computer has it and the owner has
-// not turned it off (Settings › This host, **Use the git program too**, 0283). libgit2 is the host's git
+// not turned it off (Settings › Host, **Use the git program too**, 0283). libgit2 is the host's git
 // (repositoryLibgit.ts); the program does what it does better:
 //
 // - fetching from and pushing to remotes with the person's own credential helpers and SSH settings (`fetch`, `push`);

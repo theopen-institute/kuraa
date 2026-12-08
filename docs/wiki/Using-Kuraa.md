@@ -166,8 +166,8 @@ every device). A few are about **you**, as the theme editor is: on or off for yo
 open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
 switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
-**Which does it** in Settings › This workspace chooses the one that does, for everyone in the workspace; **Which does it
-here** in Settings › This host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
+**Which does it** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which does it
+here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
 until something else is chosen, and where only one feature offers, there is nothing to choose and nothing is shown
 (0417 §7).
 Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
@@ -435,10 +435,10 @@ devices sync as they connect and the personal backup every few minutes
 
 Settings are in one window of sections, each saying first who it applies to and where it is kept
 ([decision 0064](../decisions/0064-four-kinds-of-settings.md), [0169](../decisions/0169-settings-say-whose-and-where.md)): **You** (your name, email and
-colour, your key, and how each kind of document is edited for you; on this device), **This document**
-(the open document's header; in its file), **This workspace** (its name, as its heading, with **Rename
+colour, your key, and how each kind of document is edited for you; on this device), **Document**
+(the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; packages, people and computers, its groups and permissions, which feature does what where several
-offer to, and removing it from the list; in the workspace) and **This host** ([0485](../decisions/0485-this-host.md):
+offer to, and removing it from the list; in the workspace) and **Host** ([0485](../decisions/0485-this-host.md):
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's
 settings, which only its owner changes, read-only in a browser signed in to a server), then **Components** (every

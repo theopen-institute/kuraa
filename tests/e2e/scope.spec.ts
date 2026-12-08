@@ -1,4 +1,4 @@
-// Scope (0417 §10, step 5a): a device's features switched in Settings › This host, kept by the hub where the page is
+// Scope (0417 §10, step 5a): a device's features switched in Settings › Host, kept by the hub where the page is
 // its owner's, else by the browser (one browser's choice not another's); a person's in Settings › Components › You, on
 // for you with no workspace open too; neither listed for a workspace to switch.
 import { expect, test, type Page } from '@playwright/test';
@@ -42,7 +42,7 @@ async function openSettingsAnyhow(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-window')).toBeVisible();
 }
 
-test('Settings › This host: its features, each with its settings here, kept by the hub; not a workspace’s to switch', async ({ page }) => {
+test('Settings › Host: its features, each with its settings here, kept by the hub; not a workspace’s to switch', async ({ page }) => {
   const hub = await ownHub();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -72,7 +72,7 @@ test('Settings › This host: its features, each with its settings here, kept by
     // Not the workspace's to switch: listed in Components for the host, with where each is switched; not for the workspace.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('tier:host').click();
-    await expect(page.getByTestId('feature-scope-notifications')).toContainText('Settings › This host');
+    await expect(page.getByTestId('feature-scope-notifications')).toContainText('Settings › Host');
     await page.getByTestId('tier:workspace').click();
     await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
     await expect(page.getByTestId('component:feature:notifications')).toHaveCount(0);
@@ -128,6 +128,7 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('settings-theme').getByTestId('theme-new')).toBeVisible();
     await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     await expect(page.getByTestId('theme-editor')).toBeVisible();
     await page.getByTestId('subpanel-back').click();
 
@@ -139,7 +140,10 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await mine.uncheck();
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('settings-theme')).toBeVisible();
-    await expect(page.getByTestId('settings-theme').getByTestId('theme-new')).toHaveCount(0);
+    // New theme… asks for a file alone.
+    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await expect(page.getByTestId('theme-new-file')).toBeVisible();
+    await expect(page.getByTestId('theme-new-create')).toHaveCount(0);
   } finally {
     await hub.close();
   }

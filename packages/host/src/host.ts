@@ -201,7 +201,7 @@ export interface HostOptions {
    */
   features?: HostFeature[];
   /**
-   * Whether one of the device's features is on here (0417 §10: Settings › This host), as the hub's settings say:
+   * Whether one of the device's features is on here (0417 §10: Settings › Host), as the hub's settings say:
    * what runs code (0427 §6) is read only from those on. Absent, each as its manifest's `onByDefault` says.
    */
   deviceFeatureOn?: (id: string) => boolean;

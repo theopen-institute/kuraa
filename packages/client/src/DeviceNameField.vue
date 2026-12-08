@@ -1,13 +1,12 @@
 <script setup lang="ts">
 // This device's name (0332), in Settings › You where this device runs the host (telling You's keys, 0433): what your other devices, and everyone
 // in your workspaces, call it. Saved as it is changed, in every workspace at once. Not yet chosen, it shows what the
-// workspaces call it now (the computer's name), with a suggestion from your name to take instead.
-import { computed, onMounted, ref, useId } from 'vue';
+// workspaces call it now (the computer's name); the suggestion from your name is the welcome's alone.
+import { onMounted, ref, useId } from 'vue';
 import type { HubApi } from './hubApi.js';
-import { suggestDeviceName } from './deviceName.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ hub: HubApi; yourName: string }>();
+const props = defineProps<{ hub: HubApi }>();
 /** Its name, as known and as changed: for the line naming where you are signed in (0433). */
 const emit = defineEmits<{ named: [name: string] }>();
 const id = useId();
@@ -23,10 +22,6 @@ onMounted(async () => {
     emit('named', device.value.name);
   }
 });
-
-const suggestion = computed(() => suggestDeviceName(props.yourName));
-/** The suggestion offered while the name is not chosen and differs from it. */
-const offer = computed(() => (device.value && !device.value.chosen && suggestion.value !== value.value ? suggestion.value : null));
 
 async function save(name = value.value) {
   const given = name.trim();
@@ -62,10 +57,6 @@ async function save(name = value.value) {
       @change="save()"
       @keydown.enter.prevent="save()"
     >
-    <p class="menu-facts">{{ S.device.about }}</p>
-    <p v-if="offer" class="menu-facts">
-      <button type="button" class="link" data-testid="device-suggestion" @click="save(offer)">{{ S.device.take(offer) }}</button>
-    </p>
     <div v-if="error" class="components-error" role="alert">{{ error }}</div>
   </div>
 </template>

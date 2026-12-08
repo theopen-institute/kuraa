@@ -1011,7 +1011,7 @@ export interface WorkspacePart {
  * part's contributions are made for its workspace (`WorkspacePart.contributes`); `FOLDER_TEXT` and `COMMIT_LINE`, which
  * read nothing of one, are the feature's own (`HostFeature.contributes`). Where the core takes one answer (compiling a
  * folder, sending back, a draft's text, links in a render, a folder's text), the point is a slot (0417 §7): it asks the
- * feature chosen for it in Settings › This workspace, kept in the workspace (`.kuraa/features.json`'s `$slots`, the same for
+ * feature chosen for it in Settings › Workspace, kept in the workspace (`.kuraa/features.json`'s `$slots`, the same for
  * everyone in it), or, none chosen or the chosen not in use, the first in use in the order components are listed (Kuraa's
  * own first). Where it asks all, each in turn.
  */

@@ -97,6 +97,8 @@ describe('a workspace’s policy', () => {
     // Used: no one else comes in by it.
     join(cy, ada, 'member', true);
     expect(h.now().role(cy.id)).toBeNull();
+    // Whom it let in, for the links made listed (InviteDialog): the first.
+    expect(h.now().usedBy.get(link)).toBe(bo.id);
     // A member's grant lets no one in; nor one for another history of the workspace.
     const other = '1123456789abcdef';
     join(cy, bo, 'admin', false, { link: other });

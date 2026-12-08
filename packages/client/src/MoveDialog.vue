@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // Move to… (0312): a file or folder moved into a folder chosen from the workspace's, as a drag onto it moves it, for
-// whoever does not drag (a finger on a phone, the keyboard). The top level first, then each folder under its parent,
-// indented; a filter when there are many, which shows each folder by its whole path. The folder it is in now is shown,
+// whoever does not drag (a finger on a phone, the keyboard). The top level first, by the workspace's name (as the
+// sidebar has it: a drop on the name moves to the top), then each folder under its parent, indented, each by its icon; a filter when there are many, which shows each folder by its whole path. The folder it is in now is shown,
 // not offered; a folder is not offered inside itself. Chosen, it is moved: one press, as a drop is one. Where the host
 // has other workspaces, one of them can be chosen first (0393): its folders are offered then, every one.
 import { computed, ref, watch } from 'vue';
 import { S } from './strings.js';
 import ModalDialog from './ModalDialog.vue';
+import FileIcon from '@kuraa-writer/feature-ui/FileIcon.vue';
 
 const props = defineProps<{
   /** What is moved: a file's path, or a folder's (no `/` at its end). */
@@ -22,6 +23,10 @@ const props = defineProps<{
   foldersIn?: (id: string) => Promise<string[]>;
 }>();
 const emit = defineEmits<{ chosen: [folder: string, workspace?: string]; cancel: [] }>();
+
+/** The icons of the rows: the workspace's (its top level), and a folder's, as the file tree draws one closed. */
+const WORKSPACE = { paths: ['M1.5 3.5h13v3h-13z', 'M2.5 6.5v6h11v-6', 'M6.5 9h3'] };
+const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
 
 /** Where a filter is offered: more folders than a screen shows at once. */
 const FILTER_FROM = 9;
@@ -43,6 +48,8 @@ watch(into, async (id) => {
   }
 });
 const folders = computed(() => (into.value ? elsewhere.value ?? [] : props.folders));
+/** The top level's row: the chosen workspace's name. */
+const top = computed(() => (into.value ? props.workspaces?.find((w) => w.id === into.value)?.name : props.workspace) || S.app.files);
 /** Where it is now: in this workspace only. */
 const here = computed(() => (into.value ? null : props.from.includes('/') ? props.from.slice(0, props.from.lastIndexOf('/')) : ''));
 const typed = ref('');
@@ -54,7 +61,7 @@ const places = computed(() => {
   const inside = (f: string) => !into.value && (f === props.from || f.startsWith(`${props.from}/`));
   const all = ['', ...[...folders.value].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }))];
   const want = typed.value.trim().toLowerCase();
-  return all.filter((f) => !inside(f) && (!want || (f ? f.toLowerCase().includes(want) : S.moveTo.top.toLowerCase().includes(want))));
+  return all.filter((f) => !inside(f) && (!want || (f || top.value).toLowerCase().includes(want)));
 });
 const filtering = computed(() => !!typed.value.trim());
 const loading = computed(() => !!into.value && elsewhere.value === null && !failed.value);
@@ -84,11 +91,12 @@ const choose = (f: string) => emit('chosen', f, into.value || undefined);
             type="button"
             :disabled="f === here"
             :style="filtering ? undefined : { paddingLeft: `calc(${depthOf(f)} * 14px + 10px)` }"
-            :title="f || S.moveTo.top"
+            :title="f || top"
             :data-testid="`move-to:${f}`"
             @click="choose(f)"
           >
-            <span class="move-to-name">{{ f ? (filtering ? f : nameOf(f)) : S.moveTo.top }}</span>
+            <FileIcon :icon="f ? FOLDER : WORKSPACE" />
+            <span class="move-to-name">{{ f ? (filtering ? f : nameOf(f)) : top }}</span>
             <span v-if="f === here" class="move-to-here">{{ S.moveTo.here }}</span>
           </button>
         </li>
@@ -104,12 +112,13 @@ const choose = (f: string) => emit('chosen', f, into.value || undefined);
 <style scoped>
 .move-to { width: min(420px, calc(100vw - 32px)); }
 .move-to-list { list-style: none; margin: 0 0 12px; padding: 0; max-height: min(50vh, 420px); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-6); }
-.move-to-list button { display: flex; align-items: baseline; gap: var(--sp-8); width: 100%; min-height: 34px; padding: var(--sp-6) var(--sp-10); border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
+.move-to-list button { display: flex; align-items: center; gap: var(--sp-8); width: 100%; min-height: 34px; padding: var(--sp-6) var(--sp-10); border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; }
 .move-to-list button:hover:not(:disabled), .move-to-list button:focus-visible { background: var(--selected); outline: none; }
 .move-to-list button:disabled { color: var(--muted); }
 .move-to-list li + li button { border-top: 1px solid var(--border); }
 .move-to-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.move-to-here { flex: none; color: var(--muted); font-size: var(--fs-12); }
+.move-to-list .file-icon { flex: none; }
+.move-to-here { flex: none; margin-left: auto; color: var(--muted); font-size: var(--fs-12); }
 .move-to-list .muted { padding: var(--sp-8) var(--sp-10); }
 .move-to .field { display: block; margin-bottom: 8px; }
 .move-to .field input, .move-to .field select { width: 100%; }

@@ -946,6 +946,14 @@ export const S = {
     notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,
+    /** In a browser signed in to a server (0539): the server it is on, beside its name. */
+    thisServer: 'this server',
+    /** How many other servers you paired (0539), their names sealed for your computers. */
+    seatOthers: (n: number, here: boolean) =>
+      n === 0 ? (here ? 'No other servers paired with you.' : 'No servers paired with you.')
+      : n === 1 ? `${here ? 'One more server' : 'One server'} paired with you: its name is in the Kuraa app on your computers.`
+      : `${here ? `${n} more servers` : `${n} servers`} paired with you: their names are in the Kuraa app on your computers.`,
+    seatNotHere: 'Not available while signed in to a server: pairing, removing and handing servers your workspaces is done in the Kuraa app on one of your computers. Your servers are kept sealed in your settings, for your computers alone, so this server cannot read them.',
   },
 
   invite: {
@@ -1366,6 +1374,13 @@ export const S = {
     /** In a seat on a server (0382, 0385): kept there, where whoever runs the server can read it. */
     aboutOnServer: 'Kept on this server for you only, never in a workspace. Whoever runs the server can read it. Others add their own.',
     notHere: 'Added on the computer running this host, while it is not open to the network.',
+    /** In a browser signed in to a server (0539): one kept on your computers alone. */
+    notOnServerShort: 'Not available while signed in to a server.',
+    onComputers: 'Your computers share one.',
+    notOnComputers: 'None of your computers shares one.',
+    notOnServer: (feature: string) => `Not available while signed in to a server: it is kept sealed in your settings, for your computers alone, so this server cannot read it, and ${feature} here goes without it. Add or change it in the Kuraa app on one of your computers.`,
+    shareNotHere: 'Kept for this server only. Sharing with your computers is not available while signed in to a server: use the Kuraa app on one of them.',
+    shareNotHereBoth: 'Kept for this server only. Your computers share one of their own, sealed so this server cannot read it; sharing is not available while signed in to a server.',
   },
 
   /** A key or a pairing on all your computers (0206). */

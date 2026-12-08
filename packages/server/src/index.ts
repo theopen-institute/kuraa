@@ -262,10 +262,11 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // Its people (0442, 0451, 0456): its owner and admins, who hand it workspaces from their own computers. Not started
   // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
   // and offers no words while it is not listening.
+  const pairedName = o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, '');
   const paired = new Paired({
     data,
     signing,
-    name: o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, ''),
+    name: pairedName,
     ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
     join: (link) => hub.hub.join(link),
     keyRevoked: (key) => hub.hub.keyRevoked(key),
@@ -293,7 +294,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
-      seats = new Seats({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.seatIdleMs, timings: w.seatTimings, backups: w.seatBackups !== false, credentials: w.seatCredentials !== false, log: o.log });
+      seats = new Seats({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.seatIdleMs, timings: w.seatTimings, backups: w.seatBackups !== false, credentials: w.seatCredentials !== false,
+        // This server, as each seat's person's Your servers shows it (0539): as its pairing words name it, and their role.
+        here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
+        log: o.log });
       await seats.start();
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });

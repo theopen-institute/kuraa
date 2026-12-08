@@ -335,6 +335,16 @@ export class YouKeeper {
     return readServers(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
   }
 
+  /**
+   * What a seat may know of what is sealed in your store (0539): which credentials your computers share, by name, and
+   * which servers you are paired with, by key; never what any holds. Its server can read as much in the store itself.
+   */
+  async seen(): Promise<{ credentials: string[]; servers: string[] } | null> {
+    if (!this.running) return null;
+    const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+    return { credentials: Object.keys(readSealed(text).sealed), servers: Object.keys(readServers(text)) };
+  }
+
   /** The settings key's entries (0454): which is sealed with now, each computer's box key, the key sealed to each. */
   async keys(): Promise<StoredKeys | null> {
     if (!this.running || this.o.seat) return null;

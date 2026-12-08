@@ -205,6 +205,28 @@ describe('a feature’s credential in a seat (0427 §5: `seat: true`)', () => {
     expect(existsSync(join(seat, 'features.keyed', 'pairing.json'))).toBe(false);
   });
 
+  it('says, in a seat, whether your computers share each, and that one the seat cannot keep is not here (0539)', async () => {
+    running = await startHost({ dir, managePerson: false, seatCredentials: { folder: seat }, seatSees: async () => ({ credentials: ['features.keyed/key'] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
+    const listed = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string; account: unknown; seat?: unknown }[] };
+    expect(listed).toMatchObject({ canConnect: true, onServer: true });
+    expect(listed.credentials.map((c) => [c.name, c.seat, c.account])).toEqual([
+      ['features.keyed/pairing', { here: true, onComputers: false }, null],
+      ['features.keyed/key', { here: false, onComputers: true }, null],
+    ]);
+    // Said, never kept here.
+    expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/key', secret: 'k' }) })).status).toBe(404);
+  });
+
+  it('says so in a seat that keeps none of them (0539)', async () => {
+    running = await startHost({ dir, managePerson: false, seatSees: async () => ({ credentials: [] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
+    const listed = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string; seat?: unknown }[] };
+    expect(listed).toMatchObject({ canConnect: false, onServer: true });
+    expect(listed.credentials.map((c) => [c.name, c.seat])).toEqual([
+      ['features.keyed/pairing', { here: false, onComputers: false }],
+      ['features.keyed/key', { here: false, onComputers: false }],
+    ]);
+  });
+
   it('is kept by no host that keeps nobody’s', async () => {
     running = await startHost({ dir, managePerson: false, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/pairing', secret: '42' }) })).status).toBe(404);

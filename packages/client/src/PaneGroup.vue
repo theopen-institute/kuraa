@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// One of the main area's panes (0178, App.vue's): where the layout places it, its tabs along its top, and what its tab
-// shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.document-surface`, Kuraa's
+// One of the main area's panes (0178, App.vue's): where the layout places it, its tabs along its top (in the window's
+// row while it is the only one, with its Back and Forward: 0514), and what its tab shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.document-surface`, Kuraa's
 // editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
 // page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
@@ -122,6 +122,8 @@ const props = defineProps<{
   /** How many panes there are. */
   count: number;
   app: PaneGroupApp;
+  /** Its Back, Forward and tabs drawn in the window's row instead (0514: the only pane). */
+  inRow?: boolean;
 }>();
 
 /** Its grip made to drag the pane by (0489), while it is drawn. */
@@ -150,6 +152,7 @@ onBeforeUnmount(() => gripDown?.());
     @focusin="app.activateGroup(v.id)"
   >
     <TabStrip
+      v-if="!inRow"
       v-show="v.tabsShown"
       :group="v.id"
       :tabs="app.shownTabs(v.id)"
@@ -190,8 +193,8 @@ onBeforeUnmount(() => gripDown?.());
           @click="app.closePane(v.id)"
         >×</button>
       </template>
-      <!-- Back and forward in its tab (0192), at its top left, while there is somewhere to go. -->
-      <nav v-if="(v.back || v.forward) && !v.pane.viewing" class="pane-history" :aria-label="S.panes.history" data-testid="pane-history">
+      <!-- Back and forward in its tab (0192), at its top left, while there is somewhere to go (in the window's row instead, 0514). -->
+      <nav v-if="(v.back || v.forward) && !v.pane.viewing && !inRow" class="pane-history" :aria-label="S.panes.history" data-testid="pane-history">
         <button type="button" :disabled="!v.back" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="app.goTab(-1, v.id)">‹</button>
         <button type="button" :disabled="!v.forward" :title="`${S.panes.forward} (${keyLabel(APP_KEYS.forward)})`" :aria-label="S.panes.forward" data-testid="pane-forward" @click="app.goTab(1, v.id)">›</button>
       </nav>

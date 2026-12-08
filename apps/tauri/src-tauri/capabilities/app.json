@@ -5,6 +5,8 @@
   "platforms": ["macOS", "windows", "linux"],
   "windows": ["main", "updates"],
   "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "allow-open-folder",
     "allow-home",
     "allow-leave",

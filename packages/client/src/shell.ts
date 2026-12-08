@@ -67,6 +67,12 @@ export interface Shell {
   /** Update Anyway (0293): the update held, downloaded now. */
   updateAnyway?(): void;
   /**
+   * The window's frame (0514): 'overlay', its title bar drawn over the page's top, the window's buttons at the upper
+   * left (a Mac's): the page's row is drawn there, clear of them, and the window dragged by it. Absent: the window's own
+   * title bar is above the page, or there is none (a browser's tab).
+   */
+  frame?: 'overlay';
+  /**
    * What this device offers (0369): the app's services as it reports them (the system's spell checker and voices, the
    * desktop app's on a Mac), and the browser's own. None: it offers nothing.
    */
@@ -254,6 +260,8 @@ export interface ShellBridge {
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293). */
   updateAnyway?(): void;
+  /** The window's frame (0514): 'overlay', its title bar over the page's top (a Mac's). */
+  frame?: 'overlay';
 }
 
 /**

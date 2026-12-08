@@ -95,7 +95,7 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
 
 <template>
   <!-- A tab is shown as it is pressed (a browser's tabs are) or reached by the keys; tapped, by its click. -->
-  <TabsRoot :class="['tab-strip', { active }]" data-testid="tab-strip" :model-value="shown ?? undefined" @update:model-value="(id) => emit('show', String(id))">
+  <TabsRoot :class="['tab-strip', { active }]" data-testid="tab-strip" :data-group="group" :model-value="shown ?? undefined" @update:model-value="(id) => emit('show', String(id))">
     <TabsList as-child loop :aria-label="S.panes.tabs">
       <div ref="strip" class="tab-strip-tabs" @dblclick.self="beside && emit('beside', false)">
         <TabsTrigger v-for="(t, i) in tabs" :key="t.id" :value="t.id" as-child>

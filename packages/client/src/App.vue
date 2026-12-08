@@ -3,7 +3,7 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
@@ -28,7 +28,7 @@ import { usePageAlone } from './pageAlone.js';
 import { useShownFiles } from './shownFiles.js';
 import { useVersions, type Viewing } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
-import { useAppKeys } from './appKeys.js';
+import { useAppKeys, type UpdateWaiting } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
 import { undoWhereFocused } from './menuUndo.js';
 import { useWorkspaceSync } from './workspaceSync.js';
@@ -95,6 +95,7 @@ import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
 import { type ShownTab } from './TabStrip.vue';
 import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
+import WindowRow from './WindowRow.vue';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
 import { chosenTheme, onThemeChosen, refreshOwnThemes, startTheme, takeChosenTheme, useThemeKeeper } from './theme.js';
@@ -245,6 +246,8 @@ const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
 const helpOpen = ref(false);
 /** An update's release notes, shown from the notice that says it is ready (0262). */
 const releaseNotes = ref<ReleaseNotes[] | null>(null);
+/** An update waiting (0514): ready, or held (0293), its notice kept to say again from the window's row. */
+const updateWaiting = ref<UpdateWaiting | null>(null);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
 const toolsKey = ref(0);
 const addingWorkspace = ref(false);
@@ -477,6 +480,7 @@ const navApp: NavigationApp = {
   showNavigation: () => setNavHidden(false),
   navigationHidden: () => navHidden.value,
   navigationKeys: () => APP_KEYS.navigation,
+  navigationButton: () => rowNavButton.value,
   search: () => {
     const s = fh.search.value?.spec;
     return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys, empty: s.empty } : null;
@@ -871,6 +875,7 @@ useAppKeys({
   navHidden,
   setNavHidden,
   notice,
+  updateWaiting,
   showReleaseNotes: (releases) => (releaseNotes.value = releases),
   openSettings: () => openSettings(),
   toggleHelp,
@@ -1390,6 +1395,49 @@ const paneViews = computed(() => groupIds.value.map((id) => {
 }));
 /** The panes in the tree, as drawn; and a peek over them (0490), where one is open. */
 const treeViews = computed(() => paneViews.value.filter((v) => v.id !== layout.value.peek?.group));
+
+// The window's row (0514, WindowRow.vue): along its top, unless the page is alone (0120). At a phone's width (0294) only
+// where the window's title bar is over the page (a Mac's, `shell.frame`), for its buttons and to drag it by; navigation's
+// button is the drawer's there, and each pane keeps its own tabs where one is seen at a time (0343).
+const overlay = computed(() => props.shell.frame === 'overlay');
+/** The window full screen: its buttons are not drawn over the page then. */
+const fullScreen = ref(false);
+{
+  const measure = () => (fullScreen.value = window.outerWidth >= screen.width && window.outerHeight >= screen.height);
+  measure();
+  window.addEventListener('resize', measure);
+  onBeforeUnmount(() => window.removeEventListener('resize', measure));
+}
+const rowShown = computed(() => !pageAlone.value && (!compact.value || overlay.value));
+/** Navigation's button is the row's, over its column, where the row is drawn whole (0514). */
+const rowNavButton = computed(() => rowShown.value && !compact.value && !!layoutMount.value && !navAway.value);
+/** The only pane, where its Back, Forward and tabs are the row's. */
+const rowPane = computed(() => (rowShown.value && !compact.value && !oneAtATime.value && treeViews.value.length === 1 ? treeViews.value[0]! : null));
+/** Who else has the open document open, each once, with their colour. */
+const rowOthers = computed(() => {
+  const seen = new Set<string>();
+  return (status.value?.peers ?? []).filter((p) => !p.self).flatMap((p) => {
+    const name = p.name || S.common.anonymous;
+    const key = `${name}|${p.color}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ name, color: p.color || 'var(--muted)' }];
+  });
+});
+const rowWaiting = computed(() => {
+  const w = updateWaiting.value;
+  if (!w) return null;
+  return w.kind === 'ready' ? { label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
+});
+// A page that draws its row says so to the app (bridge.ts): its title bar's stand-in, a strip to drag it by, goes.
+watchEffect(() => {
+  if (overlay.value) document.documentElement.toggleAttribute('data-window-row', rowShown.value);
+});
+onBeforeUnmount(() => document.documentElement.removeAttribute('data-window-row'));
+/** The update waiting, said again (its notice, with Restart now or Update anyway). */
+function sayWaiting() {
+  if (updateWaiting.value) notice.value = updateWaiting.value.notice;
+}
 const peekView = computed(() => paneViews.value.find((v) => v.id === layout.value.peek?.group) ?? null);
 /** The peek's own (0490), for what is within it. */
 const peekEl = ref<HTMLElement | null>(null);
@@ -1494,14 +1542,28 @@ const paneApp: PaneGroupApp = {
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, rowNavButton], () => navEvents.layout.tell());
 watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>
   <div :class="['app', { 'page-alone': pageAlone }]">
-    <!-- Whose window this is, where several people are signed in, each in a window of their own (0479): their colour. -->
-    <div v-if="severalSignedIn" class="person-band" :style="{ background: settings.color }" :title="settings.name" data-testid="person-band" />
+    <WindowRow
+      v-if="rowShown"
+      :buttons="overlay && !fullScreen"
+      :nav="layoutMount && !navAway && !navHidden && !navDrawer ? navDrawn : null"
+      :nav-button="rowNavButton ? { hidden: navHidden } : null"
+      :waiting="rowWaiting"
+      :pane="rowPane"
+      :app="paneApp"
+      :others="rowOthers"
+      :person="severalSignedIn ? { name: settings.name || S.common.anonymous, color: settings.color } : null"
+      @navigation="setNavHidden"
+      @waiting="sayWaiting"
+      @person="openSettings('you')"
+    />
+    <!-- Whose window this is, where several people are signed in, each in a window of their own (0479): their colour (in the window's row instead where it is drawn, 0514). -->
+    <div v-if="severalSignedIn && !rowShown" class="person-band" :style="{ background: settings.color }" :title="settings.name" data-testid="person-band" />
     <!-- The page alone (0120) left on a touch screen (0349): its keyboard has no Escape, and an iPhone no full screen to leave. -->
     <button v-if="pageAlone" type="button" class="page-alone-leave" :aria-label="S.app.leavePageAloneLabel" data-testid="page-alone-leave" @click="fh.setPageAlone(false)">{{ S.app.leavePageAlone }}</button>
     <div v-if="rejected" class="banner warn" role="alert" data-testid="rejected-banner">
@@ -1540,7 +1602,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
       <button
-        v-if="layoutMount && !navAway && navHidden"
+        v-if="layoutMount && !navAway && navHidden && !rowNavButton"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1574,7 +1636,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
         <div v-else ref="panesArea" class="panes-area" data-testid="panes">
-          <PaneGroup v-for="v in treeViews" :key="v.id" :v="v" :count="treeViews.length" :app="paneApp" />
+          <PaneGroup v-for="v in treeViews" :key="v.id" :v="v" :count="treeViews.length" :app="paneApp" :in-row="v.id === rowPane?.id" />
           <PaneDivider
             v-for="d in placed.dividers"
             :key="`${d.at.join('.')}:${d.index}`"

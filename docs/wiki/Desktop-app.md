@@ -57,7 +57,8 @@ beside Sign Out… (or the **People** menu's **New Window As**) signs in someone
 window then asks who they are, beside whoever is signed in; nobody is signed out. Each person's workspaces sync
 while the app runs, their window closed or not. The **People** menu in the menu bar, Settings › You and the
 menu bar icon's menu list everyone signed in, each bringing their window forward; each window has its person's
-name in its title and a thin band of their colour along its top. **Sign Out…** signs out the person of the window in
+name in its title and, at the right of the window's row, their monogram in their colour and their name
+([0514](../decisions/0514-the-windows-row.md)). **Sign Out…** signs out the person of the window in
 front alone; someone new who has not said who they are yet is signed out at once, and asking for someone new again
 while they are signed in brings back their window rather than making another. Where memory runs short, the workspaces
 of those whose window is not in front stop syncing for a while, and start again as their window comes forward.

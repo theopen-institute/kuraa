@@ -1279,7 +1279,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.1";
     readonly 'kuraa.page.window': "1.0";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.0";
+    readonly 'shell.surfaces': "2.1";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.1";
@@ -2372,7 +2372,7 @@ interface NavigationRegion {
         id?: string;
     };
     connection(): ConnectionInfo;
-    /** Be told when the workspace, its connection, the views, the surfaces' buttons or navigationHidden() change. Returns how to stop. */
+    /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden() or navigationButton() change. Returns how to stop. */
     onChange(fn: () => void): () => void;
     /**
      * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
@@ -2468,6 +2468,13 @@ interface NavigationRegion {
     navigationHidden(): boolean;
     /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
     navigationKeys(): string;
+    /**
+     * Whether the core draws the button that puts navigation away and shows it again, in the window's row above it
+     * (0514): navigation then draws none of its own. It changes with the window's width (`onChange` says so). Absent, a
+     * core that does not: navigation draws its own.
+     * @since shell.surfaces 2.1
+     */
+    navigationButton?(): boolean;
 }
 /**
  * What a surface draws, into the element of its frame, and how to stop: told how it closed (`escape`, `away`: the

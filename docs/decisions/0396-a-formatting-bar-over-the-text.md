@@ -18,7 +18,7 @@ more.
   typing. Not in a part of a page of several (a composition's), yet.
 - **What:** the same buttons as the touch screen's, from the format (`FormatEditor.bar`): undo and redo; Bold, Italic,
   Struck through, Code, Superscript, Subscript, Link; the text's style; Bullet list, Numbered list, Block quote, Out a
-  level, In a level; Footnote, a Line across the page, Table. No keyboard to put away. What features offer with a
+  level, In a level (those two taken off, [0549](0549-no-indent-buttons.md)); Footnote, a Line across the page, Table. No keyboard to put away. What features offer with a
   selection (Comment, Code) stays beside the selection, as before 0315.
 - **The text's style, by name:** in place of the touch bar's Heading button (a level smaller at each tap), a list:
   Normal text, Heading 1 to 6, Code block. What size text is in Markdown is what kind of text it is: a heading is

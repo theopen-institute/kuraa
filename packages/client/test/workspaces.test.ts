@@ -1,5 +1,5 @@
 // The workspace last open is kept by its host's address: one on this computer by its name alone. And a workspace being
-// copied here is listed as it begins, not once it is here.
+// copied here is listed as it begins, not once it is here. And one taken off the hub since the list was read is let go.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import type { HubWorkspace } from '../src/api.js';
@@ -50,5 +50,55 @@ describe('a workspace being copied here', () => {
     vi.stubGlobal('fetch', asked);
     await vi.advanceTimersByTimeAsync(5000);
     expect(asked).not.toHaveBeenCalled();
+  });
+});
+
+describe('a workspace taken off the hub since its list was read (0536)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is let go: the list read again, once for many such answers, and another opened in its place', async () => {
+    vi.useFakeTimers();
+    let list: HubWorkspace[] = [{ id: 'ipq', name: 'IPQ', path: '', peers: true }, { id: 'mine', name: 'Mine', path: '', peers: true }];
+    const listed = vi.fn();
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url.endsWith('/hub/api/workspaces')) {
+        listed();
+        return Promise.resolve(Response.json({ workspaces: list, canAdd: true, canInvite: true }));
+      }
+      return Promise.resolve(Response.json({ error: 'No workspace ipq', noWorkspace: true }, { status: 404 }));
+    });
+    const settings = ref({ hostUrl: 'http://host.example', token: 'code' } as Settings);
+    const w = useWorkspaces({ settings, active: () => true, preferred: () => 'ipq', onError: () => undefined });
+    await vi.waitFor(() => expect(w.chosen.value).toBe('ipq'));
+    expect(listed).toHaveBeenCalledTimes(1);
+
+    // Taken off: its tree, its features, asked at once, each answered so.
+    list = list.filter((x) => x.id !== 'ipq');
+    await Promise.all([w.api.value.tree(), w.api.value.features(), w.api.value.workspace()].map((p) => p.catch(() => undefined)));
+    expect(listed).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(listed).toHaveBeenCalledTimes(2);
+    expect(w.chosen.value).toBe('mine');
+  });
+
+  it('is not taken for gone where a file in it is not found (a 404 not saying so)', async () => {
+    vi.useFakeTimers();
+    const listed = vi.fn();
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url.endsWith('/hub/api/workspaces')) {
+        listed();
+        return Promise.resolve(Response.json({ workspaces: [{ id: 'mine', name: 'Mine', path: '', peers: true }], canAdd: true, canInvite: true }));
+      }
+      return Promise.resolve(Response.json({ error: 'No such file' }, { status: 404 }));
+    });
+    const settings = ref({ hostUrl: 'http://host.example', token: 'code' } as Settings);
+    const w = useWorkspaces({ settings, active: () => true, preferred: () => undefined, onError: () => undefined });
+    await vi.waitFor(() => expect(w.chosen.value).toBe('mine'));
+    await w.api.value.tree().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(listed).toHaveBeenCalledTimes(1);
   });
 });

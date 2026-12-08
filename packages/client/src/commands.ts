@@ -83,7 +83,7 @@ export function takenKeys(editors: Record<string, FormatEditor>, editorKeys: (ke
     ...Object.entries(APP_KEYS).filter(([, keys]) => keys).map(([what, keys]) => ({ keys, by: `the app (${what})` })),
     ...Object.entries(RESERVED_KEYS).map(([what, keys]) => ({ keys, by: `the app or the browser (${what})` })),
     ...browser.map((keys) => ({ keys, by: 'the browser' })),
-    // The workspaces' keys (0394), in an app and in a browser on a Mac: kept for them, given to a workspace or not.
+    // The workspaces' keys (0394), in an app and in a browser on a Mac: kept for them, whether there are that many workspaces or not (0532).
     ...WORKSPACE_NUMBERS.flatMap((n) => [`Mod-${n}`, `Ctrl-Mod-${n}`].map((keys) => ({ keys, by: `the app (workspace ${n})` }))),
     ...Object.entries(editors).flatMap(([id, m]) => (m.help ?? []).flatMap((h) => (h.keys ?? []).map(editorKeys).filter(Boolean).map((keys) => ({ keys, by: `the ${id} editor (${h.does})` })))),
   ];

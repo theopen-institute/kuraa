@@ -2,7 +2,7 @@
 // from syncing as it should has a warning, saying what when pointed at.
 import { describe, expect, it } from 'vitest';
 import { workspaceMenuItems, type WorkspaceMenuActions } from '../src/workspaceMenu.js';
-import type { YourWorkspace, YoursNow } from '../src/api.js';
+import type { JoinStatus, YourWorkspace, YoursNow } from '../src/api.js';
 import { syncLines } from '../src/navigation.js';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
@@ -34,6 +34,22 @@ function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewher
 }
 
 describe('the workspaces menu', () => {
+  it('says how a copy here goes, in place of opening (0376, 0467)', () => {
+    const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined };
+    const copying = (copy?: JoinStatus) => workspaceMenuItems({
+      workspaces: [{ id: 'ipq', name: 'IPQ', peers: true, opening: true, ...(copy ? { copy } : {}) }],
+      current: null, name: '', canAdd: true, trouble: {},
+    }, act, NOW)[0]!.label;
+    expect(copying()).toBe('IPQ (opening…)');
+    expect(copying({ step: 'looking', slowNetwork: false })).toBe('IPQ (finding your other device…)');
+    expect(copying({ step: 'letting-in', slowNetwork: false })).toBe('IPQ (connecting…)');
+    expect(copying({ step: 'copying', slowNetwork: false, from: 'Laptop' })).toBe('IPQ (downloading…)');
+    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects:  45% (450/1000), 12.30 MiB | 1.20 MiB/s' })).toBe('IPQ (downloading 45%, 12.30 MiB…)');
+    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects: 7% (3.2 MiB)' })).toBe('IPQ (downloading 7%, 3.2 MiB…)');
+    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Resolving deltas:  80% (8/10)' })).toBe('IPQ (downloading resolving deltas 80%…)');
+    expect(copying({ step: 'opening', slowNetwork: false })).toBe('IPQ (opening…)');
+  });
+
   it('warns on the row of each workspace kept from syncing, and on no other (no sync icon: 0377)', () => {
     const items = menu();
     expect(items[0]!.icons?.map((i) => [i.icon, i.testid, i.warn])).toEqual([['warning', 'workspace-trouble', true]]);
@@ -106,7 +122,7 @@ describe('the workspaces menu', () => {
     expect(menu([], { elsewhere, elsewhereNote: note, canAdd: false }).some((i) => i.testid === 'workspace-yours-note')).toBe(false);
   });
 
-  it('shows the keys of the workspaces given them (0394), and none beside the rest', () => {
+  it('shows each workspace’s key beside it (0532), and none beside one that has none', () => {
     const items = workspaceMenuItems({ workspaces, current: 'a', name: 'Thesis', canAdd: false, trouble: {}, keyOf: (w) => (w.id === 'b' ? 'Mod-2' : null) }, {
       switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined,
     });

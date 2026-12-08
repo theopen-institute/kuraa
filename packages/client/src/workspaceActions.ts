@@ -13,7 +13,8 @@ export interface WorkspaceActionsContext {
   hubApi: Readonly<Ref<HubApi>>;
   api: Readonly<Ref<HostApi>>;
   /** The host's workspaces (null before it has answered), the one chosen, and whether it is open. */
-  hub: Readonly<Ref<HubWorkspace[] | null>>;
+  /** The host's workspaces: one taken off the list is left out at once (removeWorkspace), before the host answers. */
+  hub: Ref<HubWorkspace[] | null>;
   chosen: Ref<string | null>;
   ready: Readonly<Ref<boolean>>;
   canAdd: Readonly<Ref<boolean>>;
@@ -142,10 +143,20 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   async function copyYours(list: YourWorkspace[]) {
     const from = chosen.value;
     for (const w of list) {
-      notice.value = { kind: 'info', text: S.workspaceSwitcher.copying(w.name, w.on[0] ?? (w.backups?.[0] ? `your backup at ${w.backups[0]}` : '')) };
+      const source = w.on[0] ?? (w.backups?.[0] ? `your backup at ${w.backups[0]}` : '');
+      const saying = { kind: 'info' as const, text: S.workspaceSwitcher.copying(w.name, source) };
+      notice.value = saying;
+      // As the list says how its copy goes (read every second meanwhile): finding your device, connecting, how far.
+      // Said in the same notice, while it is still the one shown (one dismissed, or another said since, stays so).
+      let shown = saying;
+      const following = watch(() => hub.value?.find((x) => x.workspace === w.id && x.copy)?.copy, (copy) => {
+        if (!copy || notice.value !== shown) return;
+        shown = { kind: 'info', text: S.workspaceSwitcher.copyingStep(w.name, copy.from ?? source, copy.step, S.addWorkspace.howFar(copy.copied)) };
+        notice.value = shown;
+      });
       try {
         // Listed (as opening) from as its copy begins, not once it is here: a copy may take minutes.
-        const added = await ctx.whileUnderWay(hubApi.value.openYours(w.id));
+        const added = await ctx.whileUnderWay(hubApi.value.openYours(w.id)).finally(following);
         if (chosen.value === from) {
           leaveWorkspace();
           await ctx.loadHub(added.id);
@@ -159,17 +170,25 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     }
   }
 
+  /**
+   * Taken off this device's list: the open one left at once for another (the first that opens), and off the menu,
+   * before the host has closed it, which may take a while (its syncing finished first); put back where it could not be.
+   */
   async function removeWorkspace(id: string) {
     const w = hub.value?.find((x) => x.id === id);
     if (!w || !(await askConfirm(S.app.removeWorkspace(w.name, w.path), S.app.stopUsing, true))) return;
+    const list = hub.value ?? [];
+    const next = list.find((x) => x.id !== id && !x.error && !x.opening) ?? list.find((x) => x.id !== id && !x.error);
+    if (chosen.value === id) {
+      leaveWorkspace();
+      chosen.value = next?.id ?? null;
+    }
+    hub.value = list.filter((x) => x.id !== id);
     try {
       await hubApi.value.remove(id);
-      if (chosen.value === id) {
-        leaveWorkspace();
-        chosen.value = null;
-      }
       await ctx.loadHub();
     } catch (e) {
+      await ctx.loadHub();
       fail(e);
     }
   }

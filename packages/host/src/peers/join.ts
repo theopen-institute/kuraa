@@ -363,6 +363,8 @@ export interface CopyOptions {
    */
   timeoutMs?: number;
   log?: (m: string) => void;
+  /** How it is going, as a join says it (JoinProgress): looking, being let in, then copying, with git's word on how far. */
+  progress?: (p: JoinProgress) => void;
   keep?: boolean;
   deviceKey?: KeyPair;
   person?: PeerOptions['person'];
@@ -412,8 +414,18 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   await mkdir(stateDir, { recursive: true });
   if (o.from.tcp) await writeFile(join(stateDir, 'hints.json'), JSON.stringify({ tcp: { [o.from.key]: o.from.tcp }, relays: [], seen: {} }), { mode: 0o600 });
   const names = candidates.map((d) => d.name).join(' or ');
+  let said = '';
+  const tell = (p: JoinProgress) => {
+    const now = JSON.stringify(p);
+    if (now === said) return;
+    said = now;
+    o.progress?.(p);
+  };
+  // While waiting to be let in: whether one of them has connected yet, and what is known of the network.
+  const watch = setInterval(() => tell({ step: node.links.size ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork }), 500);
   let kept = false;
   try {
+    tell({ step: 'looking', slowNetwork: false });
     const waiting = new Set(candidates.map((d) => d.key));
     const accepted = new Promise<{ remote: string; name: string }>((resolveAccepted, reject) => {
       const timer = setTimeout(() => reject(new Unreached(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? COPY_MS);
@@ -435,10 +447,25 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     const until = Date.now() + Math.max(o.timeoutMs ?? COPY_MS, COPY_MS);
     await node.start(false);
     const { remote, name: fromName } = await accepted;
+    clearInterval(watch);
     node.events = {};
+    tell({ step: 'copying', slowNetwork: node.slowNetwork, from: fromName });
+    // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent. Given a
+    // progress to say, a fetch is stopped only once it has said nothing for a while, not after a set time: a large
+    // workspace over a slow connection takes as long as it takes.
+    let logged = '';
+    const copying = (line: string) => {
+      tell({ step: 'copying', slowNetwork: node.slowNetwork, from: fromName, copied: line });
+      const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(line);
+      const mark = m ? `${m[1]} ${Math.floor(Number(m[2]) / 10) * 10}` : '';
+      if (mark && mark !== logged) {
+        logged = mark;
+        log(`copying from ${fromName}: ${line}`);
+      }
+    };
     // Its hello taken here is not this one's taken there: the other may still be weighing what shows this device is
     // its person's (its key, their vouch), and serves no git until then. Asked again, a while.
-    for (let tries = 1; !(await node.fetch(remote)); tries++) {
+    for (let tries = 1; !(await node.fetch(remote, { progress: copying })); tries++) {
       if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${fromName}: the copy stopped (see the log for why)`);
       await new Promise((r) => setTimeout(r, 1000));
     }
@@ -448,6 +475,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);
     return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };
   } finally {
+    clearInterval(watch);
     if (!kept) await node.close();
   }
 }

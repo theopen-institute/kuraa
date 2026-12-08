@@ -255,13 +255,15 @@ test('someone with only a browser joins from a link, and someone with the app ap
       const { workspaces } = (await (await fetch('/hub/api/workspaces')).json()) as { workspaces: { id: string }[] };
       return ((await (await fetch(`/w/${workspaces[0]!.id}/api/rules`)).json()) as { present?: boolean }).present === true;
     }), { timeout: 30_000 }).toBe(true);
-    // Her browser's own key among her devices in the app, by what it is and where (0454), once a workspace knows it.
+    // Her browser's own key among her devices in the app, by what it is (0454), once a workspace knows it: within the
+    // server's row, not a row of its own (0533), so one sign-in is one device.
     await expect.poll(async () => {
       await app.reload();
       await openSettings(app);
       await app.getByTestId('settings-tab-you').click();
-      return app.getByTestId('your-devices').textContent();
-    }, { timeout: 30_000 }).toMatch(/Chrome on [^,]+, on Field server/);
+      return app.getByTestId('device-row:On Field server').textContent();
+    }, { timeout: 30_000 }).toMatch(/browser on a server · Chrome on [^·,]+/);
+    await expect(app.getByTestId('your-devices').getByText(/, on Field server/)).toHaveCount(0);
     await web.getByTestId('file:plan.md').click();
     await expect(web.getByTestId('editor')).toContainText('Bo counts birds.');
     await web.getByTestId('document-menu-button').click();

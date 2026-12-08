@@ -18,7 +18,7 @@ import { coerce, guessType, parseInput, shown, usedValues, type SetItem } from '
 import { S } from './strings.js';
 
 const props = defineProps<{ set: DocumentSet; items: readonly SetItem[]; drag: PageDrag }>();
-const emit = defineEmits<{ update: [patch: { properties?: Property[]; titleAt?: number; body?: boolean }]; close: [] }>();
+const emit = defineEmits<{ update: [patch: { properties?: Property[]; titleAt?: number; body?: boolean }] }>();
 
 const properties = computed(() => props.set.properties);
 /** The columns in the list's order, the title among them (null) where the list puts it. */
@@ -205,7 +205,6 @@ function setOptions(at: number, text: string) {
 
 <template>
   <div ref="box" class="sets-columns" data-testid="set-columns">
-    <button type="button" class="sets-x sets-close" :title="S.closeColumns" :aria-label="S.closeColumns" data-testid="set-columns-close" @click="emit('close')">×</button>
     <!-- One column's settings. -->
     <template v-if="showing.at === 'column' && editing">
       <button type="button" class="sets-columns-back" data-testid="set-columns-back" @click="back(editing.key)">

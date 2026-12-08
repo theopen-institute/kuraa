@@ -156,10 +156,12 @@ export class Paired {
    * Pairing words offered, for ten minutes, carrying a claim: whoever takes them, and asks as their identity, has its
    * role (0456: `person`, the owner where there is none, else an admin). None where it is not listening for what is
    * handed to it (no DHT when it started, and still none): paired, every hand-off would be "not reached". The
-   * listener is renewed with them, and both are given a minute to be announced (ANNOUNCE_MS): past it, none.
+   * listener is renewed with them (`renew`: asked from the shell), and both are given a minute to be announced
+   * (ANNOUNCE_MS): past it, none. Asked over the listener itself (the owner's Add an admin…), it was just reached, and
+   * is kept: renewed, it would cut off the very request asking.
    */
-  async offer(role: ClaimRole = 'person'): Promise<{ id: string; code: string; expires: number }> {
-    const renewed = this.renew().catch((e: Error) => {
+  async offer(role: ClaimRole = 'person', o: { renew?: boolean } = {}): Promise<{ id: string; code: string; expires: number }> {
+    const renewed = (o.renew ? this.renew() : this.listen()).catch((e: Error) => {
       throw new NotListening(`This server is not listening for workspaces handed to it (${e.message}), so it pairs with no one: start it again where it reaches the network (server join still works)`);
     });
     renewed.catch(() => undefined);
@@ -279,7 +281,7 @@ export class Paired {
         return true;
       }
       try {
-        send(res, 201, await this.offer(role === 'owner' ? 'owner' : 'person'));
+        send(res, 201, await this.offer(role === 'owner' ? 'owner' : 'person', { renew: true }));
       } catch (e) {
         if (!(e instanceof NotListening)) throw e;
         send(res, 503, { error: e.message });

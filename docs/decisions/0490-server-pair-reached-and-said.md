@@ -27,8 +27,9 @@ kept.
 
 ## Decided
 
-- **Each offer opens the listener anew** and waits for it to be announced, as a restart would, before the words are
-  shown (the owner's *Add an admin…* too). A request from someone else in that moment is cut off, and asked again.
+- **Each `server pair` opens the listener anew** and waits for it to be announced, as a restart would, before the
+  words are shown. A request from someone else in that moment is cut off, and asked again. The owner's *Add an
+  admin…* does not: it asks over that listener, which it has just reached, and renewing it would cut off the request.
 - **Announcing is given a minute.** Past it, no words: `server pair` says the server could not announce them, and
   where to look (UDP, its firewall, `--dht-port`). It says it is announcing them as it starts.
 - **`server pair` says *paired* once the claim is honoured.** As the words are typed it says so, and that it waits

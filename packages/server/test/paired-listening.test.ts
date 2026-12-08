@@ -81,13 +81,20 @@ describe('pairing words from a server (0442)', () => {
     dht.up = true;
     const p = paired();
     await p.start();
-    vi.useFakeTimers();
+    // Timers alone faked: its files are written for real before its minute starts, so time is moved on until it answers.
+    const realTimeout = setTimeout;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     next.ready = new Promise(() => undefined);
-    const asked = askWords(p);
-    await vi.advanceTimersByTimeAsync(60_000);
-    const got = await asked;
-    expect(got.status).toBe(503);
-    expect(got.body.error).toMatch(/could not announce the words on the network within a minute/);
+    let got: Answer | null = null;
+    void askWords(p).then((a) => (got = a));
+    for (let i = 0; i < 500 && !got; i++) {
+      await new Promise((r) => realTimeout(r, 10));
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    const answer = got as Answer | null;
+    if (!answer) throw new Error('no answer');
+    expect(answer.status).toBe(503);
+    expect(answer.body.error).toMatch(/could not announce the words on the network within a minute/);
   });
 
   it('taken but never claimed: taken said, then unclaimed after two minutes, not paired', async () => {
@@ -99,7 +106,7 @@ describe('pairing words from a server (0442)', () => {
     const { body } = await askWords(p);
     const state = async () => (await api(p, 'GET', `/hub/api/server/pair/${body.id}`)).body;
     expect(await state()).toEqual({ state: 'waiting' });
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     take('paired');
     await vi.advanceTimersByTimeAsync(0);
     expect(await state()).toEqual({ state: 'waiting', taken: true });

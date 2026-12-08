@@ -632,7 +632,8 @@ menu.
   inline comment's is ([0133](0133-inline-comments.md)): read, replied to, edited and deleted there.
   Nothing takes room there while the document has neither. The title is the header, the document's
   first block, where it has one; else it is drawn before the text, and they are drawn after it.
-- **Begun** from **💬 Comment** and **# Code** under the title, shown in the space between it and
+- **Begun** (*moved by [0530](0530-comment-and-code-above-the-title.md): Comment and Code in the row above the title, beside
+  Add icon and Add cover; under it only while a document has no such row*) from **💬 Comment** and **# Code** under the title, shown in the space between it and
   what follows (taking none of their own) while the title, or they, are pointed at or have the
   focus; on a screen with nothing to point (a touch screen), always, faintly. Each only where yours
   can be written (in a document you may read but not change too). Also from the Comments panel's

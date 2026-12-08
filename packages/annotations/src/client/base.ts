@@ -2,7 +2,8 @@
 // annotation needs, and only the base does. Everyone's annotations in the open document, found where they are (the
 // room's, and the files of people not in it); whose are shown; the editor's one plugin, which asks each type in use
 // what it draws in the text and the margin and does with what is typed; the band under the title, where each type has
-// its action and its section; one thing open at the text at a time.
+// its section, and the row above it, where each has its action (0530: beside Add icon and Add cover, the editor's
+// `editor.overTitle`; in the band where the document has no such row); one thing open at the text at a time.
 //
 // The types are components of their own (comments, coding), each contributing to the base's point `annotations.kinds`
 // (../kinds): given each open document's Store, they draw in it. Which are in use is the core's to say; as that
@@ -11,7 +12,7 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { browserStorage, type Json } from '@kuraa-writer/page-kit';
-import type { EditorParts, ShownParts } from '@kuraa-writer/editor/contract';
+import type { EditorParts, OverTitleDocument, ShownParts } from '@kuraa-writer/editor/contract';
 import { SUFFIX, aboutOf, findPassage, isPoint, kindOf, readPage, type About } from '../format.js';
 import { KINDS, type AnnotatedDocument, type AnnotatedFile, type KindEditor, type RoomAnnotation, type Shown, type Store, type TopPart, type Whose } from '../kinds.js';
 import { el } from '../kit/dom.js';
@@ -31,6 +32,10 @@ interface Base extends Store {
   all: { doc: Node; whose: Whose; shown: readonly Shown[] } | null;
   /** What is drawn at the top of the document, about it as a whole (made once while the same types are in use). */
   top: TopBand | null;
+  /** The row above the title (0530), while the editor draws one for this document: each type's action offered there. */
+  row: OverTitleDocument | null;
+  /** What was last offered there (the types', by their component), so it is offered again only as that changes; null, nothing yet. */
+  rowShown: string | null;
 }
 
 // Whose are shown: the reader's choice (0082), kept in this browser.
@@ -39,6 +44,8 @@ const loadWhose = (): Whose => (browserStorage().local.get(WHOSE_KEY) === 'mine'
 const saveWhose = (w: Whose) => browserStorage().local.set(WHOSE_KEY, w);
 /** Every open document's, to be told when whose are shown changes. */
 const open = new Set<Base>();
+/** Each open document's, by its editor's view: the row above its title (0530) is given by the view. */
+const byView = new WeakMap<EditorView, Base>();
 
 /** Everyone's annotations in a document, as shown: the room's, and the files of people with no device in it. Not to be changed: kept (0136). */
 function collect(store: Base, doc: Node): readonly Shown[] {
@@ -106,8 +113,8 @@ const tell = (s: Store) => {
 const key = new PluginKey('kuraa-annotations');
 
 // ---------------------------------------------------------------------------
-// The band under the title (0082, revision): each type's action, shown while the title is pointed at, then each type's
-// section, in their order.
+// The band under the title (0082, revision): each type's section, in their order; and each type's action, shown while
+// the title is pointed at, in the row above the title where the editor draws one (0530), else in the band.
 
 interface TopBand {
   element: HTMLElement;
@@ -132,11 +139,12 @@ function topBand(store: Base, parts: TopPart[]): TopBand {
 }
 
 /** Draw what is under the title again, where it changed. Whether there is anything to draw there. */
-function drawTop(store: Base, parts: TopPart[], view: EditorView, doc: Node): boolean {
-  const wants = parts.map((p) => p.wants(doc));
-  if (!wants.some((w) => w.has || w.canBegin)) return false;
+function drawTop(store: Base, parts: TopPart[], wants: { has: boolean; canBegin: boolean }[], view: EditorView, doc: Node): boolean {
+  // The actions in the row above the title, where there is one: then nothing is drawn here until there is something.
+  const offered = !!store.row;
+  if (!wants.some((w) => w.has || (w.canBegin && !offered))) return false;
   const band = topBand(store, parts);
-  band.actions.hidden = !wants.some((w) => w.canBegin);
+  band.actions.hidden = offered || !wants.some((w) => w.canBegin);
   // Nothing on it yet: only the actions, drawn over the space under the title, taking none of their own.
   band.element.classList.toggle('annotations-top-empty', !wants.some((w) => w.has));
   parts.forEach((p, i) => {
@@ -144,6 +152,58 @@ function drawTop(store: Base, parts: TopPart[], view: EditorView, doc: Node): bo
     p.draw(view, doc);
   });
   return true;
+}
+
+/**
+ * Each type's action in the row above the title (0530), where the editor draws one: those that can be begun now, in
+ * their order, each as it says itself (its label; in full, its tooltip), done as it is. Offered where the document may
+ * not be changed too: what it makes is the person's own, in their file, not the document's.
+ */
+function offerTop(store: Base, parts: TopPart[], from: string[], wants: { canBegin: boolean }[]): void {
+  const row = store.row;
+  if (!row) return;
+  const band = parts.length ? topBand(store, parts) : null;
+  const begun = band ? band.parts.flatMap((p, i) => (wants[i]?.canBegin ? [{ id: from[i]!, action: p.action }] : [])) : [];
+  const shown = begun.map((b) => b.id).join();
+  if (shown === store.rowShown) return;
+  store.rowShown = shown;
+  row.offers(begun.map(({ id, action }) => ({ id, label: action.textContent ?? '', title: action.title || undefined, changes: false, run: () => action.click() })));
+}
+
+/**
+ * The row above an open document's title (0530; the editor's `editor.overTitle`, a part drawing nothing in the band
+ * over it): its types' actions offered there, by the base of the document its view shows, found again as the
+ * document is drawn anew. Returns how to stop.
+ */
+export function overTitle(doc: OverTitleDocument): () => void {
+  let at: Base | null = null;
+  const leave = () => {
+    if (at?.row === doc) {
+      at.row = null;
+      at.rowShown = null;
+      doc.offers([]);
+      // Its actions back in the band.
+      at.redrawNow();
+    }
+    at = null;
+  };
+  const find = () => {
+    const view = doc.view();
+    const s = view && !view.isDestroyed ? (byView.get(view) ?? null) : null;
+    if (s === at) return;
+    leave();
+    if (!s) return;
+    at = s;
+    s.row = doc;
+    s.rowShown = null;
+    s.redrawNow();
+  };
+  find();
+  const off = doc.onDocument(find);
+  return () => {
+    off();
+    leave();
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -165,9 +225,11 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
   /** The types in use, each with what it does in this document: made again as that changes. */
   let editors: KindEditor[] = [];
   let parts: TopPart[] = [];
+  /** Each part's component (comments, coding): its offer's id in the row above the title. */
+  let partsFrom: string[] = [];
   let queued = false;
   const store: Base = {
-    ctx, view: null, files: [], drafts: new Map(), listeners: new Set(), cached: { doc: null, shown: [] }, all: null, top: null,
+    ctx, view: null, files: [], drafts: new Map(), listeners: new Set(), cached: { doc: null, shown: [] }, all: null, top: null, row: null, rowShown: null,
     collect: (doc) => collect(store, doc),
     tell: () => tell(store),
     stale: (files) => stale(store, files),
@@ -207,11 +269,14 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
       e.destroy?.();
     }
     store.top = null;
-    editors = ctx.contributions(KINDS).flatMap((c) => {
-      const made = safely(`start ${c.from}`, undefined, () => c.value.editor(store));
-      return made ? [made] : [];
+    store.rowShown = null;
+    const made = ctx.contributions(KINDS).flatMap((c) => {
+      const e = safely(`start ${c.from}`, undefined, () => c.value.editor(store));
+      return e ? [{ from: c.from, editor: e }] : [];
     });
-    parts = editors.flatMap((e) => (e.top ? [e.top] : []));
+    editors = made.map((m) => m.editor);
+    parts = made.flatMap((m) => (m.editor.top ? [m.editor.top] : []));
+    partsFrom = made.flatMap((m) => (m.editor.top ? [m.from] : []));
     if (store.view) for (const e of editors) e.mounted?.(store.view);
   };
   make();
@@ -237,9 +302,12 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
         for (const e of editors) if (e.decorations) decos.push(...safely('draw in the text', [] as Decoration[], () => e.decorations!(state.doc)));
         // On the document as a whole: each type's section under its title. The title is the header, its first block,
         // where it has one (drawn as its title), else drawn before the text (no header yet, or none).
-        if (store.view && parts.length) {
+        // Their actions in the row above the title, where the editor draws one (0530).
+        const wants = store.view ? safely('say what is on the document', [], () => parts.map((p) => p.wants(state.doc))) : [];
+        if (store.view) safely('offer what begins one on the document', undefined, () => offerTop(store, parts, partsFrom, wants));
+        if (store.view && parts.length && wants.length === parts.length) {
           const view = store.view;
-          if (safely('draw what is on the document', false, () => drawTop(store, parts, view, state.doc))) {
+          if (safely('draw what is on the document', false, () => drawTop(store, parts, wants, view, state.doc))) {
             const first = state.doc.firstChild;
             // After the header block its format draws as its title (0428 §2: its type's `header.block`), first in it.
             const at = first && ctx.type.header?.block?.is(first) ? first.nodeSize : 0;
@@ -264,6 +332,7 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
     view: (view) => {
       store.view = view;
       open.add(store);
+      byView.set(view, store);
       const redraw = () => store.redrawSoon();
       store.listeners.add(redraw);
       for (const e of editors) e.mounted?.(view);
@@ -295,6 +364,10 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
           store.listeners.delete(redraw);
           names.listeners.delete(named);
           open.delete(store);
+          byView.delete(view);
+          // Its actions no longer offered above the title: a document drawn anew offers its own.
+          store.row?.offers([]);
+          store.row = null;
         },
       };
     },
@@ -308,6 +381,8 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
       for (const e of editors) e.destroy?.();
       editors = [];
       store.top = null;
+      store.row?.offers([]);
+      store.row = null;
       open.delete(store);
     },
   };

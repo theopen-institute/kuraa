@@ -78,8 +78,8 @@ let pending: Partial<{ properties: Property[]; list: Partial<DocumentSet['list']
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
 /**
- * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490:
- * as a page, in place of the set, or in a peek over it).
+ * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490,
+ * 0541: as a page, in place of the set, in a peek over it, in a new tab or in a new pane beside).
  */
 function openRow(path: string, e: MouseEvent) {
   const how = openIn(e);
@@ -631,7 +631,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="filterButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'filters'" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="toggle('filters')">{{ S.filters(set.list.filters.length) }}</button>
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
-        <!-- Where a document clicked opens (0490): as a page, or in a peek over it, as Notion's databases offer. -->
+        <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <label class="sets-open-as" :title="S.openAsHelp">
           {{ S.openAs }}
           <select :value="set.list.open" data-testid="set-open-as" @change="change({ list: { open: ($event.target as HTMLSelectElement).value as OpenAs } })">

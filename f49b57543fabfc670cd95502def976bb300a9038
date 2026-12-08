@@ -1,0 +1,53 @@
+Kuraa-Release: v0.26.0
+
+## Update every device
+
+**Who is in a workspace, and who may do what, is now settled for good** (0504). Changes to a workspace's people and permissions go into one order that every device agrees on, and once most of the devices that keep that order have a change, it never changes again: a device that was offline for months can no longer take back something settled long ago. A workspace moves to this when its owner's device next opens it. Update every device, and the workspace's servers, together: a device still on 0.25 works the policy out the old way, and may disagree with the others about who may do what.
+
+**Documents written with 0.26 and 0.25 are not edited live together** (the editor's format moved on for numbered figures and equations). They still sync through their files.
+
+## New
+
+- **Math, typeset as you write** (0495), with **callouts, theorems, proofs and epigraphs** (0498), **references, a table of contents, lists and a glossary where you write them** (0499), and **numbered figures, tables and equations**, with references to them that keep their numbers (0501).
+- **Lettered and Roman-numbered lists** (`a)`, `(ii)`, `B.`) are lists in the editor, as they are to Pandoc, and keep their numbering (0522).
+- **Panes of any shape** (0489). Split right or down (⌘' and ⇧⌘'), drag a pane by its grip to move or swap it, and drop documents on any side.
+- **Peeks** (0490): open a document in a side peek or a centre peek over the page, from its menu, a link's bubble or a set.
+- **The window's row** (0514). One row along the top of the window holds Back, Forward and the tabs, and who else is here. On a Mac it is the title bar.
+- **Your shortcuts** (0526). Change any key on the shortcuts sheet; your keys are kept as a setting of yours.
+- **A quiet formatting bar** (0525). It takes the page's colour and fades while you type; turn the fading off in Settings › Components › Editor.
+- **Coding PDFs** (0511). Code a passage from a PDF's selection bar, see each code drawn over its passage, or code the whole PDF from its foot.
+- **People who only read** (0508). An invite link says *Read and change* or *Only read*, and Permissions lets you choose who may change things.
+- **An invite's words at once** (0515): the link for joining later, the words for joining now, each said.
+- **Add a server…** (0507) is one dialog with your servers, and **your servers say whether they were reached** (0520).
+- **Links to Settings, and to documents by their id** (0502).
+- **A block's kind cued** (0510). A code block that nothing runs says so, and offers to make it a chunk that runs; a misspelt kind asks *Did you mean …?*
+- **The cursor between blocks** (0505). Click below a table, or between two tables or code blocks, to type there.
+- **Where a drop lands is marked** in the text (0521).
+- **A command line that helps** (0506). `kuraa-host` has help for every command, and answers a mistake with the nearest command.
+- **A set's title opens its document** (0493).
+
+## Changed
+
+- **File › Add a workspace…** replaces Your Workspaces and Open Folder… (0487), and the Document menu is always in the menu bar (0488).
+- **Add a workspace…** is an action at the foot of the workspace menu (0516), and the people signed in are listed in Settings › You, not in the workspace menu (0500). A workspace of yours on another device is shown by its name (0496).
+- **Settings › Workspace** lists People and Servers in sections of their own; Permissions' workspace row says *Default* (0503).
+- **Smaller downloads** (0492). Each platform gets a server of its own, and Mermaid is downloaded when first used.
+- **The file tree** answers the arrow keys and type-ahead as a list does (0512).
+- **Import** lists what it can bring in (Documents, Scrivener, Notion, Obsidian), each with how to give it.
+- Scroll bars that take room are thin and faint.
+- A letter key is the one your keyboard layout types: ⌃Y on a German keyboard no longer undoes files.
+
+## Fixed
+
+- A document's header merges field by field when two people change it at once (0513).
+- Joining a workspace copies it from another device when the first copy stops (0518).
+- A person chosen in *Who is using Kuraa?* is signed in by the name the hub keeps, not welcomed again (0402).
+- A set keeps its *Open in*; the reMarkable takes text with inline styles; search's months stay in range; the Source view keeps your typing when a change arrives from elsewhere.
+- A run on another device can be stopped while it waits, and after the page is reloaded (0368).
+- A mouse's back button in a dialog goes back within the dialog.
+
+## Updating
+
+- **This is a whole-app update.**
+- **Update every device and every server together** (see above).
+- **Servers**: update them to 0.26.0. Each platform now has an archive of its own; the combined one is still there for servers on older versions.

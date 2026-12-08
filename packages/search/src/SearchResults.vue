@@ -13,6 +13,7 @@
 // each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name.
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type PageContext, type SearchField } from '@kuraa-writer/page-kit';
+import { useForHost, useForHostPages } from '@kuraa-writer/feature-ui';
 import type { SearchFile, SearchLine, SearchResult } from './search.js';
 import type { PropertyList } from './properties.js';
 import { narrowBy, suggest, type Suggestion } from './suggest.js';
@@ -27,27 +28,21 @@ const FIRST_LINES = 3;
 
 const query = ref(props.field.query());
 const caseSensitive = ref(false);
-const result = shallowRef<SearchResult | null>(null);
-const searched = ref('');
-const error = shallowRef<{ text: string; details: string | null } | null>(null);
-const searching = ref(false);
-const loadingMore = ref(false);
+/** Why saving or removing a saved search failed, until the next search is answered. */
+const failed = shallowRef<{ text: string; details: string | null } | null>(null);
 const root = ref<HTMLElement | null>(null);
 /** Where the cursor was in the field as the query last changed (0217): its end, where the field cannot say. */
 const caretAt = ref(query.value.length);
-/** What the workspace can be narrowed by (GET properties), and when it was asked: asked again once it is a while old. */
-const properties = shallowRef<PropertyList | null>(null);
-let propertiesAt = 0;
+/**
+ * What the workspace can be narrowed by (GET properties), through the page's cache (feature-ui's useForHost, 0520): asked
+ * again as something is typed, once its answer is a while old. Without them (it failed), no suggestions: the search is
+ * as it was, and they are asked again as the next thing is typed.
+ */
 const PROPERTIES_FOR_MS = 15_000;
-async function loadProperties() {
-  if (propertiesAt && Date.now() - propertiesAt < PROPERTIES_FOR_MS) return;
-  propertiesAt = Date.now();
-  try {
-    properties.value = await props.ctx.route(PROPERTIES);
-  } catch {
-    // Without them, no suggestions: the search is as it was.
-    propertiesAt = 0;
-  }
+const propertiesAsked = useForHost<PropertyList>(['search', 'properties'], () => props.ctx.route(PROPERTIES), { freshMs: PROPERTIES_FOR_MS });
+const properties = computed(() => propertiesAsked.value.value ?? null);
+function loadProperties() {
+  if (propertiesAsked.stale.value && !propertiesAsked.asking.value) void propertiesAsked.load();
 }
 const canSet = typeof props.field.set === 'function';
 /** While nothing is typed: what a search can be narrowed by. */
@@ -57,18 +52,14 @@ const suggestions = computed<Suggestion[]>(() => (canSet && query.value.trim() &
 function take(sg: Suggestion) {
   props.field.set?.(sg.query, sg.caret);
 }
-/** The workspace's saved searches (0220), as last asked; read again when the host says they changed. */
-const saved = shallowRef<SavedSearch[]>([]);
-async function loadSaved() {
-  try {
-    saved.value = (await props.ctx.route(SEARCHES)).searches;
-  } catch {
-    // Without them, none offered: searching is as it was.
-  }
-}
-void loadSaved();
+/**
+ * The workspace's saved searches (0220), as last asked; read again when the host says they changed. Without them (it
+ * failed), none offered: searching is as it was.
+ */
+const savedAsked = useForHost<SavedSearch[]>(['search', 'saved'], async () => (await props.ctx.route(SEARCHES)).searches);
+const saved = computed(() => savedAsked.value.value ?? []);
 const stopMessage = props.ctx.onMessage((m) => {
-  if (m && typeof m === 'object' && !Array.isArray(m) && (m as { searches?: unknown }).searches) void loadSaved();
+  if (m && typeof m === 'object' && !Array.isArray(m) && (m as { searches?: unknown }).searches) void savedAsked.load();
 });
 /** While nothing is typed: the saved searches, first. */
 const savedShown = computed(() => (!query.value.trim() ? saved.value : []));
@@ -90,18 +81,18 @@ async function save() {
   const name = naming.value?.trim();
   if (!name) return;
   try {
-    saved.value = (await props.ctx.route(SAVE_SEARCH, { body: { save: { name, query: query.value.trim() } } })).searches;
+    savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { save: { name, query: query.value.trim() } } })).searches);
     naming.value = null;
-    error.value = null;
+    failed.value = null;
   } catch (e) {
-    error.value = props.ctx.explain(e);
+    failed.value = props.ctx.explain(e);
   }
 }
 async function removeSaved(s: SavedSearch) {
   try {
-    saved.value = (await props.ctx.route(SAVE_SEARCH, { body: { remove: s.name } })).searches;
+    savedAsked.set((await props.ctx.route(SAVE_SEARCH, { body: { remove: s.name } })).searches);
   } catch (e) {
-    error.value = props.ctx.explain(e);
+    failed.value = props.ctx.explain(e);
   }
 }
 /** A saved search chosen: its query in the field, searched for there, to be changed or narrowed further. */
@@ -115,41 +106,67 @@ function showList(s: SavedSearch, e?: MouseEvent) {
 
 /** Files whose every line is shown. */
 const open = reactive(new Set<string>());
-let asked = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-async function search() {
+/** What is searched for: what is typed, once typing pauses; at once as Match case changes. */
+const asking = shallowRef<{ q: string; caseSensitive: boolean }>({ q: '', caseSensitive: false });
+function search() {
   clearTimeout(timer);
-  const q = query.value;
-  const n = ++asked;
-  if (!q.trim()) {
-    result.value = null;
-    searched.value = '';
-    return;
-  }
-  searching.value = true;
-  try {
-    const r = await props.ctx.route(SEARCH, { query: { q, case: caseSensitive.value ? '1' : undefined } });
-    if (n !== asked) return;
-    result.value = r;
-    searched.value = q;
-    open.clear();
-    error.value = null;
-  } catch (e) {
-    if (n === asked) error.value = props.ctx.explain(e);
-  } finally {
-    if (n === asked) searching.value = false;
-  }
+  asking.value = { q: query.value, caseSensitive: caseSensitive.value };
 }
+/** The pages found so far as one: the files of each after the first that are not listed already, and the last's `truncated`. */
+function joined(pages: readonly SearchResult[]): SearchResult {
+  const [first, ...rest] = pages;
+  if (!rest.length) return first!;
+  const files = [...first!.files];
+  const listed = new Set(files.map((f) => f.path));
+  for (const p of rest) {
+    for (const f of p.files) {
+      if (listed.has(f.path)) continue;
+      listed.add(f.path);
+      files.push(f);
+    }
+  }
+  return { ...first!, files, truncated: rest[rest.length - 1]!.truncated };
+}
+/**
+ * What is found, through the page's cache (feature-ui's useForHostPages, 0520): a page of files at a time, by words, the
+ * next asked for after those listed; one search at a time; what was found for what was typed before shown until what
+ * is found for this comes.
+ */
+const found = useForHostPages<SearchResult, number>(
+  () => ['search', 'found', asking.value.q, asking.value.caseSensitive],
+  (from) => props.ctx.route(SEARCH, { query: from ? { q: asking.value.q, from } : { q: asking.value.q, case: asking.value.caseSensitive ? '1' : undefined } }),
+  {
+    first: 0,
+    next: (last, all) => (last.mode === 'words' && last.truncated ? joined(all).files.length : undefined),
+    enabled: () => !!asking.value.q.trim(),
+    keep: true,
+  },
+);
+const result = computed<SearchResult | null>(() => (asking.value.q.trim() && found.pages.value?.length ? joined(found.pages.value) : null));
+/** What `result` was found for. */
+const searched = ref('');
+/** Which search `searched` is (what was typed, and Match case): its files' lines folded again when another is answered. */
+let searchedKey = '';
+watch(found.answeredAt, () => {
+  if (found.placeholder.value || !found.pages.value) return;
+  const key = JSON.stringify(asking.value);
+  if (key !== searchedKey) open.clear();
+  searchedKey = key;
+  searched.value = asking.value.q;
+  failed.value = null;
+});
+const error = computed(() => failed.value ?? (found.error.value && asking.value.q.trim() ? props.ctx.explain(found.error.value) : null));
+const loadingMore = found.askingMore;
 
 // As people type, after a pause (the first letter too: these are drawn as it is typed); at once when the case choice
 // changes.
 const stopQuery = props.field.onQuery(() => {
   query.value = props.field.query();
   caretAt.value = props.field.caret?.() ?? query.value.length;
-  void loadProperties();
+  loadProperties();
 });
-void loadProperties();
 const later = () => {
   clearTimeout(timer);
   timer = setTimeout(() => void search(), 250);
@@ -181,22 +198,7 @@ const waiting = computed(() => !!conditions.value.length && conditions.value.eve
 const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && words.value && !waiting.value);
 
 /** The next page of files found by words, after those listed. */
-async function more() {
-  const r = result.value;
-  if (!r || loadingMore.value) return;
-  const n = asked;
-  loadingMore.value = true;
-  try {
-    const next = await props.ctx.route(SEARCH, { query: { q: searched.value, from: r.files.length } });
-    if (n !== asked) return;
-    const listed = new Set(r.files.map((f) => f.path));
-    result.value = { ...r, files: [...r.files, ...next.files.filter((f) => !listed.has(f.path))], truncated: next.truncated };
-  } catch (e) {
-    if (n === asked) error.value = props.ctx.explain(e);
-  } finally {
-    loadingMore.value = false;
-  }
-}
+const more = () => found.more();
 const matchCount = computed(() => result.value?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.marks.length, 0), 0) ?? 0);
 const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const shown = (f: SearchFile) => (words.value && !open.has(f.path) ? f.lines.slice(0, FIRST_LINES) : f.lines);

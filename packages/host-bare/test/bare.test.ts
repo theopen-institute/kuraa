@@ -170,6 +170,18 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(underBare).toEqual(underNode);
   });
 
+  it('keeps a workspace’s base as Node does: RocksDB loaded, two devices replicating, settled, opened again (0504)', () => {
+    const probe = (cmd: string, file: string) => {
+      const out = execFileSync(cmd, [join(HERE, '../dist', file), ...(cmd === BARE ? [`KURAA_PROBE_DIR=${temp('kuraa-base-')}`] : [])], { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_DIR: temp('kuraa-base-') } });
+      return JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, unknown>;
+    };
+    const underNode = probe(process.execPath, 'policy-base-probe.cjs');
+    const underBare = probe(BARE, 'policy-base-probe.bundle');
+    const order = ['genesis', 'add', 'phone: grant bo'];
+    expect(underNode).toEqual({ laptop: order, phone: order, settled: [3, 3], phoneWrites: true, reopened: { sameKey: true, order, settled: 3 } });
+    expect(underBare).toEqual(underNode);
+  });
+
   // Where Kokoro's model is on this computer (as kokoro.test.ts asks it); in French too where its other languages are.
   it.runIf(kokoroDir())('says a passage with Kokoro as Node does, ONNX Runtime loaded and espeak run under Bare (0367)', () => {
     const languages = languagesDir();

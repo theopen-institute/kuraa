@@ -1001,6 +1001,13 @@ export const S = {
     startAfreshAbout: 'Or carry on with this copy as your own workspace, history and all.',
     startAfreshAsk: 'Start afresh with this copy as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
     startAfreshButton: 'Start afresh',
+    /** 0504: changes to who is in it and what they may do, not settled for long. */
+    unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
+    unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
+    unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
+    settleAgain: 'Begin settling again…',
+    settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
+    settleAgainButton: 'Begin again',
     noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed while it was offline.`,
     renameAsk: 'What should this device be called? Your other devices and everyone in your workspaces will see it.',
     rename: 'Rename this computer…',

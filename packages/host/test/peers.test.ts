@@ -1949,3 +1949,76 @@ describe('reaching each other however the networks are (0053)', () => {
     await until(async () => (await d.host.peers!.status()).devices.every((x) => !x.online && x.lastSeen !== null), 20_000, 'the server gone, and when it was last seen');
   });
 });
+
+describe('the policy settled in the workspace’s base (0504)', () => {
+  it('made by the owner’s device; a device let in writes to it, both work the policy out from one order, and a change settles', async () => {
+    const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+    dirs.push(people);
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await start(repo(), { person: ada });
+    const idA = a.host.peers!.node.identity;
+    await until(async () => !!(await idA.baseRecord()), 15_000, 'the base made on Ada’s device');
+    const base = (await idA.baseRecord())!.subject;
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    signingKeys.set(dirB, crypto.keyPair());
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    const b = await start(dirB, { person: bo });
+    const idB = b.host.peers!.node.identity;
+    const bKey = b.host.peers!.node.myKey;
+    // Bo's device opens the same base, names its log there, and once its join is in the order, writes to it.
+    await until(async () => (await idB.baseOrder())?.base === base, 15_000, 'Bo’s device reads the base');
+    const writes = (o: Awaited<ReturnType<typeof idA.baseOrder>>) => !!o?.records.some((r) => r.kind === 'signs' && r.by === bKey && r.writer);
+    await until(async () => writes(await idA.baseOrder()) && writes(await idB.baseOrder()), 15_000, 'Bo’s device’s log named in the order');
+    await until(async () => !!(await idB.baseOrder())?.records.some((r) => r.kind === 'policy' && r.op?.t === 'join'), 15_000, 'Bo’s join in the order');
+    // Ada's change reaches Bo's device in the order, and settles.
+    await a.host.peers!.setRole(bo.id, 'admin');
+    const role = async (h: RunningHost, id: string) => (await h.host.peers!.people()).people.find((p) => p.id === id)?.role ?? null;
+    await until(async () => (await role(b, bo.id)) === 'admin', 15_000, 'Bo an admin on his device');
+    await until(async () => {
+      const [x, y] = [await idA.baseOrder(), await idB.baseOrder()];
+      return !!x && !!y && x.settled === x.records.length && y.settled === y.records.length && x.records.map((r) => r.sig).join() === y.records.map((r) => r.sig).join();
+    }, 20_000, 'one order on both, all of it settled');
+  });
+
+  it('begun again by the owner, from Settings: a new base carrying the order on, the other device following it; not by another', async () => {
+    const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+    dirs.push(people);
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const a = await start(repo(), { person: ada });
+    const idA = a.host.peers!.node.identity;
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    signingKeys.set(dirB, crypto.keyPair());
+    await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    const b = await start(dirB, { person: bo });
+    const idB = b.host.peers!.node.identity;
+    const bKey = b.host.peers!.node.myKey;
+    const writes = (o: Awaited<ReturnType<typeof idA.baseOrder>>) => !!o?.records.some((r) => r.kind === 'signs' && r.by === bKey && r.writer);
+    await until(async () => writes(await idA.baseOrder()) && writes(await idB.baseOrder()), 15_000, 'Bo’s device’s log named in the order');
+    const before = (await idA.baseRecord())!.subject;
+    const joined = (await idA.baseOrder())!.records.find((r) => r.kind === 'policy' && r.op?.t === 'join')!.sig;
+    // Bo is no owner: refused.
+    expect((await api(b, '/api/peers/settle-again', { method: 'POST' })).status).toBe(403);
+    expect((await api(a, '/api/peers/settle-again', { method: 'POST' })).status).toBe(200);
+    const after = (await idA.baseRecord())!;
+    expect(after.subject).not.toBe(before);
+    expect(after.previous).toBe(before);
+    // Bo's device follows it: the same new base, the old order carried over, its log named there too, all settled.
+    await until(async () => {
+      const [x, y] = [await idA.baseOrder(), await idB.baseOrder()];
+      if (!x || !y || x.base !== after.subject || y.base !== after.subject) return false;
+      const bNamed = y.records.some((r) => r.kind === 'signs' && r.by === bKey && r.writer && r.sig !== joined);
+      return bNamed && x.settled === x.records.length && x.records.some((r) => r.sig === joined) && y.records.some((r) => r.sig === joined);
+    }, 20_000, 'Bo’s device in the new base, the order carried on');
+    // A change made since settles there, on both.
+    await a.host.peers!.setRole(bo.id, 'admin');
+    const role = async (h: RunningHost, id: string) => (await h.host.peers!.people()).people.find((p) => p.id === id)?.role ?? null;
+    await until(async () => (await role(b, bo.id)) === 'admin', 15_000, 'Bo an admin on his device');
+    expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
+  });
+});

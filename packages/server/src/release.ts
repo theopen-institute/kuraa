@@ -13,13 +13,16 @@
 //                       release as it comes out, whatever protocol it speaks (0284)
 //   kuraa-host update   put the latest release in place, for the next start
 //   kuraa-host --version
+//   kuraa-host help [<command>]   every command of the program, or how one works (help.ts here, and the host's
+//                                 cli-topics.ts); `kuraa-host <command> --help` the same
 //   kuraa-host [server] --auto-update [...]   updating itself (selfupdate.ts, here)
 //
 // Its names (the archive kuraa-server-<version>.tar.gz, kuraa-host.mjs, ~/.kuraa/server, the
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROTOCOL, onNewerRelease, onNewerVersion, setKuraaVersion, type ReleasedHost } from '@kuraa-writer/host';
+import { PROTOCOL, closest, helpFor, helpWanted, hostTopics, onNewerRelease, onNewerVersion, setKuraaVersion, type ReleasedHost } from '@kuraa-writer/host';
+import { releaseTopics, serverTopics } from './help.js';
 import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
@@ -34,20 +37,46 @@ function done(lines: string[], code = 0): never {
   process.exit(code);
 }
 
+// Help, with every command of the program: the host's, the server's, and this release's own.
+const wanted = helpWanted(process.argv.slice(2).filter((a) => a !== '--auto-update' && a !== '--auto-update-all'));
+if (wanted) {
+  const h = helpFor(wanted, 'kuraa-host', [...hostTopics('kuraa-host'), ...serverTopics('kuraa-host server', 'server'), ...releaseTopics('kuraa-host')], {
+    intro: [`kuraa-host ${build.version}: Kuraa's host and server, in one program. With no command it is a host, serving your workspaces to the app in a browser; kuraa-host server runs it as a server, always on and headless, holding workspaces for their members.`],
+    outro: ['Its guides: docs/wiki/Running-a-host.md and docs/wiki/Servers.md, on the project’s wiki.'],
+  });
+  (h.ok ? process.stdout : process.stderr).write(h.text);
+  process.exit(h.ok ? 0 : 2);
+}
+
 try {
-  if (command === '--version') done([build.version]);
+  if (command === '--version' || command === '-v' || command === 'version') done([build.version]);
   if (command === 'install') {
     const args = process.argv.slice(3);
     const split = args.indexOf('--');
     const own = split < 0 ? args : args.slice(0, split);
+    // Its own flags alone: one typed wrong is said, not passed over (a service written without what was meant); the
+    // service's flags go after --.
+    for (let i = 0; i < own.length; i++) {
+      const a = own[i]!;
+      if (a === '--to') i++;
+      else if (a !== '--service' && a !== '--no-auto-update') {
+        const near = a.startsWith('-') ? closest(a.replace(/^-+/, ''), ['to', 'service', 'no-auto-update']) : undefined;
+        throw new Error([
+          `install takes --to <folder>, --service and --no-auto-update, not ${a}.`,
+          near ? `Did you mean --${near}?` : 'The flags the service runs it with go after --: kuraa-host install --service -- server --public-address kuraa.example.org',
+          'kuraa-host help install says more.',
+        ].join('\n[kuraa] '));
+      }
+    }
     const to = own.includes('--to') ? own[own.indexOf('--to') + 1] : undefined;
-    if (own.includes('--to') && !to) throw new Error('--to needs a folder');
+    if (own.includes('--to') && (!to || to.startsWith('-'))) throw new Error('--to needs a folder: kuraa-host install --to ~/.kuraa/server');
+    if (split >= 0 && !own.includes('--service')) throw new Error('The flags after -- are for a service: add --service (kuraa-host install --service -- …), or leave them out');
     const updates = own.includes('--no-auto-update') ? 'off' : 'on';
     done(installServer({ here, version: build.version, root: to ?? defaultServerRoot(), service: own.includes('--service'), updates, args: split < 0 ? [] : args.slice(split + 1) }));
   }
   if (command === 'update') {
     const root = installedRoot(here);
-    if (!root) throw new Error('This copy is not installed: run kuraa-host install first');
+    if (!root) throw new Error('This copy is not installed: run kuraa-host install first (kuraa-host help install), then ~/.kuraa/server/kuraa-host update');
     if (!build.repo) throw new Error('This server was built without a place to look for releases');
     const v = await updateFrom({ root, build });
     // Put in place, whatever protocol it speaks, and said if devices on this one no longer sync with it (0264).

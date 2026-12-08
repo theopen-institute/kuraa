@@ -2,8 +2,9 @@
 // 0002's hints, moved from the type to the editor module): code blocks and chips. Which blocks run, and with what, is
 // the type's `semantics.code` (0428 §3).
 import type { NodeLook } from '@kuraa-writer/prosemirror-kit';
-import type { Node as PMNode } from 'prosemirror-model';
+import type { Node as PMNode, ResolvedPos } from 'prosemirror-model';
 import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
+import { GapCursor } from 'prosemirror-gapcursor';
 import { Compartment } from '@codemirror/state';
 import type { EditorView as PMView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, type ViewUpdate, type KeyBinding } from '@codemirror/view';
@@ -88,6 +89,17 @@ export function editableChanged(view: PMView): void {
  * its header and its latest output below, which a component draws (0322); outputs
  * are not part of the document.
  */
+/**
+ * The cursor between a code block and the block beyond it (`dir` from it), where that is not somewhere to type at its
+ * edge (another code block, a table, a rule): a gap cursor there, where typing or Enter starts a paragraph. Null where
+ * text is next.
+ */
+function beside($pos: ResolvedPos, dir: 1 | -1): GapCursor | null {
+  const next = dir > 0 ? $pos.nodeAfter : $pos.nodeBefore;
+  if (!next || !(next.isAtom || next.type.spec.isolating || next.type.spec.createGapCursor)) return null;
+  return $pos.parent.contentMatchAt($pos.index()).defaultType?.isTextblock ? new GapCursor($pos) : null;
+}
+
 class CodeView implements NodeView {
   dom: HTMLElement;
   private cm: CMView;
@@ -835,7 +847,7 @@ class CodeView implements NodeView {
     const found = Selection.findFrom($target, dir, true);
     // Nothing to move to (the block starts or ends the document): make a paragraph to type in.
     if (!found) return dir > 0 ? this.exitBelow() : this.exitAbove();
-    this.view.dispatch(this.view.state.tr.setSelection(found).scrollIntoView());
+    this.view.dispatch(this.view.state.tr.setSelection(beside($target, dir) ?? found).scrollIntoView());
     this.view.focus();
     return true;
   }
@@ -844,12 +856,13 @@ class CodeView implements NodeView {
   private leaveBelow(): void {
     const pos = this.getPos();
     if (pos === undefined) return;
-    const found = Selection.findFrom(this.view.state.doc.resolve(pos + this.node.nodeSize), 1, true);
+    const $after = this.view.state.doc.resolve(pos + this.node.nodeSize);
+    const found = Selection.findFrom($after, 1, true);
     if (!found) {
       if (!this.exitBelow()) this.view.focus();
       return;
     }
-    this.view.dispatch(this.view.state.tr.setSelection(found).scrollIntoView());
+    this.view.dispatch(this.view.state.tr.setSelection(beside($after, 1) ?? found).scrollIntoView());
     this.view.focus();
   }
 

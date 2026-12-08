@@ -1397,6 +1397,8 @@ export class Hub {
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.wakeAt) h.host.peers?.node.sayWake(this.wakeAt);
       this.errors.delete(e.id);
+      // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
+      this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
       // Listed for your other computers (0376), as it opens here.
       void this.yours?.note();
     } catch (err) {
@@ -2531,6 +2533,10 @@ export class Hub {
 
   /** Open workspaces, `at` at a time (a server's start: 0099); each listed as opening until it has. */
   private async openInTurn(list: Entry[], at: number): Promise<void> {
+    // Said as it starts and once all are open (or could not be): one workspace slow to open is then not a server that
+    // seems stuck, and one that could not is plain without a `server list`.
+    if (list.length) this.log(`opening ${list.length} workspace${list.length === 1 ? '' : 's'}, ${Math.min(at, list.length)} at a time…`);
+    const began = Date.now();
     // Each listed as opening from now: waiting its turn, until its own opening is done (which takes its place).
     const done = new Map<string, () => void>();
     for (const e of list) this.opening.set(e.id, new Promise<void>((r) => done.set(e.id, r)));
@@ -2543,6 +2549,10 @@ export class Hub {
       }
     };
     await Promise.all(Array.from({ length: Math.min(at, list.length) }, worker));
+    if (!list.length || this.closing) return;
+    const failed = list.filter((e) => this.errors.has(e.id)).length;
+    const took = `${Math.round((Date.now() - began) / 100) / 10} s`;
+    this.log(failed ? `${list.length - failed} of ${list.length} workspaces open (${took}); ${failed} could not open, as said above` : list.length === 1 ? `1 workspace open (${took})` : `all ${list.length} workspaces open (${took})`);
   }
 
   /** How many joins are under way (a server's update waits for them: 0099). */

@@ -63,8 +63,8 @@ import '@kuraa-writer/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
-import { EMPTY_TOKEN, gitInUse, gitWarning, lastResort, onNewerRelease, onNewerVersion } from '@kuraa-writer/host';
+import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic } from '@kuraa-writer/host';
+import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
 import { LockHeld, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT } from './index.js';
 
@@ -80,9 +80,12 @@ export interface ServerCliOptions {
 const say = (m: string) => console.log(`[kuraa-server] ${m}`);
 
 function fail(m: string, code = 1): never {
-  console.error(`[kuraa-server] ${m}`);
+  for (const line of m.split('\n')) console.error(`[kuraa-server] ${line}`);
   process.exit(code);
 }
+
+/** Its commands, besides running it (each has a topic in help.ts). */
+export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'owner', 'unadmin'];
 
 /** A whole number flag of at least `min`, if given: refused at once rather than failing later. */
 function whole(flag: string, value: string | undefined, min = 1): number | undefined {
@@ -95,23 +98,31 @@ function whole(flag: string, value: string | undefined, min = 1): number | undef
 /** Run the server's command line on `argv` (what follows the program, and `server` where released). */
 export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Promise<void> {
   const name = o.name ?? (o.released ? 'kuraa-host server' : 'kuraa-server');
+  // Its help (help.ts): `help`, `help <command>`, `<command> --help`. A release answers `kuraa-host server --help`
+  // before this, with every command of the program; from the repository (pnpm server), here.
+  const topics = serverTopics(name, '');
+  const wanted = helpWanted(argv);
+  if (wanted) {
+    const h = helpFor(wanted, name, topics, { intro: [`${name}: Kuraa as a server, always on and headless, holding workspaces for their members. With no command it runs; its commands ask the one running.`] });
+    (h.ok ? process.stdout : process.stderr).write(h.text);
+    process.exit(h.ok ? 0 : 2);
+  }
   // What it writes (its workspaces' files, git's), for whoever runs it alone (0099).
   process.umask(0o077);
-  let parsed: ReturnType<typeof parse>;
-  try {
-    parsed = parse(argv);
-  } catch (e) {
-    fail(`${(e as Error).message}: ${name} [--data <folder>] [--public-address host[:port]] [--peer-port N] …, or ${name} join <link>, list, key`, 2);
-  }
-  const { values, positionals } = parsed;
+  const { values, positionals } = parse(argv, name, topics);
   const data = values.data ?? defaultServerData();
   const [command, ...rest] = positionals;
+  /** A command typed without what it needs: what it needs, and where to read more. */
+  function usage(m: string): never {
+    return fail(`${m}\n${name} help ${command} says more.`, 2);
+  }
 
   try {
     if (command === 'join') {
       // `-`: the link from standard input, so it is not on the command line, where others on this computer see it.
       const link = rest[0] === '-' ? (await readStdin()).trim() : rest[0];
-      if (!link) fail(`${name} join <invite link>: the workspace’s owner makes one (Workspace settings › People › Add a server…)`, 2);
+      if (!link) usage(`${name} join <invite link>: the workspace’s owner makes one (Workspace settings › People › Add a server…)`);
+      if (!/^kuraa-invite:|^https?:\/\//.test(link!)) say(`that does not look like an invite link (they begin kuraa-invite:): trying it all the same`);
       say('joining…');
       // How it is going, as it changes: each step; while copying, each tenth of each of git's stages.
       let last = '';
@@ -141,7 +152,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     }
     if (command === 'remove') {
       const id = rest[0];
-      if (!id) fail(`${name} remove <id>: the workspace's id, as ${name} list says it`, 2);
+      if (!id) usage(`${name} remove <id>: the workspace's id, as ${name} list says it`);
       await removeFromServer(id, data);
       say(`let go of ${id}: its copy here is gone. The server is still in the workspace until its owner takes it out (Workspace settings › People › the server › Remove from workspace…).`);
       process.exit(0);
@@ -172,7 +183,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     }
     if (command === 'owner' || command === 'unadmin') {
       const id = rest[0];
-      if (!id) fail(`${name} ${command} <id>: their identity's id (or its first 8 characters or more), as ${name} people says it`, 2);
+      if (!id) usage(`${name} ${command} <id>: their identity's id (or its first 8 characters or more), as ${name} people says it`);
       const full = command === 'owner' ? await ownerServer(id, data) : await unadminServer(id, data);
       say(command === 'owner' ? `${full.slice(0, 8)} is now the owner; the owner before is an admin` : `${full.slice(0, 8)} no longer has a role here`);
       process.exit(0);
@@ -207,7 +218,16 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       if (held.length) say(`ask each workspace's owner for a new link for a server (People › Add a server…), then ${name} join it: ${held.join(', ')}`);
       process.exit(0);
     }
-    if (command !== undefined) fail(`No command ${command}: ${name}, ${name} join <link>, list, status, remove <id>, key, new-key, pair [--owner], people, owner <id>, unadmin <id>`, 2);
+    if (command !== undefined) {
+      // The nearest command, if one is near; a host's command given to the server, said whose it is.
+      const near = closest(command, [...SERVER_COMMANDS, 'help']);
+      const hosts = ['invite', 'invites', 'devices', 'person', 'relay', 'fork', 'rules', 'signing-key'];
+      fail([
+        `No command "${command}".${near ? ` Did you mean ${name} ${near}?` : ''}`,
+        ...(hosts.includes(command) ? [o.released ? `${command} is the host's: kuraa-host ${command} (kuraa-host help ${command}).` : `${command} is the host's: pnpm host ${command} (pnpm host help ${command}).`] : []),
+        `Its commands: ${SERVER_COMMANDS.join(', ')}; with none, it runs. ${name} help says what each does.`,
+      ].join('\n'), 2);
+    }
   } catch (e) {
     fail((e as Error).message);
   }
@@ -272,6 +292,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
     : undefined;
+  say(`starting: its folder ${resolve(data)}${web ? `, its web side at ${web.domain}` : ''}…`);
   const started = startServer({
     data,
     host: values.host,
@@ -306,7 +327,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   server = await started.catch((e: Error) => {
     // Another server holds the folder (0121): not this version's failing, so not counted against it by the launcher.
     if (e instanceof LockHeld && o.released) uncountStart(o.released.here);
-    return fail(e.message);
+    // Why, and what to do about it where that is known: which flag names a port that is taken, or needs leave.
+    const tip = startTip(e, { '--port': String(port), '--peer-port': String(peerPort), ...(web ? { '--web-port': String(web.port ?? (web.behindProxy ? 4323 : 443)), '--http-port': String(web.httpPort ?? 80) } : {}) });
+    return fail(`could not start: ${e.message}${tip ? `\n${tip}` : ''}`);
   });
 
   say(`${o.released ? `kuraa ${o.released.build.version}, ` : ''}${runsAsService() ? 'as a service' : 'by hand'}`);
@@ -323,6 +346,10 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   // Said, not refused (0151): a server that would not start for its git would, updating itself, be put back a release.
   const problem = gitWarning();
   if (problem) say(`warning: ${problem}`);
+  // How it stands, once an hour: whoever reads its log sees it working, and how, without asking (status says it at once).
+  const up = server;
+  setInterval(() => void up.summary().then(say, (e: Error) => say(`how it stands could not be said: ${e.message}`)), 3600_000).unref();
+  say(`ready${runsAsService() ? '' : ': Ctrl+C stops it, saving everything'}. It says each member device that connects and goes, and how it stands once an hour (${name} status, at any time).`);
 
   // Save everything, then exit (for its service to start it again, after an update). A signal often comes twice
   // at once (the terminal and a supervisor): repeats are let go; a second a moment later exits at once.
@@ -347,8 +374,10 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(parts).toString('utf8');
 }
 
-function parse(argv: string[]) {
-  return parseArgs({
+function parse(argv: string[], name: string, topics: HelpTopic[]) {
+  // A command's word, for what an option typed wrong is checked against (`join --dat`: join's).
+  const command = argv[0] && !argv[0].startsWith('-') && SERVER_COMMANDS.includes(argv[0]) ? argv[0] : '';
+  return parseOrExplain({
     args: argv,
     allowPositionals: true,
     allowNegative: true,
@@ -398,5 +427,5 @@ function parse(argv: string[]) {
       'render-for': { type: 'string' },
       podman: { type: 'string' },
     },
-  });
+  }, { program: name, command, topics, say: (m) => { for (const line of m.split('\n')) console.error(`[kuraa-server] ${line}`); } });
 }

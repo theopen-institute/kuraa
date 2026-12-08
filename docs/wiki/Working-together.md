@@ -103,13 +103,14 @@ runs one and prints its key, to name in Settings (Other computers › Advanced) 
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
 nodes it knew for next time ([0050](../decisions/0050-networking-review.md)).
 
-In the app, Workspace settings' **People** lists everyone, by kind (owner, admins, members, servers),
-online or not ([0068](../decisions/0068-people-and-their-computers.md),
+In the app, Workspace settings' **People** lists the people, by role (owner, admins, members), and
+**Servers** beneath it the servers, each online or not ([0068](../decisions/0068-people-and-their-computers.md),
 [0111](../decisions/0111-people-first.md)); nothing on the list changes anything. Each opens a view of
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
 connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
 an admin, **Block…** beside someone else's (blocking its key, for good), and
-**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes
+**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, at the foot of
+People, which makes
 invite links; its **Links made here** opens the ones this computer made, under Still working, Used,
 Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
 with **Revoke**; you rename this computer from your own view, and everyone sees it by the

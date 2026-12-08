@@ -16,7 +16,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveWhoMessage, revokeKeyMessage, vouchMessage } from './records.js';
+import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveWhoMessage, keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
 import { eventHash, incept, move, moveBody, moveText, nextDigest, readEvent, resolve, rotate, vouchCounts, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { P256_KEY, ED25519_KEY, edSigner, verifyHex } from './keyKinds.js';
 import type { PresentVouch } from './present.js';
@@ -676,6 +676,16 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
   return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), identityKeyOf(p).secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
 }
 
+/**
+ * Say, as this identity, what one of its keys is among its devices where no device says so itself (0548: a browser's
+ * present key): what to call it, and the seat it signs in through (its key), signed (keyNameMessage), hex.
+ */
+export function keyNameFor(p: Person, key: string, name: string, seat: string | null = null): string {
+  if (!/^[0-9a-f]{64}$/.test(key) || (seat !== null && !/^[0-9a-f]{64}$/.test(seat))) throw new Error('Not a key');
+  if (!name.trim() || name.includes('\0') || name.length > 200) throw new Error('Not a name');
+  return crypto.sign(keyNameMessage(key, p.id, name, seat ?? ''), identityKeyOf(p).secretKey).toString('hex');
+}
+
 // A device vouched for by your identity's holder (0454) ---------------------------
 //
 // One place holds your identity; another device of yours shows three words (a `kuraa-device:` request with its
@@ -1038,7 +1048,11 @@ export function readPresentVouch(p: unknown, v: Vouched): PresentVouch | null {
   if (!/^[0-9a-f]{128}$/.test(x.proof) || !/^[0-9a-f]{128}$/.test(x.keyProof)) return null;
   const m = vouchMessage(x.key, v.id, v.name);
   if (!verifyHex(v.personKey, m, x.proof) || !crypto.verify(m, Buffer.from(x.keyProof, 'hex'), Buffer.from(x.key, 'hex'))) return null;
-  return { key: x.key, person: v.id, personKey: v.personKey, name: v.name, proof: x.proof, keyProof: x.keyProof };
+  // What it is among their devices, where the identity said (0548): kept only as it signed it, else left out.
+  const seat = typeof x.seat === 'string' && /^[0-9a-f]{64}$/.test(x.seat) ? x.seat : undefined;
+  const named = typeof x.keyName === 'string' && x.keyName.trim() && !x.keyName.includes('\0') && x.keyName.length <= 200 && typeof x.keyNameProof === 'string' && /^[0-9a-f]+$/.test(x.keyNameProof)
+    && verifyHex(v.personKey, keyNameMessage(x.key, v.id, x.keyName, seat ?? ''), x.keyNameProof);
+  return { key: x.key, person: v.id, personKey: v.personKey, name: v.name, proof: x.proof, keyProof: x.keyProof, ...(named ? { keyName: x.keyName!, ...(seat ? { seat } : {}), keyNameProof: x.keyNameProof! } : {}) };
 }
 
 // This computer's signing key, for this person (0035) ---------------------------
@@ -1151,7 +1165,8 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
  * null: not known); and their keys revoked, or left behind when their identity was recovered (cut).
  */
 export interface KeysKnown {
-  keys: { key: string; names: string[]; held: boolean; seen: number | null }[];
+  /** `within`: the seat a browser's key signs in through (its key), as its person's identity said (0548); null: not said. */
+  keys: { key: string; names: string[]; held: boolean; seen: number | null; within?: string | null }[];
   cut: string[];
   /** Keys revoked, by which of the identity's keys, with the names of the devices that signed with them (0454). */
   revoked?: { key: string; by: string; names: string[] }[];
@@ -1159,11 +1174,11 @@ export interface KeysKnown {
 
 /** What several workspaces know of a person's keys (KeysKnown), as one: names together, held if any says so, the latest seen. */
 export function keysTogether(all: KeysKnown[]): KeysKnown {
-  const keys = new Map<string, { key: string; names: string[]; held: boolean; seen: number | null }>();
+  const keys = new Map<string, { key: string; names: string[]; held: boolean; seen: number | null; within?: string | null }>();
   for (const k of all.flatMap((a) => a.keys)) {
     const had = keys.get(k.key);
     keys.set(k.key, had
-      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen) }
+      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen), within: had.within ?? k.within ?? null }
       : { ...k, names: [...new Set(k.names)] });
   }
   const revoked = new Map<string, { key: string; by: string; names: string[] }>();
@@ -1186,9 +1201,10 @@ export interface PersonInfo {
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
-   * one of them was last seen (ms; null: not known) (0433).
+   * one of them was last seen (ms; null: not known) (0433). A browser's key, which no device signs with, by what your
+   * identity said it is, and `within`: the seat it signs in through (its key; null: not said) (0548).
    */
-  keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; seen: number | null }[];
+  keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; seen: number | null; within: string | null }[];
   /**
    * This computer's signing key was revoked by your identity (0433: removed from another of your devices), as revoked.json
    * here or any workspace's records say: signing in again (POST /api/person/again) gives it a new one.
@@ -1211,7 +1227,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   return {
     signing,
     identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: p.secretKey ? identityHome(file) : null, only: !!p.secretKey && p.only === true },
-    keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null })),
+    keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
   };
 }

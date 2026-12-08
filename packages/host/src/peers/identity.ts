@@ -70,7 +70,7 @@ export const HELD_HERE = 'A server keeps the key that signs for you here, so it 
 const NO_POLICY = 'This workspace has no policy yet';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
+type Decided = { held?: true; keyName?: string; seat?: string; keyNameProof?: string; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
 
 /** The kinds of record that say which secret counts (0517): secrets, and the marks the base orders them by. */
 const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
@@ -512,11 +512,12 @@ export class Identity {
    * with the devices that sign with it and their names, and whether a server holds it (0174); and their keys revoked
    * or left behind (cut), whose devices are out.
    */
-  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
+  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; said: { name: string; seat: string | null } | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
     const list = await this.records();
     const w = this.who(list);
-    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean }>();
-    for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key) });
+    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; said: { name: string; seat: string | null } | null }>();
+    // `said`: what the identity said the key is (0548), where it did.
+    for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key), said: w.keyNames.get(key) ?? null });
     for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
     const cut = [...w.cut.keys()].filter((k) => w.formerly.get(k)?.key === person);
     // Revoked, by which of the identity's keys (0454: a recovery undoes what the key it replaces revoked, where asked).
@@ -1005,8 +1006,26 @@ export class Identity {
   /** Say in this workspace that a present key is its person's (0174, step 2): their identity's word and the key's own, given. */
   async passVouch(v: PresentVouch): Promise<void> {
     if (!(await this.workspace())) return;
-    if ((await this.records()).some((r) => r.kind === 'vouch' && r.subject === v.key && r.person === v.person && r.personKey === v.personKey && r.name === v.name && !r.held)) return;
-    await this.decide('vouch', v.key, { person: v.person, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: v.keyProof });
+    // Said already; and said with what it is (0548), where this one says nothing of it, so as not to unsay it.
+    const named = (r: MemberRecord) => (v.keyName === undefined || (r.keyName === v.keyName && r.seat === v.seat));
+    if ((await this.records()).some((r) => r.kind === 'vouch' && r.subject === v.key && r.person === v.person && r.personKey === v.personKey && r.name === v.name && !r.held && named(r))) return;
+    const keyName = v.keyName !== undefined && v.keyNameProof ? { keyName: v.keyName, ...(v.seat ? { seat: v.seat } : {}), keyNameProof: v.keyNameProof } : {};
+    await this.decide('vouch', v.key, { person: v.person, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: v.keyProof, ...keyName });
+  }
+
+  /**
+   * Say what one of a person's keys is among their devices (0548: a browser approved before its name was signed), by
+   * their identity's word (`proof`, keyNameMessage, by `personKey`): the vouch for it said again with it, as it was
+   * signed. Whether it was said: not where no vouch by that key of the identity is here (nor one held by a server), or
+   * one says so already.
+   */
+  async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<boolean> {
+    if (!(await this.workspace())) return false;
+    const vs = (await this.records()).filter((r) => r.kind === 'vouch' && r.subject === key && r.person === person && r.personKey === personKey && !r.held);
+    const v = vs.reduce<MemberRecord | null>((a, b) => (!a || b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a), null);
+    if (!v || (v.keyName === name && (v.seat ?? null) === seat)) return false;
+    await this.decide('vouch', key, { person, personKey, name: v.name!, proof: v.proof!, keyProof: v.keyProof!, keyName: name, ...(seat ? { seat } : {}), keyNameProof: proof });
+    return true;
   }
 
   /**

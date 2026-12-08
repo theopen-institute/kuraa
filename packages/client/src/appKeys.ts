@@ -1,7 +1,7 @@
 // The app's own keys (App.vue's), a mouse's back and forward buttons, and what the desktop app's own menu asks of the
 // page. While a dialog is open, what would act on the page beneath it waits.
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
-import { dialogOpen } from './focus.js';
+import { dialogOpen, dialogsOpen } from './focus.js';
 import { APP_KEYS, backspaceGoesBack, keyMatches, typesText } from './keys.js';
 import { handedOn } from './shortcuts.js';
 import type * as L from './layout.js';
@@ -39,7 +39,7 @@ export interface AppKeysContext {
   /** The active pane split right or down (0489). */
   splitPane: (side: 'right' | 'down') => void;
   goTab: (dir: -1 | 1, group?: string) => void;
-  /** A workspace's key (0532): that workspace opened; true where it was one. */
+  /** A workspace's key (0532): that workspace opened; true where it was one. Settings too, open alone (0552). */
   workspaceKey: (e: KeyboardEvent) => boolean;
   /** The last file action undone, or done again (0397); whether there was one. */
   fileUndo: (redo: boolean) => boolean;
@@ -62,7 +62,8 @@ export function useAppKeys(ctx: AppKeysContext) {
   }
 
   // ⌘, (Ctrl+,) opens Settings, at You (0483), as ⌥⌘, does; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
-  // searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait.
+  // searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait,
+  // but for the workspaces' keys in Settings (0552).
   const onKey = (e: KeyboardEvent) => {
     // A key handed to an editor as its module's own (0526) is the editor's alone.
     if (e.defaultPrevented || handedOn(e)) return;
@@ -73,6 +74,9 @@ export function useAppKeys(ctx: AppKeysContext) {
     } else if (k(APP_KEYS.help) && (helpOpen.value || !dialogOpen())) {
       e.preventDefault();
       ctx.toggleHelp();
+    } else if (ctx.settingsOpen.value && dialogsOpen() === 1 && ctx.workspaceKey(e)) {
+      // A workspace's key in Settings, nothing over it (0552): that workspace opened, Settings staying open on it, so
+      // several workspaces' settings are changed one after another.
     } else if (dialogOpen()) {
       // Keys for the page wait while a dialog is open.
     } else if (k(APP_KEYS.preferences)) {

@@ -1859,6 +1859,9 @@ export const S = {
     noDocument: 'Open a document to change its settings.',
     documentNone: 'This kind of document has no settings of its own.',
     noWorkspace: 'Open a workspace to change its settings.',
+    /** At the foot of the list (0552): another workspace opened, Settings staying open on it. */
+    switchWorkspace: 'Workspace',
+    switchWorkspaceTitle: (key: string | null) => `Open another workspace, Settings staying open on it.${key ? ` Its key (${key} for the first) does the same.` : ''}`,
     name: 'Name',
     components: 'Components',
     /** Beneath Document in the list, with none open. */

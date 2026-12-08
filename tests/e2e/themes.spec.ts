@@ -308,7 +308,7 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
       await page.getByTestId(`theme-scheme-${c}`).click();
     };
     // The system's to start with: light, as the system is.
-    await expect(theme.getByTestId('theme-scheme')).toHaveText('Appearance · As the system has it');
+    await expect(theme.getByTestId('theme-scheme')).toHaveText('Appearance · System');
     expect(await token(page, '--bg')).toBe('#fbfaf8');
 
     // Dark, the system light: the app's own dark colours, every one, and the page's controls dark too.

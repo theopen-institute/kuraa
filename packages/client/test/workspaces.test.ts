@@ -53,7 +53,7 @@ describe('a workspace being copied here', () => {
   });
 });
 
-describe('a workspace taken off the hub since its list was read (0532)', () => {
+describe('a workspace taken off the hub since its list was read (0536)', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();

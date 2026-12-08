@@ -1,4 +1,4 @@
-# 0532 · A quiet console: a gone workspace let go, nothing found said as nothing
+# 0536 · A quiet console: a gone workspace let go, nothing found said as nothing
 
 > Asked by the owner (2026-12-08), of a browser signed in to a server whose console was full of errors: *"Why does
 > console show so many errors?"*, then *"yes, do all of it"*.

@@ -11,14 +11,13 @@
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
 // the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388).
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
-import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
 import { OPEN_AS, isInnate, type DocumentSet, type Filter, type OpenAs, type Property } from './set.js';
-import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
+import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
-import SetSort from './SetSort.vue';
 import { ADD_ITEM, SAVE_SET, SET } from './routes.js';
 import { setKnown, takeJustMade } from './store.js';
 import { S } from './strings.js';
@@ -183,10 +182,79 @@ const above = computed(() => {
 const views = computed(() => tab.folderViews());
 const summary = computed(() => S.summary(items.value.length, rows.value.length));
 
-// The toolbar's parts, open or not.
-const showFilters = ref(false);
-const showColumns = ref(false);
-const showSort = ref(false);
+// The toolbar's parts (0535): Filter and Columns each drop down from its button, a popover of the window's (closed by
+// Escape, a press outside, the button again, or another opened); Sort is a menu of the fields and which way.
+type Part = 'filters' | 'columns';
+const filterButton = ref<HTMLButtonElement>();
+const columnsButton = ref<HTMLButtonElement>();
+const sortButton = ref<HTMLButtonElement>();
+/** The part dropped down, and the popover's element it is drawn into while it is. */
+const dropped = ref<Part | null>(null);
+const dropTarget = shallowRef<HTMLElement | null>(null);
+const sorting = ref(false);
+let drop: WindowTransient | null = null;
+function toggle(part: Part) {
+  const was = drop?.open() ? dropped.value : null;
+  drop?.close();
+  if (was !== part) void dropDown(part);
+}
+async function dropDown(part: Part) {
+  const button = part === 'filters' ? filterButton.value : columnsButton.value;
+  if (!button) return;
+  dropped.value = part;
+  const shown = ctx.window.popover(button, (el) => {
+    dropTarget.value = el;
+    return () => (dropTarget.value = null);
+  }, { label: part === 'filters' ? S.filter : S.columns, testid: `set-${part}-drop`, className: 'sets-drop', owner: () => button });
+  drop = shown;
+  void shown.closed.then(() => {
+    if (drop !== shown) return;
+    drop = null;
+    dropped.value = null;
+  });
+  // Placed again once its part is drawn in it, at the size it then has.
+  await nextTick();
+  shown.move();
+}
+onBeforeUnmount(() => drop?.close());
+/** Sort's menu: the folder's order or a field, then (sorted) which way, said as that kind of value reads (0175). */
+async function sortMenu() {
+  const s = set.value;
+  const button = sortButton.value;
+  if (!s || !button) return;
+  const sort = s.list.sort;
+  const fields: { key: string; name: string; kind: FilterKind }[] = [
+    { key: 'title', name: S.title, kind: 'title' },
+    ...s.properties.map((p) => ({ key: p.key, name: p.name, kind: p.type as FilterKind })),
+  ];
+  // A sort on a field the set has no column for (its file written by hand): kept, as it was written.
+  if (sort && !fields.some((f) => f.key === sort.key)) fields.push({ key: sort.key, name: sort.key, kind: 'text' });
+  const kind = fields.find((f) => f.key === sort?.key)?.kind ?? 'text';
+  const put = (next: DocumentSet['list']['sort']) => change({ list: { sort: next } });
+  const items: WindowMenuItem[] = [
+    { label: S.folderOrder, checked: !sort, title: S.folderOrderHelp, testid: 'set-sort-key:', run: () => sort && put(null) },
+    ...fields.map((f, i) => ({
+      label: f.name,
+      checked: sort?.key === f.key,
+      divided: i === 0,
+      title: S.sortHelp,
+      testid: `set-sort-key:${f.key}`,
+      run: () => sort?.key !== f.key && put({ key: f.key, descending: sort?.descending ?? false }),
+    })),
+    ...(sort
+      ? S.orderWords(kind).map((label, i) => ({
+          label,
+          checked: sort.descending === (i === 1),
+          divided: i === 0,
+          testid: `set-sort-order:${i ? 'descending' : 'ascending'}`,
+          run: () => sort.descending !== (i === 1) && put({ ...sort, descending: i === 1 }),
+        }))
+      : []),
+  ];
+  sorting.value = true;
+  await ctx.window.menu(button, items);
+  sorting.value = false;
+}
 function updateFilters(filters: Filter[], now: boolean) {
   change({ list: { filters } }, now);
 }
@@ -250,7 +318,7 @@ function took() {
   items.value = withWriting(r.items);
   // A set just made here, with no columns yet: its columns, to choose them. Only then: one left without columns
   // opens as its list, the columns behind their button.
-  if (first && takeJustMade(folder) && r.set && !r.set.properties.length) showColumns.value = true;
+  if (first && takeJustMade(folder) && r.set && !r.set.properties.length) void nextTick(() => dropDown('columns'));
   first = false;
   failed.value = null;
 }
@@ -545,9 +613,9 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
 
     <template v-else-if="set">
       <div class="sets-tools">
-        <button type="button" :aria-expanded="showFilters" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="showFilters = !showFilters">{{ S.filters(set.list.filters.length) }}</button>
-        <button type="button" :aria-expanded="showColumns" data-testid="set-columns-toggle" @click="showColumns = !showColumns">{{ S.columns }}</button>
-        <button type="button" :aria-expanded="showSort" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="showSort = !showSort">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
+        <button ref="filterButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'filters'" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="toggle('filters')">{{ S.filters(set.list.filters.length) }}</button>
+        <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
+        <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
         <!-- Where a document clicked opens (0490): as a page, or in a peek over it, as Notion's databases offer. -->
         <label class="sets-open-as" :title="S.openAsHelp">
           {{ S.openAs }}
@@ -556,9 +624,10 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           </select>
         </label>
       </div>
-      <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" @close="showFilters = false" />
-      <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" @close="showSort = false" />
-      <SetColumns v-if="showColumns" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" @close="showColumns = false" />
+      <Teleport v-if="dropTarget" :to="dropTarget">
+        <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
+        <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" />
+      </Teleport>
 
       <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
         <div class="sets-row sets-rows-head" role="row" data-testid="set-head">

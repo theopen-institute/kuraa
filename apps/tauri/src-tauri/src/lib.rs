@@ -48,6 +48,8 @@ mod strings;
 #[cfg(desktop)]
 mod testing;
 #[cfg(desktop)]
+mod trash;
+#[cfg(desktop)]
 mod tray;
 #[cfg(desktop)]
 mod updates;

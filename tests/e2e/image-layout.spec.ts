@@ -274,3 +274,76 @@ test('an image turned a quarter at a time, its crop turned with it', async ({ pa
   await expect.poll(shape).toBeCloseTo(1, 1);
   expect(readFileSync(file.replace(/report\.md$/, 'report.md.files/blue.png'))).toEqual(png(400, 200));
 });
+
+test('an image copied gives other apps its picture as shown; pasted into this workspace it is the same file, else a copy (0543)', async ({ page }) => {
+  const { dir } = await open(page, '# Report\n\nAbove.\n\n![The coast](report.md.files/blue.png){width=50% rotate=90 crop="0% 50% 0% 0%"}\n\nBelow.\n');
+  const other = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path: `${dir}/later/other.md`, content: '# Other\n\nHere:\n' }),
+  });
+  expect(other.status).toBe(201);
+  const editor = page.getByTestId('editor');
+  const image = editor.getByTestId('image');
+  await expect(image.locator('img')).toHaveAttribute('src', /^blob:/);
+
+  // The clipboard stood in for, alike in every engine: what is written to it kept, to read back.
+  await page.evaluate(() => {
+    const w = window as unknown as { written: Promise<Record<string, Blob>> | null };
+    w.written = null;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        write: (items: ClipboardItem[]) => {
+          const item = items[0]!;
+          w.written = Promise.all(item.types.map(async (t) => [t, await item.getType(t)] as const)).then(Object.fromEntries);
+          return w.written.then(() => undefined);
+        },
+      },
+    });
+  });
+  await image.locator('img').click();
+  const now = await editor.evaluate((el) => {
+    const data = new DataTransfer();
+    // The data set on the event, not given to it: Firefox empties what a page gives a ClipboardEvent it makes.
+    el.dispatchEvent(Object.defineProperty(new ClipboardEvent('copy', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+    return { html: data.getData('text/html'), text: data.getData('text/plain') };
+  });
+  // At once: what Kuraa reads back, and its Markdown as text.
+  expect(now.html).toContain('data-kuraa-image');
+  expect(now.text).toBe('![The coast](report.md.files/blue.png)');
+  // Then its picture: a PNG, turned and cropped as shown (400 × 200 turned is 200 × 400; half its width cut), in the HTML too.
+  const written = await page.evaluate(async () => {
+    const got = await (window as unknown as { written: Promise<Record<string, Blob>> }).written;
+    const bitmap = await createImageBitmap(got['image/png']!);
+    return { types: Object.keys(got).sort(), png: got['image/png']!.type, size: [bitmap.width, bitmap.height], html: await got['text/html']!.text() };
+  });
+  expect(written.types).toEqual(['image/png', 'text/html', 'text/plain']);
+  expect(written.png).toBe('image/png');
+  expect(written.size).toEqual([100, 400]);
+  expect(written.html).toMatch(/^<img src="data:image\/png;base64,/);
+  expect(written.html).toContain('&quot;print&quot;:&quot;');
+
+  // Pasted into a document in another folder of this workspace: the same file, placed as it was; no dialog, no copy.
+  await page.getByTestId(`file:${dir}/later/other.md`).click();
+  await editor.locator('p', { hasText: 'Here:' }).click();
+  await page.keyboard.press('End');
+  const paste = (html: string) => editor.evaluate((el, html) => {
+    const data = new DataTransfer();
+    data.setData('text/html', html);
+    el.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, html);
+  await paste(written.html);
+  const otherFile = join(E2E.dir, dir, 'later', 'other.md');
+  await expect.poll(saved(otherFile)).toContain('Here:![The coast](../report.md.files/blue.png){width=50% rotate=90 crop="0% 50% 0% 0%"}');
+  await expect(editor.getByTestId('image').locator('img')).toHaveAttribute('src', /^blob:/);
+  await expect(page.getByTestId('add-images')).toHaveCount(0);
+
+  // From another workspace (its file's bytes not this one's): its picture, as shown, added as any pasted image is.
+  await paste(written.html.replace(/&quot;print&quot;:&quot;[^&]*&quot;/, '&quot;print&quot;:&quot;0:0&quot;'));
+  const dialog = page.getByTestId('add-images');
+  await expect(dialog.getByTestId('add-image-alt')).toHaveValue('The coast');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(saved(otherFile)).toMatch(/!\[The coast\]\(other\.md\.files\/blue\.png\)\{width=50%\}/);
+});

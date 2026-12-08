@@ -139,7 +139,11 @@ shows all of it); the picture file is kept whole and the crop written beside its
 right, bottom, left), so it can be changed or taken away later, and every export shows it cropped (Word by its own
 crop, so it can be uncropped there too) ([decision 0448](../decisions/0448-images-cropped-the-picture-kept-whole.md)).
 **Rotate** turns it a quarter clockwise each time (`rotate=90`), its crop turning with it, the picture file again kept
-as it is ([decision 0449](../decisions/0449-images-turned-a-quarter-at-a-time.md)). The formatting bar's
+as it is ([decision 0449](../decisions/0449-images-turned-a-quarter-at-a-time.md)).
+Copy a selected image (⌘C, or ⌘X to cut it) to paste it elsewhere: another app gets its picture as you see it, cropped
+and turned; another document of the same workspace gets the same file again, sized, cropped and described as it was;
+a document of another workspace gets a copy of its picture, through the images dialog
+([decision 0543](../decisions/0543-an-image-copied.md)). The formatting bar's
 **Colour** gives selected text one of nine colours, or a background in one, and **Alignment** sets the selected
 paragraphs left, centred, right or justified. The file keeps them as named classes on Pandoc's spans and divs
 (`[words]{.red}`, `[words]{.yellow-background}`, `::: text-center`), the theme decides how each colour looks, light
@@ -369,7 +373,11 @@ beside Sort, says where: as a **Page** (in place of the set), in a **Side peek**
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
 buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again
-([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). The set is kept in the folder's
+([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). Where its columns don't fit the width there is (a phone, a
+narrow pane), the list is no table to scroll across: each document is its title, the first checkbox column before it, and
+its values after it as they read (a choice or tags as themselves, a checkbox's name where it is checked, the others
+named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all its fields, to change any
+([0546](../decisions/0546-a-set-that-does-not-fit-is-a-list.md)). The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 

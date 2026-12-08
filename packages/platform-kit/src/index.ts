@@ -384,6 +384,16 @@ export interface KeyStoreService {
   remove(name: string): Promise<void>;
 }
 
+/**
+ * The system's Trash (0541: the Trash on a Mac, the Recycle Bin on Windows, the freedesktop trash on Linux), the app's
+ * own: a file or folder moved there, for the person to take back from it as they take back anything else. The host's
+ * side only: where a device offers none, the host keeps what it puts away itself.
+ */
+export interface TrashService {
+  /** The file or folder at this absolute path moved to the Trash; thrown where it could not be. */
+  put(path: string): Promise<void>;
+}
+
 /** This device's registration for waking by push (0400): the app's wake relay, its push token, its environment. */
 export interface WakeRegistration {
   /** The wake relay the app was built for (https): a server holding the app's push key. */
@@ -422,6 +432,7 @@ export interface PlatformServices {
   keyStore: KeyStoreService;
   wake: WakeService;
   dragOut: DragOutService;
+  trash: TrashService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -461,6 +472,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   wake: { sides: ['host'], anyPage: false, label: 'waking by push' },
   // Files of the computer the app is on: for the pages of its own host alone, whose workspaces are there.
   dragOut: { sides: ['page'], anyPage: false, label: 'dragging files to other apps' },
+  trash: { sides: ['host'], anyPage: false, label: "the system's Trash" },
 });
 
 /** The version this catalog speaks of a service (POINTS' `platform.<name>`): '1.1'. */
@@ -666,6 +678,9 @@ const FROM_CALLS: {
       }),
   }),
   // Said and forgotten: a drag the app could not take out of the page stays the page's.
+  trash: (call) => ({
+    put: async (path) => void (await call('put', String(path))),
+  }),
   dragOut: (call) => ({
     carry: (paths) => void call('carry', paths.map(String)).catch(() => undefined),
     end: () => void call('end').catch(() => undefined),

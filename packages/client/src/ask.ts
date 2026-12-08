@@ -102,8 +102,8 @@ export function askText(message: string, value = '', ok?: string): Promise<strin
 }
 
 /** Ask a yes/no question with a box to tick beneath ("Don't ask again"): whether yes, and whether ticked. */
-export async function askConfirmChecked(message: string, ok: string, check: string): Promise<{ yes: boolean; checked: boolean }> {
-  const said = await open(message, { ok, check });
+export async function askConfirmChecked(message: string, ok: string, check: string, danger = false): Promise<{ yes: boolean; checked: boolean }> {
+  const said = await open(message, { ok, check, danger });
   return { yes: said !== null, checked: said === 'checked' };
 }
 

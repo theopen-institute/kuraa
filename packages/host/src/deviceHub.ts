@@ -176,6 +176,8 @@ export class DeviceHub {
   /** Theirs closed while memory was short (0479): still signed in, started again by `wake`. */
   private readonly asleep = new Set<string>();
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The person whose window is in front (`front`): theirs is not closed while memory is short. */
+  private inFront: string | undefined;
   /** Theirs starting as the window's hub has (ensure): `settled` waits for it. */
   private othersStarting: Promise<void> = Promise.resolve();
   /** Stopped: nothing starts again. */
@@ -276,11 +278,23 @@ export class DeviceHub {
     });
   }
 
-  /** Someone new signed in beside the others (0479, step 5): their hub started on a folder of their own, for its welcome. */
+  /**
+   * Someone new signed in beside the others (0479, step 5): their hub started on a folder of their own, for its welcome.
+   * Where someone new is signed in already and has not said who they are, theirs again (their hub started where it was
+   * closed, their window shown), never a second.
+   */
   signInNew(): Promise<{ folder: string; hub: RunningHub }> {
     return this.inTurn(async () => {
       const people = this.o.people;
       if (!people) throw new Error('This device keeps one person alone');
+      const waiting = people.alsoSignedIn().find((f) => !people.isSomeone(f));
+      if (waiting !== undefined) {
+        this.asleep.delete(waiting);
+        const hub = await this.startOther(waiting);
+        this.o.log(`someone new signed in beside the others already, not yet made: ${waiting}`);
+        this.o.show?.(waiting);
+        return { folder: waiting, hub };
+      }
       const folder = await people.signInNew();
       this.o.log(`someone new signed in beside the others: ${folder}`);
       return { folder, hub: await this.startOther(folder) };
@@ -307,6 +321,26 @@ export class DeviceHub {
         this.o.log(`after signing out ${folder || 'the first person'}: ${(e as Error).message}`);
       }
     });
+  }
+
+  /**
+   * Someone new signed in beside the others who has not said who they are (step 5) signed out: they have nothing to keep
+   * or let go of, so nothing is asked. Refused for anyone made.
+   */
+  async signOutNew(folder: string): Promise<void> {
+    const people = this.o.people;
+    if (!people?.alsoSignedIn().includes(folder) || people.isSomeone(folder)) throw new Error('Only someone new, not yet made, is signed out without being asked how');
+    await this.signOutAlso(folder);
+  }
+
+  /**
+   * The person whose window is in front (0479): theirs is not closed while memory is short, and is started again now
+   * where it was. Their hub, where it runs; null for the window's person, whose is `current`.
+   */
+  async front(folder: string): Promise<RunningHub | null> {
+    this.inFront = folder;
+    if (this.asleep.has(folder)) await this.wake(folder);
+    return this.others.get(folder) ?? null;
   }
 
   /** Start again the hubs closed while memory was short (0479): one person's, or everyone's. */
@@ -500,7 +534,8 @@ export class DeviceHub {
 
   /**
    * Memory short (0401, 0479): the hubs of those beside the window's person closed (every edit written and committed),
-   * still signed in, and started again once memory has not been short for a while (or by `wake`).
+   * still signed in, and started again once memory has not been short for a while (or by `wake`). The hub of the person
+   * whose window is in front is kept: it is the one being used.
    */
   private async sleepOthers(): Promise<void> {
     clearTimeout(this.wakeTimer);
@@ -509,6 +544,7 @@ export class DeviceHub {
     this.wakeTimer.unref?.();
     await this.inTurn(async () => {
       for (const [folder, h] of [...this.others]) {
+        if (folder === this.inFront) continue;
         this.others.delete(folder);
         this.asleep.add(folder);
         await h.close().catch((e: Error) => this.o.log(`closing ${folder || 'the first person'}’s hub for memory: ${e.message}`));

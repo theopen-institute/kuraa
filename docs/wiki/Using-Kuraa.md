@@ -396,7 +396,7 @@ add them where **＋** would make a new document ([decision 0482](../decisions/0
 **Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
 **Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
 typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
-([decision 0509](../decisions/0509-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
+([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
 changed, and ⇧⌘Z does it again ([decision 0397](../decisions/0397-undo-for-files.md)).
 

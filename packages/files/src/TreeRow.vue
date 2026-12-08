@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// One row of the file tree, a folder or a file, at its level: the rows are one list (0509), reka-ui's tree's, which
+// One row of the file tree, a folder or a file, at its level: the rows are one list (0512), reka-ui's tree's, which
 // gives each its place among the others for the keyboard and the screen reader (`TreeItem`); what a row shows and does
 // is the tree's own (FilesView.vue has the keys and the drags). Folders' and files' rows in their folder's order (0093:
 // as arranged, where it has one; else folders, then files by name); documents by title, other files by filename.

@@ -2,7 +2,7 @@
 // through, and what each row can do. The folders and their order are the
 // workspace's (@kuraa-writer/feature-kit/workspace, 0426 H2), as every view of
 // them has them; this module adds what only the tree's own view uses. The rows are
-// drawn as one list by reka-ui's tree (0509), which moves the focus through them;
+// drawn as one list by reka-ui's tree (0512), which moves the focus through them;
 // what they do is the tree's own.
 import type { ComputedRef, InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa-writer/feature-kit';
@@ -127,7 +127,7 @@ export type TreeAction = { kind: 'expand' | 'collapse' | 'open' | 'show' | 'rena
 
 /**
  * The tree's own keys, those reka-ui's tree has not (it moves with ↑ ↓ Home End, goes into and out of folders with →
- * and ←, which open and close them, and goes to a row by its name's first letters, 0509): Enter (or Space) opens a
+ * and ←, which open and close them, and goes to a row by its name's first letters, 0512): Enter (or Space) opens a
  * file, or opens and closes a folder (shows a whole one, 0149); F2 renames; Delete deletes; Shift+F10 (or the menu
  * key) shows its menu; Alt+↑ and Alt+↓ move it up and down its folder (0093). Null if the key does nothing here.
  */

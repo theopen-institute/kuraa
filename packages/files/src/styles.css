@@ -47,7 +47,7 @@
 .files-tree-file.files-untitled .files-tree-name { color: var(--muted); font-style: italic; }
 .files-tree-dir-row { position: relative; }
 .files-tree-dir.files-drop-target > .files-tree-dir-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
-/* What is in the folder a drop would go into: the rows shown in it (one list, 0509, each folder's rows no longer in its own). */
+/* What is in the folder a drop would go into: the rows shown in it (one list, 0512, each folder's rows no longer in its own). */
 .files-tree li.files-drop-inside { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .files-tree-scroll.files-drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
 .files-tree .files-dragging { opacity: 0.45; }

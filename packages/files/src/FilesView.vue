@@ -4,7 +4,7 @@
 // moving, its menu) is the core's, asked through the context; this shows them,
 // folds folders, and is a tree for the keyboard too: one row in the Tab order,
 // arrows to move and open folders, a name's first letters to go to it (reka-ui's
-// tree, 0509: its rows one list, TreeRow.vue), Enter to open, F2 to rename, Delete
+// tree, 0512: its rows one list, TreeRow.vue), Enter to open, F2 to rename, Delete
 // to delete, Shift+F10 for the menu (tree.ts, treeKey). Drag a file or folder onto
 // a folder (or the space below the files) to move it there; onto a document,
 // it is the components' that take it (`files.rows`, 0146). A folder with text
@@ -253,7 +253,7 @@ type Landing = { folder: string; beside: { path: string; side: 'before' | 'after
 /**
  * Where a drop would land on a row, or the space below the rows. A row that would not take it (what is dragged itself,
  * or a row in it) passes it to the folders it is in, the innermost that would take it, at its end: as each open folder's
- * rows were drawn inside it, a target of its own, before the rows were one list (0509).
+ * rows were drawn inside it, a target of its own, before the rows were one list (0512).
  */
 function landing(from: string | null, at: DropAt, where: DropPlace, pointerY: number, el: Element): Landing | null {
   const on = landingOn(from, at, where, pointerY, el);
@@ -565,7 +565,7 @@ function menuFor(el: HTMLElement, path: string, kind: 'file' | 'folder' | 'top')
 
 // The keyboard: one row in the Tab order (the one last focused, else the open
 // file, else the first); the arrows, Home and End, → and ← and type-ahead
-// reka-ui's tree's (0509); the rest from treeKey.
+// reka-ui's tree's (0512); the rest from treeKey.
 const items = computed(() => visibleItems(tree.value, collapsed.value, isWhole));
 /** The rows as reka-ui's tree is given them, and the folders open, by key: it draws those shown, one list. */
 const rows = computed(() => rowsOf(tree.value, isWhole));
@@ -785,7 +785,7 @@ if (!firstShown()) revealFolderOf(selected.value);
     @contextmenu="contextMenu($event, '', 'top')"
     @paste="pasted"
   >
-    <!-- reka-ui's tree (0509): the rows of the folders open, one list, each at its level; the folds and the rows chosen
+    <!-- reka-ui's tree (0512): the rows of the folders open, one list, each at its level; the folds and the rows chosen
          are the tree's own, told to it (`expanded`, `model-value`). -->
     <TreeRoot v-slot="{ flattenItems }" :items="rows" :get-key="rowKey" :expanded="openKeys" :model-value="chosenRows" multiple as-child>
       <TreeList class="files-tree" :aria-label="workspaceName">

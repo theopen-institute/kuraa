@@ -35,7 +35,7 @@ describe('the file tree for the keyboard', () => {
     expect(items().find((x) => x.path === 'notes/deep/y.md')!.level).toBe(3);
   });
 
-  it('leaves the arrows, Home, End, → and ← to reka-ui’s tree (0509): no key of its own', () => {
+  it('leaves the arrows, Home, End, → and ← to reka-ui’s tree (0512): no key of its own', () => {
     const all = items();
     for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowRight', 'ArrowLeft']) expect(treeKey(all, 'notes', key)).toBeNull();
   });

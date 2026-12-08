@@ -67,7 +67,7 @@ other rows.
   dragging (0161), naming in the row (0310) and touches (0309) with it, for type-ahead, a few lines of `treeKey`, and
   rows drawn only where seen, which waits for a workspace large enough to need it. And the files component would take
   reka-ui on (0350). *Overruled by the owner the same day: the tree is on reka-ui's Tree,
-  [0509](0509-the-file-tree-on-reka-ui.md).*
+  [0512](0512-the-file-tree-on-reka-ui.md).*
 
 - **proper-lockfile**: it keeps a lock by touching it every few seconds and counts it lost once it misses, which a
   laptop asleep or a phone's app in the background does; it removes a stale lock and makes its own in two steps, the

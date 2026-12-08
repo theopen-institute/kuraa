@@ -777,6 +777,21 @@ export const S = {
     openInTip: (name: string) => `Open ${name} in another app on this device: Kuraa does not show this kind of file`,
   },
 
+  /** Open in… (0527): the file open in front of you handed to another app, as it is. */
+  openIn: {
+    menu: 'Open in…',
+    menuTip: 'Open this file in another app',
+    title: (name: string) => `Open “${name}” in`,
+    finding: 'Finding the apps that open it…',
+    apps: 'Apps',
+    /** Beside the app the computer opens this kind in. */
+    default: 'Default',
+    inDefault: 'Open in its default app',
+    /** Windows' own Open with dialog. */
+    chooser: 'Choose another app…',
+    failed: (why: string) => `It could not be opened in another app: ${why}`,
+  },
+
   addFiles: {
     /** Files dropped, added or pasted where you may not make one (0508). */
     mayNot: (folder: string) => (folder ? `Nothing was added: you can’t add files to ${folder}.` : 'Nothing was added: you can read this workspace, but not add to it.'),

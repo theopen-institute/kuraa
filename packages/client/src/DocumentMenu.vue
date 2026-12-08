@@ -5,7 +5,7 @@
 // give it (the Outline, the comments, Details), each ticked while open; what
 // components add to do with it (each in a group of its own: composition mode,
 // Export…, the code session's: 0082, 0092; Publish…: 0328); Save version; and the way to its
-// settings (Settings › Document), its permissions and the Markdown and shortcuts
+// settings (Settings › Document), Open in… another app (0527), its permissions and the Markdown and shortcuts
 // sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
 // to someone who may not change it); below them, its words and when it was last saved. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but
@@ -41,6 +41,8 @@ const props = defineProps<{
   readOnly?: boolean;
   /** What features add (0082, 0092, 0192): their panels, under Show; the rest in groups of their own. */
   featureMenu?: { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] };
+  /** The device can hand the file to another app (0527: openIn.ts): Open in… is offered. */
+  openIn?: boolean;
   /** Lines features add to the foot, above whether it is saved (0094: its word count). */
   featureFooter?: { text: string; testid?: string; title?: string; run?(): void }[];
 }>();
@@ -52,6 +54,8 @@ const emit = defineEmits<{
   /** The document's permissions: who can read it, and who can change it (0066, 0067). */
   permissions: [];
   help: [];
+  /** Open the file in another app (0527). */
+  openIn: [];
   /** Delete the document, once the person says so (0374). */
   remove: [];
   close: [];
@@ -130,6 +134,7 @@ const groups = computed<Item[][]>(() => {
 });
 
 const own = computed<Item[]>(() => [
+  ...(props.openIn ? [{ label: S.openIn.menu, title: S.openIn.menuTip, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
   ...(props.shared ? [{ label: S.permissions.menu, testid: 'menu-permissions', run: () => then(() => emit('permissions')) }] : []),
   { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
   { label: S.menu.help, keys: APP_KEYS.help, ...(APP_KEYS.help ? { title: S.menu.helpTitle(keyLabel(APP_KEYS.help)) } : {}), testid: 'menu-help', run: () => then(() => emit('help')) },

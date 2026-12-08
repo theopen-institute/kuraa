@@ -14,6 +14,8 @@ import { bookStyles, type ContentsLine, contentsLines, type Flow, MAX_SIZE, MIN_
 /** What it says. */
 const S = {
   loading: 'Loading…',
+  openIn: 'Open in…',
+  openInTitle: 'Open this book in another app',
   failed: (why: string) => `The book could not be had from the host: ${why}`,
   again: 'Try again',
   locked: 'This book is locked (DRM): it can be read only in the app it was bought for.',
@@ -229,6 +231,8 @@ onBeforeUnmount(() => {
         </template>
       </template>
       <span v-else-if="!failed && !unreadable" class="muted">{{ S.loading }}</span>
+      <!-- Open in… another app (0527), where the device can: a book's reader, its DRM and all. -->
+      <button v-if="ctx.openIn" type="button" :title="S.openInTitle" data-testid="epub-file-open-in" @click="ctx.openIn?.()">{{ S.openIn }}</button>
     </div>
     <div v-if="failed" class="format-epub-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>

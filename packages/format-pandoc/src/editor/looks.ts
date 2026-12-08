@@ -7,6 +7,7 @@ import type { EditorView } from 'prosemirror-view';
 import { findWrapping } from 'prosemirror-transform';
 import { TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart } from 'lucide';
 import type { IconNode } from '@kuraa-writer/prosemirror-kit';
+import { placeBy } from '@kuraa-writer/feature-ui';
 import { ALIGNS, ALIGN_NAMES, COLOURS, COLOUR_NAMES, alignOf, colourOf, withAlign, withColour, type Align, type Colour, type ColourKind } from '../looks.js';
 
 const spanAttrs = (marks: readonly Mark[], span: Mark['type']): string => String(span.isInSet(marks)?.attrs.attrs ?? '');
@@ -140,7 +141,7 @@ function ownAlign(view: EditorView): Align {
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** One of Lucide's icons (24 by 24, stroked), as the bar's. */
-function icon(node: IconNode): SVGSVGElement {
+export function lucideIcon(node: IconNode): SVGSVGElement {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
@@ -202,10 +203,8 @@ function openMenu(view: EditorView, testid: string, label: string, fill: (menu: 
     }
   });
   document.body.append(menu);
-  const at = view.coordsAtPos(view.state.selection.from);
-  const box = menu.getBoundingClientRect();
-  menu.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - box.width - 4))}px`;
-  menu.style.top = `${Math.max(4, Math.min(at.bottom + 4, window.innerHeight - box.height - 4))}px`;
+  // Under the selection, above it where there is no room below (0497); closed, not followed, as the page scrolls.
+  placeBy(menu, view.coordsAtPos(view.state.selection.from), { margin: 4, follow: false });
   (menu.querySelector<HTMLButtonElement>('[aria-checked="true"]:not(:disabled)') ?? menu.querySelector<HTMLButtonElement>('button:not(:disabled)'))?.focus();
   window.addEventListener('mousedown', outside, true);
   window.addEventListener('scroll', close, true);
@@ -264,7 +263,7 @@ export const openAlignMenu: Command = (state, dispatch, view) => {
     const b = button('format-pandoc-looks-row', ALIGN_NAMES[a], `align:${a}`, current === a);
     const words = document.createElement('span');
     words.textContent = ALIGN_NAMES[a];
-    b.append(icon(ALIGN_ICONS[a]), words);
+    b.append(lucideIcon(ALIGN_ICONS[a]), words);
     menu.append(b);
     return { el: b, run: setAlign(a === own ? null : a) };
   }));

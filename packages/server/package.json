@@ -14,10 +14,14 @@
     "@simplewebauthn/server": "^14.1.0",
     "acme-client": "^5.4.0",
     "apns2": "^14.0.0",
+    "http-proxy-3": "^2.0.2",
     "hypercore-crypto": "^3.7.0",
-    "p-limit": "^7.3.3"
+    "ipaddr.js": "^2.5.0",
+    "p-limit": "^7.3.3",
+    "proxy-addr": "^2.0.8"
   },
   "devDependencies": {
+    "@types/proxy-addr": "^2.0.3",
     "hyperdht": "^6.36.0"
   }
 }

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./crc32": "./src/crc32.ts",
     "./icons": "./src/icons.ts",
     "./render-wire": "./src/render-wire.ts"
   },

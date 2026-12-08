@@ -23,14 +23,14 @@ import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
 import { present, unportablePath } from './files.js';
-import { cleanImage, filesFolderOf, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel';
+import { cleanImage, filesFolderOf, IMAGE_MIME, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel';
 
 export { MAX_IMAGE_BYTES };
 
 /** Types a workspace file is served as, by extension. Anything else is a download, never shown. */
 const TYPES: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml',
-  avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', pdf: 'application/pdf',
+  // The images that can be added, as the kernel names their types; and others that may be in a workspace.
+  ...IMAGE_MIME, jpeg: 'image/jpeg', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon', pdf: 'application/pdf',
   txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', csv: 'text/plain; charset=utf-8', json: 'application/json',
 };
 

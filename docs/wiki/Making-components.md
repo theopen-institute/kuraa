@@ -180,6 +180,11 @@ before anything else's ([decision 0426](../decisions/0426-every-component-sealed
 
 Any other class it draws is its own, and its `styles` style it. A class added to the list is feature-ui's next minor.
 
+A box it draws itself by something on screen (a menu at the text, a list that follows typing), fixed on the page, is
+placed by feature-ui's `placeBy(box, at)` (since 0.4): under what it is by, above it where there is no room below,
+kept inside the window and no taller than the room there is, and placed again as that moves, the page scrolls or the
+box grows, until its `stop()`. It is Floating UI's, as the window's popovers (`ctx.window.popover`) are placed.
+
 It is one stylesheet of its own, `styles.css`, imported as a string (`import STYLES from './styles.css?inline'`, which
 the template's Vite build makes) and returned as its page part's `styles`; its `.vue` files have no `<style>` blocks,
 which would be a stylesheet the page never loads. The page's class names are one namespace (0426 §3), so:

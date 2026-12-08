@@ -207,8 +207,9 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .fallback-button:hover { color: var(--text); background: var(--selected); }
 .modal.file-list { width: min(520px, 92vw); max-height: min(560px, 80vh); grid-template-rows: auto minmax(0, 1fr) auto; }
 .file-list ul { list-style: none; margin: 0; padding: 0; overflow: auto; }
-.file-list li button { display: flex; gap: var(--sp-8); align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); }
-.file-list li button.active { background: var(--selected); }
+.file-list li { display: flex; gap: var(--sp-8); align-items: baseline; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); cursor: pointer; }
+.file-list li[data-highlighted] { background: var(--selected); }
+@media (pointer: coarse) { .file-list li { min-height: 44px; align-items: center; } }
 .file-list-folder { font-size: var(--fs-12); margin-left: auto; }
 .panes.side-open { grid-template-columns: var(--nav) minmax(0, 1fr) minmax(320px, 38%); }
 /* The column at the right edge (0210: the inspector, a surface in the `side` region): a narrow column of its own, last,
@@ -556,6 +557,8 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
 .context-menu button.emphasis { font-style: italic; }
+/* Not here, but to be had (0496: a workspace of yours on another device): grey italics. */
+.context-menu button.muted { font-style: italic; color: var(--muted); }
 /* A line to read (0461), wrapped: no width of its own (0, then the menu's), so the menu is as wide as its items make it,
    though at least wide enough for a few words a line. */
 .context-menu:has(button.note) { min-width: 240px; }

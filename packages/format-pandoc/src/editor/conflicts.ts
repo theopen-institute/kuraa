@@ -11,6 +11,8 @@ import type { EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view
 import { isConflictAttrs, isOriginalAttrs, isVersionAttrs } from '../merge.js';
 import { classesOf } from '../looks.js';
 import { hasClass } from '../attributes.js';
+import { BlockDivView, hasBlockView } from './blockdivs.js';
+import { MadeView, isListed } from './made.js';
 
 const DIV = 'fenced_div';
 
@@ -249,13 +251,13 @@ class PlainDivView implements NodeView {
   }
   update(node: PMNode): boolean {
     const attrs = String(node.attrs.attrs);
-    if (node.type.name !== DIV || isConflictAttrs(attrs) || isVersionAttrs(attrs) || isOriginalAttrs(attrs) || hasClass(attrs, 'columns') || hasClass(attrs, 'column')) return false;
+    if (node.type.name !== DIV || isConflictAttrs(attrs) || isVersionAttrs(attrs) || isOriginalAttrs(attrs) || hasClass(attrs, 'columns') || hasClass(attrs, 'column') || hasBlockView(attrs) || isListed(attrs)) return false;
     this.show(attrs);
     return true;
   }
 }
 
-/** Fenced divs: conflict blocks and their versions drawn as such; any other div as before. */
+/** Fenced divs: conflict blocks and their versions drawn as such, callouts and theorems as theirs (0498); any other div as before. */
 export function conflictViews(readOnly: boolean, ctx?: EditorContext): Record<string, NodeViewConstructor> {
   return {
     [DIV]: (node, view, getPos) => {
@@ -268,6 +270,10 @@ export function conflictViews(readOnly: boolean, ctx?: EditorContext): Record<st
           return isVersionAttrs(attrs) ? new VersionView(node, view, getPos, readOnly, ctx) : new OriginalView(node, view, getPos, readOnly);
         }
       }
+      // Callouts and theorems (0498): a line saying what each is over its text.
+      if (hasBlockView(attrs)) return new BlockDivView(node, view, getPos, ctx, readOnly);
+      // References, contents and lists where they are written (0499): their title, then what the document makes.
+      if (isListed(attrs)) return new MadeView(node, view, getPos, ctx);
       return new PlainDivView(node);
     },
   };

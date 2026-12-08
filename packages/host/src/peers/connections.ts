@@ -7,6 +7,7 @@ import { isIP, type Socket } from 'node:net';
 import ipaddr, { type IPv4, type IPv6 } from 'ipaddr.js';
 import { networkInterfaces } from 'node:os';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
+import PQueue from 'p-queue';
 import type { SwarmConnection } from 'hyperswarm';
 import type { KeyPair } from '../keys.js';
 import type { Identity } from './identity.js';
@@ -168,11 +169,12 @@ export class Connections {
     for (const m of await this.ctx.identity.members()) for (const a of this.ctx.hints().tcp[m.key] ?? []) this.dialHint(m.key, a);
   }
 
-  /** Members' address hints waiting to be dialled, those dialling, and when each of the last minute's began. */
-  private readonly hintsWaiting: { key: string; address: string }[] = [];
-  private hintsDialling = 0;
-  private hintsBegun: number[] = [];
-  private hintsLater: NodeJS.Timeout | undefined;
+  /**
+   * Members' address hints dialled a few at a time, and at most so many in any minute (p-queue); and those waiting,
+   * each once.
+   */
+  private readonly hints = new PQueue({ concurrency: HINTS_AT_ONCE, intervalCap: HINTS_A_MINUTE, interval: 60_000, strict: true });
+  private readonly hintsWaiting = new Set<string>();
   /** Addresses passed over, said once each. */
   private readonly hintsRefused = new Set<string>();
 
@@ -182,34 +184,13 @@ export class Connections {
    * a few at a time, and at most so many a minute.
    */
   dialHint(key: string, address: string): void {
-    if (this.ctx.closing() || this.hintsWaiting.length >= HINTS_WAITING_MOST || this.hintsWaiting.some((h) => h.key === key && h.address === address)) return;
-    this.hintsWaiting.push({ key, address });
-    this.dialHints();
-  }
-
-  private dialHints(): void {
-    if (this.ctx.closing()) {
-      this.hintsWaiting.length = 0;
-      return;
-    }
-    const now = Date.now();
-    this.hintsBegun = this.hintsBegun.filter((t) => now - t < 60_000);
-    while (this.hintsDialling < HINTS_AT_ONCE && this.hintsWaiting.length && this.hintsBegun.length < HINTS_A_MINUTE) {
-      const h = this.hintsWaiting.shift()!;
-      this.hintsBegun.push(now);
-      this.hintsDialling++;
-      void this.dialHintNow(h.key, h.address).catch(() => undefined).finally(() => {
-        this.hintsDialling--;
-        this.dialHints();
-      });
-    }
-    if (this.hintsWaiting.length && this.hintsBegun.length >= HINTS_A_MINUTE && !this.hintsLater) {
-      this.hintsLater = setTimeout(() => {
-        this.hintsLater = undefined;
-        this.dialHints();
-      }, 60_000 - (now - this.hintsBegun[0]!));
-      this.hintsLater.unref();
-    }
+    const hint = `${key} ${address}`;
+    if (this.ctx.closing() || this.hints.size >= HINTS_WAITING_MOST || this.hintsWaiting.has(hint)) return;
+    this.hintsWaiting.add(hint);
+    void this.hints.add(async () => {
+      this.hintsWaiting.delete(hint);
+      if (!this.ctx.closing()) await this.dialHintNow(key, address);
+    }).catch(() => undefined);
   }
 
   private async dialHintNow(key: string, address: string): Promise<void> {
@@ -286,5 +267,7 @@ export class Connections {
   /** The node is closing: no device dialled later on the local network. */
   close(): void {
     for (const t of this.lanLater.values()) clearTimeout(t);
+    this.hints.clear();
+    this.hintsWaiting.clear();
   }
 }

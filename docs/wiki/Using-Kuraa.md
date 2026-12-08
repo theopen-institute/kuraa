@@ -45,6 +45,31 @@ document in the other workspace too, as yours there, from any computer of yours 
 one away here and it goes there too
 ([decision 0415](../decisions/0415-documents-imported-from-another-workspace.md)).
 
+Figures, tables, equations, sections and theorems are numbered as Quarto numbers them: give one a label
+(`![The harbour](harbour.png){#fig-harbour}`, a table's caption ending `{#tbl-counts}`, `$$` … `$$ {#eq-energy}`,
+`# Arrival {#sec-arrival}`, `::: {#thm-line}`; an image's **Label…**, a table's **Caption…**, the field after a math
+block's *math*) and refer to it as a citation, `@fig-harbour`, which reads *Figure 1* in the editor and in every
+render; `@` offers what the document numbers first. Images in a `::: {#fig-views}` div are a figure of figures,
+lettered (a), (b); the header's `lof: true` and `lot: true` list the figures and tables at the start
+([decision 0501](../decisions/0501-numbered-figures-tables-and-equations.md)).
+
+Callouts, theorems, proofs and epigraphs are blocks of their own: type `::: note` (or `tip`, `warning`, `caution`,
+`important`), `::: theorem` (or `lemma`, `corollary`, `proposition`, `conjecture`, `definition`, `example`,
+`exercise`), `::: proof` or `::: epigraph` and press Enter, or put the selected paragraphs in one with the formatting
+bar's **Box**. A callout is a box in its colour under its title (click the title to give it one of its own); a theorem
+is numbered, **Theorem 1 (Line).**, and referred to as `@thm-…` (click its line to name it); a proof ends with ∎; an
+epigraph is set to the right, its last paragraph saying whose it is. The file keeps Quarto's divs
+(`::: {.callout-note}`, `::: {#thm-line name="Line"}`), and every render draws them as the editor does
+([decision 0498](../decisions/0498-callouts-theorems-proofs-and-epigraphs.md)).
+
+What the document makes from itself can be put where you want it: `::: references` and Enter for the works cited
+(`::: {#refs}` in the file), `::: contents` for its headings, `::: figures` and `::: tables` for its numbered figures
+and tables, `::: glossary` for a glossary. Each is shown in place as it will be rendered (a click on an entry goes to
+it), under its title: what you write in it, else *Contents*, *References* and so on, unless a heading is just before it.
+A glossary holds terms and their meanings, typed as a term on its line and then `: ` at the start of the next; renders
+sort them, and `@gls-mean-free-path` refers to one by its words
+([decision 0499](../decisions/0499-references-contents-and-glossary-where-written.md)).
+
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
@@ -113,7 +138,10 @@ paragraphs left, centred, right or justified. The file keeps them as named class
 and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
 ([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
 makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
-`$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
+`$$` then Enter starts display math, and `$x$` puts math in the line: each is typeset as you write (click a formula,
+or move into it, to change its TeX; double-click one in a line), and may use what the document defines with
+`\newcommand` in its math or its header's `header-includes`
+([decision 0495](../decisions/0495-math-typeset-in-the-editor.md)). ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
 ([decision 0040](../decisions/0040-writing-in-the-editor.md)). An empty document says how to start,
 and ⌘/ (Ctrl+/), the menu, or the desktop app's Help menu lists everything that can be typed and
@@ -161,7 +189,7 @@ the order does not name is shown first, by name ([0306](../decisions/0306-whats-
 **Sort by name** on the folder's menu forgets the order. **Compile…** on any folder's
 menu makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
-down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
+down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
 
 ## Importing

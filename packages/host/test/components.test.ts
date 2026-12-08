@@ -190,9 +190,9 @@ describe('what runs code', () => {
     expect(STANDARD_CODE.flatMap((c) => c.feature.acknowledges ?? []).map((a) => a.name)).toEqual(expect.arrayContaining(['R', 'Podman', 'TinyTeX', 'Pandoc', 'Typst']));
     // LibreOffice is office's format service's now (0428 §6).
     expect(standardFormatServices.flatMap(([, s]) => s.acknowledges ?? []).map((a) => a.name)).toContain('LibreOffice');
-    // A page part's in its manifest (0474): the editor's emoji picker and franc, checked as any manifest is.
+    // A page part's in its manifest (0474): the editor's emoji picker, KaTeX and franc, checked as any manifest is.
     const editor = standardManifests.find((m) => m.id === 'editor') as { acknowledges?: { name: string }[] };
-    expect(editor.acknowledges?.map((a) => a.name)).toEqual(['emoji-picker-element', 'franc']);
+    expect(editor.acknowledges?.map((a) => a.name)).toEqual(['emoji-picker-element', 'KaTeX', 'franc']);
     expect(manifestProblem(editor, '@kuraa-writer/text-editor')).toBeNull();
     const said = { id: 'acme.pad', page: './page.js', brings: { features: ['acme.pad'] }, requires: { 'kuraa.page': '6.0' } };
     expect(manifestProblem({ ...said, acknowledges: [{ name: 'Pad', licence: 'MIT', url: 'https://example.org', about: 'Pads.', group: 'editing' }] }, null)).toBeNull();

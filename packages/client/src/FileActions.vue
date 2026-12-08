@@ -49,7 +49,14 @@ const props = defineProps<{
     workspaces: { id: string; name: string }[];
     files: (id: string) => Promise<{ path: string }[]>;
     move: (from: string, to: string, folder: string) => Promise<{ path: string; left: string[]; stayed: string[] }>;
+    /** Several chosen together (0150) moved so, each checked before any goes. */
+    moveAll: (from: string[], to: string, folder: string) => Promise<{ paths: string[]; left: string[]; stayed: string[] }>;
   };
+  /**
+   * The files and folders chosen together in navigation and shown together (0150; a folder's ending in `/`): a menu
+   * asked for on one of them moves them all (Move to…).
+   */
+  chosen?: string[] | null;
 }>();
 const emit = defineEmits<{
   /** Something changed: refresh, and open this file afterwards (null: none; omitted: as is). */
@@ -569,7 +576,7 @@ const canMove = (from: string, folder: string) => !!from && from !== folder && !
  * Move to… (0312): what is moved, while its folder is chosen. Every folder of the workspace the files are in (git keeps
  * no empty one: a new folder holds a placeholder file), but Kuraa's own (`.kuraa/`), as the tree shows them.
  */
-const moving = shallowRef<{ from: string; name: string } | null>(null);
+const moving = shallowRef<{ from: string[]; name: string } | null>(null);
 function foldersOf(files: readonly { path: string }[]): string[] {
   const all = new Set<string>();
   for (const f of files) {
@@ -581,13 +588,106 @@ const folders = computed(() => foldersOf(props.files));
 const foldersIn = async (id: string) => foldersOf(await props.elsewhere!.files(id));
 function moveTo(from: string) {
   const file = props.files.find((f) => f.path === from);
-  moving.value = { from, name: file?.title || nameOf(from) };
+  moving.value = { from: [from], name: file?.title || nameOf(from) };
+}
+/** Move to… for several chosen together (0150): those inside a folder chosen go with it, not on their own. */
+function moveAllTo(from: string[]) {
+  const all = from.map((p) => p.replace(/\/+$/, ''));
+  const outer = all.filter((p) => !all.some((f) => f !== p && p.startsWith(`${f}/`)));
+  if (outer.length === 1) return moveTo(outer[0]!);
+  moving.value = { from: outer, name: '' };
 }
 function movedTo(folder: string, workspace?: string) {
   const { from, name } = moving.value!;
   moving.value = null;
-  if (workspace) void moveAcross(from, name, workspace, folder);
-  else void move(from, folder);
+  if (from.length > 1) {
+    if (workspace) void moveAllAcross(from, workspace, folder);
+    else void moveAll(from, folder);
+  } else if (workspace) void moveAcross(from[0]!, name, workspace, folder);
+  else void move(from[0]!, folder);
+}
+
+/**
+ * The rows chosen together (0150) that a menu asked for on `path` (a folder's ending in `/`) is for: all of them, where
+ * it is one of two or more; else none, and the menu is that row's alone.
+ */
+function chosenWith(path: string): string[] | null {
+  const chosen = props.chosen;
+  return chosen && chosen.length > 1 && chosen.includes(path) ? chosen : null;
+}
+
+/**
+ * Several chosen together moved into another of the host's workspaces (0393): each checked there before any goes, so
+ * one refused (a name taken there) moves none. Said as one is.
+ */
+async function moveAllAcross(from: string[], id: string, folder: string): Promise<void> {
+  const elsewhere = props.elsewhere;
+  if (!elsewhere) return;
+  const was = props.selected;
+  const went = from.some((f) => was === f || !!was?.startsWith(`${f}/`));
+  try {
+    const r = await elsewhere.moveAll(from, id, folder);
+    const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
+    emit('notice', S.moveTo.movedSeveral(r.paths.length, where) + (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : ''));
+    changed(was, went ? null : undefined);
+  } catch (e) {
+    emit('error', e);
+    // Cut off part way, some may have gone: the list as it is now.
+    changed(was);
+  }
+}
+
+/** Steps done together (several moved at once), undone together, the last first. */
+function togetherStep(said: string, steps: FileStep[]): FileStep {
+  return {
+    said,
+    back: async () => {
+      const again: FileStep[] = [];
+      for (const s of [...steps].reverse()) {
+        const r = await s.back();
+        if (r) again.unshift(r);
+      }
+      return again.length ? togetherStep(said, again) : null;
+    },
+  };
+}
+
+/**
+ * Several chosen together moved into a folder ('' the top) of this workspace, as each would be (a rename): refused
+ * before any is moved where two have one name, or a name is taken there; those already there stay. Undone together.
+ */
+async function moveAll(from: string[], folder: string): Promise<void> {
+  folder = folder.replace(/\/+$/, '');
+  const going = from.filter((f) => canMove(f, folder));
+  if (!going.length) return;
+  const to = (f: string) => `${folder ? `${folder}/` : ''}${nameOf(f)}`;
+  const taken = (p: string) => paths.value.some((q) => q.toLowerCase() === p.toLowerCase() || q.toLowerCase().startsWith(`${p.toLowerCase()}/`));
+  const names = new Set<string>();
+  for (const f of going) {
+    const dest = to(f).toLowerCase();
+    if (names.has(dest) || taken(dest)) return void emit('error', new Error(S.moveTo.nameTaken(nameOf(f))));
+    names.add(dest);
+  }
+  if (folder) emit('reveal', `${folder}/`);
+  const was = props.selected;
+  let follow = was;
+  const before = ordersOf([...going.map(folderOf), folder]);
+  const done: FileStep[] = [];
+  const left: string[] = [];
+  try {
+    for (const f of going) {
+      // References in others' documents not this person's to write again (0109), as for one.
+      const r = (await props.api.renameFile(f, to(f))) as { left?: unknown } | undefined;
+      if (Array.isArray(r?.left)) left.push(...(r.left as string[]));
+      if (follow === f || follow?.startsWith(`${f}/`)) follow = to(f) + follow.slice(f.length);
+      done.push(renameStep(renameSaid(f, to(f)), f, to(f), [], before));
+    }
+  } catch (e) {
+    emit('error', e);
+  }
+  if (left.length) emit('notice', S.tree.referencesLeft([...new Set(left)]));
+  changed(was, follow);
+  if (done.length) undoing.push(togetherStep(S.fileUndo.moveSeveral(done.length), done));
 }
 
 /**
@@ -634,6 +734,7 @@ const menu = shallowRef<{ x: number; y: number; path: string; plus?: boolean; ma
 
 function menuItems(path: string, plus = false, may = true): ContextItem[] {
   const kind = path === '' ? 'top' : path.endsWith('/') ? 'folder' : 'file';
+  const together = chosenWith(path);
   if (kind === 'file') {
     const file = props.files.find((f) => f.path === path);
     // In groups (0192): where to open it; what features do with it as a thing in the tree (New document inside, Merge
@@ -652,7 +753,10 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
       (props.featureItems?.(path) ?? []).map((item) => ({ ...item })),
       [
         { label: S.common.renameEllipsis, run: () => void renameFile(path), testid: 'context:rename' },
-        { label: S.tree.moveTo, run: () => moveTo(path), testid: 'context:move-to' },
+        // On a row chosen with others (0150): all of them.
+        together
+          ? { label: S.tree.moveSeveralTo(together.length), run: () => moveAllTo(together), testid: 'context:move-to' }
+          : { label: S.tree.moveTo, run: () => moveTo(path), testid: 'context:move-to' },
         { label: S.common.delete, run: () => void remove(path), danger: true, testid: 'context:delete' },
       ],
       [
@@ -679,7 +783,9 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
     ...(kind === 'folder' ? [
       ...(props.shared ? [{ label: S.permissions.menu, run: () => emit('permissions', `${folder}/`), testid: 'context:folder-permissions' }] : []),
       { label: S.common.renameEllipsis, run: () => void renameFolder(folder), testid: 'context:rename-folder' },
-      { label: S.tree.moveTo, run: () => moveTo(folder), testid: 'context:move-folder-to' },
+      together
+        ? { label: S.tree.moveSeveralTo(together.length), run: () => moveAllTo(together), testid: 'context:move-folder-to' }
+        : { label: S.tree.moveTo, run: () => moveTo(folder), testid: 'context:move-folder-to' },
       { label: S.common.deleteEllipsis, run: () => void removeFolder(folder), danger: true, testid: 'context:delete-folder' },
       // What features add to a folder's menu (its path ending in /: 0088's Make a manuscript).
       ...(props.featureItems?.(`${folder}/`) ?? []).map((item, i) => ({ ...item, divided: i === 0 })),

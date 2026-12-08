@@ -548,6 +548,63 @@ test('a file moved to another workspace by Move to…: its folders offered once 
   }
 });
 
+test('several chosen together moved by Move to…: within the workspace, still chosen where they went; then to another workspace (0541)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-move-all-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  try {
+    const one = await hub.hub.create('One');
+    const two = await hub.hub.create('Two');
+    const add = async (id: string, path: string, content: string) => {
+      const r = await fetch(`${hub.url}/w/${id}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content }) });
+      expect(r.status).toBe(201);
+    };
+    await add(one.id, 'a.md', '---\ntitle: Alpha\n---\n\nFirst.\n');
+    await add(one.id, 'b.md', '---\ntitle: Beta\n---\n\nSecond.\n');
+    await add(one.id, 'Notes/kept.md', '---\ntitle: Kept\n---\n\nStays.\n');
+    await add(one.id, 'Drafts/c.md', '---\ntitle: Gamma\n---\n\nThird.\n');
+    await add(two.id, 'Inbox/there.md', '---\ntitle: There\n---\n\nAlready.\n');
+
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('One');
+    const chosenRows = () => page.locator('.files-tree .files-chosen').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path));
+
+    // Two chosen, moved into a folder of this workspace together: still chosen, where they are now.
+    await page.getByTestId('file:a.md').click();
+    await page.getByTestId('file:b.md').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+    await expect.poll(chosenRows).toEqual(['a.md', 'b.md']);
+    await page.getByTestId('file:b.md').click({ button: 'right' });
+    await expect(page.getByTestId('context:move-to')).toHaveText('Move 2 items to…');
+    await page.getByTestId('context:move-to').click();
+    const dialog = page.getByTestId('move-to');
+    await expect(dialog.getByRole('heading')).toHaveText('Move 2 items to');
+    await expect(dialog.getByTestId('move-to:')).toBeDisabled();
+    await dialog.getByTestId('move-to:Notes').click();
+    await expect(page.getByTestId('file:Notes/a.md')).toBeVisible();
+    await expect(page.getByTestId('file:Notes/b.md')).toBeVisible();
+    await expect.poll(chosenRows).toEqual(['Notes/a.md', 'Notes/b.md']);
+
+    // A folder and a file chosen, moved to the other workspace together.
+    await page.getByTestId('file:Notes/a.md').click();
+    await page.getByTestId('folder:Drafts').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+    await page.getByTestId('folder:Drafts').click({ button: 'right' });
+    await expect(page.getByTestId('context:move-folder-to')).toHaveText('Move 2 items to…');
+    await page.getByTestId('context:move-folder-to').click();
+    await dialog.getByTestId('move-to-workspace').selectOption({ label: 'Two' });
+    await dialog.getByTestId('move-to:Inbox').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toContainText('Moved 2 items to Two.');
+    await expect(page.getByTestId('file:Notes/a.md')).toHaveCount(0);
+    await expect(page.getByTestId('folder:Drafts')).toHaveCount(0);
+    await expect(page.getByTestId('file:Notes/b.md')).toBeVisible();
+    expect(readFileSync(join(two.path!, 'Inbox', 'a.md'), 'utf8')).toContain('First.');
+    expect(readFileSync(join(two.path!, 'Inbox', 'Drafts', 'c.md'), 'utf8')).toContain('Third.');
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the welcome on a hub with no workspace signs you in from another device (0386)', async ({ page }) => {
   test.setTimeout(120_000);
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-welcome-'));

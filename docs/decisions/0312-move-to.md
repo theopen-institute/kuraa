@@ -29,7 +29,7 @@ went to opened in the tree. Into a folder arranged by hand (0093), it goes at th
 
 A whole folder (0149, a folder whose contents are one document) is offered like any other folder. A drop onto one is
 not possible in the tree, so the list may later leave those out too. Moving several files chosen at once (0150) by
-Move to… is not built: their menu moves the one pressed.
+Move to… is built since: [0541](0541-several-moved-together.md).
 
 ## Tested
 

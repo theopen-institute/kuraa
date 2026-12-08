@@ -53,8 +53,11 @@ const stopChange = nav.onChange(() => {
     selected.value = nav.selected();
     revealFolderOf(selected.value);
   }
-  // No longer shown together (a document opened, a folder shown): none chosen.
-  if (chosen.value.size && !nav.shownFiles()) chosen.value = new Set();
+  // No longer shown together (a document opened, a folder shown): none chosen. Shown elsewhere (moved together, as
+  // their tab follows them): chosen where they are now.
+  const together = nav.shownFiles();
+  if (chosen.value.size && !together) chosen.value = new Set();
+  else if (chosen.value.size && together && (together.length !== chosen.value.size || together.some((p) => !chosen.value.has(p)))) chosen.value = new Set(together);
 });
 
 // Rows chosen together (0150), by key (a folder's ending in `/`); where a range begins.

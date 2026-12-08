@@ -363,8 +363,9 @@ the documents have that the set does not show are offered; [0437](../decisions/0
 every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
 column's heading sorts by it too; a row you change in a sorted list stays where it is until you sort or filter
 again, or leave the set ([0540](../decisions/0540-a-changed-row-stays-put.md)). Click a document's title to open it; **Open in**,
-beside Sort, says where: as a **Page** (in place of the set), or in a **Side peek** or a **Centre peek** over it
-([0490](../decisions/0490-peeks-over-the-page.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To
+beside Sort, says where: as a **Page** (in place of the set), in a **Side peek** or a **Centre peek** over it
+([0490](../decisions/0490-peeks-over-the-page.md)), or in a **New tab** or a **New pane** beside the set
+([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
 buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again

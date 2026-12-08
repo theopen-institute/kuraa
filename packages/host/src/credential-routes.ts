@@ -20,7 +20,7 @@ import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { askers, credentialChanged, everyNamed, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
+import { askers, credentialChanged, everyNamed, featureFolder, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 
 const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your seat on a server for what a seat keeps.';
@@ -31,8 +31,12 @@ function personal(host: Host, n: Named): void {
   if (!keepsHere(host, n.asker)) throw new HttpError(404, NOT_HERE);
 }
 
-/** A credential as Settings shows it: what it is, whose account it reaches (never itself), how it stands for sharing. */
-async function viewOf(host: Host, n: Named) {
+/**
+ * A credential as Settings shows it: what it is, whose account it reaches (never itself), how it stands for sharing;
+ * in a seat (0539, `shared`: the names your computers share), whether it is kept here and whether your computers share
+ * one, sealed where the server cannot read it.
+ */
+async function viewOf(host: Host, n: Named, shared: readonly string[] | null = null) {
   const manage = keepsHere(host, n.asker);
   const d = n.asker.declared;
   const k = manage ? await keptOf(n) : null;
@@ -50,7 +54,37 @@ async function viewOf(host: Host, n: Named) {
     account: account ? { name: account.name, ...(typeof account.limits === 'string' ? { limits: account.limits } : {}) } : null,
     // Shared among your computers only from one that keeps your settings (0206): a seat keeps none (0382).
     sharing: host.options.managePerson ? await sharingOf(host, n) : null,
+    ...(shared ? { seat: { here: manage, onComputers: shared.includes(n.name) } } : {}),
   };
+}
+
+/**
+ * In a seat (0539): each feature's credential here that the seat does not keep (a key that is a computer's alone, as
+ * Header art's Unsplash key is), shown as any other with nothing to add: said not here, and whether your computers
+ * share one, which stays sealed for them. One by site has no name until a site is given: none such is listed.
+ */
+function notInSeat(host: Host, shared: readonly string[]) {
+  const kept = new Set(askers(host).map((a) => nameOf(a)));
+  const out = [];
+  for (const f of host.features?.loaded.values() ?? []) {
+    for (const c of f.credentials ?? []) {
+      const name = `${featureFolder(f.id)}/${c.name}`;
+      if (c.perSite || kept.has(name)) continue;
+      out.push({
+        name,
+        kind: 'features' as const,
+        component: f.id,
+        label: f.label,
+        componentLabel: f.label,
+        description: f.description ?? '',
+        credential: { label: c.label, placeholder: c.placeholder ?? null, help: c.help ?? null, reach: c.reach ?? null, user: c.user ?? null },
+        account: null,
+        sharing: null,
+        seat: { here: false, onComputers: shared.includes(name) },
+      });
+    }
+  }
+  return out;
 }
 
 export const credentialRoutes: Route[] = [
@@ -65,7 +99,11 @@ export const credentialRoutes: Route[] = [
         forUrl.push(nameOf(a, site));
       }
     }
-    send(res, 200, { canConnect: !!host.options.managePerson || inSeat(host), ...(inSeat(host) ? { onServer: true } : {}), credentials: await Promise.all(list.map((n) => viewOf(host, n))), ...(site ? { forUrl } : {}) });
+    // A seat (0539): what your computers share, by name, so each credential says whether they have one.
+    const shared = host.options.seatSees ? ((await host.options.seatSees().catch(() => null))?.credentials ?? []) : null;
+    const views = [...(await Promise.all(list.map((n) => viewOf(host, n, shared)))), ...(shared ? notInSeat(host, shared) : [])];
+    const onServer = inSeat(host) || !!shared;
+    send(res, 200, { canConnect: !!host.options.managePerson || inSeat(host), ...(onServer ? { onServer: true } : {}), credentials: views, ...(site ? { forUrl } : {}) });
   }),
 
   route('POST', '/api/credentials', async ({ host, req, res }) => {

@@ -237,7 +237,31 @@ export interface HubOptions {
    * page asks for them though it is not the hub's owner; nothing sealed is opened, and no workspaces are listed (0376).
    */
   you?: { dir: string; seat?: NonNullable<YouKeeperOptions['seat']> };
+  /**
+   * A seat's (0539): the server it is on, as its pairing words name it (its name, its key) and as it counts the seat's
+   * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser.
+   */
+  seatServer?: () => SeatServer | null;
   log?: (m: string) => void;
+}
+
+/** The server a seat is on (0539), as its person's page is told it. */
+export interface SeatServer {
+  name: string;
+  /** Its key (0099), as hex: as your servers are kept by it in your settings. */
+  key: string;
+  /** What it counts the seat's person as (0451): none where it counts them neither its owner nor an admin. */
+  role: 'owner' | 'admin' | null;
+}
+
+/**
+ * Your servers as a seat's page is told them (0539): the server it is on, whether you paired it (its key in your
+ * settings), and how many others you did; none of what is sealed (their names, how they are reached, the pairings),
+ * which your computers alone open.
+ */
+export interface SeatServers {
+  here: (SeatServer & { paired: boolean }) | null;
+  others: number;
 }
 
 /**
@@ -1380,6 +1404,8 @@ export class Hub {
         ...(this.owner && !this.o.server ? { otherStyles: this.otherStylesFor(e.id) } : {}),
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
+        // A seat's person's credentials on their computers, by name (0539): said not here, none opened.
+        ...(this.o.you?.seat ? { seatSees: async () => (await this.you?.seen()) ?? null } : {}),
         personChanged: () => this.personChanged(),
         knownKeys: (id) => this.knownKeys(id),
         keysSeen: (id) => this.keysSeen(id),
@@ -1581,6 +1607,16 @@ export class Hub {
   /** The token kept for a site (`github.com`), here or among those your computers share (0440). */
   private backupToken(site: string): Promise<{ username: string; password: string } | null> {
     return backupSignIn(this.personFile, this.you ?? null, `https://${site.replace(/_(\d+)$/, ':$1')}/`);
+  }
+
+  /**
+   * On a seat (0539): the server it is on, as it says, whether its key is among your servers in your settings, and how
+   * many others are; the rest sealed. Before your settings are here, none paired, none others.
+   */
+  private async seatServers(): Promise<SeatServers> {
+    const keys = (await this.you?.seen().catch(() => null))?.servers ?? [];
+    const here = this.o.seatServer?.() ?? null;
+    return { here: here && { ...here, paired: keys.includes(here.key) }, others: keys.filter((k) => k !== here?.key).length };
   }
 
   /** Your servers (0442), as a page is shown them; null where your settings are not kept here. */
@@ -2863,6 +2899,8 @@ export class Hub {
       return send(res, 200, { offers: await this.backupOffers() });
     }
     // Your servers (0442): listed, paired by the words a server shows, changed, removed, and handed a workspace; the owner's.
+    // A seat's page (0539) is told what it may know of them, and does nothing with them.
+    if (route === 'GET /hub/api/servers' && this.o.you?.seat) return send(res, 200, { servers: null, seat: await this.seatServers() });
     if (url.pathname === '/hub/api/servers' || url.pathname.startsWith('/hub/api/servers/')) {
       this.mayOwn();
       if (route === 'GET /hub/api/servers') {

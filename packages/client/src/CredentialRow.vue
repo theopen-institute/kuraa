@@ -58,7 +58,14 @@ async function remove() {
 <template>
   <div class="components-group" :data-testid="`credential:${shown.name}`">
     <p v-if="shown.description && !shown.site" class="muted components-note">{{ shown.description }}</p>
-    <template v-if="canConnect">
+    <!-- In a browser signed in to a server, one a seat does not keep (0539): whether your computers share one, and why
+         it is not here. Nothing to add. -->
+    <template v-if="shown.seat && !shown.seat.here">
+      <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}</h4>
+      <p data-testid="credential-on-computers">{{ shown.seat.onComputers ? S.credentials.onComputers : S.credentials.notOnComputers }}</p>
+      <p class="muted components-note" data-testid="credential-not-on-server">{{ S.credentials.notOnServer(shown.componentLabel) }}</p>
+    </template>
+    <template v-else-if="canConnect">
       <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}</h4>
       <template v-if="shown.account">
         <p data-testid="credential-account">{{ S.credentials.kept(shown.account.name) }}<template v-if="shown.account.limits"> {{ shown.account.limits }}</template></p>
@@ -78,6 +85,8 @@ async function remove() {
           </label>
           <p class="muted components-note" data-testid="credential-share-about">{{ shown.sharing.why ?? (shown.sharing.travels === 'if-allowed' ? S.sharing.allowAbout(shown.componentLabel) : S.sharing.about) }}</p>
         </template>
+        <!-- Kept for you on this server (0539): not shared with your computers from here, which takes a key it never has. -->
+        <p v-else-if="shown.seat" class="muted components-note" data-testid="credential-share-not-here">{{ shown.seat.onComputers ? S.credentials.shareNotHereBoth : S.credentials.shareNotHere }}</p>
       </template>
       <template v-else>
         <p v-if="shown.credential.reach" class="pref-note" data-testid="credential-reach">{{ shown.credential.reach }}</p>

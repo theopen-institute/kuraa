@@ -309,6 +309,11 @@ export interface HostOptions {
    */
   seatCredentials?: { folder: string };
   /**
+   * A seat's (0539): what it may know of what your computers keep sealed, so Settings says what is there and that it
+   * is not here: the credentials they share, by name; none of what any holds. Absent anywhere but a seat.
+   */
+  seatSees?: () => Promise<{ credentials: string[] } | null>;
+  /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one
    * watch for every folder in it, which runs out with many large workspaces.

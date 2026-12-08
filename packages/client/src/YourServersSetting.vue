@@ -8,13 +8,16 @@
 // A dot beside each name says whether it is reached (0520): each asked as You opens, and once paired; one not reached
 // says so, and is asked again when that is clicked.
 //
+// In a browser signed in to a server (a seat, 0539), which never opens them: the server it is on, what it counts you as
+// and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
+//
 // People… asks the server who its owner and admins are, and its owner has Add an admin… (words to pass on), Make
 // owner… and Remove… on each admin.
 import { onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
-import type { HubApi, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
+import type { HubApi, SeatServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
 import { S } from './strings.js';
 
 /** `hidden`: kept, but not shown, while You shows a panel of its own (its `sub`). */
@@ -22,9 +25,12 @@ const props = defineProps<{ hub: HubApi; hidden?: boolean }>();
 
 /** Null until the hub answers, and where it keeps no settings of yours. */
 const servers = shallowRef<YourServer[] | null>(null);
+/** In a browser signed in to a server (0539): what it may know of them; null elsewhere. */
+const seat = shallowRef<SeatServers | null>(null);
 onMounted(async () => {
   servers.value = await props.hub.yourServers().catch(() => null);
   for (const s of servers.value ?? []) void check(s.key);
+  if (!servers.value) seat.value = await props.hub.seatServers().catch(() => null);
 });
 
 /** Whether each is reached (0520), by key: absent or `checking` while asked. */
@@ -171,8 +177,23 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 </script>
 
 <template>
-  <!-- Its card drawn only with a list to show: a seat (0170), which keeps no servers of yours, shows none, not an empty card. -->
-  <section v-if="servers" v-show="!hidden" class="settings-part">
+  <!-- A browser signed in to a server (0539): what it may know, and that the rest is not here. -->
+  <section v-if="!servers && seat" v-show="!hidden" class="settings-part">
+    <fieldset class="pref-group" data-testid="settings-your-servers-seat">
+      <legend>{{ S.yourServers.legend }}<HelpTip :text="S.yourServers.about" :about="S.yourServers.legend" /></legend>
+      <div v-if="seat.here" class="your-servers">
+        <span class="your-server-name" data-testid="your-servers-here">
+          {{ seat.here.name }}
+          <span class="device-tag">{{ S.yourServers.thisServer }}</span>
+          <span v-if="seat.here.role || seat.here.paired" class="device-tag" :title="seat.here.role ? undefined : S.yourServers.noRoleAbout" data-testid="your-servers-here-role">{{ S.yourServers.role(seat.here.role) }}</span>
+        </span>
+      </div>
+      <p class="muted" data-testid="your-servers-others">{{ S.yourServers.seatOthers(seat.others, !!seat.here?.paired) }}</p>
+      <p class="muted components-note" data-testid="your-servers-not-here">{{ S.yourServers.seatNotHere }}</p>
+    </fieldset>
+  </section>
+  <!-- Its card drawn only with a list to show; a seat's is the one above. -->
+  <section v-else-if="servers" v-show="!hidden" class="settings-part">
     <fieldset class="pref-group" data-testid="settings-your-servers">
       <legend>{{ S.yourServers.legend }}<HelpTip :text="S.yourServers.about" :about="S.yourServers.legend" /></legend>
       <p v-if="!servers.length" class="muted" data-testid="your-servers-none">{{ S.yourServers.none }}</p>

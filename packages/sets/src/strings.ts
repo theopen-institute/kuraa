@@ -49,6 +49,9 @@ export const S = {
   open: (title: string) => `Open ${title}`,
   rename: (title: string) => `Edit the title: ${title}`,
   bodyOpen: 'Open the document',
+  // A narrow list's (0546): a document's values pressed, its fields in a sheet.
+  fieldsOf: (title: string) => `${title}: its fields`,
+  openDocument: 'Open',
   noBody: '-',
   images: (x: number) => `${n(x)} ${x === 1 ? 'image' : 'images'}`,
   imputed: (name: string) => `${name}: the set’s default (not written in the document)`,

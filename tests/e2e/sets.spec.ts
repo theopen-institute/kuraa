@@ -224,14 +224,14 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveAttribute('aria-current', 'page');
   // The way back at its top left (0167): its set, the workspace not with it; clicked, the set's list.
   await expect(page.getByTestId('document-crumbs')).toHaveText(folder);
-  // With the sidebar put away (0168): clear of the button that brings it back (0190).
+  // With the sidebar put away (0168): clear of the button that brings it back, in the window's row above (0514).
   await page.getByTestId('editor').locator('p').first().click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Backslash`);
   const sidebar = page.getByTestId('sidebar');
   await expect.poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width)).toBeLessThan(2);
   const show = (await page.getByTestId('show-navigation').boundingBox())!;
   const crumbs = (await page.getByTestId('document-crumbs').boundingBox())!;
-  expect(crumbs.y + crumbs.height).toBeLessThanOrEqual(show.y);
+  expect(crumbs.y).toBeGreaterThanOrEqual(show.y + show.height);
   await page.getByTestId('show-navigation').click();
   await page.getByTestId(`document-crumb:${folder}`).click();
   await expect(page.getByTestId('set-view')).toBeVisible();

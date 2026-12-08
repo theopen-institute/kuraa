@@ -256,6 +256,17 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
             _ => PermissionResponse::Default,
         });
     }
+    // A Mac's window (0514): its title bar drawn over the page's top, its buttons in the page's row (44px, centred in
+    // it), the title kept for the Window menu and Mission Control but not drawn. The page draws its row there, clear of
+    // them, and the window is dragged by it; a page that draws none is moved below a strip that is (bridge.ts).
+    #[cfg(target_os = "macos")]
+    {
+        window = window
+            .title_bar_style(tauri::TitleBarStyle::Overlay)
+            .hidden_title(true)
+            .traffic_light_position(tauri::LogicalPosition::new(16.0, 15.0));
+    }
+    let frame = if cfg!(target_os = "macos") { "\"overlay\"" } else { "null" };
     let own = label.to_string();
     let window = window
         .title("Kuraa")
@@ -263,7 +274,7 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         .min_inner_size(640.0, 480.0)
         .visible(visible)
         .devtools(true)
-        .initialization_script(format!("window.__kuraaPlatform={};\n{}", bridge::platform_report(), shell::BRIDGE_JS))
+        .initialization_script(format!("window.__kuraaPlatform={};window.__kuraaFrame={};\n{}", bridge::platform_report(), frame, shell::BRIDGE_JS))
         // Files dropped on the page are the page's (images into the editor), not the shell's.
         .disable_drag_drop_handler()
         .on_navigation(move |url| {

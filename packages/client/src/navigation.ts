@@ -29,6 +29,8 @@ export interface NavigationApp {
   showNavigation(): void;
   navigationHidden(): boolean;
   navigationKeys(): string;
+  /** Whether the window's row has navigation's button (0514). */
+  navigationButton(): boolean;
   search: NavigationRegion['search'];
   mountSearch: NavigationRegion['mountSearch'];
   onSearchAsked: NavigationRegion['onSearchAsked'];
@@ -121,6 +123,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     showNavigation: () => app.showNavigation(),
     navigationHidden: () => app.navigationHidden(),
     navigationKeys: () => app.navigationKeys(),
+    navigationButton: () => app.navigationButton(),
   };
 }
 

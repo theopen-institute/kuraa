@@ -249,6 +249,17 @@ export const S = {
     openFolder: 'Open a folder…',
     /** The quiet button where navigation was, while it is hidden (0168): the sidebar, or another surface (0424). */
     showNavigation: 'Show navigation',
+    /** The window's row (0514): the button that puts navigation away, at the row's part over it. */
+    hideNavigation: 'Hide navigation',
+    /** In the window's row (0514), while an update waits: pressed, what it is is said again. */
+    updateReadySign: 'Update ready',
+    updateReadySignTip: (version: string) => `Kuraa ${version} is ready: restart to put it in place`,
+    updateHeldSign: 'Update waiting',
+    updateHeldSignTip: (version: string) => `Kuraa ${version} is out, held for your servers`,
+    /** Who else has the open document open, in the window's row (0514). */
+    hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
+    /** Whose window this is, where several people are signed in on this computer (0479), in its row (0514). */
+    whoseWindow: (name: string) => `${name}’s window: Settings › You`,
     /** The page alone (0120) left, on a touch screen, where there is no Escape key (0349). */
     leavePageAlone: 'Done',
     leavePageAloneLabel: 'Show everything again',

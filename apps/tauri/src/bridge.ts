@@ -87,6 +87,32 @@ function listen(event: string, fn: (value: unknown) => void): void {
 }
 
 const isAppPage = location.protocol === 'tauri:' || location.hostname === 'tauri.localhost';
+
+/**
+ * The window's title bar over the page's top (0514: a Mac's, desktop.rs), its buttons at the upper left. A page that
+ * draws its own row there says so (`data-window-row` on its root element: the web client's, while it is drawn). Any
+ * other (the app's own pages, a joined host's of an older Kuraa, the client with its page alone) is moved down below
+ * a strip the window is dragged by, as its title bar was, and double-clicked to zoom (Tauri's `data-tauri-drag-region`).
+ */
+const FRAME = window.__kuraaFrame === 'overlay' ? ('overlay' as const) : undefined;
+if (FRAME) {
+  const strip = () => {
+    if (document.getElementById('kuraa-window-strip')) return;
+    const style = document.createElement('style');
+    style.textContent = [
+      'html:not([data-window-row]) { box-sizing: border-box; border-top: 28px solid transparent; }',
+      '#kuraa-window-strip { position: fixed; top: 0; left: 0; right: 0; height: 28px; z-index: 2147483647; }',
+      'html[data-window-row] #kuraa-window-strip { display: none; }',
+    ].join('\n');
+    const el = document.createElement('div');
+    el.id = 'kuraa-window-strip';
+    el.setAttribute('data-tauri-drag-region', '');
+    document.head.append(style);
+    document.body.append(el);
+  };
+  if (document.body) strip();
+  else document.addEventListener('DOMContentLoaded', strip, { once: true });
+}
 // The app's own pages have no connection; the client's has one (none in the address: not a page the shell sent here).
 const config = isAppPage ? null : readConfig();
 
@@ -126,6 +152,7 @@ if (isAppPage || config) {
     // The app's own menus' Settings (its menu bar icon's, 0244): the page does it. Kuraa's own items in its menu bar
     // (Add a workspace… among them) are the System menu bar component's (0369, step 4).
     onPreferences: (show) => listen('preferences', () => show()),
+    ...(FRAME ? { frame: FRAME } : {}),
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }

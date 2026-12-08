@@ -293,8 +293,10 @@ or one less) and two or more show together as one text, a folder chosen with all
 ## Panes and tabs
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
-place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
-**⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
+place, and **‹** at its top left, in the window's row (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where
+you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
+window's row while there is one pane and along each pane's top with several
+([0514](../decisions/0514-the-windows-row.md)); **⌥-click** (Alt-click),
 or **Open beside** on a document's menu, opens it in the **pane beside**, or a new one at the right. **⌘'** (Ctrl+') splits
 the pane you are in to the right, **⇧⌘'** below it (with one pane, ⌘' brings back the pane you last closed); so do **Split
 right** and **Split down** on a tab's menu, and, by name in Go to file, **Split the window right** and **down**, a pane
@@ -352,6 +354,12 @@ button again or from the × in its upper right. The set is kept in the folder's
 
 ## The sidebar and files
 
+Along the window's top is its **row** ([0514](../decisions/0514-the-windows-row.md)): over the sidebar, the button
+that puts it away (as ⌘\ does; put away, the same button at the row's left brings it back) and, while an update waits,
+**Update ready**, which says it again; over the page, while there is one pane, its ‹ and › and its tabs; at the right,
+who else has the open document open, and whose window it is where several people are signed in. In the desktop app on a
+Mac the row is the window's title bar: its three buttons are at its left, and it drags the window.
+
 The sidebar's header names the place shown, the open workspace or one of yours, and has, at its right, **＋**, with ▾
 beside it for a new file of another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md)).
 The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
@@ -362,9 +370,9 @@ for you, not for each workspace, and so is where you were in it: what you typed,
 far down. What you copy, link or cite from there names the workspace it goes into (*Copy into Thesis*)
 ([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are
 the files (⇧⌘E), with a quiet bar above them, their name (a menu of the workspace's views, where a component adds one) and
-a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. At the
-sidebar's foot, the button at its left puts it away (as ⌘\ does), and brings it back from the same corner
-([0190](../decisions/0190-the-sidebar-without-its-strip.md)).
+a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. Where
+the window is a phone's width, the sidebar is a drawer, opened and put away from the button at the window's lower left
+([0190](../decisions/0190-the-sidebar-without-its-strip.md), [0294](../decisions/0294-the-page-at-a-phones-width.md)).
 Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](../decisions/0023-file-icons.md)). A PDF opens in a tab like any file,

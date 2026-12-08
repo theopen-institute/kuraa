@@ -39,7 +39,9 @@ export const POINTS = Object.freeze({
   // `o.chosen`), and each view's `scope` in `views()` (0429). 1.2: that menu with the workspaces alone (`o.workspacesOnly`).
   // 2.0 (0434 §5): without the editor's views (`SurfaceFrame.editor`, `SurfaceDocument.view()`), now
   // `kuraa.prosemirror`'s; 1.2 served (SERVED), a component naming it given them as before
-  // (src/translate/shell-surfaces-1.ts).
+  // (src/translate/shell-surfaces-1.ts). 2.1: whether the person may make a file where ＋ makes it
+  // (`NavigationRegion.mayMakeHere`, 0508), and whether the core draws navigation's button in the window's row
+  // (`NavigationRegion.navigationButton`, 0514).
   'shell.surfaces': '2.1', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked

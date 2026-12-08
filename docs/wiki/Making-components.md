@@ -55,7 +55,7 @@ The core's contribution points:
 
 | Contribution point | Its kit | What a contribution is |
 |---|---|---|
-| `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`) (2.0, `SHELL_SURFACES_2`; 1.x still served) |
+| `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`; in the navigation region, whether the window's row has its button, `navigationButton()`, 2.1: [0514](../decisions/0514-the-windows-row.md)) (2.1, `SHELL_SURFACES_2`; 1.x still served) |
 | `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's (2.0, `SHELL_MENUS_2`; 1.0 still served) |
 | `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | page-kit | A folder's tab or a page of its own (2.0, `SHELL_TABS_2`; 1.0, which took a document's surface too, still served) |

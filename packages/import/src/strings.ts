@@ -7,14 +7,19 @@ export const S = {
   label: 'Import',
   menu: 'Import…',
   heading: (into: string | null) => (into ? `Import into “${into}”` : 'Import'),
-  intro: 'What you import becomes a folder of documents. From Scrivener, synopses, labels, status, keywords and comments come too.',
-  /** What can be dropped, with the kinds other components bring (0194: 'a Notion export'). */
-  drop: (more: string[]) => `Drop ${anyOf(['a Word document', 'a Scrivener project', ...more])} here`,
+  /** What can be dropped or chosen, listed under the drop area: each kind's name and how to give one. */
+  kindsHeading: 'You can import',
+  ownKinds: [
+    { name: 'Documents', hint: 'Word, OpenDocument, RTF, EPUB or HTML' },
+    { name: 'Scrivener', hint: 'A project, or a .zip of one' },
+  ],
+  /** One line for every kind: what an import makes. */
+  makes: 'Each import becomes a new folder of documents.',
+  drop: 'Drop a file or folder here',
   or: 'or',
   chooseFile: 'Choose a file…',
   chooseProject: 'Choose a Scrivener project…',
   chooseFolder: 'Choose a folder…',
-  kinds: 'Word (.docx), OpenDocument (.odt), RTF, EPUB or HTML; a Scrivener project, or a .zip of one.',
   notOne: (more: string[]) => `That is not ${anyOf(['a Word document', 'a Scrivener project', ...more])}.`,
   chosenWord: (name: string) => `“${name}”, a document`,
   chosenProject: (name: string, files: number) => `“${name}”, a Scrivener project (${files.toLocaleString()} files to send)`,
@@ -40,7 +45,7 @@ export const S = {
   left: 'Not brought:',
   /** Devices (0181, step 5): notebooks put in the Kuraa folder on a tablet, each brought in as a document. */
   fromDevice: (label: string) => `From your ${label}`,
-  fromDeviceAbout: (label: string) => `Notebooks you put in the Kuraa folder on your ${label}, each as a new document: its typed text, and its handwriting as drawings.`,
+  fromDeviceAbout: (label: string) => `Notebooks in the Kuraa folder on your ${label}, each copied as a document.`,
   bringIn: 'Copy',
   bringing: 'Copying…',
   broughtIn: (path: string) => `Made ${path.split('/').pop()}.`,

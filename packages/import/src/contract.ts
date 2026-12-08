@@ -106,9 +106,11 @@ export type Recognized = { name: string; files: SourceEntry[] } | { problem: str
 export interface ImportSource {
   /** What one is called, after "a" or "an" is said: 'a Notion export'. */
   label: string;
-  /** A sentence for the dialog's introduction: what one becomes. */
-  about: string;
-  /** How to give one, for the list of kinds under the drop area: 'a Notion export (HTML), its .zip or its folder'. */
+  /** Its name in the dialog's list of kinds: 'Notion'. Where unsaid, its label without "a" or "an". */
+  name?: string;
+  /** No longer shown: the dialog lists the kinds, not what each becomes. */
+  about?: string;
+  /** How to give one, beside its name in the dialog's list of kinds: 'An export, as HTML or Markdown & CSV'. */
   hint: string;
   /** Extensions of one file it takes, for the file chooser ('.zip'). */
   accept?: string[];

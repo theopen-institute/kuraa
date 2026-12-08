@@ -22,7 +22,8 @@
 //       titleAt: 1            the title's place among the columns: after the first (0, unsaid: first)
 //       hideFinished: true    finished documents not shown (unsaid: shown, faint; 0165)
 //       open: side-peek       a document clicked opened in a peek over the page, side-peek or center-peek
-//                             (unsaid: in place of the set, as a page; 0490)
+//                             (0490), or in a new tab (tab) or a new pane beside (beside; 0541)
+//                             (unsaid: in place of the set, as a page)
 //       filter:               only the documents every condition holds for
 //         - key: done
 //           op: unchecked
@@ -90,8 +91,11 @@ export interface Sort {
   descending: boolean;
 }
 
-/** Where a set's documents open when clicked (0490): as a page, or in a peek over the page at its right or middle. */
-export const OPEN_AS = ['page', 'side-peek', 'center-peek'] as const;
+/**
+ * Where a set's documents open when clicked: as a page, or in a peek over the page at its right or middle (0490); or in
+ * a new tab or a new pane beside (0541), as ⌘- and ⌥-click open one.
+ */
+export const OPEN_AS = ['page', 'side-peek', 'center-peek', 'tab', 'beside'] as const;
 export type OpenAs = (typeof OPEN_AS)[number];
 
 /** The list (0142): each document a row, its title and properties, its text below where `body` says. */
@@ -101,7 +105,7 @@ export interface ListView {
   titleAt: number;
   /** Finished documents (a checkbox that `finishes` checked, 0165) not shown; else shown, faint. */
   hideFinished: boolean;
-  /** Where a document clicked opens (0490): as a page, in place of the set; or in a peek over it. */
+  /** Where a document clicked opens (0490, 0541): as a page, in place of the set; in a peek over it; a tab; a pane beside. */
   open: OpenAs;
   filters: Filter[];
   sort: Sort | null;

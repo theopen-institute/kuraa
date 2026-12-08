@@ -107,3 +107,9 @@ export const identityIdText = (icp: Inception) => `kuraa-identity-id\0${eventBod
  * workspace); `held`: by a server (0174), another message, so the mark is in what the identity signs.
  */
 export const vouchText = (key: string, person: string, name: string, held = false) => signedText(held ? 'kuraa-vouch-held' : 'kuraa-vouch', key, person, name);
+
+/**
+ * What a person's identity signs to say what one of its keys is among their devices, where no device says so itself
+ * (a browser's present key, 0174): what to call it, and the seat it signs in through (its key; '': none).
+ */
+export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);

@@ -352,9 +352,10 @@ describe('a server’s web side (0170)', () => {
     const lp = await library.call<{ id: string; code: string }>('/auth/api/pair', { shared: true, present: libraryKey.publicKey, box: (await web.newBox()).publicKey });
     const lask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: lp.body.code })).json()) as { key: string; present: string };
     expect(lask.present).toBe(libraryKey.publicKey);
-    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: lp.body.code, key: lask.key })).status).toBe(200);
-    const lin = await library.call<{ state: string; options?: unknown; present: { id: string; name: string; personKey: string; proof: string } }>(`/auth/api/pair/${lp.body.id}`);
-    expect(lin.body).toMatchObject({ state: 'signed-in', name: 'Cy', present: { id: cy.id, name: 'Cy' } });
+    // Named as the app calls it among her devices (0550), signed by her identity with its vouch.
+    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: lp.body.code, key: lask.key, name: 'A library computer, on the server' })).status).toBe(200);
+    const lin = await library.call<{ state: string; options?: unknown; present: { id: string; name: string; personKey: string; proof: string; keyName: string; seat: string; keyNameProof: string } }>(`/auth/api/pair/${lp.body.id}`);
+    expect(lin.body).toMatchObject({ state: 'signed-in', name: 'Cy', present: { id: cy.id, name: 'Cy', keyName: 'A library computer, on the server', seat: lask.key } });
     expect(lin.body.options).toBeUndefined();
     expect(lin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
     expect((await library.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
@@ -366,10 +367,21 @@ describe('a server’s web side (0170)', () => {
     const stranger = await web.newKey();
     expect((await library.call('/auth/api/present', { key: stranger.publicKey, proof: lin.body.present.proof, keyProof: await web.sign(web.vouchMessage(stranger.publicKey, cy.id, 'Cy'), stranger) })).status).toBe(403);
     expect((await library.call('/auth/api/present', { key: libraryKey.publicKey, proof: lin.body.present.proof, keyProof: await web.sign(web.vouchMessage(libraryKey.publicKey, cy.id, 'Cy'), await web.newKey()) })).status).toBe(400);
-    expect((await library.call('/auth/api/present', { key: libraryKey.publicKey, proof: lin.body.present.proof, keyProof })).status).toBe(200);
+    const { keyName, seat: within, keyNameProof } = lin.body.present;
+    expect((await library.call('/auth/api/present', { key: libraryKey.publicKey, proof: lin.body.present.proof, keyProof, keyName, seat: within, keyNameProof })).status).toBe(200);
     expect((await library.call('/auth/api/vault')).body).toMatchObject({ present: [libraryKey.publicKey] });
     // A change to who reads what, from her seat: no longer refused, but signed in that browser by its key.
     await until(async () => (await library.call<{ present?: boolean }>(`/w/${wid}/api/rules`)).body.present === true, 30_000, 'Cy’s present key signing');
+    // Its name and seat reach her computer with its vouch, not only her settings (0550).
+    let seen = '';
+    await until(async () => {
+      const me = (await (await api(c, '/api/person')).json()) as { person: { keys: { key: string; names: string[]; within: string | null }[] } };
+      const k = me.person.keys.find((x) => x.key === libraryKey.publicKey);
+      seen = JSON.stringify(k ?? me.person.keys);
+      return k?.names[0] === 'A library computer, on the server' && k.within === lask.key;
+    }, 30_000, 'the library computer named on Cy’s computer').catch((e: Error) => {
+      throw new Error(`${e.message}: ${seen}`);
+    });
     const audience = [ada.id, cy.id].sort();
     const asking = library.call(`/w/${wid}/api/audience`, { path: 'notes.md', audience });
     const asked = await until(async () => (await library.call<{ asked: { id: string; messages: Record<string, string> }[] }>('/hub/api/signing')).body.asked[0], 20_000, 'the change waiting for her key');

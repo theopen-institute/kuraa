@@ -561,22 +561,33 @@ export class Identity {
   }
 
   /**
-   * The workspace's base (0504): the first said by a device of its owner's, as the policy has it; null, none yet. A
-   * device of someone else's cannot name it, nor one of a former owner's once the role has passed.
+   * The workspace's base (0504): the first made by a device of its owner's, or of its founder's (the genesis's admin,
+   * whose device moved it into one); then, each time the owner began settling again (step 4), the one a device of the
+   * owner's made after it, naming it. Null: none yet. No one else's device names it.
    */
   async baseRecord(): Promise<MemberRecord | null> {
     const ws = await this.workspace();
     const records = await this.records();
     const made = records.filter((r) => r.kind === 'base' && r.workspace === ws?.id);
     if (!made.length) return null;
+    const pin = await this.pin();
+    const founders = records.find((r) => r.kind === 'policy' && r.subject === pin && r.op?.t === 'genesis')?.op;
     const owner = (await this.policy(records)).owner;
     const w = this.who(records);
-    const ownerOf = (device: string) => {
+    const personOf = (device: string) => {
       const key = latestBy('signs', device, records)?.subject;
-      return !!owner && !!key && w.personOf.get(key)?.key === owner;
+      return key ? (w.personOf.get(key)?.key ?? null) : null;
     };
-    const theirs = made.filter((r) => ownerOf(r.by)).sort((a, b) => a.at - b.at || (a.sig < b.sig ? -1 : 1));
-    return theirs[0] ?? null;
+    const first = (list: MemberRecord[]) => list.sort((a, b) => a.at - b.at || (a.sig < b.sig ? -1 : 1))[0];
+    const ofOwner = (r: MemberRecord) => !!owner && personOf(r.by) === owner;
+    let at = first(made.filter((r) => !r.previous && (ofOwner(r) || (founders?.t === 'genesis' && founders.admins.includes(personOf(r.by) ?? '')))));
+    for (const seen = new Set<string>(); at && !seen.has(at.subject);) {
+      seen.add(at.subject);
+      const next = first(made.filter((r) => r.previous === at!.subject && ofOwner(r)));
+      if (!next) break;
+      at = next;
+    }
+    return at ?? null;
   }
 
   /** The base's order as the host keeping it last wrote it (0504); null, none. */
@@ -1290,7 +1301,7 @@ export class Identity {
    * A change this device makes: signed with its key, kept, applied here, and
    * passed on. Any member may make one, and every other takes it (records.ts, judge).
    */
-  decide(kind: RecordKind, subject: string, extra: { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string } = {}): Promise<MemberRecord> {
+  decide(kind: RecordKind, subject: string, extra: { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string } = {}): Promise<MemberRecord> {
     return this.serial(async () => {
       const ws = await this.workspace();
       if (!ws) throw new Error('This repository is not a workspace shared between devices');

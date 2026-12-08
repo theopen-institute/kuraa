@@ -89,6 +89,8 @@ export interface MemberRecord {
   writer?: string;
   /** base (0504; its key the subject): what the base is encrypted with, hex. Never to a removed device, as the secret. */
   encryptionKey?: string;
+  /** base: the base it follows (its key), where the owner began settling again (0504, step 4). */
+  previous?: string;
   /** The device that made it, hex key. */
   by: string;
   /** When (ms), as the device that made it says: which key a device last said it signs with, and a person's latest name. */
@@ -112,7 +114,8 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   // A device's log in the base, and a base's key (0504): only where there are any, as the rest.
   const writer = r.writer !== undefined ? ['writer', r.writer] : [];
   const encryption = r.encryptionKey !== undefined ? ['encryptionKey', r.encryptionKey] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...lost, ...writer, ...encryption));
+  const previous = r.previous !== undefined ? ['previous', r.previous] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...lost, ...writer, ...encryption, ...previous));
 }
 
 /** What a signing key signs to say a device signs with it. */
@@ -197,7 +200,7 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, writer: absent, encryptionKey: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, writer: absent, encryptionKey: absent, previous: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -209,7 +212,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional() }),
   // The workspace's base (0504): its key, and what it is encrypted with.
-  anyRecord.extend({ kind: z.literal('base'), encryptionKey: hexKey }),
+  anyRecord.extend({ kind: z.literal('base'), encryptionKey: hexKey, previous: hexKey.optional() }),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional() }),
   // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.

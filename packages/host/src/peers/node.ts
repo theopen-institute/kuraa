@@ -41,7 +41,7 @@ import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
-import { BaseKeeper } from './baseKeeper.js';
+import { BaseKeeper, type Settling } from './baseKeeper.js';
 import { Gossip, MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
@@ -581,6 +581,16 @@ export class PeerNode {
         return link.openGit(service, protocol);
       },
     });
+  }
+
+  /** How far the workspace's policy has settled here (0504), null with no base yet. */
+  get settling(): Settling | null {
+    return this.keeping.settling;
+  }
+
+  /** Begin settling again, in a new base carrying on from this one (0504, step 4): the owner's. */
+  settleAgain(): Promise<void> {
+    return this.keeping.beginAgain();
   }
 
   get myKey(): string {

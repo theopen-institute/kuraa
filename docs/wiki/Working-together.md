@@ -35,11 +35,15 @@ change opens read only, saying who may; you can still select its words and comme
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
-policy made at the same time on different devices settle the same way everywhere: the one that
-gives less counts, whoever made it (out beats member beats admin; a removal beats what the one taken
-out did meanwhile; of two rules, the narrower), and each such clash is listed in Workspace settings,
-where whoever may can **Make it again** after both
-([0078](../decisions/0078-restrictive-wins.md)). What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+policy go into one order that every device agrees on, and each counts as everything before it in that
+order says; one refused there is listed in Workspace settings, where whoever may can **Make it
+again**. Once most of the devices that settle the order have it (the workspace's servers, or else the
+owner's devices), it is settled: a late change from a device that was offline goes after it, never
+before ([0504](../decisions/0504-the-policy-settled.md), which replaced
+[0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). Where nothing has
+settled for an hour, Workspace settings says so, and the owner may **Begin settling again…**: their
+devices and the servers settle from then on, everything carried over; the owner's device does it by
+itself where the owner took out the only server. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out is in [docs/policy.md](../policy.md).
 

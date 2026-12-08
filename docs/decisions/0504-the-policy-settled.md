@@ -1,6 +1,6 @@
 # 0504 · The policy settled, on Autobase
 
-**Status: asked for by the owner (2026-12-08); the spike done (its findings below); being built in steps (below), steps 1–3 built.** It interprets how changes made at the same
+**Status: asked for by the owner (2026-12-08); the spike done (its findings below); built in four steps (below).** It interprets how changes made at the same
 time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back
 "at the same time" reaches. It builds [0066](0066-permissions-without-a-centre.md)'s sequencer of policy changes, which
 that record left for later, and makes it any workspace's, not only a shared server's. It would be rules 17.
@@ -164,4 +164,17 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
      before it can sign its own removal. Changes go on taking effect, unsettled. Step 4 begins settling again.
 4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a
    setting), as `restart.mjs` tried it; and by the owner's device by itself where its own change left most of the
-   indexers out (the only server taken out), as nothing else could settle again.
+   indexers out (the only server taken out), as nothing else could settle again. Built:
+   - **A new base carries on from the old**: the owner's device makes it, says so in a `base` record naming the one
+     before (`previous`), and appends the old order to it whole, settled and not, before anything else. The base a
+     workspace uses is the chain of these from the first, each made by a device of the owner's; every other device
+     follows it, closing the old one and taking its store away, and names its log in the new one (its `signs` again).
+     The new base is carried over the links already open, as the old one was (each base its own channels on a link).
+   - **Stopped for good** is when most of those settling counts on now (Autobase's indexers, which become the ones the
+     order names only once most of the old have signed it) are devices the order no longer lets write. Then nothing
+     could ever settle there, so the owner's device begins again at once, by itself. Not where they are only away:
+     they may come back.
+   - **The word, where settling has not moved for an hour**: the peers' status says how far settling has come here
+     (`settling`: how many settled, of how many, since when it has not moved, whether it stopped for good), and
+     Settings › This workspace says so in the people's section, with **Begin settling again…** for the owner
+     (`POST /api/peers/settle-again`, refused to anyone else). Others are told only that it has not moved.

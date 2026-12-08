@@ -23,6 +23,17 @@ const CLOSE_MS = 5000;
 /** A base's store: its own folder beside the records, named by its key's hash (every device names it alike). */
 const storeFor = (stateDir: string, encryptionKey: string) => join(baseDir(stateDir), hashing('sha256').update(encryptionKey).digest('hex').slice(0, 16));
 
+/** How far settling has come here (0504): what Settings › This workspace says of it. */
+export interface Settling {
+  /** Of the base's records, how many are settled, of how many. */
+  settled: number;
+  of: number;
+  /** Since when (ms) settling has not moved, some not settled; null: all settled. */
+  unmovedSince: number | null;
+  /** Stopped for good: most of those it counts on are out (the owner's device begins again by itself). */
+  stopped: boolean;
+}
+
 export interface BaseKeeperContext {
   identity: Identity;
   stateDir: string;
@@ -38,7 +49,8 @@ export interface BaseKeeperContext {
 export class BaseKeeper {
   private base: PolicyBase | null = null;
   private readonly run = serialQueue();
-  private readonly carried = new WeakSet<PeerLink>();
+  /** The links the open base is carried over: forgotten as it closes, so the next one is carried over them too. */
+  private carried = new WeakSet<PeerLink>();
   /** Appended here and not yet seen in the order: not appended again meanwhile. */
   private readonly appended = new Set<string>();
   /** The records of the order last read (recordsKey). */
@@ -108,7 +120,9 @@ export class BaseKeeper {
     this.ctx.identity.baseWriter = null;
     this.read_ = null;
     this.indexer = false;
+    this.state = { settled: 0, of: 0, unmovedSince: null, stopped: false };
     this.appended.clear();
+    this.carried = new WeakSet();
     await base.close();
     if (away && this.dir) await rm(this.dir, { recursive: true, force: true });
     this.dir = null;
@@ -121,7 +135,7 @@ export class BaseKeeper {
     const id = this.ctx.identity;
     const ws = await id.workspace();
     if (!ws) return;
-    const members = (order: Parameters<typeof recordsIn>[0]) => membersOf(recordsIn(order, ws.id), ws.id);
+    const members = this.membersFor(ws.id);
     const log = (m: string) => this.ctx.log(`peers: ${m}`);
     const named = await id.baseRecord();
     if (named) {
@@ -129,21 +143,103 @@ export class BaseKeeper {
       this.base = await PolicyBase.open(this.dir, { bootstrap: named.subject, encryptionKey: named.encryptionKey!, members, log });
     } else {
       // None named: made by the owner's device, under a genesis (0504).
-      if (!(await id.pin())) return;
-      const policy = await id.policy();
-      const key = await id.signingKeyOf(this.ctx.self());
-      if (!policy.owner || !key || (await id.personOfKey(key)) !== policy.owner) return;
-      const encryptionKey = randomBytes(32).toString('hex');
-      const dir = storeFor(this.ctx.stateDir, encryptionKey);
-      const base = await PolicyBase.open(dir, { bootstrap: null, encryptionKey, members, log });
-      this.dir = dir;
-      await id.decide('base', base.key, { encryptionKey });
-      this.base = base;
-      await id.nameWriter(base.writerKey);
-      // The records held here, in today's order (what counted counts), then whatever else relay finds.
-      for (const r of movingOrder(await id.records(), ws.id)) await this.append(r);
-      this.ctx.log(`peers: the workspace's base made (${base.key.slice(0, 8)}…): its policy settled from here on`);
+      if (!(await id.pin()) || !(await this.ownersDevice())) return;
+      await this.makeNow(ws.id, null);
     }
+    await this.opened(ws.id);
+  }
+
+  /** Whether this is a device of the workspace's owner, as the policy has it. */
+  private async ownersDevice(): Promise<boolean> {
+    const id = this.ctx.identity;
+    const owner = (await id.policy()).owner;
+    const key = await id.signingKeyOf(this.ctx.self());
+    return !!owner && !!key && (await id.personOfKey(key)) === owner;
+  }
+
+  /**
+   * Make a base here, the owner's device: the workspace's first (`previous` null: the records held here, in today's
+   * order, what counted counting), or one beginning settling again after `previous` (its order as it was, settled and
+   * not, carried over first; step 4). Then whatever else relay finds.
+   */
+  private async makeNow(workspace: string, previous: { key: string; records: MemberRecord[] } | null): Promise<void> {
+    const id = this.ctx.identity;
+    const encryptionKey = randomBytes(32).toString('hex');
+    const dir = storeFor(this.ctx.stateDir, encryptionKey);
+    const base = await PolicyBase.open(dir, { bootstrap: null, encryptionKey, members: this.membersFor(workspace), log: (m) => this.ctx.log(`peers: ${m}`) });
+    await id.decide('base', base.key, { encryptionKey, ...(previous ? { previous: previous.key } : {}) });
+    // The one it follows closed, its store taken away: everything of it is carried over, or held here still.
+    if (previous) await this.closeNow(true);
+    this.base = base;
+    this.dir = dir;
+    await id.nameWriter(base.writerKey);
+    for (const r of previous ? previous.records : movingOrder(await id.records(), workspace)) await this.append(r);
+    this.ctx.log(previous
+      ? `peers: settling begun again, in a new base (${base.key.slice(0, 8)}…) carrying on from ${previous.key.slice(0, 8)}…`
+      : `peers: the workspace's base made (${base.key.slice(0, 8)}…): its policy settled from here on`);
+  }
+
+  /** Who writes and who settles, as the order says (policyOrder.ts). */
+  private membersFor(workspace: string) {
+    return (order: Parameters<typeof recordsIn>[0]) => membersOf(recordsIn(order, workspace), workspace);
+  }
+
+  /**
+   * Begin settling again (0504, step 4): the owner's word, from Settings › This workspace where settling has not
+   * moved for long, or by its device itself where most of those settling counts on are out (`stoppedForGood`).
+   */
+  beginAgain(): Promise<void> {
+    return this.run(async () => {
+      if (!this.base) throw new Error('This workspace has no base to settle its policy in yet');
+      if (!(await this.ownersDevice())) throw new Error('Only the workspace’s owner begins settling again');
+      await this.beginAgainNow();
+    });
+  }
+
+  private async beginAgainNow(): Promise<void> {
+    const id = this.ctx.identity;
+    const ws = await id.workspace();
+    const old = this.base;
+    if (!ws || !old || this.beginning) return;
+    this.beginning = true;
+    try {
+      // Its order as it was written down here: every record of it, settled or not, in its place.
+      const records = (await this.orderOf(old, ws.id)).records;
+      await this.makeNow(ws.id, { key: old.key, records });
+      await this.opened(ws.id);
+    } finally {
+      this.beginning = false;
+    }
+  }
+
+  private beginning = false;
+  private movedAt = Date.now();
+
+  /** How far settling has come here (Peers.status: Settings › This workspace says where it has not moved for long). */
+  get settling(): Settling | null {
+    return this.base ? this.state : null;
+  }
+
+  private state: Settling = { settled: 0, of: 0, unmovedSince: null, stopped: false };
+
+  /**
+   * Whether settling has stopped for good: most of those it counts on now are devices the order no longer has write
+   * (taken out, their keys dropped). Only they could sign their way out, and they never will: the only server taken
+   * out, cut off before it signed its removal. Devices merely away are not so: they may come back.
+   */
+  private stoppedForGood(base: PolicyBase, records: MemberRecord[], workspace: string): boolean {
+    const settlers = base.settlers;
+    if (!settlers.length) return false;
+    const ever = new Set(records.flatMap((r) => (r.kind === 'signs' && r.writer ? [r.writer] : [])));
+    const writing = new Set(membersOf(records, workspace).writers);
+    const out = settlers.filter((k) => ever.has(k) && !writing.has(k));
+    return (settlers.length - out.length) * 2 <= settlers.length;
+  }
+
+  /** The base just opened, or made: what this device makes and takes goes into it, and its order is read. */
+  private async opened(workspace: string): Promise<void> {
+    const id = this.ctx.identity;
+    const ws = { id: workspace };
     // Closed while it opened: closed again at once.
     if (this.closed) return void (await this.closeNow(false));
     const base = this.base!;
@@ -196,6 +292,16 @@ export class BaseKeeper {
     if (this.read_ !== key) {
       this.read_ = key;
       await this.ctx.changed(before, kept);
+    }
+    // How far settling has come, since when it has not moved, and whether it has stopped for good: then, on the
+    // owner's device, begun again at once (nothing else could settle again).
+    const was = this.state;
+    if (order.settled >= records.length || order.settled > was.settled || was.unmovedSince === null) this.movedAt = Date.now();
+    const stopped = this.stoppedForGood(base, records, ws.id);
+    this.state = { settled: order.settled, of: records.length, unmovedSince: order.settled < records.length ? this.movedAt : null, stopped };
+    if (stopped && !this.beginning && (await this.ownersDevice())) {
+      this.ctx.log('peers: settling stopped for good (most of the devices it counts on are out): begun again');
+      return this.beginAgainNow();
     }
     // Newly an indexer: something of its own written at once (Autobase leaves one named beside a former one idle
     // until it writes: the spike, step 2). Its own `signs` again: the same record twice counts once.

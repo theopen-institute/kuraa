@@ -132,6 +132,14 @@ export class PolicyBase<T extends BaseEntry = BaseEntry> {
     return this.base.isIndexer;
   }
 
+  /**
+   * The writers settling counts on now (hex): most of them must sign. Those the order says (`members`) become them
+   * only once most of these have signed that, so they can differ for a while, or for good (most of them gone).
+   */
+  get settlers(): string[] {
+    return (this.base.linearizer?.indexers ?? []).map((w) => hex(w.core.key));
+  }
+
   /** How many entries are in the order. */
   get length(): number {
     return this.base.view.length;

@@ -202,6 +202,8 @@ declare module 'autobase' {
     readonly writable: boolean;
     readonly isIndexer: boolean;
     readonly signedLength: number;
+    /** What puts the logs in order (Autobase's own, undocumented): the indexers settling counts on now. */
+    readonly linearizer: { readonly indexers: readonly { core: { key: Buffer } }[] } | null;
     ready(): Promise<void>;
     append(value: unknown): Promise<void>;
     update(): Promise<void>;

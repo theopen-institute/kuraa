@@ -147,6 +147,9 @@ describe('your servers (0442)', () => {
     expect(people.body).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', me: ada.id });
     // Reached (0520), as You's dot asks.
     expect((await laptop.call<Status>(`/hub/api/servers/${s.key}/status`)).body).toEqual({ reached: true, role: 'owner' });
+    // Asked again within the minute (0528): as it said them, at once, marked so; asked afresh where the page asks.
+    expect((await laptop.call<People>(`/hub/api/servers/${s.key}/people`)).body).toEqual({ ...people.body, earlier: true });
+    expect((await laptop.call<People>(`/hub/api/servers/${s.key}/people?fresh=1`)).body).toEqual(people.body);
 
     // Her words make Bob an admin; his workspace made with the server ticked is held by it.
     const words = await laptop.call<{ code: string }>(`/hub/api/servers/${s.key}/admin-words`, { method: 'POST' });

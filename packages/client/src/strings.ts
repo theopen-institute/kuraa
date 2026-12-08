@@ -1210,10 +1210,15 @@ export const S = {
       `. ${name} will read every space; you, only those whose readers include you.`,
     removeAsk: (who: string) => `Remove ${who} from this workspace? Their computers stop syncing; they keep their copy up to now. You can invite them back later.`,
     removals: 'Recent removals',
-    removalsAbout: 'A removal takes effect on each device as it hears of it.',
     removal: (kind: 'person' | 'computer' | 'server' | 'server-out', who: string, by: string | null) => (kind === 'person' ? `${who} removed` : kind === 'server-out' ? `The server ${who} removed` : kind === 'server' ? `The server ${who}’s access blocked` : `A computer of ${who}’s blocked`) + (by ? ` by ${by}` : ''),
 
-    confirmed: (names: string[]) => (names.length ? `confirmed by ${list(names)}` : 'not confirmed by anyone else yet'),
+    /** A removal's own view (0072): who has heard of it so far, and who not yet (it takes effect on a device as it does). */
+    heardBy: (names: string[]) => (names.length ? `Heard of by ${list(names)}.` : 'Not heard of by anyone else yet.'),
+    notHeardBy: (names: string[]) => `Not yet heard of by ${list(names)}.`,
+    /** A removal's view, once it is no longer among the latest. */
+    removalGone: 'No longer among the recent removals.',
+    /** A person removed may be invited again (0111): said beside Invite people… in their removal's view. */
+    inviteAgain: (who: string) => `${who} can come back if invited again.`,
   },
 
   /** A credential a component asks for (0298): a key, a pairing, a token, one row for each. */
@@ -1435,7 +1440,7 @@ export const S = {
       tool: (label: string) => label,
     },
     /** Settings › This host (0417 §10): its features, on or off here, and their settings for it. */
-    deviceFeatures: 'This device’s features',
+    deviceFeatures: 'This device',
     deviceFeaturesAbout: 'On or off for this device only.',
     deviceKeptHub: 'Kept by this device, with its name.',
     deviceKeptBrowser: 'Kept in this browser.',

@@ -20,7 +20,6 @@ import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { MERGE_AUTHOR } from './merging.js';
-import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
@@ -410,12 +409,8 @@ const fileRoutes: Route[] = [
     const fields = b.fields;
     if (!existsSync(host.resolvePath(path))) throw new HttpError(404, 'No such file');
     if (host.peers && !(await host.peers.access(path)).canWrite) throw new NotAllowed(`You may not change ${path}`);
-    const by = personOf(b.by);
-    const commit = await host.serial(async () => {
-      await host.requireWritable();
-      if (!(await host.setHeader(path, fields))) return null;
-      return host.commitPaths([path], `Change ${Object.keys(fields).join(', ')} of ${path}`, creditFor(by));
-    });
+    // Committed with the header changes asked for while it waited its turn (0540): boxes ticked one after another.
+    const commit = await host.setHeaderCommitted(path, fields, personOf(b.by));
     send(res, 200, { path, commit });
   }),
 

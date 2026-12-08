@@ -68,4 +68,40 @@ describe('the corkboard', () => {
     expect((await set('novel/a.md', {})).status).toBe(400);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   });
+
+  it('header changes asked for while others wait their turn are one commit, credited to each who asked (0540)', async () => {
+    const host = running.host;
+    const before = Number(git(dir, 'rev-list', '--count', 'HEAD'));
+    // The host busy meanwhile: three asked for, as boxes ticked one after another, by two people.
+    let free!: () => void;
+    let started!: () => void;
+    const holding = new Promise<void>((resolve) => (started = resolve));
+    const busy = host.serial(() => new Promise<void>((resolve) => {
+      free = resolve;
+      started();
+    }));
+    await holding;
+    const BEN = { name: 'Ben Ode', email: 'ben@example.org', color: '#33d' };
+    const asked = [
+      host.setHeaderCommitted('novel/a.md', { status: 'Done' }, ANA),
+      host.setHeaderCommitted('novel/coast/beach.md', { synopsis: 'Sandy.' }, BEN),
+      host.setHeaderCommitted('novel/coast/cliffs.md', { status: 'Done' }, ANA),
+    ];
+    free();
+    await busy;
+    const commits = await Promise.all(asked);
+    expect(new Set(commits).size).toBe(1);
+    expect(commits[0]).toBe(git(dir, 'rev-parse', 'HEAD'));
+    expect(Number(git(dir, 'rev-list', '--count', 'HEAD'))).toBe(before + 1);
+    expect(git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').sort()).toEqual(['novel/a.md', 'novel/coast/beach.md', 'novel/coast/cliffs.md']);
+    const message = git(dir, 'log', '-1', '--format=%B');
+    expect(message).toMatch(/^Change status, synopsis of 3 documents/);
+    expect(message.match(/Co-authored-by: /g)).toHaveLength(2);
+    expect(message).toMatch(/Co-authored-by: Ana Lima[\s\S]*Co-authored-by: Ben Ode/);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // One asked for after that commit: a commit of its own, as ever.
+    const next = await host.setHeaderCommitted('novel/a.md', { status: 'Revised' }, BEN);
+    expect(next).toBe(git(dir, 'rev-parse', 'HEAD'));
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Change status of novel/a.md');
+  });
 });

@@ -452,6 +452,51 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await expect(page.locator('.sets-row.sets-fresh')).toHaveCount(0);
 });
 
+test('a row changed in a sorted set stays where it is, its change written, until the list is sorted again (0540)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `held-${id}`;
+  expect((await doc(`${folder}/apple.md`, '---\ntitle: Apple\npoints: 1\n---\n')).status).toBe(201);
+  expect((await doc(`${folder}/pear.md`, '---\ntitle: Pear\npoints: 2\n---\n')).status).toBe(201);
+  expect((await doc(`${folder}/plum.md`, '---\ntitle: Plum\npoints: 3\n---\n')).status).toBe(201);
+  const body = { folder, properties: [{ key: 'points', type: 'number' }], list: { sort: { key: 'points', descending: false } } };
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify(body) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('apple.md pear.md plum.md');
+
+  /** A change made in the list: written, then the list asked for again after it, as it is after every change. */
+  const changed = async (change: () => Promise<void>) => {
+    const written = page.waitForResponse((r) => r.url().endsWith('/api/documents/header'));
+    await change();
+    await written;
+    await page.waitForResponse((r) => /\/api\/features\/sets\/set\?/.test(r.url()));
+  };
+  // Apple given the most points, then a title sorting last: kept first, where it was clicked, both written.
+  await changed(async () => {
+    const points = page.getByTestId(`set-field:${folder}/apple.md:points`);
+    await points.fill('9');
+    await points.press('Enter');
+  });
+  await expect.poll(() => readIn(`${folder}/apple.md`)).toContain('points: 9');
+  expect(await rowsIn(page)()).toBe('apple.md pear.md plum.md');
+  await page.getByTestId(`set-head:title`).click();
+  await expect.poll(rowsIn(page)).toBe('apple.md pear.md plum.md');
+  await page.getByTestId(`set-row:${folder}/apple.md`).hover();
+  await page.getByTestId(`set-rename:${folder}/apple.md`).click();
+  await changed(async () => {
+    await page.keyboard.type('Zucchini');
+    await page.keyboard.press('Enter');
+  });
+  await expect.poll(() => readIn(`${folder}/apple.md`)).toContain('title: Zucchini');
+  expect(await rowsIn(page)()).toBe('apple.md pear.md plum.md');
+
+  // Sorted again (the other way, then back): where its values put it.
+  await page.getByTestId('set-head:title').click();
+  await expect.poll(rowsIn(page)).toBe('apple.md plum.md pear.md');
+  await page.getByTestId('set-head:points').click();
+  await expect.poll(rowsIn(page)).toBe('pear.md plum.md apple.md');
+});
+
 test('a set moved into another folder is still a set', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `todo-${id}`;

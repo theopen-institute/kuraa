@@ -124,6 +124,7 @@ test('the outline lists the headings, follows the document and goes to them', as
   await editor.locator('h1:not(.editor-title)').click();
   await page.keyboard.press(`${MOD}+Alt+o`);
   const outline = page.getByTestId('outline');
+  // stale-specs: Introduction is a heading of the test's own document
   await expect(outline.locator('button.outline-entry')).toHaveText(['Introduction', 'Methods', 'Results']);
   await outline.getByTestId('outline:Results').click();
   await expect(editor.locator('h2', { hasText: 'Results' })).toBeInViewport();

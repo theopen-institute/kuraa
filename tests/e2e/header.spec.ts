@@ -52,6 +52,7 @@ test('the header is edited in Document settings; the page shows only its title',
     await expect(editor).not.toContainText('Ada Lovelace');
 
     // Typing at the very start of the text goes into the text, not the header.
+    // stale-specs: Introduction is a heading of the test's own document
     await editor.getByText('Introduction').click();
     await page.keyboard.press(KEYS.docStart);
     await page.keyboard.press(KEYS.lineStart);

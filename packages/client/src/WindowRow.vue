@@ -6,6 +6,9 @@
 // right, who else has the open document open, and whose window this is where several people are signed in (0479).
 // The window is dragged by what in it is not a control, and double-clicked to zoom (Tauri's `data-tauri-drag-region`,
 // where the window has its title bar over the page; elsewhere the attribute does nothing).
+// Where the window's buttons are not in it (a browser, Windows and Linux, a Mac's full screen), the row is beside
+// navigation, over the panes alone (`beside`): navigation's column runs to the window's top, the row's button that puts
+// it away first, before Back and Forward, and what waits for the person at the right.
 import { computed } from 'vue';
 import { APP_KEYS, keyLabel } from './keys.js';
 import type { PaneGroupApp, PaneView } from './PaneGroup.vue';
@@ -15,6 +18,8 @@ import TabStrip from './TabStrip.vue';
 const props = defineProps<{
   /** Room for the window's buttons at its left (its title bar over the page, not full screen). */
   buttons: boolean;
+  /** Beside navigation, over the panes alone: no part over navigation's column. */
+  beside?: boolean;
   /** Navigation's column, as wide as this (px), beside the row's part over it; null: none drawn beside it. */
   nav: number | null;
   /** The button that puts navigation away and shows it again, where the row has it: whether navigation is put away. */
@@ -54,7 +59,7 @@ const navTip = computed(() => `${props.navButton?.hidden ? S.app.showNavigation 
     data-tauri-drag-region="deep"
     data-testid="window-row"
   >
-    <div class="window-row-start" data-tauri-drag-region="deep">
+    <div v-if="!beside" class="window-row-start" data-tauri-drag-region="deep">
       <span v-if="buttons" class="window-row-buttons" aria-hidden="true" />
       <span class="window-row-waiting">
         <button
@@ -82,6 +87,17 @@ const navTip = computed(() => `${props.navButton?.hidden ? S.app.showNavigation 
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
     </div>
     <div class="window-row-main" data-tauri-drag-region="deep">
+      <button
+        v-if="beside && navButton"
+        type="button"
+        class="window-row-button"
+        :title="navTip"
+        :aria-label="navButton.hidden ? S.app.showNavigation : S.app.hideNavigation"
+        :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
+        :aria-pressed="!navButton.hidden"
+        :data-testid="navButton.hidden ? 'show-navigation' : 'hide-navigation'"
+        @click="emit('navigation', !navButton.hidden)"
+      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
       <template v-if="pane">
         <!-- Back and forward in its tab (0192), always there, so its tabs keep their place: greyed where there is nowhere
              to go, and while a past version is shown. -->
@@ -114,6 +130,17 @@ const navTip = computed(() => `${props.navButton?.hidden ? S.app.showNavigation 
         />
       </template>
       <span class="window-row-gap" />
+      <button
+        v-if="beside && waiting"
+        type="button"
+        class="window-row-sign"
+        :title="waiting.title"
+        data-testid="window-waiting"
+        @click="emit('waiting')"
+      >
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 4.75v5M5.75 7.75 8 10l2.25-2.25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        {{ waiting.label }}
+      </button>
       <span v-if="shownOthers.length" class="window-row-others" role="img" :aria-label="S.app.hereNow(others.map((o) => o.name))" :title="S.app.hereNow(others.map((o) => o.name))" data-testid="window-others">
         <span v-for="(o, i) in shownOthers" :key="i" class="window-row-monogram" :style="{ background: o.color, color: ink(o.color) }">{{ initial(o.name) }}</span>
       </span>

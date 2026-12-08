@@ -388,7 +388,9 @@ Along the window's top is its **row** ([0514](../decisions/0514-the-windows-row.
 that puts it away (as ⌘\ does; put away, the same button at the row's left brings it back) and, while an update waits,
 **Update ready**, which says it again; over the page, while there is one pane, its ‹ and › and its tabs; at the right,
 who else has the open document open, and whose window it is where several people are signed in. In the desktop app on a
-Mac the row is the window's title bar: its three buttons are at its left, and it drags the window.
+Mac the row is the window's title bar: its three buttons are at its left, and it drags the window. Elsewhere (in a
+browser, on Windows and Linux, and on a Mac in full screen) the sidebar runs to the window's top and the row is beside
+it, over the page alone: the button that puts the sidebar away first, before ‹ and ›, and **Update ready** at the right.
 
 The sidebar's header names the place shown, the open workspace or one of yours, and has, at its right, **＋**, with ▾
 beside it for a new file of another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md)).

@@ -84,11 +84,22 @@ says so (`data-window-row` on its root element) and has none.
 
 ### Elsewhere
 
-The row is the same in a browser and in the desktop app on Windows and Linux, below the window's own title bar there,
-which stays: drawing the window's buttons in the page would lose what the systems do with theirs (Windows 11's snap
-layouts, a Linux desktop's own buttons and theme). Where the window is a phone's width (0294), the row is drawn only
+In a browser and in the desktop app on Windows and Linux the window's own title bar stays, the row below it: drawing the
+window's buttons in the page would lose what the systems do with theirs (Windows 11's snap layouts, a Linux desktop's own
+buttons and theme). Where the window is a phone's width (0294), the row is drawn only
 where the window's buttons are over the page, with them and the people alone: navigation is a drawer there, with its
 own button, and each pane keeps its tabs.
+
+### Without the window's buttons, the row beside navigation
+
+Then, seen in a browser: *"Above the workspace menu why is there a gap with blank space just for the open/close sidebar
+button?"* Where the window's buttons are not in the row (a browser, Windows and Linux, a Mac's full screen), its part
+over navigation held navigation's button alone (and, rarely, the update's sign), and pushed the workspace's name 44px
+down for nothing. So there, navigation's column runs to the window's top, and the row is drawn at the top of the centre
+column, over the panes alone (`WindowRow.vue`'s `beside`): navigation's button first, before Back and Forward; what waits
+for you at the right, before the people. The side panel and the inspector run to the top too. Navigation put away, the
+row is as wide as the window, its button still first. On a Mac's window, not full screen, the row stays whole, for the
+window's buttons and to drag it by.
 
 ## Left for later
 

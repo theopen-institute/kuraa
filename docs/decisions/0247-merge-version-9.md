@@ -14,6 +14,8 @@ which side changed what. Now it shows the original too, as git's diff3 style doe
   the two versions, not it.
 - **A line conflict** (code, plain text) has git's diff3 section: `||||||| original`, between the two versions.
 - **The header's YAML**: beside the second version's comment, `# original: …` for each line both changed.
+  (Since [0512](0512-the-header-merged-by-its-fields.md) the header is merged by its fields: both comments stand
+  before a field both changed, every line of each, in these words.)
 
 A device on version 8 shows the original as a plain div inside the conflict, and its **Keep both** keeps it with
 the versions: harmless, and gone once the device is updated.

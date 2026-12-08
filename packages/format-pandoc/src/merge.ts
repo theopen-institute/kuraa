@@ -27,9 +27,11 @@
 // side moved (the same text gone from one place and come at one other) and the
 // other changed is changed where it was moved to (0247). Prose (paragraphs,
 // headings, quotes, lists) rewrapped on one side merges word by word with words
-// changed on the other: its line breaks count as spaces. The header (YAML)
-// cannot hold a div: there, the second version of a line both changed is kept
-// beside the first as a comment, and what both started from as another.
+// changed on the other: its line breaks count as spaces. The header (YAML) is
+// merged by its fields, and cannot hold a div: there, the second version of a
+// field both changed is kept before the first as a comment, and what both
+// started from as another.
+import { isMap, isScalar, parseDocument } from 'yaml';
 import { diff3, hunksBy, matchesBy, mergeWords, ORIGINAL, type MergeResult, type MergeSide, type ParsedDocument } from '@kuraa-writer/format-kit';
 
 interface Block {
@@ -60,8 +62,145 @@ export function countConflicts(text: string): number {
   return (text.match(/^:{3,}\s*\{[^}\n]*\.conflict(?=[\s}])[^}\n]*\}\s*$/gm) ?? []).length;
 }
 
-/** Merge the header's YAML line by line; a line both changed keeps the second version as a comment, and the original as another. */
+/** A field of a header: the comments and blank lines just above its key, then its key and value, to the next field. */
+interface Field {
+  key: string;
+  above: string;
+  own: string;
+  /** Its value, as data: two fields alike in it mean the same, however written. */
+  value: string;
+}
+interface Fields { head: string; fields: Field[]; byKey: Map<string, Field> }
+
+const textOf = (f: Field) => f.above + f.own;
+const sameField = (x: Field | undefined, y: Field | undefined) => (x ? textOf(x).trim() : null) === (y ? textOf(y).trim() : null);
+
+/**
+ * A header's YAML (between its fences, each line ending in a newline) as its top-level fields, each as written, in
+ * order; null where it is not a block map of plain keys each at a line's start (or does not parse), to be merged by its
+ * lines. A line at the start of one in such a map is a key, a comment or blank: what is in a field's value is indented.
+ */
+function fieldsOf(inner: string): Fields | null {
+  let doc;
+  let data: unknown;
+  try {
+    doc = parseDocument(inner);
+    if (doc.errors.length) return null;
+    data = doc.toJS();
+  } catch {
+    return null;
+  }
+  if (doc.contents === null) return { head: inner, fields: [], byKey: new Map() };
+  if (!isMap(doc.contents) || doc.contents.flow) return null;
+  const keys: { key: string; at: number }[] = [];
+  for (const item of doc.contents.items) {
+    if (!isScalar(item.key) || !item.key.range) return null;
+    const at = item.key.range[0];
+    if (at > 0 && inner[at - 1] !== '\n') return null;
+    keys.push({ key: String(item.key.value), at });
+  }
+  // Each field from the comments and blank lines just above its key.
+  const starts = keys.map(({ at }) => {
+    let start = at;
+    while (start > 0) {
+      const lineStart = inner.lastIndexOf('\n', start - 2) + 1;
+      const line = inner.slice(lineStart, start - 1);
+      if (line.trim() && !line.startsWith('#')) break;
+      start = lineStart;
+    }
+    return start;
+  });
+  const values = data as Record<string, unknown>;
+  const fields = keys.map(({ key, at }, i) => ({
+    key,
+    above: inner.slice(starts[i]!, at),
+    own: inner.slice(at, i + 1 < keys.length ? starts[i + 1]! : inner.length),
+    value: JSON.stringify(values[key]) ?? '',
+  }));
+  return { head: inner.slice(0, starts[0] ?? inner.length), fields, byKey: new Map(fields.map((f) => [f.key, f])) };
+}
+
+/** Lines merged where both changed one field: settled only where it is that one field still. */
+function mergeFieldLines(o: Field | undefined, a: Field, b: Field): string | null {
+  const lines = (t: string) => t.split('\n');
+  const out: string[] = [];
+  for (const chunk of diff3(lines(o ? textOf(o) : ''), lines(textOf(a)), lines(textOf(b)))) {
+    if (!('ok' in chunk)) return null;
+    out.push(...chunk.ok);
+  }
+  const text = out.join('\n');
+  const merged = fieldsOf(text.endsWith('\n') ? text : `${text}\n`);
+  return merged?.fields.length === 1 && merged.fields[0]!.key === a.key ? text : null;
+}
+
+const HEADER_FENCES = /^(---[ \t]*\n)((?:[\s\S]*?\n)?)((?:---|\.\.\.)[ \t]*)$/;
+
+/**
+ * Merge the header's YAML by its top-level fields (0247, as amended): a field one side changed, added or deleted takes
+ * that change; fields both sides added stay, the second's after the first's; a field both changed differently (and
+ * not by different lines of it) keeps the first version, with the second version (`# Bo wrote: …`) and what both
+ * started from (`# original: …`) as comments before it. What neither changed is kept as written, comments and all.
+ * Null where a side's header cannot be read so, or the result would not parse.
+ */
+function mergeYamlFields(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): { text: string; conflicts: number } | null {
+  const ma = HEADER_FENCES.exec(a);
+  const mb = HEADER_FENCES.exec(b);
+  const mo = base ? HEADER_FENCES.exec(base) : null;
+  if (!ma || !mb || (base && !mo)) return null;
+  const fa = fieldsOf(ma[2]!);
+  const fb = fieldsOf(mb[2]!);
+  const fo = mo ? fieldsOf(mo[2]!) : { head: '', fields: [], byKey: new Map<string, Field>() };
+  if (!fa || !fb || !fo) return null;
+  let conflicts = 0;
+  const out: { key: string; text: string }[] = [];
+  for (const x of fa.fields) {
+    const o = fo.byKey.get(x.key);
+    const y = fb.byKey.get(x.key);
+    if (sameField(y, o)) out.push({ key: x.key, text: textOf(x) });
+    else if (sameField(x, o)) {
+      if (y) out.push({ key: x.key, text: textOf(y) });
+    } else if (!y || sameField(x, y) || x.value === y.value) out.push({ key: x.key, text: textOf(x) });
+    else {
+      const lines = mergeFieldLines(o, x, y);
+      if (lines !== null) out.push({ key: x.key, text: lines });
+      else {
+        conflicts++;
+        const said = (prefix: string, f: Field | undefined) => (f ? f.own.trimEnd().split('\n').map((l) => `# ${prefix}: ${l}`.trimEnd()) : []);
+        const comment = [...said(`${attr(sides[1].by)} wrote`, y), ...said(ORIGINAL, o)].join('\n');
+        out.push({ key: x.key, text: `${x.above}${comment}\n${x.own}` });
+      }
+    }
+  }
+  // The second side's fields the first lacks: added there, or changed there and deleted on the first (kept, changed).
+  fb.fields.forEach((y, i) => {
+    if (fa.byKey.has(y.key)) return;
+    const o = fo.byKey.get(y.key);
+    if (o && sameField(y, o)) return;
+    // After the field before it there, and after the first side's fields added there; else first.
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.findIndex((f) => f.key === fb.fields[j]!.key);
+      if (k >= 0) {
+        at = k + 1;
+        break;
+      }
+    }
+    while (at < out.length && !fo.byKey.has(out[at]!.key) && !fb.byKey.has(out[at]!.key)) at++;
+    out.splice(at, 0, { key: y.key, text: textOf(y) });
+  });
+  const head = fb.head === fo.head ? fa.head : fa.head === fo.head ? fb.head : fa.head;
+  const inner = head + out.map((f) => (f.text.endsWith('\n') ? f.text : `${f.text}\n`)).join('');
+  if (inner && !fieldsOf(inner)) return null;
+  return { text: `${ma[1]}${inner}${ma[3]}`, conflicts };
+}
+
+/**
+ * Merge the header's YAML: by its fields where each side's can be read so (mergeYamlFields), else line by line, a line
+ * both changed keeping the second version as a comment, and the original as another.
+ */
 function mergeYaml(base: string, a: string, b: string, sides: [MergeSide, MergeSide]): { text: string; conflicts: number } {
+  const byFields = mergeYamlFields(base, a, b, sides);
+  if (byFields) return byFields;
   const lines = (t: string) => t.split('\n');
   let conflicts = 0;
   const out: string[] = [];

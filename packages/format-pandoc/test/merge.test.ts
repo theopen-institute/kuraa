@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { diff3, hunksBy, matchesBy, mergeLines, type MergeSide } from '@kuraa-writer/kernel';
 import { countConflicts, pandocMarkdown } from '../src/index.js';
+import { parseDocument } from 'yaml';
 
 const sides: [MergeSide, MergeSide] = [{ by: 'Ada', commit: '3f2c1e0aaaa' }, { by: 'Bo', commit: '9a41d7bbbbb' }];
 const merge = (o: string, a: string, b: string) => pandocMarkdown.merge!(o, a, b, sides);
@@ -88,12 +89,56 @@ describe('merging documents', () => {
       .toBe(doc('# Notes', 'One.', 'Two, changed.', 'Three.', 'Four.'));
   });
 
-  it('merges the header line by line, keeping a clash as a comment', () => {
+  it('merges the header by its fields, keeping a clash as a comment before it', () => {
     const h = (title: string, extra = '') => `---\ntitle: ${title}\nlang: en\n${extra}---\n\nText.\n`;
     expect(merge(h('A'), h('A', 'date: 2026\n'), h('B')).text).toBe(h('B', 'date: 2026\n'));
     const r = merge(h('A'), h('Ada’s'), h('Bo’s'));
-    expect(r.text).toBe('---\ntitle: Ada’s\n# Bo wrote: title: Bo’s\n# original: title: A\nlang: en\n---\n\nText.\n');
+    expect(r.text).toBe('---\n# Bo wrote: title: Bo’s\n# original: title: A\ntitle: Ada’s\nlang: en\n---\n\nText.\n');
     expect(r.conflicts).toBe(1);
+  });
+
+  const fieldsOf = (text: string) => {
+    const doc = parseDocument(/^---\n([\s\S]*?)\n---\n/.exec(text)![1]!);
+    expect(doc.errors).toEqual([]);
+    return doc.toJS() as Record<string, unknown>;
+  };
+
+  it('keeps the header readable where both changed a line of a block of text, the second as a comment before it', () => {
+    const h = (second: string) => `---\ntitle: T\nabstract: |\n  First line.\n  ${second}\n  Third line.\nlang: en\n---\n\nText.\n`;
+    const r = merge(h('Second line.'), h('Second line, Ada’s.'), h('Second line, Bo’s.'));
+    expect(fieldsOf(r.text)).toEqual({ title: 'T', abstract: 'First line.\nSecond line, Ada’s.\nThird line.\n', lang: 'en' });
+    expect(r.text).toContain('# Bo wrote: abstract: |\n# Bo wrote:   First line.\n# Bo wrote:   Second line, Bo’s.\n# Bo wrote:   Third line.\n# original: abstract: |\n');
+    expect(r.conflicts).toBe(1);
+    // Different lines of it changed on each side: both kept, no conflict.
+    const two = merge(h('Second line.'), h('Second line.').replace('First line.', 'First, Ada’s.'), h('Second line.').replace('Third line.', 'Third, Bo’s.'));
+    expect(fieldsOf(two.text).abstract).toBe('First, Ada’s.\nSecond line.\nThird, Bo’s.\n');
+    expect(two.conflicts).toBe(0);
+  });
+
+  it('keeps both fields where both sides added one at the same place, in their order', () => {
+    const base = '---\ntitle: T\nlang: en\n---\n\nText.\n';
+    const r = merge(base, base.replace('lang', 'date: 2026\nlang'), base.replace('lang', 'author: Bo\nlang'));
+    expect(r).toEqual({ text: '---\ntitle: T\ndate: 2026\nauthor: Bo\nlang: en\n---\n\nText.\n', conflicts: 0 });
+    // The same field added by both, alike: once; differently: the first's, the second's as a comment (nothing before it).
+    expect(merge(base, base.replace('lang', 'date: 2026\nlang'), base.replace('lang', 'date: 2026\nlang')).text).toBe(base.replace('lang', 'date: 2026\nlang'));
+    const both = merge(base, base.replace('lang', 'date: 2026\nlang'), base.replace('lang', 'date: 2027\nlang'));
+    expect(both).toEqual({ text: base.replace('lang', '# Bo wrote: date: 2027\ndate: 2026\nlang'), conflicts: 1 });
+  });
+
+  it('keeps the comments and the form of the fields neither changed, one deleted and the other changed kept changed', () => {
+    const base = '---\n# The book.\ntitle:   "T"   # as on the cover\ntags: [a,  b]\n\nlang: en\nkeywords:\n- x\n- y\n---\n\nText.\n';
+    const a = base.replace('lang: en', 'lang: de');
+    const b = base.replace('- y', '- y\n- z').replace('tags: [a,  b]\n', '');
+    expect(merge(base, a, b).text).toBe('---\n# The book.\ntitle:   "T"   # as on the cover\n\nlang: de\nkeywords:\n- x\n- y\n- z\n---\n\nText.\n');
+    const changed = base.replace('[a,  b]', '[a, c]');
+    expect(merge(base, changed, base.replace('tags: [a,  b]\n', '')).text).toBe(changed);
+    expect(merge(base, base.replace('tags: [a,  b]\n', ''), changed).text).toBe(changed);
+  });
+
+  it('merges a header one side cannot read line by line, as before', () => {
+    const base = '---\ntitle: T\ndate: 2026\nlang: en\n---\n\nText.\n';
+    const r = merge(base, base.replace('title: T', 'title: [T'), base.replace('lang: en', 'lang: de'));
+    expect(r).toEqual({ text: '---\ntitle: [T\ndate: 2026\nlang: de\n---\n\nText.\n', conflicts: 0 });
   });
 
   it('changes a block one side moved where it was moved to, whichever side moved it (0247)', () => {

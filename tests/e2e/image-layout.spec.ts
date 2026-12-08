@@ -117,7 +117,7 @@ test('an image dragged to the edge of a paragraph: the two in columns; their gap
   await image.locator('img').evaluate((img) => {
     img.closest('.format-pandoc-image')!.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
   });
-  // Over the middle of its line first: the editor's marker of where it would land (0518), a caret in the theme's accent.
+  // Over the middle of its line first: the editor's marker of where it would land (0521), a caret in the theme's accent.
   await dragOver(middle);
   const marker = page.locator('.editor-drop-cursor');
   await expect(marker).toBeVisible();

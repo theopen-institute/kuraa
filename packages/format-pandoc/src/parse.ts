@@ -171,7 +171,7 @@ const withHeader = { extensions: [...micromarkExts, frontmatter(['yaml'])], mdas
 
 /**
  * Parse a fragment of the source, shifting every offset by `offset`. Pandoc's ordered lists that CommonMark has no
- * reading of (`a)`, `(ii)`, `#.`: listMarkers.ts, 0519) are read as lists: each such marker given to micromark as a
+ * reading of (`a)`, `(ii)`, `#.`: listMarkers.ts, 0522) are read as lists: each such marker given to micromark as a
  * number of its length, every offset kept, and given back where micromark took none of them for an item's (a line
  * of a paragraph, of code), read again until each left is an item's. `fancyLists` false: one line's text alone (a
  * term, a span's inside), which starts no list.
@@ -596,7 +596,7 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
           n.list_item!.create({ checked: (item.checked as boolean | null | undefined) ?? null }, contents[i]),
         );
         if (node.ordered) {
-          // Its first item's marker, as written: its style, delimiter and number (a `c)` read by micromark as `2)`, 0519).
+          // Its first item's marker, as written: its style, delimiter and number (a `c)` read by micromark as `2)`, 0522).
           const m = listMarker(slice(node).replace(/^[ \t]+/, ''));
           return n.ordered_list!.create({ order: m?.start ?? (node.start as number | null) ?? 1, tight, delim: m?.delim ?? '.', style: m?.style ?? 'decimal' }, items);
         }

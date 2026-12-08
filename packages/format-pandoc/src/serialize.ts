@@ -566,7 +566,7 @@ export function escapeLineStarts(text: string): string {
       if (/^(?:-[ \t]*){3,}$/.test(rest)) return `${ws}\\${rest}`;
       const num = /^(\d+)([.)])(?=[ \t]|$)/.exec(rest);
       if (num) return `${ws}${num[1]}\\${rest.slice(num[1]!.length)}`;
-      // Pandoc's other markers (`a)`, `(ii)`, `#.`, `B.  `: 0519), which start a list to it as to the editor.
+      // Pandoc's other markers (`a)`, `(ii)`, `#.`, `B.  `: 0522), which start a list to it as to the editor.
       const fancy = escapeListMarker(rest);
       if (fancy !== null) return `${ws}${fancy}`;
       return line;

@@ -157,7 +157,7 @@ describe('merging documents', () => {
 
   it('follows a move that reads either way: B put before A is A put after B, and B the one changed', () => {
     // Found by merge-properties.test.ts: the block beside the one moved was the one the other side changed. (Not `A.`,
-    // which alone on its line is a list's item to Pandoc, and so to the editor: 0519.)
+    // which alone on its line is a list's item to Pandoc, and so to the editor: 0522.)
     expect(merge(doc('Ay.', 'Bee.', 'Sea.'), doc('Bee.', 'Ay.', 'Sea.'), doc('Ay.', 'Bee, edited.', 'Sea.'))).toEqual({ text: doc('Bee, edited.', 'Ay.', 'Sea.'), conflicts: 0 });
   });
 

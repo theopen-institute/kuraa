@@ -1,4 +1,4 @@
-// Pandoc's ordered list markers that CommonMark has none of (0519): `a)`, `(ii)`, `#.`, `B.  `, read as the lists Pandoc
+// Pandoc's ordered list markers that CommonMark has none of (0522): `a)`, `(ii)`, `#.`, `B.  `, read as the lists Pandoc
 // reads, written back as they were; a paragraph's line starting so escaped, so the editor and Pandoc agree.
 import { describe, expect, it } from 'vitest';
 import type { Node as PMNode } from 'prosemirror-model';

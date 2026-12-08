@@ -1,4 +1,4 @@
-# 0519 · Lettered lists, as Pandoc reads them
+# 0522 · Lettered lists, as Pandoc reads them
 
 Adds to [0004](0004-oracle-known-differences.md) (what the parser reads that micromark does not) and
 [0136](0136-what-a-review-of-the-whole-application-found.md) (escapes at the start of a line).

@@ -1,4 +1,4 @@
-# 0520 · KaTeX's stylesheet scoped as the page is built
+# 0523 · KaTeX's stylesheet scoped as the page is built
 
 Changes how [0426](0426-every-component-sealed.md) §3 is kept for KaTeX's stylesheet in the editor
 ([0495](0495-math-typeset-in-the-editor.md)'s math); what it asks (every selector under one of the component's own

@@ -1,4 +1,4 @@
-// KaTeX's stylesheet scoped as the editor's page is built (0520), by postcss-prefix-selector through the repository's
+// KaTeX's stylesheet scoped as the editor's page is built (0523), by postcss-prefix-selector through the repository's
 // postcss.config.mjs, which every Vite build of the editor reads: KaTeX's own stylesheet as the build reads it, and the
 // cases the page's own scanner (scopeCss, before) got wrong.
 import { expect, it } from 'vitest';

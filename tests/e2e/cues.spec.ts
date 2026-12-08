@@ -43,7 +43,7 @@ test('typing markdown formats the text, and the file keeps that markdown', async
   await expect(editor.locator('sub')).toHaveText('2');
   await expect(editor.locator('a[href="https://example.org"]')).toHaveText('site');
   await expect(editor.locator('.format-pandoc-math-inline')).toHaveCount(1);
-  // Typeset in KaTeX's look, its stylesheet scoped as the page was built (0520), and its font found where the build put it.
+  // Typeset in KaTeX's look, its stylesheet scoped as the page was built (0523), and its font found where the build put it.
   const katex = editor.locator('.editor-typeset .katex').first();
   await expect(katex).toBeVisible();
   await expect.poll(() => katex.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('KaTeX_Main');

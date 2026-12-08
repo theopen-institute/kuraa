@@ -1,4 +1,4 @@
-// KaTeX's stylesheet kept to the math the editor typesets (0426 §3, 0520): each of its selectors put under
+// KaTeX's stylesheet kept to the math the editor typesets (0426 §3, 0523): each of its selectors put under
 // `.editor-typeset` (its `.katex .mfrac` as `.editor-typeset .katex .mfrac`), so that it styles nothing another
 // component draws. Done as the page is built, by PostCSS and postcss-prefix-selector, where the page did it as it
 // loaded, with a scanner of its own: Vite reads the repository's postcss.config.mjs in every build of the editor (the

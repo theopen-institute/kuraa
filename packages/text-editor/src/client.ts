@@ -21,7 +21,7 @@ import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 // KaTeX's look, for math typeset in the page (0495): its fonts are fetched only as a formula is first shown. Kept to
 // the math the editor typesets (each in an .editor-typeset), as a sealed component's styles are (0426): every selector
-// of it put under .editor-typeset as the page is built (0520: build/katexStyles.mjs, through the repository's
+// of it put under .editor-typeset as the page is built (0523: build/katexStyles.mjs, through the repository's
 // postcss.config.mjs), so it comes here scoped.
 import KATEX_STYLES from 'katex/dist/katex.min.css?inline';
 

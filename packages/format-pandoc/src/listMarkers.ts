@@ -1,4 +1,4 @@
-// Pandoc's ordered list markers (0519): `1.` and `1)`, which CommonMark has too, and those it does not, which Pandoc
+// Pandoc's ordered list markers (0522): `1.` and `1)`, which CommonMark has too, and those it does not, which Pandoc
 // reads as lists (its `fancy_lists`, `startnum`): letters (`a)`, `B.`), Roman numerals (`iv.`, `(ii)`), a number in
 // two parentheses (`(1)`) and `#.`. Read as the lists they are (their style, delimiter and first number kept), written
 // back as they were, and a paragraph's line starting with one escaped, so the editor and Pandoc read a file alike.

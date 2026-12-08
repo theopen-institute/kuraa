@@ -1,4 +1,4 @@
-// Where a drag over the text would land (0518): prosemirror-dropcursor's marker, a line between two blocks (a table
+// Where a drag over the text would land (0521): prosemirror-dropcursor's marker, a line between two blocks (a table
 // and an image, two code blocks, a block dragged) or a caret in a line of text, in the theme's accent (styles.css:
 // .editor-drop-cursor), as the caret blankDrops.ts draws for files dragged over the empty space beside or below the
 // text. The two never show at once: this one is the text's, shown while the pointer is over it, gone as the drag

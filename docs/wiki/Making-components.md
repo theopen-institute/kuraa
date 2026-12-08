@@ -206,7 +206,7 @@ file's lines `editor-lines`, the title `editor-title`): yours may name them besi
 (`.editor-prose .acme-wordcount-mark`), never alone. A plugin that shows a place of its own for something dragged over
 the text (as Pandoc's columns show a line beside a block) takes the drag there: its `handleDOMEvents.dragover` calls
 `preventDefault()` and returns true, and the editor's own marker of where a drop lands is not shown over it
-([0518](../decisions/0518-where-a-drop-lands.md)). A document surface of yours that puts a bar in the band over the
+([0521](../decisions/0521-where-a-drop-lands.md)). A document surface of yours that puts a bar in the band over the
 text (its frame's `top()`) keeps clear of the pane's Back and Forward by `--format-bar-start`, which the band sets, as
 Kuraa's editor does.
 

@@ -1,4 +1,4 @@
-# 0518 · Where a drop lands, marked
+# 0521 · Where a drop lands, marked
 
 Adds to [0447](0447-images-dropped-beside-the-text.md) (a caret for files dragged beside or below the text) and
 [0130](0130-images-sized-and-placed-and-columns.md)'s columns (a line beside a block where a drop makes columns).

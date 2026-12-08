@@ -96,8 +96,8 @@ export const POINTS = Object.freeze({
   // naming it given the module as before (src/translate/kuraa-formats-1.ts).
   'kuraa.formats': '2.0', // service point
   // kuraa.blocks 1.1 (0475): what a renderer needs downloaded (`needs`, `fetch`), and a block changed from its drawing
-  // (`edit`).
-  'kuraa.blocks': '1.1', // service point
+  // (`edit`). 1.2 (0510): the languages the renderers draw (`languages`).
+  'kuraa.blocks': '1.2', // service point
   // Your personal backups of the open workspace (0422: `BackupService`), a panel's; the kinds contributed to the core
   // are host-kit's `kuraa.backup-kinds` (0434 §5).
   'kuraa.backups': '1.0', // service point

@@ -4,7 +4,8 @@
 
 **Settings…** in the menu's **You** section, or ⌘, (Ctrl+,) or ⌥⌘, (Ctrl+Alt+,), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
-in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)). **You**:
+in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)); a page opened in it (a person in
+the workspace, a theme, a component) goes back with its **‹** link or a mouse's back button. **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 your devices by name with **Remove…**, **Add a device…**

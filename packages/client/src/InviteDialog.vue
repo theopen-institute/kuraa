@@ -138,7 +138,7 @@ function escape() {
       </div>
       <ErrorBanner v-if="error" :error="error" inline class="naming-error" />
       <div class="modal-actions">
-        <button type="button" class="primary" data-testid="invite-links-back" @click="listing = false">{{ S.invite.back }}</button>
+        <button type="button" class="primary" data-testid="invite-links-back" data-back @click="listing = false">{{ S.invite.back }}</button>
       </div>
     </div>
     <div v-else class="modal naming invite" data-testid="invite">

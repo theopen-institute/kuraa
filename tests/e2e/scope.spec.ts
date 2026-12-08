@@ -130,7 +130,10 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await page.getByTestId('settings-theme').getByTestId('theme-new').click();
     await page.getByTestId('theme-new-create').click();
     await expect(page.getByTestId('theme-editor')).toBeVisible();
-    await page.getByTestId('subpanel-back').click();
+    // A mouse's back button goes back out of it, as its ‹ link does (Playwright's mouse has no back button).
+    await page.getByTestId('theme-editor').dispatchEvent('mouseup', { button: 3 });
+    await expect(page.getByTestId('theme-editor')).toHaveCount(0);
+    await expect(page.getByTestId('settings-theme')).toBeVisible();
 
     // Off for you, in Components › You: no longer offered.
     await page.getByTestId('settings-tab-components').click();

@@ -197,3 +197,8 @@ phone signed in as the owner's device by its words:
   went on following the first (the earlier by its maker's clock), but the stray `base` record stays among the records,
   and with a phone's clock behind the computer's it would have been the one followed. A copy's node now opens or
   makes no base (`copying`) until it goes on as its host's (`becomeMember`), by when the record has come.
+- **A phone took no connections from the local network.** Devices on one network find each other by saying where
+  they take TCP connections (lan.ts, 0053), on one listener per process (tcp.ts), opened with no address named: all of
+  them under Node, but under Bare `localhost`, the loopback alone. A computer reached the phone only by dialling out
+  from the phone; two phones on a network with no DHT would never have met. Under Bare it listens on `::` now, which
+  takes IPv4's too (tried: a computer's connection to the phone's address on the network taken).

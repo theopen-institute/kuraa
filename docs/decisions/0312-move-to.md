@@ -11,10 +11,12 @@ a drop onto a folder does, with a list to choose from: for a finger, for the key
 
 Move to… opens a dialog (`MoveDialog.vue`, from the core's FileActions, as Rename's is):
 
-- **The workspace's folders**, the top level first, then each folder under its parent, indented. They are the folders
+- **The workspace's folders**, the top level first, then each folder under its parent, indented, each by an icon (a
+  folder's as the tree draws it). The top level is shown by the workspace's name, as the sidebar does (a drop on the
+  name moves a file to the top), not as "the top level", a word from the code. They are the folders
   the workspace's files are in (a new, empty folder holds a placeholder file, as git keeps no empty folder), but
   Kuraa's own (`.kuraa/`), as the tree shows them.
-- **The folder it is in now** is shown, marked *where it is*, and not offered.
+- **The folder it is in now** is shown, marked *already here*, and not offered.
 - **A folder is not offered inside itself**, nor in a folder of its own: those are left out of the list.
 - **A filter** above the list when there are nine folders or more, matching any part of a folder's path. Filtered,
   each folder is shown by its whole path, and Enter moves it to the first one.

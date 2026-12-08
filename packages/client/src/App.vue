@@ -1837,6 +1837,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :orders="orders"
       :narrow="oneAtATime"
       :elsewhere="moveElsewhere"
+      :workspace-name="workspace?.name ?? S.app.files"
       :may-make-in="mayMake.mayMakeIn"
       @document-settings="openDocumentSettings"
       @side="openToSide"

@@ -1721,8 +1721,8 @@ export const S = {
   /** Move to… (0312): a file or folder moved into a folder chosen from the workspace's. */
   moveTo: {
     title: (name: string) => `Move ${quote(name)} to`,
-    top: 'The top level',
-    here: 'where it is',
+    /** The folder it is in now, not offered (the top level is shown by the workspace's name). */
+    here: 'already here',
     filter: 'Find a folder',
     none: 'No folder by that name.',
     folders: 'Folders',

@@ -46,8 +46,9 @@ A server is in a workspace as itself, not as anyone's computer
 ([decision 0099](../decisions/0099-servers.md)): always on, it keeps everyone's work and passes it
 on while people are apart; it reads everything in the workspace, as its owner does, files only some
 people read too ([decision 0110](../decisions/0110-the-owner-reads-everything.md)), and changes
-nothing. Only the workspace's owner adds one: **People › Add a server…**
-makes an invite link for one server.
+nothing. Only the workspace's owner adds one: **Add a server…**, at the foot of Workspace settings'
+**Servers** (beside **Invite people…** under People, while there is no server yet), makes an invite
+link for one server.
 
 It is the same program as the host above, in its server role: `kuraa-host server`. For a computer
 that runs one unattended, install the release (as above) with a service that runs it as a server,

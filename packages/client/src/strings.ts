@@ -341,13 +341,10 @@ export const S = {
 
   /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
   device: {
-    label: 'This device',
-    about: 'What your other devices, and everyone in your workspaces, call this one.',
+    label: 'This device’s name, seen by everyone in your workspaces',
     /** A suggestion: your first name and the device's kind. */
     suggestion: (first: string, kind: string) => `${first}’s ${kind}`,
     kinds: { iphone: 'iPhone', ipad: 'iPad', phone: 'phone', tablet: 'tablet', mac: 'Mac', pc: 'PC', computer: 'computer' },
-    /** The suggestion, offered in Settings › You while the device keeps the computer's name. */
-    take: (name: string) => `Call it “${name}”`,
     failed: (why: string) => `This device could not be named: ${why}`,
   },
 

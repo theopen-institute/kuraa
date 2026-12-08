@@ -587,7 +587,9 @@ describe('this computer’s person’s key, through the host', () => {
     try {
       const call = (h: RunningHost, path: string, init: RequestInit = {}) => fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
       // A shared host: its key is its operator's.
-      expect((await call(shared, '/api/person')).status).toBe(404);
+      // Asked, none (null); acted on, refused.
+      const asked = await call(shared, '/api/person');
+      expect([asked.status, await asked.json()]).toEqual([200, { person: null }]);
       expect((await call(shared, '/api/person', { method: 'POST', body: JSON.stringify({ name: 'Mallory' }) })).status).toBe(404);
       // One's own: this computer's signing key, and no identity yet; then one made, shown, and exported as one line.
       const before = ((await (await call(own, '/api/person')).json()) as { person: { signing: string; identity: unknown } }).person;

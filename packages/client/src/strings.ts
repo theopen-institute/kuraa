@@ -1377,6 +1377,7 @@ export const S = {
   },
 
   person: {
+    notManagedHere: 'Your identity is managed only on the computer running this host, while it is not open to the network',
     markedHelp: 'What you save on this computer is marked as yours.',
     signing: 'This computer’s signing key, for you: ',
     signingAbout: '. It was made here and never leaves.',

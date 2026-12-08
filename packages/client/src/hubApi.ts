@@ -582,7 +582,7 @@ export class HubApi extends HostApi {
   /** The people kept on this device (0402); null where it keeps one person alone, or the page is not its owner's. */
   async people(): Promise<PeopleHere | null> {
     try {
-      return await this.json<PeopleHere>('/hub/api/people');
+      return await this.json<PeopleHere | null>('/hub/api/people');
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
@@ -712,7 +712,13 @@ export class HubApi extends HostApi {
 
   /** The API of one of the hub's workspaces. */
   workspaceApi(id: string): HostApi {
-    return new HostApi(`${this.baseUrl.replace(/\/$/, '')}/w/${encodeURIComponent(id)}`, this.token);
+    return new HostApi(`${this.baseUrl.replace(/\/$/, '')}/w/${encodeURIComponent(id)}`, this.token, () => this.goneListener?.(id));
+  }
+
+  private goneListener?: (id: string) => void;
+  /** Told of a workspace the hub answers is not one of its (any longer: taken off, or left, since its list was read). */
+  whenGone(listener: (id: string) => void): void {
+    this.goneListener = listener;
   }
 }
 

@@ -9,7 +9,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.open': "1.0";
     readonly 'platform.menuBar': "1.1";
     readonly 'platform.pick': "1.0";
-    readonly 'platform.popupMenus': "1.1";
+    readonly 'platform.popupMenus': "1.2";
     readonly 'platform.haptics': "1.0";
     readonly 'platform.device': "1.0";
     readonly 'platform.notify': "1.2";
@@ -190,6 +190,11 @@ interface PopupMenuItem {
      * show, not to take. @since platform.popupMenus 1.1
      */
     keys?: string;
+    /**
+     * Its words in grey italics, standing apart from the others (0496: a workspace of yours not on this device), where
+     * the system's menus can show them so; plain elsewhere. @since platform.popupMenus 1.2
+     */
+    muted?: boolean;
 }
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. */
 interface PopupMenu {

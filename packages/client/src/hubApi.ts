@@ -88,6 +88,8 @@ export interface YourServerStatus {
   role: 'owner' | 'admin' | null;
   /** Why it was not reached; or, reached, what it refused. */
   why?: string;
+  /** The release it runs, as it last said (none: one that does not say). */
+  release?: string;
 }
 
 /** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */

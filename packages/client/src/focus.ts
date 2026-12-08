@@ -47,6 +47,9 @@ const open: object[] = [];
 /** Whether a modal dialog (or the document's menu) is open: keys meant for the page behind it wait. */
 export const dialogOpen = (): boolean => open.length > 0;
 
+/** How many are open, one over another: one alone is the only dialog in front of the page (Settings, 0552). */
+export const dialogsOpen = (): number => open.length;
+
 /** Keys for the page wait until the returned function is called (the document's menu, while it is open). */
 export function holdKeys(): () => void {
   const entry = {};

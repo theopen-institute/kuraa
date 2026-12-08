@@ -270,6 +270,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
     join: (link) => hub.hub.join(link),
     keyRevoked: (key) => hub.hub.keyRevoked(key),
+    release: o.version ?? null,
     log: o.log,
   });
   part.use((req, res, url) => paired.api(req, res, url));

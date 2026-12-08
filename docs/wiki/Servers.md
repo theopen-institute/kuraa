@@ -97,6 +97,9 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
   where the server answered, orange with *not reached · check again* where it did not (hover for why; click it to
   ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only ten requests a
   minute from one address.
+- **The version it runs**, such as *0.25.2*, is beside your role, as the server said it when it was last asked: a
+  server says it from the release after 0.26.1 on, and one run from the repository says none. (Workspace settings
+  show it too, beside the server among the workspace's people.)
 
 - **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
   is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server

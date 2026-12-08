@@ -25,7 +25,13 @@
 // it closes; and the host's settings, applied as it closes (reopening every
 // workspace, so said by Done once changed). Refused (a value not valid), it
 // stays open at that section, saying why, with Discard changes.
-import { computed, ref, useTemplateRef, watch } from 'vue';
+//
+// Another workspace is opened from here (0552), by its key or the chooser at the
+// foot of the list, the window staying open on it, at the same section, so
+// several workspaces' settings are changed one after another: the document's
+// header written first, as closing would, the rest following the workspace now
+// open (Workspace read again for it).
+import { computed, inject, ref, useTemplateRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import type { FormatPage, FormatPageContext, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
@@ -49,6 +55,8 @@ import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/page-kit';
+import { keyLabel } from './keys.js';
+import { WORKSPACE_KEYS } from './workspaceKeys.js';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { DeviceOverrides } from './you.js';
 import type { YourWorkspace } from './hubApi.js';
@@ -120,6 +128,8 @@ const emit = defineEmits<{
   close: [];
   /** The host's settings were applied: the page starts again with them. */
   saved: [];
+  /** Another workspace to open (0552), the window staying open on it: the open document's header written already. */
+  switchWorkspace: [id: string];
   /** Your settings changed: those given, the rest as they are now. */
   saveSettings: [settings: Partial<Settings>];
   editorsOff: [ids: string[]];
@@ -222,6 +232,45 @@ function thenClose(then: () => void) {
   void close(then);
 }
 
+/** The hub's workspaces as arranged (0463), with their keys (0532): one chosen at the list's foot opened here (0552). */
+const workspaceKeys = inject(WORKSPACE_KEYS, null);
+const workspaceChoices = computed(() => {
+  const list = workspaceKeys?.workspaces.value ?? [];
+  if (list.length < 2 || !props.hubWorkspace) return [];
+  return list.map((w) => {
+    const key = workspaceKeys!.keyOf(w);
+    return { id: w.id, label: key ? `${w.name} · ${keyLabel(key)}` : w.name };
+  });
+});
+const firstKey = computed(() => {
+  const first = workspaceKeys?.workspaces.value[0];
+  const key = first ? workspaceKeys!.keyOf(first) : null;
+  return key ? keyLabel(key) : null;
+});
+
+/**
+ * Before another workspace opens with the window open (0552): the open document's header written, as closing would;
+ * refused (a value not valid), it stays as it is, at Document, saying why. The rest is kept as it is changed, or as the
+ * window closes (the host's, the same whichever workspace is open).
+ */
+async function beforeSwitch(): Promise<boolean> {
+  if (busy.value) return false;
+  if (documentPart.value && !(await documentPart.value.commit())) {
+    section.value = 'document';
+    return false;
+  }
+  return true;
+}
+
+async function chooseWorkspace(e: Event) {
+  const select = e.target as HTMLSelectElement;
+  const id = select.value;
+  // Shown as open until it is: the window follows the workspace as it opens.
+  select.value = props.hubWorkspace ?? '';
+  if (id !== props.hubWorkspace && (await beforeSwitch())) emit('switchWorkspace', id);
+}
+defineExpose({ beforeSwitch });
+
 function onEscape() {
   if (section.value === 'document' && documentPart.value?.escape()) return;
   if (host.value?.picking) return;
@@ -247,6 +296,13 @@ function onEscape() {
             <span class="settings-tab-label">{{ n.label }}</span>
             <span v-if="n.about" class="settings-tab-about">{{ n.about }}</span>
           </button>
+          <!-- Another workspace, the window staying open on it (0552): as its key does, at whatever section is shown. -->
+          <label v-if="workspaceChoices.length" class="settings-switch" :title="S.sections.switchWorkspaceTitle(firstKey)">
+            <span class="settings-switch-label">{{ S.sections.switchWorkspace }}</span>
+            <select :value="hubWorkspace" data-testid="settings-switch-workspace" @change="chooseWorkspace">
+              <option v-for="w in workspaceChoices" :key="w.id" :value="w.id">{{ w.label }}</option>
+            </select>
+          </label>
         </nav>
         <div class="settings-content">
           <header class="settings-head">
@@ -272,8 +328,10 @@ function onEscape() {
             @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
           <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" :open-header="documentHeader" />
+          <!-- Read again for each workspace opened while the window is (0552). -->
           <SettingsWorkspace
             v-show="section === 'workspace'"
+            :key="hubWorkspace ?? ''"
             :api="api"
             :hub="hub"
             :hub-workspace="hubWorkspace ?? null"

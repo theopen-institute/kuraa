@@ -960,6 +960,7 @@ export const S = {
     /** Your role on a server (0451), beside its name; none (it said so, or it was paired before 0456): pair it again. */
     role: (role: 'owner' | 'admin' | null) => (role === 'owner' ? 'owner' : role === 'admin' ? 'admin' : 'not paired'),
     noRoleAbout: 'This server no longer counts you as its owner or an admin: pair it again to hand it workspaces.',
+    releaseTitle: (version: string) => `It runs Kuraa ${version}`,
     /** Since your identity was recovered (0473 M9), until you look at its people. */
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Open People… and take off anyone you do not know.',
@@ -1124,6 +1125,15 @@ export const S = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'Connected through another device of the workspace, as their networks block a direct connection.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** Whether it has this computer's latest work (0551): connected, as it says its branch; else when it last had. */
+    synced: 'synced',
+    syncedTitle: 'It has everything written on this computer.',
+    syncing: 'syncing…',
+    syncingTitle: 'It is taking in what was just written on this computer.',
+    notSynced: (since: string) => `not synced since ${since}`,
+    notSyncedTitle: 'It is connected, but has not taken in what was written on this computer since then.',
+    lastSynced: (when: string) => `last synced ${when}`,
+    lastSyncedTitle: 'When it last had everything written on this computer.',
     /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
     runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
     /** The formats it renders to. */
@@ -1859,6 +1869,9 @@ export const S = {
     noDocument: 'Open a document to change its settings.',
     documentNone: 'This kind of document has no settings of its own.',
     noWorkspace: 'Open a workspace to change its settings.',
+    /** At the foot of the list (0552): another workspace opened, Settings staying open on it. */
+    switchWorkspace: 'Workspace',
+    switchWorkspaceTitle: (key: string | null) => `Open another workspace, Settings staying open on it.${key ? ` Its key (${key} for the first) does the same.` : ''}`,
     name: 'Name',
     components: 'Components',
     /** Beneath Document in the list, with none open. */

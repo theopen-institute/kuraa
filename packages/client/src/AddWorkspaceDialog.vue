@@ -84,19 +84,36 @@ function follow(id: string) {
   joining.value = { id, started: Date.now() };
 }
 
+/** When the step shown began: a step that takes more than a few seconds says for how long (what holds it up is seen). */
+const stepSince = ref(0);
+watch(() => `${status.value?.step}:${status.value?.from}`, () => (stepSince.value = seconds.value));
 const stepText = computed(() => {
   const p = S.addWorkspace.progress;
-  switch (status.value?.step) {
+  const s = status.value;
+  switch (s?.step) {
     case 'pairing': return p.pairing;
     case 'waiting': return p.waiting;
     case 'letting-in': return p.lettingIn;
-    case 'copying': return p.copying(status.value.from);
+    case 'copying': {
+      const far = S.addWorkspace.howFar(s.copied);
+      return far ? `${p.copying(s.from)} ${far}` : p.copying(s.from);
+    }
     case 'opening': return p.opening;
-    default: return p.looking;
+    case 'syncing': return p.syncing;
+    case 'server': return p.server(s.from ?? '');
+    case 'backup': return p.backup(s.from ?? '');
+    default: return mode.value === 'new' ? p.making : p.looking;
   }
+});
+/** How long the step shown has taken, once more than a few seconds; a new workspace's alone (a join says why it waits). */
+const stepTime = computed(() => {
+  const n = seconds.value - stepSince.value;
+  return mode.value === 'new' && n >= 3 ? S.addWorkspace.progress.seconds(n) : '';
 });
 /** A word on why it is taking a while: the network, or no computer of the workspace found yet. */
 const slowText = computed(() => {
+  // Handing it to a server takes as long as the server takes to copy it: said, once it is a while.
+  if (status.value?.step === 'server') return seconds.value - stepSince.value >= 5 ? S.addWorkspace.progress.serverAbout : '';
   const step = status.value?.step ?? 'looking';
   if (step !== 'looking' && step !== 'letting-in') return '';
   if (status.value?.slowNetwork) return S.addWorkspace.slowNetwork;
@@ -125,10 +142,14 @@ async function submit() {
   try {
     let w: HubWorkspace;
     if (mode.value === 'new') {
+      // Followed as it goes, step by step (making it, each server, each repository), as a join is.
+      const id = joinId();
+      follow(id);
       const { servers: given, backups: backed, ...created } = await props.hub.create(
         name.value,
         servers.value.filter((s) => ticked.value.includes(s.key)).map((s) => s.key),
         offers.value.filter((o) => backups.value.includes(o.key)).map((o) => o.key),
+        id,
       );
       w = created;
       const failed = (given ?? []).filter((g) => g.error);
@@ -229,8 +250,8 @@ async function submit() {
         </ul>
         <p>{{ S.addWorkspace.backupsRetry }}</p>
       </div>
-      <div v-if="busy && mode === 'join'" class="naming-hint" role="status" data-testid="add-workspace-progress">
-        <p>{{ stepText }}</p>
+      <div v-if="busy && mode !== 'folder'" class="naming-hint" role="status" data-testid="add-workspace-progress">
+        <p>{{ stepText }}<template v-if="stepTime"> <span class="muted">{{ stepTime }}</span></template></p>
         <p v-if="slowText" data-testid="add-workspace-slow">{{ slowText }}</p>
       </div>
       <ErrorBanner v-if="error" :error="error" inline class="naming-error" />

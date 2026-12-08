@@ -21,7 +21,8 @@ of its own, as a PDF has none. It reads nothing on the host: no `text`, `layout`
 **foliate-js**, the library the Foliate reader is built on:
 
 - **Pages** at first: a page at a time, two side by side where the pane is wide enough, turned by **‹ ›**, the
-  arrow keys, Page Up and Page Down, or a swipe on a touch screen; or **Scroll**, one long column. A move asked for
+  arrow keys, Page Up and Page Down, or a swipe on a touch screen; or **Scroll**, one long column. One button says
+  which it is and switches to the other (at first two, Pages and Scroll, neither shown pressed). A move asked for
   while a page is still turning waits for it (foliate-js passes over one asked for within a tenth of a second).
 - **Contents**: the book's own table of contents, as a list to choose a heading from, showing the heading being read.
 - How far through the book, in percent; **A− A+** the type a step smaller or larger (70% to 220% of the book's own).

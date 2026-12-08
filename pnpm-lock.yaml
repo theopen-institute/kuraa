@@ -661,6 +661,18 @@ importers:
 
   packages/component-test:
     dependencies:
+      fs-native-extensions:
+        specifier: 1.6.0
+        version: 1.6.0(bare-url@2.5.8)
+      quickbit-native:
+        specifier: 2.4.9
+        version: 2.4.9(bare-url@2.5.8)
+      rocksdb-native:
+        specifier: 3.21.0
+        version: 3.21.0(bare-abort-controller@1.1.3)(bare-url@2.5.8)
+      simdle-native:
+        specifier: 1.3.10
+        version: 1.3.10(bare-url@2.5.8)
       sodium-native:
         specifier: 5.2.1
         version: 5.2.1(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
@@ -903,6 +915,36 @@ importers:
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+      mdast-util-from-markdown:
+        specifier: ^2.1.0
+        version: 2.1.0(supports-color@7.2.0)
+      mdast-util-gfm-footnote:
+        specifier: ^2.1.0
+        version: 2.1.0(supports-color@7.2.0)
+      mdast-util-gfm-strikethrough:
+        specifier: ^2.0.1
+        version: 2.0.1(supports-color@7.2.0)
+      mdast-util-gfm-table:
+        specifier: ^2.0.1
+        version: 2.0.1(supports-color@7.2.0)
+      mdast-util-gfm-task-list-item:
+        specifier: ^2.0.1
+        version: 2.0.1(supports-color@7.2.0)
+      micromark-extension-gfm-footnote:
+        specifier: ^2.1.0
+        version: 2.1.0
+      micromark-extension-gfm-strikethrough:
+        specifier: ^2.1.0
+        version: 2.1.0
+      micromark-extension-gfm-table:
+        specifier: ^2.1.2
+        version: 2.1.2
+      micromark-extension-gfm-task-list-item:
+        specifier: ^2.1.0
+        version: 2.1.0
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -1033,6 +1075,9 @@ importers:
       '@floating-ui/dom':
         specifier: ^1.8.0
         version: 1.8.0
+      '@tanstack/vue-query':
+        specifier: ^5.108.4
+        version: 5.108.4(vue@3.5.45(typescript@6.0.3))
       lucide:
         specifier: ^1.87.0
         version: 1.87.0
@@ -2019,6 +2064,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
@@ -2447,6 +2495,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
@@ -2739,6 +2790,9 @@ importers:
       prosemirror-commands:
         specifier: ^1.7.2
         version: 1.7.2
+      prosemirror-dropcursor:
+        specifier: ^1.8.4
+        version: 1.8.4
       prosemirror-gapcursor:
         specifier: ^1.4.1
         version: 1.4.1
@@ -2773,6 +2827,12 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      postcss:
+        specifier: ^8.5.33
+        version: 8.5.33
+      postcss-prefix-selector:
+        specifier: ^2.2.1
+        version: 2.2.1(postcss@8.5.33)
 
   packages/text-type:
     devDependencies:
@@ -6314,6 +6374,11 @@ packages:
       yaml:
         optional: true
 
+  postcss-prefix-selector@2.2.1:
+    resolution: {integrity: sha512-oMvY0GLVjg6b/N09B4h/xWYczc+LsX1O+laIpXDBbP6tZll+Cj5kXxdI0IZ23NOQ+XIko8VDsCFj+bhgYsmP8g==}
+    peerDependencies:
+      postcss: ^8.0.0
+
   postcss-selector-parser@7.2.1:
     resolution: {integrity: sha512-GwxlMgTTXwIom+ebC7an3k6RaJDwklRQQnfiXsLPGicu8FYV/k/+1/9YY2OU2+r938H2t4X0TDxoif+HP2rjzQ==}
     engines: {node: '>=4'}
@@ -6328,6 +6393,9 @@ packages:
 
   prosemirror-commands@1.7.2:
     resolution: {integrity: sha512-q6Q6szxqdu9Xd6EcdKsqXghu5nQdZTpB4Q9yd04WRc7/jt763e/rT60Owh0L1GYY+T46o5rD+9lEN36dZS43tw==}
+
+  prosemirror-dropcursor@1.8.4:
+    resolution: {integrity: sha512-VmKxhcA6a+h5oPSYmfF1ZNeQqPbyYaIxqZsKqeYCyTlPtrjUgNaHL3P8vVaO19oqAV0zuaM/axkowZHrB1P3Tg==}
 
   prosemirror-gapcursor@1.4.1:
     resolution: {integrity: sha512-pMdYaEnjNMSwl11yjEGtgTmLkR08m/Vl+Jj443167p9eB3HVQKhYCc4gmHVDsLPODfZfjr/MmirsdyZziXbQKw==}
@@ -11259,6 +11327,10 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
+  postcss-prefix-selector@2.2.1(postcss@8.5.33):
+    dependencies:
+      postcss: 8.5.33
+
   postcss-selector-parser@7.2.1:
     dependencies:
       util-deprecate: 1.0.2
@@ -11276,6 +11348,12 @@ snapshots:
       prosemirror-model: 1.25.13
       prosemirror-state: 1.4.4
       prosemirror-transform: 1.12.5
+
+  prosemirror-dropcursor@1.8.4:
+    dependencies:
+      prosemirror-state: 1.4.4
+      prosemirror-transform: 1.12.5
+      prosemirror-view: 1.42.9
 
   prosemirror-gapcursor@1.4.1:
     dependencies:

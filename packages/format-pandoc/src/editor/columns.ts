@@ -524,7 +524,10 @@ export function columnsPlugin(ctx: Pick<EditorContext, 'isRemote'>): Plugin {
           const r = target.rect;
           Object.assign(line.style, { top: `${r.top}px`, height: `${r.height}px`, left: `${(target.side === 'left' ? r.left : r.right) - 2}px` });
           if (!line.isConnected) document.body.append(line);
-          return false;
+          // Taken: a drop here makes columns, and this line alone says where (the editor's marker of where a drop lands
+          // is not shown over a drag another plugin took, 0521).
+          e.preventDefault();
+          return true;
         },
         dragleave(view, e) {
           if (!view.dom.contains(e.relatedTarget as Node | null)) hide();

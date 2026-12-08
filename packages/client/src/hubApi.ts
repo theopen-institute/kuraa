@@ -69,6 +69,14 @@ export interface YourServerPeople {
   me: string;
 }
 
+/** Whether a server of yours answered just now (0520), with your role there as it said. */
+export interface YourServerStatus {
+  reached: boolean;
+  role: 'owner' | 'admin' | null;
+  /** Why it was not reached; or, reached, what it refused. */
+  why?: string;
+}
+
 /** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
 export interface ServerGiven {
   key: string;
@@ -442,6 +450,11 @@ export class HubApi extends HostApi {
   /** A server's owner and admins (0451), asked of it: for its owner and admins. */
   yourServerPeople(key: string): Promise<YourServerPeople> {
     return this.json<YourServerPeople>(`/hub/api/servers/${key}/people`);
+  }
+
+  /** Whether the server is reached (0520), asked of it: up to 15 seconds. */
+  yourServerStatus(key: string): Promise<YourServerStatus> {
+    return this.json<YourServerStatus>(`/hub/api/servers/${key}/status`);
   }
 
   /** Words making whoever types them an admin of the server (0451): its owner's. */

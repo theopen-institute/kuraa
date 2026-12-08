@@ -59,12 +59,29 @@ test('typing @ offers the bibliography, and citations are written as Pandoc cita
   const chips = editor.getByTestId('citation');
   await expect(chips.first()).toHaveText('(Smith 2020, p. 3)');
 
+  // The editor told as the list's combobox while it shows, for a screen reader, and only then.
+  const text = editor;
+  await expect(text).not.toHaveAttribute('role', 'combobox');
+  await expect(text).not.toHaveAttribute('aria-activedescendant');
+
   // In the text: choosing makes the citation at once; arrows choose.
   await type(' and @');
   await expect(picker).toBeVisible();
+  const pickerId = (await picker.getAttribute('id'))!;
+  await expect(text).toHaveAttribute('role', 'combobox');
+  await expect(text).toHaveAttribute('aria-expanded', 'true');
+  await expect(text).toHaveAttribute('aria-controls', pickerId);
+  const active = async () => (await picker.locator('[aria-selected=true]').getAttribute('id'))!;
+  const first = await active();
+  await expect(text).toHaveAttribute('aria-activedescendant', first);
   await page.keyboard.press('ArrowDown');
+  expect(await active()).not.toBe(first);
+  await expect(text).toHaveAttribute('aria-activedescendant', await active());
   await page.keyboard.press('ArrowUp');
+  await expect(text).toHaveAttribute('aria-activedescendant', first);
   await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
+  for (const name of ['role', 'aria-expanded', 'aria-controls', 'aria-activedescendant']) await expect(text).not.toHaveAttribute(name);
   await expect(chips.nth(1)).toHaveText('Doe & Roe 2019');
 
   // Typed without the picker; Escape closes it. A key the bibliography lacks is marked.

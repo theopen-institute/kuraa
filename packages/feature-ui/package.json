@@ -1,7 +1,7 @@
 {
   "name": "@kuraa-writer/feature-ui",
-  "version": "0.4.0",
-  "description": "What Kuraa's components draw with: file icons, documents' icons and form fields, in Vue, as the app draws them, the page's common classes, and boxes placed by what they are beside.",
+  "version": "0.5.0",
+  "description": "What Kuraa's components draw with: file icons, documents' icons and form fields, in Vue, as the app draws them, the page's common classes, boxes placed by what they are beside, and what a part reads of the host, kept as the page keeps it.",
   "private": true,
   "type": "module",
   "exports": {
@@ -11,7 +11,8 @@
     "./DocIcon.vue": "./src/DocIcon.vue",
     "./ErrorBanner.vue": "./src/ErrorBanner.vue",
     "./FeatureMount.vue": "./src/FeatureMount.vue",
-    "./icons": "./src/icons.ts"
+    "./icons": "./src/icons.ts",
+    "./queries": "./src/page-queries.ts"
   },
   "files": [
     "dist"
@@ -64,6 +65,7 @@
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
+    "@tanstack/vue-query": "^5.108.4",
     "lucide": "^1.87.0"
   }
 }

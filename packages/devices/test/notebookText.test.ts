@@ -97,6 +97,35 @@ describe('a linked notebook’s document read back as its paragraphs (0252, step
     for (const line of ['It costs $5 and $10', 'Mail a@b.org [now]', 'snake_case words', 'Five \\* three', 'a < b and c > d']) expect(one(line), line).toHaveProperty('pages');
     expect(one('**Bold one**')).toEqual({ pages: [[{ style: 'bold', text: 'Bold one' }]] });
   });
+
+  it('reads what bringing it in writes that a Markdown reader reads otherwise: a bullet within on its own, bold with its own spaces', () => {
+    // A bullet within after a paragraph, or first on a page: indented as code is, to the reader.
+    expect(readBody('Words\n\n    - within\n    - another\n\n---\n\n    - first\n\n** spaced**\n', 'n.md.files')).toEqual({ pages: [
+      [{ style: 'plain', text: 'Words' }, { style: 'bullet2', text: 'within' }, { style: 'bullet2', text: 'another' }],
+      [{ style: 'bullet2', text: 'first' }, { style: 'bold', text: 'spaced' }],
+    ] });
+    // Escaped marks are their characters; a line wrapped is one paragraph.
+    expect(readBody('A \\[link\\]\\[ref\\] and \\*not\\* \\$5\\$\nwrapped\n', 'n.md.files')).toEqual({ pages: [[{ style: 'plain', text: 'A [link][ref] and *not* $5$ wrapped' }]] });
+  });
+
+  it('says so of blocks as the reader reads them: a heading below the first, a rule, a quotation, code, a table, a footnote', () => {
+    const one = (body: string) => readBody(body, 'n.md.files');
+    for (const [body, why] of [
+      ['## Below', 'a heading below the first level'],
+      ['Words\n---\n', 'a heading below the first level'],
+      ['Words\n\n---\nMore\n', 'a page added or a rule'],
+      ['Words\n\n***\n\nMore\n', 'a page added or a rule'],
+      ['- a\n\n  ---\n', 'a page added or a rule'],
+      ['> Quoted', 'a quotation'],
+      ['- a\n\n  > Quoted', 'a quotation'],
+      ['```\ncode\n```', 'code'],
+      ['    not a bullet', 'code'],
+      ['| a |\n|---|\n| b |', 'a table'],
+      ['Words[^1]\n\n[^1]: A note.', 'a link or a footnote'],
+      ['<div>\nwords\n</div>', 'HTML'],
+      ['![](elsewhere.png){width=50%}', 'an image of its own'],
+    ]) expect(one(body!), body).toEqual({ cannot: [why] });
+  });
 });
 
 describe('the edit that makes a notebook’s text say what its document says (0252, step 5)', () => {

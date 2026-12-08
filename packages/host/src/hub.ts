@@ -1202,6 +1202,9 @@ export class Hub {
       youJoin: async (src) => this.you?.join(src),
       deviceName: async () => (await this.deviceName()).name,
       peers: this.peerOptions(),
+      // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
+      // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
+      ...(this.opaque ? { opaque: this.opaque } : {}),
     };
     return { options, log: (m: string) => this.log(m) } as unknown as Host;
   }
@@ -2840,6 +2843,9 @@ export class Hub {
       // Its owner and admins (0451): listed; words for an admin; an admin taken off, or made the owner.
       const people = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people$/.exec(url.pathname);
       if (people && req.method === 'GET') return send(res, 200, await this.servers.people(people[1]!));
+      // Whether it is reached (0520), as Settings › You shows it.
+      const status = /^\/hub\/api\/servers\/([0-9a-f]{64})\/status$/.exec(url.pathname);
+      if (status && req.method === 'GET') return send(res, 200, await this.servers.status(status[1]!));
       const words = /^\/hub\/api\/servers\/([0-9a-f]{64})\/admin-words$/.exec(url.pathname);
       if (words && req.method === 'POST') return send(res, 201, await this.servers.adminWords(words[1]!));
       const person = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people\/([0-9a-f]{64})(\/owner)?$/.exec(url.pathname);

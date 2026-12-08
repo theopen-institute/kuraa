@@ -304,9 +304,12 @@ test('an invite link shown as words, typed in another app’s Add workspace, whi
     await expect(add).toHaveCount(0, { timeout: 60_000 });
     await expect(bo.getByTestId('workspace-name')).toHaveText('Field notes');
 
-    // Ada's dialog says the code was taken.
-    await expect(invite.getByTestId('pairing-state')).toHaveAttribute('data-state', 'paired', { timeout: 15_000 });
-    await expect(invite.getByTestId('pairing-state')).toContainText('the other computer has it');
+    // Ada's dialog says, in the words' place, that the code was taken, and then who was let in by it (0518).
+    const handed = invite.getByTestId('invite-handed');
+    await expect(invite.getByTestId('pairing-code')).toHaveCount(0, { timeout: 15_000 });
+    await expect(handed).toHaveAttribute('data-state', 'in', { timeout: 15_000 });
+    // By the name the link's record gives whoever it let in (here both hubs are one person's, so not Bo's).
+    await expect(handed).toContainText(/\S is in/);
   } finally {
     await theirs.close();
     await mine.close();

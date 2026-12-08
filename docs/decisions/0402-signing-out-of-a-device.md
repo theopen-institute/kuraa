@@ -260,7 +260,10 @@ and *I am new to Kuraa* (0386).
 - **Who is using Kuraa?** (`SettingsDialog.vue`): the welcome lists the others kept on the device by name, each signed
   in by choosing them (`people.ts`: the switch asked for, the hub watched until it is theirs, the page loaded again).
   The page of an added person, or of no one, takes no name from the computer's git identity or a link
-  (`apps/web/src/main.ts`): the welcome asks. A new person's workspaces folder is named after them
+  (`apps/web/src/main.ts`): the welcome asks. A page that kept no name at its address (the desktop app's hub takes a
+  new port each run, and a browser keeps a page's storage by its address) takes it from the hub before asking: the
+  person's settings it keeps (0205), else their identity's name (`App.vue`'s `whoFromHub`). Without it, choosing
+  someone in *Who is using Kuraa?* only brought the welcome back, listing whoever had just been left. A new person's workspaces folder is named after them
   (`~/Kuraa Workspaces (<name>)` on a computer, `Documents/<name>/` on a phone) once they have one.
 - **The iPhone** (`host-bare/src/away.ts`, `phone.ts`'s `inSight`): on each switch, the workspaces of everyone not
   signed in move from Documents to the app's own `away/<folder>/`, out of the Files app, and the signed-in person's

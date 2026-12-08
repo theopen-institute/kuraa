@@ -5,13 +5,16 @@
 // `kuraa-host server pair` shows on it (making you its owner where it has none, else an admin) or its owner passes on.
 // Shown where this device keeps your settings, as Your workspaces is; asked of the hub as You opens.
 //
+// A dot beside each name says whether it is reached (0520): each asked as You opens, and once paired; one not reached
+// says so, and is asked again when that is clicked.
+//
 // People… asks the server who its owner and admins are, and its owner has Add an admin… (words to pass on), Make
 // owner… and Remove… on each admin.
 import { onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
-import type { HubApi, ServerPerson, YourServer, YourServerPeople } from './hubApi.js';
+import type { HubApi, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ hub: HubApi }>();
@@ -20,7 +23,39 @@ const props = defineProps<{ hub: HubApi }>();
 const servers = shallowRef<YourServer[] | null>(null);
 onMounted(async () => {
   servers.value = await props.hub.yourServers().catch(() => null);
+  for (const s of servers.value ?? []) void check(s.key);
 });
+
+/** Whether each is reached (0520), by key: absent or `checking` while asked. */
+const status = ref<Record<string, YourServerStatus | 'checking'>>({});
+
+/** One asked whether it is reached; the role it says shown, as the hub keeps it. */
+async function check(key: string) {
+  if (status.value[key] === 'checking') return;
+  status.value[key] = 'checking';
+  let st: YourServerStatus;
+  try {
+    st = await props.hub.yourServerStatus(key);
+  } catch (e) {
+    st = { reached: false, role: servers.value?.find((x) => x.key === key)?.role ?? null, why: e instanceof Error ? e.message : String(e) };
+  }
+  status.value[key] = st;
+  if (servers.value?.some((x) => x.key === key && x.role !== st.role)) {
+    servers.value = servers.value.map((x) => (x.key === key ? { ...x, role: st.role } : x));
+  }
+}
+
+function dot(key: string): { class: string; label: string } {
+  const st = status.value[key];
+  if (!st || st === 'checking') return { class: 'checking', label: S.yourServers.checking };
+  if (!st.reached) return { class: 'unreached', label: st.why ?? S.yourServers.notReached };
+  return { class: 'online', label: st.why ? S.yourServers.reachedRefused(st.why) : S.yourServers.reached };
+}
+
+function unreached(key: string): YourServerStatus | null {
+  const st = status.value[key];
+  return st && st !== 'checking' && !st.reached ? st : null;
+}
 
 const pairing = ref(false);
 const words = ref('');
@@ -51,6 +86,8 @@ function pair() {
   if (!words.value.trim()) return;
   void act(async () => {
     const s = await props.hub.pairYourServer(words.value.trim());
+    // Reached a moment ago, as it answered the pairing.
+    status.value[s.key] = { reached: true, role: s.role };
     words.value = '';
     pairing.value = false;
     return S.yourServers.paired(s.name, s.role ?? 'admin');
@@ -121,8 +158,9 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
     <div v-else class="your-servers">
       <template v-for="s in servers" :key="s.key">
         <span class="your-server-name">
-          {{ s.name }}
+          <span :class="['device-dot', dot(s.key).class]" role="img" :aria-label="dot(s.key).label" :title="dot(s.key).label" :data-testid="`your-server-status:${s.name}`" :data-status="dot(s.key).class" />{{ s.name }}
           <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
+          <button v-if="unreached(s.key)" type="button" class="device-tag warn" :title="S.yourServers.notReachedAbout(unreached(s.key)!.why ?? '')" :data-testid="`your-server-unreached:${s.name}`" @click="check(s.key)">{{ S.yourServers.notReached }}</button>
           <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole" :data-testid="`your-server-recovered:${s.name}`">{{ S.yourServers.recovered }}</span>
         </span>
         <label class="check" :title="S.yourServers.newWorkspacesAbout(s.name)">

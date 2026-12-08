@@ -893,6 +893,12 @@ export const S = {
     removeAdmin: 'Remove…',
     removeAdminAsk: (name: string, server: string) => `Take ${name} off the admins of ${server}? They can no longer hand it workspaces as an admin.`,
     removedAdmin: (name: string) => `${name} is no longer an admin.`,
+    /** Whether it is reached (0520): the dot beside its name, and its words. */
+    checking: 'Checking whether it is reached…',
+    reached: 'Reached just now',
+    reachedRefused: (why: string) => `Reached just now. ${why}`,
+    notReached: 'not reached',
+    notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,
   },
@@ -954,6 +960,12 @@ export const S = {
     /** Once the words were stopped. */
     nowAbout: 'Three words to read out, for someone with Kuraa open now.',
     showWords: 'Show the words',
+    /** The words used (0518): said in their place, then who was let in, once the link's record says. */
+    handed: 'They have the link',
+    handedAbout: 'Their computer is joining the workspace now: it is let in, then copies it.',
+    handedIn: (name: string) => `${name} is in`,
+    handedInAbout: 'Their computer was let in, and is copying the workspace. It opens there once copied.',
+    moreWords: 'Words for someone else',
   },
 
   // Pairing words (0171): a line shown as three words for another computer to type, while both are online.

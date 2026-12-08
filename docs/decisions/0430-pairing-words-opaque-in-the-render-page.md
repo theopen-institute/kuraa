@@ -52,3 +52,9 @@ at once, not as "no computer is offering this code" a minute later. An offer who
 The fields a code or line is typed in (welcome sign-in, Settings › You's sign-in and recovery, signing in after signing
 out, Add workspace's link) say `autocapitalize="off"` and `autocorrect="off"`: an iPhone's keyboard started them with
 Shift on.
+
+## Found in the Simulator (2026-12-08)
+
+A phone with no workspace yet shows its words from the hub itself (`personHost`, 0410), which was not given the render
+page's steps: the offer failed at once (OPAQUE with no WebAssembly), its state `cancelled`, and the computer typing the
+words found no one offering them. The hub's own identity routes are given them now, as each workspace's host is.

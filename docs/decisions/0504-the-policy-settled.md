@@ -111,8 +111,8 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
    a server holds) as the records before each operation in the order say, not as all of them do: a key revoked, or
    marked held, cuts only what comes after it, as a dropped key does; what it signed before counts, its revoker's view
    of the policy no longer asked. Who is who is worked out again only where a record bearing on it came in between.
-   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; not yet used by the app (there is no order
-   until step 3).
+   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; used by the app since step 3, over the
+   base's order (`policyOf`, policyOrder.ts).
 2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, kept in `.git/kuraa/base/` beside
    the records; written to and read in its order; carried over the links devices already have (Corestore's
    replication on the link's own protomux, beside our channels); no fast-forwarding. After each batch its writers and
@@ -185,3 +185,20 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
      (`settling`: how many settled, of how many, since when it has not moved, whether it stopped for good), and
      Settings › This workspace says so in the people's section, with **Begin settling again…** for the owner
      (`POST /api/peers/settle-again`, refused to anyone else). Others are told only that it has not moved.
+
+## Tried on the phone (iOS Simulator, 2026-12-08)
+
+The iOS app built for the Simulator (iOS 27), its host under Bare there, with a host under Node on the same Mac, the
+phone signed in as the owner's device by its words:
+
+- **A copy of your workspace made a base of its own.** The phone copying a workspace of the owner's (Copy here…,
+  0376) is the owner's device, and its node, started for the copy before it held the workspace's `base` record (the
+  list in your settings carries the records as they were when listed), made a second base and named it. Both devices
+  went on following the first (the earlier by its maker's clock), but the stray `base` record stays among the records,
+  and with a phone's clock behind the computer's it would have been the one followed. A copy's node now opens or
+  makes no base (`copying`) until it goes on as its host's (`becomeMember`), by when the record has come.
+- **A phone took no connections from the local network.** Devices on one network find each other by saying where
+  they take TCP connections (lan.ts, 0053), on one listener per process (tcp.ts), opened with no address named: all of
+  them under Node, but under Bare `localhost`, the loopback alone. A computer reached the phone only by dialling out
+  from the phone; two phones on a network with no DHT would never have met. Under Bare it listens on `::` now, which
+  takes IPv4's too (tried: a computer's connection to the phone's address on the network taken).

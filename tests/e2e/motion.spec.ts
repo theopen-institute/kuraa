@@ -36,8 +36,14 @@ test('a row moved in the tree glides, with those it passed; a side panel comes i
   await page.goto(`/?token=${E2E.token}&name=Mover&email=m%40example.org`);
   await expect.poll(rowsIn(page, folder)).toBe('a.md b.md c.md');
 
-  // Alt+↓ on a: a and b change places and glide; c stays still.
-  await page.locator(`[role="treeitem"][data-path="${folder}/a.md"]`).focus();
+  // Alt+↓ on a: a and b change places and glide; c stays still. Only rows in sight glide (0117), and by now the tree is
+  // long (the other specs' folders): the folder's rows brought into sight, and seen there, before the move. A focus
+  // alone does not bring them in time: WebKit scrolls to a focused row after `focus()` has returned, and on a busy
+  // runner it had not yet as Alt+↓ came, so nothing in sight moved.
+  const row = (name: string) => page.locator(`[role="treeitem"][data-path="${folder}/${name}"]`);
+  await row('c.md').scrollIntoViewIfNeeded();
+  for (const name of ['a.md', 'b.md', 'c.md']) await expect(row(name)).toBeInViewport();
+  await row('a.md').focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(rowsIn(page, folder)).toBe('b.md a.md c.md');
   await expect.poll(glided(page)).toBe('a.md b.md');
@@ -45,7 +51,7 @@ test('a row moved in the tree glides, with those it passed; a side panel comes i
 
   // Reduced: moved at once.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator(`[role="treeitem"][data-path="${folder}/a.md"]`).focus();
+  await row('a.md').focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(rowsIn(page, folder)).toBe('b.md c.md a.md');
   expect(await glided(page)()).toBe('');

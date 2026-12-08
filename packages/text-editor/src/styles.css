@@ -234,6 +234,12 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-prose td, .editor-prose th { border: 1px solid var(--border); padding: 4px 8px; }
 .editor-prose img { max-width: 100%; }
 .editor-prose a { color: var(--accent); }
+/* The cursor between two blocks it can't be in (two tables, two code blocks): a short line, blinking as the caret does,
+   halfway down the space below the block before it (the 1em under a table or a code block). */
+.editor-prose .ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
+.editor-prose .ProseMirror-gapcursor::after { content: ''; display: block; position: absolute; top: -0.5em; width: 1.5em; border-top: 2px solid var(--text); animation: editor-gap-blink 1.1s steps(2, start) infinite; }
+.editor-prose.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+@keyframes editor-gap-blink { to { visibility: hidden; } }
 .editor-prose ul, .editor-prose ol { padding-left: 1.4em; }
 
 .editor-code-node { margin: 0 0 1em; border: 1px solid var(--border); border-radius: var(--r-6); overflow: hidden; background: var(--code-bg); font-size: var(--fs-13); }

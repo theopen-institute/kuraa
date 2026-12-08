@@ -76,6 +76,8 @@ export const rmarkdown: DocumentType = createPandocType({
       group: 'block',
       code: true,
       defining: true,
+      // The cursor can sit beside it, as beside Pandoc's code blocks (prosemirror-gapcursor).
+      createGapCursor: true,
       // Its class its own (0426 step 6): drawn by the editor's code view, so styled by no one; the clipboard's HTML reads back.
       parseDOM: [{ tag: 'pre.format-rmarkdown-chunk', preserveWhitespace: 'full' }],
       toDOM: (node) => ['pre', { class: 'format-rmarkdown-chunk', 'data-engine': node.attrs.engine }, ['code', 0]],

@@ -140,6 +140,15 @@ export class HostApi {
   openFileHow(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`); }
   /** Open a workspace file in this computer's own app for its kind, or show it in its folder (0301). */
   openFile(path: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
+  /**
+   * Open in… (0527): how it would be opened, and the apps on this computer that open it, the default first; `chooser`
+   * where the system shows its own instead (Windows).
+   */
+  openWithApps(path: string) { return this.json<{ how: 'app' | 'folder'; apps?: { id: string; name: string; default: boolean }[]; chooser?: boolean }>(`/api/open-file?path=${encodeURIComponent(path)}&apps=1`); }
+  /** The file opened in one of those apps (its id), or `chooser`, the system's own Open with dialog (0527). */
+  openFileWith(path: string, app: string) { return this.json<{ how: 'app' | 'folder' }>(`/api/open-file?path=${encodeURIComponent(path)}&app=${encodeURIComponent(app)}`, { method: 'POST' }); }
+  /** A text open here written to its file now, before the file is handed to another app (0527). */
+  async writeOpen(path: string) { await this.req(`/api/write-open?path=${encodeURIComponent(path)}`, { method: 'POST' }); }
   /** A file or folder dragged out of the page into another app (0469): where it is on this computer, its open texts written first. */
   dragOut(path: string) { return this.json<{ path: string }>(`/api/drag-out?path=${encodeURIComponent(path)}`, { method: 'POST' }).then((r) => r.path); }
   /** How much the workspace's history takes on the host's computer, in bytes (0108). */

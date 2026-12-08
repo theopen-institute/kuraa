@@ -416,7 +416,11 @@ file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or f
 workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or
 folder out of the window, onto the desktop, into a Finder window or into another app (a mail you are writing), to
 copy it there: it stays where it is in the workspace, and an open document is copied as it is now
-([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). The other way, files or folders dropped on a
+([decision 0469](../decisions/0469-files-dragged-out-to-other-apps.md)). To open what is in front of you in another app (a
+PDF in Preview, a document in another editor), choose **Open in…** from its ⋯ menu (on a PDF, an image or a book, at the end of the bar above it): on a computer, a list of the apps
+that open it, the usual one first (on Windows, the system's own *Open with*); on an iPhone or iPad, the system's Open
+In… sheet. The other app gets the file as it is, with what you just typed in it
+([decision 0527](../decisions/0527-open-in-another-app.md)). The other way, files or folders dropped on a
 folder are added to it as they are, a folder with everything in it; or copy them in the Finder (File Explorer) and
 paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that folder, or anywhere outside the text, to
 add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for

@@ -10,6 +10,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
 import { startHost, type RunningHost } from '../src/index.js';
 import { runsWhenOpened } from '../src/open-files.js';
+import { gioApps, tidy } from '../src/open-with.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
@@ -57,6 +58,40 @@ describe('opening a file in its own app (0301)', () => {
     expect((await call('/api/open-file?path=../x')).status).toBe(400);
     expect((await call('/api/open-file?path=.git/config')).status).toBe(400);
     expect((await call('/api/open-file?path=missing.zip')).status).toBe(404);
+  });
+
+  it('lists the apps that open a file, and opens it only in one listed (0527)', async () => {
+    await start(true);
+    const listed = (await (await call('/api/open-file?path=Archive.zip&apps=1')).json()) as { how: string; apps: { id: string; name: string; default: boolean }[]; chooser: boolean };
+    expect(listed.how).toBe('app');
+    // What this computer has is its own: only the list's shape is known, and at most one default, at the top.
+    expect(Array.isArray(listed.apps)).toBe(true);
+    expect(listed.apps.filter((a) => a.default).length).toBeLessThanOrEqual(1);
+    if (listed.apps.some((a) => a.default)) expect(listed.apps[0]!.default).toBe(true);
+    expect(listed.chooser).toBe(process.platform === 'win32');
+    // One that would run: never with its apps, only its folder.
+    expect(await (await call('/api/open-file?path=setup.command&apps=1')).json()).toEqual({ how: 'folder' });
+    // An app the page names that the list did not: refused, nothing run.
+    expect((await call(`/api/open-file?path=Archive.zip&app=${encodeURIComponent('/bin/sh')}`, { method: 'POST' })).status).toBe(400);
+  });
+
+  it('tidies a list of apps: one of each name, the default first, without .app', () => {
+    expect(tidy([
+      { id: '/Applications/Zed.app', name: 'Zed.app', default: false },
+      { id: '/Applications/Byword.app', name: 'Byword.app', default: false },
+      { id: '/Applications/Texts.app', name: 'Texts.app', default: true },
+      { id: '/Other/Byword.app', name: 'Byword.app', default: false },
+    ])).toEqual([
+      { id: '/Applications/Texts.app', name: 'Texts', default: true },
+      { id: '/Applications/Byword.app', name: 'Byword', default: false },
+      { id: '/Applications/Zed.app', name: 'Zed', default: false },
+    ]);
+  });
+
+  it('reads gio mime’s apps and its default', () => {
+    const out = 'Default application for “text/markdown”: org.gnome.TextEditor.desktop\nRegistered applications:\n\torg.gnome.TextEditor.desktop\n\tcode.desktop\nRecommended applications:\n\tcode.desktop\n\tghostwriter.desktop\n';
+    expect(gioApps(out)).toEqual({ first: 'org.gnome.TextEditor.desktop', ids: ['org.gnome.TextEditor.desktop', 'code.desktop', 'ghostwriter.desktop'] });
+    expect(gioApps('No default applications for “x/y”\nNo registered applications\nNo recommended applications\n')).toEqual({ first: null, ids: [] });
   });
 
   it('knows what runs when opened', () => {
@@ -138,5 +173,32 @@ describe('a file dragged out of the page into another app (0469)', () => {
       },
       { timeout: 10_000, interval: 100 },
     );
+  });
+
+  it('writes an open text to its file before another app is given it, where the host opens no files too (0527)', async () => {
+    await start(false);
+    const { room } = (await (await call('/api/rooms?path=Chapters%2Fone.md')).json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: { name: 'Alice', email: 'alice@example.org', color: '#c33' }, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    const doc = c.read();
+    let at = -1;
+    doc.descendants((node, p) => {
+      if (at < 0 && node.isTextblock && node.textContent.includes('Light rain')) at = p + 1;
+      return at < 0;
+    });
+    c.write(new Transform(doc).insert(at, pandocMarkdown.schema.text('Typed: ')).doc);
+    expect(one()).not.toContain('Typed: ');
+    await vi.waitFor(
+      async () => {
+        expect((await call('/api/write-open?path=Chapters%2Fone.md', { method: 'POST' })).status).toBe(204);
+        expect(one()).toContain('Typed: Light rain.');
+      },
+      { timeout: 10_000, interval: 100 },
+    );
+    // A file only: not a folder, a link, or outside the workspace.
+    expect((await call('/api/write-open?path=Chapters', { method: 'POST' })).status).toBe(404);
+    expect((await call('/api/write-open?path=hosts', { method: 'POST' })).status).toBe(403);
+    expect((await call('/api/write-open?path=../x', { method: 'POST' })).status).toBe(400);
   });
 });

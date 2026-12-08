@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { devicesWithBrowsers, type KeyRow } from '../src/yourDevices.js';
+
+const key = (c: string) => c.repeat(64);
+const row = (k: string, name: string, o: Partial<KeyRow> = {}): KeyRow => ({ key: key(k), name, names: [], here: false, seat: false, seen: null, ...o });
+
+describe('your devices, each browser within its server’s row (0533)', () => {
+  const mac = row('a', 'Mateo’s Mac', { here: true });
+  const seat = row('b', 'On kuraa.mateo.lol', { names: ['On kuraa.mateo.lol'], seat: true, seen: 2000 });
+  const phone = row('c', 'iPhone', { seen: 1000 });
+  const safari = row('d', 'Safari on macOS, on kuraa.mateo.lol');
+
+  it('puts a browser within the seat your settings say it signs in through, named without the server', () => {
+    const rows = devicesWithBrowsers([mac, seat, phone, safari], { [key('d')]: key('b') });
+    expect(rows.map((r) => r.name)).toEqual(['Mateo’s Mac', 'On kuraa.mateo.lol', 'iPhone']);
+    expect(rows[1]!.browsers).toEqual([{ key: key('d'), name: 'Safari on macOS, on kuraa.mateo.lol', label: 'Safari on macOS', seen: null }]);
+    expect(rows[0]!.browsers).toEqual([]);
+  });
+
+  it('finds the seat by name for a browser approved before its seat was said', () => {
+    const rows = devicesWithBrowsers([mac, seat, phone, safari]);
+    expect(rows.map((r) => r.key)).toEqual([key('a'), key('b'), key('c')]);
+    expect(rows[1]!.browsers.map((b) => b.label)).toEqual(['Safari on macOS']);
+  });
+
+  it('keeps several browsers of one server within it, its seen the latest of them all', () => {
+    const chrome = row('e', 'Chrome on Windows, on kuraa.mateo.lol', { seen: 5000 });
+    const rows = devicesWithBrowsers([seat, safari, chrome], { [key('d')]: key('b') });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.browsers.map((b) => b.label)).toEqual(['Safari on macOS', 'Chrome on Windows']);
+    expect(rows[0]!.seen).toBe(5000);
+  });
+
+  it('leaves a browser a row of its own where its seat is not among your keys, or two seats share the name', () => {
+    expect(devicesWithBrowsers([mac, safari], { [key('d')]: key('b') }).map((r) => r.name)).toEqual(['Mateo’s Mac', 'Safari on macOS, on kuraa.mateo.lol']);
+    const twin = row('f', 'On kuraa.mateo.lol', { seat: true });
+    expect(devicesWithBrowsers([seat, twin, safari]).map((r) => r.browsers.length)).toEqual([0, 0, 0]);
+    // Said by your settings, the seat is known even so.
+    expect(devicesWithBrowsers([seat, twin, safari], { [key('d')]: key('f') }).map((r) => r.browsers.length)).toEqual([0, 1]);
+  });
+});

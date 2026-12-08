@@ -16,6 +16,8 @@
 // Since 0454 one device keeps your identity (0473, W2): a lost device that does not (`holds` false, or this one keeps
 // it alone) held only its own key, and removing it is enough: no recovery is offered. One that does is recovered from
 // here even where this device has not the identity's key: recovered first (this device then keeps it), then removed.
+//
+// A server's place (0533) goes with the browsers signing in through it, named here, as they are signed out with it.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { ago } from './labels.js';
 import type { PersonInfo, PersonShell } from './shell.js';
@@ -35,6 +37,8 @@ const props = defineProps<{
   person?: PersonShell | null;
   /** Whether the device keeps your identity, as your settings say (0454); null or absent: not known. */
   holds?: boolean | null;
+  /** A server's place: the browsers signing in through it, removed with it (0533). */
+  browsers?: string[];
 }>();
 /** `recovered`: lost or stolen, and your identity recovered too. */
 const emit = defineEmits<{ cancel: []; removed: [elsewhere: boolean, recovered: boolean] }>();
@@ -181,6 +185,7 @@ function cancel() {
     <form v-else class="modal" data-testid="remove-device-dialog" @submit.prevent="confirm">
       <h2 id="remove-device-title">{{ S.account.removeAsk(name, seenAgo) }}</h2>
       <p>{{ S.account.removeWhat }}</p>
+      <p v-if="browsers?.length" data-testid="remove-device-browsers">{{ S.account.removeBrowsers(browsers) }}</p>
       <p v-if="recent && seenAgo" role="alert" data-testid="remove-device-recent">{{ S.account.recentlySeen(seenAgo) }}</p>
       <label class="check remove-device-lost">
         <input v-model="elsewhere" type="checkbox" :disabled="busy || blocked" data-testid="remove-device-elsewhere">

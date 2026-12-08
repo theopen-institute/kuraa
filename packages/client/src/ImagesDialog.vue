@@ -39,11 +39,15 @@ const addable = computed(() => candidates.filter((c) => !c.error));
 const ready = computed(() => addable.value.length > 0 && addable.value.every((c) => chosenChoice(c)));
 const total = computed(() => addable.value.reduce((n, c) => n + (chosenChoice(c)?.size ?? 0), 0));
 const large = computed(() => addable.value.some((c) => (chosenChoice(c)?.size ?? 0) >= LARGE_FILE_BYTES && c.choices.some((x) => x.longest > 0 && x.size !== null && x.size < (chosenChoice(c)?.size ?? 0))));
-/** The bar: the history now, and what is added, as parts of what it will be. */
+/** The least part of the bar, in percent, what is added must be for the bar to be shown. */
+const BAR_LEAST = 5;
+/** The bar: the history now, and what is added, as parts of what it will be;
+ *  none where what is added is a sliver of it (the sentence says the sizes). */
 const bar = computed(() => {
   if (history.value === null || !ready.value) return null;
   const all = history.value + total.value;
-  return all > 0 ? { now: (history.value / all) * 100, added: Math.max(1, (total.value / all) * 100) } : null;
+  const added = all > 0 ? (total.value / all) * 100 : 0;
+  return added >= BAR_LEAST ? { now: 100 - added, added } : null;
 });
 
 const typeName = (c: ImageCandidate) => (c.type === 'jpg' ? 'JPEG' : c.type === 'webp' ? 'WebP' : c.type?.toUpperCase() ?? '');

@@ -72,7 +72,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId(`set-check:${folder}/milk.md:done`)).not.toBeChecked();
   expect(readIn(`${folder}/milk.md`)).not.toContain('done');
 
-  // The columns drop down over the list (0532): Escape closes them, the Columns button again for it.
+  // The columns drop down over the list (0535): Escape closes them, the Columns button again for it.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('set-columns')).toHaveCount(0);
   await expect(page.getByTestId('set-columns-toggle')).toHaveAttribute('aria-expanded', 'false');
@@ -199,7 +199,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await page.getByTestId('set-head:due').click();
   await expect.poll(rowsIn(page)).toBe('report.md milk.md call-the-plumber.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    sort:\n      key: due\n      order: ascending\n');
-  // The same sort in the toolbar's Sort, a menu (0175, 0532): the other way, said as dates read (Call the plumber, with
+  // The same sort in the toolbar's Sort, a menu (0175, 0535): the other way, said as dates read (Call the plumber, with
   // no date, last either way); by the title; then the folder's order again, as arranged.
   const sortMenu = page.getByTestId('context-menu');
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort · Due ▲');
@@ -312,7 +312,7 @@ test('a box checked while a list asked for before it is on its way: the list, an
   await page.route('**/api/documents/header', (route) => {
     header.send = () => route.continue();
   });
-  // The columns, dropped down over the list (0532), closed first.
+  // The columns, dropped down over the list (0535), closed first.
   await page.keyboard.press('Escape');
   await box.check();
   await expect.poll(() => !!header.send).toBe(true);

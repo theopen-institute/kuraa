@@ -367,7 +367,7 @@ beside Sort, says where: as a **Page** (in place of the set), or in a **Side pee
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
 buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again
-([0532](../decisions/0532-a-sets-toolbar-drops-down.md)). The set is kept in the folder's
+([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 

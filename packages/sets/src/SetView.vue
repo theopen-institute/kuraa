@@ -182,7 +182,7 @@ const above = computed(() => {
 const views = computed(() => tab.folderViews());
 const summary = computed(() => S.summary(items.value.length, rows.value.length));
 
-// The toolbar's parts (0532): Filter and Columns each drop down from its button, a popover of the window's (closed by
+// The toolbar's parts (0535): Filter and Columns each drop down from its button, a popover of the window's (closed by
 // Escape, a press outside, the button again, or another opened); Sort is a menu of the fields and which way.
 type Part = 'filters' | 'columns';
 const filterButton = ref<HTMLButtonElement>();

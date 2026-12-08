@@ -1,4 +1,4 @@
-# 0532 · A set's toolbar drops down
+# 0535 · A set's toolbar drops down
 
 > Asked by the owner (2026-12-08), of a set's toolbar (*Filter · Columns · Sort · Modified ▼ · Open in*): *"these
 > menus should trigger dropdown menus, not panels (filters, columns, etc)"*.

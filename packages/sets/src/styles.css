@@ -24,7 +24,7 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-x:hover:not(:disabled) { color: var(--text); }
 .sets-x:disabled { opacity: 0.35; cursor: default; }
 .sets-link { border: 0; background: none; padding: var(--sp-2) 0; font: inherit; font-size: var(--fs-12); color: var(--accent); cursor: pointer; justify-self: start; }
-/* Filter and Columns drop down from their buttons (0532): the window's popover, boxed as a menu is; Escape, a press
+/* Filter and Columns drop down from their buttons (0535): the window's popover, boxed as a menu is; Escape, a press
    outside or the button again closes it. */
 .sets-drop { width: max-content; max-width: min(36rem, calc(100vw - 16px)); overflow: auto; border: 1px solid var(--border); border-radius: var(--r-6); background: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
 .sets-drop.window-sheet { width: auto; max-width: none; }

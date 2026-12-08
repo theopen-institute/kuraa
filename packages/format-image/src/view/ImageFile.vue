@@ -14,6 +14,8 @@ import { bytesText, clampZoom, fitZoom, kindOf, MAX_ZOOM, MIN_ZOOM, stepZoom, zo
 /** What it says. */
 const S = {
   loading: 'Loading…',
+  openIn: 'Open in…',
+  openInTitle: 'Open this image in another app',
   failed: (why: string) => `The image could not be had from the host: ${why}`,
   undrawable: 'This image could not be shown: its file may be damaged, or this kind of image is not drawn here.',
   again: 'Try again',
@@ -164,6 +166,8 @@ onBeforeUnmount(() => {
         <button type="button" :title="S.fitTitle" :aria-pressed="chosen === null" data-testid="image-file-fit" @click="zoomTo(null)">{{ S.fit }}</button>
         <button type="button" :title="S.actualTitle" :aria-pressed="chosen === 1" data-testid="image-file-actual" @click="zoomTo(1)">{{ S.actual }}</button>
       </template>
+      <!-- Open in… another app (0527), where the device can. -->
+      <button v-if="ctx.openIn" type="button" :title="S.openInTitle" data-testid="image-file-open-in" @click="ctx.openIn?.()">{{ S.openIn }}</button>
     </div>
     <div v-if="failed" class="format-image-failed" role="alert">
       <p>{{ S.failed(failed) }}</p>

@@ -104,19 +104,30 @@ export async function readInviteLink(code: string) {
   return (await import('./peers/invite.js')).decodeLink(code);
 }
 
-export interface RunningHost {
+/** A host a hub keeps (0497): in the hub's process, handed what is asked of it (`host.answer`, `host.take`), on no port. */
+export interface KeptHost {
   host: Host;
-  url: string;
   token: string;
   close(o?: CloseOptions): Promise<void>;
 }
 
-/** Start a host on a git working tree. */
-export async function startHost(given: Omit<HostOptions, 'token'> & { token?: string }): Promise<RunningHost> {
+/** A host on a port of its own. */
+export interface RunningHost extends KeptHost {
+  url: string;
+}
+
+type StartOptions = Omit<HostOptions, 'token'> & { token?: string };
+
+/** Start a host on a git working tree: listening, or (`listens: false`) kept by a hub, which hands it its requests. */
+export async function startHost(given: StartOptions & { listens: false }): Promise<KeptHost>;
+export async function startHost(given: StartOptions & { listens?: true }): Promise<RunningHost>;
+export async function startHost(given: StartOptions): Promise<RunningHost | KeptHost> {
   startLibgitThread();
   // The components named by package (0196): their features, formats and data, before the host is made.
   const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');
   const host = new Host({ ...options, token });
-  return { host, url: localUrl(await host.start()), token, close: (o) => host.close(o) };
+  const address = await host.start();
+  const close = (o?: CloseOptions) => host.close(o);
+  return address ? { host, url: localUrl(address), token, close } : { host, token, close };
 }

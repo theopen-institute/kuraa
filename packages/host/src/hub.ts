@@ -47,11 +47,12 @@ import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/ru
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
+import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './words.js';
-import { moveAcross, type MovedAcross } from './move-across.js';
+import { moveAcross, moveAllAcross, type MovedAcross, type MovedAllAcross } from './move-across.js';
 import type { OtherWorkspaces } from '@kuraa-writer/host-kit';
 import { keepYourStyle, removeYourStyle, stylesOf, styleFilesOf } from './other-styles.js';
 import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, workspaceKeys, type ImportedHere, type ImportStanding } from './imports.js';
@@ -835,6 +836,7 @@ export class Hub {
         },
         heldIds: () => this.heldWorkspaceIds(),
         computers: () => this.yourComputers(),
+        deleted: (id) => this.deletedElsewhere(id),
         log: (m) => this.log(m),
       });
       this.servers = new YourServers({
@@ -869,6 +871,8 @@ export class Hub {
     });
     this.address = this.server.address() as AddressInfo;
     this.log(`hub serving ${this.entries.length} workspace${this.entries.length === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
+    // What it put away itself (0545), deleted once kept thirty days.
+    void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;
   }
 
@@ -1578,7 +1582,7 @@ export class Hub {
         tell('backup', maker?.site ?? label);
         try {
           const r = await makeBackup({ makers, key, name: made.name, signIn: (site) => this.backupToken(site), log: (m) => this.log(`[${made.id}] ${m}`) });
-          await h.backups.add(r.kind, r.url);
+          await h.backups.add(r.kind, r.url, r.made);
           backed.push({ key, label, url: r.url });
         } catch (e) {
           this.log(`[${made.id}] no backup made by ${key}: ${(e as Error).message}`);
@@ -2446,8 +2450,16 @@ export class Hub {
   }
 
   /** Take a workspace off the list and close it. Its folder stays as it is. */
-  remove(id: string): Promise<void> {
-    return this.serial(async () => {
+  remove(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
+    return this.serial(() => this.removeNow(id, o));
+  }
+
+  /**
+   * remove, in the hub's turn. `putAway` (0545): its folder too, once its host has closed (its edits written and
+   * committed): to the system's Trash, else kept by the hub for thirty days; where it went said back.
+   */
+  private async removeNow(id: string, o: { putAway?: boolean } = {}): Promise<PutAway | null> {
+    {
       this.mayAdd();
       const e = this.entries.find((x) => x.id === id);
       if (!e) throw new HttpError(404, `No workspace ${id}`);
@@ -2463,8 +2475,87 @@ export class Hub {
       await this.save();
       // Its documents no longer found by the system's search.
       void this.search?.forget(id).catch((err: Error) => this.log(`[${id}] the system's search: ${err.message}`));
-      this.log(`removed workspace ${e.name} from the list (its folder stays: ${e.dir})`);
+      if (!o.putAway) {
+        this.log(`removed workspace ${e.name} from the list (its folder stays: ${e.dir})`);
+        return null;
+      }
+      const went = await putAway(e.dir, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) });
+      this.log(`removed workspace ${e.name} from the list, its folder ${'trash' in went ? 'in the Trash' : 'kept' in went ? `kept ${KEPT_DAYS} days as ${went.kept}` : 'gone already'}`);
+      return went;
+    }
+  }
+
+  /** Whether this device holds work of a workspace no other device is known to hold (0402, 0545: said before its folder is put away). */
+  async onlyHereOf(id: string): Promise<boolean> {
+    await this.opened();
+    const peers = this.openHost(id).host.peers;
+    return ((peers ? await peers.onlyHere().catch(() => ['?']) : ['?']).length > 0);
+  }
+
+  /**
+   * Why a workspace may not be deleted (0545), in words for people; null where it may: you are its owner and alone in
+   * it, and no server holds it (a server taken out deletes its copy once it hears so from a device of the workspace, which
+   * none would be any more: it is taken out first, by hand, and deleting waits till then). One that does not sync is yours alone.
+   */
+  private async whyNotDelete(id: string): Promise<string | null> {
+    const peers = this.openHost(id).host.peers;
+    if (!peers) return null;
+    const info = await peers.people();
+    const others = info.people.filter((p) => !p.you);
+    if (others.length) return `Others are in it: ${others.map((p) => p.name ?? 'someone').join(', ')}. Delete only a workspace you are alone in; to stop using this one, leave it.`;
+    if (info.founded && info.owner && !info.people.some((p) => p.you && p.id === info.owner)) return 'Only its owner deletes a workspace.';
+    const servers = info.servers ?? [];
+    if (servers.length) return `${servers.map((s) => s.name).join(', ')} ${servers.length === 1 ? 'holds' : 'hold'} a copy. Take ${servers.length === 1 ? 'it' : 'them'} out of the workspace first (People, then the server, then Remove from workspace…), so ${servers.length === 1 ? 'it deletes its' : 'they delete their'} copy, then delete the workspace.`;
+    return null;
+  }
+
+  /** Why a workspace may not be deleted here (0545), asked before the page leaves it; null where it may. */
+  async mayDelete(id: string): Promise<string | null> {
+    await this.opened();
+    this.mayOwn();
+    this.mayAdd();
+    await this.opening.get(id);
+    const why = await this.whyNotDelete(id);
+    if (why) return why;
+    return this.hosts.get(id)?.host.peers && !this.yours ? 'Your other computers could not be told, as your settings are not kept here. Take it off each computer instead (Remove this device from this workspace…).' : null;
+  }
+
+  /**
+   * Delete a workspace (0545): you its owner, alone in it, no server holding it (whyNotDelete). Your other computers
+   * told (your store's entry says so), who put their copies away as they hear; this one's put away now. Where it went said back.
+   */
+  async deleteWorkspace(id: string): Promise<PutAway | null> {
+    await this.opened();
+    return this.serial(async () => {
+      this.mayOwn();
+      this.mayAdd();
+      await this.opening.get(id);
+      const why = await this.whyNotDelete(id);
+      if (why) throw new HttpError(409, why);
+      const node = this.hosts.get(id)?.host.peers?.node;
+      // Said first: a computer of yours that hears of it later puts its copy away then.
+      if (node) {
+        if (!this.yours) throw new HttpError(409, 'Your other computers could not be told, as your settings are not kept here. Take it off each computer instead (Remove this device from this workspace…).');
+        await this.yours.deleted(node.ws.id);
+      }
+      const went = await this.removeNow(id, { putAway: true });
+      this.log(`deleted workspace ${id}`);
+      return went;
     });
+  }
+
+  /** A workspace deleted on another computer of yours (0545), by its workspace id: put away here, where you are alone in it here too. */
+  private async deletedElsewhere(workspace: string): Promise<void> {
+    await this.opened();
+    for (const e of [...this.entries]) {
+      if (!existsSync(e.dir) || (await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null)) !== workspace) continue;
+      if (this.hosts.has(e.id)) {
+        const why = await this.whyNotDelete(e.id).catch((err: Error) => err.message);
+        if (why) return void this.log(`[${e.id}] deleted on another computer of yours, but kept here: ${why}`);
+      }
+      await this.remove(e.id, { putAway: true });
+      this.log(`[${e.id}] deleted on another computer of yours: put away here too`);
+    }
   }
 
   /**
@@ -2575,7 +2666,7 @@ export class Hub {
     list: () => this.list(),
     peersOf: (id) => this.hosts.get(id)?.host.peers ?? null,
     opening: (id) => this.opening.has(id),
-    remove: (id) => this.remove(id),
+    remove: async (id) => void (await this.remove(id)),
     save: () => this.save(),
     log: (m) => this.log(m),
   };
@@ -2972,9 +3063,11 @@ export class Hub {
       const status = JOIN_ID.test(joining[1]!) ? this.joinStatus(joining[1]!) : null;
       return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
     }
-    // A file or folder moved to another of the hub's workspaces (0393).
+    // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked
+    // before any goes.
     if (route === 'POST /hub/api/move') {
-      const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, folder: opaque }));
+      const b = await readChecked(req, body({ from: opaque, path: opaque, paths: opaque, to: opaque, folder: opaque }));
+      if (Array.isArray(b.paths)) return send(res, 200, await this.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
       return send(res, 200, await this.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
     }
     // A document of another of the hub's workspaces imported into one, for a link to it (0415).
@@ -2993,16 +3086,36 @@ export class Hub {
     }
     const moving = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/.exec(url.pathname);
     if (moving && req.method === 'POST') return send(res, 200, { workspace: await this.move(moving[1]!) });
+    // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
+    const deleting = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/delete$/.exec(url.pathname);
+    if (deleting && req.method === 'GET') return send(res, 200, { why: await this.mayDelete(deleting[1]!) });
+    if (deleting && req.method === 'POST') return send(res, 200, { ok: true, went: await this.deleteWorkspace(deleting[1]!) });
+    // Whether this device holds work no other does (0545: said before its folder is put away).
+    const only = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/only-here$/.exec(url.pathname);
+    if (only && req.method === 'GET') return send(res, 200, { onlyHere: await this.onlyHereOf(only[1]!) });
     const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
     if (one && req.method === 'DELETE') {
-      await this.remove(one[1]!);
-      return send(res, 200, { ok: true });
+      // `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days.
+      const went = await this.remove(one[1]!, { putAway: url.searchParams.get('folder') === 'away' });
+      return send(res, 200, { ok: true, ...(went ? { went } : {}) });
     }
     throw new HttpError(404, `No route: ${route}`);
   }
 
   /** A file or folder of one workspace moved into a folder ('' the top) of another of the hub's (0393). */
   async moveAcross(fromId: string, path: string, toId: string, folder: string): Promise<MovedAcross> {
+    const { a, b } = this.movingBetween(fromId, toId);
+    return moveAcross(a.host, path, b.host, folder, { from: a.name, to: b.name });
+  }
+
+  /** Several files and folders chosen together (0150) moved into a folder ('' the top) of another of the hub's (0393). */
+  async moveAllAcross(fromId: string, paths: string[], toId: string, folder: string): Promise<MovedAllAcross> {
+    const { a, b } = this.movingBetween(fromId, toId);
+    return moveAllAcross(a.host, paths, b.host, folder, { from: a.name, to: b.name });
+  }
+
+  /** The two workspaces a move goes between, open, and not one. */
+  private movingBetween(fromId: string, toId: string) {
     if (fromId === toId) throw new HttpError(400, 'That is the workspace it is in: move it within it');
     const open = (id: string) => {
       const h = this.hosts.get(id);
@@ -3010,9 +3123,7 @@ export class Hub {
       if (!h || !e) throw new HttpError(this.openingWait(id) ? 503 : 404, this.openingWait(id) ? 'That workspace is still opening' : `No workspace ${id}`);
       return { host: h.host, name: e.name };
     };
-    const a = open(fromId);
-    const b = open(toId);
-    return moveAcross(a.host, path, b.host, folder, { from: a.name, to: b.name });
+    return { a: open(fromId), b: open(toId) };
   }
 
   /** A document of one workspace imported into another of the hub's (0415): the import's path there, and the id a link names it by. */

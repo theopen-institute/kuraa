@@ -11,6 +11,12 @@ export const S = {
   address: (label: string) => `The address for the ${label.toLowerCase()}`,
   add: 'Add',
   remove: 'Remove',
+  cancel: 'Cancel',
+  /** Removing a backup whose repository Kuraa made (0544): asked first, its repository kept unless ticked. */
+  removeAsk: (url: string) => `Remove the backup at ${url}? Your computers stop copying to it.`,
+  alsoDelete: (site: string) => `Also delete its repository on ${site}`,
+  deleteNote: 'Kuraa made this repository for this workspace, so it may delete it: that one alone, and only while it is private and shared with no one. Your workspace here is not touched. GitHub keeps a deleted repository for 90 days, to restore from your account’s Settings › Repositories.',
+  removeAndDelete: 'Remove and delete',
   /** What git itself said about a sync that did not go through, folded away. */
   details: 'Details',
 };

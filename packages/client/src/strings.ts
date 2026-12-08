@@ -278,8 +278,19 @@ export const S = {
     noEditorSettingsTip: 'Turn an editor on in Settings › Components',
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
-    removeWorkspace: (name: string, path?: string) => `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''}, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.`,
+    /** `onlyHere` (0545): this device holds work no other has, said before its folder may go to the Trash. */
+    removeWorkspace: (name: string, path?: string, onlyHere = false) =>
+      `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ''}`,
     stopUsing: 'Remove this device',
+    /** The box under Remove this device… (0545). */
+    removeFolderToo: 'Also move its folder to the Trash',
+    /** Delete this workspace… (0545), asked once it may be. */
+    deleteWorkspace: (name: string) =>
+      `Delete ${quote(name)}? It is taken off all your computers, and each moves its folder to the Trash as it hears (where a device has no Trash, Kuraa keeps it 30 days). Your personal backups of it are kept. No one else is in it.`,
+    delete: 'Delete',
+    /** Where a workspace's folder went (0545). */
+    folderInTrash: (name: string) => `The folder of ${quote(name)} is in the Trash.`,
+    folderKept: (name: string, path: string) => `The folder of ${quote(name)} is kept for 30 days at ${path}, then deleted.`,
     /** A workspace whose folder a cloud storage service keeps (0103). */
     inCloud: (name: string, service: string) => `${quote(name)} is in a folder ${service} syncs, which slows it down and can damage its history. Move it out.`,
     moveOutOfCloud: 'Move it…',
@@ -344,8 +355,14 @@ export const S = {
     renameWorkspace: 'Rename workspace…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
-    removeWorkspaceTitle: 'Stop syncing it on this computer; the folder stays',
-    removeWorkspaceAbout: 'This computer only: it stops syncing, and the folder stays. You stay in the workspace.',
+    removeWorkspaceTitle: 'Stop syncing it on this computer; the folder stays unless you choose to move it to the Trash',
+    removeWorkspaceAbout: 'This computer only: it stops syncing. The folder stays, or goes to the Trash if you tick so. You stay in the workspace.',
+    /** For a workspace you are alone in (0545). */
+    deleteWorkspace: 'Delete this workspace…',
+    deleteWorkspaceTitle: 'Delete it on all your computers; their folders go to the Trash',
+    deleteWorkspaceAbout: 'For a workspace no one else is in: taken off all your computers, each folder moved to the Trash. Your personal backups of it are kept.',
+    /** Leave this workspace… chosen by its owner when no one else is in it (0545): no one to hand it to. */
+    leaveAlone: (name: string) => `No one else is in ${quote(name)}, so there is no one to leave it to. To be rid of it, use Delete this workspace…`,
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',
@@ -709,6 +726,8 @@ export const S = {
     addFilesMenu: (where: string) => `Add files${where}…`,
     /** Moved into a folder chosen from a list (0312): as a drag does, for a finger or the keyboard. */
     moveTo: 'Move to…',
+    /** On a row chosen with others (0150): all of them moved. */
+    moveSeveralTo: (n: number) => `Move ${count(n, 'item', 'items')} to…`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -733,6 +752,8 @@ export const S = {
     delete: (name: string) => `delete ${quote(name)}`,
     rename: (name: string) => `rename ${quote(name)}`,
     move: (name: string) => `move ${quote(name)}`,
+    /** Several chosen together moved at once (0150). */
+    moveSeveral: (n: number) => `move ${count(n, 'item', 'items')}`,
     arrange: (folder: string) => (folder ? `arrange ${quote(folder)}` : 'arrange the top level'),
     newFolder: (name: string) => `new folder ${quote(name)}`,
     newFile: (name: string) => `new file ${quote(name)}`,
@@ -964,6 +985,10 @@ export const S = {
     reached: 'Reached just now',
     reachedRefused: (why: string) => `Reached just now. ${why}`,
     notReached: 'not reached',
+    /** The tag beside a server not reached: what it says, and what clicking it does. */
+    notReachedCheck: 'not reached · check again',
+    /** That tag while it asks again, kept in its place. */
+    checkingAgain: 'checking…',
     notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,
@@ -1312,9 +1337,9 @@ export const S = {
     member: 'member',
     admin: 'admin',
     takeOut: 'Take out',
-    clashes: 'Changes made at the same time',
-    clashesAbout: 'Two changes made at the same time could not both count: the one that gives less counted.',
-    clashesAboutAdmin: 'Two changes made at the same time could not both count: the one that gives less counted. Make the other again to have it count.',
+    clashes: 'Changes that did not count',
+    clashesAbout: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why.',
+    clashesAboutAdmin: 'Changes to who is in the workspace, and who may do what, are put in the same order on every device. A change counts only if whoever made it could still make it at its place in that order: one made while something else changed (a person taken out, a link revoked) may not have. Each says why. Make it again to have it count now.',
     redo: 'Make it again',
     redoTitle: 'Make the change that did not count again, now.',
     /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
@@ -1717,8 +1742,8 @@ export const S = {
   /** Move to… (0312): a file or folder moved into a folder chosen from the workspace's. */
   moveTo: {
     title: (name: string) => `Move ${quote(name)} to`,
-    top: 'The top level',
-    here: 'where it is',
+    /** The folder it is in now, not offered (the top level is shown by the workspace's name). */
+    here: 'already here',
     filter: 'Find a folder',
     none: 'No folder by that name.',
     folders: 'Folders',
@@ -1728,6 +1753,11 @@ export const S = {
     loading: 'Reading its folders…',
     /** Said once it has gone to another workspace: where, and what it left behind. */
     moved: (name: string, workspace: string) => `Moved ${quote(name)} to ${workspace}.`,
+    /** Several chosen together (0150): what the dialog calls them, and what is said once they have gone. */
+    titleSeveral: (n: number) => `Move ${count(n, 'item', 'items')} to`,
+    movedSeveral: (n: number, workspace: string) => `Moved ${count(n, 'item', 'items')} to ${workspace}.`,
+    /** Two chosen together have one name, or the name is taken where they would go: none is moved. */
+    nameTaken: (name: string) => `Nothing was moved: ${quote(name)} is there already, or two chosen are called that.`,
     linksLeft: (paths: string[]) => ` ${listOf(paths)} ${paths.length === 1 ? 'links' : 'link'} to it here, and now ${paths.length === 1 ? 'leads' : 'lead'} nowhere.`,
     othersStayed: (n: number) => ` Other people’s ${count(n, 'file', 'files')} beside it (their comments and marks) stayed here.`,
   },

@@ -23,7 +23,17 @@ minutes to open), and **Move it…** moves it into that folder (0103). Creating 
 the seconds it has taken: making the folder, handing it to each server ticked, making its backup repository on
 GitHub, so you can see which one is slow ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). Taking
 the open workspace off the list (Settings › Workspace › **Remove this device from this workspace…**) switches to
-another one at once, while this computer finishes syncing it and closes it.
+another one at once, while this computer finishes syncing it and closes it. Its folder stays, unless you tick **Also
+move its folder to the Trash**; the dialog says so first where this device has work no other device has yet
+([0545](../decisions/0545-a-workspace-deleted.md)).
+
+**Delete this workspace…** (Settings › Workspace, under the other two) is there for a workspace no one else is in.
+It takes it off all your computers: this one at once, the others as they hear through your settings, and each moves
+its folder to the Trash (the Recycle Bin on Windows). A device with no Trash, such as an iPhone, keeps the folder for
+30 days in *Deleted workspaces*, beside its list of workspaces, then deletes it. Your personal backups of it are
+kept. A server that holds it is taken out first (People › the server › **Remove from workspace…**), so it deletes its
+own copy; until then, Delete says so and does nothing. **Leave this workspace…** chosen by its owner, alone in it,
+points to Delete (0545).
 
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
 workspace you are in that another computer of yours holds, and this one does not, is offered in the workspaces'

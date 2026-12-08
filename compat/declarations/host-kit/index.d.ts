@@ -693,7 +693,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.outside-links': "1.0";
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
-    readonly 'kuraa.backup-kinds': "1.1";
+    readonly 'kuraa.backup-kinds': "1.2";
 }>;
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -1918,12 +1918,36 @@ interface BackupMaker {
     /** What is made, as the box offering it says (`'Back up to GitHub'`). */
     label: string;
     /**
-     * Make one: its https address, to push to. A name taken is not an error: another is chosen (`notes-2`). Throws, in
-     * words for people, where it could not be made (the token may not make repositories).
+     * Make one: its https address, to push to, and the id the site gave it (`id`, @since kuraa.backup-kinds 1.2): one
+     * that stays the same while the repository is renamed or moved, kept with the backup so that `delete` may later find
+     * that one and no other. A name taken is not an error: another is chosen (`notes-2`). Throws, in words for people,
+     * where it could not be made (the token may not make repositories).
      */
     make(request: BackupMakeRequest, ctx: BackupMakeContext): Promise<{
         url: string;
+        id?: string;
     }>;
+    /**
+     * Delete a repository it made (0544), found by the id `make` gave: only that one, and only where the site still says
+     * it is the token's own, private, and shared with no one (no other person given access, no fork), else it throws,
+     * saying why, and deletes nothing (one the site no longer shows the token too: gone already, or out of its
+     * reach). Asked only where the person ticks it as they remove the backup; the core removes the backup once it is gone. Throws, in words for people, where it could not
+     * be deleted (the token may not delete repositories).
+     * @since kuraa.backup-kinds 1.2
+     */
+    delete?(request: BackupDeleteRequest, ctx: BackupMakeContext): Promise<void>;
+}
+/** @since kuraa.backup-kinds 1.2 */
+interface BackupDeleteRequest {
+    /** The id `make` gave the repository. */
+    id: string;
+    /** The backup's address, as kept: what people were shown. */
+    url: string;
+    /** The site it was made on, one of `sites`. */
+    site: string;
+    /** The token kept for that site, and the user name kept with it. */
+    token: string;
+    user: string;
 }
 /** @since kuraa.backup-kinds 1.1 */
 interface BackupMakeRequest {
@@ -2128,4 +2152,4 @@ interface DocumentTypesService {
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
 export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };

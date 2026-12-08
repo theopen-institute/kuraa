@@ -52,6 +52,7 @@ import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCursor, type MarginItem } from '@kuraa-writer/editor/contract';
 import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
+import { escapeUntaken } from './escape.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
 import { formatBarFades } from './barFade.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
@@ -573,7 +574,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema)] });
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;

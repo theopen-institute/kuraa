@@ -10,8 +10,10 @@
 // (the folder's order, the file tree's too), while no sort is chosen; and dragged out, as the file tree's rows are
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
 // the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388); a row changed here
-// while it is sorted stays where it was, likewise (0540).
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
+// while it is sorted stays where it was, likewise (0540). Where its columns do not fit the width it has (a phone's, a
+// narrow pane's), it is a list of documents, not a table (0546): each its title, its first checkbox before it, its
+// values after it as they read, pressed for a sheet of its fields.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
@@ -19,6 +21,8 @@ import { OPEN_AS, isInnate, type DocumentSet, type Filter, type OpenAs, type Pro
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
+import SetFields from './SetFields.vue';
+import { tableWidth } from './fit.js';
 import { ADD_ITEM, SAVE_SET, SET } from './routes.js';
 import { setKnown, takeJustMade } from './store.js';
 import { S } from './strings.js';
@@ -78,8 +82,8 @@ let pending: Partial<{ properties: Property[]; list: Partial<DocumentSet['list']
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
 /**
- * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490:
- * as a page, in place of the set, or in a peek over it).
+ * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490,
+ * 0541: as a page, in place of the set, in a peek over it, in a new tab or in a new pane beside).
  */
 function openRow(path: string, e: MouseEvent) {
   const how = openIn(e);
@@ -185,6 +189,95 @@ const grid = computed(() => ({ gridTemplateColumns: [...columns.value.map(width)
 /** The title's column, as the grid counts (from 1): where a document's text starts below it, and a new one's title is typed. */
 const titleColumn = computed(() => titleAt.value + 1);
 
+// The list's two forms (0546): a table where its columns fit, else a list of documents. Whether they fit is worked out
+// from the values (./fit), against the width the view has, whatever its window or pane; the same in either form, so
+// it never goes back and forth.
+const view = ref<HTMLElement>();
+/** The width the table would have, in em; null until the view is measured. */
+const room = ref<number | null>(null);
+let resized: ResizeObserver | undefined;
+onMounted(() => {
+  const el = view.value;
+  if (!el) return;
+  resized = new ResizeObserver(() => {
+    const em = parseFloat(getComputedStyle(el).fontSize) || 13;
+    // Less the table's own padding at either side (.sets-view's), which the list's is not.
+    room.value = (el.clientWidth - 40) / em;
+  });
+  resized.observe(el);
+});
+onBeforeUnmount(() => resized?.disconnect());
+const valueText = (i: SetItem, p: Property) => (isInnate(p.key) ? innateText(i, p) : shown(cell(i, p).value));
+const narrow = computed(() => room.value !== null && room.value < tableWidth(columns.value, items.value, valueText));
+/** Drawn as a list: its first checkbox, before each title (inferred from its place, not its meaning). */
+const lead = computed(() => (narrow.value ? (columns.value.find((p): p is Property => p?.type === 'checkbox') ?? null) : null));
+/** Drawn as a list: the columns whose values follow each title, in the set's order. */
+const cardColumns = computed(() => columns.value.filter((p): p is Property => !!p && p !== lead.value));
+/** A value as it reads in the list: a choice's or a tag's alone, a checkbox's name where it is checked, others named. */
+interface Chip {
+  key: string;
+  kind: 'flag' | 'choice' | 'tag' | 'named' | 'innate';
+  name?: string;
+  text: string;
+  imputed: boolean;
+  title: string;
+}
+const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+const dayYear = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+/** A date as the list says it: its day and month, its year where it is not this one. */
+function shortDate(v: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return v;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return (d.getFullYear() === new Date().getFullYear() ? day : dayYear).format(d);
+}
+const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+/** A moment from a document's history as the list says it, shorter than the table: today's time, else its day. */
+function innateShort(i: SetItem, p: Property): string {
+  const v = cell(i, p).value;
+  if (p.type !== 'date' || typeof v !== 'string') return '';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return time.format(d);
+  return (d.getFullYear() === now.getFullYear() ? day : dayYear).format(d);
+}
+/** A document's values as the list draws them: none where empty (an unchecked box too); those from its history last. */
+function chipsOf(i: SetItem): Chip[] {
+  const own: Chip[] = [];
+  const history: Chip[] = [];
+  for (const p of cardColumns.value) {
+    if (isInnate(p.key)) {
+      const text = innateText(i, p);
+      if (text) history.push({ key: p.key, kind: 'innate', name: p.name, text: innateShort(i, p) || text, imputed: false, title: `${p.name}: ${text}` });
+      continue;
+    }
+    const { value: v, imputed } = cell(i, p);
+    if (v === null || v === '' || (Array.isArray(v) && !v.length)) continue;
+    const title = imputed ? S.imputed(p.name) : `${p.name}: ${shown(v)}`;
+    if (p.type === 'checkbox') {
+      if (v === true) own.push({ key: p.key, kind: 'flag', text: p.name, imputed, title });
+    } else if (p.type === 'select') own.push({ key: p.key, kind: 'choice', text: String(v), imputed, title });
+    else if (p.type === 'tags') for (const t of Array.isArray(v) ? v : [String(v)]) own.push({ key: p.key, kind: 'tag', text: t, imputed, title });
+    else {
+      const text = p.type === 'date' ? shortDate(String(v)) : typeof v === 'number' ? v.toLocaleString() : String(v);
+      own.push({ key: p.key, kind: 'named', name: p.name, text, imputed, title });
+    }
+  }
+  return [...own, ...history];
+}
+const chips = computed(() => (narrow.value ? new Map(rows.value.map((i) => [i.path, chipsOf(i)])) : new Map<string, Chip[]>()));
+const chipsFor = (i: SetItem) => chips.value.get(i.path) ?? [];
+/** Drawn as a list, the document whose title is typed in (✎): its field in place of its title's text until it is left. */
+const renaming = ref<string | null>(null);
+async function renameCard(i: SetItem) {
+  renaming.value = i.path;
+  await nextTick();
+  const input = view.value?.querySelector<HTMLInputElement>(`[data-testid="set-item-title:${CSS.escape(i.path)}"]`);
+  input?.focus();
+  input?.select();
+}
+
 const title = computed(() => (folder ? nameOf(folder) : nav.workspaceName() || S.top));
 /** The folders above it, each to show here instead; not the whole workspace (0167): navigation is the way to that. */
 const above = computed(() => {
@@ -196,7 +289,7 @@ const summary = computed(() => S.summary(items.value.length, rows.value.length))
 
 // The toolbar's parts (0535): Filter and Columns each drop down from its button, a popover of the window's (closed by
 // Escape, a press outside, the button again, or another opened); Sort is a menu of the fields and which way.
-type Part = 'filters' | 'columns';
+type Part = 'filters' | 'columns' | 'fields';
 const filterButton = ref<HTMLButtonElement>();
 const columnsButton = ref<HTMLButtonElement>();
 const sortButton = ref<HTMLButtonElement>();
@@ -210,14 +303,24 @@ function toggle(part: Part) {
   drop?.close();
   if (was !== part) void dropDown(part);
 }
-async function dropDown(part: Part) {
-  const button = part === 'filters' ? filterButton.value : columnsButton.value;
+async function dropDown(part: Part, from?: HTMLElement, label?: string) {
+  const button = from ?? (part === 'filters' ? filterButton.value : columnsButton.value);
   if (!button) return;
   dropped.value = part;
-  const shown = ctx.window.popover(button, (el) => {
+  // By its button while it is there (a row's may go as its values change: left where it is then).
+  const at = () => (button.isConnected ? button : null);
+  const shown = ctx.window.popover(at, (el) => {
     dropTarget.value = el;
     return () => (dropTarget.value = null);
-  }, { label: part === 'filters' ? S.filter : S.columns, testid: `set-${part}-drop`, className: 'sets-drop', owner: () => button });
+  }, {
+    label: label ?? (part === 'filters' ? S.filter : S.columns),
+    testid: `set-${part}-drop`,
+    className: part === 'fields' ? 'sets-drop sets-fields-drop' : 'sets-drop',
+    owner: () => button,
+    // A document's fields: a field typed in and not yet left as a press outside closes them, left first (while it is on
+    // the page still), so what was typed is kept.
+    ...(part === 'fields' ? { focus: false, holding: () => leaveField(shown.element) } : {}),
+  });
   drop = shown;
   void shown.closed.then(() => {
     if (drop !== shown) return;
@@ -229,6 +332,31 @@ async function dropDown(part: Part) {
   shown.move();
 }
 onBeforeUnmount(() => drop?.close());
+/** The field with focus in `within`, left (its change kept); never holding the popover open. */
+function leaveField(within: HTMLElement): false {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && within.contains(active)) active.blur();
+  return false;
+}
+/** Drawn as a list, a document's values pressed: its fields in a sheet, the one pressed brought into sight. */
+const fieldsOf = ref<{ path: string; focus: string | null } | null>(null);
+const fieldsItem = computed(() => (fieldsOf.value ? items.value.find((x) => x.path === fieldsOf.value!.path) ?? null : null));
+const sheetColumns = computed(() => columns.value.filter((p): p is Property => !!p));
+function showFields(i: SetItem, e: MouseEvent) {
+  const button = e.currentTarget as HTMLElement;
+  const key = (e.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key ?? null;
+  const again = drop?.open() && dropped.value === 'fields' && fieldsOf.value?.path === i.path;
+  drop?.close();
+  if (again) return;
+  fieldsOf.value = { path: i.path, focus: key };
+  void dropDown('fields', button, S.fieldsOf(titleOf(i)));
+}
+function openFromFields(e: MouseEvent) {
+  const path = fieldsOf.value?.path;
+  drop?.close();
+  if (path) openRow(path, e);
+}
+const suggest = (p: Property) => usedValues(items.value, p.key, p.type, p.options);
 /** Sort's menu: the folder's order or a field, then (sorted) which way, said as that kind of value reads (0175). */
 async function sortMenu() {
   const s = set.value;
@@ -593,7 +721,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
 </script>
 
 <template>
-  <div class="sets-view" data-testid="set-view">
+  <div ref="view" :class="['sets-view', { 'sets-narrow': narrow }]" data-testid="set-view">
     <header class="sets-head">
       <nav class="sets-crumbs" :aria-label="S.crumbs">
         <template v-for="c in above" :key="c.path">
@@ -631,7 +759,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="filterButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'filters'" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="toggle('filters')">{{ S.filters(set.list.filters.length) }}</button>
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
-        <!-- Where a document clicked opens (0490): as a page, or in a peek over it, as Notion's databases offer. -->
+        <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <label class="sets-open-as" :title="S.openAsHelp">
           {{ S.openAs }}
           <select :value="set.list.open" data-testid="set-open-as" @change="change({ list: { open: ($event.target as HTMLSelectElement).value as OpenAs } })">
@@ -642,10 +770,22 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
         <SetColumns v-else-if="dropped === 'columns'" :set="set" :items="items" :drag="ctx.drag" @update="updateColumns" />
+        <SetFields
+          v-else-if="dropped === 'fields' && fieldsItem"
+          :key="fieldsItem.path"
+          :item="fieldsItem"
+          :title="titleOf(fieldsItem)"
+          :columns="sheetColumns"
+          :focus="fieldsOf?.focus ?? null"
+          :suggestions="suggest"
+          :innate-text="innateText"
+          @set="(key, v) => setField(fieldsItem!, key, v)"
+          @open="openFromFields"
+        />
       </Teleport>
 
-      <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" role="table" :style="grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
-        <div class="sets-row sets-rows-head" role="row" data-testid="set-head">
+      <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" :role="narrow ? 'list' : 'table'" :style="narrow ? undefined : grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
+        <div v-if="!narrow" class="sets-row sets-rows-head" role="row" data-testid="set-head">
           <template v-for="p in columns" :key="p?.key ?? ' title'">
             <span v-if="!p" role="columnheader" :aria-sort="ariaSort('title')">
               <button type="button" :title="S.sortHeader(S.title)" data-testid="set-head:title" @click="sortBy('title')">{{ S.title }}{{ sortMark('title') }}</button>
@@ -663,13 +803,75 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           v-arrange="i.path"
           :class="['sets-row', dropClass(i), { 'sets-dragging': dragging === i.path, 'sets-row-finished': finished(i), 'sets-fresh': isFresh(i) }]"
           :title="isFresh(i) ? S.fresh : undefined"
-          role="row"
+          :role="narrow ? 'listitem' : 'row'"
           :data-testid="`set-row:${i.path}`"
           :data-path="i.path"
           @keydown="nudge($event, i)"
           @dragstart="fromField"
           @contextmenu.prevent="nav.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
+          <!-- As a list (0546): its first checkbox, its title (wrapping), its values as they read, its text. -->
+          <template v-if="narrow">
+            <span v-if="lead" :class="['sets-card-check', { 'sets-imputed': cell(i, lead).imputed }]">
+              <input
+                type="checkbox"
+                :checked="cell(i, lead).value === true"
+                :aria-label="`${lead.name}: ${titleOf(i)}`"
+                :title="lead.name"
+                :data-testid="`set-check:${i.path}:${lead.key}`"
+                @change="setField(i, lead.key, ($event.target as HTMLInputElement).checked)"
+              />
+            </span>
+            <span class="sets-item-title sets-card-title" :title="S.open(titleOf(i))" @click="clickTitle(i, $event)">
+              <input
+                v-if="renaming === i.path"
+                :value="titleText(i)"
+                :aria-label="S.title"
+                :data-testid="`set-item-title:${i.path}`"
+                @input="typed(i, 'title', ($event.target as HTMLInputElement).value)"
+                @change="saveTitle(i, ($event.target as HTMLInputElement).value)"
+                @blur="renaming = null"
+                @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+                @keydown.esc="revert($event, i, 'title')"
+              />
+              <span v-else class="sets-card-title-text" :data-testid="`set-card-title:${i.path}`">{{ titleText(i) }}</span>
+              <button
+                type="button"
+                class="sets-x sets-rename"
+                :title="S.rename(titleOf(i))"
+                :aria-label="S.rename(titleOf(i))"
+                :data-testid="`set-rename:${i.path}`"
+                @mousedown.prevent
+                @click.stop="renameCard(i)"
+              >✎</button>
+            </span>
+            <button
+              v-if="cardColumns.length"
+              type="button"
+              class="sets-card-values"
+              :aria-label="S.fieldsOf(titleOf(i))"
+              :data-testid="`set-card-values:${i.path}`"
+              @click="showFields(i, $event)"
+            >
+              <span
+                v-for="(c, n) in chipsFor(i)"
+                :key="n"
+                :class="['sets-card-chip', `sets-card-${c.kind}`, { 'sets-imputed': c.imputed }]"
+                :data-key="c.key"
+                :title="c.title"
+              ><span v-if="c.kind === 'flag'" class="sets-card-mark" aria-hidden="true">✓</span><span v-if="c.name" class="sets-card-name">{{ c.name }}</span>{{ c.text }}</span>
+              <span v-if="!chipsFor(i).length" class="sets-card-none">{{ cardColumns.map((p) => p.name).join(' · ') }}</span>
+            </button>
+            <button
+              v-if="set.list.body && (i.body || i.images)"
+              type="button"
+              class="sets-body"
+              :title="S.bodyOpen"
+              :data-testid="`set-body:${i.path}`"
+              @click="openRow(i.path, $event)"
+            ><span v-if="i.images" class="sets-images">{{ S.images(i.images) }}</span><span v-if="i.images && i.body" class="sets-images-sep" aria-hidden="true"> · </span><span v-if="i.body">{{ i.body }}</span><span v-else-if="!i.images" class="sets-muted">{{ S.noBody }}</span></button>
+          </template>
+          <template v-else>
           <template v-for="p in columns" :key="p?.key ?? ' title'">
             <span v-if="!p" role="cell" class="sets-cell sets-item-title" :title="S.open(titleOf(i))" @click="clickTitle(i, $event)">
               <input
@@ -743,13 +945,14 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
             :data-testid="`set-body:${i.path}`"
             @click="openRow(i.path, $event)"
           ><span v-if="i.images" class="sets-images" :data-testid="`set-images:${i.path}`">{{ S.images(i.images) }}</span><span v-if="i.images && i.body" class="sets-images-sep" aria-hidden="true"> · </span><span v-if="i.body">{{ i.body }}</span><span v-else-if="!i.images" class="sets-muted">{{ S.noBody }}</span></button>
+          </template>
         </div>
 
         <p v-if="!items.length" class="sets-muted sets-empty">{{ S.empty }}</p>
         <p v-else-if="!rows.length" class="sets-muted sets-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
         <form class="sets-row sets-new" @submit.prevent="addItem">
-          <input ref="newField" v-model="newTitle" :style="{ gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" @keydown.up="toRowAbove" />
+          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" @keydown.up="toRowAbove" />
         </form>
       </div>
       <p v-if="finishedCount" class="sets-finished" data-testid="set-finished">

@@ -1,13 +1,15 @@
 // A repository made for a new workspace's backup, through the hub (0466): offered once a token for its site is kept,
 // made as the workspace is (by a stand-in for GitHub's, on a site that never answers), and kept as its backup; one
-// not made said, and the workspace made all the same.
+// not made said, and the workspace made all the same. Deleted as its backup is removed, where asked (0544): by the id
+// the site gave it, and the backup kept where it could not be.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { BACKUPS, contribute, defineHost, type BackupMakeRequest } from '@kuraa-writer/host-kit';
+import { BACKUPS, contribute, defineHost, type BackupDeleteRequest, type BackupMakeRequest } from '@kuraa-writer/host-kit';
+import { RepositoryNotDeleted } from '../src/backups.js';
 import { createPerson } from '../src/peers/person.js';
 import { startHub, type RunningHub } from '../src/index.js';
 import { plainAt } from '../src/credentialed.js';
@@ -33,6 +35,8 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
 
 const SITE = 'example.invalid';
 const asked: BackupMakeRequest[] = [];
+const deleted: BackupDeleteRequest[] = [];
+let refuse = false;
 const maker = defineHost({
   id: 'maker',
   contributes: [contribute(BACKUPS, {
@@ -45,12 +49,16 @@ const maker = defineHost({
       label: 'Back up to Example',
       make: async (r) => {
         asked.push(r);
-        return { url: `https://${SITE}/ada/${r.name}.git` };
+        return { url: `https://${SITE}/ada/${r.name}.git`, id: '42' };
+      },
+      delete: async (r) => {
+        if (refuse) throw new Error('ada/Grant is shared with grace, so Kuraa leaves it');
+        deleted.push(r);
       },
     },
   })],
 });
-const manifest = { id: 'maker', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['maker'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.credentials': '1.0' }, uses: { 'kuraa.backup-kinds': '1.1' } };
+const manifest = { id: 'maker', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['maker'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.credentials': '1.0' }, uses: { 'kuraa.backup-kinds': '1.2' } };
 
 describe('a repository made for a new workspace’s backup (0466)', () => {
   let testnet: Testnet;
@@ -101,7 +109,23 @@ describe('a repository made for a new workspace’s backup (0466)', () => {
     expect(made.body.backups).toEqual([{ key, label: 'Back up to Example', url }]);
     expect(asked).toEqual([{ name: 'Grant', site: SITE, token: 't0k', user: 'oauth2' }]);
     // Kept as its backup, in Ada's settings, so that each of her computers copies to it.
-    expect((await host(made.body.workspace.id)!.backups!.list()).map((b) => [b.kind, b.url])).toEqual([['maker.git', url]]);
+    const backups = host(made.body.workspace.id)!.backups!;
+    const [backup] = await backups.list();
+    expect([backup!.kind, backup!.url]).toEqual(['maker.git', url]);
+    // Made by Kuraa, so it may be deleted with it (0544).
+    expect(backup!.made).toEqual({ site: SITE });
+
+    // The site would not delete it: said, nothing removed.
+    refuse = true;
+    const refused = backups.remove(backup!.name, { repository: true });
+    await expect(refused).rejects.toBeInstanceOf(RepositoryNotDeleted);
+    await expect(refused).rejects.toThrow(/shared with grace/);
+    expect((await backups.list()).map((b) => b.name)).toEqual([backup!.name]);
+    // It would: by the id the site gave it, with the site's token; then the backup removed.
+    refuse = false;
+    await backups.remove(backup!.name, { repository: true });
+    expect(deleted).toEqual([{ id: '42', url, site: SITE, token: 't0k', user: 'oauth2' }]);
+    expect(await backups.list()).toEqual([]);
 
     // One that cannot be made: said, and the workspace made all the same, with no backup.
     const other = await call<{ workspace: { id: string }; backups?: { key: string; error?: string }[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes', backups: ['maker.git@nowhere.invalid'] }) });

@@ -141,9 +141,12 @@ is in the order. Going through it, every device does the same:
    removal comes first, Ada is no longer in when her change falls, and it is refused; if Ada's comes first,
    Bo is an editor and Ada is then out. A late removal is an ordinary removal from where it falls: it takes back nothing
    that came before it. Of two rules for one path, the later in the order says.
-4. **A refused change is shown.** One not allowed where it falls is on record as a clash (`refused`), and
-   listed in Workspace settings under the changes made at the same time. Whoever may can **Make it again**:
-   the same change, made now, so it falls after both and counts.
+4. **A refused change is shown.** One not allowed where it falls is on record as a clash (`refused`), with
+   why (its maker was no longer an admin, the person it took out was already out, the link was revoked or
+   used, …), and listed in Workspace settings under *Changes that did not count*, which says it: "You took
+   Bo out: it did not count, as they were already out". Whoever may can **Make it again**: the same change,
+   made now, so it falls after both and counts; not offered where it would change nothing (someone taken
+   out who is out now).
 5. **Taking effect, then taking its place.** A change counts on a device as soon as it arrives there, so
    someone let in can work at once, and a removal closes links at once. Until it is settled, a change made
    elsewhere at the same time may still be put before it, and what it did may then change (a grant refused

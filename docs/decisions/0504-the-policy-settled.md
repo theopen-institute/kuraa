@@ -111,15 +111,33 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
    of the policy no longer asked. Who is who is worked out again only where a record bearing on it came in between.
    Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; not yet used by the app (there is no order
    until step 3).
-2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, encrypted with its secret, kept in
-   `.git/kuraa/` beside the records; written to and read in its order; carried over the links devices already have
-   (Corestore's replication beside our own channels); no fast-forwarding. Its `apply` adds a device as a writer when
-   the records show it a person's in the workspace (`signs`, `vouch`) or a server's, removes it with its key, and keeps
-   the indexers an odd number (the workspace's servers, else the owner's devices). On Node, Bare and in the desktop
-   app; not yet used.
-3. **The policy from the base** (the protocol's break): the policy's records (operations, and the identity records it
-   reads) written to the base, not to `records.json`, and no longer gossiped; the policy worked out by step 1 over the
-   base's order. A workspace from before moves when its owner's device opens it: the records it holds, in today's
-   order, become the base's first entries. Every device updated together.
+2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, kept in `.git/kuraa/base/` beside
+   the records; written to and read in its order; carried over the links devices already have (Corestore's
+   replication on the link's own protomux, beside our channels); no fast-forwarding. After each batch its writers and
+   indexers are brought to what a rule over the order says (adding before removing, never the last indexer). On Node,
+   Bare and in the desktop app; the iPhone's build links its addons as it does the others' (untried on a device).
+   Built (2026-12-08). Found building it:
+   - **Encrypted with a key of its own, not the workspace's secret**: the secret is made anew whenever a device is
+     removed, and a base's key is for its life. The key is carried as the secret is, never to a removed device.
+   - **A writer's log has a key of its own**, made with the device's store, not its device key: a device that lost its
+     store and wrote again with the same key would fork its own log, which freezes it. The device names it, signed.
+   - Autobase, made to promote a former indexer and a new one in one batch, left the new one idle (indexers two, an
+     even number) until it wrote something: so each device newly an indexer writes an entry of its own at once.
+   - Only one program opens a base at a time (RocksDB's lock): the command line asks the running host.
+3. **The policy from the base**: **the base orders; gossip still delivers.** A device joining is not a writer until
+   its join is in the order, so its records must reach the base through one: the records of who is who and the
+   policy's operations still travel by gossip as now, and every writer appends those it holds that the base lacks
+   (twice is harmless: the first counts). Only what is in the order counts for the policy (step 1 over it), never
+   what has come by gossip alone. In detail:
+   - A device's `signs` record names its log in the base (`writer`). The writers are the devices in the workspace (as
+     the order so far says), by the log each names; the indexers, the workspace's servers in the order they came,
+     else the owner's devices in the order they came, an odd number of them.
+   - A `base` record says which base the workspace has and its key: made by a device of the owner's, withheld from a
+     removed device as the secret is.
+   - A workspace from before moves when its owner's device next opens it: it makes the base and appends the records it
+     holds in today's order (each revocation, and each mark of a held key, after the last operation its maker had
+     seen, so what counted counts); a new workspace makes its base with its genesis. Until a device has the base's
+     order, its policy is worked out as before.
+   - Every device updated together.
 4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a
    setting), as `restart.mjs` tried it.

@@ -921,6 +921,12 @@ export const S = {
     removeAdmin: 'Remove…',
     removeAdminAsk: (name: string, server: string) => `Take ${name} off the admins of ${server}? They can no longer hand it workspaces as an admin.`,
     removedAdmin: (name: string) => `${name} is no longer an admin.`,
+    /** Whether it is reached (0520): the dot beside its name, and its words. */
+    checking: 'Checking whether it is reached…',
+    reached: 'Reached just now',
+    reachedRefused: (why: string) => `Reached just now. ${why}`,
+    notReached: 'not reached',
+    notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,
   },

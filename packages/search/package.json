@@ -51,6 +51,7 @@
   },
   "dependencies": {
     "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
     "@kuraa-writer/sets": "workspace:*",

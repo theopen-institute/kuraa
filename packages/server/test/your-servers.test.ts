@@ -136,6 +136,7 @@ describe('your servers (0442)', () => {
     const s = await server();
     type WithRole = Shown & { role: 'owner' | 'admin' | null };
     type People = { owner: { id: string; name: string } | null; admins: { id: string; name: string }[]; you: string | null; me: string };
+    type Status = { reached: boolean; role: string | null; why?: string };
 
     // Ada the owner, by the words `server pair` shows (no owner yet), typed in Pair a server….
     const offer = await pairServer(s.data);
@@ -144,6 +145,8 @@ describe('your servers (0442)', () => {
     expect(paired.body.server).toMatchObject({ key: s.key, role: 'owner', newWorkspaces: true });
     const people = await laptop.call<People>(`/hub/api/servers/${s.key}/people`);
     expect(people.body).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', me: ada.id });
+    // Reached (0520), as You's dot asks.
+    expect((await laptop.call<Status>(`/hub/api/servers/${s.key}/status`)).body).toEqual({ reached: true, role: 'owner' });
 
     // Her words make Bob an admin; his workspace made with the server ticked is held by it.
     const words = await laptop.call<{ code: string }>(`/hub/api/servers/${s.key}/admin-words`, { method: 'POST' });
@@ -165,6 +168,14 @@ describe('your servers (0442)', () => {
     // Ada removes the server from her list: she leaves its admins.
     expect((await laptop.call(`/hub/api/servers/${s.key}`, { method: 'DELETE' })).body).toEqual({ left: true });
     expect(await peopleServer(s.data)).toEqual({ owner: { id: bob.id, name: 'Bob' }, admins: [] });
+
+    // Stopped: Bob's dot says it is not reached (0520), his role kept as last heard (an admin: he has not asked since).
+    // Not said reached from his last request a minute before, as the server took it.
+    (studio.h.hub as unknown as { servers: { heard: Map<string, unknown> } }).servers.heard.clear();
+    await s.close();
+    const gone = await studio.call<Status>(`/hub/api/servers/${s.key}/status`);
+    expect(gone.status).toBe(200);
+    expect(gone.body).toMatchObject({ reached: false, role: 'admin', why: expect.stringMatching(/not reached/) });
   }, 240_000);
 
   it('takes back only its own link where a hand-off fails, not one an admin made meanwhile', async () => {

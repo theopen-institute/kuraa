@@ -13,6 +13,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
+import { useForHost } from '@kuraa-writer/feature-ui';
 import { OPEN_AS, isInnate, type DocumentSet, type Filter, type OpenAs, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
@@ -55,54 +56,18 @@ const slow = ref(false);
 const slowTimer = setTimeout(() => (slow.value = true), 150);
 /** Why the list could not be had, while it has not been yet. */
 const failed = ref<string | null>(null);
-let asked = 0;
-let first = true;
 /**
- * The set asked for: one asking at a time, those wanted meanwhile (a save, then another, as someone types elsewhere)
- * one more after it, so a list of many documents is not read again for each, each slowing the next.
+ * The set asked for, through the page's cache of answers (feature-ui's useForHost, 0524): once for every view of the
+ * folder, one asking at a time, those wanted meanwhile (a save, then another, as someone types elsewhere) one more after
+ * it, so a list of many documents is not read again for each, each slowing the next. Its answers are taken below
+ * (`took`), once what they are laid over is there.
  */
-let asking: Promise<void> | null = null;
-let again: Promise<void> | null = null;
-let gone = false;
-function load(): Promise<void> {
-  if (gone) return Promise.resolve();
-  if (!asking) {
-    asking = ask().finally(() => (asking = null));
-    return asking;
-  }
-  again ??= asking.then(() => {
-    again = null;
-    return load();
-  });
-  return again;
-}
-async function ask() {
-  const n = ++asked;
-  try {
-    const r = await ctx.route(SET, { query: { folder } });
-    if (n !== asked) return;
-    // While the set's own changes are on their way, what is shown is what was asked for.
-    if (!saving) set.value = r.set;
-    items.value = withWriting(r.items);
-    // A set just made here, with no columns yet: its columns, to choose them. Only then: one left without columns
-    // opens as its list, the columns behind their button.
-    if (first && takeJustMade(folder) && r.set && !r.set.properties.length) showColumns.value = true;
-    first = false;
-    failed.value = null;
-  } catch (e) {
-    if (n !== asked) return;
-    // Not yet shown: said where the list would be, to ask again; else as a notice, the list as it was.
-    if (set.value === undefined) failed.value = ctx.explain(e).text;
-    else ctx.notify(ctx.explain(e).text, 'warn');
-  }
-}
+const asked = useForHost(['sets', 'set', folder], () => ctx.route(SET, { query: { folder } }));
+const load = asked.load;
 const stopMessage = ctx.onMessage(() => void load());
-void load();
 onBeforeUnmount(() => {
   stopChange();
   stopMessage();
-  gone = true;
-  asked++;
   clearTimeout(saveTimer);
   clearTimeout(slowTimer);
 });
@@ -274,6 +239,27 @@ function withWriting(list: SetItem[]): SetItem[] {
   if (!writing.size) return list;
   return list.map((x) => [...(writing.get(x.path) ?? [])].reduce((y, [key, w]) => withValue(y, key, w.value), x));
 }
+// Each answer as it comes, the same or not (the values being written laid over it); a failure said where the list would
+// be while there is none yet (to ask again), else as a notice, the list as it was.
+let first = true;
+function took() {
+  const r = asked.value.value;
+  if (!r) return;
+  // While the set's own changes are on their way, what is shown is what was asked for.
+  if (!saving) set.value = r.set;
+  items.value = withWriting(r.items);
+  // A set just made here, with no columns yet: its columns, to choose them. Only then: one left without columns
+  // opens as its list, the columns behind their button.
+  if (first && takeJustMade(folder) && r.set && !r.set.properties.length) showColumns.value = true;
+  first = false;
+  failed.value = null;
+}
+watch(asked.answeredAt, took, { immediate: true });
+watch(asked.error, (e) => {
+  if (!e) return;
+  if (set.value === undefined) failed.value = ctx.explain(e).text;
+  else ctx.notify(ctx.explain(e).text, 'warn');
+});
 async function setField(i: SetItem, key: string, value: unknown) {
   const n = ++written;
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(key, { value, n }));

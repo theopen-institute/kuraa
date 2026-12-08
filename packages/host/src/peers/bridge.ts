@@ -12,6 +12,7 @@ import { chmod, mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
+import { programsHere } from '../programs.js';
 import { KURAA_SCHEME } from './config.js';
 
 /** The helper, as plain JavaScript with no imports beyond Node's, so any Node (or Electron as Node) runs it. */
@@ -96,6 +97,9 @@ export class GitBridge {
   }
 
   async start(): Promise<void> {
+    // No program starts on this device (a phone, 0366): no git to fetch through it, so no helper and no port (0509:
+    // a phone's hub listens on its one port alone).
+    if (!programsHere()) return;
     await mkdir(this.binDir, { recursive: true });
     await writeFile(join(this.binDir, 'git-remote-kuraa.mjs'), HELPER);
     // Electron runs as Node with ELECTRON_RUN_AS_NODE; plain Node ignores it.

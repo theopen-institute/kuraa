@@ -110,8 +110,8 @@ describe('making them', () => {
     expect(choices.map((c) => c.id)).toEqual(BOX_CHOICES.map((c) => c.word ?? 'none'));
     const chosen = (s: EditorState) => choices.filter((c) => c.active?.(s)).map((c) => c.id);
     expect(chosen(at('Plain.\n', 'Plain'))).toEqual(['none']);
-    expect(chosen(at('::: {#lem-x}\nA.\n:::\n', 'A.'))).toEqual(['lemma']);
-    expect(chosen(at('::: {.callout-caution}\nA.\n:::\n', 'A.'))).toEqual(['caution']);
+    expect(chosen(at('::: {#lem-x}\nAll.\n:::\n', 'All.'))).toEqual(['lemma']);
+    expect(chosen(at('::: {.callout-caution}\nAll.\n:::\n', 'All.'))).toEqual(['caution']);
   });
 
   it('names its words in the shortcuts sheet', () => {

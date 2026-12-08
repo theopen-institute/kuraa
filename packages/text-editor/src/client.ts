@@ -7,7 +7,8 @@
 // (`ctx.contributions`: `editor.plugins`, the bands over and under the title).
 //
 // Sealed (0426, 0423 step 5): its look is its own (styles.css, returned as its `styles`), its words a language pack's
-// (strings.ts), its settings for you its own (smart punctuation: smartPunctuation.ts). Its commands (Source, the
+// (strings.ts), its settings for you its own (smart punctuation: smartPunctuation.ts; the formatting bar faded while
+// typing, 0525: barFade.ts). Its commands (Source, the
 // formatting bar, Insert table, Next conflict) stay the shell's menus' (0423 §5), each reading or asking the open
 // document through its frame.
 import { createApp } from 'vue';
@@ -17,12 +18,14 @@ import Editor from './Editor.vue';
 import PastVersion from './PastVersion.vue';
 import { editorEmbed } from './embed.js';
 import { mountTypingSettings } from './smartPunctuation.js';
+import { mountBarFadeSetting } from './barFade.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 // KaTeX's look, for math typeset in the page (0495): its fonts are fetched only as a formula is first shown. Kept to
-// the math the editor typesets (each in an .editor-typeset), as a sealed component's styles are (0426).
+// the math the editor typesets (each in an .editor-typeset), as a sealed component's styles are (0426): every selector
+// of it put under .editor-typeset as the page is built (0523: build/katexStyles.mjs, through the repository's
+// postcss.config.mjs), so it comes here scoped.
 import KATEX_STYLES from 'katex/dist/katex.min.css?inline';
-import { scopeCss } from './scopeCss.js';
 
 export const editorPage = definePage('editor', (ctx) => ({
   contributes: [
@@ -40,11 +43,19 @@ export const editorPage = definePage('editor', (ctx) => ({
         return () => app.unmount();
       },
     }),
-    // Its settings for you (0423 step 5): smart punctuation, kept with your settings (`ctx.you`), where it was this browser's.
-    contribute(SHELL_SETTINGS, { place: 'you', label: S.typing.label, mount: (element) => mountTypingSettings(ctx.you, element) }),
+    // Its settings for you (0423 step 5), kept with your settings (`ctx.you`): smart punctuation, where it was this
+    // browser's; the formatting bar faded while you type (0525).
+    contribute(SHELL_SETTINGS, {
+      place: 'you',
+      label: S.typing.label,
+      mount: (element) => {
+        const stops = [mountTypingSettings(ctx.you, element), mountBarFadeSetting(ctx.you, element)];
+        return () => stops.forEach((stop) => stop());
+      },
+    }),
   ],
   services: [offer(EDITOR_EMBED, editorEmbed(ctx) satisfies EditorEmbed)],
-  styles: `${scopeCss(KATEX_STYLES, '.editor-typeset')}\n${STYLES}`,
+  styles: `${KATEX_STYLES}\n${STYLES}`,
 }), { navigation: true });
 
 export default editorPage;

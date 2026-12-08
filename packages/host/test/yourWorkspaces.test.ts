@@ -219,6 +219,12 @@ describe('your workspaces between two computers (0376)', () => {
     expect(copied.body.workspace).toMatchObject({ name: 'Grant', peers: true });
     const list = await desktop.call<{ workspaces: { id: string }[] }>('/hub/api/workspaces');
     expect(list.body.workspaces.map((w) => w.id)).toEqual([copied.body.workspace.id]);
+    // Its policy settled in the laptop's base (0504), the copy making none of its own: one `base` record, the laptop's.
+    const bases = async (h: Host | undefined) => (await h!.peers!.node.identity.records()).filter((r) => r.kind === 'base').map((r) => r.subject);
+    const laptopBase = await bases(laptop.host(made.body.workspace.id));
+    expect(laptopBase).toHaveLength(1);
+    await until(async () => (await desktop.host(copied.body.workspace.id)?.peers?.node.identity.baseOrder())?.base === laptopBase[0], 30_000, 'the copy to follow the laptop’s base');
+    expect(await bases(desktop.host(copied.body.workspace.id))).toEqual(laptopBase);
     // Here now: no longer offered; asked again, refused.
     expect((await desktop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
     expect((await desktop.call(`/hub/api/yours/${offered[0]!.id}`, { method: 'POST' })).status).toBe(404);

@@ -206,7 +206,10 @@ the client keeps it so).
 What you draw in a document's text (an `editor.plugins` decoration, a mark in the margin, what is shown at the cursor)
 is styled the same way, by your classes. The editor's own classes are `editor-…` (its text `editor-prose`, a source
 file's lines `editor-lines`, the title `editor-title`): yours may name them beside one of your own
-(`.editor-prose .acme-wordcount-mark`), never alone. A document surface of yours that puts a bar in the band over the
+(`.editor-prose .acme-wordcount-mark`), never alone. A plugin that shows a place of its own for something dragged over
+the text (as Pandoc's columns show a line beside a block) takes the drag there: its `handleDOMEvents.dragover` calls
+`preventDefault()` and returns true, and the editor's own marker of where a drop lands is not shown over it
+([0521](../decisions/0521-where-a-drop-lands.md)). A document surface of yours that puts a bar in the band over the
 text (its frame's `top()`) keeps clear of the pane's Back and Forward by `--format-bar-start`, which the band sets, as
 Kuraa's editor does.
 
@@ -521,6 +524,24 @@ const { hello } = await ctx.route(HELLO);
 
 The host checks what comes and what it answers. A failure comes back as one error shape (`RouteError`, with its code), whatever went
 wrong; bytes go as `BYTES`, and every call takes a `signal`.
+
+What a part shows of the host and reads again (a list, its state while something is made, what changes as people
+work) it reads through feature-ui's `useForHost` (since 0.5), in its component's `setup`, in whatever Vue app it mounts:
+the page's one cache of answers, TanStack Query's, as the core's own parts read theirs.
+
+```ts
+import { useForHost } from '@kuraa-writer/feature-ui';
+const list = useForHost(['acme', 'list', folder], () => ctx.route(LIST, { query: { folder } }), { pollMs: 5000 });
+// list.value, list.error, list.asking; list.load() to ask again; list.set(answer) with what a change returned
+```
+
+Each answer is kept under the host the page shows and its key (your component's id first), so one asked of a workspace
+no longer shown never lands on the one that is, and every part showing it reads one answer. It is never asked twice at
+once: asked again meanwhile, it is asked once more after. `pollMs` asks again that often while something shows it and
+the page is not hidden (or, given a function, as its last answer says); `keep` shows the last answer while what is asked
+changes; `placeholder`, `freshMs`, `whenShown` and `enabled` say the rest. A list read a page at a time is
+`useForHostPages(key, (start) => …, { first, next })`, `more()` for the next page. TanStack Query itself is the core's:
+a component never imports it.
 
 ## What it may do
 

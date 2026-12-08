@@ -22,6 +22,13 @@ interface Listener {
 let listening: Promise<Listener | null> | null = null;
 let listener: Listener | null = null;
 
+/**
+ * Where the listener takes connections: every address, as Node listens with none named. Under Bare (a phone) none named
+ * is `localhost`, its loopback alone, where no other device on the network could reach it: `::` there, which takes
+ * IPv4's too.
+ */
+const EVERY_ADDRESS = (globalThis as { Bare?: unknown }).Bare ? '::' : undefined;
+
 function open(port: number, log: (m: string) => void): Promise<Listener | null> {
   return new Promise((resolve) => {
     const handlers = new Map<string, TcpHandler>();
@@ -30,7 +37,7 @@ function open(port: number, log: (m: string) => void): Promise<Listener | null> 
       log(`peers: cannot take connections over TCP${port ? ` on port ${port}` : ''}: ${e.message}`);
       resolve(null);
     });
-    server.listen(port, () => {
+    server.listen(port, EVERY_ADDRESS, () => {
       listener = { server, port: (server.address() as { port: number }).port, handlers };
       resolve(listener);
     });

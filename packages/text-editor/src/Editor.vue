@@ -34,6 +34,7 @@ import { collectChunks } from './chunks.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
 import { defaultBlock } from './blocks.js';
 import { blankDrops, type DropCaret } from './blankDrops.js';
+import { dropMarker } from './dropMarker.js';
 import { locateMatch, replaceWithText, selectionFor, type MatchTarget } from './docActions.js';
 import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
@@ -52,6 +53,7 @@ import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCu
 import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
 import { smartPunctuationOn } from './smartPunctuation.js';
+import { formatBarFades } from './barFade.js';
 import { detectLanguage, languageAttributes, languageTag } from './docLanguage.js';
 
 /** Whether this is a Mac (⌘ rather than Ctrl), for ⌘-click on a link. */
@@ -88,6 +90,9 @@ const stopFrame = frame.onChange(() => {
   formatBarOn.value = frame.formatBar();
 });
 onBeforeUnmount(stopFrame);
+/** The bar over the text faded while you type (0525), as you keep it in the editor's settings. */
+const barFades = ref(formatBarFades(props.ctx.you));
+onBeforeUnmount(props.ctx.you.onChanged(() => (barFades.value = formatBarFades(props.ctx.you))));
 
 const mount = useTemplateRef<HTMLDivElement>('mount');
 const sourceMount = useTemplateRef<HTMLDivElement>('sourceMount');
@@ -561,10 +566,11 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // A feature's plugins come after the format's, before the client's generic ones. Among those, the gap cursor: the
     // place between two blocks the cursor can't be in (two tables, two code blocks), clicked or come to with the arrows,
     // where typing or Enter starts a paragraph; after the format's keys, so a table's arrows go from cell to cell first.
+    // And the marker where a drag over the text would land (dropMarker.ts), after every plugin that shows a place of its own.
     const headerBlock = type.header?.block;
     const plugins = layout
       ? [...featurePlugins, ...linesPlugins(type.schema, layout, path, history)]
-      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
+      : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema)] });
@@ -1261,7 +1267,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="editor-source" />
     <Teleport v-if="topBarShown && view && bar && barPlace" :to="barPlace">
-      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" place="top" />
+      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :fades="barFades" place="top" />
     </Teleport>
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
       <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionBar?.items ?? []" />

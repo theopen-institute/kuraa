@@ -304,6 +304,8 @@ export function plainFields(fields: { [key: string]: unknown }): { [key: string]
 /** A header field the workspace's files have, or a set's property, as the field suggests it (0217). */
 export interface PropertyInfo {
   key: string;
+  /** What a set calls it (its column's name: Importance to Mateo for `importance-to-mateo`), shown in its key's place; absent where no set has it. */
+  name?: string;
   /** How many files have it with a value (a set's default counted for its documents). */
   count: number;
   kind: PropertyKind;
@@ -348,18 +350,24 @@ const KIND_OF_TYPE: { [type: string]: PropertyKind } = { checkbox: 'checkbox', n
  * choice's options offered.
  */
 export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, readonly Property[]>): PropertyList {
-  type Gathered = { key: string; raw: unknown[]; declared: Property | null; values: Map<string, { value: string; count: number }> };
+  type Gathered = { key: string; raw: unknown[]; declared: Property | null; names: Map<string, number>; values: Map<string, { value: string; count: number }> };
   const byKey = new Map<string, Gathered>();
   const entry = (key: string): Gathered => {
     const k = key.toLowerCase();
     let e = byKey.get(k);
-    if (!e) byKey.set(k, (e = { key, raw: [], declared: null, values: new Map() }));
+    if (!e) byKey.set(k, (e = { key, raw: [], declared: null, names: new Map(), values: new Map() }));
     return e;
+  };
+  // What sets call a property, each name by how many documents its sets have: the most used is shown.
+  const named = (e: Gathered, p: Property, documents: number) => {
+    const n = p.name.trim();
+    if (n) e.names.set(n, (e.names.get(n) ?? 0) + documents);
   };
   for (const props of sets.values()) {
     for (const p of props) {
       const e = entry(p.key);
       e.declared ??= p;
+      named(e, p, 0);
       for (const o of p.options) if (!e.values.has(lower(o))) e.values.set(lower(o), { value: o, count: 0 });
     }
   }
@@ -378,6 +386,7 @@ export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, r
     }
     if (!f.fields) continue;
     const set = sets.get(folder) ?? null;
+    for (const p of set ?? []) named(entry(p.key), p, 1);
     for (const key of new Set([...Object.keys(f.fields), ...(set ?? []).map((p) => p.key)])) {
       // Kuraa's own (0207: an id, who linked it): searched by, never suggested.
       if (key === 'title' || key.toLowerCase().startsWith(KURAA_FIELD_PREFIX)) continue;
@@ -390,7 +399,8 @@ export function propertyList(files: readonly Fact[], sets: ReadonlyMap<string, r
   }
   const fields = [...byKey.values()].map((e): PropertyInfo => {
     const kind = e.declared ? KIND_OF_TYPE[e.declared.type]! : kindOf(e.raw);
-    return { key: e.key, count: e.raw.length, kind, values: offered(kind, e.values) };
+    const name = [...e.names].reduce<[string, number] | null>((best, n) => (!best || n[1] > best[1] ? n : best), null)?.[0];
+    return { key: e.key, ...(name ? { name } : {}), count: e.raw.length, kind, values: offered(kind, e.values) };
   });
   fields.sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
   return { fields, folders: [...folders].sort(), types: [...types.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) };

@@ -150,6 +150,35 @@ test('search narrows by properties, showing the conditions as read and each file
   await expect(panel.getByTestId('search-summary')).toHaveText('Type what it is to be after the colon.');
 });
 
+test('search shows a set’s property by its name, found by its words, its key typed (0538)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const key = `importance-to-mateo-${id}`;
+  const folder = `runs/named-${id}`;
+  const set = `properties:\n  - key: ${key}\n    name: Importance to Mateo ${id}\n    type: text\nviews:\n  - type: list\n`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/.kuraa-set.yml`, content: set }) })).status).toBe(201);
+  const a = `${folder}/a.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: a, content: `---\ntitle: Named ${id}\n${key}: High\n---\n\nGulls.\n` }) })).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await expect(page.getByTestId(`folder:${folder}`)).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const input = page.getByTestId('search-input');
+  const panel = page.getByTestId('search-panel');
+
+  // Suggested by a word of its name, the key put in the field.
+  const suggested = panel.getByTestId('search-suggestions').getByTestId('search-suggestion');
+  await input.fill('mateo');
+  await expect(suggested.filter({ hasText: `Importance to Mateo ${id}:` })).toHaveCount(1);
+  await suggested.filter({ hasText: `Importance to Mateo ${id}:` }).click();
+  await expect(input).toHaveValue(`${key}:`);
+
+  // The condition and the file's value, by its name.
+  await input.fill(`${key}:high`);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 1 file.');
+  await expect(panel.getByTestId('search-condition')).toHaveText([`Importance to Mateo ${id}: high`]);
+  await expect(panel.getByTestId(`search-file:${a}`).getByTestId('search-values')).toHaveText(`Importance to Mateo ${id} High`);
+});
+
 test('search suggests keys and the values in use, taken from the keyboard or by a click (0217)', async ({ page }) => {
   const id = Date.now().toString(36);
   const key = `phase${id}`;

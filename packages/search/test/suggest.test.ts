@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Property } from '@kuraa-writer/sets/contract';
 import { propertyList, type Fact, type PropertyList } from '../src/properties.js';
-import { narrowBy, suggest, tokenAt } from '../src/suggest.js';
+import { nameOf, narrowBy, suggest, tokenAt } from '../src/suggest.js';
 
 const LIST: PropertyList = {
   fields: [
@@ -13,6 +13,7 @@ const LIST: PropertyList = {
     { key: 'due', count: 4, kind: 'date', values: [] },
     { key: 'done', count: 6, kind: 'checkbox', values: [] },
     { key: 'words', count: 1, kind: 'text', values: [{ value: 'many', count: 1 }] },
+    { key: 'importance-to-mateo', name: 'Importance to Mateo', count: 2, kind: 'text', values: [{ value: 'High', count: 2 }] },
   ],
   folders: ['Draft', 'Draft/Chapters', 'Notes'],
   types: [{ id: 'pandoc-markdown', label: 'Pandoc Markdown', count: 30 }],
@@ -31,12 +32,20 @@ describe('where the cursor is', () => {
 describe('suggestions as a key is typed', () => {
   it('offers the keys a word may be, built-ins first, after two letters', () => {
     expect(labels('st')).toEqual(['status:', 'stage:']);
-    expect(labels('mo')).toEqual(['modified:', 'modified-by:']);
+    expect(labels('mo')).toEqual(['modified:', 'modified by:']);
     expect(labels('s')).toEqual([]);
     // After -, one letter will do.
     expect(labels('-s')).toEqual(['status:', 'stage:']);
     // A field named as a built-in, by its own name.
     expect(labels('wo')).toEqual(['words:', 'header.words:']);
+  });
+
+  it('shows a property by what its set calls it, found by any of its words, and takes its key', () => {
+    expect(at('mat')).toEqual([{ label: 'Importance to Mateo:', key: 'importance-to-mateo', detail: '2 files', query: 'importance-to-mateo:', caret: 20 }]);
+    expect(labels('impo')).toEqual(['Importance to Mateo:']);
+    expect(labels('importance-to')).toEqual(['Importance to Mateo:']);
+    // A built-in of two words, by them; its key taken.
+    expect(at('cr')[1]).toMatchObject({ label: 'created by:', key: 'created-by', query: 'created-by:' });
   });
 
   it('takes a key with its colon, the cursor after it, keeping its - and the rest of the query', () => {
@@ -65,6 +74,7 @@ describe('suggestions after a key', () => {
     expect(labels('in:ch')).toEqual(['Draft/Chapters']);
     expect(labels('type:')).toEqual(['pandoc-markdown']);
     expect(labels('has:sta')).toEqual(['status', 'stage']);
+    expect(at('has:mat')).toMatchObject([{ label: 'Importance to Mateo', key: 'importance-to-mateo', query: 'has:importance-to-mateo ' }]);
     expect(labels('modified:')).toContain('7d');
     expect(labels('due:la')).toEqual(['last-week', 'last-month', 'last-year']);
     expect(labels('done:')).toEqual(['yes', 'no']);
@@ -78,6 +88,20 @@ describe('suggestions after a key', () => {
   });
 });
 
+describe('what a property is called where it is shown', () => {
+  it('is a built-in’s word for it, a set’s name for a field, else its key as written', () => {
+    expect(nameOf('created-by', LIST)).toBe('created by');
+    expect(nameOf('Words', LIST)).toBe('words');
+    expect(nameOf('importance-to-mateo', LIST)).toBe('Importance to Mateo');
+    expect(nameOf('Importance-To-Mateo', LIST)).toBe('Importance to Mateo');
+    expect(nameOf('status', LIST)).toBe('status');
+    expect(nameOf('header.words', LIST)).toBe('header.words');
+    expect(nameOf('colour', LIST)).toBe('colour');
+    // Before the workspace's properties are known: the key.
+    expect(nameOf('importance-to-mateo', null)).toBe('importance-to-mateo');
+  });
+});
+
 describe('while nothing is typed', () => {
   it('offers what a search can be narrowed by: the built-ins, then the fields', () => {
     const all = narrowBy(LIST).map((s) => s.label);
@@ -85,6 +109,8 @@ describe('while nothing is typed', () => {
     expect(all).toContain('modified:');
     expect(all).not.toContain('created-by:');
     expect(all).toContain('status:');
+    expect(all).toContain('Importance to Mateo:');
+    expect(narrowBy(LIST).find((s) => s.label === 'Importance to Mateo:')).toMatchObject({ key: 'importance-to-mateo', query: 'importance-to-mateo:' });
     expect(narrowBy(LIST).find((s) => s.label === 'status:')).toMatchObject({ query: 'status:', caret: 7, detail: '12 files' });
   });
 });
@@ -112,11 +138,20 @@ describe('what the workspace can be narrowed by', () => {
     expect(field('synopsis')).toMatchObject({ count: 4, kind: 'text', values: [] });
     // A set's: its kind, its default counted, its choices offered though none is used.
     expect(field('priority')).toMatchObject({ count: 2, kind: 'number', values: [] });
-    expect(field('phase')).toEqual({ key: 'phase', count: 0, kind: 'text', values: [{ value: 'do', count: 0 }, { value: 'plan', count: 0 }] });
+    expect(field('phase')).toEqual({ key: 'phase', name: 'Phase', count: 0, kind: 'text', values: [{ value: 'do', count: 0 }, { value: 'plan', count: 0 }] });
     expect(field('title')).toBeUndefined();
     expect(list.fields[0]!.key).toBe('synopsis');
     expect(list.folders).toEqual(['Draft', 'Draft/Chapters', 'Notes', 'tasks']);
     expect(list.types).toEqual([{ id: 'pandoc-markdown', label: 'Pandoc Markdown', count: 6 }, { id: 'r', label: 'R', count: 1 }]);
+  });
+
+  it('names a property as its sets call it: where they differ, as the set with the most documents does', () => {
+    const p = (name: string): Property => ({ key: 'importance-to-mateo', name, type: 'text', default: null, options: [], finishes: false });
+    const files = [file('a/1.md', {}), file('b/1.md', {}), file('b/2.md', {})];
+    const list = propertyList(files, new Map([['a', [p('Importance to Mateo')]], ['b', [p('Mateo’s priority')]], ['c', [p('  ')]]]));
+    expect(list.fields.find((f) => f.key === 'importance-to-mateo')?.name).toBe('Mateo’s priority');
+    // A field no set has: no name.
+    expect(propertyList([file('x.md', { mood: 'calm' })], new Map()).fields[0]).not.toHaveProperty('name');
   });
 });
 

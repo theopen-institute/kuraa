@@ -242,7 +242,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .item(item("devtools", M::DEVTOOLS, Some("Alt+CmdOrCtrl+J"))?)
         .line(app)?
         .item(item("zoom-reset", M::ACTUAL_SIZE, Some("CmdOrCtrl+0"))?)
-        .item(item("zoom-in", M::ZOOM_IN, Some("CmdOrCtrl+Plus"))?)
+        // `=`, not `Plus`: muda knows no key of that name, and Tauri drops a shortcut it cannot read without a word.
+        .item(item("zoom-in", M::ZOOM_IN, Some("CmdOrCtrl+="))?)
         .item(item("zoom-out", M::ZOOM_OUT, Some("CmdOrCtrl+-"))?)
         .line(app)?
         .item(PredefinedMenuItem::fullscreen(app, None)?);

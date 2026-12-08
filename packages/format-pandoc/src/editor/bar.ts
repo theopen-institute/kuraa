@@ -4,9 +4,9 @@
 import type { FormatBarChoice, FormatBarItem, IconNode } from '@kuraa-writer/prosemirror-kit';
 import type { MarkType, NodeType, Schema } from 'prosemirror-model';
 import { lift, setBlockType, toggleMark } from 'prosemirror-commands';
-import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
+import { liftListItem } from 'prosemirror-schema-list';
 import { Selection, type Command, type EditorState } from 'prosemirror-state';
-import { Baseline, Link, List, ListIndentDecrease, ListIndentIncrease, ListOrdered, PanelTop, SeparatorHorizontal, Table, TextQuote } from 'lucide';
+import { Baseline, Link, List, ListOrdered, PanelTop, SeparatorHorizontal, Table, TextQuote } from 'lucide';
 import { cellAt, insertTable } from './tables.js';
 import { ALIGN_ICONS, alignAt, colourAt, openAlignMenu, openColourMenu } from './looks.js';
 import { boxAt, boxChoices, setBox } from './blockdivs.js';
@@ -36,8 +36,6 @@ function inList(state: EditorState, type: NodeType | undefined, lists: (NodeType
   return false;
 }
 
-/** Either: the first command that can be done here. */
-const either = (...commands: Command[]): Command => (state, dispatch, view) => commands.some((c) => c(state, dispatch, view));
 
 /** The bar's icons are Lucide's (kuraa.prosemirror 1.1). */
 const icon = (node: IconNode) => ({ icon: node });
@@ -149,14 +147,6 @@ export function pandocBar(schema: Schema, keys: Record<string, Command>): Format
       choices: boxChoices(),
       run: (state, dispatch, view) => setBox(boxAt(state) ? null : 'note')(state, dispatch, view),
       glyph: icon(PanelTop),
-    } : null,
-    n.list_item ? {
-      id: 'outdent', label: 'Out a level', keys: 'Shift-Tab', run: either(liftListItem(n.list_item), keys['Mod-[']!),
-      glyph: icon(ListIndentDecrease),
-    } : null,
-    n.list_item ? {
-      id: 'indent', label: 'In a level', keys: 'Tab', run: sinkListItem(n.list_item),
-      glyph: icon(ListIndentIncrease),
     } : null,
     keys['Mod-Alt-f'] ? { id: 'footnote', label: 'Footnote', glyph: '¹', divided: true, keys: 'Mod-Alt-f', run: keys['Mod-Alt-f'] } : null,
     n.horizontal_rule ? {

@@ -27,7 +27,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
-import { headerPlugins, openHeader } from './docHeader.js';
+import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
 import { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { collectChunks } from './chunks.js';
@@ -447,6 +447,22 @@ function restorePlace(v: EditorView, place: Place) {
   });
 }
 
+/** Opened once already in this tab: opened again (its room replaced, a feature seeded) it goes back where it was. */
+let openedOnce = false;
+/** The shell asked for something to be shown (a match, a range, a conflict, the start of its text) as it opened. */
+let revealAsked = false;
+/**
+ * Whether a document just opened may take the focus, to put the cursor in it: in the pane worked in, with nothing over
+ * the page, and the person not typing somewhere else that took the focus while it opened (0139). `was`: what had the
+ * focus as it began to open (the file list's row clicked, the field searched in), which it takes from.
+ */
+function mayTakeFocus(was: Element | null): boolean {
+  if (props.embedded || !frame.active() || readOnly.value || showSource.value || props.ctx.window.modalOpen()) return false;
+  const active = document.activeElement;
+  if (!active || active === document.body || active === was || mount.value?.contains(active)) return true;
+  return !(active instanceof HTMLElement && (active.isContentEditable || active.matches('input, textarea, select')));
+}
+
 /**
  * Open the file's room (the core's) and build the editor bound to it. Returns how to undo it. `place`: where the person
  * was in it, opened again; `held`: the keys they typed meanwhile (0307), typed into it once it is there.
@@ -458,6 +474,10 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   // Its format's editor module as it opens (opened again where it is another).
   const fe = formatEditor.value;
   let cancelled = false;
+  // Its first opening in this tab, and what had the focus as it began (0139: left there if the person has moved on).
+  const first = !openedOnce;
+  openedOnce = true;
+  const focusAsOpening = document.activeElement;
   let pmView: EditorView | null = null;
   let disposeFiles = () => {};
   let disposeFeatures = () => {};
@@ -674,7 +694,15 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     if (back) restorePlace(pmView, back);
     if (held) typeHeld(pmView, held());
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
+    revealAsked = false;
     frame.opened(openDocument);
+    // First opened with nothing of the kind, and no place to go back to: the cursor where it is written on.
+    if (first && !back && !revealAsked && mayTakeFocus(focusAsOpening)) {
+      const v = pmView;
+      void nextTick(() => {
+        if (!v.isDestroyed && view.value === v && !revealAsked && mayTakeFocus(focusAsOpening)) cursorOnOpening(v);
+      });
+    }
     // The title and conflicts are read from the whole document: after it is on the screen.
     const shown = pmView;
     requestAnimationFrame(() => setTimeout(() => {
@@ -884,6 +912,7 @@ const documentActions = {
    * the title), as the scroll to it is measured against them.
    */
   reveal(at: Reveal) {
+    revealAsked = true;
     if (at.kind === 'match') {
       pendingReveal = at.match;
       void nextTick(applyReveal);

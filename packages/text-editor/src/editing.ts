@@ -57,7 +57,9 @@ export function nodeViewsFor(type: DocumentType, ctx: EditorContext, formatEdito
   const code = type.semantics?.code;
   // The TeX a document defines outside its math, for the math typeset (0495), as its editor module reads it.
   const tex = formatEditor?.texDefinitions?.bind(formatEditor);
-  return { ...buildNodeViews(formatEditor?.views ?? {}, { ...nodeCtx, ...(code ? { code } : {}), ...(tex ? { texDefinitions: tex } : {}) }), ...(formatEditor?.nodeViews?.(ctx) ?? {}), ...headerViews(type, ctx, rows) };
+  // The block that runs a language, where the format has one: for a plain block's cue (0510).
+  const chunkFor = formatEditor?.chunkFor?.bind(formatEditor);
+  return { ...buildNodeViews(formatEditor?.views ?? {}, { ...nodeCtx, ...(code ? { code } : {}), ...(tex ? { texDefinitions: tex } : {}), ...(chunkFor ? { chunkFor } : {}) }), ...(formatEditor?.nodeViews?.(ctx) ?? {}), ...headerViews(type, ctx, rows) };
 }
 
 /**

@@ -2,7 +2,7 @@
 // 0002's hints, moved from the type to the editor module): code blocks and chips. Which blocks run, and with what, is
 // the type's `semantics.code` (0428 §3).
 import type { NodeLook } from '@kuraa-writer/prosemirror-kit';
-import type { Node as PMNode, ResolvedPos } from 'prosemirror-model';
+import type { Attrs, Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
 import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import { GapCursor } from 'prosemirror-gapcursor';
 import { Compartment } from '@codemirror/state';
@@ -10,7 +10,8 @@ import type { EditorView as PMView, NodeView, NodeViewConstructor } from 'prosem
 import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, type ViewUpdate, type KeyBinding } from '@codemirror/view';
 import { defaultKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
-import { highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
+import { highlightedNames, highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
+import { fenceWord, meantKind, withWord } from './fenceCues.js';
 import { CODE_RUN_KEYS, type BlockClaim, type BlockEditor, type BlockNeed, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/page-kit';
 import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
@@ -33,6 +34,8 @@ export interface NodeViewContext {
   looks?: Record<string, NodeLook>;
   /** The TeX the format says a document defines outside its math (its editor module's `texDefinitions`, 0495). */
   texDefinitions?: (doc: PMNode) => string;
+  /** The block that runs code in a language, where the format has one (its editor module's `chunkFor`, 0510). */
+  chunkFor?: (language: string, schema: Schema) => { type: NodeType; attrs: Attrs } | null;
 }
 
 /** The math typeset in a view, with what its document defines (0495). Null: KaTeX not loaded yet. */
@@ -144,6 +147,9 @@ class CodeView implements NodeView {
   private readonly code: CodeReader | undefined;
   /** Where its look is typeset (0495): what it is drawn with, and how it stops being drawn again with the document's definitions. */
   private readonly ctx: NodeViewContext;
+  /** A plain block's cue to its kind, beside its language (0510), and how to stop it being told of changes. */
+  private cue: HTMLElement | null = null;
+  private stopCue: (() => void)[] = [];
 
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
@@ -165,6 +171,12 @@ class CodeView implements NodeView {
       this.input.addEventListener('change', () => this.setAttr(editableAttr, this.input!.value));
       header.append(this.input);
       if (h?.suffix) header.append(Object.assign(document.createElement('span'), { className: 'editor-code-node-affix', textContent: h.suffix }));
+      // A plain block's language (not a chunk's header): a cue where its kind is likely not what was meant (0510).
+      if (!h?.attr && hint.languageAttr) {
+        this.cue = Object.assign(document.createElement('span'), { className: 'editor-code-node-cue', hidden: true });
+        this.cue.dataset.testid = 'code-cue';
+        header.append(this.cue);
+      }
     } else if (h?.prefix) {
       this.label = Object.assign(document.createElement('span'), { className: 'editor-code-node-label', textContent: h.prefix });
       header.append(this.label);
@@ -211,6 +223,12 @@ class CodeView implements NodeView {
       void loadLanguage(languageName).then((l) => {
         if (l && !this.gone) this.cm.dispatch({ effects: this.languageSlot.reconfigure(l) });
       });
+    }
+    if (this.cue) {
+      // Told again as what runs here, or what is drawn, changes.
+      if (ctx.chunkFor && ctx.runner) this.stopCue.push(ctx.runner.onChange(() => this.showCue()));
+      if (ctx.blocks) this.stopCue.push(ctx.blocks.onChange(() => this.showCue()));
+      this.showCue();
     }
     if (hint.typeset) this.startDrawing(null, false);
     else if (hint.languageAttr && ctx.blocks) this.startDrawing(ctx.blocks, !!ctx.keepDrawings);
@@ -755,7 +773,49 @@ class CodeView implements NodeView {
     if (!now && this.visual) this.closeVisual();
     this.showSwitch();
     if (this.input) this.input.readOnly = !now;
+    this.showCue();
     this.cm.dispatch({ effects: this.editable.reconfigure(CMView.editable.of(now)) });
+  }
+
+  // --- Its kind (0510) ------------------------------------------------------
+
+  /**
+   * The cue beside a plain block's language, where its kind is likely not what was meant: shown, not run, in a language
+   * this document runs as a chunk (```r in R Markdown, where R runs); or a language nothing knows, a letter or two from
+   * one something does (```mermiad). Only to someone who may change the document, each with its one-press change.
+   */
+  private showCue(): void {
+    if (!this.cue || !this.hint.languageAttr) return;
+    const info = String(this.node.attrs[this.hint.languageAttr] ?? '');
+    const word = fenceWord(info);
+    const cue = this.isEditable && word ? this.cueFor(info, word) : null;
+    this.cue.hidden = !cue;
+    if (!cue) {
+      this.cue.replaceChildren();
+      return;
+    }
+    const press = this.button(cue.action, cue.actionTitle, cue.run, 'editor-code-node-cue-action');
+    this.cue.replaceChildren(...(cue.note ? [Object.assign(document.createElement('span'), { textContent: cue.note, title: cue.title })] : []), press);
+  }
+
+  private cueFor(info: string, word: string): { note: string | null; title: string; action: string; actionTitle: string; run: () => void } | null {
+    // Just the language (```r): with more (```r {.numberLines}), it was written to be shown.
+    const chunk = info.trim().toLowerCase() === word ? this.ctx.chunkFor?.(word, this.node.type.schema) : null;
+    if (chunk && this.ctx.runner?.canRun(word)) {
+      const fence = `\`\`\`{${word}}`;
+      return { note: S.code.shownNotRun, title: S.code.shownNotRunTitle(word.toUpperCase(), fence), action: S.code.makeChunk, actionTitle: S.code.makeChunkTitle(fence), run: () => this.makeChunk(chunk) };
+    }
+    if (this.ctx.blocks?.claims(info)) return null;
+    const meant = meantKind(word, this.ctx.blocks?.languages?.() ?? [], highlightedNames());
+    if (!meant) return null;
+    return { note: null, title: '', action: S.code.meant(meant), actionTitle: S.code.meantTitle(word, meant), run: () => this.setAttr(this.hint.languageAttr!, withWord(info, meant)) };
+  }
+
+  /** The block made the chunk its language runs as (0510): its code kept, one step for Undo. */
+  private makeChunk(chunk: { type: NodeType; attrs: Attrs }): void {
+    const pos = this.getPos();
+    if (pos === undefined || !this.view.editable) return;
+    this.view.dispatch(this.view.state.tr.setNodeMarkup(pos, chunk.type, chunk.attrs));
   }
 
   private setAttr(name: string, value: string) {
@@ -891,6 +951,7 @@ class CodeView implements NodeView {
     this.syncEditable();
     const attr = this.hint.header?.attr || this.hint.languageAttr;
     if (this.input && attr && document.activeElement !== this.input) this.input.value = String(node.attrs[attr] ?? '');
+    if (this.cue && attr && prev.attrs[attr] !== node.attrs[attr]) this.showCue();
     if (this.drawing && (prev.textContent !== node.textContent || (attr && prev.attrs[attr] !== node.attrs[attr]))) this.drawSoon();
     // Changed otherwise than from the drawing (typed, undone, someone else's): the renderer's editor shows it (0475).
     if (this.visual && node.textContent !== this.visualText) {
@@ -925,6 +986,7 @@ class CodeView implements NodeView {
   destroy() {
     this.gone = true;
     this.unsubscribe?.();
+    for (const stop of this.stopCue) stop();
     this.stopDrawers?.();
     this.stopDrawn?.();
     this.changed.clear();

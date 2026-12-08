@@ -116,6 +116,17 @@ export function languagePending(name: string | undefined): boolean {
   return !!d && !d.support;
 }
 
+/**
+ * Every name a code block's language may be written with and be highlighted (0510): CodeMirror's names and aliases, this
+ * module's, and the formats' languages and theirs, in lower case.
+ */
+export function highlightedNames(): string[] {
+  const out = new Set<string>();
+  for (const d of KNOWN) for (const n of [d.name, ...d.alias]) out.add(n.toLowerCase());
+  for (const n of [...Object.keys(ALIASES), ...given.keys(), ...givenAliases.keys()]) out.add(n);
+  return [...out];
+}
+
 export function language(name: string | undefined): Language | null {
   return languageSupport(name)?.language ?? null;
 }

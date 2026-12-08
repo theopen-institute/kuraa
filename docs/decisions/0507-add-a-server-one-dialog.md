@@ -1,6 +1,6 @@
 # 0507 · Add a server…: one dialog, your servers and a link
 
-> Asked by the owner (2026-12-08), of Workspace settings › People: *"Remove buttons like "add kuraa.mateo.lol", and
+> Asked by the owner (2026-12-08), of Workspace settings' People and Servers: *"Remove buttons like "add kuraa.mateo.lol", and
 > instead have the "add a server" button pop up a new dialog that gives both the key and options to add one's own
 > servers."*
 
@@ -9,8 +9,9 @@
 
 ## Decided
 
-- **People** has one button for servers, **Add a server…**, for the workspace's owner as before; no *Add “…”* for each
-  server of yours beside it, and no link box opening under the list.
+- **Workspace settings** has one button for servers, **Add a server…**, for the workspace's owner as before (at the
+  foot of Servers, or beside *Invite people…* while there is no server yet); no *Add “…”* for each server of yours
+  beside it, and no link box opening under the list.
 - **Add a server…** opens a dialog of its own, with the two ways in, one above the other:
   - **Your servers** (where the hub is reached): each server paired with you that is not in the workspace yet, with
     **Add**, which hands it the workspace as *Add “…”* did; it then says *Joining…*, and People says it is joining

@@ -1,13 +1,15 @@
 <script setup lang="ts">
-// Settings › Workspace's People (decisions 0064, 0068, 0111): everyone in the
-// workspace, by kind (the owner, admins, members, then servers), each on a line
-// with whether they are online (from their computers). A line opens their own
-// view (MemberView: their role, their computers, removing them, a computer lost
-// or stolen); nothing on the list itself changes anything, so nothing is done
-// by a click gone astray. Admins invite people; the owner adds a server
-// (AddServerDialog: one of theirs, or any by an invite link). With no policy yet,
-// everyone has the same say (0038), there are no people to list, and the
-// computers are listed instead.
+// Settings › Workspace's People and Servers (decisions 0064, 0068, 0111): the
+// people by role (the owner, admins, members), then the servers in a section of
+// their own, each on a line with whether they are online (from their
+// computers). A line opens their own view (MemberView: their role, their
+// computers, removing them, a computer lost or stolen); nothing on the list
+// itself changes anything, so nothing is done by a click gone astray. Admins
+// invite people, at the foot of People; the owner adds a server (AddServerDialog:
+// one of theirs, or any by an invite link) at the foot of Servers, or beside
+// Invite while there is no server yet to make that section. With no
+// policy yet, everyone has the same say (0038), there are no people to list,
+// and the computers are listed instead.
 import { ref } from 'vue';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import { askConfirm, askText } from './ask.js';
@@ -17,8 +19,10 @@ import { useAction } from './actions.js';
 import { S } from './strings.js';
 import AddServerDialog from './AddServerDialog.vue';
 import ErrorBanner from './ErrorBanner.vue';
+import FormerServers from './FormerServers.vue';
 import HelpTip from './HelpTip.vue';
-import { deviceState, isAdmin, kindWord, kuraaOf, label, managesServers, memberDevices, memberName, members, memberState, NO_CONTACT_MS, others, releaseOf, serverHolds, type Info, type Member, type Who } from './peopleView.js';
+import MemberRow from './MemberRow.vue';
+import { deviceState, isAdmin, label, managesServers, members, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -58,16 +62,13 @@ async function rename(current: string) {
   if (name && name !== current) await act(() => props.api.renameDevice(name));
 }
 
-const testid = (m: Member) => `${m.kind}:${memberName(m)}`;
-/** A member's state as the dot's tooltip says it, as a sentence starts ("Offline, last seen …"). */
-const stateTitle = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-/** The first server after the people: a line between them, in the one list. */
-const startsServers = (list: Member[], n: number) => list[n]!.kind === 'server' && n > 0 && list[n - 1]!.kind === 'person';
-/** A server that has not held this device's work for long (0112): flagged in the list. */
-const behindLong = (i: Info, m: Member) => {
-  const h = serverHolds(memberDevices(i, m));
-  return h?.state === 'behind' && h.long;
-};
+/** The people, and the servers: each listed in a section of its own. */
+const people = (i: Info) => members(i).filter((m) => m.kind === 'person');
+const servers = (i: Info) => members(i).filter((m) => m.kind === 'server');
+/** Whether there are servers to make a section of; until there are, a server is added beside Invite. */
+const hasServers = (i: Info) => !!i.people?.founded && !!i.people.servers?.length;
+/** Whether this one may add a server (the owner, once there is a policy; not on a device removed). */
+const addsServers = (i: Info) => !!i.people?.founded && managesServers(i);
 /** Since when no device has connected, as words, once that is long enough to mention (and the network is not the reason). */
 const noContact = (i: Info) =>
   !i.removed && i.noContactSince && Date.now() - i.noContactSince >= NO_CONTACT_MS && i.network?.kind !== 'unreachable'
@@ -96,25 +97,10 @@ const noContact = (i: Info) =>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 
-    <!-- Everyone (0111): by kind; a line opens their own view, where anything is changed. -->
+    <!-- The people (0111): by role; a line opens their own view, where anything is changed. -->
     <ul v-if="info.people?.founded" class="member-list" data-testid="people">
-      <li v-for="(m, n) in members(info)" :key="`${m.kind}:${m.id}`" :class="{ 'servers-start': startsServers(members(info), n) }">
-        <button type="button" class="member-row" :data-testid="testid(m)" @click="emit('open', { kind: m.kind, id: m.id })">
-          <!-- Online or not is the dot's to say; when last seen, its tooltip's and their own view's. -->
-          <span class="member-dot" :title="stateTitle(memberState(info, m).text)" aria-hidden="true" :data-testid="`dot-of:${memberName(m)}`"><span :class="['device-dot', memberState(info, m).dot]" /></span>
-          <span class="device-who">{{ memberName(m) }}<template v-if="m.kind === 'person' && m.p.you">{{ S.people.you }}</template></span>
-          <span v-if="m.kind === 'person' && m.p.tag" class="device-tag id-tag" :title="S.people.tagTitle" :data-testid="`id-tag:${m.p.tag}`">{{ m.p.tag }}</span>
-          <span class="device-tag" :data-testid="`role:${memberName(m)}`">{{ kindWord(m) }}</span>
-          <span v-if="m.kind === 'person' && m.p.formerly" class="device-tag" :title="S.people.formerlyTitle" :data-testid="`formerly:${memberName(m)}`">{{ S.people.formerly(m.p.formerly) }}</span>
-          <span v-if="m.kind === 'server' && releaseOf(memberDevices(info, m))" class="device-tag" :title="S.devices.releaseTitle(releaseOf(memberDevices(info, m))!)" :data-testid="`release-of:${memberName(m)}`">{{ releaseOf(memberDevices(info, m)) }}</span>
-          <span v-if="kuraaOf(memberDevices(info, m))" class="device-tag warn" :title="kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newerTitle : S.devices.olderTitle">{{ kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newer : S.devices.older }}</span>
-          <span v-if="m.kind === 'server' && behindLong(info, m)" class="device-tag warn" :title="S.servers.behindTitle" :data-testid="`behind:${memberName(m)}`">{{ S.servers.behindTag }}</span>
-          <span class="visually-hidden" :data-testid="`state-of:${memberName(m)}`">{{ memberState(info, m).text }}</span>
-          <span class="member-go" aria-hidden="true">›</span>
-        </button>
-      </li>
+      <li v-for="m in people(info)" :key="m.id"><MemberRow :info="info" :m="m" @open="(w) => emit('open', w)" /></li>
     </ul>
-    <p v-if="info.people?.servers?.some((s) => s.you)" class="menu-facts" data-testid="this-is-a-server">{{ S.servers.youAre }}</p>
 
     <!-- Computers no identity here says whose (all of them, with no policy yet: there are no people to list). -->
     <template v-if="others(info).length || !info.people?.founded">
@@ -136,29 +122,20 @@ const noContact = (i: Info) =>
       </ul>
     </template>
 
-    <p v-for="s in joining(info)" :key="s.key" class="menu-facts" :data-testid="`your-server-joining:${s.name}`">{{ S.yourServers.joining(s.name) }}</p>
+    <!-- No server yet, so no Servers section: one is added here, beside Invite. -->
+    <template v-if="!hasServers(info)">
+      <p v-for="s in joining(info)" :key="s.key" class="menu-facts" :data-testid="`your-server-joining:${s.name}`">{{ S.yourServers.joining(s.name) }}</p>
+    </template>
     <p v-if="info.people?.held && !info.removed" class="menu-facts" data-testid="held-here">{{ S.devices.heldHere }}</p>
     <p v-else-if="info.people?.founded && !isAdmin(info) && !info.removed && !info.people?.servers?.some((s) => s.you)" class="menu-facts" data-testid="not-admin">{{ S.devices.notAdmin }}</p>
     <!-- A removed device's invitations are refused by the others: none offered. -->
     <div v-if="info.canInvite && !info.removed" class="menu-actions">
       <button v-if="isAdmin(info)" type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button>
-      <button v-if="info.people?.founded && managesServers(info)" type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
+      <button v-if="!hasServers(info) && addsServers(info)" type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
       <button v-if="!info.people?.founded" type="button" :disabled="busy" data-testid="rename-device" @click="rename(info.device.name)">{{ S.devices.rename }}</button>
     </div>
 
-    <!-- Servers taken out before (0121): the owner may still block one whose key went astray since. Closed, beneath. -->
-    <details v-if="info.people?.formerServers?.length && managesServers(info)" class="menu-details removals-details" data-testid="former-servers">
-      <summary>{{ S.servers.former }} ({{ info.people.formerServers.length }})</summary>
-      <div class="removals-body">
-        <p class="menu-facts">{{ S.servers.formerAbout }}</p>
-        <ul class="menu-devices">
-          <li v-for="f in info.people.formerServers" :key="f.key" :data-testid="`former-server:${f.name}`">
-            <span class="device-who">{{ f.name }}</span>
-            <button type="button" class="danger" :disabled="busy" :data-testid="`block-former:${f.name}`" @click="blockFormer(f)">{{ S.servers.block }}</button>
-          </li>
-        </ul>
-      </div>
-    </details>
+    <FormerServers v-if="!hasServers(info) && info.people?.formerServers?.length && managesServers(info)" :formers="info.people.formerServers" :busy="busy" @block="blockFormer" />
 
     <!-- Removals not yet heard everywhere (0072): closed, beneath. -->
     <details v-if="info.people?.removals?.length" class="menu-details removals-details" data-testid="removals-details">
@@ -173,35 +150,38 @@ const noContact = (i: Info) =>
         </li>
       </ul>
     </details>
-    <ErrorBanner v-if="error" :error="error" inline />
-    <AddServerDialog
-      v-if="addingServer"
-      :api="api"
-      :hub="hub"
-      :hub-workspace="hubWorkspace"
-      :in-workspace="info.people?.servers?.map((s) => s.key) ?? []"
-      :handed="handed.map((s) => s.key)"
-      @handed="handOver"
-      @close="addingServer = false"
-    />
+    <!-- What went wrong, at the foot of the last section shown. -->
+    <ErrorBanner v-if="error && !hasServers(info)" :error="error" inline />
   </section>
+
+  <!-- The servers (0111), once there is one: a section of their own, a server added at its foot. -->
+  <section v-if="info?.enabled && hasServers(info)" class="menu-section" data-testid="servers">
+    <h3>{{ S.servers.title }}</h3>
+    <ul class="member-list" data-testid="server-list">
+      <li v-for="m in servers(info)" :key="m.id"><MemberRow :info="info" :m="m" @open="(w) => emit('open', w)" /></li>
+    </ul>
+    <p v-if="info.people?.servers?.some((s) => s.you)" class="menu-facts" data-testid="this-is-a-server">{{ S.servers.youAre }}</p>
+    <p v-for="s in joining(info)" :key="s.key" class="menu-facts" :data-testid="`your-server-joining:${s.name}`">{{ S.yourServers.joining(s.name) }}</p>
+    <div v-if="addsServers(info)" class="menu-actions">
+      <button type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
+    </div>
+    <FormerServers v-if="info.people?.formerServers?.length && managesServers(info)" :formers="info.people.formerServers" :busy="busy" @block="blockFormer" />
+    <ErrorBanner v-if="error" :error="error" inline />
+  </section>
+  <AddServerDialog
+    v-if="addingServer && info?.enabled"
+    :api="api"
+    :hub="hub"
+    :hub-workspace="hubWorkspace"
+    :in-workspace="info.people?.servers?.map((s) => s.key) ?? []"
+    :handed="handed.map((s) => s.key)"
+    @handed="handOver"
+    @close="addingServer = false"
+  />
 </template>
 
 <style scoped>
 .member-list { list-style: none; margin: 0; padding: 0; display: grid; font-size: var(--fs-13); }
-.member-row {
-  display: flex; align-items: center; gap: var(--sp-6); width: calc(100% + 16px); text-align: left; padding: var(--sp-6) var(--sp-8); margin: 0 -8px;
-  box-sizing: border-box; border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: inherit; cursor: pointer;
-}
-.member-row:hover, .member-row:focus-visible { background: var(--selected); }
-/* The state said to screen readers alone: the dot shows it. */
-.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* The dot, with room around it to point at for its tooltip. */
-.member-dot { display: inline-flex; padding: var(--sp-4); margin: calc(-1 * var(--sp-4)); }
-.member-go { margin-left: auto; color: var(--muted); font-size: var(--fs-16); line-height: 1; }
-/* The servers apart from the people, in the same list. */
-.member-list .servers-start { margin-top: var(--sp-6); padding-top: var(--sp-6); border-top: 1px solid var(--border); }
 .removals-details summary { font-size: var(--fs-13); }
-.removals-body { display: grid; gap: var(--sp-8); margin: 8px 0 0 14px; color: var(--text); }
 .removals-list { margin: 4px 0 0 14px; }
 </style>

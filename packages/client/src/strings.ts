@@ -825,7 +825,7 @@ export const S = {
     /** Made, but a server ticked was not reached or refused (0442): said before the workspace opens. */
     serversFailed: 'The workspace is made, but not every server took it:',
     serverFailed: (name: string, why: string) => `${name}: ${why}`,
-    serversRetry: 'Try again later, from Add a server… in Workspace settings › People.',
+    serversRetry: 'Try again later, from Add a server… in Workspace settings.',
     /** A repository made for its backup (0466), a box under the name where a token for its site is kept. */
     backupAbout: (site: string) => `A private repository on ${site}, made for this workspace and named after it. Your computers keep it up to date.`,
     /** Made, but a repository ticked was not (0466): said before the workspace opens. */
@@ -885,8 +885,8 @@ export const S = {
     title: (workspace: string) => `Invite people to ${workspace}`,
     label: 'Invite people',
     about: 'Whoever joins can read and change everything in this workspace. Share links only with people you trust.',
-    asAdmin: 'They can invite and remove people too (an admin)',
-    adminAbout: 'They can invite others, make admins, and remove anyone.',
+    asAdmin: 'Invite as an Administrator',
+    adminAbout: 'An administrator can do more than read and change everything: they invite people, remove people and their computers, and say who may change each file or folder. Only the owner makes or unmakes administrators.',
     turnsOn: ' Making one turns on syncing for this workspace.',
     forWhom: 'Who it is for',
     one: 'One person',
@@ -1160,14 +1160,14 @@ export const S = {
 
   rules: {
     title: 'Permissions',
-    about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it).',
+    about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it). A file’s or folder’s own permissions count instead of those of the folders it is in, and the Default counts where none says otherwise.',
     change: 'Change…',
     private: 'A file or folder you cannot read',
     says: (read: string[] | null, write: string[] | null) => [read ? `read by ${list(read)}` : '', write ? `changed by ${list(write)}` : ''].filter(Boolean).join('; '),
     setFor: 'Set permissions…',
     none: 'No file or folder has permissions of its own.',
     anyone: 'Anyone in the workspace can change it.',
-    everything: 'Everything',
+    everything: 'Default',
     by: (who: string[]) => list(who),
     admins: 'admins',
     path: 'File or folder',

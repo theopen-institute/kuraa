@@ -402,7 +402,7 @@ differ by person, and how usable plain git is with only the public layer.
   names them, else after the device, where none was (servers included), since roles are people's.
 - **Where it shows.** Workspace settings list the people with their roles; admins see **Make
   admin**/**Make member**, **Remove…** (the person and their devices) and **Invite people…**, whose
-  dialog makes a member unless **They can invite and remove people too** is ticked; others are
+  dialog makes a member unless **They can invite and remove people too** is ticked (since worded **Invite as an Administrator**, with a (?) saying what an admin may do); others are
   told only admins invite and remove. CLI: `people`, `role <person> admin|member`,
   `remove-person`, `invite --admin`. HTTP: `POST`/`DELETE /api/peers/people/<id>`, `role` on
   `POST /api/peers/links`, `people` in `GET /api/peers`.

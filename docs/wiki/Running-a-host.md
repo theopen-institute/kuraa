@@ -17,8 +17,14 @@ exactly one folder, a git working tree (`--init` makes it one), and nothing can 
 app. Either way it is the same kind of host, a hub
 ([decision 0030](../decisions/0030-one-kind-of-server.md)).
 
-The host prints its URL, the access token, a link that opens the client with the token filled
-in, and for `--dir` a `git clone` command. Run as a service (`kuraa-host install --service`), it
+`pnpm host help` (released, `kuraa-host help`) lists every command, and `pnpm host help <command>` (or
+`<command> --help`) explains one, with its options and examples; `help run` gives the options below. A command or
+option typed wrong is answered with the nearest one, or the command whose option it is
+([decision 0506](../decisions/0506-a-command-line-that-says-and-helps.md)).
+
+The host says each step as it starts (each workspace as it opens), then prints its URL, the access token, a link that
+opens the client with the token filled in, and for `--dir` a `git clone` command, and says *ready*; while it runs, it
+says each device of a workspace as it connects and goes. `--dir` with `--init` makes the folder if it is not there. Run as a service (`kuraa-host install --service`), it
 leaves the token out, as its output is a log file.
 
 **Whoever has the access code of a host listening only on this computer is its owner**, as the

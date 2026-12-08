@@ -46,8 +46,9 @@ A server is in a workspace as itself, not as anyone's computer
 ([decision 0099](../decisions/0099-servers.md)): always on, it keeps everyone's work and passes it
 on while people are apart; it reads everything in the workspace, as its owner does, files only some
 people read too ([decision 0110](../decisions/0110-the-owner-reads-everything.md)), and changes
-nothing. Only the workspace's owner adds one: **People › Add a server…** offers the servers paired with you
-(below), and makes an invite link for any other server
+nothing. Only the workspace's owner adds one: **Add a server…**, at the foot of Workspace settings'
+**Servers** (beside **Invite people…** under People, while there is no server yet), offers the servers paired with
+you (below) and makes an invite link for any other server
 ([decision 0507](../decisions/0507-add-a-server-one-dialog.md)).
 
 It is the same program as the host above, in its server role: `kuraa-host server`. For a computer
@@ -64,7 +65,12 @@ loginctl enable-linger "$USER"                                         # to run 
 ~/.kuraa/server/kuraa-host server list                                 # what it holds, and whether each took it in
 ~/.kuraa/server/kuraa-host server status                               # how it stands: release, updates, members, latest work
 ~/.kuraa/server/kuraa-host server remove <id>                          # let a workspace go (its copy here taken away)
+~/.kuraa/server/kuraa-host help server                                 # every option of a server, and its commands
 ```
+
+Each command explains itself: `kuraa-host server help <command>`, or `<command> --help`. Running, a server says
+what it does in its log: each workspace as it opens, each member's device as it connects and goes, and once an hour
+how it stands ([Running a server](../running-a-server.md#ports-logs-and-updates)).
 
 ### Your server: paired once, it takes your new workspaces
 
@@ -90,7 +96,7 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
 - **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
   is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server
   join` would: your browsers signed in to that server see it there.
-- **Workspace settings › People › Add a server…** lists each server of yours not in the workspace yet, with **Add**
+- **Add a server…** in Workspace settings lists each server of yours not in the workspace yet, with **Add**
   (the owner's), and **Pair a server…** for one not paired yet.
 - **People…** asks the server who its owner and admins are. **Only the owner** makes admins (**Add an admin…** shows
   words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an

@@ -68,6 +68,9 @@ const isEntry = (v: unknown): v is BaseEntry => typeof v === 'object' && v !== n
 
 const hex = (b: Buffer) => b.toString('hex');
 
+/** How long an entry not here is asked of the peers before it is looked for here again (read). */
+const ASK_MS = 1000;
+
 type View = ViewCore<OrderItem>;
 
 export class PolicyBase<T extends BaseEntry = BaseEntry> {
@@ -161,8 +164,33 @@ export class PolicyBase<T extends BaseEntry = BaseEntry> {
   async order(): Promise<OrderItem<T>[]> {
     const view = this.base.view;
     const out: OrderItem<T>[] = [];
-    for (let i = 0; i < view.length; i++) out.push((await view.get(i)) as OrderItem<T>);
+    for (let i = 0; i < view.length; i++) {
+      const item = await this.read(view, i);
+      if (item) out.push(item as OrderItem<T>);
+    }
     return out;
+  }
+
+  /**
+   * An entry of the order. Hypercore (11.41) may miss a block for a moment while Autobase commits its view (its own
+   * `_get` says so: a moveTo meanwhile), and then asks the peers for it and waits until one sends it: for good, where
+   * none has it (one this device made, settling alone), with everything behind it held up (Identity's work in turn: a
+   * device letting no one in, 0138's test). So it is looked for here first, and asked of the peers (a block signed
+   * elsewhere may be theirs to give) only for a while at a time, looked for here again in between. Null where the view
+   * was cut back meanwhile (a reordering). Only the view as `order` reads it: `apply`'s, Autobase's batch, is read as it
+   * gives it (read so, settling stalled now and then in policy-base.test).
+   */
+  private async read(view: View, i: number): Promise<OrderItem | null> {
+    for (;;) {
+      if (i >= view.length) return null;
+      const here = await view.get(i, { wait: false });
+      if (here !== null) return here;
+      try {
+        return await view.get(i, { timeout: ASK_MS });
+      } catch (e) {
+        if ((e as { code?: string }).code !== 'REQUEST_TIMEOUT') throw e;
+      }
+    }
   }
 
   /** Called whenever the order changes here (entries applied, or some put back in another order). */

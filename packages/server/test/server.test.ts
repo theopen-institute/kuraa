@@ -57,9 +57,9 @@ async function owner(): Promise<RunningHost> {
   return h;
 }
 
-async function server(data = tmp('data')): Promise<RunningServer> {
+async function server(data = tmp('data'), log?: (m: string) => void): Promise<RunningServer> {
   // Any free ports: tests run side by side, and beside a server this computer may run on 5872.
-  const s = await startServer({ data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never });
+  const s = await startServer({ data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, ...(log ? { log } : {}) });
   running.push(s);
   return s;
 }
@@ -283,6 +283,25 @@ describe('a server, run from its folder (0099)', () => {
     await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'taken up, and in');
     expect(existsSync(join(data, 'workspaces', 'shared-workspace-9'))).toBe(false);
     expect(existsSync(join(w.path, '.git', 'index.lock'))).toBe(false);
+  });
+
+  it('says in its log each workspace as it opens, each member device as it connects and goes, and how it stands (0505)', async () => {
+    const a = await owner();
+    const data = tmp('data');
+    const said: string[] = [];
+    await server(data, (m) => said.push(m));
+    const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+    await until(() => said.some((m) => m.startsWith(`[${w.id}] open: `)), 20_000, 'its opening said');
+    const device = a.host.peers!.node.myKey.slice(0, 8);
+    await until(() => said.some((m) => m.includes(`(${device}…) connected`)), 20_000, 'the member’s device said connected');
+    await a.close();
+    running.splice(running.indexOf(a), 1);
+    await until(() => said.some((m) => m.includes(`(${device}…) gone`)), 20_000, 'the member’s device said gone');
+  });
+
+  it('says how it stands in a line (0505)', async () => {
+    const s = await server();
+    expect(await s.summary()).toMatch(/^running for \d+ min: 0 workspaces; members' devices online 0 of 0; work last brought in not since it started/);
   });
 
   it('holds a workspace once: joined again, by a new link, it is the one held, the same device', async () => {

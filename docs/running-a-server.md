@@ -61,7 +61,13 @@ but a copy of the folder elsewhere would not know.
   on 4322, is for its own commands, on this computer only.
 - **Logs:** `journalctl --user -u kuraa -f` on Linux. On macOS, `~/.kuraa/server/kuraa.log`, which
   nothing trims: rotate it with `newsyslog`, or remove it now and then (the server goes on writing a
-  new one after a restart).
+  new one after a restart). It says what it is doing ([0505](decisions/0505-a-command-line-that-says-and-helps.md)):
+  as it starts, its key, folder and ports, then each workspace as it opens (`[<id>] open: <name>`) and how many
+  opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
+  an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
+  its disk). A start that fails says why, and what to do where that is known (a port taken, one below 1024).
+- **Help:** `kuraa-host help` lists every command; `kuraa-host help server`, `kuraa-host server help join` or
+  `kuraa-host server join --help` explains one, with its options and examples.
 - **Its git:** 2.38 or later, on the PATH its service has. An older one fails each merge of changes
   made on two devices at once (`git merge-tree` saying how it is used), while all else works; the
   server says so as it starts, and `server status` names the git it runs

@@ -9,6 +9,8 @@ export { HttpError } from './errors.js';
 export { gitVersion, useGit } from './git.js';
 export { gitInUse, gitProgramFlag, gitWarning, repositoryAt, useGitProgram } from './repositoryAt.js';
 export { lastResort, type LastResortOptions } from './lastresort.js';
+export { closest, findTopic, helpFor, helpWanted, parseOrExplain, startTip, type HelpTopic } from './cli-help.js';
+export { hostTopics } from './cli-topics.js';
 export { refuseDownloads } from './render-downloads.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';

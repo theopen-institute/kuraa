@@ -7,7 +7,8 @@
 // documents' fields left as they were; the folder clicked again, the list; a box
 // checked while a list asked for before it is on its way, that list answering after;
 // a set left without columns opened again, its columns not opened then (0437: only a set just made);
-// a set's columns under its documents' titles, Done checked there (0375).
+// a set's columns under its documents' titles, Done checked there (0375); a set whose columns do not fit drawn as a
+// list, its values pressed for a sheet of its fields (0541).
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -632,4 +633,81 @@ test('a set’s columns under its documents’ titles, changed there: Done check
   await page.getByTestId(`file:plain-${folder}.md`).click();
   await expect(page.locator('.editor-title')).toHaveText('Plain');
   await expect(page.locator('.editor-title-block > .editor-under-title')).toBeHidden();
+});
+
+test('a set whose columns do not fit is a list of its documents: the first checkbox before each title, the values pressed for a sheet of its fields (0541)', async ({ page }) => {
+  const folder = `narrow-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/dark.md`, '---\ntitle: Dark mode for the editor\npriority: high\ntags: [ui, theme]\ndue: 2026-12-12\nowner: Mira\n---\n\nInvert pages.\n')).status).toBe(201);
+  expect((await doc(`${folder}/spell.md`, '---\ntitle: Spell check\ndone: true\n---\n\nIn German.\n')).status).toBe(201);
+  const properties = [
+    { key: 'priority', name: 'Priority', type: 'select', options: ['low', 'high'] },
+    { key: 'done', name: 'Done', type: 'checkbox', default: false, finishes: true },
+    { key: 'tags', name: 'Tags', type: 'tags' },
+    { key: 'due', name: 'Due', type: 'date' },
+    { key: 'estimate', name: 'Estimate', type: 'number' },
+    { key: 'owner', name: 'Owner', type: 'text' },
+    { key: 'blocked', name: 'Blocked', type: 'checkbox', default: false },
+  ];
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties }) })).status).toBe(200);
+  // A set of a title and a checkbox alone, which fits where many columns do not.
+  const small = `${folder}-small`;
+  expect((await doc(`${small}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder: small, properties: [{ key: 'done', name: 'Done', type: 'checkbox', default: false }] }) })).status).toBe(200);
+
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  // Room for every column: the table, its headings.
+  await expect(page.getByTestId('set-head')).toBeVisible();
+  await expect(page.getByTestId(`set-card-title:${folder}/dark.md`)).toHaveCount(0);
+
+  // A phone's width: a list, no headings; Done (the first checkbox, though not the first column) before each title.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(page.getByTestId('set-head')).toHaveCount(0);
+  const row = page.getByTestId(`set-row:${folder}/dark.md`);
+  await expect(row.getByTestId(`set-card-title:${folder}/dark.md`)).toHaveText('Dark mode for the editor');
+  expect(await row.locator('.sets-card-check, .sets-card-title').evaluateAll((els) => els.map((e) => e.className.split(' ')[0]))).toEqual(['sets-card-check', 'sets-item-title']);
+  await expect(page.getByTestId(`set-check:${folder}/spell.md:done`)).toBeChecked();
+  // Its values as they read, those empty left out (Blocked unchecked, no Estimate); nothing scrolls across.
+  const values = page.getByTestId(`set-card-values:${folder}/dark.md`);
+  for (const [key, text] of [['priority', 'high'], ['tags', 'ui'], ['owner', 'OwnerMira']]) await expect(values.locator(`[data-key="${key}"]`).first()).toHaveText(text!);
+  await expect(values.locator('[data-key="due"]')).toContainText('Due');
+  await expect(values.locator('[data-key="blocked"], [data-key="estimate"]')).toHaveCount(0);
+  expect(await page.getByTestId('set-view').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  // A value pressed: the document's fields in a sheet, that one marked; one typed in, kept as a press outside closes it.
+  await values.locator('[data-key="due"]').click();
+  const sheet = page.getByTestId('set-fields-drop');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByTestId('set-fields-field:due')).toHaveClass(/sets-fields-pressed/);
+  await sheet.getByTestId('set-fields-input:estimate').locator('input').fill('5');
+  await page.getByTestId('set-title').click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => readIn(`${folder}/dark.md`)).toContain('estimate: 5\n');
+  await expect(values.locator('[data-key="estimate"]')).toHaveText('Estimate5');
+  // The first checkbox, ticked in place.
+  await page.getByTestId(`set-check:${folder}/dark.md:done`).click();
+  await expect.poll(() => readIn(`${folder}/dark.md`)).toContain('done: true\n');
+
+  // Its title typed in from ✎, in place of its text until it is left.
+  await page.getByTestId(`set-card-title:${folder}/dark.md`).hover();
+  await page.getByTestId(`set-rename:${folder}/dark.md`).click();
+  await page.getByTestId(`set-item-title:${folder}/dark.md`).fill('Dark mode');
+  await page.getByTestId(`set-item-title:${folder}/dark.md`).press('Enter');
+  await expect(page.getByTestId(`set-card-title:${folder}/dark.md`)).toHaveText('Dark mode');
+  await expect.poll(() => readIn(`${folder}/dark.md`)).toContain('title: Dark mode\n');
+
+  // Wide again: the table.
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await expect(page.getByTestId('set-head')).toBeVisible();
+
+  // A small tablet's width: the set of many columns a list there, the small set still a table.
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(page.getByTestId('set-head')).toHaveCount(0);
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.getByTestId(`folder:${small}`).click();
+  await expect(page.getByTestId('set-title')).toHaveText(small);
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(page.getByTestId(`set-row:${small}/milk.md`)).toBeVisible();
+  await expect(page.getByTestId('set-head')).toBeVisible();
 });

@@ -368,7 +368,11 @@ beside Sort, says where: as a **Page** (in place of the set), or in a **Side pee
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
 buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again
-([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). The set is kept in the folder's
+([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). Where its columns don't fit the width there is (a phone, a
+narrow pane), the list is no table to scroll across: each document is its title, the first checkbox column before it, and
+its values after it as they read (a choice or tags as themselves, a checkbox's name where it is checked, the others
+named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all its fields, to change any
+([0541](../decisions/0541-a-set-that-does-not-fit-is-a-list.md)). The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 

@@ -138,6 +138,55 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-row.sets-row-finished .sets-item-title input { text-decoration: line-through; }
 .sets-finished { margin: 8px 6px 0; font-size: var(--fs-12); color: var(--muted); }
 .sets-new > input { border: 1px dashed var(--border); border-radius: var(--r-4); background: none; font: inherit; padding: var(--sp-3) var(--sp-6); }
+/* Where the columns do not fit (0541): a list of documents, not a table. Each its first checkbox, its title (wrapping,
+   at most two lines), then its values as they read and its text, below the title. */
+.sets-view.sets-narrow { padding-inline: var(--sp-12); }
+.sets-narrow .sets-rows { display: block; }
+.sets-narrow .sets-row[data-path] {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'check title' '. values' '. body';
+  align-items: start; column-gap: var(--sp-8); row-gap: var(--sp-3); padding: var(--sp-8) var(--sp-6);
+}
+.sets-card-check { grid-area: check; display: flex; align-items: center; min-height: 1.5em; }
+.sets-card-check input { width: 17px; height: 17px; margin: 0; cursor: pointer; }
+.sets-card-check.sets-imputed input { opacity: 0.55; }
+/* No checkbox before it: the title from the row's start. */
+.sets-narrow .sets-row[data-path]:not(:has(.sets-card-check)) { grid-template-areas: 'title title' 'values values' 'body body'; }
+.sets-card-title { grid-area: title; position: relative; display: flex; align-items: flex-start; min-width: 0; line-height: 1.5; padding-right: 1.6em; }
+.sets-card-title-text { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 500; }
+.sets-card-title:hover .sets-card-title-text { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+.sets-row.sets-row-finished .sets-card-title-text { text-decoration: line-through; opacity: 0.5; }
+.sets-card-title input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-weight: 500; padding: 0 var(--sp-4); }
+.sets-card-title .sets-rename { top: 0; }
+/* Not the app's grey on a button hovered: its values say it can be pressed (underlined, a pill's edge darker). */
+.sets-card-values:hover:not(:disabled) { background: none; }
+.sets-card-values {
+  grid-area: values; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-6); min-width: 0;
+  border: 0; background: none; padding: var(--sp-1) 0; margin: 0; font: inherit; font-size: var(--fs-12); color: var(--text); text-align: left; cursor: pointer;
+}
+.sets-card-chip { display: inline-flex; align-items: baseline; max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.6; }
+.sets-card-chip, .sets-card-chip > span { overflow: hidden; text-overflow: ellipsis; }
+.sets-card-choice { padding: 0 var(--sp-8); border-radius: 999px; background: var(--selected); }
+.sets-card-tag { padding: 0 var(--sp-8); border-radius: 999px; border: 1px solid var(--border); }
+.sets-card-name, .sets-card-mark { color: var(--muted); flex: none; margin-right: 0.3em; }
+.sets-card-innate { color: var(--muted); }
+.sets-card-chip.sets-imputed { font-style: italic; color: var(--muted); }
+.sets-card-none { color: var(--muted); font-style: italic; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sets-card-values:hover .sets-card-chip:not(.sets-card-choice, .sets-card-tag), .sets-card-values:focus-visible .sets-card-chip:not(.sets-card-choice, .sets-card-tag) { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+.sets-card-values:hover .sets-card-choice, .sets-card-values:hover .sets-card-tag { border-color: var(--muted); }
+.sets-narrow .sets-body { grid-area: body; grid-row: auto; padding: 0; }
+.sets-row.sets-row-finished > .sets-card-values { opacity: 0.5; }
+.sets-narrow .sets-new { display: block; padding-inline: var(--sp-6); }
+.sets-narrow .sets-new > input { width: 100%; box-sizing: border-box; }
+/* A document's fields, pressed in a narrow list (0541): in the window's popover, a sheet at the foot on a phone. */
+.sets-fields-drop { width: 22rem; }
+.sets-fields { display: grid; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12) var(--sp-14); }
+.sets-fields-head { display: flex; align-items: baseline; gap: var(--sp-10); padding-bottom: var(--sp-4); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+.sets-fields-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sets-fields-field { display: grid; grid-template-columns: minmax(5em, 34%) minmax(0, 1fr); align-items: center; gap: var(--sp-8); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-6); }
+.sets-fields-pressed { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.sets-fields-name { color: var(--muted); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sets-fields-innate { color: var(--muted); font-size: var(--fs-12); }
+.sets-fields .field-input > input:not([type='checkbox']), .sets-fields .field-input > select { padding: var(--sp-3) var(--sp-6); }
 /* Under the title: the app's own small type, not the document's; one line until unfolded. */
 .sets-page { display: flex; align-items: center; gap: var(--sp-4) var(--sp-16); flex-wrap: nowrap; overflow: hidden; font: var(--fs-13)/1.4 var(--font); color: var(--text); }
 .sets-page.sets-page-open { flex-wrap: wrap; }

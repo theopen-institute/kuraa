@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile as TreeFile } from '@kuraa-writer/page-kit';
 import { buildTree } from '@kuraa-writer/feature-kit/workspace';
-import { choose, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+import { choose, lineOf, openFolders, rowsOf, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 
 describe('rows chosen together (0150)', () => {
   const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];
@@ -35,24 +35,32 @@ describe('the file tree for the keyboard', () => {
     expect(items().find((x) => x.path === 'notes/deep/y.md')!.level).toBe(3);
   });
 
-  it('moves with the arrows, Home and End, and stops at the ends', () => {
+  it('leaves the arrows, Home, End, → and ← to reka-ui’s tree (0512): no key of its own', () => {
     const all = items();
-    expect(treeKey(all, 'a.md', 'ArrowDown')).toEqual({ kind: 'focus', path: 'b.md' });
-    expect(treeKey(all, 'a.md', 'ArrowUp')).toEqual({ kind: 'focus', path: 'notes/x.md' });
-    expect(treeKey(all, 'b.md', 'Home')).toEqual({ kind: 'focus', path: 'notes' });
-    expect(treeKey(all, 'a.md', 'End')).toEqual({ kind: 'focus', path: 'data.bin' });
-    expect(treeKey(all, 'data.bin', 'ArrowDown')).toBeNull();
-    expect(treeKey(all, 'notes', 'ArrowUp')).toBeNull();
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowRight', 'ArrowLeft']) expect(treeKey(all, 'notes', key)).toBeNull();
   });
 
-  it('opens and closes folders with → and ←, and goes in and up', () => {
-    expect(treeKey(items(['notes']), 'notes', 'ArrowRight')).toEqual({ kind: 'expand', path: 'notes' });
-    expect(treeKey(items(), 'notes', 'ArrowRight')).toEqual({ kind: 'focus', path: 'notes/deep' });
-    expect(treeKey(items(), 'notes', 'ArrowLeft')).toEqual({ kind: 'collapse', path: 'notes' });
-    expect(treeKey(items(), 'notes/deep/y.md', 'ArrowLeft')).toEqual({ kind: 'focus', path: 'notes/deep' });
-    expect(treeKey(items(), 'notes/x.md', 'ArrowLeft')).toEqual({ kind: 'focus', path: 'notes' });
-    expect(treeKey(items(), 'a.md', 'ArrowLeft')).toBeNull();
-    expect(treeKey(items(), 'a.md', 'ArrowRight')).toBeNull();
+  it('gives reka-ui’s tree each folder’s rows in its order, keyed as rows are chosen, by the names type-ahead finds', () => {
+    const rows = rowsOf(buildTree(files));
+    expect(rows.map((r) => r.key)).toEqual(['notes/', 'a.md', 'b.md', 'data.bin']);
+    expect(rows.map((r) => r.textValue)).toEqual(['notes', 'Alpha', 'Beta', 'data.bin']);
+    expect(rows[0]!.children!.map((r) => r.key)).toEqual(['notes/deep/', 'notes/x.md']);
+    expect(rows[1]!.children).toBeUndefined();
+    // A whole folder (0149) has nothing to open.
+    expect(rowsOf(buildTree(files), (f) => f === 'notes')[0]!.children).toBeUndefined();
+    // The folders open, by key: all but those closed, inside closed ones too (they open as they were).
+    expect(openFolders(buildTree(files), new Set(['notes']))).toEqual(['notes/deep/']);
+    expect(openFolders(buildTree(files), new Set())).toEqual(['notes/', 'notes/deep/']);
+  });
+
+  it('draws the line a drop lands by on the row it is beside; after an open folder, below the last row shown in it', () => {
+    const all = items();
+    expect(lineOf(all, { path: 'a.md', side: 'before' })).toEqual({ path: 'a.md', side: 'before', level: 1 });
+    expect(lineOf(all, { path: 'notes', side: 'after' })).toEqual({ path: 'notes/x.md', side: 'after', level: 1 });
+    expect(lineOf(all, { path: 'notes/deep', side: 'after' })).toEqual({ path: 'notes/deep/y.md', side: 'after', level: 2 });
+    expect(lineOf(items(['notes']), { path: 'notes', side: 'after' })).toEqual({ path: 'notes', side: 'after', level: 1 });
+    expect(lineOf(all, { path: 'gone.md', side: 'after' })).toBeNull();
+    expect(lineOf(all, null)).toBeNull();
   });
 
   it('opens, renames, deletes and shows the menu', () => {
@@ -67,20 +75,18 @@ describe('the file tree for the keyboard', () => {
     expect(treeKey(all, 'a.md', 'x')).toBeNull();
   });
 
-  it('never opens a folder that is one thing (0149: a document set): shown with Enter, → does nothing', () => {
+  it('never opens a folder that is one thing (0149: a document set): shown with Enter or Space', () => {
     const whole = visibleItems(buildTree(files), new Set(), (f) => f === 'notes');
     expect(whole.map((x) => x.path)).toEqual(['notes', 'a.md', 'b.md', 'data.bin']);
     expect(whole[0]).toMatchObject({ folder: true, expanded: false, whole: true });
     expect(treeKey(whole, 'notes', 'Enter')).toEqual({ kind: 'show', path: 'notes' });
     expect(treeKey(whole, 'notes', ' ')).toEqual({ kind: 'show', path: 'notes' });
-    expect(treeKey(whole, 'notes', 'ArrowRight')).toBeNull();
-    expect(treeKey(whole, 'notes', 'ArrowLeft')).toBeNull();
     // Inside an open folder, only the whole one is shut.
     expect(visibleItems(buildTree(files), new Set(), (f) => f === 'notes/deep').map((x) => x.path)).toEqual(['notes', 'notes/deep', 'notes/x.md', 'a.md', 'b.md', 'data.bin']);
   });
 
-  it('lands on the first row when the row with focus has gone', () => {
-    expect(treeKey(items(), 'gone.md', 'ArrowDown')).toEqual({ kind: 'focus', path: 'notes' });
+  it('does nothing on a row gone', () => {
+    expect(treeKey(items(), 'gone.md', 'Enter')).toBeNull();
   });
 
   it('moves a row up and down its folder with Alt+↑ and Alt+↓', () => {

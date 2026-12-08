@@ -313,7 +313,8 @@ const runRoutes: Route[] = [
 
   route('GET', '/api/runs', async ({ host, res, q }) => {
     const path = host.relPath(query(PathIn, q).path);
-    send(res, 200, { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path) });
+    // With the runs this host asked other devices for (0368): the page's to stop, though it was loaded since.
+    send(res, 200, { runs: await host.runsOf(path), pending: await host.pendingOf(path), session: host.runner.session(path), asked: host.askedOf(path) });
   }),
 
   route('POST', '/api/runs', async ({ host, req, res }) => {

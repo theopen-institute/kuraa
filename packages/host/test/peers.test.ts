@@ -636,6 +636,8 @@ describe('run outputs between devices (0058)', () => {
     expect(waiting).toMatchObject({ state: 'queued', waiting: true, device: expect.any(String), by: { name: 'Bo' } });
     const pending = async () => ((await (await api(b, '/api/runs?path=counts.Rmd')).json()) as { pending: RunRecord[] }).pending;
     expect((await pending()).map((r) => r.id)).toContain(waiting.id);
+    // Asked from Bo's device: its pages' to stop, though loaded since.
+    expect(((await (await api(b, '/api/runs?path=counts.Rmd')).json()) as { asked: string[] }).asked).toContain(waiting.id);
     // Ada's device back: the run is sent, run there under the same id, and shown on Bo's as done.
     await start(dirA, RUNS);
     await until(async () => (await runsOn(b, 'counts.Rmd')).some((r) => r.id === waiting.id && r.state === 'done'), 40_000, 'the run that waited done');
@@ -662,6 +664,10 @@ describe('run outputs between devices (0058)', () => {
     expect(res.status).toBe(202);
     const record = (await res.json()) as RunRecord;
     expect(record).toMatchObject({ device: expect.any(String), by: { name: 'Bo' }, chunk: { label: 'count' } });
+    // Asked from Bo's device, so said to be, to a page of it loaded later; Ada's, which runs it, asked for none.
+    const askedOf = async (h: RunningHost) => ((await (await api(h, '/api/runs?path=counts.Rmd')).json()) as { asked: string[] }).asked;
+    expect(await askedOf(b)).toEqual([record.id]);
+    expect(await askedOf(a)).toEqual([]);
     await until(async () => (await runsOn(b, 'counts.Rmd')).some((r) => r.id === record.id && r.state === 'done'), 20_000, 'the run done, on Bo’s device');
     const shown = (await runsOn(b, 'counts.Rmd')).find((r) => r.id === record.id)!;
     expect(shown.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo crabs') });
@@ -866,7 +872,7 @@ describe('equal members, and forks', () => {
     const dirA = repo();
     const a = await start(dirA, { person: ada });
     // A workspace made now: its genesis names Ada its admin, and is pinned.
-    expect((await a.host.peers!.people()).people).toEqual([{ id: ada.id, role: 'owner', name: 'Ada', devices: [a.host.peers!.node.myKey], you: true }]);
+    expect((await a.host.peers!.people()).people).toEqual([{ id: ada.id, role: 'owner', name: 'Ada', devices: [a.host.peers!.node.myKey], you: true, changes: true }]);
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
     dirs.push(parent);
     const dirB = join(parent, 'notes');

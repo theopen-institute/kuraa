@@ -72,6 +72,9 @@ export class Relay {
   private readonly awarenessListeners = new Set<(room: string, update: Uint8Array, peer: string | null) => void>();
   /** Awareness clients each other device brought into each room: `room\0peer` → client ids. */
   private readonly peerClients = new Map<string, Set<number>>();
+  /** WebSockets handed to it by another server (take), until each closes. */
+  private readonly taken = new Set<Duplex>();
+  private closing = false;
 
   constructor(private readonly hooks: RelayHooks, private readonly options: RelayOptions = {}) {
     this.path = options.path ?? '/collab';
@@ -185,16 +188,50 @@ export class Relay {
     });
   }
 
+  /** On a port of its own: what a host on its own does. A hub's hosts never listen; it hands them what comes (answer, take). */
   async listen(): Promise<AddressInfo> {
     await this.server.listen(this.options.port ?? 0);
     return this.server.httpServer.address() as AddressInfo;
   }
 
+  /**
+   * A request that came to another server of this process (a hub's, 0497), answered as one to the relay's own port
+   * would be. Hocuspocus's handler needs no listening server: its own requests reach it the same way.
+   */
+  answer(req: IncomingMessage, res: ServerResponse): void {
+    this.server.requestHandler(req, res).catch(() => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+  }
+
+  /**
+   * An upgrade that came to another server of this process (a hub's, 0497): a room's WebSocket, or another path's
+   * (`socket`), as one to the relay's own port would be. Hocuspocus answers upgrades from an `upgrade` listener on its
+   * server, its WebSockets ws's with no server of their own (crossws: noServer), so one handed to it is told there.
+   * Kept, to be ended as the relay closes: a server that never listened has no connections of its own to end.
+   */
+  take(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    if (this.closing) return void socket.destroy();
+    this.taken.add(socket);
+    socket.once('close', () => this.taken.delete(socket));
+    this.server.httpServer.emit('upgrade', req, socket, head);
+  }
+
   async close(): Promise<void> {
+    this.closing = true;
     const done = this.server.destroy();
     // Rooms kept open with no one in them (keep) are let go of too: the server waits for every room to be.
     for (const d of [...this.server.hocuspocus.documents.values()]) if (!d.getConnectionsCount()) void this.server.hocuspocus.unloadDocument(d);
     await done;
+    // WebSockets handed to it (take): ended once each client has been told its room closed, as nothing here would
+    // answer them now; one that does not let go within a second, made to. A page connects again, to whatever answers
+    // its workspace then (the hub: the workspace opened again, or none).
+    for (const s of this.taken) {
+      s.end();
+      setTimeout(() => s.destroy(), 1000).unref?.();
+    }
+    this.taken.clear();
   }
 
   private doc(room: string): Document | undefined {

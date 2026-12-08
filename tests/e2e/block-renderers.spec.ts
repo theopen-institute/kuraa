@@ -122,3 +122,52 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     await hub.close();
   }
 });
+
+// A plain block's cue to its kind (0510): a language a letter from a kind drawn (```mermiad) offered put right, and drawn
+// once it is; in R Markdown, a block shown in R (```r) said to be shown, not run, and made a chunk, with run controls.
+test('a plain block’s cue to its kind: a misspelt kind put right, R shown made a chunk', async ({ page }) => {
+  test.setTimeout(120_000);
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-cues-'));
+  const app = join(base, 'app');
+  const hub: RunningHub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(app, 'workspaces.json'),
+    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    staticDir: STATIC,
+    hosts: { features: [...standardFeatures, ...codeFeatures, ...deviceKinds, mermaidHost], manifests: [...standardManifests, ...codeManifests, ...deviceKindManifests, mermaidPackage.kuraa], timings: TIMINGS, run: { engines: ['r'], dataDir: join(base, 'data') } },
+  });
+  const w = await hub.hub.create('Cues');
+  writeFileSync(join(w.path, 'notes.md'), ['# Notes', '', '```mermiad', 'graph TD', '  Start --> Finish', '```', '', '```text', 'plain words', '```', ''].join('\n'));
+  writeFileSync(join(w.path, 'analysis.Rmd'), ['# Analysis', '', '```r', 'x <- 1', '```', '', '```r {.numberLines}', 'shown <- TRUE', '```', ''].join('\n'));
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Cues');
+    await page.getByTestId('file:notes.md').click();
+    const editor = page.getByTestId('editor');
+    const misspelt = editor.locator('.editor-code-node').nth(0);
+    const plain = editor.locator('.editor-code-node').nth(1);
+
+    // ```mermiad: neither drawn nor highlighted; offered put right, and drawn once it is.
+    await expect(misspelt.getByTestId('code-cue')).toHaveText('Did you mean mermaid?');
+    // ```text: a word for plain text, though a letter from `tex`: no cue.
+    await expect(plain.getByTestId('code-cue')).toBeHidden();
+    await misspelt.getByTestId('code-cue').getByRole('button').click();
+    await expect(editor.locator('.editor-code-drawing svg')).toContainText('Start', { timeout: 20_000 });
+    await expect.poll(() => readFileSync(join(w.path, 'notes.md'), 'utf8'), { timeout: 10_000 }).toContain('```mermaid\n');
+
+    await page.getByTestId('file:analysis.Rmd').click();
+    const shown = editor.locator('.editor-code-node').nth(0);
+    const numbered = editor.locator('.editor-code-node').nth(1);
+    // ```r alone: shown, not run, where R runs; with more (```r {.numberLines}), written to be shown: no cue.
+    await expect(shown.getByTestId('code-cue')).toContainText('Shown, not run');
+    await expect(numbered.getByTestId('code-cue')).toBeHidden();
+    await shown.getByTestId('code-cue').getByRole('button', { name: 'Make it a chunk' }).click();
+    // Now a chunk: its header in braces, its code kept, run controls in its header.
+    await expect(editor.locator('.editor-code-node-code_chunk')).toHaveCount(1);
+    await expect(editor.locator('.editor-code-node-code_chunk .cm-content')).toContainText('x <- 1');
+    await expect(editor.locator('.editor-code-node-code_chunk [data-testid="code-cue"]')).toHaveCount(0);
+    await expect.poll(() => readFileSync(join(w.path, 'analysis.Rmd'), 'utf8'), { timeout: 10_000 }).toContain('```{r}\nx <- 1\n```');
+  } finally {
+    await hub.close();
+  }
+});

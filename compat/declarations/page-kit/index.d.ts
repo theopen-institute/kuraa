@@ -1303,7 +1303,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.sync-state': "1.0";
     readonly 'kuraa.rooms': "2.0";
     readonly 'kuraa.formats': "2.0";
-    readonly 'kuraa.blocks': "1.1";
+    readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.0";
 }>;
 /**
@@ -1596,6 +1596,12 @@ interface BlocksService {
      * a chunk (```{mermaid}), only where no engine here runs that language (`engineRuns`).
      */
     claims(info: string, engineRuns?: (language: string) => boolean): BlockClaim | null;
+    /**
+     * The languages the renderers here draw (`mermaid`, `dagitty`), in lower case: for a block's cue, where its language
+     * is a letter or two from one of them (0510).
+     * @since kuraa.blocks 1.2
+     */
+    languages?(): string[];
     /**
      * The block drawn as the person sees it now (their scheme and theme), at a width, what is drawn checked before it is
      * given: the same drawing once for each text and theme while the page is open.

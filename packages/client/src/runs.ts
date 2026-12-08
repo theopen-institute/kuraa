@@ -173,6 +173,8 @@ export class ChunkRunner {
   async load(): Promise<void> {
     const r = await this.api.runs(this.path);
     for (const run of [...r.runs, ...r.pending]) if (!this.runs.has(run.id)) this.runs.set(run.id, run);
+    // Those this device asked another to run (0368), asked before this page loaded: its to stop still.
+    for (const id of r.asked ?? []) this.askedElsewhere.add(id);
     this.session = r.session;
     this.emit();
   }
@@ -247,12 +249,13 @@ export class ChunkRunner {
     const c = hashed(found);
     const code = part ?? c.code;
     const run = await this.api.run({ path: this.path, engine: c.engine, code, header: c.header, chunk: this.ref(c, code, part !== undefined), by: this.user() });
-    if (run.device) this.askedElsewhere.add(run.id);
-    // The host's broadcast may have arrived first, with a later state.
-    if (!this.runs.has(run.id)) {
-      this.runs.set(run.id, run);
-      this.emit();
-    }
+    // Asked of another device (0368): this device's to stop. The host's broadcast may have arrived first, with a later
+    // state, and drawn the run as that device's own (Run, not Stop): drawn again now it is known to be asked from here.
+    const asked = !!run.device && !this.askedElsewhere.has(run.id);
+    if (asked) this.askedElsewhere.add(run.id);
+    if (!this.runs.has(run.id)) this.runs.set(run.id, run);
+    else if (!asked) return;
+    this.emit();
   }
 
   /**

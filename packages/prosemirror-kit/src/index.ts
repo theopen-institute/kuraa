@@ -10,7 +10,7 @@
 //
 // A format's page half gives its module (`defineFormat({ type, editor })`, made here); the shell passes the modules to
 // the editor by type id, and the editor calls them when it opens a document of that type.
-import type { Node as PMNode, Schema } from 'prosemirror-model';
+import type { Attrs, Node as PMNode, NodeType, Schema } from 'prosemirror-model';
 import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView as PMEditorView, NodeViewConstructor } from 'prosemirror-view';
 import type { EditorUi, Format, ServiceToken, WorkspaceFiles } from '@kuraa-writer/format-kit';
@@ -196,6 +196,12 @@ export interface FormatEditor {
    * (`\newcommand{\R}{\mathbb{R}}`). Definitions in the math itself are read by the editor. @since kuraa.prosemirror 1.3
    */
   texDefinitions?(doc: PMNode): string;
+  /**
+   * The block that runs code in a language, where the format has one (0510): R Markdown's chunk for `r` (```{r}). A
+   * plain block shown in that language, where the language runs, is offered to be made one. Null where none runs it.
+   * @since kuraa.prosemirror 1.5
+   */
+  chunkFor?(language: string, schema: Schema): { type: NodeType; attrs: Attrs } | null;
   /** Commands the client may offer by name (FormatCommands). */
   commands?(ctx: EditorContext): FormatCommands;
   /**

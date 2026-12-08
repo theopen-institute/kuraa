@@ -1,11 +1,11 @@
-import { Schema, Node } from 'prosemirror-model';
+import { Schema, Node, NodeType, Attrs } from 'prosemirror-model';
 import { Command, Transaction, Plugin, EditorState } from 'prosemirror-state';
 import { NodeViewConstructor, EditorView as EditorView$1 } from 'prosemirror-view';
 import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/index.js';
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.4";
+    readonly 'kuraa.prosemirror': "1.5";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -209,6 +209,15 @@ interface FormatEditor {
      * (`\newcommand{\R}{\mathbb{R}}`). Definitions in the math itself are read by the editor. @since kuraa.prosemirror 1.3
      */
     texDefinitions?(doc: Node): string;
+    /**
+     * The block that runs code in a language, where the format has one (0510): R Markdown's chunk for `r` (```{r}). A
+     * plain block shown in that language, where the language runs, is offered to be made one. Null where none runs it.
+     * @since kuraa.prosemirror 1.5
+     */
+    chunkFor?(language: string, schema: Schema): {
+        type: NodeType;
+        attrs: Attrs;
+    } | null;
     /** Commands the client may offer by name (FormatCommands). */
     commands?(ctx: EditorContext): FormatCommands;
     /**

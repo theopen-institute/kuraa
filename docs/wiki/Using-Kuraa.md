@@ -373,7 +373,9 @@ drawn by pdf.js, its text there to select and copy; it is shown, never changed
 **highlighted** or **commented** on from the bar above it, kept in your own file beside it as a document's comments are,
 and drawn over its pages in everyone's colours; a comment's mark opens its thread
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
-which lists them, each opened at its passage. A PDF opens where you left it in its tab, at its page and zoom
+which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same bar
+codes a passage, and **# Code the PDF** at its foot the PDF as a whole; each code drawn over its passage in its colour, a
+click there offering what a coding's tag offers in a document ([decision 0511](../decisions/0511-coding-pdfs.md)). A PDF opens where you left it in its tab, at its page and zoom
 ([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,
@@ -395,7 +397,8 @@ paste them (⌘V, Ctrl+V) on a folder or file of the list, to add them to that f
 add them where **＋** would make a new document ([decision 0482](../decisions/0482-files-and-folders-pasted.md)). Right-click a file for
 **Document settings…**, **Rename…** and **Delete**, or a folder for a new file or folder in it and
 **Rename…** (everything in it goes with it). The list works from the keyboard as a tree: arrows move and open folders,
-Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu. A file is deleted at once, with **Undo** in the
+typing a name's first letters goes to it, Enter opens, F2 renames, Delete deletes, Shift+F10 shows the menu
+([decision 0512](../decisions/0512-the-file-tree-on-reka-ui.md)). A file is deleted at once, with **Undo** in the
 note that says so; where no text is typed, ⌘Z (Ctrl+Z) undoes the last delete, rename, move, new folder or order
 changed, and ⇧⌘Z does it again ([decision 0397](../decisions/0397-undo-for-files.md)).
 

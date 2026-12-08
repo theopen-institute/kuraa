@@ -30,7 +30,7 @@ export function recognizeVault(offered: Offered): Recognized | null {
 
 export const vaultSource: ImportSource = {
   label: S.label,
-  about: S.about,
+  name: S.name,
   hint: S.hint,
   accept: ['.zip', '.md'],
   recognize: recognizeVault,

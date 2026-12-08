@@ -32,10 +32,11 @@ async function front(answer: (req: IncomingMessage, res: ServerResponse) => void
       answer(req, res);
     }),
   );
-  const seats = { open: async () => ({ url: hub, token: 't' }), touch: () => undefined };
-  const pass = (Web.prototype as unknown as { pass(this: unknown, ...a: unknown[]): Promise<void> }).pass;
-  const self = { o: { seats, name: 'server' } };
-  const url = await listen(createServer((req, res) => void pass.call(self, req, res, SEAT, new URL(req.url!, 'http://x'), false)));
+  const seats = { open: async () => ({ url: hub, token: 't' }), touch: () => undefined, onSessionsEnded: () => undefined };
+  // A Web of its own, made as the server makes one (its proxy, http-proxy-3 since 0497, and what answers for it are
+  // made with it), given only what passing a request needs; never started.
+  const web = new Web({ seats, name: 'server' } as unknown as ConstructorParameters<typeof Web>[0]) as unknown as { pass(...a: unknown[]): Promise<void> };
+  const url = await listen(createServer((req, res) => void web.pass(req, res, SEAT, new URL(req.url!, 'http://x'), false)));
   return { url, closed };
 }
 

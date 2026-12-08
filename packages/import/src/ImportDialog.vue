@@ -20,8 +20,12 @@ const ctx = props.ctx;
 const sources: Sources = ctx.contributions(SOURCES);
 const labels = sources.map((s) => s.value.label);
 const accept = ['.docx', '.odt', '.rtf', '.epub', '.html', '.htm', '.zip', ...sources.flatMap((s) => s.value.accept ?? [])];
-const intro = [S.intro, ...sources.map((s) => s.value.about)].join(' ');
-const kinds = [S.kinds, ...sources.map((s) => `${s.value.hint[0]!.toUpperCase()}${s.value.hint.slice(1)}.`)].join(' ');
+const upper = (t: string) => `${t[0]!.toUpperCase()}${t.slice(1)}`;
+/** The kinds that may be imported, each by its name and how to give one: Import's own, then the ones other components bring. */
+const kinds = [
+  ...S.ownKinds,
+  ...sources.map((s) => ({ name: s.value.name ?? upper(s.value.label.replace(/^an? /, '')), hint: upper(s.value.hint) })),
+];
 
 /** The most one import may send; a part of a file sent at a time. */
 const MAX = 1024 * 1024 * 1024;
@@ -175,7 +179,6 @@ onBeforeUnmount(() => {
       </div>
     </template>
     <template v-else>
-      <p class="import-note">{{ intro }}</p>
       <div
         v-if="!chosen"
         :class="['import-drop', { 'import-drop-over': over }]"
@@ -184,14 +187,23 @@ onBeforeUnmount(() => {
         @dragleave="over = false"
         @drop.prevent="dropped"
       >
-        <p>{{ S.drop(labels) }}</p>
+        <p>{{ S.drop }}</p>
         <p class="import-note">{{ S.or }}</p>
         <div class="import-actions">
           <button v-if="pick" type="button" data-testid="import-choose-file" @click="chooseFile">{{ S.chooseFile }}</button>
           <button v-if="pick?.folderFiles" type="button" data-testid="import-choose-project" @click="chooseFolder">{{ sources.length ? S.chooseFolder : S.chooseProject }}</button>
         </div>
-        <p class="import-note">{{ kinds }}</p>
       </div>
+      <section v-if="!chosen" class="import-kinds" data-testid="import-kinds">
+        <h4>{{ S.kindsHeading }}</h4>
+        <dl>
+          <template v-for="k in kinds" :key="k.name">
+            <dt>{{ k.name }}</dt>
+            <dd>{{ k.hint }}</dd>
+          </template>
+        </dl>
+        <p class="import-note">{{ S.makes }}</p>
+      </section>
       <template v-else>
         <p class="import-chosen" data-testid="import-chosen">
           {{ chosen.kind === 'word' ? S.chosenWord(chosen.name) : chosen.kind === 'source' ? S.chosenSource(chosen.name, chosen.label ?? '', chosen.files.length) : S.chosenProject(chosen.name, chosen.files.length) }}

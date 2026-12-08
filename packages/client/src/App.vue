@@ -13,10 +13,10 @@ import { followDragsOut } from './dragOut.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
 import { fileTypeChoices } from './tree.js';
-import { workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import { DOCUMENT_ID_FIELD, documentIdIn, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
-import { followLink, linksAllowed, setLinksAllowed } from './appLinks.js';
+import { followLink, linkTo, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { loadNameInFiles, saveNameInFiles } from './nameInFiles.js';
@@ -714,6 +714,9 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
       whose: (o) => hubApi.value.whose(o),
       openIn,
       exists: (p) => files.value.some((f) => f.path === p),
+      // By its id (0182), as a `doc:` link in a document is followed: the Links component's, where it is on.
+      openDocument: (id) => fh.openLink(`doc:${id}`, null),
+      openSettings: (place) => openSettingsAt(place),
       createFile: async (p, content) => {
         await api.value.createFile(p, content);
         await refreshTree();
@@ -734,8 +737,23 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
 });
 if (stopLinks) onBeforeUnmount(stopLinks);
 
+/** A link to the open document on the clipboard (0502): its workspace by name, the same on each device; by its id where it has one. */
+async function copyLink() {
+  const p = path.value;
+  const ws = workspace.value?.name;
+  if (!p || !ws) return;
+  const h = activeDoc.value?.header() ?? null;
+  const doc = h ? documentIdIn({ [DOCUMENT_ID_FIELD]: h.get(DOCUMENT_ID_FIELD) ?? h.get('document-id') }) : null;
+  try {
+    await navigator.clipboard.writeText(linkTo({ workspace: ws, path: p, doc }));
+    notify(S.links.copied(fileName.value || p));
+  } catch {
+    notify(S.links.notCopied, 'warn');
+  }
+}
+
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
-const { settingsOpen, settingsSection, settingsAt, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });
+const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });
 
 
 /**
@@ -1289,6 +1307,8 @@ const { commandList } = useAppCommands({
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
   openSettings: (section) => openSettings(section),
+  // Where this app opens `kuraa:` links (0502): the open document's, by its id where it has one (0182).
+  ...(props.shell.platform?.get('links') ? { copyLink: () => void copyLink() } : {}),
   toggleHelp,
   undo: (redo) => undoWhereFocused(redo, (r) => fileActions.value?.undo(r) ?? false),
   featureCommands: () => fh.featureCommandList(),
@@ -1728,6 +1748,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :settings="settings"
       :section="settingsSection"
       :at="settingsAt"
+      :you-at="settingsYouAt"
+      :asked="settingsAsked"
       :can-change-settings="canChangeSettings"
       :owner-off="ownerOff"
       :path="path && type && !viewing && !drafts.has(path) ? path : null"

@@ -142,7 +142,7 @@ export interface PersonInfo {
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
    * your workspaces give the devices signing with it, whether it is a server seat's (held, 0174), and when one was last
    * seen (ms since 1970). A browser's, which no device signs with, named as your identity said, and `within`: the
-   * seat it signs in through (its key), where said (0548).
+   * seat it signs in through (its key), where said (0550).
    */
   keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; seen?: number | null; within?: string | null }[];
   /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
@@ -228,10 +228,10 @@ export interface PersonShell {
   credentials(): Promise<LostCredential[]>;
   /** A code a browser on a server shows (0170): which server, and the key to vouch for; or an error message. */
   askServer(address: string, code: string): Promise<import('./api.js').ServerAsk | string>;
-  /** Approve it, vouching for that key, and for the browser's as `name` (0548); an error message, or null. */
+  /** Approve it, vouching for that key, and for the browser's as `name` (0550); an error message, or null. */
   approveServer(address: string, code: string, key: string, name?: string): Promise<string | null>;
   /**
-   * Say, by your identity here, what one of your keys is among your devices (0548: a browser approved before that was
+   * Say, by your identity here, what one of your keys is among your devices (0550: a browser approved before that was
    * signed), and the seat it signs in through; in how many workspaces it was said, or an error message.
    */
   nameKey(key: string, name: string, seat: string | null): Promise<number | string>;

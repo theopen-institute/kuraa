@@ -142,7 +142,7 @@ onBeforeUnmount(() => gripDown?.());
 
 <template>
   <section
-    :class="['pane-group', { active: v.active, alone: count === 1 }]"
+    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow }]"
     :style="app.paneStyle(v.id)"
     data-testid="pane"
     :data-group="v.id"

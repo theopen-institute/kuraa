@@ -1,4 +1,4 @@
-# 0548 · A browser named in its vouch, for every device of yours
+# 0550 · A browser named in its vouch, for every device of yours
 
 > Asked by the owner (2026-12-08), of Settings › You on their iPhone listing *A device of yours (de8e7645…)* beside
 > *On kuraa.mateo.lol · browser on a server*, where their Mac listed nothing of the kind: *"Why is this 'a device of

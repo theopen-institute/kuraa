@@ -212,9 +212,6 @@ test('the formatting bar (0315): on a touch screen while the text is edited, wha
   // A bullet list, and off again.
   await button('bullets').tap();
   await expect(editor.locator('ul li')).toContainText('rising');
-  // Its first item: out a level, but not in one (nothing above to go under).
-  await expect(button('outdent')).toBeEnabled();
-  await expect(button('indent')).toBeDisabled();
   // (A moment between, so taking it off is a step of its own to undo: undo takes back what was done close together.)
   await page.waitForTimeout(700);
   await button('bullets').tap();

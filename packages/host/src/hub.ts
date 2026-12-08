@@ -1307,7 +1307,7 @@ export class Hub {
     await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
   }
 
-  /** What one of a person's keys is (0548), said in each workspace and your settings' store that has its vouch: how many. */
+  /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
   private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<number> {
     const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, proof).catch((e: Error) => (this.log(`a key's name: ${e.message}`), false)) ?? false));
     return said.filter(Boolean).length;

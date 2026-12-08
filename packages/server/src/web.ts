@@ -126,7 +126,7 @@ interface Pairing {
   present?: string;
   /** Its identity's word for that key, from the app approving it (hex), handed to the browser. */
   presentProof?: string;
-  /** What that key is among its person's devices, and the seat it signs in through, as the identity signed them (0548): handed on with it. */
+  /** What that key is among its person's devices, and the seat it signs in through, as the identity signed them (0550): handed on with it. */
   presentName?: { keyName: string; seat: string; keyNameProof: string };
   /** A one-time public key of the browser's (ECDH P-256, base64url), for a browser approving it to hand it keys sealed for it. */
   box?: string;
@@ -890,7 +890,7 @@ export class Web {
     const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
     const presentProof = p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)
       && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof) ? proof : undefined;
-    // What it is among their devices (0548), where the app said: kept only as their identity signed it, for this seat.
+    // What it is among their devices (0550), where the app said: kept only as their identity signed it, for this seat.
     const named = present as { keyName?: unknown; seat?: unknown; keyNameProof?: unknown } | null;
     const presentName = presentProof && p.present && typeof named?.keyName === 'string' && named.keyName.trim() && !named.keyName.includes('\0') && named.keyName.length <= 200
       && named.seat === seatKey && typeof named.keyNameProof === 'string' && /^[0-9a-f]+$/.test(named.keyNameProof)

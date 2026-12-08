@@ -51,7 +51,7 @@ async function approve(): Promise<void> {
   error.value = '';
   busy.value = true;
   const a = asked.value;
-  // What to call it among your devices, signed with its vouch for every device of yours to read (0548).
+  // What to call it among your devices, signed with its vouch for every device of yours to read (0550).
   const name = S.person.browserKeyName(a.browser ?? S.person.aBrowser, a.name);
   const why = await props.person.approveServer(address.value, code.value, a.key, a.present && !a.byDevice ? name : undefined);
   busy.value = false;

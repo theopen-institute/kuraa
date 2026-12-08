@@ -516,7 +516,7 @@ export class Identity {
     const list = await this.records();
     const w = this.who(list);
     const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; said: { name: string; seat: string | null } | null }>();
-    // `said`: what the identity said the key is (0548), where it did.
+    // `said`: what the identity said the key is (0550), where it did.
     for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key), said: w.keyNames.get(key) ?? null });
     for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
     const cut = [...w.cut.keys()].filter((k) => w.formerly.get(k)?.key === person);
@@ -1006,7 +1006,7 @@ export class Identity {
   /** Say in this workspace that a present key is its person's (0174, step 2): their identity's word and the key's own, given. */
   async passVouch(v: PresentVouch): Promise<void> {
     if (!(await this.workspace())) return;
-    // Said already; and said with what it is (0548), where this one says nothing of it, so as not to unsay it.
+    // Said already; and said with what it is (0550), where this one says nothing of it, so as not to unsay it.
     const named = (r: MemberRecord) => (v.keyName === undefined || (r.keyName === v.keyName && r.seat === v.seat));
     if ((await this.records()).some((r) => r.kind === 'vouch' && r.subject === v.key && r.person === v.person && r.personKey === v.personKey && r.name === v.name && !r.held && named(r))) return;
     const keyName = v.keyName !== undefined && v.keyNameProof ? { keyName: v.keyName, ...(v.seat ? { seat: v.seat } : {}), keyNameProof: v.keyNameProof } : {};
@@ -1014,7 +1014,7 @@ export class Identity {
   }
 
   /**
-   * Say what one of a person's keys is among their devices (0548: a browser approved before its name was signed), by
+   * Say what one of a person's keys is among their devices (0550: a browser approved before its name was signed), by
    * their identity's word (`proof`, keyNameMessage, by `personKey`): the vouch for it said again with it, as it was
    * signed. Whether it was said: not where no vouch by that key of the identity is here (nor one held by a server), or
    * one says so already.

@@ -168,7 +168,7 @@ interface Given {
   vouch?: { key: string; proof: string; keyProof: string } & KeyName;
 }
 
-/** What this browser is among its person's devices, as their identity signed it where the app approved it (0548): passed back as given. */
+/** What this browser is among its person's devices, as their identity signed it where the app approved it (0550): passed back as given. */
 type KeyName = { keyName?: string; seat?: string; keyNameProof?: string };
 
 async function keysGiven(s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<Given | null> {

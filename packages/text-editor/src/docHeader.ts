@@ -170,6 +170,21 @@ const shownTitle = (view: EditorView) => {
   return h1 && h1.getClientRects().length ? h1 : null;
 };
 
+/**
+ * The cursor put where a document just opened is written on: in its title where it has none yet, else at the end of
+ * its text (the document's last place to type, as a click below the text puts it), scrolled there.
+ */
+export function cursorOnOpening(view: EditorView): void {
+  const h1 = shownTitle(view);
+  if (h1 && !h1.textContent?.trim()) {
+    focusEnd(h1);
+    return;
+  }
+  // Focus first, so a cursor inside a code block can hand focus on to its CodeMirror.
+  view.focus();
+  view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)).scrollIntoView());
+}
+
 /** To the text below the title: the cursor at its start. */
 function toText(view: EditorView, block: DocumentHeaderBlock): void {
   const start = Selection.findFrom(view.state.doc.resolve(headerEnd(view.state.doc, block)), 1) ?? Selection.atStart(view.state.doc);

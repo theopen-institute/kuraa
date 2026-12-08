@@ -94,7 +94,7 @@ const CONTROL = 'kuraa/control/1';
  * identities' keys of P-256 as well as Ed25519: an older device drops a record
  * with either as unreadable, so it follows the identity no further than the move
  * and counts nothing its new key vouches for, and nothing counts that it would
- * not: it sees less, never more, and needs no later rules); 18: 0548 (a vouch
+ * not: it sees less, never more, and needs no later rules); 18: 0550 (a vouch
  * saying what its key is among its person's devices, `keyName` and `seat`, as
  * the identity signed them: an older device drops such a vouch as unreadable, so
  * it counts that browser as no one's, and the seat's changes made by it count

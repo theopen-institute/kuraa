@@ -677,7 +677,7 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
 }
 
 /**
- * Say, as this identity, what one of its keys is among its devices where no device says so itself (0548: a browser's
+ * Say, as this identity, what one of its keys is among its devices where no device says so itself (0550: a browser's
  * present key): what to call it, and the seat it signs in through (its key), signed (keyNameMessage), hex.
  */
 export function keyNameFor(p: Person, key: string, name: string, seat: string | null = null): string {
@@ -1048,7 +1048,7 @@ export function readPresentVouch(p: unknown, v: Vouched): PresentVouch | null {
   if (!/^[0-9a-f]{128}$/.test(x.proof) || !/^[0-9a-f]{128}$/.test(x.keyProof)) return null;
   const m = vouchMessage(x.key, v.id, v.name);
   if (!verifyHex(v.personKey, m, x.proof) || !crypto.verify(m, Buffer.from(x.keyProof, 'hex'), Buffer.from(x.key, 'hex'))) return null;
-  // What it is among their devices, where the identity said (0548): kept only as it signed it, else left out.
+  // What it is among their devices, where the identity said (0550): kept only as it signed it, else left out.
   const seat = typeof x.seat === 'string' && /^[0-9a-f]{64}$/.test(x.seat) ? x.seat : undefined;
   const named = typeof x.keyName === 'string' && x.keyName.trim() && !x.keyName.includes('\0') && x.keyName.length <= 200 && typeof x.keyNameProof === 'string' && /^[0-9a-f]+$/.test(x.keyNameProof)
     && verifyHex(v.personKey, keyNameMessage(x.key, v.id, x.keyName, seat ?? ''), x.keyNameProof);
@@ -1165,7 +1165,7 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
  * null: not known); and their keys revoked, or left behind when their identity was recovered (cut).
  */
 export interface KeysKnown {
-  /** `within`: the seat a browser's key signs in through (its key), as its person's identity said (0548); null: not said. */
+  /** `within`: the seat a browser's key signs in through (its key), as its person's identity said (0550); null: not said. */
   keys: { key: string; names: string[]; held: boolean; seen: number | null; within?: string | null }[];
   cut: string[];
   /** Keys revoked, by which of the identity's keys, with the names of the devices that signed with them (0454). */
@@ -1202,7 +1202,7 @@ export interface PersonInfo {
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
    * one of them was last seen (ms; null: not known) (0433). A browser's key, which no device signs with, by what your
-   * identity said it is, and `within`: the seat it signs in through (its key; null: not said) (0548).
+   * identity said it is, and `within`: the seat it signs in through (its key; null: not said) (0550).
    */
   keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; seen: number | null; within: string | null }[];
   /**

@@ -354,7 +354,7 @@ export interface HostOptions {
    */
   secretsAnew?: (key: string, except?: Host) => Promise<void>;
   /**
-   * Say what one of a person's keys is among their devices (0548: Identity.nameKey), by their identity's word: a hub's,
+   * Say what one of a person's keys is among their devices (0550: Identity.nameKey), by their identity's word: a hub's,
    * in each of its workspaces and your settings' store; else this one. How many said it.
    */
   nameKey?: (person: string, personKey: string, key: string, name: string, seat: string | null, proof: string) => Promise<number>;

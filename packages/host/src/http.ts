@@ -866,7 +866,7 @@ const personRoutes: Route[] = [
     }
     send(res, 200, { person: await hostPerson(host) });
   }),
-  // What one of your keys is among your devices (0548): a browser approved before its name was signed with its vouch,
+  // What one of your keys is among your devices (0550): a browser approved before its name was signed with its vouch,
   // named now by your identity here, in each workspace with that vouch, for every device of yours to read.
   route('POST', '/api/person/keys/name', async ({ host, req, res }) => {
     await hostPerson(host);
@@ -975,7 +975,7 @@ const personRoutes: Route[] = [
   }),
   route('POST', '/api/person/server/approve', async ({ host, req, res }) => {
     await hostPerson(host);
-    // `name`: what to call the browser among your devices (0548), signed with its vouch for every device of yours to read.
+    // `name`: what to call the browser among your devices (0550), signed with its vouch for every device of yours to read.
     const { address, code, key, name } = await readChecked(req, body({ address: given('address'), code: given('code'), key: given('key'), name: z.string().transform(oneLine).optional() }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
@@ -1003,7 +1003,7 @@ const personRoutes: Route[] = [
     // that browser changes the workspace, once its person confirms with their passkey, as any of theirs does.
     const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
     const presentProof = present ? keys.vouchFor(p, present).proof : null;
-    // What it is among your devices (0548): its name, and the seat it signs in through, as your identity says.
+    // What it is among your devices (0550): its name, and the seat it signs in through, as your identity says.
     const keyName = present && name?.trim() ? { keyName: name.trim(), seat: key, keyNameProof: keys.keyNameFor(p, present, name.trim(), key) } : {};
     // Your settings' store (0384), for the seat to take from this computer: never what is sealed, nor this computer's
     // own loopback address. None where this computer keeps none: the seat keeps none until approved from one that does.

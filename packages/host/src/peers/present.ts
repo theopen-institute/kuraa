@@ -28,7 +28,7 @@ export interface PresentVouch {
   keyProof: string;
   /**
    * What the key is among its person's devices (a browser, on a server), and the seat it signs in through (its key),
-   * as the identity signed them (keyNameMessage), where the device approving it said (0548).
+   * as the identity signed them (keyNameMessage), where the device approving it said (0550).
    */
   keyName?: string;
   seat?: string;

@@ -117,7 +117,7 @@ describe('records a device makes about itself', () => {
     expect(await id.people()).toEqual([]);
   });
 
-  it('a browser’s key named by its identity in its vouch, for every device to read (0548)', async () => {
+  it('a browser’s key named by its identity in its vouch, for every device to read (0550)', async () => {
     const { id } = repo();
     const ws = await id.found();
     const browser = crypto.keyPair();

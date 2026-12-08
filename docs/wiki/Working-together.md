@@ -169,7 +169,7 @@ one row among your devices (*On field-server · browser on a server · Safari on
 within it, and several each with a **Remove…** of their own ([0533](../decisions/0533-a-server-and-its-browsers-one-row.md)).
 What a browser is called, and which server it signs in through, your identity signs with its vouch, so every device of
 yours lists it the same; a browser approved before that is named so by the device holding your identity when it next
-opens Settings › You ([0548](../decisions/0548-a-browser-named-in-its-vouch.md)). Removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
+opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)). Removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your

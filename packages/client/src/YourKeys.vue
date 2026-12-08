@@ -96,7 +96,7 @@ const load = async () => {
 };
 
 /**
- * Browsers named only in your settings or this page's (0548: approved before their name was signed with their vouch):
+ * Browsers named only in your settings or this page's (0550: approved before their name was signed with their vouch):
  * named by your identity, where it is kept here, for every device of yours to read; each once while this is open.
  */
 const naming = new Set<string>();
@@ -296,7 +296,7 @@ const keyRows = computed<KeyRow[]>(() => {
 });
 const byHereAndSeen = (a: KeyRow, b: KeyRow) => Number(b.here) - Number(a.here) || (b.seen ?? 0) - (a.seen ?? 0) || a.name.localeCompare(b.name);
 /** Your devices: each browser on a server within its server's row (0533), seen when it or a browser of it last was. */
-// The seat each browser signs in through: as your identity said with its vouch (0548), else as your settings say.
+// The seat each browser signs in through: as your identity said with its vouch (0550), else as your settings say.
 const seatsOf = computed(() => ({ ...browserSeats.value, ...Object.fromEntries((me.value?.keys ?? []).filter((k) => k.within).map((k) => [k.key, k.within!])) }));
 const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, seatsOf.value).sort(byHereAndSeen));
 /** What a row says beside its name: a seat's one browser by name (several are listed beneath it), and when last seen. */

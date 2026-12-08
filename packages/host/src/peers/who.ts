@@ -162,7 +162,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>): Wh
     const v = latestOf(vs);
     if (revoked.has(`${v.person}\0${key}`)) continue;
     personOf.set(key, { key: v.person!, name: nameOf(v) });
-    // What it is, as the latest of those saying so says (0548).
+    // What it is, as the latest of those saying so says (0550).
     const named = vs.filter((x) => x.keyName);
     if (named.length) {
       const n = latestOf(named);

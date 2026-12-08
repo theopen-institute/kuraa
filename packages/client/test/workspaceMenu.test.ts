@@ -106,7 +106,7 @@ describe('the workspaces menu', () => {
     expect(menu([], { elsewhere, elsewhereNote: note, canAdd: false }).some((i) => i.testid === 'workspace-yours-note')).toBe(false);
   });
 
-  it('shows the keys of the workspaces given them (0394), and none beside the rest', () => {
+  it('shows each workspace’s key beside it (0532), and none beside one that has none', () => {
     const items = workspaceMenuItems({ workspaces, current: 'a', name: 'Thesis', canAdd: false, trouble: {}, keyOf: (w) => (w.id === 'b' ? 'Mod-2' : null) }, {
       switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined,
     });

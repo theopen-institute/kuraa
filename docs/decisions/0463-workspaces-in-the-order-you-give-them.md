@@ -3,7 +3,7 @@
 > Adds to [0394](0394-workspace-keys.md) (workspace keys) and to your settings
 > ([0205](0205-your-settings-kept-in-step.md), [0241](0241-set-differently-on-this-device.md)).
 
-**Status: built.** Two reports: *"No way to change order of workspaces in menu..."* and *"Option to also sync order of
+**Status: built; the keys follow the order since [0532](0532-workspace-keys-by-their-place.md), so the first point below no longer holds.** Two reports: *"No way to change order of workspaces in menu..."* and *"Option to also sync order of
 workspaces and hotkeys that bind each workspace?"*. The owner asked whether the order should follow the keys; on the
 proposal below, *"go ahead"*.
 

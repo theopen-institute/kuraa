@@ -34,11 +34,6 @@ export interface YouSettings {
   /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /**
-   * The workspaces you gave a key to (0394): by the number ("1" to "9"), the workspace's own id where it syncs, else
-   * its id on the list of the computer that gave it. Absent, or empty: none, as at first.
-   */
-  workspaceKeys?: Record<string, string>;
-  /**
    * Names for keys of yours no device names (0454: a browser's present key, 0174, as the app that approved it saw it:
    * "Chrome on Windows, on field-server"), by key; shown among your devices. One setting, the later change winning whole.
    */
@@ -54,8 +49,9 @@ export interface YouSettings {
    */
   identityHolder?: string;
   /**
-   * The workspaces as you arranged them (0463), the first first: each named as `workspaceKeys` names one. Absent, or
-   * empty: as each computer's list has them.
+   * The workspaces as you arranged them (0463), the first first (the first nine opened by ⌘1 to ⌘9, 0532): each its
+   * own id where it syncs, else its id on the list of the computer that placed it. Absent, or empty: as each computer's
+   * list has them.
    */
   workspaceOrder?: string[];
   /**
@@ -138,14 +134,6 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 const strings = (v: unknown): string[] | undefined => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : undefined);
 const text = (v: unknown, max: number): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined);
 const COLOR = /^#[0-9a-f]{6}$/i;
-/** The workspaces given keys (0394): only the numbers 1 to 9, each a workspace's id; the rest passed over. */
-const workspaceKeys = (v: unknown): Record<string, string> | undefined => {
-  if (!isObject(v)) return undefined;
-  const out: Record<string, string> = {};
-  for (const [n, id] of Object.entries(v)) if (/^[1-9]$/.test(n) && typeof id === 'string' && id && id.length <= 200) out[n] = id;
-  return out;
-};
-
 /** Names for keys: each a key (64 hex digits) and a name of at most 200 characters; the rest passed over. */
 const keyNames = (v: unknown): Record<string, string> | undefined =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
@@ -183,7 +171,6 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   editorsOff: strings,
   featuresHidden: strings,
   personFeatures: switched,
-  workspaceKeys,
   keyNames,
   browserSeats,
   identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),

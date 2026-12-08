@@ -39,7 +39,7 @@ export interface AppKeysContext {
   /** The active pane split right or down (0489). */
   splitPane: (side: 'right' | 'down') => void;
   goTab: (dir: -1 | 1, group?: string) => void;
-  /** A workspace's key (0394): that workspace opened; true where it was one. */
+  /** A workspace's key (0532): that workspace opened; true where it was one. */
   workspaceKey: (e: KeyboardEvent) => boolean;
   /** The last file action undone, or done again (0397); whether there was one. */
   fileUndo: (redo: boolean) => boolean;
@@ -96,7 +96,7 @@ export function useAppKeys(ctx: AppKeysContext) {
       // Where no text is typed (the file list, nothing focused), the last change to files undone or done again (0397).
       e.preventDefault();
     } else if (ctx.workspaceKey(e)) {
-      // A workspace given a key (0394), opened.
+      // One of the first nine workspaces, by its key (0532), opened.
     } else if (ctx.coreKey(e)) {
       // One of the app's commands you gave keys to (0526), done.
       e.preventDefault();

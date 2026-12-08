@@ -626,18 +626,17 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 /* Settings › You › Workspace keys (0394): each workspace's name, and its key's chooser. */
 .workspace-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .workspace-keys > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Settings › You › Workspaces (0394, 0463): each workspace a row in the order arranged, dragged by it (its grip shows
-   it can be) or moved by ↑ and ↓ (seen as the pointer is on it, always on a touch screen), with its key's chooser. */
+/* Settings › You › Workspaces (0463, 0532): each workspace a row in the order arranged, dragged by it (its grip shows
+   it can be) or moved by ↑ and ↓ (seen as the pointer is on it, always on a touch screen), with its key at its right,
+   as the menu shows it. */
 .workspace-order { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .workspace-key-row { display: flex; align-items: center; gap: var(--sp-6); min-height: 30px; padding: 0 var(--sp-2); border-radius: var(--r-6); cursor: grab; user-select: none; -webkit-user-select: none; }
 .workspace-key-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .workspace-key-row.workspace-dragging { opacity: 0.45; }
 .workspace-key-row.workspace-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .workspace-key-row.workspace-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-/* The key's chooser as wide as its words, the name taking the rest (a settings pane's choosers are its width). */
-.preferences .workspace-key-row > select { width: auto; flex: none; }
-.workspace-key-elsewhere { cursor: default; }
-.workspace-key-elsewhere:hover { background: none; }
+/* The key: as wide as the widest (⌃⌘9), so the arrows line up, and blank after the ninth. */
+.workspace-key { flex: none; min-width: 3.2em; text-align: right; color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .workspace-grip { width: 14px; height: 14px; flex: none; fill: var(--muted); opacity: 0.7; }
 .workspace-key-row:hover .workspace-grip { opacity: 1; }
 .workspace-key-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }

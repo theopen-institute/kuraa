@@ -55,15 +55,13 @@ export interface YouSettings {
   nameInFiles?: boolean;
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
   features?: Record<string, Record<string, Json> | null>;
-  /** The workspaces you gave a key to (0394): by number, "1" to "9", each a workspace's ref (workspaceKeys.ts). */
-  workspaceKeys?: Record<string, string>;
   /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
   keyNames?: Record<string, string>;
   /** Which server each browser signs in through (0533): a browser's present key, by key, and its seat's key there. */
   browserSeats?: Record<string, string>;
   /** The device keeping your identity (0454), by its signing key: a word your devices say to each other, not a proof. */
   identityHolder?: string;
-  /** The workspaces as you arranged them (0463), the first first: each a workspace's ref (workspaceKeys.ts). */
+  /** The workspaces as you arranged them (0463), the first first, the first nine ⌘1 to ⌘9 (0532): each a workspace's ref (workspaceKeys.ts). */
   workspaceOrder?: string[];
   /** The theme you chose (0471, step 5): a host's or one of yours, with the theme then; or the app's own. */
   theme?: { from: 'host' | 'own'; id: string; theme: Theme } | { from: 'app' };

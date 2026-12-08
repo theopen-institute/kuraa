@@ -18,12 +18,12 @@ export interface HelpGroup {
   app?: boolean;
 }
 
-/** A workspace given a key (0394): its name, and the key as the app spells keys. */
+/** One of the first nine workspaces (0394, 0532): its name, and its key as the app spells keys. */
 export interface WorkspaceKeyLine { name: string; keys: string }
 
 /** What the sheet is made with, beside the editor modules' and features' lines. */
 export interface SheetOptions {
-  /** Each workspace given a key (0394). */
+  /** The first nine workspaces, each with its key (0532). */
   workspaces?: WorkspaceKeyLine[];
   /** An editor module's key as it is now (0526: yours, '' for none): as the module says it, if not given. */
   editorKeys?: (keys: string) => string;
@@ -65,7 +65,7 @@ export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: s
       keylessLine('core:close-pane', c.closePane, coreKeys),
       keylessLine('core:close-tab', c.closeTab, coreKeys),
       keylessLine('core:add-workspace', c.addWorkspace, coreKeys),
-      // Each workspace given a key (0394), by its number: given in Settings › You.
+      // The first nine workspaces, each by its key (0532): its place in the order arranged in Settings › You.
       ...workspaces.map((w) => ({ does: h.openWorkspace(w.name), keys: [w.keys], note: h.workspaceNote })),
     ]),
     group(c.documentGroup, [

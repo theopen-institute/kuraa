@@ -106,9 +106,11 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     expect(drawn.some((svg) => svg.includes('HELLO THERE AGAIN'))).toBe(true);
     await expect(body.locator('pre')).toContainText('fail');
 
-    // A drawn block deleted: clicked, its header shown, Delete there.
+    // A drawn block deleted: clicked, its header shown, the header clicked to select it all, Delete.
     await mermaid.locator('.editor-code-drawing').click();
-    await mermaid.getByTestId('code-delete').click();
+    await mermaid.getByTestId('code-header').click({ position: { x: 300, y: 8 } });
+    await expect(mermaid).toHaveClass(/ProseMirror-selectednode/);
+    await page.keyboard.press('Delete');
     await expect(editor.locator('.editor-code-drawing svg').filter({ hasText: 'Start' })).toHaveCount(0);
     await expect.poll(() => readFileSync(join(w.path, 'diagrams.md'), 'utf8'), { timeout: 10_000 }).not.toContain('mermaid');
 

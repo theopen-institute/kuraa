@@ -241,6 +241,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-code-node-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
 .editor-code-node-attr { font: inherit; color: var(--text); background: transparent; border: 0; outline: none; flex: 0 1 auto; min-width: 4ch; field-sizing: content; max-width: 70%; }
 .editor-code-node .cm-editor { background: transparent; }
+/* The whole block selected, its header clicked: Delete takes it away, typing replaces it. */
+.editor-code-node.ProseMirror-selectednode, .editor-code-node.editor-drawn.ProseMirror-selectednode { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.editor-code-node.ProseMirror-selectednode > .editor-code-node-header { background: var(--accent-soft); }
 /* A block drawn by a block renderer (0196, step 12): its drawing, its code shown only while it is being changed or cannot be drawn.
    What is drawn is clipped to its box (contain: paint), whatever its styles say. */
 .editor-code-node.editor-drawn { background: transparent; border-color: transparent; }
@@ -339,7 +342,6 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 /* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
 .editor-chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
 .editor-chunk-button:hover { color: var(--text); background: var(--selected); }
-.editor-chunk-button.editor-chunk-delete:hover { color: var(--warn); background: var(--warn-soft); }
 .editor-drawing-error { color: var(--tok-deleted); }
 
 

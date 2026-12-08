@@ -23,6 +23,8 @@ export interface NavigationApp {
   newDocument(): void;
   newDocumentKeys(): string;
   newDocumentIn(): string;
+  /** Whether you may make a file where `newDocument` makes one (0508). */
+  mayMakeHere(): boolean;
   hideNavigation(): void;
   showNavigation(): void;
   navigationHidden(): boolean;
@@ -106,6 +108,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     newDocument: () => app.newDocument(),
     newDocumentKeys: () => app.newDocumentKeys(),
     newDocumentIn: () => app.newDocumentIn(),
+    mayMakeHere: () => app.mayMakeHere(),
     search: () => app.search(),
     mountSearch: (element, field) => app.mountSearch(element, field),
     onSearchAsked: (fn) => app.onSearchAsked(fn),

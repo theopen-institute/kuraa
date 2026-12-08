@@ -206,6 +206,12 @@ export interface NavigationRegion {
    * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so.
    */
   newDocumentIn(): string;
+  /**
+   * Whether the person may make a file where `newDocument` makes it (0508): not someone who only reads the workspace,
+   * nor in a folder whose permission names others. Where not, navigation offers no ＋. Absent from a core before it:
+   * offered. @since shell.surfaces 2.1
+   */
+  mayMakeHere?(): boolean;
   /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
   panelButtons(): { feature: string; id: string; label: string; keys?: string; icon: FileIcon }[];
   /** One of `panelButtons` pressed: its surface opened, or asked again where it is open. */

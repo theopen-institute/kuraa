@@ -85,6 +85,8 @@ const LONG_DONE_MS = 30_000;
 const RUN_SYNC_MS = 20_000;
 /** How long a render made for another device is kept for it, to give again from that version (0368, step 5). */
 const SERVED_RENDER_MS = 3600_000;
+/** How many of a document's runs asked of other devices are remembered as this host's (0368): the latest. */
+const ASKED_KEPT = 200;
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -1185,6 +1187,26 @@ export class Host {
   }
 
   /**
+   * The runs this host asked other devices for (0368), by document: its pages' to stop, as their own are, told with a
+   * document's runs (`askedOf`), so that a page loaded again still shows Stop for them. Kept while the host runs, as
+   * its means of stopping them are; the latest few hundred of each document.
+   */
+  private readonly asked = new Map<string, Set<string>>();
+
+  private askedHere(path: string, record: RunRecord): RunRecord {
+    let ids = this.asked.get(path);
+    if (!ids) this.asked.set(path, (ids = new Set()));
+    ids.add(record.id);
+    if (ids.size > ASKED_KEPT) ids.delete(ids.values().next().value!);
+    return record;
+  }
+
+  /** The ids of a document's runs this host asked other devices for (0368), as its pages are told them. */
+  askedOf(path: string): string[] {
+    return [...(this.asked.get(path) ?? [])];
+  }
+
+  /**
    * A chunk run where this host cannot run it (0368): asked of a device of the workspace that offers to run its
    * language for this one, the document first written and committed here so that device can have it. The run as it
    * was queued there (that device's, named), or why not, and who could once online.
@@ -1194,13 +1216,13 @@ export class Host {
     await this.writeForRender(run.path).catch((e: Error) => this.log(`could not write ${run.path} before asking another device to run it: ${e.message}`));
     // Under an id of its own from the start: one that waits keeps it once taken (0368, step 5).
     const asked = await this.peers.runElsewhere({ ...run, id: run.id ?? newRunId() });
-    if ('record' in asked) return asked;
+    if ('record' in asked) return { record: this.askedHere(run.path, asked.record) };
     if (asked.why) return asked;
     // None online that would run it for this one: it waits here for the first that would, once online (step 5).
     const later = (await this.peers.runningFor(run.language))[0];
     if (later && this.peers.waitingRuns) {
       const engine = later.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => e.handles.includes(run.language));
-      return { record: await this.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name) };
+      return { record: this.askedHere(run.path, await this.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name)) };
     }
     // None ever said it would: who could (one that runs it for others only), or that none does.
     return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} chunks for this one. A server or a computer with Podman can, once whoever runs it turns that on.` };

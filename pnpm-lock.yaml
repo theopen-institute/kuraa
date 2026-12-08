@@ -2776,6 +2776,12 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      postcss:
+        specifier: ^8.5.33
+        version: 8.5.33
+      postcss-prefix-selector:
+        specifier: ^2.2.1
+        version: 2.2.1(postcss@8.5.33)
 
   packages/text-type:
     devDependencies:
@@ -6316,6 +6322,11 @@ packages:
         optional: true
       yaml:
         optional: true
+
+  postcss-prefix-selector@2.2.1:
+    resolution: {integrity: sha512-oMvY0GLVjg6b/N09B4h/xWYczc+LsX1O+laIpXDBbP6tZll+Cj5kXxdI0IZ23NOQ+XIko8VDsCFj+bhgYsmP8g==}
+    peerDependencies:
+      postcss: ^8.0.0
 
   postcss-selector-parser@7.2.1:
     resolution: {integrity: sha512-GwxlMgTTXwIom+ebC7an3k6RaJDwklRQQnfiXsLPGicu8FYV/k/+1/9YY2OU2+r938H2t4X0TDxoif+HP2rjzQ==}
@@ -11264,6 +11275,10 @@ snapshots:
       postcss: 8.5.33
       tsx: 4.23.15
       yaml: 2.9.1
+
+  postcss-prefix-selector@2.2.1(postcss@8.5.33):
+    dependencies:
+      postcss: 8.5.33
 
   postcss-selector-parser@7.2.1:
     dependencies:

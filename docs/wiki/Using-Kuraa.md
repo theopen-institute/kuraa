@@ -360,12 +360,14 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 (its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
-every condition holds for, and a column's heading sorts by it. Click a document's title to open it; **Open in**,
+every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
+column's heading sorts by it too. Click a document's title to open it; **Open in**,
 beside Sort, says where: as a **Page** (in place of the set), or in a **Side peek** or a **Centre peek** over it
 ([0490](../decisions/0490-peeks-over-the-page.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To
 change a title, click the ✎ that shows at its right as you point at it
-([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Each of these boxes closes from its
-button again or from the × in its upper right. The set is kept in the folder's
+([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
+buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again
+([0535](../decisions/0535-a-sets-toolbar-drops-down.md)). The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 
@@ -388,7 +390,8 @@ far down. What you copy, link or cite from there names the workspace it goes int
 ([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are
 the files (⇧⌘E), with a quiet bar above them, their name (a menu of the workspace's views, where a component adds one) and
 a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. Where
-the window is a phone's width, the sidebar is a drawer, opened and put away from the button at the window's lower left
+the window is a phone's width, the sidebar is a drawer, opened and put away from the button at the window's lower left;
+it goes once something is opened from it, and stays open when another workspace is chosen in it
 ([0190](../decisions/0190-the-sidebar-without-its-strip.md), [0294](../decisions/0294-the-page-at-a-phones-width.md)).
 Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
@@ -455,7 +458,7 @@ properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modif
 [0203](../decisions/0203-search-by-properties.md), suggested as they are typed, and listed while nothing is
 ([0217](../decisions/0217-search-suggests-properties.md)), a set's property shown by its name and found by any of its
 words, though its key is what is typed (*Importance to Mateo* for `importance-to-mateo:`,
-[0534](../decisions/0534-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
+[0538](../decisions/0538-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
 (`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
 condition ([0220](../decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](../decisions/0042-search.md),

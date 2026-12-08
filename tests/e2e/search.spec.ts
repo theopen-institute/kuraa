@@ -150,7 +150,7 @@ test('search narrows by properties, showing the conditions as read and each file
   await expect(panel.getByTestId('search-summary')).toHaveText('Type what it is to be after the colon.');
 });
 
-test('search shows a set’s property by its name, found by its words, its key typed (0534)', async ({ page }) => {
+test('search shows a set’s property by its name, found by its words, its key typed (0538)', async ({ page }) => {
   const id = Date.now().toString(36);
   const key = `importance-to-mateo-${id}`;
   const folder = `runs/named-${id}`;

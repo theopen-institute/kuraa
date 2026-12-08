@@ -8,8 +8,9 @@ import { S } from './strings.js';
 
 export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
   try {
-    await api.person();
+    if (!(await api.person())) return null;
   } catch (e) {
+    // An older host said so with a 404.
     if (e instanceof ApiError && e.status === 404) return null;
     throw e;
   }
@@ -31,7 +32,11 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
   };
   return {
     afterChange: S.person.afterChangeHost,
-    get: () => api.person(),
+    get: async () => {
+      const p = await api.person();
+      if (!p) throw new Error(S.person.notManagedHere);
+      return p;
+    },
     create: (name) => attempt(() => api.createPerson(name)),
     import: (line) => attempt(() => api.importPerson(line)),
     addDevice: async (words) => {

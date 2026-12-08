@@ -124,7 +124,7 @@
   },
   "prosemirror-kit": {
     "points": {
-      "kuraa.prosemirror": "1.5"
+      "kuraa.prosemirror": "1.6"
     },
     "served": {}
   },

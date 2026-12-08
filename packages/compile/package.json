@@ -5,8 +5,8 @@
   "type": "module",
   "kuraa": {
     "id": "compile",
-    "label": "Compile",
-    "description": "Compile a folder into one book (Word, PDF, HTML or EPUB) in the file tree’s order, leaving out any documents you choose.",
+    "label": "Export",
+    "description": "A folder exported as one book (Word, PDF, HTML or EPUB) in the file tree’s order, leaving out any documents you choose.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",

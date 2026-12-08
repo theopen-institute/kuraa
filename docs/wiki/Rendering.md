@@ -44,7 +44,7 @@ workspace's styles, one of Kuraa's starting styles (*Manuscript*, *Book*, *Artic
 `.kuraa/styles/` when first chosen), or **None** (`style: none`, pandoc's own look). **Edit…** changes the style in
 use for every document that takes it (fonts, size, line spacing, paper, margins, columns, page numbers, contents,
 numbered sections), saved as you change it, the page rendered again; **New style…** makes one from it; **Make it the
-default** names it in `.kuraa/styles.yml`. Compile's **Style** chooses a book's among the workspace's styles.
+default** names it in `.kuraa/styles.yml`. A folder's Export has a **Style** that chooses a book's among the workspace's styles.
 
 **Sharing a style**: **Save as file…** saves the style in use as one `.kuraa-style` file (its YAML, or a zip of its
 folder when it brings fonts or templates) to send to someone or keep; **Add from file…** adds one (or a style's YAML)
@@ -74,7 +74,7 @@ app's own pandoc (its WebAssembly build) renders it inside the host, seeing only
 document and the workspace files it refers to (images, a bibliography), and Typst's WebAssembly
 build makes its PDFs, sealed where nothing of the computer's can be reached, given those copies and
 its own fonts ([decision 0113](../decisions/0113-typst-sealed-in-webassembly.md)). So does every
-book Compile makes. **Render Markdown where
+book a folder's Export makes. **Render Markdown where
 code runs** (Settings › Host; `--render-where-code-runs`) sends Markdown to Podman instead, as R
 Markdown is: the R image's pandoc, and LaTeX for a PDF whose header asks for it.
 

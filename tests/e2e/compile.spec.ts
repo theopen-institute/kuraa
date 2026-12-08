@@ -1,8 +1,8 @@
 // Order and Compile over folders (docs/decisions/0093-order-and-compile-over-folders.md):
 // a folder arranged in the file tree by hand (Alt+↓, and by dragging between
 // rows), kept in its .kuraa-order; a document dragged in from another folder,
-// to a place; back to by name. A document left out of Compile (faded) and put
-// back; Compile… on the folder's menu opens its panel. Where Podman runs: the
+// to a place; back to by name. A document left out of Export (faded) and put
+// back; Export… on the folder's menu opens its panel. Where Podman runs: the
 // folder compiled to HTML, its chapters in order, without what is left out;
 // and to EPUB with a book's own settings (0106): its author, a cover, a table
 // of contents, chapters numbered, scenes without titles and a separator.
@@ -33,7 +33,7 @@ const orderOf = (folder: string) => () => readIn(`${folder}/.kuraa-order`).split
 const rowsIn = (page: Page, folder: string) => async () =>
   (await page.locator(`.files-tree [role="treeitem"][data-path^="${folder}/"]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
 
-test('a folder arranged by hand in the file tree; a document left out of Compile and put back', async ({ page }) => {
+test('a folder arranged by hand in the file tree; a document left out of Export and put back', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `book-${id}`;
   for (const [name, title] of [['a.md', 'Arrival'], ['b.md', 'Boats'], ['c.md', 'Coast']] as const) expect((await doc(`${folder}/${name}`, title)).status).toBe(201);
@@ -64,10 +64,10 @@ test('a folder arranged by hand in the file tree; a document left out of Compile
   await expect.poll(orderOf(folder)).toBe('c.md tide.md b.md a.md');
   await expect(row(`${folder}/tide.md`)).toBeVisible();
 
-  // Compile… on the folder's menu: its panel, for it, with its outline in the tree's order.
+  // Export… on the folder's menu: its panel, for it, with its outline in the tree's order.
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
   await page.getByTestId('context:compile').click();
-  await expect(page.getByTestId('compile-folder')).toHaveText(`Compile “${folder}”`);
+  await expect(page.getByTestId('compile-folder')).toHaveText(`Export “${folder}”`);
   await expect(page.getByTestId('compile-title')).toHaveValue(folder);
   const outline = page.getByTestId('compile-outline');
   await expect(outline.locator('.compile-name')).toHaveText(['Coast', 'Tide', 'Boats', 'Arrival']);
@@ -230,7 +230,7 @@ test('a folder compiled to Word with a template from the workspace, and to PDF w
   mkdirSync(join(E2E.dir, folder, 'templates'), { recursive: true });
   writeFileSync(join(E2E.dir, folder, 'templates', 'house.docx'), readFileSync(docx));
 
-  // Compile… again: the template to choose, kept for the folder, given to pandoc.
+  // Export… again: the template to choose, kept for the folder, given to pandoc.
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
   await page.getByTestId('context:compile').click();
   await page.getByTestId('compile-template').selectOption(`${folder}/templates/house.docx`);

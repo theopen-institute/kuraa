@@ -68,7 +68,7 @@ describe('Compile', () => {
     expect((await post('include', { path: 'novel/notes.md', include: false })).status).toBe(200);
     expect((await post('include', { path: 'novel/research/', include: false })).status).toBe(200);
     expect(read('novel/.kuraa-compile.yml')).toMatch(/^# Kuraa’s Compile for this folder[\s\S]*exclude:\n {2}- notes.md\n {2}- research\n$/);
-    expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Leave research in novel\/ out of Compile[\s\S]*Co-authored-by: Ana Lima/);
+    expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Leave research in novel\/ out of Export[\s\S]*Co-authored-by: Ana Lima/);
     expect((await post('include', { path: 'novel/map.png', include: false })).status).toBe(400);
     expect((await post('include', { path: 'novel/gone.md', include: false })).status).toBe(404);
 
@@ -86,7 +86,7 @@ describe('Compile', () => {
     // A folder's name no heading where it is compiled inside another, and a heading again.
     expect((await post('heading', { folder: 'novel/research', heading: false })).status).toBe(200);
     expect(read('novel/research/.kuraa-compile.yml')).toMatch(/\nheading: false\n$/);
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('No heading for novel/research/ in Compile');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('No heading for novel/research/ in Export');
     expect((await post('heading', { folder: 'nowhere', heading: false })).status).toBe(404);
     expect((await post('heading', { folder: 'novel/research', heading: true })).status).toBe(200);
     expect(existsSync(join(dir, 'novel/research/.kuraa-compile.yml'))).toBe(false);
@@ -149,7 +149,7 @@ describe('Compile', () => {
       ...emptyCompile('novel'), subtitle: 'A novel', author: 'Ada Byron', toc: true, numbering: 'chapters', separator: '#',
       referenceDoc: 'house.docx', cover: 'novel/cover.jpg', titles: false,
     }]);
-    expect(git(dir, 'log', '-1', '--format=%s')).toBe('No titles for the documents in novel/ in Compile');
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('No titles for the documents in novel/ in Export');
     // Not a Word document, or not there: refused.
     expect((await post('settings', { folder: 'novel', referenceDoc: 'novel/notes.md' })).status).toBe(400);
     expect((await post('settings', { folder: 'novel', cover: 'gone.png' })).status).toBe(400);

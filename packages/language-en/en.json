@@ -328,7 +328,7 @@
       "documentTarget": "Target for this document",
       "documentTargetAbout": "Saved in the document, for everyone who opens it.",
       "everyone": "Everyone today",
-      "folders": "A folder’s words, and a target for a book, are in Compile (right-click a folder, Compile…).",
+      "folders": "A folder’s words, and a target for a book, are in Export (right-click a folder, Export…).",
       "footer": "Word count: {words, number} (Total today: {today, number, ::sign-except-zero})",
       "footerTitle": "Targets, and the days before",
       "more": "More…",

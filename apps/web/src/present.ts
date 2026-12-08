@@ -28,11 +28,17 @@ export function tabKeys(storage = browserStorage().tab): Unsealed | null {
 
 /** This browser's keys: those kept for this tab, else those sealed by a passkey, opened with it. */
 export async function openKeys(tab = browserStorage().tab): Promise<Unsealed> {
+  return (await keysFor(tab, false))!;
+}
+
+/** As `openKeys`; `quiet`, never asking for the passkey: null where it would be needed. */
+async function keysFor(tab: ReturnType<typeof browserStorage>['tab'], quiet: boolean): Promise<Unsealed | null> {
   const res = await fetch('/auth/api/vault', { credentials: 'same-origin' });
   if (!res.ok) throw new Error('Your keys could not be fetched: sign in again');
   const { present, sealed } = (await res.json()) as { present: string[]; sealed: Record<string, Sealed> };
   const kept = tabKeys(tab);
   if (kept && present.includes((await keyFromSecret(kept.present)).publicKey)) return kept;
+  if (quiet) return null;
   const ids = Object.keys(sealed ?? {});
   if (!ids.length) throw new Error('This browser has no key of yours for changing the workspace. Sign out, and sign in again with “I use the Kuraa app”, or approved from a browser that has one.');
   const got = await unlock(ids);
@@ -40,21 +46,34 @@ export async function openKeys(tab = browserStorage().tab): Promise<Unsealed> {
   return unseal(await sealingKey(got.prf), sealed[got.credential]!);
 }
 
-async function presentKey(): Promise<KeyHex> {
+async function presentKey(quiet = false): Promise<KeyHex | null> {
   if (opened && opened.until > Date.now()) return opened.present;
   opened = null;
-  const key = await keyFromSecret((await openKeys()).present);
+  const keys = await keysFor(browserStorage().tab, quiet);
+  if (!keys) return null;
+  const key = await keyFromSecret(keys.present);
   opened = { present: key, until: Date.now() + KEPT_MS };
   return key;
 }
 
 /** Sign, with this browser's present key, what the seat asked that key to sign (`messages`: by key, hex). */
 export async function signPresent(messages: Record<string, string>): Promise<{ key: string; signature: string }> {
-  const key = await presentKey();
+  const key = (await presentKey())!;
   const message = messages[key.publicKey];
   if (!message) {
     opened = null;
     throw new Error('This browser’s key is not one your place here knows (your identity was recovered since): sign out, and sign in again');
   }
+  return { key: key.publicKey, signature: await sign(unhex(message), key) };
+}
+
+/**
+ * Sign as `signPresent` where no passkey is needed for it (the key opened a few minutes ago, or kept for this tab),
+ * so the page need not ask the person to confirm with a passkey that would not be asked for; null where it is.
+ */
+export async function signPresentQuietly(messages: Record<string, string>): Promise<{ key: string; signature: string } | null> {
+  const key = await presentKey(true);
+  const message = key && messages[key.publicKey];
+  if (!key || !message) return null;
   return { key: key.publicKey, signature: await sign(unhex(message), key) };
 }

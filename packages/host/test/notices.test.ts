@@ -87,7 +87,7 @@ describe('sync trouble that lasts (0391)', () => {
     ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, related: false, ...d })) }) as unknown as PeersStatus;
 
   it('is an online copy that fails, a server behind, no server reached, or this device removed; never being offline', () => {
-    expect(troubleOf(null, ['fatal: Authentication failed\nmore'])).toEqual({ line: 'Its online copy fails: fatal: Authentication failed', since: null });
+    expect(troubleOf(null, ['fatal: Authentication failed\nmore'])).toEqual({ line: 'Its personal backup fails: fatal: Authentication failed', since: null });
     expect(troubleOf(status({ removed: true }), [])?.line).toBe('This device was removed from the workspace.');
     expect(troubleOf(status({ devices: [{ server: true, online: true, holdsMine: false, behindSince: 5 }] }), [])).toEqual({ line: 'Server has not taken what this device has.', since: 5 });
     expect(troubleOf(status({ noContactSince: 7, devices: [{ server: true }] }), [])).toEqual({ line: 'No server of the workspace has been reached.', since: 7 });

@@ -340,6 +340,8 @@ export interface SyncTargetInfo {
   url: string;
   lastSync: string | null;
   error: string | null;
+  /** What kind of error that is (0325), where the page has words for it. */
+  errorKind?: string;
   busy: boolean;
   /** Saves here it does not have yet (as far as this device knows); null if unknown. */
   pending?: number | null;

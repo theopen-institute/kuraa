@@ -29,5 +29,5 @@ export const S = messages('words', {
   none: 'None',
   /** A day's net words, signed: +12, 0, −3. */
   signed: message('{net, number, ::sign-except-zero}', 'net'),
-  folders: 'A folder’s words, and a target for a book, are in Compile (right-click a folder, Compile…).',
+  folders: 'A folder’s words, and a target for a book, are in Export (right-click a folder, Export…).',
 });

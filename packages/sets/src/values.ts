@@ -29,6 +29,8 @@ export interface SetItem {
   fields: { [key: string]: unknown };
   /** What a reader reads of it, the start of it. */
   body: string;
+  /** How many images there are in that start, where there are any: said in words, not shown. */
+  images?: number;
   /** Its history (0166), where the set shows a column from it. */
   history?: FileHistory;
 }

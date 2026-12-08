@@ -1460,8 +1460,16 @@ export class Hub {
     }));
   }
 
-  /** Copies under way (copyFrom), by id: listed as opening. */
-  private readonly copying = new Map<string, { id: string; name: string; dir: string }>();
+  /**
+   * Copies under way (copyFrom), by id: listed as opening, and what is asked of one meanwhile (it chosen in the menu, or
+   * the app's list read again as another copy ends) waits until it is here (`done`), as a workspace opening at start does.
+   */
+  private readonly copying = new Map<string, { id: string; name: string; dir: string; done: Promise<void> }>();
+
+  /** Opening, at start or as it is copied here: a request for it waits for it (pass, upgrade). */
+  private openingWait(id: string): Promise<void> | undefined {
+    return this.opening.get(id) ?? this.copying.get(id)?.done;
+  }
 
   private freeId(name: string): string {
     const base = slugOf(name);
@@ -2054,6 +2062,8 @@ export class Hub {
     name: string,
     copy: (dir: string, id: string) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
   ): Promise<{ added: HubWorkspace; backup: string | null }> {
+    let arrived!: () => void;
+    const done = new Promise<void>((r) => (arrived = r));
     const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string }> => {
       const held = await this.heldWorkspace(workspace.id);
       if (held) return { held: this.list().find((w) => w.id === held.id)! };
@@ -2061,7 +2071,7 @@ export class Hub {
       const id = this.freeId(name);
       this.reserved.add(id);
       this.joiningWorkspaces.add(workspace.id);
-      this.copying.set(id, { id, name, dir: join(this.root, id) });
+      this.copying.set(id, { id, name, dir: join(this.root, id), done });
       return { id, dir: join(this.root, id) };
     });
     if ('held' in prep) return { added: prep.held, backup: null };
@@ -2092,6 +2102,8 @@ export class Hub {
       this.reserved.delete(id);
       this.copying.delete(id);
       this.joiningWorkspaces.delete(workspace.id);
+      // Here, or not copied: what waited for it is answered (by its host, or as a workspace not here).
+      arrived();
     }
   }
 
@@ -2842,7 +2854,7 @@ export class Hub {
       if (one && req.method === 'DELETE') return send(res, 200, await this.servers.remove(one[1]!));
       // Its owner and admins (0451): listed; words for an admin; an admin taken off, or made the owner.
       const people = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people$/.exec(url.pathname);
-      if (people && req.method === 'GET') return send(res, 200, await this.servers.people(people[1]!));
+      if (people && req.method === 'GET') return send(res, 200, await this.servers.people(people[1]!, { fresh: url.searchParams.get('fresh') === '1' }));
       // Whether it is reached (0520), as Settings › You shows it.
       const status = /^\/hub\/api\/servers\/([0-9a-f]{64})\/status$/.exec(url.pathname);
       if (status && req.method === 'GET') return send(res, 200, await this.servers.status(status[1]!));
@@ -2924,7 +2936,7 @@ export class Hub {
     const open = (id: string) => {
       const h = this.hosts.get(id);
       const e = this.entries.find((x) => x.id === id);
-      if (!h || !e) throw new HttpError(this.opening.has(id) ? 503 : 404, this.opening.has(id) ? 'That workspace is still opening' : `No workspace ${id}`);
+      if (!h || !e) throw new HttpError(this.openingWait(id) ? 503 : 404, this.openingWait(id) ? 'That workspace is still opening' : `No workspace ${id}`);
       return { host: h.host, name: e.name };
     };
     const a = open(fromId);
@@ -3062,7 +3074,7 @@ export class Hub {
   private openHost(id: string): { host: Host; name: string } {
     const h = this.hosts.get(id);
     const e = this.entries.find((x) => x.id === id);
-    if (!h || !e) throw new HttpError(this.opening.has(id) ? 503 : 404, this.opening.has(id) ? 'That workspace is still opening' : `No workspace ${id}`);
+    if (!h || !e) throw new HttpError(this.openingWait(id) ? 503 : 404, this.openingWait(id) ? 'That workspace is still opening' : `No workspace ${id}`);
     return { host: h.host, name: e.name };
   }
 
@@ -3072,7 +3084,7 @@ export class Hub {
     // Still opening (0103): handed on once the workspace has opened, or told why it could not. Its body read meanwhile
     // and handed on whole, in a request of its own (heldRequest): under Bare (a phone's host, 0275) a request no one
     // reads as it ends is let go of, and whoever reads it after never hears it end.
-    const opening = this.opening.get(id);
+    const opening = this.openingWait(id);
     if (!h && opening) {
       const parts: Buffer[] = [];
       req.on('data', (b: Buffer) => parts.push(b));
@@ -3105,7 +3117,7 @@ export class Hub {
     // Still opening (0103): let in once it has opened. Kept with the others meanwhile, so that closing ends it: one
     // handed on after close() began would hold its host's closing, and with it the hub's, until the page let go (a seat
     // started again as a browser signed in, its request waiting with it: 0174).
-    const opening = w && !h && !this.o.server ? this.opening.get(w[1]!) : undefined;
+    const opening = w && !h && !this.o.server ? this.openingWait(w[1]!) : undefined;
     if (opening && !this.closing) {
       this.sockets.add(socket);
       // A client gone while it waits: no one else listens for its error yet.
@@ -3329,7 +3341,7 @@ export class Hub {
         .finally(saved);
     });
     void Promise.all(saves).then(() => o.saved?.());
-    await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
+    await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]);
     this.hosts.clear();
   }
 }

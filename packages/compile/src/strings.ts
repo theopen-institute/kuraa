@@ -2,14 +2,14 @@
 import type { CompileFormat } from './settings.js';
 
 export const S = {
-  label: 'Compile',
-  compileMenu: 'Compile…',
-  leftOut: 'Left out of Compile',
-  noHeadingMark: 'No heading in Compile: what is in it goes on at the level it is at',
-  compiledAs: (title: string) => `Compiled as “${title}”`,
-  nothingChosen: 'Right-click a folder and choose Compile… to make one book of its documents, in the order the file tree shows them.',
-  /** The panel's heading: Compile, then the folder's name (bold, in quotes) or the whole workspace. */
-  compileVerb: 'Compile',
+  label: 'Export',
+  compileMenu: 'Export…',
+  leftOut: 'Left out of Export',
+  noHeadingMark: 'No heading in Export: what is in it goes on at the level it is at',
+  compiledAs: (title: string) => `Exported as “${title}”`,
+  nothingChosen: 'Right-click a folder and choose Export… to make one book of its documents, in the order the file tree shows them.',
+  /** The panel's heading: Export, then the folder's name (bold, in quotes) or the whole workspace. */
+  compileVerb: 'Export',
   top: 'the whole workspace',
   bookTitle: 'Title',
   format: 'Format',
@@ -50,12 +50,12 @@ export const S = {
   topTitles: 'Titles as headings for the documents directly in it',
   levelTitle: (n: number) => `A level-${n} heading`,
   noHeadingTitle: 'No heading',
-  compile: 'Compile',
-  compiling: 'Compiling…',
+  compile: 'Export',
+  compiling: 'Exporting…',
   saveAgain: 'Save again',
   /** Devices (0181): the book compiled as a PDF, sent to a device the person has paired. */
   sendTo: (label: string) => `Send to ${label}`,
-  sendToTitle: (label: string) => `Send the book just compiled, as a PDF, to your ${label}`,
+  sendToTitle: (label: string) => `Send the book just exported, as a PDF, to your ${label}`,
   sending: (label: string) => `Sending to your ${label}…`,
   sent: (label: string, name: string, folder: string) => `Sent to your ${label}: ${name}, in ${folder}.`,
   saved: (name: string) => `Saved ${name}.`,

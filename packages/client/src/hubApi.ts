@@ -67,6 +67,8 @@ export interface YourServerPeople {
   admins: ServerPerson[];
   you: 'owner' | 'admin' | null;
   me: string;
+  /** As the server said them within the last minute (0528), not asked just now: ask again with `fresh` to be sure. */
+  earlier?: true;
 }
 
 /** Whether a server of yours answered just now (0520), with your role there as it said. */
@@ -447,9 +449,9 @@ export class HubApi extends HostApi {
     return this.json<{ left: boolean }>(`/hub/api/servers/${key}`, { method: 'DELETE' });
   }
 
-  /** A server's owner and admins (0451), asked of it: for its owner and admins. */
-  yourServerPeople(key: string): Promise<YourServerPeople> {
-    return this.json<YourServerPeople>(`/hub/api/servers/${key}/people`);
+  /** A server's owner and admins (0451), asked of it (or as it said them within the minute, 0528, unless `fresh`): for its owner and admins. */
+  yourServerPeople(key: string, fresh = false): Promise<YourServerPeople> {
+    return this.json<YourServerPeople>(`/hub/api/servers/${key}/people${fresh ? '?fresh=1' : ''}`);
   }
 
   /** Whether the server is reached (0520), asked of it: up to 15 seconds. */

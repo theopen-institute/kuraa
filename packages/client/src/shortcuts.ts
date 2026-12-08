@@ -146,8 +146,7 @@ function press(target: EventTarget, spec: string): boolean {
   Object.defineProperty(e, 'keyCode', { value: keyCode });
   Object.defineProperty(e, 'which', { value: keyCode });
   handed.add(e);
-  target.dispatchEvent(e);
-  return e.defaultPrevented;
+  target.dispatchEvent(e);  return e.defaultPrevented;
 }
 
 export interface ShortcutsOptions {

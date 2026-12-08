@@ -29,8 +29,15 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /**
    * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
    * tab shows (`here`, the way back kept), a tab of its own (`tab`), or beside (`beside`); in a group said, if one is.
+   * Or in a peek over them (0488: `side-peek`, `center-peek`). From a peek, a tab or a pane beside is the page's: the
+   * peek closed first.
    */
   function openTarget(target: L.TabTarget, o: { in?: OpenIn; group?: string } = {}) {
+    if (o.in === 'side-peek' || o.in === 'center-peek') {
+      layout.value = L.peek(layout.value, target, o.in === 'side-peek' ? 'side' : 'center');
+      return;
+    }
+    if (!o.group && (o.in === 'tab' || o.in === 'beside') && inPeek()) layout.value = L.closePeek(layout.value);
     if (o.in === 'beside' && !o.group) layout.value = L.beside(layout.value, target);
     else layout.value = L.open(layout.value, target, { group: o.group, tab: o.in === 'tab' });
   }
@@ -54,9 +61,28 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     else openTarget(target, { in: how });
   }
 
-  /** A pane made the active one (a click or the focus in it): what is open is its tab's. */
+  /** Whether a peek is open and worked in (0488). */
+  const inPeek = () => !!layout.value.peek && layout.value.active === layout.value.peek.group;
+  /**
+   * A pane made the active one (a click or the focus in it): what is open is its tab's. A pane under a peek, so: the
+   * peek closed (0488), as a click outside it closes it.
+   */
   function activateGroup(group: string) {
+    if (layout.value.peek && group !== layout.value.peek.group && layout.value.groups[group]) layout.value = L.closePeek(layout.value);
     if (layout.value.active !== group && layout.value.groups[group]) layout.value = L.activate(layout.value, group);
+  }
+  /** The peek closed (0488: its ×, Esc, a click outside it). */
+  function closePeek() {
+    layout.value = L.closePeek(layout.value);
+  }
+  /** The peek shown the other way (0488): at the page's right, or in its middle. */
+  function turnPeek() {
+    const p = layout.value.peek;
+    if (p) layout.value = { ...layout.value, peek: { ...p, how: p.how === 'side' ? 'center' : 'side' } };
+  }
+  /** What the peek shows, opened as a page (0488): in place of what the page shows, or beside it. */
+  function unpeek(where: 'here' | 'beside') {
+    layout.value = L.unpeek(layout.value, where === 'beside' && ctx.narrow() ? 'here' : where);
   }
   function showTab(group: string, tab: string) {
     layout.value = L.activate(layout.value, group, tab);
@@ -81,6 +107,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
    * last closed, else what the active pane shows, again; closed: the one not worked in.
    */
   function toggleBeside() {
+    layout.value = L.closePeek(layout.value);
     const order = L.groupOrder(layout.value);
     const here = layout.value.active;
     if (order.length > 1) {
@@ -153,5 +180,5 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     layout.value = L.resize(layout.value, at, sizes);
   }
 
-  return { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit };
+  return { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, toggleBeside, openToSide, closePane, tabMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
 }

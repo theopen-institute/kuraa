@@ -63,6 +63,8 @@ const emit = defineEmits<{
   side: [path: string];
   /** Open this file in a tab of its own (0343: ⌘-click's, for a touch screen). */
   tab: [path: string];
+  /** Opened in a peek over the page (0488): at its right, or in its middle. */
+  peek: [path: string, how: 'side-peek' | 'center-peek'];
   /** A new document was made by New file: it opens with the cursor in its text (0303). */
   created: [path: string];
   /** A new document opened with no file yet (0097): made when there is first something in it. */
@@ -619,11 +621,13 @@ function menuItems(path: string, plus = false): ContextItem[] {
     // with next, …); renaming and deleting it; its settings.
     const groups: ContextItem[][] = [
       // In a tab of its own (⌘-click), or beside, in the other pane (0178, 0192; ⌥-click), where a pane beside is seen
-      // (0343): opening it here is a click.
+      // (0343); or in a peek over the page (0488): opening it here is a click.
       file?.type
         ? [
           { label: S.panes.newTab, run: () => emit('tab', path), testid: 'context:open-in-tab' },
           ...(props.narrow ? [] : [{ label: S.panes.openToSide, run: () => emit('side', path), testid: 'context:open-to-side' }]),
+          { label: S.peek.inSide, run: () => emit('peek', path, 'side-peek'), testid: 'context:open-side-peek' },
+          { label: S.peek.inCenter, run: () => emit('peek', path, 'center-peek'), testid: 'context:open-center-peek' },
         ]
         : [],
       (props.featureItems?.(path) ?? []).map((item) => ({ ...item })),

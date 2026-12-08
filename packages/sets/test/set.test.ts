@@ -57,11 +57,12 @@ describe('a set’s file', () => {
       body: false,
       titleAt: 2,
       hideFinished: false,
+      open: 'page',
       filters: [{ key: 'done', op: 'unchecked', value: null }, { key: 'stage', op: 'is', value: 'doing' }],
       sort: { key: 'due', descending: true },
     });
     // Nothing a set can read: none of either, not an error.
-    expect(readSet('x', '::: not yaml [')).toEqual({ folder: 'x', properties: [], list: { body: true, titleAt: 0, hideFinished: false, filters: [], sort: null } });
+    expect(readSet('x', '::: not yaml [')).toEqual({ folder: 'x', properties: [], list: { body: true, titleAt: 0, hideFinished: false, open: 'page', filters: [], sort: null } });
     // A title's place that is no place: first.
     expect(readSet('x', 'views: [{ type: list, titleAt: -1 }]').list.titleAt).toBe(0);
     expect(readSet('x', 'views: [{ type: list, titleAt: one }]').list.titleAt).toBe(0);
@@ -117,6 +118,17 @@ describe('a set’s file', () => {
     const odd = readSet('x', 'properties: [{ key: due, type: date, finishes: true }, { key: done, type: checkbox, finishes: "yes" }]\nviews: [{ type: list, hideFinished: 1 }]');
     expect(odd.properties.map((p) => p.finishes)).toEqual([false, false]);
     expect(odd.list.hideFinished).toBe(false);
+  });
+
+  it('says where its documents open only where it is not as a page (0488)', () => {
+    const s: DocumentSet = { ...emptySet('reading'), list: { ...emptySet('reading').list, open: 'side-peek' } };
+    const text = writeSet(s);
+    expect(text).toContain('  - type: list\n    open: side-peek\n');
+    expect(readSet('reading', text)).toEqual(s);
+    expect(readSet('x', writeSet({ ...s, list: { ...s.list, open: 'center-peek' } })).list.open).toBe('center-peek');
+    // Unsaid, or said as nothing it can be: as a page.
+    expect(writeSet(emptySet('x'))).not.toMatch(/open:/);
+    expect(readSet('x', 'views: [{ type: list, open: sideways }]').list.open).toBe('page');
   });
 
   it('says a column is shown under each document’s title only where so (0375)', () => {

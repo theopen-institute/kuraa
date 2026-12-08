@@ -275,6 +275,13 @@ where you were in each are kept in this browser, for each workspace ([0178](../d
 [0192](../decisions/0192-one-page-tabs-and-beside.md)). In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
 name, with its keys.
 
+A **peek** opens a document over the page without leaving it: **Open in a side peek** (a sheet at the page's right) or
+**Open in a centre peek** (a card in its middle, the page dimmed), on a document's menu in the file tree, or on the
+bubble of a link to a document. What is in the peek is the open document, to write in as any other; links clicked in it
+open in it, ‹ going back. Its bar closes it (×), opens it as a page (in place of the one under it, ‹ back to that), in a
+pane beside, or shows it the other way. Esc, a click on the page or in the sidebar also close it. A peek is not kept when
+the app is reloaded ([0488](../decisions/0488-peeks-over-the-page.md)).
+
 ## Corkboard and outline
 
 Click a folder's name for its **Corkboard** or its **Outline** (whichever was shown last), shown
@@ -299,7 +306,9 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 (its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
-every condition holds for, and a column's heading sorts by it. Each of these boxes closes from its
+every condition holds for, and a column's heading sorts by it. **Open in** says where a document of the set
+opens when clicked: as a **Page** (in place of the set), or in a **Side peek** or a **Centre peek** over it
+([0488](../decisions/0488-peeks-over-the-page.md)); ⌘-click and ⌥-click still open a tab or a pane beside. Each of these boxes closes from its
 button again or from the × in its upper right. The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).

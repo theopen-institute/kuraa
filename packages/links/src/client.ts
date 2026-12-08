@@ -267,14 +267,17 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
   return {
     plugins: () => [linksPlugin(document.type), pickerPlugin(editor, deps), dropPlugin(editor, deps)],
     commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, editor, deps) },
-    // The link the cursor is in (0250): where it goes, Open (as ⌘-click), and for a format's link Edit (as ⌘K). A
-    // plain click in a link puts the cursor there to edit it; where the document may not be changed it opens it, and
-    // there is no bubble.
+    // The link the cursor is in (0250): where it goes, Open (as ⌘-click), to a document here in a peek over the page
+    // too (0488), and for a format's link Edit (as ⌘K). A plain click in a link puts the cursor there to edit it; where
+    // the document may not be changed it opens it, and there is no bubble.
     atCursor: (view) => {
       const at = linkAtCursor(view, document.type.semantics?.link?.bind(document.type.semantics));
       const { openLink } = document;
       if (!at || !openLink) return null;
       const edit = at.mark ? document.format.editLink : undefined;
+      const to = documentLinkOf(at.href);
+      const path = to ? shown(to.id, to.anchor).path : null;
+      const peek = (how: 'side-peek' | 'center-peek') => () => path && ctx.files.open(path, undefined, { in: how });
       return {
         pos: at.pos,
         label: S.bubble,
@@ -284,6 +287,12 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
         textTestid: 'link-bubble-to',
         items: [
           { label: S.open, title: S.openKeys(ctx.keyLabel('Mod-Click')), testid: 'link-bubble-open', run: () => openLink(at.href) },
+          ...(path
+            ? [
+              { label: S.sidePeek, title: S.sidePeekTitle, testid: 'link-bubble-side-peek', run: peek('side-peek') },
+              { label: S.centerPeek, title: S.centerPeekTitle, testid: 'link-bubble-center-peek', run: peek('center-peek') },
+            ]
+            : []),
           ...(edit ? [{ label: S.edit, keys: 'Mod-k', testid: 'link-bubble-edit', run: () => void edit(view.state, view.dispatch, view) }] : []),
         ],
       };

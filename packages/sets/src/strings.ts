@@ -1,5 +1,5 @@
 // Document sets' words (0142).
-import type { Op, PropertyType } from './set.js';
+import type { Op, OpenAs, PropertyType } from './set.js';
 import type { InnateKey } from './innate.js';
 import type { FilterKind } from './values.js';
 
@@ -96,6 +96,10 @@ export const S = {
   dateOps: { lt: 'is before', le: 'is on or before', gt: 'is after', ge: 'is on or after' } as Partial<Record<Op, string>>,
   tagOps: { contains: 'has', 'not-contains': 'does not have' } as Partial<Record<Op, string>>,
   body: 'Text',
+  // Where a document clicked opens (0488).
+  openAs: 'Open in',
+  openAsHelp: 'Where a document opens when you click it: as a page, or in a peek over this one, which Esc closes',
+  openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek' } satisfies Record<OpenAs, string>,
   // Columns.
   columnsHelp: 'Each column is a field in the documents’ headers. Taking one away leaves the documents’ fields as they are.',
   columnName: 'Column name',

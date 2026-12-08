@@ -21,6 +21,8 @@
 //       body: true            each document's text below its title
 //       titleAt: 1            the title's place among the columns: after the first (0, unsaid: first)
 //       hideFinished: true    finished documents not shown (unsaid: shown, faint; 0165)
+//       open: side-peek       a document clicked opened in a peek over the page, side-peek or center-peek
+//                             (unsaid: in place of the set, as a page; 0488)
 //       filter:               only the documents every condition holds for
 //         - key: done
 //           op: unchecked
@@ -88,6 +90,10 @@ export interface Sort {
   descending: boolean;
 }
 
+/** Where a set's documents open when clicked (0488): as a page, or in a peek over the page at its right or middle. */
+export const OPEN_AS = ['page', 'side-peek', 'center-peek'] as const;
+export type OpenAs = (typeof OPEN_AS)[number];
+
 /** The list (0142): each document a row, its title and properties, its text below where `body` says. */
 export interface ListView {
   body: boolean;
@@ -95,6 +101,8 @@ export interface ListView {
   titleAt: number;
   /** Finished documents (a checkbox that `finishes` checked, 0165) not shown; else shown, faint. */
   hideFinished: boolean;
+  /** Where a document clicked opens (0488): as a page, in place of the set; or in a peek over it. */
+  open: OpenAs;
   filters: Filter[];
   sort: Sort | null;
 }
@@ -135,7 +143,7 @@ export function nameFor(key: string): string {
   return words ? words[0]!.toUpperCase() + words.slice(1) : key;
 }
 
-export const emptyList = (): ListView => ({ body: true, titleAt: 0, hideFinished: false, filters: [], sort: null });
+export const emptyList = (): ListView => ({ body: true, titleAt: 0, hideFinished: false, open: 'page', filters: [], sort: null });
 export const emptySet = (folder: string): DocumentSet => ({ folder, properties: [], list: emptyList() });
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -188,6 +196,7 @@ function readList(v: unknown): ListView {
     body: o.body !== false,
     titleAt: titleAtOf(o.titleAt),
     hideFinished: o.hideFinished === true,
+    open: OPEN_AS.includes(o.open as OpenAs) ? (o.open as OpenAs) : 'page',
     filters: Array.isArray(o.filter) ? o.filter.map(readFilter).filter((f): f is Filter => !!f) : [],
     sort: sortKey ? { key: sortKey, descending: s.order === 'descending' } : null,
   };
@@ -233,6 +242,7 @@ function listBody(l: ListView): Record<string, unknown> {
   if (!l.body) body.body = false;
   if (l.titleAt > 0) body.titleAt = l.titleAt;
   if (l.hideFinished) body.hideFinished = true;
+  if (l.open !== 'page') body.open = l.open;
   if (l.filters.length) body.filter = l.filters.map((f) => (f.value === null || f.value === '' ? { key: f.key, op: f.op } : { key: f.key, op: f.op, value: f.value }));
   if (l.sort) body.sort = { key: l.sort.key, order: l.sort.descending ? 'descending' : 'ascending' };
   return body;

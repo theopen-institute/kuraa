@@ -64,12 +64,14 @@ export interface WorkspaceMenuItem {
 
 /**
  * Where something opened goes (0192): in place of what the pane worked in shows (`here`, the way back kept, as a
- * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`.
+ * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`. Or over the
+ * page, without leaving it (0488): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
+ * ×, Esc or a click outside it. A core from before 0488 opens those in place.
  */
-export type OpenIn = 'here' | 'tab' | 'beside';
+export type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek';
 
 /** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
-export function openIn(e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean }): OpenIn {
+export function openIn(e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean }): 'here' | 'tab' | 'beside' {
   const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
   if (e.altKey) return 'beside';
   return (mac ? e.metaKey : e.ctrlKey) ? 'tab' : 'here';

@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192): a tree of splits and groups of tabs, each tab with its way back; what the app
 // offers of it, one page or two side by side.
 import { describe, expect, it } from 'vitest';
-import { activate, beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, join, move, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, unjoin, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, close, closeOthers, closePeek, closeWhere, go, groupOrder, isSplit, join, move, moveToSide, movedTargets, open, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -467,5 +467,75 @@ describe('one pane where there is room for one (0443)', () => {
     const back = unjoin(one, joined);
     expect(paths(back, groupOrder(back)[0])).toEqual(['b.md']);
     expect(paths(back, groupOrder(back)[1])).toEqual(['a.md']);
+  });
+});
+
+describe('peeks over the panes (0488)', () => {
+  it('opens a peek outside the tree, worked in, and closes it back to the pane it was opened from', () => {
+    const l0 = single(file('a.md'));
+    const from = l0.active;
+    const l = peek(l0, file('b.md'), 'side');
+    expect(l.peek).toEqual({ group: l.active, how: 'side', from });
+    expect(groupOrder(l)).toEqual([from]);
+    expect(Object.keys(place(l).groups)).toEqual([from]);
+    expect(shownPath(l)).toBe('b.md');
+    expect(shownPath(l, from)).toBe('a.md');
+    expect(worked(l)).toBe(from);
+    const closed = closePeek(l);
+    expect(closed.peek).toBeUndefined();
+    expect(closed.active).toBe(from);
+    expect(Object.keys(closed.groups)).toEqual([from]);
+  });
+
+  it('opens what is peeked again in the same peek, its way back kept, shown as said', () => {
+    let l = peek(single(file('a.md')), file('b.md'), 'side');
+    const g = l.active;
+    l = open(l, file('c.md'));
+    l = peek(l, file('d.md'), 'center');
+    expect(l.active).toBe(g);
+    expect(l.peek?.how).toBe('center');
+    expect(paths(l)).toEqual(['d.md']);
+    expect(shown(l).back?.map(nameOf)).toEqual(['b.md', 'c.md']);
+  });
+
+  it('closes as its last tab closes, and a pane beside closed under it hands its peek to the one left', () => {
+    let l = peek(single(file('a.md')), file('b.md'), 'side');
+    expect(close(l, l.active, shown(l).id).peek).toBeUndefined();
+    l = beside(single(file('a.md')), file('c.md'));
+    const right = l.active;
+    const left = groupOrder(l)[0]!;
+    l = peek(l, file('b.md'), 'center');
+    l = removeGroup(l, right);
+    expect(l.peek?.from).toBe(left);
+    expect(closePeek(l).active).toBe(left);
+    // The only pane in the tree is not closed with its last tab while a peek is open.
+    l = close(l, left, shown(l, left).id);
+    expect(groupOrder(l)).toEqual([left]);
+  });
+
+  it('opens what it shows as a page, in place or beside', () => {
+    const l = peek(single(file('a.md')), file('b.md'), 'side');
+    const here = unpeek(l, 'here');
+    expect(here.peek).toBeUndefined();
+    expect(paths(here)).toEqual(['b.md']);
+    expect(shown(here).back?.map(nameOf)).toEqual(['a.md']);
+    const side = unpeek(l, 'beside');
+    expect(groupOrder(side).map((g) => shownPath(side, g))).toEqual(['a.md', 'b.md']);
+    expect(side.peek).toBeUndefined();
+  });
+
+  it('stays over panes split or joined under it, and is closed by the browser going back to a pane', () => {
+    let l = peek(single(file('a.md')), file('b.md'), 'side');
+    const g = l.active;
+    const from = l.peek!.from;
+    l = split(l, from, 'right', file('c.md'));
+    expect(l.peek?.group).toBe(g);
+    l = activate(l, g);
+    const joined = join(l).layout;
+    expect(joined.active).toBe(g);
+    expect(groupOrder(joined)).toEqual([from]);
+    const back = showPlace(l, { group: from, tab: shown(l, from).id, target: file('a.md') });
+    expect(back.peek).toBeUndefined();
+    expect(back.active).toBe(from);
   });
 });

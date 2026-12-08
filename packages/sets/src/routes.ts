@@ -2,7 +2,7 @@
 // (./client.ts, ./store.ts, ./SetView.vue, ./SetSection.vue, ./SetUnderTitle.vue), each typed from the same object.
 import { defineRoute } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { OPS, PROPERTY_TYPES } from './set.js';
+import { OPEN_AS, OPS, PROPERTY_TYPES } from './set.js';
 
 const FOLDER_SAID = 'folder: a folder of the workspace';
 
@@ -26,6 +26,8 @@ const DocumentSet = z.object({
     body: z.boolean(),
     titleAt: z.number(),
     hideFinished: z.boolean(),
+    // Where a document clicked opens (0488): as a page where a host from before it does not say.
+    open: z.enum(OPEN_AS).catch('page'),
     filters: z.array(z.object({ key: z.string(), op: z.enum(OPS), value: Value })),
     sort: z.object({ key: z.string(), descending: z.boolean() }).nullable(),
   }),
@@ -77,6 +79,7 @@ export const SAVE_SET = defineRoute({
       body: z.boolean().optional(),
       titleAt: z.number().optional(),
       hideFinished: z.boolean().optional(),
+      open: z.enum(OPEN_AS).optional(),
       filters: z.array(z.unknown()).optional(),
       sort: z.object({ key: z.string(), descending: z.boolean().optional() }).nullable().optional(),
     }).optional(),

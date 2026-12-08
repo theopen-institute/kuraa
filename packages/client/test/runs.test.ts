@@ -205,4 +205,25 @@ describe('chunks another device runs for this one (0368)', () => {
     other.receive({ type: 'run', run: { id: 'o1', path: 'doc.Rmd', chunk: { label: null, index: 0, codeHash: c.codeHash }, engine: 'r', state: 'running', outputs: [], by: { name: 'Ada', color: '#d33' }, queuedAt: new Date(0).toISOString(), finishedAt: null, ms: null, device: 'Mac mini' } as RunRecord });
     expect(other.busy).toBe(false);
   });
+
+  it('are drawn as this device’s to stop when the run’s broadcast came before the answer to asking', async () => {
+    let answer: (record: RunRecord) => void = () => undefined;
+    const api = { run: () => new Promise<RunRecord>((res) => (answer = res)) } as unknown as HostApi;
+    const r = new ChunkRunner(api, 'doc.Rmd', { ...phone, runsFor: [{ device: 'Mac mini', online: true, engines: [R] }] }, user);
+    r.setChunks([c]);
+    const queued = { id: 'q1', path: 'doc.Rmd', chunk: { label: null, index: 0, codeHash: c.codeHash }, engine: 'r', state: 'queued', outputs: [], by: { name: 'Bo', color: '#33d' }, queuedAt: new Date(0).toISOString(), finishedAt: null, ms: null, device: 'Mac mini' } as RunRecord;
+    const asking = r.run(c);
+    // Its broadcast first: drawn as Mac mini's own run, Run offered.
+    r.receive({ type: 'run', run: queued });
+    expect(r.askedHere('q1')).toBe(false);
+    let drawn = 0;
+    r.subscribe(() => drawn++);
+    drawn = 0;
+    // Then the answer: this device's, and drawn again so, with Stop.
+    answer(queued);
+    await asking;
+    expect(r.askedHere('q1')).toBe(true);
+    expect(r.busy).toBe(true);
+    expect(drawn).toBeGreaterThan(0);
+  });
 });

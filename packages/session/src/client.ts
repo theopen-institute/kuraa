@@ -306,7 +306,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
       // Others quietly (0436): a monogram in the margin at their line, their caret only while they type.
       presencePlugin(awareness, someoneElse),
       yUndoPlugin(),
-      // An edit marked an undo step of its own (0532) never taken back with the edits beside it.
+      // An edit marked an undo step of its own (0537) never taken back with the edits beside it.
       undoSteps(),
     ],
     undo: (state, dispatch) => (dispatch ? undo(state) : true),

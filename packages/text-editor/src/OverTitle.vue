@@ -66,7 +66,7 @@ function choose(value: string | null) {
 }
 /**
  * Before what changes the document from the row (Add icon, Add cover): the focus back in the text, where it was, so ⌘Z
- * takes it back (0532). Left on the button, which goes once it has done its work, the focus would be nowhere (Chromium,
+ * takes it back (0537). Left on the button, which goes once it has done its work, the focus would be nowhere (Chromium,
  * Firefox: Safari leaves it in the text), and ⌘Z there undoes the files' last change (0397), not the document's.
  */
 function textFocused() {

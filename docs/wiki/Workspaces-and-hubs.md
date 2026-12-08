@@ -19,7 +19,11 @@ it shows the words, typed in Settings › You › Add a device… on the device 
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
 any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take
-minutes to open), and **Move it…** moves it into that folder (0103).
+minutes to open), and **Move it…** moves it into that folder (0103). Creating one says each step as it goes, with
+the seconds it has taken: making the folder, handing it to each server ticked, making its backup repository on
+GitHub, so you can see which one is slow ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). Taking
+the open workspace off the list (Settings › Workspace › **Remove this device from this workspace…**) switches to
+another one at once, while this computer finishes syncing it and closes it.
 
 **Your workspaces follow you** ([0376](../decisions/0376-your-workspaces-on-all-your-computers.md)). Each
 workspace you are in that another computer of yours holds, and this one does not, is offered in the workspaces'
@@ -35,6 +39,10 @@ devices are connected, or when one last was. In the menu, a workspace whose devi
 small offline icon after its name instead, saying which and when one was last connected
 ([0480](../decisions/0480-offline-said-by-an-icon.md)). A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
+While one is being copied here, the menu says how it goes in place of *(opening…)*: *finding your other device*,
+*connecting*, *downloading 45%, 12.3 MiB*, then *opening*; the notice at the foot of the window says the same
+([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). A large workspace takes as long as it takes: its
+copy stops only once nothing has come for five minutes.
 
 In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),
 the server cannot see that list: it is sealed with a key only your own devices hold. There,
@@ -45,10 +53,12 @@ same way. One of your computers must have Kuraa open. A computer of yours answer
 your browser keeps with your passkey, so the server cannot ask in your name.
 
 **Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
-and ↓), and give it a number from 1 to 9 to open it by a key, ⌘ with the number in the app (Ctrl on Windows and
-Linux), ⌃⌘ in a browser on a Mac; none has one at first. The menu lists them as they were added until arranged, and
-one added since goes at the bottom. Both are your settings, the same on all your computers, unless **Set differently on
-this device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md)).
+and ↓). The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on
+Windows and Linux; ⌃⌘ in a browser on a Mac; none in other browsers, whose tabs have those keys). Each row shows its
+key, and moving a workspace moves its key. The menu lists them as they were added until arranged, and one added since
+goes at the bottom. The order is your setting, the same on all your computers, unless **Set differently on this
+device** ([0394](../decisions/0394-workspace-keys.md), [0463](../decisions/0463-workspaces-in-the-order-you-give-them.md),
+[0532](../decisions/0532-workspace-keys-by-their-place.md)).
 
 **A workspace has one name, the same for everyone in it**
 ([0061](../decisions/0061-one-name-for-a-workspace.md)). Whoever makes it names it; it is kept in

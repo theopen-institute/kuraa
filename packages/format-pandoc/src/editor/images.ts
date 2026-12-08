@@ -707,7 +707,7 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
       if (view.isDestroyed) return;
       const at = placeOf(view, id);
       if (at === null) break;
-      // An undo step of its own (0532): it lands once uploaded, maybe beside another edit, never taken back with it.
+      // An undo step of its own (0537): it lands once uploaded, maybe beside another edit, never taken back with it.
       view.dispatch(view.state.tr.replaceWith(at, at, image.create({ src, alt })).setMeta(UNDO_STEP, true));
     } catch (e) {
       ctx.ui.notify?.(`Could not add ${name}: ${(e as Error).message}`, 'warn');

@@ -1,4 +1,4 @@
-// An edit that is an undo step of its own (0532, prosemirror-kit's `UNDO_STEP`): the session's undo (Yjs's, through
+// An edit that is an undo step of its own (0537, prosemirror-kit's `UNDO_STEP`): the session's undo (Yjs's, through
 // y-prosemirror) takes edits made within half a second of one another back together, as typing is; an edit that lands
 // when something it waited for answers (an image once uploaded, a cover once found) could land beside another, and one
 // ⌘Z took both. Such an edit closes the step before it, and the step it makes.

@@ -443,6 +443,8 @@ export const S = {
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
     removeWhat: 'It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.',
     recentlySeen: (ago: string) => `It was in use ${ago}. Is it really gone?`,
+    /** A server's place removed with the browsers signing in through it (0533). */
+    removeBrowsers: (browsers: string[]) => `${listOf(browsers)} ${browsers.length === 1 ? 'signs' : 'sign'} in there, and ${browsers.length === 1 ? 'is' : 'are'} signed out with it.`,
     elsewhere: 'It is lost or stolen: block it from my workspaces',
     elsewhereWarning: 'Warning: this alone does not shut it out for good.',
     elsewhereWhat: 'It still holds your identity, so whoever has it can sign in as you again. Recover your identity next (Settings › You › Lost a device…) to block it for good.',
@@ -641,10 +643,10 @@ export const S = {
     splitDown: 'Split the pane down',
     back: 'Back, to what this tab showed before',
     forward: 'Forward again',
-    /** A workspace given a key (0394). */
+    /** One of the first nine workspaces, by its key (0532). */
     openWorkspace: (name: string) => `Open ${name}`,
-    /** Given in Settings › You (0394), not here. */
-    workspaceNote: 'given in Settings › You',
+    /** Its key is its place in the workspaces' order (0532), arranged in Settings › You, not here. */
+    workspaceNote: 'by its place in the workspaces menu',
     menu: 'Settings',
     /** ⌥⌘, (0483: Settings at You, as ⌘, opens it), the one Safari lets the page have (0526). */
     preferences: 'Settings, another key for it',
@@ -868,6 +870,27 @@ export const S = {
       lettingIn: 'Found one. Being let in…',
       copying: (from?: string) => (from ? `Copying the workspace from ${from}…` : 'Copying the workspace…'),
       opening: 'Opening it…',
+      /** Making a new one: each step as it begins, so that what holds it up is seen (a server, or a site). */
+      making: 'Making the folder…',
+      syncing: 'Getting it ready to sync with your other devices…',
+      server: (name: string) => `Handing it to ${name}…`,
+      serverAbout: 'Your server is copying the workspace. That takes as long as its connection to this computer.',
+      backup: (site: string) => `Making its backup repository on ${site}…`,
+      /** Seconds a step has taken, once it is more than a few. */
+      seconds: (n: number) => `${n} s`,
+    },
+    /**
+     * How far a copy is, from git's word on it (`Receiving objects:  45% (450/1000), 12.30 MiB | 1.20 MiB/s`): its
+     * percentage, with the size where it says one; the stage named where it is not the download itself. Null where it
+     * says nothing of how far.
+     */
+    howFar: (said?: string): string | null => {
+      const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said ?? '');
+      if (!m) return null;
+      const size = /([\d.]+ [KMG]iB)/.exec(said!)?.[1];
+      const stage = m[1]!.trim().toLowerCase();
+      if (stage === 'receiving objects') return size ? `${m[2]}%, ${size}` : `${m[2]}%`;
+      return `${stage} ${m[2]}%`;
     },
     stillLooking: 'Still looking. The computer that made the link, or another with the workspace, needs Kuraa open.',
     slowNetwork: 'This network makes direct connections take a few tries, so this can take a minute or two.',
@@ -1375,6 +1398,7 @@ export const S = {
   },
 
   person: {
+    notManagedHere: 'Your identity is managed only on the computer running this host, while it is not open to the network',
     markedHelp: 'What you save on this computer is marked as yours.',
     signing: 'This computer’s signing key, for you: ',
     signingAbout: '. It was made here and never leaves.',
@@ -1832,21 +1856,17 @@ export const S = {
     scheme: 'Appearance',
     schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
   }, 'theme'),
-  /** Settings › You › Workspace keys (0394): a key that opens a workspace, none until given. */
+  /** Settings › You › Your workspaces (0463, 0532): their order, which their keys follow. */
   workspaceKeys: messages('core', {
     legend: 'Your workspaces',
     /** The list to arrange, beneath the section's legend (0484). */
     order: 'Workspace order and keys',
-    about: 'The order the workspaces menu lists your workspaces in, and a number from 1 to 9 that opens one: with ⌘ in the Kuraa app (Ctrl on Windows and Linux), with ⌃⌘ in a browser on a Mac. Both follow you to your other devices.',
-    intro: 'Drag a workspace to where it goes in the menu. The order and the keys follow you to your other devices.',
+    about: 'The order the workspaces menu lists your workspaces in. The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on Windows and Linux; ⌃⌘ in a browser on a Mac). The order follows you to your other devices.',
+    intro: 'Drag a workspace to where it goes in the menu. The first is ⌘1, the second ⌘2, and so on. The order follows you to your other devices.',
     drag: 'Drag to change where it is in the menu',
     up: message('Move {name} up', 'name'),
     down: message('Move {name} down', 'name'),
-    keyOf: message('Key for {name}', 'name'),
-    none: 'None',
     notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
-    elsewhere: message('{key}: a workspace not on this device', 'key'),
-    free: 'Free it',
   }, 'workspaceKeys'),
   /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
   language: messages('core', {
@@ -1984,6 +2004,16 @@ export const S = {
     cannotOpen: ' (cannot open)',
     /** Still opening (0103): it can be chosen, and opens when ready. */
     opening: ' (opening…)',
+    /**
+     * Being copied here (0376, 0467), by its step: in place of opening, so a copy that takes a while is seen to go on,
+     * or to wait for your other device.
+     */
+    copyStep: (step: string, howFar: string | null) => {
+      if (step === 'looking') return ' (finding your other device…)';
+      if (step === 'letting-in') return ' (connecting…)';
+      if (step === 'copying') return howFar ? ` (downloading ${howFar}…)` : ' (downloading…)';
+      return ' (opening…)';
+    },
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,
     add: 'Add a workspace…',
@@ -2007,6 +2037,14 @@ export const S = {
     },
     openHere: 'Download',
     copying: (name: string, from: string) => `Downloading ${quote(name)} from ${from}…`,
+    /** The same, once the copy says how it is going: asking your devices (on a server, as you confirm), connecting, how far. */
+    copyingStep: (name: string, from: string, step: string | null, howFar: string | null) => {
+      if (step === 'looking') return `Downloading ${quote(name)}: finding ${from}… It needs Kuraa open.`;
+      if (step === 'letting-in') return `Downloading ${quote(name)}: connecting to ${from}…`;
+      if (step === 'copying') return `Downloading ${quote(name)} from ${from}${howFar ? `: ${howFar}` : '…'}`;
+      if (step === 'opening') return `Opening ${quote(name)}…`;
+      return `Downloading ${quote(name)} from ${from}…`;
+    },
     copied: (name: string, backup?: string) => (backup
       ? `${quote(name)} is on this device now, copied from your backup at ${backup}.`
       : `${quote(name)} is on this device now, and syncs here.`),

@@ -101,7 +101,7 @@ export function writeTitle(view: Pick<EditorView, 'state' | 'dispatch'>, block: 
 
 /**
  * Put the header's block in the document whole (null: take it away), as a deliberate edit that the guard lets through,
- * and an undo step of its own (0532): a field a feature sets (Add cover, once one is found) is taken back alone.
+ * and an undo step of its own (0537): a field a feature sets (Add cover, once one is found) is taken back alone.
  */
 function writeBlock(view: Pick<EditorView, 'state' | 'dispatch'>, block: DocumentHeaderBlock, text: string | null): void {
   const { state } = view;

@@ -121,7 +121,7 @@ test('header art is set by chance, changed to one uploaded through the dialog fo
   }
 });
 
-test('Add cover pressed while an image is added: each is a step of its own for ⌘Z (0532)', async ({ page }) => {
+test('Add cover pressed while an image is added: each is a step of its own for ⌘Z (0537)', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {
     // A screenshot in the document already; an image pasted below it.

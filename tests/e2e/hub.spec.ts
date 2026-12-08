@@ -342,7 +342,7 @@ test('a workspace whose folder is gone is listed as such, and taken off the list
   }
 });
 
-test('a workspace given a key in Settings › You opens by it; none has one at first, and a number taken moves (0394)', async ({ page }) => {
+test('the workspaces open by their places in the order, the first by ⌃⌘1 in a browser on a Mac, and follow it as it is arranged (0532)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-keys-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {
@@ -355,32 +355,32 @@ test('a workspace given a key in Settings › You opens by it; none has one at f
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
-    // None at first: the key does nothing.
+    // Each has its key at first, by its place: Fieldwork, added second, by ⌃⌘2.
     await page.keyboard.press('Control+Meta+2');
-    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
 
+    // Shown beside each in Settings › You; moved first, Fieldwork takes ⌃⌘1.
     await openYourSettings(page);
-    const fieldwork = page.getByTestId('workspace-key:fieldwork');
-    const thesis = page.getByTestId('workspace-key:thesis');
-    await expect(fieldwork).toHaveValue('0');
-    await expect(fieldwork.locator('option[value="2"]')).toHaveText('⌃⌘2');
-    await fieldwork.selectOption('2');
-    // A number taken moves.
-    await thesis.selectOption('2');
-    await expect(fieldwork).toHaveValue('0');
-    await fieldwork.selectOption('3');
+    await expect(page.getByTestId('workspace-key:thesis')).toHaveText('⌃⌘1');
+    await expect(page.getByTestId('workspace-key:fieldwork')).toHaveText('⌃⌘2');
+    await page.getByTestId('workspace-up:fieldwork').click();
+    await expect(page.getByTestId('workspace-key:fieldwork')).toHaveText('⌃⌘1');
+    await expect(page.getByTestId('workspace-key:thesis')).toHaveText('⌃⌘2');
     await page.getByTestId('settings-close').click();
 
-    await page.keyboard.press('Control+Meta+3');
-    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
-    // Shown beside it in the workspaces' menu, and in the shortcuts sheet.
-    await page.getByTestId('workspace-switcher').click();
-    await expect(page.getByTestId('workspace:thesis')).toContainText('⌃⌘2');
-    await page.keyboard.press('Escape');
     await page.keyboard.press('Control+Meta+2');
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    // Shown beside it in the workspaces' menu, and in the shortcuts sheet.
+    await page.getByTestId('workspace-switcher').click();
+    await expect(page.getByTestId('workspace:fieldwork')).toContainText('⌃⌘1');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+Meta+1');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+    // No third workspace: its key does nothing.
+    await page.keyboard.press('Control+Meta+3');
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
     await page.keyboard.press('ControlOrMeta+/');
-    await expect(page.locator('.help-row', { hasText: 'Open Fieldwork' })).toContainText('⌃⌘3');
+    await expect(page.locator('.help-row', { hasText: 'Open Thesis' })).toContainText('⌃⌘2');
   } finally {
     await hub.close();
   }
@@ -420,6 +420,49 @@ test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
     expect(await menuOrder()).toEqual(['fieldwork', 'thesis', 'letters']);
+  } finally {
+    await hub.close();
+  }
+});
+
+test('at a phone\'s width (0294), another workspace chosen in the drawer leaves it open; a file opened from it still closes it', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-drawer-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const call = (path: string, body: object) => fetch(`${hub.url}${path}`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  for (const name of ['Thesis', 'Fieldwork']) expect((await call('/hub/api/workspaces', { kind: 'new', name })).status).toBe(201);
+  expect((await call('/w/thesis/api/files', { path: 'chapter.md', content: '---\ntitle: Chapter one\n---\n\nIt begins.\n' })).status).toBe(201);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    const show = page.getByTestId('show-navigation');
+    const scrim = page.getByTestId('nav-scrim');
+    // A file open in Thesis, so that each workspace's panes show something else.
+    await show.click();
+    await page.getByTestId('file:chapter.md').click();
+    await expect(page.getByTestId('editor')).toContainText('It begins.');
+    await expect(scrim).toHaveCount(0);
+
+    // Fieldwork chosen in the drawer: the drawer stays open, on Fieldwork.
+    await show.click();
+    await page.getByTestId('workspace-switcher').click();
+    await page.getByTestId('workspace:fieldwork').click();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await expect(scrim).toBeVisible();
+    // And back to Thesis, its file shown again behind it: still open.
+    await page.getByTestId('workspace-switcher').click();
+    await page.getByTestId('workspace:thesis').click();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await expect(page.getByTestId('editor')).toContainText('It begins.');
+    await expect(scrim).toBeVisible();
+    await expect(page.getByTestId('file:chapter.md')).toBeVisible();
+
+    // A file opened from it closes it, as before.
+    await page.getByTestId('file:chapter.md').click();
+    await expect(scrim).toHaveCount(0);
   } finally {
     await hub.close();
   }

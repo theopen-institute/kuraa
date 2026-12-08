@@ -9,8 +9,8 @@
 // from an invite link, or a folder opened. Where a layout opens it
 // (workspaceSync.ts), its own items (`more`: the person's views, 0429) below these,
 // apart, and Settings… at their foot, with them (0429, in place of the sidebar's ⚙).
-// A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
-// cloud storage service keeps says which (0103).
+// A host of one folder shows just that one. A workspace still opening says so, one being copied here how its copy
+// goes (finding your other device, connecting, how far), and one whose folder a cloud storage service keeps says which (0103).
 // Below the workspaces, in the same group (0500: no divider between them, through Add a workspace…), those you are in
 // that another computer of yours holds and this one does not (0376),
 // each by its name alone in grey italics (0496), downloaded here when chosen, asked first. Nothing is copied unasked. One whose computers
@@ -44,7 +44,7 @@ export interface WorkspaceMenuState {
    * see them; an item opening Add a workspace, where they are asked.
    */
   elsewhereAsk?: boolean;
-  /** A workspace's key (0394), where it was given one. */
+  /** A workspace's key (0532): one of the first nine's. */
   keyOf?: (w: HubWorkspace) => string | null;
   /** The open workspace not checked: the layout shows a place of its own, checked among its items (0429). */
   unchecked?: boolean;
@@ -90,7 +90,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       const icons = w.error ? [] : warning(w);
       const keys = s.keyOf?.(w);
       return {
-        label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
+        label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
         checked: !s.unchecked && w.id === s.current,
         run: () => act.switch(w.id),
         testid: `workspace:${w.id}`,

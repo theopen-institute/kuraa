@@ -1,4 +1,4 @@
-# 0532 · An edit undone alone
+# 0537 · An edit undone alone
 
 > Reported by the owner (2026-12-08): *"I clicked "add cover" and it automatically used the last image I created. I
 > did command z and it removed the cover (good) but it didn't replace the image it removed (bad)"*.

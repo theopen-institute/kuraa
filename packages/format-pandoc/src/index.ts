@@ -73,7 +73,7 @@ export const PANDOC_VERSION = 10;
  * Its merge's own version (merge.ts), bumped where the merge changes and the schema does not (0428 §8): devices tell
  * each other a type's merge as `id@mergeVersion`, here its `version` and this. Every type built on Pandoc's merges by
  * it, so each says it with its own version.
- * 1: the header merged by its fields, not its lines (0247, as amended in 0512).
+ * 1: the header merged by its fields, not its lines (0247, as amended in 0513).
  */
 const PANDOC_MERGE_VERSION = 1;
 

@@ -918,6 +918,59 @@ describe('equal members, and forks', () => {
     expect(await b.host.peers!.node.fetch(remote)).toBe(false);
   }, 60_000);
 
+  it('let someone only read, by their invite or an admin’s tick, through an ordinary group and rule (0508)', async () => {
+    const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+    dirs.push(people);
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const dirA = repo();
+    const a = await start(dirA, { person: ada });
+    expect((await a.host.peers!.people()).changers).toBe('everyone');
+    // A link for someone who only reads: those in the workspace now (Ada) chosen first, the link into the workspace alone.
+    const reading = await a.host.peers!.inviteLink({ hours: 24, once: true, changes: false });
+    expect(decodeLink(reading).grant?.group).toBe('workspace');
+    const chosen = await a.host.peers!.people();
+    expect(chosen).toMatchObject({ changers: 'chosen', changersGroup: 'can-change' });
+    expect(chosen.people.find((p) => p.id === ada.id)?.changes).toBe(true);
+    expect((await a.host.peers!.rules()).permissions).toContainEqual({ path: '', private: false, write: ['admins', 'group:can-change'], read: null });
+    // A link for someone who may change it puts them among the chosen; an admin's is never one who only reads.
+    expect(decodeLink(await a.host.peers!.inviteLink({ hours: 24, once: true })).grant?.group).toBe('can-change');
+    await expect(a.host.peers!.inviteLink({ hours: 24, once: true, role: 'admin', changes: false })).rejects.toThrow('An admin can always change');
+
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    signingKeys.set(dirB, crypto.keyPair());
+    await joinWorkspace({ dir: dirB, invitation: reading, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: bo, signing: signingKeys.get(dirB) });
+    const b = await start(dirB, { person: bo });
+    await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 15_000, 'Bo in the workspace');
+    expect((await a.host.peers!.people()).people.find((p) => p.id === bo.id)?.changes).toBe(false);
+    // On Bo's device: read only, told so with whom to ask; no file marked for it.
+    await until(async () => !(await b.host.peers!.access('notes.md')).canWrite, 15_000, 'read only on Bo’s device');
+    expect((await b.host.peers!.access('notes.md')).onlyReading).toEqual(['Ada']);
+    expect((await b.host.peers!.marks(['notes.md'])).files.get('notes.md')).toBeUndefined();
+    await expect(b.host.peers!.setChanges(bo.id, true)).rejects.toThrow();
+    await expect(a.host.peers!.setChanges(ada.id, false)).rejects.toThrow('An admin can always change');
+
+    // Ticked: Bo may change it.
+    await a.host.peers!.setChanges(bo.id, true);
+    await until(async () => (await b.host.peers!.access('notes.md')).canWrite, 15_000, 'Bo may change it');
+    // Everyone again: the rule gone, the group emptied (not shown among the groups).
+    await a.host.peers!.setChangers('everyone');
+    expect((await a.host.peers!.people()).changers).toBe('everyone');
+    expect((await a.host.peers!.rules()).groups.find((g) => g.name === 'can-change')?.entries ?? []).toEqual([]);
+    // Chosen again: the emptied group serves, everyone in it at once, so no one's say changed.
+    await a.host.peers!.setChangers('chosen');
+    const again = await a.host.peers!.people();
+    expect(again).toMatchObject({ changers: 'chosen', changersGroup: 'can-change' });
+    expect(again.people.every((p) => p.changes)).toBe(true);
+    // A Default permission of another shape: shown as set, and neither switch nor link changes it.
+    await a.host.peers!.setRule('', [ada.id]);
+    expect((await a.host.peers!.people()).changers).toBe('set');
+    await expect(a.host.peers!.setChanges(bo.id, false)).rejects.toThrow('Default permission');
+    await expect(a.host.peers!.inviteLink({ hours: 24, once: true, changes: false })).rejects.toThrow('Default permission');
+  }, 90_000);
+
   it('keep what someone may not change as it was (0066)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);

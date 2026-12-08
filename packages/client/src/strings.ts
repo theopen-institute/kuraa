@@ -885,6 +885,17 @@ export const S = {
     title: (workspace: string) => `Invite people to ${workspace}`,
     label: 'Invite people',
     about: 'Whoever joins can read and change everything in this workspace. Share links only with people you trust.',
+    /** With Can only read chosen (0508). */
+    aboutReading: 'Whoever joins can read everything in this workspace, and comment, but change nothing. Share links only with people you trust.',
+    /** What whoever joins may do (0508): change everything, or only read. */
+    whatTheyDo: 'What they can do',
+    canChange: 'Read and change',
+    onlyRead: 'Only read',
+    /** Asked before the first link for someone who only reads, where everyone could change everything until then (0508). */
+    readingFirst: 'From now on, only the people in this workspace now, and those you choose, can change it. Whoever joins by a link made before this one can only read, until you let them change things in Settings › Workspace › Permissions.',
+    readingFirstOk: 'Make the link',
+    /** Where the workspace's Default permission says who changes it in a way of its own (0508). */
+    changersSet: 'Who can change this workspace is set by its Default permission, in Settings › Workspace › Permissions.',
     asAdmin: 'Invite as an Administrator',
     adminAbout: 'An administrator can do more than read and change everything: they invite people, remove people and their computers, and say who may change each file or folder. Only the owner makes or unmakes administrators.',
     turnsOn: ' Making one turns on syncing for this workspace.',
@@ -1059,6 +1070,8 @@ export const S = {
   },
 
   access: {
+    /** Above each document, for someone who only reads the workspace (0508): the admins to ask. */
+    onlyReading: (admins: string[]) => `You can read this workspace, and comment, but not change it.${admins.length === 1 ? ` Ask ${admins[0]} if you should.` : admins.length ? ` Ask an admin (${admins.join(', ')}) if you should.` : ''}`,
     readOnly: (by: string[]) => (by.length ? `Only ${list(by)} can change this document. You can read it.` : 'You cannot change this document. You can read it.'),
     notKept: (date: string) => `Your changes of ${date} were not kept: you could not change this document by then. They are in its history.`,
     show: 'Show them',
@@ -1189,6 +1202,25 @@ export const S = {
     clashesAboutAdmin: 'Two changes made at the same time could not both count: the one that gives less counted. Make the other again to have it count.',
     redo: 'Make it again',
     redoTitle: 'Make the change that did not count again, now.',
+    /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
+    changers: 'Who can change things',
+    changersAbout: 'Everyone in the workspace, or only the people you choose. The others can read everything and comment, but whatever they change reaches no one else. Admins can always change things.',
+    everyone: 'Everyone',
+    chosen: 'Only people you choose',
+    canChange: 'Can change',
+    readsOnly: 'Reads only',
+    adminAlways: 'Admins can always change things.',
+    chosenAbout: 'People who join from now on can only read, unless their invite says they can change things.',
+    changersSet: 'Set by the Default permission below.',
+    /** Asked before choosing (0508): no one's say changes yet. */
+    toChosenAsk: 'Choose who can change this workspace? Everyone in it now still can, until you untick them. People who join from now on, by links made before too, can only read until you tick them.',
+    toChosen: 'Choose',
+    toEveryoneAsk: 'Let everyone in this workspace change everything in it, including those who only read now?',
+    toEveryone: 'Let everyone',
+    /** The group of those chosen, wherever it is named (0508), never by its own name. */
+    changersWords: 'whoever can change the workspace',
+    /** The Default permission's row, where it names those chosen. */
+    everythingChosen: 'Changed by the people chosen above, and admins.',
   },
 
   people: {

@@ -6,8 +6,12 @@
 // admin may do), as an admin, who may invite and remove others too (0066). Making one turns syncing on, if it was not. The links made here are
 // listed on a panel of their own, opened from a row, by what each is now (still
 // working, used, expired or revoked), to revoke; a link for one person says
-// whether it was used, and by whom.
+// whether it was used, and by whom. Whoever joins may change everything, or
+// only read it (0508: not among the people chosen to change it); the first link
+// for someone who only reads, where everyone could change everything, asks first,
+// as whoever joins by a link made before reads only after it.
 import { computed, onMounted, ref, shallowRef } from 'vue';
+import { askConfirm } from './ask.js';
 import type { ShareService } from '@kuraa-writer/platform-kit';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
 import { S } from './strings.js';
@@ -28,6 +32,15 @@ const EXPIRY = [
 ] as const;
 const expiry = ref(1);
 const asAdmin = ref(false);
+/** Whether whoever joins may change the workspace, or only read it (0508). */
+const may = ref<'change' | 'read'>('change');
+/** Who can change the workspace now (0508); whether you are an admin; syncing not on yet (no policy to read). */
+const changers = ref<'everyone' | 'chosen' | 'set'>('everyone');
+const admin = ref(true);
+const notSyncing = ref(true);
+/** The choice offered: to an admin, where the Default permission does not say who changes the workspace its own way. */
+const offersReading = computed(() => notSyncing.value || (admin.value && changers.value !== 'set'));
+const reading = computed(() => offersReading.value && may.value === 'read');
 /** Whether you may invite people as admins: the owner (0070). */
 const assignsAdmins = ref(false);
 const made = shallowRef<{ code: string; once: boolean; expires: number } | null>(null);
@@ -56,16 +69,23 @@ async function loadLinks() {
 }
 onMounted(() => {
   void loadLinks();
-  void props.api.peers().then((p) => (assignsAdmins.value = p.enabled ? p.people?.assignsAdmins ?? true : true), () => undefined);
+  void props.api.peers().then((p) => {
+    assignsAdmins.value = p.enabled ? p.people?.assignsAdmins ?? true : true;
+    notSyncing.value = !p.enabled || !p.people?.founded;
+    admin.value = p.enabled ? p.people?.admin ?? true : true;
+    changers.value = (p.enabled && p.people?.changers) || 'everyone';
+  }, () => undefined);
 });
 
 async function create() {
+  if (reading.value && changers.value === 'everyone' && !notSyncing.value && !(await askConfirm(S.invite.readingFirst, S.invite.readingFirstOk))) return;
   busy.value = true;
   error.value = null;
   copied.value = false;
   words.value = false;
   try {
-    const r = await props.api.createLink({ hours: EXPIRY[expiry.value]!.hours, once: forWhom.value === 'one', role: asAdmin.value && forWhom.value === 'one' ? 'admin' : 'member' });
+    const r = await props.api.createLink({ hours: EXPIRY[expiry.value]!.hours, once: forWhom.value === 'one', role: asAdmin.value && forWhom.value === 'one' && !reading.value ? 'admin' : 'member', changes: !reading.value });
+    if (reading.value) changers.value = 'chosen';
     made.value = { code: r.link, once: r.once, expires: r.expires };
     await loadLinks();
   } catch (e) {
@@ -145,7 +165,7 @@ function escape() {
     <div v-else class="modal naming invite" data-testid="invite">
       <h2 id="invite-title">{{ S.invite.title(workspace) }}</h2>
       <p class="naming-hint">
-        {{ S.invite.about }}<template v-if="!syncing && !made">{{ S.invite.turnsOn }}</template>
+        {{ reading ? S.invite.aboutReading : S.invite.about }}<template v-if="!syncing && !made">{{ S.invite.turnsOn }}</template>
       </p>
 
       <template v-if="!made">
@@ -153,6 +173,15 @@ function escape() {
           <button type="button" :class="{ active: forWhom === 'one' }" :aria-pressed="forWhom === 'one'" data-testid="invite-once" @click="forWhom = 'one'">{{ S.invite.one }}</button>
           <button type="button" :class="{ active: forWhom === 'anyone' }" :aria-pressed="forWhom === 'anyone'" data-testid="invite-anyone" @click="forWhom = 'anyone'">{{ S.invite.anyone }}</button>
         </div>
+        <!-- Changing everything, or only reading (0508); an admin, who always can change things, only with the first. -->
+        <div v-if="offersReading" class="field">
+          <span id="invite-may">{{ S.invite.whatTheyDo }}</span>
+          <div class="segmented" role="group" aria-labelledby="invite-may">
+            <button type="button" :class="{ active: may === 'change' }" :aria-pressed="may === 'change'" data-testid="invite-can-change" @click="may = 'change'">{{ S.invite.canChange }}</button>
+            <button type="button" :class="{ active: may === 'read' }" :aria-pressed="may === 'read'" data-testid="invite-only-read" @click="may = 'read'">{{ S.invite.onlyRead }}</button>
+          </div>
+        </div>
+        <p v-else-if="admin && changers === 'set'" class="naming-hint" data-testid="invite-changers-set">{{ S.invite.changersSet }}</p>
         <label class="field">
           <span>{{ S.invite.expires }}</span>
           <select v-model="expiry" data-testid="invite-expiry">
@@ -160,7 +189,7 @@ function escape() {
           </select>
         </label>
         <!-- An admin by a link for one person only (0112). -->
-        <label v-if="assignsAdmins && forWhom === 'one'" class="check">
+        <label v-if="assignsAdmins && forWhom === 'one' && !reading" class="check">
           <input v-model="asAdmin" type="checkbox" data-testid="invite-admin">
           <span>{{ S.invite.asAdmin }}<HelpTip :text="S.invite.adminAbout" :about="S.invite.asAdmin" /></span>
         </label>

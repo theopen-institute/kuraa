@@ -396,7 +396,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const node = new PeerNode({
-    dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log,
+    dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     person: o.person, vouched: o.vouched, heldByServer: o.heldByServer, present: o.present, signing: o.signing, revokedFile: o.revokedFile, personFile: o.personFile, computer: o.computer,
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
   });

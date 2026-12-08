@@ -72,6 +72,12 @@ export interface NodeOptions {
   /** Joining: any device the link's maker vouches for lets this one in. */
   joining?: boolean;
   /**
+   * Copying a workspace of yours from another device (copyFromDevice, 0376): no base opened or made (0504) until it
+   * goes on as its host's (becomeMember), by when it holds the workspace's records, the `base` record among them. An
+   * owner's device copying one otherwise made a base of its own before that record came.
+   */
+  copying?: boolean;
+  /**
    * Joining by a link that does not carry the workspace's secret (0050): the
    * workspace, the topic to look its members up by, and the devices to dial
    * (the link's maker, and those it came in through). The secret comes with the
@@ -893,7 +899,7 @@ export class PeerNode {
    * device was being let in are answered now, as a member.
    */
   async becomeMember(o: MemberOptions, events: NodeEvents): Promise<void> {
-    Object.assign(this.o, o, { joining: false, ticket: undefined });
+    Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
     await this.self.syncPerson();
     // The members the join learned of: just paired, so dialled.
@@ -1238,8 +1244,8 @@ export class PeerNode {
 
   /** The base opened, or made, and given the records it lacks (0504): after records taken or made here. */
   private keepBase(): void {
-    // Not while joining: the host that starts after opens it (one program at a time holds a base).
-    if (!this.closing && !this.o.joining) void this.keeping.ensure().catch((e: Error) => this.logUnlessClosing(e));
+    // Not while joining, nor copying: the host that starts after opens it (one program at a time holds a base).
+    if (!this.closing && !this.o.joining && !this.o.copying) void this.keeping.ensure().catch((e: Error) => this.logUnlessClosing(e));
   }
 
   private async heard(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {

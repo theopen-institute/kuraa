@@ -99,7 +99,7 @@ fn only(app: &AppHandle, webview: &Webview, allowed: &[Page]) -> Result<(), Stri
 const OWN: &[Page] = &[Page::App, Page::Hub];
 const ANY: &[Page] = &[Page::App, Page::Hub, Page::Joined];
 
-/// Open a folder (the launcher's Open folder…; the menu's, where the page does not do it).
+/// Open a folder (the launcher's Open folder…).
 #[tauri::command]
 pub async fn open_folder(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, OWN)?;

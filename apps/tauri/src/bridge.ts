@@ -123,10 +123,9 @@ if (isAppPage || config) {
           updateAnyway: () => void invoke('update_anyway'),
         }
       : {}),
-    // The app's own menus' Settings (its menu bar icon's, 0244) and Open Folder (⌘O): the page does them. Kuraa's own
-    // items in its menu bar are the System menu bar component's (0369, step 4).
+    // The app's own menus' Settings (its menu bar icon's, 0244): the page does it. Kuraa's own items in its menu bar
+    // (Add a workspace… among them) are the System menu bar component's (0369, step 4).
     onPreferences: (show) => listen('preferences', () => show()),
-    onOpenFolder: (show) => listen('open-folder', () => show()),
   };
   Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
 }

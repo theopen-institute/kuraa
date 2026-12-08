@@ -51,6 +51,7 @@ import { useYou, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
+import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
@@ -852,7 +853,6 @@ useAppKeys({
   openSettings: () => openSettings(),
   toggleHelp,
   newDocument: () => newDocument(),
-  openFolder: () => openFolder(),
   toggleBeside: () => toggleBeside(),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
@@ -1260,6 +1260,11 @@ const { commandList } = useAppCommands({
   stillThere,
   newDocumentKeys: () => newDocumentKeys[0],
   newDocument: () => newDocument(),
+  canAddWorkspace: () => canAdd.value,
+  // Not under a dialog: a workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
+  addWorkspace: () => {
+    if (!dialogOpen()) addingWorkspace.value = true;
+  },
   goTab: (dir) => goTab(dir),
   toggleBeside: () => toggleBeside(),
   closeTab: (group, tab) => closeTab(group, tab),

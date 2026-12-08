@@ -114,6 +114,8 @@ export const S = {
   commands: {
     documentGroup: 'The open document',
     newDocument: 'New document',
+    /** File › Add a workspace… in the desktop app: the dialog's three ways (a new folder, an existing one, joined). */
+    addWorkspace: 'Add a workspace…',
     /** Edit › Undo and Redo (0398): the text's where it is typed, else the files' (0397). */
     undo: 'Undo',
     redo: 'Redo',

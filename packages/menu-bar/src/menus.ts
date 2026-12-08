@@ -1,5 +1,5 @@
 // Where each of Kuraa's commands goes in the app's menu bar (0369, step 4): the core's each in the menu a computer's
-// app has it in (Settings in the app's menu, New Document in File, the sidebar and a pane beside in View, Back and
+// app has it in (Settings in the app's menu, New Document and Add a workspace… in File, the sidebar and a pane beside in View, Back and
 // Forward in Go, the shortcuts in Help, what is done to the open document in Document); every component's in Tools,
 // each component's together. Only what can be done now is there (`commandList`), so the menus change with it.
 import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa-writer/page-kit';
@@ -9,6 +9,7 @@ import { S } from './strings.js';
 const PLACE: { readonly [id: string]: string } = {
   'core:settings': 'app',
   'core:new-document': 'file',
+  'core:add-workspace': 'file',
   'core:close-tab': 'file',
   // In place of the webview's own (0398): the text's undo where it is typed, else the files'.
   'core:undo': 'edit',

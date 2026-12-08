@@ -309,10 +309,12 @@ test('opens folders with the system’s dialog: from the page, from the menu, an
     await typeAtEnd(app, 'Light rain', ' Opened with the dialog.');
     await expect.poll(() => read(plain), { timeout: 10_000 }).toContain('Opened with the dialog.');
 
-    // File › Open Folder… (⌘O): the page does it, through the hub, with the system's dialog.
+    // File › Add a workspace… (0487): the page's dialog, its existing folder chosen with the system's dialog.
     const repo = makeRepo();
     await app.answerFolder(repo);
-    await app.menu('open');
+    await app.menu('kuraa:core:add-workspace');
+    await click(app, 'add-workspace-folder');
+    await click(app, 'add-workspace-submit');
     await app.waitFor(inPage(`return $t('workspace-name')?.textContent.trim() === ${JSON.stringify(basename(repo))};`));
 
     // Leaving goes to the launcher, this app's hub stopped; its Open folder… asks with the system's own question.

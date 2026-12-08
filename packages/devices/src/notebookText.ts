@@ -3,7 +3,7 @@
 // the text was last in step made edits of the notebook's characters, by their ids.
 //
 // - The body is read by a Markdown reader (mdast's, with GFM's tables, struck words,
-//   task lists and footnotes: the reader the editor's own format builds on, 0518), as
+//   task lists and footnotes: the reader the editor's own format builds on, 0519), as
 //   bringing a notebook in writes it (the reMarkable component's notebook.ts): pages
 //   between rules (`---` between blank lines), a paragraph a block or a list's item, in
 //   its style (`# ` a heading, a paragraph all `**…**` bold, `- ` a bullet, an item

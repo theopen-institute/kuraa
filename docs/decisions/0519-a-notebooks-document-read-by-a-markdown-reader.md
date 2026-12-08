@@ -1,4 +1,4 @@
-# 0518 · A linked notebook's document read by a Markdown reader
+# 0519 · A linked notebook's document read by a Markdown reader
 
 > Found by a read-only review of the libraries Kuraa uses (2026-12-08), fix approved by the owner. Changes how
 > [0252](0252-a-tablets-pages-written-from-kuraa.md) step 5 reads a linked notebook's document back, and what Devices

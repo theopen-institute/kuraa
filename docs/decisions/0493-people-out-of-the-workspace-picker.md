@@ -2,6 +2,8 @@
 
 > Asked by the owner (2026-12-08): *"Don't show user lists in the workspace picker. Access to that should be in the top
 > menu and settings only."*
+> Then: *"also, make sure there's no divider bar between the existing workspaces and the remote ones. It should be a
+> continuous group from the first workspace through the "Add a new workspace" line"*
 
 **Status: asked for by the owner; built.** It changes [0479](0479-several-people-signed-in-at-once.md)'s *the same
 under your name in the page's header menu, on every device* (its step 5 and step 6). Nothing in the host or the shells
@@ -17,6 +19,9 @@ a phone's one window to them), then **Sign in someone else…**, above Settings�
 
 - **The workspace picker lists workspaces alone**, with your views (0429), Add a workspace… and Settings…, as before
   0479. No one signed in, and no Sign in someone else….
+- **One group, from the first workspace through Add a workspace…**: no divider between the workspaces here and those
+  offered from your other computers (0376), nor above the line saying your settings are still arriving (0461) or the
+  one asking your other devices (0467). Your views and Settings… stay apart below it.
 - **Settings › You has them**, beside **Sign out…** (0402, 0484), under your devices (or in a section of their own where
   no devices are listed): everyone signed in, where several are, you tagged and each other with **Show** (their window
   brought forward on a computer, their page in this window on a phone); then **Sign in someone else…** beside Sign

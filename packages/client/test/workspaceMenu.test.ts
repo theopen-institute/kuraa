@@ -57,14 +57,14 @@ describe('the workspaces menu', () => {
     expect(pressed).toEqual(['b', 'a']);
   });
 
-  it('offers, apart below them, your workspaces on your other computers (0376), each copied here when chosen; none where nothing may be added', () => {
+  it('offers, below them in the same group (0493: no divider), your workspaces on your other computers (0376), each copied here when chosen; none where nothing may be added', () => {
     const opened: string[] = [];
     const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook', 'iPhone'] }];
     const items = menu([], { elsewhere, opened });
     const offered = items.find((i) => i.testid === 'workspace-yours:f00dfeedf00dfeed')!;
     expect(items.indexOf(offered)).toBe(workspaces.length);
     expect(offered.label).toBe('Copy “Grant” here from MacBook or iPhone…');
-    expect(offered.divided).toBe(true);
+    expect(offered.divided).toBeFalsy();
     offered.run();
     expect(opened).toEqual(['f00dfeedf00dfeed']);
     expect(menu([], { elsewhere, canAdd: false }).some((i) => i.testid?.startsWith('workspace-yours:'))).toBe(false);
@@ -97,9 +97,10 @@ describe('the workspaces menu', () => {
     const items = menu([], { elsewhere, elsewhereNote: note });
     const line = items.find((i) => i.testid === 'workspace-yours-note')!;
     expect(items.indexOf(line)).toBe(workspaces.length + 1);
-    expect(line).toMatchObject({ label: note, disabled: true, note: true, divided: false });
-    // With none offered, the line starts the group itself.
-    expect(menu([], { elsewhereNote: note }).find((i) => i.testid === 'workspace-yours-note')!.divided).toBe(true);
+    expect(line).toMatchObject({ label: note, disabled: true, note: true });
+    expect(line.divided).toBeFalsy();
+    // With none offered, still no divider: one group from the first workspace through Add a workspace… (0493).
+    expect(menu([], { elsewhereNote: note }).find((i) => i.testid === 'workspace-yours-note')!.divided).toBeFalsy();
     expect(menu([], { elsewhere, elsewhereNote: note, canAdd: false }).some((i) => i.testid === 'workspace-yours-note')).toBe(false);
   });
 

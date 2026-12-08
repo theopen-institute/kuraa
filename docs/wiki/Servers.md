@@ -183,7 +183,10 @@ kuraa.example.org {
 ```
 
 `--web-port` and `--web-host` say where it listens; `--web-origin`, where its pages are if not
-`https://<domain>`; `--trust-proxy`, a proxy on another computer; `--name`, what it is called to
+`https://<domain>`; `--trust-proxy`, a proxy on another computer, by its address or a range
+(`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
+address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
+one by its /64); `--name`, what it is called to
 people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).

@@ -25,6 +25,8 @@ import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
 import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, verifyHex, vouchMessage, type Hub, type KeyPair } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
+import ipaddr from 'ipaddr.js';
+import proxyaddr from 'proxy-addr';
 import type { Seats, SeatEntry, Session } from './seats.js';
 import type { PushRelay } from './push.js';
 import { SESSION_MOST_MS } from './seats.js';
@@ -39,7 +41,10 @@ export interface WebOptions {
   port: number;
   /** Its certificate and key, for HTTPS; none: plain HTTP, behind a proxy that does HTTPS (or on localhost). */
   tls?: SecureContextOptions | null;
-  /** Addresses of the proxy in front of it: the client's address taken from X-Forwarded-For only from these. Default: this computer. */
+  /**
+   * Addresses of the proxy in front of it, or ranges of them (10.0.0.0/8; proxy-addr's names too: loopback,
+   * linklocal, uniquelocal): the client's address taken from X-Forwarded-For only from these. Default: this computer.
+   */
   trustProxy?: string[];
   /** The built web client: the app, and the sign-in page (auth.html). */
   staticDir: string;
@@ -77,7 +82,8 @@ const TOO_OLD = 'That code is more than two minutes old. Approve only a browser 
 const TRIES_A_MINUTE = 60;
 /**
  * The most codes, passkeys' questions and sign-ups waiting at once, and addresses counted: past it, the one waiting
- * longest is let go of. Each address is limited (TRIES_A_MINUTE); many addresses (IPv6 gives anyone thousands) are not.
+ * longest is let go of. Each address is limited (TRIES_A_MINUTE), an IPv6 one by its /64 (IPv6 gives anyone thousands
+ * in one); many networks are not.
  */
 const PENDING_MOST = 10_000;
 
@@ -156,8 +162,16 @@ export class Web {
   private timer: NodeJS.Timeout | null = null;
   address: AddressInfo | null = null;
 
+  /** The proxies whose word for a client's address is taken (proxy-addr): those named, or this computer. */
+  private readonly trusted: (addr: string, i: number) => boolean;
+
   constructor(private readonly o: WebOptions) {
     o.seats.onSessionsEnded((seat) => this.endSockets(seat));
+    try {
+      this.trusted = proxyaddr.compile(o.trustProxy?.length ? o.trustProxy : ['loopback']);
+    } catch (e) {
+      throw new Error(`--trust-proxy takes addresses and ranges (192.0.2.7, 10.0.0.0/8, fd00::/8, loopback), not ${(e as Error).message.replace(/^invalid IP address: /, '')}`, { cause: e });
+    }
   }
 
   private log(m: string): void {
@@ -238,21 +252,31 @@ export class Web {
     for (const [k, t] of this.tries) if (now - t.since > 60_000) this.tries.delete(k);
   }
 
-  /** The address a request came from: the proxy's word for it, only from a proxy named (or on this computer). */
+
+  /**
+   * The address a request came from: the proxy's word for it (X-Forwarded-For), only from a proxy named (addresses or
+   * ranges, `--trust-proxy`) or on this computer, and through a chain of them, each naming the one before.
+   */
   private clientOf(req: IncomingMessage): string {
     const direct = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
-    const trusted = this.o.trustProxy ?? ['127.0.0.1', '::1'];
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string' && trusted.includes(direct)) {
-      const first = forwarded.split(',').pop()!.trim();
-      if (isIP(first)) return first;
-    }
-    return direct;
+    const said = proxyaddr(req, this.trusted).replace(/^::ffff:/, '');
+    return isIP(said) ? said : direct;
+  }
+
+  /**
+   * What an address is counted by (TRIES_A_MINUTE): itself, or for IPv6 its /64, which one network is given whole, so
+   * that a device's thousands of addresses count as one (0492).
+   */
+  private static countedAs(who: string): string {
+    if (!ipaddr.IPv6.isValid(who) || ipaddr.IPv4.isValid(who)) return who;
+    const v6 = ipaddr.IPv6.parse(who);
+    if (v6.isIPv4MappedAddress()) return v6.toIPv4Address().toString();
+    return `${ipaddr.IPv6.networkAddressFromCIDR(`${v6.toString()}/64`).toString()}/64`;
   }
 
   /** Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up). */
   private tooOften(req: IncomingMessage): boolean {
-    const who = this.clientOf(req);
+    const who = Web.countedAs(this.clientOf(req));
     const now = Date.now();
     const t = this.tries.get(who);
     if (!t || now - t.since > 60_000) {

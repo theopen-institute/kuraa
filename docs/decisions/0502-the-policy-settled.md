@@ -61,11 +61,31 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
   the owner's, naming the old one and how far it was settled, the operations held of it carried over in their order,
   and every device moving to it on the owner's word. Not tried yet.
 
+- **What `apply` is told of settling: not enough to judge by** (`indexed-flag.mjs`). Each node comes with its causal
+  heads and an `indexed` flag, but the flag says only how it stood when applied: a change applied unsettled is not
+  applied again when it is settled. So "judged as made at the settled point" cannot be read from Autobase's settling in
+  `apply`; it must follow from what `apply` is given (the order, each change's heads), or from entries of our own.
+- **On Bare, and on every platform** (`bare-smoke.cjs`, bare-runtime 1.39 as host-bare has it): Autobase writes,
+  settles and reads again after reopening. Its native addons (rocksdb-native, sodium-native) ship builds for macOS,
+  Windows, Linux, iOS (device and simulator) and Android; sodium-native the host has already. RocksDB is new: about
+  17 MB a platform before compression.
+- **Dishonest indexers** (from Autobase's and Hypercore's code, not tried): they cannot make or alter a change (each
+  device signs its own log) nor make a device judge one otherwise (each runs our rules). They can settle early, stop
+  settling, or never take in one device's changes, which then take effect unsettled. Two histories signed by them,
+  shown to two devices, are found as soon as those meet: Hypercore freezes the log (*two conflicting signatures*), and
+  settling stops, for the owner to begin again. The indexers being the owner's devices and servers, this is accepted.
+
 ## What the spike answers next
 
-- Our randomized policy histories (policy.md's *What always holds*) through an Autobase with our rules as `apply`,
-  all still holding, plus: nothing settled changes.
+- **How a change is judged**, one of:
+  - **In the order alone**: each change judged by everything before it in Autobase's order, settled or not. Restrictive
+    wins (0078) and "each judged by its own past" go: two changes at the same time are ordered by Autobase (the same
+    on every device, by no merit), and a change not allowed where it falls is refused, shown as clashes are now.
+  - **Restrictive wins within a window of our own**: the indexers append checkpoints of our own (`apply` sees them,
+    as it does not Autobase's acknowledgements); a change whose past lacks a checkpoint before it in the order is
+    judged as made at that checkpoint; changes between two checkpoints, neither in the other's past, as now.
+- Our randomized policy histories through an Autobase with that `apply`, *What always holds* restated for it, plus:
+  nothing settled changes.
 - Beginning again, as above.
-- What a dishonest majority of indexers could do, beyond settling early.
 - Autobase's storage (Corestore, a native addon) in the desktop app, on Bare on phones, and in a browser seat.
 - Moving a workspace's records over: one protocol break, every device updated together.

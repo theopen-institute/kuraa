@@ -1252,6 +1252,12 @@ describe('equal members, and forks', () => {
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'budget.md', content: '# Budget\n' }) })).status).toBe(201);
     expect((await api(a, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'budget.md', to: 'plans/budget.md' }) })).status).toBe(200);
     expect(a.host.spaceOf('plans/budget.md')).toBe(a.host.spaceOf('plans/fiesta.md'));
+
+    // Everything in the workspace (''), through the dialog's routes: read, and given who changes it.
+    expect((await api(a, '/api/permissions?path=')).status).toBe(200);
+    const everything = await api(a, '/api/permissions', { method: 'POST', body: JSON.stringify({ path: '', write: [ada.id] }) });
+    expect(everything.status).toBe(200);
+    expect((await everything.json()).own).toMatchObject({ write: [ada.id] });
   });
 
   it('take a member’s work, and name it by the person whose it is', async () => {

@@ -62,6 +62,14 @@ epigraph is set to the right, its last paragraph saying whose it is. The file ke
 (`::: {.callout-note}`, `::: {#thm-line name="Line"}`), and every render draws them as the editor does
 ([decision 0498](../decisions/0498-callouts-theorems-proofs-and-epigraphs.md)).
 
+What the document makes from itself can be put where you want it: `::: references` and Enter for the works cited
+(`::: {#refs}` in the file), `::: contents` for its headings, `::: figures` and `::: tables` for its numbered figures
+and tables, `::: glossary` for a glossary. Each is shown in place as it will be rendered (a click on an entry goes to
+it), under its title: what you write in it, else *Contents*, *References* and so on, unless a heading is just before it.
+A glossary holds terms and their meanings, typed as a term on its line and then `: ` at the start of the next; renders
+sort them, and `@gls-mean-free-path` refers to one by its words
+([decision 0499](../decisions/0499-references-contents-and-glossary-where-written.md)).
+
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks

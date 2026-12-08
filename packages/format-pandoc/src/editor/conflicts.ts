@@ -12,6 +12,7 @@ import { isConflictAttrs, isOriginalAttrs, isVersionAttrs } from '../merge.js';
 import { classesOf } from '../looks.js';
 import { hasClass } from '../attributes.js';
 import { BlockDivView, hasBlockView } from './blockdivs.js';
+import { MadeView, isListed } from './made.js';
 
 const DIV = 'fenced_div';
 
@@ -250,7 +251,7 @@ class PlainDivView implements NodeView {
   }
   update(node: PMNode): boolean {
     const attrs = String(node.attrs.attrs);
-    if (node.type.name !== DIV || isConflictAttrs(attrs) || isVersionAttrs(attrs) || isOriginalAttrs(attrs) || hasClass(attrs, 'columns') || hasClass(attrs, 'column') || hasBlockView(attrs)) return false;
+    if (node.type.name !== DIV || isConflictAttrs(attrs) || isVersionAttrs(attrs) || isOriginalAttrs(attrs) || hasClass(attrs, 'columns') || hasClass(attrs, 'column') || hasBlockView(attrs) || isListed(attrs)) return false;
     this.show(attrs);
     return true;
   }
@@ -271,6 +272,8 @@ export function conflictViews(readOnly: boolean, ctx?: EditorContext): Record<st
       }
       // Callouts and theorems (0498): a line saying what each is over its text.
       if (hasBlockView(attrs)) return new BlockDivView(node, view, getPos, ctx, readOnly);
+      // References, contents and lists where they are written (0499): their title, then what the document makes.
+      if (isListed(attrs)) return new MadeView(node, view, getPos, ctx);
       return new PlainDivView(node);
     },
   };

@@ -10,6 +10,15 @@
 //
 // The title's colour is a colour class (`.blue`), given its look by looks.ts, which runs after. The callouts and their
 // colours are format-pandoc's divs.ts's (the editor's), kept the same by a test.
+//
+// And what the document makes where it is written (0499; the lists of figures and tables are crossrefs.ts's):
+//
+//   contents    `::: toc`: its headings, levels 1 to 3, not those `.unlisted` nor in a made div; in HTML, EPUB and
+//               Word a list of links, in a PDF Typst's outline (with page numbers);
+//   references  `::: {#refs}`: Pandoc's citeproc puts the bibliography there; what it holds, its title, put before it;
+//   a glossary  `::: glossary`: its definition list's terms in alphabetical order.
+//
+// One with nothing in it and no heading before it is given the title the editor shows: Contents, References.
 import { DEFAULT_COLOURS } from '@kuraa-writer/theme-kit';
 import type { LayoutFormat } from './layout.js';
 
@@ -93,15 +102,82 @@ function epigraph(attr: Attr, inner: Block[], format: LayoutFormat): Block[] {
   return [{ t: 'Div', c: [attr, [{ t: 'BlockQuote', c: body }]] }];
 }
 
-function blocks(list: Block[], format: LayoutFormat): Block[] {
-  return list.flatMap((b) => block(b, format));
+const MADE = ['toc', 'lof', 'lot', 'glossary'];
+const isMade = (a: Attr) => a[0] === 'refs' || MADE.some((c) => a[1].includes(c));
+const plain = (inlines: Inline[]): string => inlines.map((i) => (i.t === 'Str' ? String(i.c) : i.t === 'Space' || i.t === 'SoftBreak' ? ' ' : i.t === 'Note' ? '' : Array.isArray(i.c) ? plain((i.c as unknown[]).filter((x): x is Inline[] => Array.isArray(x) && x.every((y) => y && typeof y === 'object' && 't' in (y as object))).flat()) : '')).join('');
+const title = (text: string, listed: boolean): Block => ({ t: 'Header', c: [1, ['', listed ? ['unnumbered'] : ['unnumbered', 'unlisted'], []], words(text)] });
+
+interface Heading { id: string; level: number; text: Inline[] }
+
+/** The headings for the contents: levels 1 to 3, not `.unlisted`, not in a made div. */
+function headingsOf(list: Block[], out: Heading[] = []): Heading[] {
+  for (const b of list) {
+    if (b.t === 'Header') {
+      const [level, attr, text] = b.c as [number, Attr, Inline[]];
+      if (level <= 3 && attr[0] && !attr[1].includes('unlisted')) out.push({ id: attr[0], level, text: (JSON.parse(JSON.stringify(text)) as Inline[]).filter((x) => x.t !== 'Note') });
+    } else if (b.t === 'Div') {
+      // Not a callout's: a heading it starts with is its title.
+      const [attr, inner] = b.c as [Attr, Block[]];
+      if (!isMade(attr) && !attr[1].some((c) => c.startsWith('callout-'))) headingsOf(inner, out);
+    }
+  }
+  return out;
 }
 
-function block(b: Block, format: LayoutFormat): Block[] {
+/** The contents as a list of links, each level a list in its parent's item. */
+function contents(heads: Heading[]): Block | null {
+  if (!heads.length) return null;
+  const top = Math.min(...heads.map((h) => h.level));
+  const build = (from: number, level: number): [Block[][], number] => {
+    const items: Block[][] = [];
+    let i = from;
+    while (i < heads.length && heads[i]!.level >= level) {
+      const h = heads[i]!;
+      if (h.level > level && items.length) {
+        const [sub, next] = build(i, h.level);
+        items.at(-1)!.push({ t: 'BulletList', c: sub });
+        i = next;
+        continue;
+      }
+      items.push([{ t: 'Plain', c: [{ t: 'Link', c: [['', [], []], h.text, [`#${h.id}`, '']] }] }]);
+      i++;
+    }
+    return [items, i];
+  };
+  return { t: 'BulletList', c: build(0, top)[0] };
+}
+
+/** What the document makes, where it is written; its title, else the editor's where it has none. */
+function made(attr: Attr, inner: Block[], format: LayoutFormat, before: Block | undefined, heads: Heading[]): Block[] {
+  const untitled = !inner.length && before?.t !== 'Header';
+  if (attr[0] === 'refs') {
+    // citeproc fills the div; what it held goes before it.
+    return [...(untitled ? [title('References', true)] : []), ...inner, { t: 'Div', c: [attr, []] }];
+  }
+  if (attr[1].includes('toc')) {
+    const list = format === 'pdf' ? rawBlock('#outline(title: none, depth: 3)') : contents(heads);
+    return [{ t: 'Div', c: [attr, [...(untitled ? [title('Contents', false)] : []), ...inner, ...(list ? [list] : [])]] }];
+  }
+  if (attr[1].includes('glossary')) {
+    // Its terms in alphabetical order, each with its meanings.
+    const sorted = inner.map((b) => (b.t === 'DefinitionList'
+      ? { t: 'DefinitionList', c: [...(b.c as [Inline[], Block[][]][])].sort((x, y) => plain(x[0]).localeCompare(plain(y[0]), undefined, { sensitivity: 'base' })) }
+      : b));
+    return [{ t: 'Div', c: [attr, sorted] }];
+  }
+  return [{ t: 'Div', c: [attr, inner] }];
+}
+
+function blocks(list: Block[], format: LayoutFormat, heads: Heading[]): Block[] {
+  return list.flatMap((b, i) => block(b, format, heads, list[i - 1]));
+}
+
+function block(b: Block, format: LayoutFormat, heads: Heading[], before?: Block): Block[] {
   switch (b.t) {
     case 'Div': {
       const [attr, inner0] = b.c as [Attr, Block[]];
-      const inner = blocks(inner0, format);
+      const inner = blocks(inner0, format, heads);
+      if (isMade(attr)) return made(attr, inner, format, before, heads);
       const type = attr[1].map((c) => /^callout-(\w+)$/.exec(c)?.[1]).find((t) => t && t in CALLOUTS);
       if (type) return callout(attr, inner, type, format);
       if (attr[1].includes('proof')) return proof(attr, inner, format);
@@ -109,19 +185,19 @@ function block(b: Block, format: LayoutFormat): Block[] {
       return [{ t: 'Div', c: [attr, inner] }];
     }
     case 'BlockQuote':
-      return [{ t: 'BlockQuote', c: blocks(b.c as Block[], format) }];
+      return [{ t: 'BlockQuote', c: blocks(b.c as Block[], format, heads) }];
     case 'BulletList':
-      return [{ t: 'BulletList', c: (b.c as Block[][]).map((item) => blocks(item, format)) }];
+      return [{ t: 'BulletList', c: (b.c as Block[][]).map((item) => blocks(item, format, heads)) }];
     case 'OrderedList': {
       const c = b.c as [unknown, Block[][]];
-      return [{ t: 'OrderedList', c: [c[0], c[1].map((item) => blocks(item, format))] }];
+      return [{ t: 'OrderedList', c: [c[0], c[1].map((item) => blocks(item, format, heads))] }];
     }
     default:
       return [b];
   }
 }
 
-/** pandoc's tree with its callouts, proofs and epigraphs given their look in the format. */
+/** pandoc's tree with its callouts, proofs and epigraphs given their look in the format, and what it makes made. */
 export function shapeBlocks(tree: { blocks?: Block[] }, format: LayoutFormat): void {
-  if (Array.isArray(tree.blocks)) tree.blocks = blocks(tree.blocks, format);
+  if (Array.isArray(tree.blocks)) tree.blocks = blocks(tree.blocks, format, headingsOf(tree.blocks));
 }

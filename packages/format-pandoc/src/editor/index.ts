@@ -28,6 +28,7 @@ import { markerPlugin } from './markers.js';
 import { texDefinitions } from './math.js';
 import { crossrefPlugin } from './crossrefs.js';
 import { divOnEnter } from './blockdivs.js';
+import { definitionEnter, definitionRule } from './deflists.js';
 
 export { arrangeNotes } from './notes.js';
 export { pandocHeaderFields } from '../header.js';
@@ -193,6 +194,8 @@ function markdownRules(schema: Schema, ext: PandocEditorExtension): InputRule[] 
   const rules: (InputRule | null)[] = [
     textblockTypeInputRule(/^(#{1,6})\s$/, n.heading!, (x) => ({ level: x[1]!.length })),
     wrappingInputRule(/^\s*>\s$/, n.blockquote!),
+    // A term, then `: ` on the next line: a definition list (0499, ./deflists.ts).
+    definitionRule(schema),
     // In an empty item of the other kind of list: that item, as this kind (./lists.ts).
     ...listRules(schema),
     // "[ ] " or "[x] " at the start of a list item: a task (./tasks.ts).
@@ -267,7 +270,7 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
     'Mod-Alt-c': setBlockType(n.code_block!),
     'Mod-Alt-t': insertTable,
     ...notes.keys,
-    Enter: chainCommands(...(notes.enter ? [notes.enter] : []), fenceOnEnter(schema, ext), columnsOnEnter, divOnEnter, mathOnEnter(schema), ...tableEnter, splitTask(splitListItem(n.list_item!))),
+    Enter: chainCommands(...(notes.enter ? [notes.enter] : []), fenceOnEnter(schema, ext), columnsOnEnter, divOnEnter, mathOnEnter(schema), ...tableEnter, definitionEnter, splitTask(splitListItem(n.list_item!))),
     'Shift-Enter': chainCommands(
       (state, dispatch, view) => (notes.inNote(state) ? newParagraph(state, dispatch, view) : false),
       exitCode,
@@ -318,6 +321,12 @@ export const PANDOC_HELP: HelpItem[] = [
   { group: BLOCKS, does: 'Theorem, lemma, definition, …', type: '::: theorem', enter: true, note: 'numbered, and referred to as @thm-…; corollary, proposition, conjecture, example, exercise too' },
   { group: BLOCKS, does: 'Proof', type: '::: proof', enter: true, note: 'ended with ∎' },
   { group: BLOCKS, does: 'Epigraph', type: '::: epigraph', enter: true, note: 'its last paragraph says whose' },
+  { group: BLOCKS, does: 'Term and its meaning', type: ': ', note: 'at the start of the line after the term; Enter goes on to the next term' },
+
+  { group: INSERT, does: 'References here', type: '::: references', enter: true, note: 'the works cited, listed where it is: ::: {#refs}' },
+  { group: INSERT, does: 'Contents here', type: '::: contents', enter: true, note: 'the headings, listed where it is: ::: toc' },
+  { group: INSERT, does: 'List of figures, of tables', type: '::: figures', enter: true, note: 'or ::: tables; ::: lof and ::: lot in the file' },
+  { group: INSERT, does: 'Glossary', type: '::: glossary', enter: true, note: 'its terms and meanings, sorted in renders; refer to a term as @gls-term' },
 
   { group: INSERT, does: 'Footnote', type: '[^label]', keys: ['Mod-Alt-f'] },
   { group: INSERT, does: 'Inline note', type: '^[text]' },

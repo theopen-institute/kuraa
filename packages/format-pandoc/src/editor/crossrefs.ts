@@ -7,6 +7,8 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
 import { readCitation } from '../citations.js';
 import { CROSSREF_KINDS, crossrefKind, crossrefNumber, crossrefsOf, tableCaption } from '../crossrefs.js';
+import { madeKind } from '../divs.js';
+import { LISTED, madeSignature } from './made.js';
 
 /** A caption line: the number in bold, then the caption. */
 function captionLine(said: string, caption: string, testid: string): HTMLElement {
@@ -51,6 +53,12 @@ function decorate(doc: PMNode): DecorationSet {
   }
   doc.descendants((node, pos) => {
     const name = node.type.name;
+    // References, contents and lists where they are written (0499): their view told what its list depends on, so drawn
+    // again as that changes.
+    if (name === 'fenced_div') {
+      const made = madeKind(String(node.attrs.attrs));
+      if (made && LISTED.includes(made)) decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-made-of': madeSignature(doc, made, pos) }));
+    }
     // Captioned tables without a label: their caption shown all the same, unnumbered.
     if (name === 'table') {
       const { text, id } = tableCaption(String(node.attrs.caption ?? ''));
@@ -65,7 +73,7 @@ function decorate(doc: PMNode): DecorationSet {
     if (name === 'citation') {
       const c = readCitation(String(node.attrs.text));
       if (c?.items.some((it) => crossrefKind(it.key))) {
-        decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-crossref': c.items.map((it) => refs.get(it.key)?.number ?? '?').join(',') }));
+        decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-crossref': c.items.map((it) => { const r = refs.get(it.key); return r ? r.number || r.caption : '?'; }).join(',') }));
       }
       return false;
     }

@@ -22,7 +22,7 @@ import { CITATION_KEY, citeKey, readCitation } from '../citations.js';
 import { bibliographyPaths, entryLabel, headerReferences, headerWithBibliography, readBibliography, type BibEntry } from '../bibliography.js';
 import { relativeTarget, workspacePath } from './paths.js';
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/format-kit';
-import { CROSSREF_KINDS, crossrefKind, crossrefsOf, crossrefText, type Crossref } from '../crossrefs.js';
+import { CROSSREF_KINDS, crossrefDescription, crossrefKind, crossrefsOf, crossrefText, type Crossref } from '../crossrefs.js';
 
 const CITE = 'citation';
 
@@ -210,7 +210,7 @@ class CitationView implements NodeView {
     const lines = (c?.items ?? []).map((it) => {
       if (crossrefKind(it.key)) {
         const r = refs.get(it.key);
-        return r ? [crossrefText(r), r.caption].filter(Boolean).join(': ') : `No ${CROSSREF_KINDS[crossrefKind(it.key)!]!.toLowerCase()} in this document is labelled ${it.key}`;
+        return r ? crossrefDescription(r) : `No ${CROSSREF_KINDS[crossrefKind(it.key)!]!.toLowerCase()} in this document is labelled ${it.key}`;
       }
       const e = this.bib.entries.get(it.key);
       return e ? describeEntry(e) : this.bib.loaded ? `Not in the bibliography: ${it.key}` : `@${it.key}`;
@@ -505,7 +505,7 @@ class PickerView {
     // What the document numbers first, where the query names it (its label, kind or caption): `@fig` lists the figures.
     const q = p.query.toLowerCase();
     const numbered = [...crossrefsOf(this.view.state.doc).values()].filter((r) => !q || r.id.toLowerCase().includes(q) || CROSSREF_KINDS[r.kind]!.toLowerCase().startsWith(q) || (q.length > 1 && r.caption.toLowerCase().includes(q)));
-    const refs: Option[] = numbered.map((ref, i) => ({ ref, el: this.option([crossrefText(ref), ref.caption].filter(Boolean).join(': '), `@${ref.id}`, `crossref-option:${ref.id}`, i) }));
+    const refs: Option[] = numbered.map((ref, i) => ({ ref, el: this.option(crossrefDescription(ref), `@${ref.id}`, `crossref-option:${ref.id}`, i) }));
     const own: Option[] = [...refs, ...this.bib.search(p.query).map((entry, i) => ({ entry, el: this.option(describeEntry(entry) || entry.key, `@${entry.key}`, `citation-option:${entry.key}`, refs.length + i) }))];
     const lib = this.library?.query === p.query ? this.library : null;
     // Its own key, if it has one, and its library, where matches come from more than one.

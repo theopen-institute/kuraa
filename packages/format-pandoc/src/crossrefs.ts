@@ -19,7 +19,15 @@ export const CROSSREF_KINDS: Readonly<Record<string, string>> = Object.freeze({
   def: 'Definition',
   exm: 'Example',
   exr: 'Exercise',
+  // A glossary's term (0499), referred to by its words: `@gls-entropy` reads "entropy".
+  gls: 'Glossary',
 });
+
+/** A glossary term's label (0499): `gls-` and its words, `Mean free path` `gls-mean-free-path`. */
+export function glossaryId(term: string): string {
+  const slug = term.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  return `gls-${slug || 'term'}`;
+}
 
 /** A label's kind, from its prefix (`fig-harbour`: `fig`), or null where it is no label Kuraa numbers. */
 export function crossrefKind(id: string): string | null {
@@ -106,6 +114,15 @@ export function crossrefsOf(doc: PMNode): Map<string, Crossref> {
       return false;
     }
     if (name === 'fenced_div') {
+      // A glossary's terms (0499), each referred to by its label, `@gls-entropy`.
+      if (parseAttrs(String(node.attrs.attrs ?? '')).classes.includes('glossary')) {
+        node.forEach((list, offset) => {
+          if (list.type.name !== 'definition_list') return;
+          list.forEach((item, at) => {
+            if (item.type.name === 'dl_term' && item.textContent.trim()) add(glossaryId(item.textContent.trim()), { number: '', caption: item.textContent.trim(), pos: pos + 2 + offset + at });
+          });
+        });
+      }
       const id = labelOf(node.attrs.attrs);
       const kind = id ? crossrefKind(id) : null;
       if (!id || !kind || kind === 'sec' || kind === 'eq') return true;
@@ -136,7 +153,13 @@ export function crossrefNumber(c: Crossref): string {
   return c.sub ? `${c.number.slice(0, -1)} (${c.number.slice(-1)})` : c.number;
 }
 
+/** What a numbered thing is, in a tooltip or the @ picker: "Figure 2: The harbour"; a glossary's term "Glossary: entropy". */
+export function crossrefDescription(c: Crossref): string {
+  return c.kind === 'gls' ? `Glossary: ${c.caption}` : [crossrefText(c), c.caption].filter(Boolean).join(': ');
+}
+
 /** What a reference to a label says, "Figure 2", "Figure 1 (a)"; the number alone where it is suppressed (`-@fig-a`). */
 export function crossrefText(c: Crossref, bare = false): string {
+  if (c.kind === 'gls') return c.caption;
   return bare ? crossrefNumber(c) : `${CROSSREF_KINDS[c.kind]} ${crossrefNumber(c)}`;
 }

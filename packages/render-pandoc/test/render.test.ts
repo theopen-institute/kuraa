@@ -376,6 +376,41 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toContain('#pad(left: 35%)[');
   });
 
+  // 0499: what the document makes, where it is written: its contents, references, lists and glossary.
+  const MADE = '---\nbibliography: refs.bib\n---\n\n::: toc\n:::\n\n# Arrival\n\nAs shown [@doe], with @gls-mean-free-path.\n\n'
+    + '![A pixel](art/pixel.png){#fig-pixel}\n\n## The boats {.unlisted}\n\n::: {.callout-note}\n## Aside\nNot listed.\n:::\n\n'
+    + '# Terms\n\n::: glossary\nZeta\n: Last.\n\nMean free path\n: How far.\n:::\n\n::: lof\n:::\n\n::: {#refs}\n:::\n\nAfter the references.\n';
+
+  it('makes the contents, the references, a list of figures and a glossary where they are written, in HTML', async () => {
+    writeFileSync(join(ws, 'novel', 'refs.bib'), '@book{doe, author = {Doe, Jane}, title = {Tides}, year = {1999}}\n');
+    const html = await render(doc(MADE), 'html');
+    expect(html.ok).toBe(true);
+    const page = readFileSync(html.file!, 'utf8').replace(/\s+/g, ' ');
+    // The contents: its title, the headings listed and linked, not one marked unlisted nor a callout's.
+    // (Pandoc writes a div starting with a heading as a section.)
+    expect(page).toMatch(/<section class="[^"]*toc"> <h1 class="unnumbered unlisted">Contents<\/h1> <ul> <li><a href="#arrival">Arrival<\/a><\/li> <li><a href="#terms">Terms<\/a><\/li> <\/ul> <\/section>/);
+    // The glossary sorted, its terms referred to by their words.
+    expect(page).toMatch(/<a href="#gls-mean-free-path">Mean free path<\/a>/);
+    expect(page.indexOf('id="gls-mean-free-path"')).toBeLessThan(page.indexOf('id="gls-zeta"'));
+    // The figures listed where `::: lof` is, its title given.
+    expect(page).toMatch(/<section class="[^"]*lof"> <h1 class="unnumbered unlisted">List of Figures<\/h1> <ul> <li><a href="#fig-pixel">Figure 1: A pixel<\/a><\/li>/);
+    // The references where `::: {#refs}` is, before what follows it, titled.
+    expect(page).toMatch(/<h1 class="unnumbered">References<\/h1>[\s\S]*Doe[\s\S]*Tides[\s\S]*After the references\./);
+  });
+
+  it('makes the contents an outline in a PDF, and a list in Word', async () => {
+    writeFileSync(join(ws, 'novel', 'refs.bib'), '@book{doe, author = {Doe, Jane}, title = {Tides}, year = {1999}}\n');
+    const word = await render(doc(MADE), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('Contents');
+    expect(body).toContain('Tides');
+    if (!typstParts()) return;
+    const pdf = await render(doc(MADE), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    expect(readFileSync(join(scratch, 'out', 'document.typ'), 'utf8')).toContain('#outline(title: none, depth: 3)');
+  });
+
   // 0439: text colours, backgrounds and alignment by named classes, in each format.
   const LOOKS = 'A [red words]{.red} and [**marked**]{.yellow-background} here.\n\n::: text-center\nCentred words.\n:::\n\n# Right {.text-right}\n';
 

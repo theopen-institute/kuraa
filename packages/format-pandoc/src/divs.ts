@@ -66,6 +66,34 @@ export const DIV_WORDS: Readonly<Record<string, { attrs: string } | { label: The
   exercise: { label: 'exr' },
   proof: { attrs: 'proof' },
   epigraph: { attrs: 'epigraph' },
+  // What the document makes (0499): its references, contents, lists and glossary where they are written.
+  references: { attrs: '{#refs}' },
+  bibliography: { attrs: '{#refs}' },
+  contents: { attrs: 'toc' },
+  figures: { attrs: 'lof' },
+  tables: { attrs: 'lot' },
+});
+
+/**
+ * What the document makes in a div (0499): its bibliography where `::: {#refs}` is (Pandoc's, as Quarto's), its
+ * contents (`::: toc`), its lists of figures and tables (`::: lof`, `::: lot`), a glossary of terms (`::: glossary`,
+ * a definition list, sorted in renders). What the div holds is its title; the rest is made.
+ */
+export type MadeKind = 'refs' | 'toc' | 'lof' | 'lot' | 'glossary';
+
+export function madeKind(attrs: string): MadeKind | null {
+  const a = parseAttrs(attrs);
+  if (a.id === 'refs') return 'refs';
+  return (['toc', 'lof', 'lot', 'glossary'] as const).find((c) => a.classes.includes(c)) ?? null;
+}
+
+/** The title each is given where it has none of its own (nothing in it, no heading before it), as renders give it. */
+export const MADE_TITLES: Readonly<Record<MadeKind, string>> = Object.freeze({
+  refs: 'References',
+  toc: 'Contents',
+  lof: 'List of Figures',
+  lot: 'List of Tables',
+  glossary: 'Glossary',
 });
 
 /**

@@ -11,7 +11,15 @@
 //   a theorem and kin    "Theorem 1 (its name)." before its text, in bold, its text in italic where LaTeX's plain
 //                        style has it (a theorem, lemma, corollary, proposition, conjecture: 0498);
 //   a reference          "Figure 1", a link to it (words alone in a PDF, as Typst refuses a link to no label);
-//   lists                of figures and of tables, where the header asks (`lof`, `lot`), at the document's start.
+//   lists                of figures and of tables, where the header asks (`lof`, `lot`), at the document's start,
+//                        and where `::: lof` and `::: lot` are (0499), after what they hold (their title);
+//   a glossary's term    `@gls-entropy` (0499): the term's words, a link to it.
+
+/** A glossary term's label (0499), as format-pandoc's crossrefs.ts makes it (a test keeps them the same). */
+export function glossaryId(term: string): string {
+  const slug = term.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  return `gls-${slug || 'term'}`;
+}
 //
 // The kinds, as format-pandoc's crossrefs.ts has them (the editor's), kept the same by a test.
 type Attr = [string, string[], [string, string][]];
@@ -32,6 +40,7 @@ export const KINDS: Readonly<Record<string, string>> = Object.freeze({
   def: 'Definition',
   exm: 'Example',
   exr: 'Exercise',
+  gls: 'Glossary',
 });
 const THEOREMS = new Set(['thm', 'lem', 'cor', 'prp', 'cnj', 'def', 'exm', 'exr']);
 /** Those set in italic, as LaTeX's plain theorem style sets them; a definition, example, exercise upright. */
@@ -186,6 +195,18 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
       }
       case 'Div': {
         const c = b.c as [Attr, Block[]];
+        // A glossary's terms (0499): each given its label, to be referred to.
+        if (c[0][1].includes('glossary')) {
+          for (const list of c[1]) {
+            if (list.t !== 'DefinitionList') continue;
+            for (const item of list.c as [Inline[], Block[][]][]) {
+              const term = plainText(item[0]).trim();
+              if (!term) continue;
+              const n = add({ id: glossaryId(term), kind: 'gls', number: '', sub: false, caption: JSON.parse(JSON.stringify(item[0])) as Inline[] });
+              item[0] = [{ t: 'Span', c: [[n.id, [], []], item[0]] }];
+            }
+          }
+        }
         const id = c[0][0];
         const kind = kindOf(id);
         if (kind === 'fig' || kind === 'tbl') {
@@ -258,7 +279,10 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
               out.push({ t: 'Strong', c: [{ t: 'Str', c: `?@${x.citationId}` }] });
             } else {
               const number = n.sub ? `${n.number.slice(0, -1)} (${n.number.slice(-1)})` : n.number;
-              const text = words(x.citationMode.t === 'SuppressAuthor' ? number : `${KINDS[n.kind]} ${number}`);
+              // A glossary's term says itself (0499).
+              const text = n.kind === 'gls'
+                ? (JSON.parse(JSON.stringify(n.caption)) as Inline[]).filter((y) => y.t !== 'Note')
+                : words(x.citationMode.t === 'SuppressAuthor' ? number : `${KINDS[n.kind]} ${number}`);
               // Typst refuses a link to a label it does not have, and the labels Pandoc gives it are not all there.
               out.push(o.format === 'pdf' ? { t: 'Span', c: [['', [], []], text] } : { t: 'Link', c: [['', [], []], text, [`#${n.id}`, '']] });
             }
@@ -294,22 +318,36 @@ export function numberCrossrefs(tree: { blocks?: Block[] }, o: CrossrefOptions):
   tree.blocks = walk(tree.blocks) as Block[];
 
   // Lists of figures and of tables.
-  const lists: Block[] = [];
-  const listOf = (kind: 'fig' | 'tbl', title: string) => {
+  const listOf = (kind: 'fig' | 'tbl'): Block | null => {
     const items = [...found.values()].filter((n) => n.kind === kind && !n.sub);
-    if (!items.length) return;
-    lists.push({ t: 'Header', c: [1, ['', ['unnumbered', 'unlisted'], []], words(title)] });
-    lists.push({
+    if (!items.length) return null;
+    return {
       t: 'BulletList',
       c: items.map((n) => {
         const said = [...words(`${KINDS[kind]} ${n.number}:`), { t: 'Space' }, ...n.caption.filter((x) => x.t !== 'Note')];
         return [{ t: 'Plain', c: o.format === 'pdf' ? said : [{ t: 'Link', c: [['', [], []], said, [`#${n.id}`, '']] }] }];
       }),
-    });
+    };
   };
-  if (o.lof) listOf('fig', 'List of Figures');
-  if (o.lot) listOf('tbl', 'List of Tables');
+  const titled = (title: string): Block => ({ t: 'Header', c: [1, ['', ['unnumbered', 'unlisted'], []], words(title)] });
+  const lists: Block[] = [];
+  for (const [want, kind, title] of [[o.lof, 'fig', 'List of Figures'], [o.lot, 'tbl', 'List of Tables']] as const) {
+    const list = want ? listOf(kind) : null;
+    if (list) lists.push(titled(title), list);
+  }
   if (lists.length) tree.blocks = [...lists, ...(tree.blocks ?? [])];
+  // Where `::: lof` and `::: lot` are (0499): after what they hold, their title, else the title the editor shows where
+  // no heading is before them.
+  const place = (list: Block[]): Block[] => list.map((b, i) => {
+    if (b.t !== 'Div') return b;
+    const c = b.c as [Attr, Block[]];
+    const kind = c[0][1].includes('lof') ? 'fig' : c[0][1].includes('lot') ? 'tbl' : null;
+    if (!kind) return { t: 'Div', c: [c[0], place(c[1])] };
+    const made = listOf(kind);
+    const untitled = !c[1].length && list[i - 1]?.t !== 'Header';
+    return { t: 'Div', c: [c[0], [...(untitled ? [titled(kind === 'fig' ? 'List of Figures' : 'List of Tables')] : []), ...c[1], ...(made ? [made] : [])]] };
+  });
+  tree.blocks = place(tree.blocks ?? []);
   return { unknown: [...unknown], numbered: found.size };
 }
 

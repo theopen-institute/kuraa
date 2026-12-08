@@ -358,3 +358,22 @@
 .format-pandoc-doc .format-pandoc-box[data-kind="callout"][data-headed] .format-pandoc-box-body > :is(h1, h2, h3, h4, h5, h6):first-child {
   margin: 0 0 var(--sp-4); font: 600 var(--fs-13)/1.4 var(--font); color: var(--format-pandoc-box);
 }
+
+/* What the document makes where it is written (0499, made.ts): its title (what the div holds; the one renders give it
+   shown in its place where it has none), then the list, not edited; a glossary's terms in bold. */
+.format-pandoc-doc .format-pandoc-made { margin: 1em 0; }
+.format-pandoc-doc .format-pandoc-made[data-untitled] .format-pandoc-made-title > p:only-child::before {
+  content: var(--format-pandoc-made-title); font-weight: 700; font-size: 1.25em; color: var(--muted); pointer-events: none;
+}
+.format-pandoc-doc .format-pandoc-made-title > :first-child { margin-top: 0; }
+.format-pandoc-doc .format-pandoc-made-list {
+  border-left: 2px solid var(--border); padding: var(--sp-2) 0 var(--sp-2) var(--sp-12);
+  font-size: 0.92em; user-select: none; -webkit-user-select: none;
+}
+.format-pandoc-doc .format-pandoc-made-entry { padding: 1px 0 1px calc(var(--format-pandoc-made-level, 0) * 1.2em); }
+.format-pandoc-doc .format-pandoc-made-entry[data-pos] { cursor: pointer; }
+.format-pandoc-doc .format-pandoc-made-entry[data-pos]:hover { color: var(--accent); }
+.format-pandoc-doc .format-pandoc-made[data-made="refs"] .format-pandoc-made-entry { padding-left: 1.5em; text-indent: -1.5em; }
+.format-pandoc-doc .format-pandoc-made-unknown { color: var(--warn); }
+.format-pandoc-doc .format-pandoc-made-empty { color: var(--muted); font-style: italic; }
+.format-pandoc-doc .format-pandoc-div[data-classes~="glossary"] dt { font-weight: 700; }

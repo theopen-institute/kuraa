@@ -22,7 +22,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import FormerServers from './FormerServers.vue';
 import HelpTip from './HelpTip.vue';
 import MemberRow from './MemberRow.vue';
-import { deviceState, isAdmin, label, managesServers, members, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
+import { deviceState, deviceSync, isAdmin, label, managesServers, members, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -135,6 +135,7 @@ const noContact = (i: Info) =>
           <span v-if="d.release" class="device-tag" :title="S.devices.releaseTitle(d.release)" :data-testid="`release:${d.name}`">{{ d.release }}</span>
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span class="device-state" :title="deviceState(info, d).title" :data-testid="`state:${d.name}`">{{ deviceState(info, d).text }}</span>
+          <span v-if="deviceSync(d)" :class="['device-synced', { behind: deviceSync(d)!.behind }]" :title="deviceSync(d)!.title" :data-testid="`synced:${d.name}`">{{ deviceSync(d)!.text }}</span>
         </li>
       </ul>
     </template>

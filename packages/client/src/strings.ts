@@ -1124,6 +1124,15 @@ export const S = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'Connected through another device of the workspace, as their networks block a direct connection.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
+    /** Whether it has this computer's latest work (0550): connected, as it says its branch; else when it last had. */
+    synced: 'synced',
+    syncedTitle: 'It has everything written on this computer.',
+    syncing: 'syncing…',
+    syncingTitle: 'It is taking in what was just written on this computer.',
+    notSynced: (since: string) => `not synced since ${since}`,
+    notSyncedTitle: 'It is connected, but has not taken in what was written on this computer since then.',
+    lastSynced: (when: string) => `last synced ${when}`,
+    lastSyncedTitle: 'When it last had everything written on this computer.',
     /** What a device can do (0368): its languages, where it runs them ("in a Podman container"). */
     runs: (languages: string, where: string) => `Runs ${languages} ${where}.`,
     /** The formats it renders to. */

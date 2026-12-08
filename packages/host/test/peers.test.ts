@@ -284,6 +284,28 @@ describe('devices of one workspace', () => {
     expect(await a.host.whoRuns(['r'])).toMatch(/can run R; it was last online a moment ago\.$/);
   });
 
+  it('say whether each has this one’s latest work, and when it last had it, kept while it is away (0550)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const bKey = b.host.peers!.node.myKey;
+    const bOnA = async () => (await a.host.peers!.status()).devices.find((d) => d.key === bKey);
+    await until(async () => (await bOnA())?.holdsMine === true, 15_000, 'bee holding Ada’s work');
+    expect((await bOnA())?.lastSynced).toBeGreaterThan(0);
+    // Bee away: Ada’s work done meanwhile is not on it, and it last synced before that.
+    await b.host.peers!.node.suspend();
+    await until(async () => !(await bOnA())?.online, 15_000, 'bee offline on Ada’s device');
+    const away = (await bOnA())!.lastSynced!;
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
+    const written = Date.now();
+    expect((await bOnA())?.lastSynced).toBe(away);
+    expect((await bOnA())?.holdsMine).toBeUndefined();
+    // Kept between runs, beside when it was last seen.
+    await until(() => { try { return JSON.parse(readFileSync(join(dirA, '.git', 'kuraa', 'hints.json'), 'utf8')).synced?.[bKey] === away; } catch { return false; } }, 5_000, 'when bee last synced, kept');
+    // Back: it takes Ada’s work in, and has synced since it was written.
+    await b.host.peers!.node.resume();
+    await until(() => existsSync(join(dirB, 'while-away.md')), 20_000, 'Ada’s work on bee');
+    await until(async () => { const d = await bOnA(); return d?.online === true && d.holdsMine === true && (d.lastSynced ?? 0) >= written; }, 15_000, 'bee synced again');
+  });
+
   it('pair by invite link, and bring each other’s commits in', async () => {
     const { a, b, dirA, dirB } = await pair();
     // The joined copy has the workspace, and each knows the other as a remote.

@@ -16,6 +16,8 @@ export interface Hints {
   tcp: Record<string, string[]>;
   relays: string[];
   seen: Record<string, number>;
+  /** When each device last held this device's latest work (0550): its branch, as it said it, had this one's in it. */
+  synced: Record<string, number>;
   /** What each of the workspace's servers last said of its kuraa, by its key (noteServer, 0293). */
   servers: Record<string, ServerHeard>;
   /** What each member's device last said it offers to do (0368), by its key (noteOffers). */
@@ -37,7 +39,7 @@ export interface ServerHeard {
   at: number;
 }
 
-const NONE = (): Hints => ({ tcp: {}, relays: [], seen: {}, servers: {}, offers: {}, wakes: {} });
+const NONE = (): Hints => ({ tcp: {}, relays: [], seen: {}, synced: {}, servers: {}, offers: {}, wakes: {} });
 
 /** What the hints reach of the node they are part of (node.ts builds it): each read as it is when asked. */
 export interface HintsContext {
@@ -66,7 +68,7 @@ export class HintsStore {
   private async readHints(): Promise<Hints> {
     try {
       const h = JSON.parse(await readFile(this.hintsFile, 'utf8')) as Partial<Hints>;
-      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers), wakes: readWakes(h.wakes) };
+      return { tcp: h.tcp ?? {}, relays: h.relays ?? [], seen: h.seen ?? {}, synced: h.synced && typeof h.synced === 'object' ? h.synced : {}, servers: h.servers && typeof h.servers === 'object' ? h.servers : {}, offers: readHeard(h.offers), wakes: readWakes(h.wakes) };
     } catch {
       return NONE();
     }
@@ -99,6 +101,23 @@ export class HintsStore {
     this.data.servers[key] = { ...heard, at: Date.now() };
     this.save();
   }
+
+  /**
+   * That a device held this device's latest work at `at` (0550). Kept at once where it is the last word (`last`: its
+   * link closing), else every five minutes at most, as it is noted each minute while it holds it.
+   */
+  noteSynced(key: string, at: number, last = false): void {
+    const was = this.data.synced[key] ?? 0;
+    if (at <= was) return;
+    this.data.synced[key] = at;
+    if (last || at - (this.savedSynced.get(key) ?? 0) >= 5 * 60_000) {
+      this.savedSynced.set(key, at);
+      this.save();
+    }
+  }
+
+  /** When each device's synced time was last kept (noteSynced). */
+  private readonly savedSynced = new Map<string, number>();
 
   /** DHT nodes named that the DHT cannot take (noteHints), said once each. */
   private readonly dhtPassedOver = new Set<string>();

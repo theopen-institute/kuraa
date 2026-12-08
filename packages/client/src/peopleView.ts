@@ -85,6 +85,24 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
   return { text: d.lastSeen ? S.devices.lastSeen(time(new Date(d.lastSeen).toISOString())) : S.devices.isOffline };
 }
 
+/**
+ * Whether a device has this computer's latest work (0550), beside how it is connected: connected, *synced*, *syncing…*
+ * for a moment after a change here, *not synced since* after that; else when it last had it, if it ever did. A server
+ * connected says so in its own words instead (serverHolds), and a separate workspace's device nothing.
+ */
+export function deviceSync(d: Device, now = Date.now()): { text: string; title: string; behind: boolean } | null {
+  if (d.related) return null;
+  if (d.online && d.holdsMine !== undefined) {
+    if (d.server) return null;
+    if (d.holdsMine) return { text: S.devices.synced, title: S.devices.syncedTitle, behind: false };
+    const since = d.behindSince ?? now;
+    return now - since < SAY_BEHIND_MS
+      ? { text: S.devices.syncing, title: S.devices.syncingTitle, behind: false }
+      : { text: S.devices.notSynced(time(new Date(since).toISOString())), title: S.devices.notSyncedTitle, behind: true };
+  }
+  return d.lastSynced ? { text: S.devices.lastSynced(time(new Date(d.lastSynced).toISOString())), title: S.devices.lastSyncedTitle, behind: false } : null;
+}
+
 /** Behind for this long, a server is said to be (0112): until then it is said to be taking your work in (0459). */
 const SAY_BEHIND_MS = 2 * 60_000;
 /** Behind for this long, members no longer rely on it to pass work on (peers.ts, SERVER_BEHIND_MS). */

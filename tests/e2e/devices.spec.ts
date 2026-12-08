@@ -105,6 +105,8 @@ test('people on two devices edit one document; a member made owner renames their
     await ada.getByTestId('person:Bo').click();
     await expect(ada.getByTestId('member-title')).toHaveText('Bo');
     await expect(ada.getByTestId('device:laptop')).toContainText('online');
+    // And whether it has what was written on Ada's (0550): connected, its branch said, it has.
+    await expect(ada.getByTestId('synced:laptop')).toHaveText('synced', { timeout: 15_000 });
     await expect(ada.getByTestId('state:phone')).toHaveText(/^online, through .*laptop$/, { timeout: 10_000 });
     // Ada, the owner, may change Bo's role: a menu, at his role now.
     await expect(ada.getByTestId('member-role')).toHaveValue('member', { timeout: 15_000 });

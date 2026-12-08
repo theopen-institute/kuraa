@@ -23,11 +23,15 @@ onMounted(() => void props.storage?.().then((n) => (history.value = n), () => un
 const total = computed(() => props.files.reduce((n, f) => n + f.size, 0));
 const largest = computed(() => [...props.files].sort((a, b) => b.size - a.size).slice(0, NAMED));
 const more = computed(() => props.files.length - largest.value.length);
-/** The bar: the history now, and what is added, as parts of what it will be. */
+/** The least part of the bar, in percent, what is added must be for the bar to be shown. */
+const BAR_LEAST = 5;
+/** The bar: the history now, and what is added, as parts of what it will be;
+ *  none where what is added is a sliver of it (the sentence says the sizes). */
 const bar = computed(() => {
   if (history.value === null) return null;
   const all = history.value + total.value;
-  return all > 0 ? { now: (history.value / all) * 100, added: Math.max(1, (total.value / all) * 100) } : null;
+  const added = all > 0 ? (total.value / all) * 100 : 0;
+  return added >= BAR_LEAST ? { now: 100 - added, added } : null;
 });
 
 const ok = useTemplateRef<HTMLButtonElement>('ok');

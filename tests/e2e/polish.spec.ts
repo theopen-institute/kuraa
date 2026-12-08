@@ -442,7 +442,7 @@ test('folders stay open or closed as they were left, after the app is opened aga
   await expect(row(`${dir}/held`)).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('dialogs keep focus while open, close on Escape, and give focus back; the menu takes focus', async ({ page }) => {
+test('dialogs keep focus while open, close on Escape, and give focus back; the menu takes focus', async ({ page, browserName }) => {
   const path = `runs/dialogs-${Date.now().toString(36)}.md`;
   await create(path, '# Dialogs\n\nThe text behind.\n');
   await openApp(page);
@@ -453,8 +453,9 @@ test('dialogs keep focus while open, close on Escape, and give focus back; the m
   await page.keyboard.press(KEYS.lineEnd);
   await page.waitForTimeout(100);
 
-  // ⌘, opens Settings with focus inside it: typing does not reach the document behind.
-  await page.keyboard.press(`${MOD}+Comma`);
+  // ⌘, opens Settings with focus inside it: typing does not reach the document behind. Safari keeps ⌘, for its own
+  // Settings (0521), where the page has ⌥⌘, for them.
+  await page.keyboard.press(MAC && browserName === 'webkit' ? `${MOD}+Alt+Comma` : `${MOD}+Comma`);
   const menu = page.getByRole('dialog', { name: 'Settings' });
   await expect(menu).toBeVisible();
   // A native modal dialog (0160): in the top layer, the page behind it inert.

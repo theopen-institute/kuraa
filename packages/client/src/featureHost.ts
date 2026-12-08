@@ -13,7 +13,7 @@ import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
 import { HOST_SLOT_POINTS, servicesByName, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
-import { claimKeys, commandHelp, commandsOf, isCommandItem, isMenuNote, menuItem, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
+import { claimKeys, commandHelp, commandSlot, commandsOf, isCommandItem, isMenuNote, menuItem, normalKeys, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
@@ -120,6 +120,10 @@ export interface FeatureHostOptions {
   panelAsked?(): void;
   /** Keys that are not features' to take (0091): the app's, and the formats' editor modules'. */
   takenKeys?(): KeyOwner[];
+  /** A command's keys as you changed them (0521), by its slot and its keys at first: '' for none. */
+  shortcutOf?(slot: string, initial?: string): string;
+  /** Keys a component names (its own command's, an editor module's), as they are now (0521); as named if not known. */
+  shownKeys?(keys: string): string;
   /** Do a feature's `editor` command in the open document (its `editor.plugins` contribution's `commands`). */
   runEditorCommand?(feature: string, id: string): boolean | undefined;
   /** The open document's code session (0092), if it runs code. */
@@ -428,7 +432,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
     host: coreHost,
     explain,
-    keyLabel,
+    keyLabel: (keys: string) => keyLabel(shownKeys(keys)),
     moveFile: (from, to) => o.moveFile(from, to),
     showFolder: (folder, view, how) => o.showFolder?.(folder, view, how) ?? false,
     showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
@@ -848,12 +852,27 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // One keyboard map (0417 §2, 0418 §4): the app's keys and the formats' first, then each feature's, surfaces' among
   // them, in the order features are listed; a claim on keys something has already is refused as the feature comes into
   // use, said in the console and in Settings › Components.
-  const claimed = computed(() => claimKeys(allCommands.value, o.takenKeys?.() ?? []));
+  // Each command's keys as you changed them (0521), or as its feature says them; none where you gave those to another.
+  const chosen = computed(() => allCommands.value.map((c): BoundCommand => {
+    const keys = o.shortcutOf ? o.shortcutOf(commandSlot(c), c.keys) || undefined : c.keys;
+    return { ...c, keys, ...(c.keys ? { initialKeys: c.keys } : {}) };
+  }));
+  const claimed = computed(() => claimKeys(chosen.value, o.takenKeys?.() ?? []));
   /** The commands, those refused their keys without them (they are still done from menus). */
   const commands = computed(() => {
     const refused = new Set(claimed.value.refused.map((r) => r.command));
-    return allCommands.value.map((c) => (refused.has(c) ? { ...c, keys: undefined } : c));
+    return chosen.value.map((c) => (refused.has(c) ? { ...c, keys: undefined } : c));
   });
+  /**
+   * Keys as a component names them, as they are now (0521): a command's, as it said them, the keys it has now (none: '');
+   * any other, an editor module's say, as the page has it.
+   */
+  function shownKeys(keys: string): string {
+    const n = normalKeys(keys);
+    const c = commands.value.find((x) => x.initialKeys && normalKeys(x.initialKeys) === n);
+    if (c) return c.keys ?? '';
+    return o.shownKeys?.(keys) ?? keys;
+  }
   const said = new Set<string>();
   watch(() => claimed.value.refused, (refused) => {
     for (const { command: c, by } of refused) {
@@ -1059,7 +1078,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }
   /** Their lines on the Markdown and shortcuts sheet, as editor modules' are given: their commands' keys, then their own lines. */
   const help = computed(() => Object.fromEntries(features.value.flatMap((f) => {
-    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id)), ...ownTo(f, SHELL_MENUS_2).flatMap((m) => m.help ?? [])];
+    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id), { keyless: true }), ...ownTo(f, SHELL_MENUS_2).flatMap((m) => m.help ?? [])];
     return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
   })));
 

@@ -5,7 +5,6 @@ import { computed, ref, watch, type Ref } from 'vue';
 import type { HostApi, TreeFile } from './api.js';
 import { chooseImages, confirmFiles } from './chooseImages.js';
 import type FileActions from './FileActions.vue';
-import { APP_KEYS } from './keys.js';
 import { fileOf } from './webPlatform.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
@@ -88,11 +87,6 @@ export function useNewFiles(ctx: NewFilesContext) {
       askedDrafts.value = new Set([...askedDrafts.value].filter((p) => drafts.value.has(p)));
     }
   });
-  /**
-   * The keys for a new document (0156), the first the one to show: ⌥⌘N, as a browser keeps ⌘N for a window. Where the
-   * System menu bar puts New Document in the app's File menu (0369, step 4), it gives it ⌘N there too.
-   */
-  const newDocumentKeys = [APP_KEYS.newDocument];
   /**
    * Where ＋ makes a new document (0378): where you are. The folder shown in the active pane's folder view; else the
    * folder of the file it shows, unless that file may not be changed here (its folder likely not either); else the top
@@ -257,5 +251,5 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (picked.length) await addFiles(folder, await Promise.all(picked.map(fileOf)));
   }
 
-  return { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentKeys, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles };
+  return { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles };
 }

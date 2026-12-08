@@ -26,6 +26,11 @@ export interface YouSettings {
   personFeatures?: Record<string, boolean>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
+  /**
+   * Your shortcuts (0521): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
+   * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.
+   */
+  shortcuts?: Record<string, string>;
   /** Your name given as the author of the files you export, where a document names none (0458): yes (absent: yes). */
   nameInFiles?: boolean;
   /**
@@ -144,6 +149,10 @@ const keyNames = (v: unknown): Record<string, string> | undefined =>
 const workspaceOrder = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 200))].slice(0, 500) : undefined;
 
+/** Your shortcuts (0521): each a slot's name and its keys, or '' for none; at most 1000, the rest passed over. */
+const shortcuts = (v: unknown): Record<string, string> | undefined =>
+  (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, k]) => id.length <= 200 && typeof k === 'string' && k.length <= 60).slice(0, 1000)) as Record<string, string> : undefined);
+
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
@@ -170,6 +179,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),
   workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
+  shortcuts,
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
   theme: themeSetting,
 };

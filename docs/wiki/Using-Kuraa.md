@@ -149,6 +149,16 @@ and ⌘/ (Ctrl+/), the menu, or the desktop app's Help menu lists everything tha
 pressed, from the same tables the editor binds its keys from
 ([decision 0044](../decisions/0044-polish.md)).
 
+**Your shortcuts.** On that list, **Change shortcuts** (or **Change shortcuts…** in Go to file's `>` and the desktop
+app's menu) lets you change the keys of almost everything: the app's own (Settings, navigation, the panes, and commands
+that have none at first, such as **Close this pane**), every component's commands, and the editor's formatting keys
+(Bold, the headings, lists). Click a shortcut and press the keys you want; Backspace leaves it with none, Esc keeps it
+as it was. Keys something else has are offered to you to take from it. Keys kept for editing (copy, paste, undo), for
+the browser or for a workspace's key are refused, saying why. ↺ puts one back, **Put every shortcut back** all of them.
+Your shortcuts are a setting of yours, so they follow you to your other devices. Safari keeps ⌘, for its own Settings
+before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop app has ⌘, as well)
+([decision 0521](../decisions/0521-your-shortcuts.md)).
+
 ## Components
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session

@@ -132,7 +132,7 @@ const groups = computed<Item[][]>(() => {
 const own = computed<Item[]>(() => [
   ...(props.shared ? [{ label: S.permissions.menu, testid: 'menu-permissions', run: () => then(() => emit('permissions')) }] : []),
   { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
-  { label: S.menu.help, keys: APP_KEYS.help, title: S.menu.helpTitle(keyLabel(APP_KEYS.help)), testid: 'menu-help', run: () => then(() => emit('help')) },
+  { label: S.menu.help, keys: APP_KEYS.help, ...(APP_KEYS.help ? { title: S.menu.helpTitle(keyLabel(APP_KEYS.help)) } : {}), testid: 'menu-help', run: () => then(() => emit('help')) },
 ]);
 
 </script>

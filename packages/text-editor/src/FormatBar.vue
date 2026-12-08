@@ -52,7 +52,11 @@ interface Button {
 
 const top = computed(() => props.place === 'top');
 /** A name with its keys, on a computer: `Bold (⌘B)`. */
-const titled = (label: string, keys?: string) => (top.value && keys ? `${label} (${props.keyLabel(keys)})` : label);
+/** A button's tooltip: what it does, and its keys as they are now (none where you gave them away, 0521). */
+const titled = (label: string, keys?: string) => {
+  const shown = top.value && keys ? props.keyLabel(keys) : '';
+  return shown ? `${label} (${shown})` : label;
+};
 
 const buttons = computed<Button[]>(() => {
   void props.tick;

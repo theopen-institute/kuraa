@@ -242,7 +242,7 @@ test('a double-click names a file in its row: a document its title, its filename
   expect(existsSync(join(E2E.dir, plain))).toBe(false);
 });
 
-test('the sidebar shows the workspace name, makes folders, and opens the menu', async ({ page }) => {
+test('the sidebar shows the workspace name, makes folders, and opens the menu', async ({ page, browserName }) => {
   await openApp(page);
   await expect(page.getByTestId('workspace-name')).toHaveText('kuraa-e2e-workspace');
   await expect(page.locator('footer.status')).toHaveCount(0);
@@ -288,8 +288,10 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   await dialog.getByRole('button', { name: 'Create' }).click();
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveAttribute('data-path', `${folder}/field-day.md`);
 
-  // ⌘, (Ctrl+, elsewhere) opens Settings, at You though a document is open (decision 0483); Escape closes it.
-  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Comma' : 'Control+Comma');
+  // ⌘, (Ctrl+, elsewhere) opens Settings, at You though a document is open (decision 0483); Escape closes it. Safari
+  // keeps ⌘, for its own Settings (0521), where the page has ⌥⌘, for them.
+  const mac = process.platform === 'darwin';
+  await page.keyboard.press(mac ? (browserName === 'webkit' ? 'Meta+Alt+Comma' : 'Meta+Comma') : 'Control+Comma');
   await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);

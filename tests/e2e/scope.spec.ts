@@ -128,6 +128,7 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('settings-theme').getByTestId('theme-new')).toBeVisible();
     await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     await expect(page.getByTestId('theme-editor')).toBeVisible();
     await page.getByTestId('subpanel-back').click();
 
@@ -139,7 +140,10 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await mine.uncheck();
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('settings-theme')).toBeVisible();
-    await expect(page.getByTestId('settings-theme').getByTestId('theme-new')).toHaveCount(0);
+    // New theme… asks for a file alone.
+    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await expect(page.getByTestId('theme-new-file')).toBeVisible();
+    await expect(page.getByTestId('theme-new-create')).toHaveCount(0);
   } finally {
     await hub.close();
   }

@@ -964,6 +964,10 @@ export const S = {
     reached: 'Reached just now',
     reachedRefused: (why: string) => `Reached just now. ${why}`,
     notReached: 'not reached',
+    /** The tag beside a server not reached: what it says, and what clicking it does. */
+    notReachedCheck: 'not reached · check again',
+    /** That tag while it asks again, kept in its place. */
+    checkingAgain: 'checking…',
     notReachedAbout: (why: string) => `${why.replace(/\.?$/, '.') || 'Not reached.'} Click to check again.`,
     /** Handed a workspace from its People, not in the list yet. */
     joining: (name: string) => `${name} is joining. It shows here once it has.`,

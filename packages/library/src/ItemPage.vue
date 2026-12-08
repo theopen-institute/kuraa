@@ -11,8 +11,9 @@
 // adds it to the library, linked. A PDF kept at the library sent to a device as it
 // is, and linked: what is marked on it there written to the library as its
 // annotations (0251), how each link stands shown under its file.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
+import { useForHost } from '@kuraa-writer/feature-ui';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE, type PdfLinkService, type PdfLinkView } from '@kuraa-writer/devices/contract';
 import NoteList from './NoteList.vue';
 import { isImage, isPdf, sizeOf } from './files.js';
@@ -33,10 +34,22 @@ const devices: DeviceService | undefined = props.ctx.service(DEVICE_SERVICE) ?? 
 const pdfLinks: PdfLinkService | undefined = props.ctx.service(PDF_LINKS_SERVICE) ?? undefined;
 
 const id = String((props.tab.arg() as { id?: string } | null)?.id ?? '');
-const item = shallowRef<ReferenceItemView | null>(null);
-const notes = shallowRef<ReferenceNoteView[]>([]);
-const links = shallowRef<ReferenceLinkView[]>([]);
-const failed = ref<string | null>(null);
+// What it reads of the host, through the page's cache of answers (feature-ui's useForHost, 0520): the item, its notes and
+// the documents linked to notes (the Library's view's too: one answer for both), each asked once at a time.
+const known = !!refs && !!id;
+const itemAsked = useForHost<ReferenceItemView>(['library', 'item', id], () => refs!.item(id), { enabled: known });
+const notesAsked = useForHost<ReferenceNoteView[]>(['library', 'notes', id], async () => (await refs!.notes(id)).notes, { enabled: known });
+const linksAsked = useForHost<ReferenceLinkView[]>(['library', 'links'], () => refs!.links(), { enabled: known });
+const item = computed(() => itemAsked.value.value ?? null);
+const notes = computed(() => notesAsked.value.value ?? []);
+const links = computed(() => linksAsked.value.value ?? []);
+/** Why it cannot be shown: no item, or the item, its notes or the links could not be read (read again, kept as they were). */
+const missing = (a: { value: { value: unknown }; error: { value: Error | null } }) => (a.value.value === undefined ? a.error.value : null);
+const failed = computed(() => {
+  if (!known) return S.noItem;
+  const e = missing(itemAsked) ?? missing(notesAsked) ?? missing(linksAsked);
+  return e ? e.message : null;
+});
 type File = ReferenceItemView['files'][number];
 /** A file being saved, and how far it has come. */
 const saving = ref<{ key: string; got: number; total: number | null } | null>(null);
@@ -44,46 +57,27 @@ const busy = ref(false);
 const updating = ref(false);
 const starting = ref(false);
 
-async function load() {
-  if (!refs || !id) return void (failed.value = S.noItem);
-  try {
-    const [i, n, l] = await Promise.all([refs.item(id), refs.notes(id), refs.links()]);
-    item.value = i;
-    notes.value = n.notes;
-    links.value = l;
-  } catch (e) {
-    failed.value = e instanceof Error ? e.message : String(e);
-  }
-}
-onMounted(load);
 let stopSaving: AbortController | null = null;
 onBeforeUnmount(() => stopSaving?.abort());
 
 // ── Its PDFs on the person's devices (0251)
 
+/** How often the links are looked at again while the page is shown (and the window is). */
+const LINKS_EVERY_MS = 30_000;
+/**
+ * The devices paired here (none where they cannot be read), and every PDF link: through the page's cache, so that the
+ * pages showing them (a device's document's too) ask once, the links again every half minute while shown, as before kept
+ * as they were where that fails (shown a little behind).
+ */
+const devicesAsked = useForHost<DeviceView[]>(['devices', 'devices'], () => devices!.list(), { enabled: !!devices && !!pdfLinks });
+const linksOfPdfs = useForHost<PdfLinkView[]>(['devices', 'pdf-links'], () => pdfLinks!.list(), { enabled: !!pdfLinks, pollMs: LINKS_EVERY_MS });
 /** The devices paired here that take a PDF. */
-const pdfDevices = shallowRef<DeviceView[]>([]);
+const pdfDevices = computed(() => (devicesAsked.error.value ? [] : (devicesAsked.value.value ?? []).filter((d) => d.formats.includes('pdf'))));
 /** This item's links. */
-const pdfLinked = shallowRef<PdfLinkView[]>([]);
+const pdfLinked = computed(() => (linksOfPdfs.value.value ?? []).filter((l) => l.item === id));
+const loadLinks = () => linksOfPdfs.load();
 const sendingTo = ref<string | null>(null);
 const linkBusy = ref<string | null>(null);
-
-async function loadLinks() {
-  if (!pdfLinks) return;
-  try {
-    pdfLinked.value = (await pdfLinks.list()).filter((l) => l.item === id);
-  } catch {
-    // Kept as they were: shown a little behind.
-  }
-}
-async function loadDevices() {
-  if (!devices || !pdfLinks) return;
-  try {
-    pdfDevices.value = (await devices.list()).filter((d) => d.formats.includes('pdf'));
-  } catch {
-    pdfDevices.value = [];
-  }
-}
 const linksOf = (f: File) => pdfLinked.value.filter((l) => l.file === f.key);
 /** The devices a PDF is not on yet, to send it to. */
 const sendable = (f: File) => pdfDevices.value.filter((d) => !linksOf(f).some((l) => l.device.id === d.id));
@@ -137,22 +131,20 @@ const linkDetails = (l: PdfLinkView) => [
   ...(l.marks.goneHere ? [S.pdfLink.goneHere(l.marks.goneHere, l.device.label)] : []),
 ];
 
-// Looked at again: on being shown, when links change here, when a device says it synced, and every half minute.
-const LINKS_EVERY_MS = 30_000;
-let stopLinks: (() => void)[] = [];
-onMounted(() => {
-  void loadDevices();
-  void loadLinks();
-  stopLinks = [
-    pdfLinks?.onChange(() => void loadLinks()),
-    devices?.onMarks(() => void setTimeout(() => void loadLinks(), 5_000)),
-    devices?.onChange(() => void loadDevices()),
-  ].filter((x): x is () => void => !!x);
-  const timer = setInterval(() => void loadLinks(), LINKS_EVERY_MS);
-  stopLinks.push(() => clearInterval(timer));
-});
+// Looked at again: on being shown, when links change here, a moment after a device says it synced (what it wrote has
+// reached the library by then), and every half minute (above).
+let marksTimer: ReturnType<typeof setTimeout> | undefined;
+const stopLinks = [
+  pdfLinks?.onChange(() => void loadLinks()),
+  devices?.onMarks(() => {
+    clearTimeout(marksTimer);
+    marksTimer = setTimeout(() => void loadLinks(), 5_000);
+  }),
+  devices?.onChange(() => void devicesAsked.load()),
+];
 onBeforeUnmount(() => {
-  for (const stop of stopLinks) stop();
+  clearTimeout(marksTimer);
+  for (const stop of stopLinks) stop?.();
 });
 
 /** The first PDF kept at the library: offered at the top. */
@@ -219,8 +211,7 @@ async function newNote() {
   try {
     const r = await refs.newNote(id, doc);
     props.ctx.notify(r.linked ? S.noteAddedLinked(r.note.title || S.untitledNote, r.linked) : S.noteAdded(r.note.title || S.untitledNote), 'info');
-    notes.value = (await refs.notes(id)).notes;
-    links.value = await refs.links();
+    await Promise.all([notesAsked.load(), linksAsked.load()]);
   } catch (e) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
   } finally {
@@ -234,7 +225,7 @@ async function startNote() {
   starting.value = true;
   try {
     const n = await refs.startNote(id);
-    notes.value = [...notes.value, n];
+    notesAsked.set([...notes.value, n]);
     editing.value = n.id;
     props.ctx.window.open(NOTE_WINDOW);
   } catch (e) {
@@ -247,18 +238,15 @@ async function startNote() {
 // A note's window closed: its title, as written there, in the list again.
 watch(editing, async (now, was) => {
   if (now !== null || was === null || !refs || !notes.value.some((n) => n.id === was)) return;
-  try {
-    notes.value = (await refs.notes(id)).notes;
-  } catch {
-    // Kept as it was: the list is only a little behind.
-  }
+  // Kept as it was where that fails: the list is only a little behind.
+  await notesAsked.load();
 });
 
 async function update(file: string, key: string) {
   updating.value = true;
   try {
     await refs!.updateCited([{ file, key }]);
-    item.value = await refs!.item(id);
+    await itemAsked.load();
   } catch (e) {
     props.ctx.notify(e instanceof Error ? e.message : String(e), 'warn');
   } finally {
@@ -350,7 +338,7 @@ const docName = computed(() => lastDocument.value?.split('/').pop() ?? null);
             <h2>{{ S.notesHeading(notes.length) }}</h2>
             <button v-if="refs" type="button" class="library-link" :disabled="starting" :title="S.startNoteTitle(item.source.label)" data-testid="item-start-note" @click="startNote">{{ starting ? S.starting : S.startNote }}</button>
           </div>
-          <NoteList v-if="notes.length && refs" :ctx="ctx" :nav="tab.navigation" :refs="refs" :notes="notes" :links="links" @links="(l) => (links = l)" />
+          <NoteList v-if="notes.length && refs" :ctx="ctx" :nav="tab.navigation" :refs="refs" :notes="notes" :links="links" @links="(l) => linksAsked.set(l)" />
           <p v-else class="muted">{{ S.noNotes }}</p>
         </section>
 

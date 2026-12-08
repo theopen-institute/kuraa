@@ -116,10 +116,8 @@ defineExpose({ pending });
         </template>
       </WorkspaceKeysSetting>
     </section>
-    <!-- Your servers (0442): paired once, handed your new workspaces; shown where your settings are kept here. -->
-    <section v-if="hub" v-show="!sub" class="settings-part">
-      <YourServersSetting :hub="hub" />
-    </section>
+    <!-- Your servers (0442): paired once, handed your new workspaces; shown, card and all, where your settings are kept here. -->
+    <YourServersSetting v-if="hub" :hub="hub" :hidden="sub" />
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
          asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->
     <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" @sub="(open) => (sub = open)" />

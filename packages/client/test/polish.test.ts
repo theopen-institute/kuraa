@@ -33,6 +33,14 @@ describe('errors in plain words', () => {
     expect(explain('Give the workspace a name.')).toEqual({ text: 'Give the workspace a name.', details: null });
   });
 
+  it('shows the host’s own sentence where it leads, git’s words after it under Details', () => {
+    const hint = 'github.com asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › You, Personal backup).';
+    const git = "fatal: could not read Username for 'https://github.com': terminal prompts disabled";
+    expect(explain(new ApiError(500, `${hint}\n${git}`, { kind: 'remote-auth' }))).toEqual({ text: hint, details: git });
+    // A program's output on its first line is not a lead.
+    expect(explain(new Error(`${git}\n${hint}`)).text).toBe(S.errors.generic);
+  });
+
   it('hides output that is not for people behind Details', () => {
     const e = explain(new Error('TypeError: x is undefined\n    at foo (app.js:1:2)'));
     expect(e.text).toBe(S.errors.generic);

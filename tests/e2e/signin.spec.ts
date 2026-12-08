@@ -158,6 +158,22 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await expect(confirm).toBeHidden();
     await expect(permissions).toBeHidden();
     await expect(page.getByTestId('readers-line')).toContainText('Only you and Ada can read this document.');
+    // His key opened a moment ago, the next change is signed without asking: no "Confirm with passkey" that would ask
+    // for no passkey. Read by everyone (no key's word), then by Ada and him again (his key's), and no dialog.
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-permissions').click();
+    await permissions.getByTestId('read-everyone').check();
+    await permissions.getByTestId('permissions-save').click();
+    await expect(permissions).toBeHidden({ timeout: 30_000 });
+    await expect(page.getByTestId('readers-line')).toHaveCount(0, { timeout: 30_000 });
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-permissions').click();
+    await permissions.getByTestId('read-chosen').check();
+    await permissions.getByTestId('read-person:Ada').check();
+    await permissions.getByTestId('permissions-save').click();
+    await expect(permissions).toBeHidden({ timeout: 30_000 });
+    await expect(page.getByTestId('readers-line')).toContainText('Only you and Ada can read this document.', { timeout: 30_000 });
+    await expect(confirm).toHaveCount(0);
 
     // A second browser of Bo's, approved from his first (0473 M6): his identity there vouches for the new browser's own
     // key and is sealed for it; his first browser's key is never given, so his seat has two keys, one each.

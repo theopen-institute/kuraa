@@ -45,12 +45,12 @@ export const compileFeature = defineHost({
     const now = after === null ? empty(folder) : readCompile(folder, after);
     const out = now.exclude.filter((n) => !was.exclude.includes(n));
     const back = was.exclude.filter((n) => !now.exclude.includes(n));
-    if (out.length && !back.length) return `Leave ${out.join(', ')} in ${where} out of Compile`;
-    if (back.length && !out.length) return `Put ${back.join(', ')} in ${where} back in Compile`;
-    if (was.heading !== now.heading && !out.length && !back.length) return now.heading ? `A heading for ${where} in Compile` : `No heading for ${where} in Compile`;
+    if (out.length && !back.length) return `Leave ${out.join(', ')} in ${where} out of Export`;
+    if (back.length && !out.length) return `Put ${back.join(', ')} in ${where} back in Export`;
+    if (was.heading !== now.heading && !out.length && !back.length) return now.heading ? `A heading for ${where} in Export` : `No heading for ${where} in Export`;
     if (was.target !== now.target && !out.length && !back.length) return now.target ? `A target of ${now.target.toLocaleString('en')} words for ${where}` : `No target for ${where}`;
-    if (was.titles !== now.titles && !out.length && !back.length) return now.titles ? `Titles for the documents in ${where} in Compile` : `No titles for the documents in ${where} in Compile`;
-    return `Compile settings for ${where}`;
+    if (was.titles !== now.titles && !out.length && !back.length) return now.titles ? `Titles for the documents in ${where} in Export` : `No titles for the documents in ${where} in Export`;
+    return `Export settings for ${where}`;
   } })],
   workspace(ctx) {
     // Into the file as it is (0136): what else it says, and its comments, are kept.

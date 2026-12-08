@@ -2014,7 +2014,7 @@ export const S = {
 
   /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */
   syncTrouble: {
-    online: (error: string) => `Personal backup: the last sync did not go through (${error}). It is tried again by itself.`,
+    online: (error: string) => `Personal backup: the last sync did not go through. ${error}${/[.!?…]$/.test(error) ? '' : '.'} It is tried again by itself.`,
     removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
     newer: (device: string) => `${device} runs a newer Kuraa: the two do not sync until this one is updated.`,
     older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,
@@ -2033,7 +2033,7 @@ export const S = {
     accessCode: 'The host did not accept your access code. Check it in Settings.',
     gitBusy: 'Another program is using this folder’s history just now. Try again in a moment.',
     gitOperation: 'Saving is paused while a git operation outside the app (a merge or rebase) is under way in this folder. Finish it there, then try again.',
-    remoteAuth: 'The backup did not accept your sign-in. Check your SSH key or git sign-in for it.',
+    remoteAuth: 'The backup did not let Kuraa in. Over https, give Kuraa a token for its site (Settings › Components › You, Personal backup); over SSH, check your key.',
     remoteUnreachable: 'Cannot reach the backup. Check its address and your connection.',
     remoteMissing: 'There is no repository at the backup’s address. Check the address, and that the repository exists.',
     remoteAhead: 'The backup has work this computer does not have yet. Sync again to bring it in first.',

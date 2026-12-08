@@ -715,7 +715,7 @@ const menuList = computed((): ContextItem[] => {
   return [...menuItems(m.path, false, m.may), ...(m.path === '' ? topItems() : [])];
 });
 
-/** What views add to ＋ and features add for the top level (as the folder `/`: Import…, Compile…), after the core's. */
+/** What views add to ＋ and features add for the top level (as the folder `/`: Import…, Export…), after the core's. */
 function topItems(): ContextItem[] {
   const views = (props.newItems?.() ?? []).map((i): ContextItem => ({ label: i.label, run: i.run, testid: i.testid }));
   const features = (props.featureItems?.('/') ?? []).map((i) => ({ ...i }));

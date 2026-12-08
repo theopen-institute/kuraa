@@ -2,7 +2,7 @@
 // the open document's words in its ⋯ menu, counted as it opens, and the
 // day's; a target for it set in the Words panel, kept in its header; its
 // details set in the inspector (0210), kept in its header, its label's colour by
-// it in the file tree; its folder's words in Compile, against a book target.
+// it in the file tree; its folder's words in Export, against a book target.
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ const readIn = (p: string) => {
   }
 };
 
-test('words counted as typed, a document’s target and details kept in its header, a folder’s words in Compile', async ({ page }) => {
+test('words counted as typed, a document’s target and details kept in its header, a folder’s words in Export', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `words-${id}`;
   const path = `${folder}/a.md`;
@@ -90,7 +90,7 @@ test('words counted as typed, a document’s target and details kept in its head
   // Still the document's words: details are in its header, not its text.
   await expect.poll(menuWords).toBe('Word count: 7 (Total today: +2)');
 
-  // Its folder's words in Compile: each document's, and the book's against a target.
+  // Its folder's words in Export: each document's, and the book's against a target.
   await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
   await page.getByTestId('context:compile').click();
   await expect(page.getByTestId(`compile-words:${path}`)).toHaveText('7');

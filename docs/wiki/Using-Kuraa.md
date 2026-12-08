@@ -100,7 +100,7 @@ step with it both ways by the computer that linked it: changes in Zotero merged 
 back only from the version last in step, never what a note cannot hold
 ([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired in its row under
 Settings › Components › You (*reMarkable*: a one-time code from my.remarkable.com; the pairing stays on your
-computer), Export and Compile offer **Send to reMarkable**: the document rendered as a PDF and added to
+computer), a document's or a folder's Export offers **Send to reMarkable**: the document or book rendered as a PDF and added to
 `Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
 Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
 there is shown to you alone, underlined in the document and listed in the Comments panel (*From your
@@ -204,10 +204,10 @@ shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is
 `.kuraa-order` file in the folder (one name per line), which moves with it. Anything new in an arranged
 folder (made, dropped, imported or moved there) goes at its top and stays there until you move it; whatever
 the order does not name is shown first, by name ([0306](../decisions/0306-whats-new-in-an-arranged-folder-goes-at-the-top.md)).
-**Sort by name** on the folder's menu forgets the order. **Compile…** on any folder's
-menu makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
+**Sort by name** on the folder's menu forgets the order. **Export…** on any folder's
+menu (or the top level's: ▾ beside ＋, after **Import…**) makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
-down. The Compile panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
+down ([0529](../decisions/0529-compile-is-export.md)). Its panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
 
 ## Importing
@@ -219,7 +219,7 @@ section), its comments as comments on the words they were on, its tracked change
 ([0199](../decisions/0199-word-comments-imported.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments as Word's own, each on its words
 ([0216](../decisions/0216-comments-exported-to-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
-label, status and keywords, what goes in its book and its title, author and target for Compile, its
+label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](../decisions/0116-importing.md)).
 A Notion export (as HTML, or Markdown & CSV; its .zip or its folder) gets its pages as documents, a page with
@@ -262,7 +262,7 @@ The open document's **words** are at the foot of its ⋯ menu, below when it was
 opens a panel to set a target for the document (kept in its header as
 `target-words`) and one for a day (yours, on this device), and to see everyone's words today and
 yours for the last seven days. Words by day come from the workspace's history: every save but merges
-counts on the day it was made, for everyone it names, on whichever device. Compile shows each document's words, the
+counts on the day it was made, for everyone it names, on whichever device. A folder's Export shows each document's words, the
 book's total, and a target for the book ([0094](../decisions/0094-word-counts-and-document-details.md)).
 
 ## The inspector
@@ -281,7 +281,7 @@ workspace's notes (`.kuraa-notes.md`) ([0210](../decisions/0210-the-inspector.md
 ## Documents in documents
 
 A document can have **documents in it**, and a folder a text of its own: both are a folder with its text in it, as
-`index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; Compile
+`index.md`, shown in the file tree as one row by its text's title, opening its text, the documents in it beneath; a folder's Export
 heads the folder by that title, its text first. **New document inside** (a document's menu in the file tree) and
 dropping a document onto another's row put documents in it; **Add text to this folder** gives a folder its text. **Split
 at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after this one, titled by a selection or the heading
@@ -350,8 +350,8 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
 document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
-for each of its documents, with its title, its text below (an image by its description, or 🖼; a - where there is
-nothing), and the set's columns, each a field of the
+for each of its documents, with its title, its text below (an image by its description, and the images it has said
+first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
 without it. A new set has no columns: choose them (a to-do list, say, is a set with a checkbox column
 whose default is unchecked). A default is shown faint and never written; a value is written into the document's

@@ -155,7 +155,7 @@ test('a Notion export’s folder imported (0194): its pages, a page’s pages in
   put('index.html', '<html><body>the workspace</body></html>');
 
   await openThenImport(page, page.getByTestId('new-menu'));
-  await expect(page.getByTestId('import-dialog')).toContainText('a Notion export');
+  await expect(page.getByTestId('import-dialog')).toContainText('An export, as HTML or Markdown & CSV');
   await chooseFiles(page.getByTestId('import-choose-project'), exported);
   await expect(page.getByTestId('import-chosen')).toContainText(`“Harbour ${id}”, a Notion export (4 files to send)`);
   await page.getByTestId('import-run').click();
@@ -215,7 +215,7 @@ test('an Obsidian vault’s folder imported (0197): its folders and notes as the
   put('att/sprout.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'));
 
   await openThenImport(page, page.getByTestId('new-menu'));
-  await expect(page.getByTestId('import-dialog')).toContainText('an Obsidian vault');
+  await expect(page.getByTestId('import-dialog')).toContainText('A vault, or any folder of Markdown notes');
   await chooseFiles(page.getByTestId('import-choose-project'), vault);
   await expect(page.getByTestId('import-chosen')).toContainText(`“Garden ${id}”, an Obsidian vault (3 files to send)`);
   await page.getByTestId('import-run').click();

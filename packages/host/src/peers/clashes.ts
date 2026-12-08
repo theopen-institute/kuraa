@@ -91,6 +91,8 @@ function outcome(why: ClashWhy, lost: PolicyEntry, won: PolicyEntry | undefined,
       return `the narrower counts${where}: ${of.t === 'space' || (of.t === 'perm' && of.read && !of.write) ? `read by ${list(now?.read)}` : `changed by ${list(now?.write)}`}`;
     }
     case 'unfounded': return `${name(lostBy)}’s say came from a change that did not count, so this did not either`;
+    // In one order (0502, its spike): not allowed where it fell, after the changes before it.
+    case 'refused': return `${name(lostBy)} could no longer make it, after the changes before it`;
   }
 }
 

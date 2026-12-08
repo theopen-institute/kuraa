@@ -1,6 +1,6 @@
 # 0502 · The policy settled, on Autobase
 
-**Status: asked for by the owner (2026-12-08); not built: a spike first.** It interprets how changes made at the same
+**Status: asked for by the owner (2026-12-08); the spike done (its findings below); not built.** It interprets how changes made at the same
 time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back
 "at the same time" reaches. It builds [0066](0066-permissions-without-a-centre.md)'s sequencer of policy changes, which
 that record left for later, and makes it any workspace's, not only a shared server's. It would be rules 17.
@@ -26,19 +26,22 @@ months ago, and with it all that grant let its holder do. Records travel by goss
   identity records the policy reads go in too (`key-event`, `vouch`, `revoke-key`, `held`); invite links and the
   workspace's secret stay in gossip (the secret must never reach a removed device).
 - **Settled is fixed.** What the indexers have signed (`signedLength`) never changes again.
-- **A change arriving after it is settled past is judged as made at the settled point**: it counts if its maker may
-  make it there, and takes back nothing settled. A late removal is an ordinary removal from then on. A dropped key's
-  late operations still count for nothing.
+- **Each change judged in the order, by all before it** (the owner chose this after the spike, 2026-12-08: *"do A"*):
+  not by its own past, and no restrictive wins (0078) between changes at the same time; a late change, ordered after
+  what was settled, can take back nothing of it. A late removal is an ordinary removal from where it falls. A dropped
+  key's later operations count for nothing, as now.
 - **Settled as soon as the indexers have a change.** No waiting time.
-- **The indexers follow from the policy, never a setting**: the workspace's servers where it has any, otherwise the
-  owner's devices. Not admins, who are many and often away.
+- **The indexers follow from the policy, never a setting, and are an odd number** (the owner, after the spike's first
+  finding, 2026-12-08): the workspace's servers where it has any, otherwise the owner's devices; one while there are
+  one or two to choose from (a laptop and a phone: the laptop, or whichever made the workspace), three from three. Not
+  admins, who are many and often away. **The owner may begin settling again** where most of them are lost.
 - **Settling is not deciding.** Indexers make and sign no change and judge none; every device still checks each one
   (0066: no role makes a server an authority). Settling only fixes an order so that communication converges. A dispute
   is the people's to settle among themselves; forking stays the last resort.
 - **Rules versions apply from where they are settled**, no longer to the whole history: with the order fixed, a maker
   can no longer choose parents from before one.
-- **Nothing settled yet works as today.** A change takes effect on every device as it arrives; until it is settled, a
-  change made at the same time may still beat it, as now.
+- **Nothing settled yet takes effect at once.** A change takes effect on every device as it arrives; until it is
+  settled, a change made at the same time may still come before it in the order.
 
 ## What the spike found
 
@@ -75,17 +78,37 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
   shown to two devices, are found as soon as those meet: Hypercore freezes the log (*two conflicting signatures*), and
   settling stops, for the owner to begin again. The indexers being the owner's devices and servers, this is accepted.
 
-## What the spike answers next
+- **In the order alone** (the owner: *"do A"*, 2026-12-08). Each change is judged by everything before it in
+  Autobase's order, settled or not; restrictive wins (0078) and "each judged by its own past" go. Two changes at the
+  same time are ordered by Autobase, the same on every device, by no merit; one not allowed where it falls is refused,
+  on record as a clash (`refused`). What anyone ever made an admin, spaces made with a nonce and the rules' version
+  (0121) are as far as the order has come, never what comes after: the order being no one's choice, the whole history
+  0121 judged by is not needed. Built as `evaluateInOrder` beside `evaluate` (policy.ts), not used by the app yet.
+- **Over the randomized histories** (policy-properties.test.ts, *the policy in one order*: 300 histories each,
+  honest and with adversaries, in any order Autobase might settle on, parents first): *What always holds* holds, read
+  in the order (nothing by someone out, a dropped key or a link unlinked after its removal; a join only after an
+  admit; servers; the owner; clashes on record), and **nothing later changes how one before it was judged**. Today's
+  `evaluate` fails that last at once: two permissions for one path made at the same time narrow each other after.
+- **Through Autobase itself** (`policy-autobase.ts`: Ada's laptop the indexer, her phone, Bo's and Cy's laptops making
+  operations on the policy as each knows it, some on an old view of it, meeting and parting at random; 60 runs, up
+  to 60 steps, up to 13 unsettled at once, over 200 reorderings of what was unsettled): on every device after every
+  step, the settled part kept its order and each in it was judged as before; all met, every device came to the same
+  order and policy.
+- **No fast-forwarding.** Autobase lets a device that is behind take the settled view from its peers, and read it from
+  them entry by entry; once they are gone it waits for ever (one run did). Each device works the whole order out
+  itself (`fastForward: false`): the policy needs every entry anyway.
+- **Beginning again** (`restart.mjs`): settling stopped (the laptop, one of two indexers, lost), the owner's phone
+  begins a new base, its first entry naming the old and how far it was settled, then every entry it holds of the old
+  in its order, and says so in the old base. Bo's device reads that word there, opens the new base, finds it begins
+  with what was settled as it has it, carries over its own change the new one lacked, and writes on; the new base
+  settles. The word is the owner's, and only the owner's moves a device.
 
-- **How a change is judged**, one of:
-  - **In the order alone**: each change judged by everything before it in Autobase's order, settled or not. Restrictive
-    wins (0078) and "each judged by its own past" go: two changes at the same time are ordered by Autobase (the same
-    on every device, by no merit), and a change not allowed where it falls is refused, shown as clashes are now.
-  - **Restrictive wins within a window of our own**: the indexers append checkpoints of our own (`apply` sees them,
-    as it does not Autobase's acknowledgements); a change whose past lacks a checkpoint before it in the order is
-    judged as made at that checkpoint; changes between two checkpoints, neither in the other's past, as now.
-- Our randomized policy histories through an Autobase with that `apply`, *What always holds* restated for it, plus:
-  nothing settled changes.
-- Beginning again, as above.
-- Autobase's storage (Corestore, a native addon) in the desktop app, on Bare on phones, and in a browser seat.
+## Before it is built
+
+- **What the policy reads joins the order too**: a key revoked (`revoke-key`) and a key a server holds (`held`, 0174)
+  cut only what comes after them in the order, as a dropped key does, not what came before (`evaluateInOrder` still
+  asks them of the records beside, as `evaluate` does).
+- Writers: a device is added to the base by `apply` when the records show it is a person's in the workspace (its
+  `signs` and `vouch`), or a server's; and removed with its key.
+- One base a workspace, encrypted with its secret; gossip.ts's policy records go, the rest stays.
 - Moving a workspace's records over: one protocol break, every device updated together.

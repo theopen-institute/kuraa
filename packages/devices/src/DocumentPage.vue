@@ -24,6 +24,7 @@
 // (PageText.vue), written a moment after typing stops and read back (textEdits.ts).
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
+import { useForHost } from '@kuraa-writer/feature-ui';
 import { SHOWN_VIEW, type ShownPageLayer } from '@kuraa-writer/editor/contract';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import InkBar from './InkBar.vue';
@@ -119,6 +120,8 @@ async function read() {
     if (signal.aborted) return;
     const d = p?.format === 'notebook' ? null : await devices.open(arg.device, arg.id, { signal });
     if (signal.aborted) return;
+    // What the library said, as looked at last: not asked again until the next look.
+    modified.set({ at: shownModified });
     drawn.value = p;
     doc.value = d ?? { name: p!.name, format: 'notebook', pages: [], linked: p!.linked };
   } catch (e) {
@@ -130,18 +133,30 @@ async function read() {
  * A notebook as it is now, as it changes on the device: looked at once the device has synced (the host says so), every
  * minute while it is in view (that news is not sure to come), and on coming back to it. Read again only where the
  * library says it changed (else looking costs the list, never the pages); the copy shown stays until the new one comes.
+ * The looks go through the page's cache of answers (feature-ui's useForHost, 0524): one at a time, polled only while
+ * the page is shown, and asked again as it is shown again.
  */
+const LOOK_EVERY_MS = 60_000;
+/** It changes on the device: a notebook, or what is drawn on a PDF's pages (a PDF's file itself does not). */
+const changing = computed(() => doc.value?.format === 'notebook' || (!!drawn.value && doc.value?.format === 'pdf'));
+const modified = useForHost<{ at: string | null | undefined }>(['devices', 'modified', arg.device ?? null, arg.id ?? null], async () => ({ at: await modifiedNow() }), {
+  enabled: () => !!devices?.open && !!devices.library && !!arg.device && !!arg.id && changing.value,
+  pollMs: LOOK_EVERY_MS,
+  freshMs: LOOK_EVERY_MS,
+  whenShown: true,
+});
+watch(modified.answeredAt, () => {
+  const m = modified.value.value;
+  if (m && !modified.placeholder.value) void lookAgain(m.at);
+});
 let looking = false;
-async function lookAgain() {
-  // A notebook, or what is drawn on a PDF's pages, changes on the device; a PDF's file itself does not.
+async function lookAgain(now: string | null | undefined) {
   // Not while edits made here are on their way: what is shown is ahead of the device.
-  if (looking || stop?.signal.aborted || !devices?.open || !devices.library || ink.busy() || text.busy()) return;
-  if (doc.value?.format !== 'notebook' && !(drawn.value && doc.value?.format === 'pdf')) return;
+  if (looking || stop?.signal.aborted || !devices?.open || !changing.value || ink.busy() || text.busy()) return;
+  // Where the library gives no time (or could not be read), it cannot say whether it changed: read again.
+  if (now != null && now === shownModified) return;
   looking = true;
   try {
-    const now = await modifiedNow();
-    // Where the library gives no time, it cannot say whether it changed: read again.
-    if (now != null && now === shownModified) return;
     const signal = stop!.signal;
     if (drawn.value) {
       // A read begun before words typed here were written is behind them: not taken.
@@ -163,16 +178,7 @@ async function lookAgain() {
     looking = false;
   }
 }
-const LOOK_EVERY_MS = 60_000;
-const inView = () => document.visibilityState === 'visible';
-const timer = setInterval(() => {
-  if (inView()) void lookAgain();
-}, LOOK_EVERY_MS);
-const onVisible = () => {
-  if (inView()) void lookAgain();
-};
-const stops = [devices?.onMarks(() => void lookAgain()), devices?.onChange(() => void lookAgain())];
-document.addEventListener('visibilitychange', onVisible);
+const stops = [devices?.onMarks(() => void modified.load()), devices?.onChange(() => void modified.load())];
 
 /** ⌘Z (Ctrl+Z): the last edit taken back, while this document is the one in view and nothing typed is focused. */
 function onKey(e: KeyboardEvent) {
@@ -188,21 +194,25 @@ onMounted(read);
 
 // ── A PDF linked to a library's (0251), or the same file as one
 
-const pdfLink = shallowRef<PdfLinkView | null>(null);
-const match = shallowRef<PdfLinkMatch | null>(null);
+/**
+ * Every PDF link, through the page's cache (one answer for the pages showing them, an item's too), looked at again every
+ * half minute while this one is linked and in view; said nothing where it fails (the PDF shown as it was).
+ */
+const linksAsked = useForHost<PdfLinkView[]>(['devices', 'pdf-links'], () => pdfLinks!.list(), {
+  enabled: !!pdfLinks && !!arg.device && !!arg.id,
+  pollMs: (all) => (all?.some((l) => l.device.id === arg.device && l.document === arg.id) ? 30_000 : false),
+});
+const pdfLink = computed<PdfLinkView | null>(() => linksAsked.value.value?.find((l) => l.device.id === arg.device && l.document === arg.id) ?? null);
+/** Not linked: whether it is a library's file (read once: the PDF on a device does not change). */
+const matchAsked = useForHost<PdfLinkMatch | null>(['devices', 'pdf-match', arg.device ?? null, arg.id ?? null], () => pdfLinks!.match(arg.device!, arg.id!), {
+  enabled: () => linksAsked.value.value !== undefined && !pdfLink.value,
+  freshMs: Infinity,
+});
+const match = computed(() => matchAsked.value.value ?? null);
+const loadLink = () => linksAsked.load();
 const linkAct = ref<'link' | 'copy' | 'unlink' | null>(null);
 const linkSaid = ref<string | null>(null);
 const linkFailed = ref<string | null>(null);
-async function loadLink() {
-  if (!pdfLinks || !arg.device || !arg.id) return;
-  try {
-    pdfLink.value = (await pdfLinks.list()).find((l) => l.device.id === arg.device && l.document === arg.id) ?? null;
-    // Not linked: whether it is a library's file (read once: the PDF on a device does not change).
-    if (!pdfLink.value && !match.value) match.value = await pdfLinks.match(arg.device, arg.id);
-  } catch {
-    // Said nothing: the PDF is shown as it was.
-  }
-}
 async function act(what: 'link' | 'copy' | 'unlink') {
   if (!pdfLinks || !arg.device || !arg.id || linkAct.value) return;
   linkAct.value = what;
@@ -211,11 +221,10 @@ async function act(what: 'link' | 'copy' | 'unlink') {
   try {
     if (what === 'unlink' && pdfLink.value) {
       await pdfLinks.unlink(pdfLink.value.id);
-      pdfLink.value = null;
     } else if (match.value) {
       const m = match.value;
       const target = { device: arg.device, document: arg.id, source: m.source, library: m.library, item: m.item, file: m.file };
-      if (what === 'link') pdfLink.value = await pdfLinks.link(target);
+      if (what === 'link') await pdfLinks.link(target);
       else linkSaid.value = S.pdfLink.copied((await pdfLinks.copy(target)).written, sourceLabel());
     }
     await loadLink();
@@ -226,20 +235,23 @@ async function act(what: 'link' | 'copy' | 'unlink') {
   }
 }
 const sourceLabel = () => pdfLink.value?.source.label ?? match.value?.sourceLabel ?? '';
-const stopLink = [pdfLinks?.onChange(() => void loadLink()), devices?.onMarks(() => void setTimeout(() => void loadLink(), 5_000))];
-const linkTimer = setInterval(() => {
-  if (inView() && pdfLink.value) void loadLink();
-}, 30_000);
-onMounted(loadLink);
+// Looked at again when links change here, and a moment after a device says it synced (what it wrote has reached the
+// library by then).
+let marksTimer: ReturnType<typeof setTimeout> | undefined;
+const stopLink = [
+  pdfLinks?.onChange(() => void loadLink()),
+  devices?.onMarks(() => {
+    clearTimeout(marksTimer);
+    marksTimer = setTimeout(() => void loadLink(), 5_000);
+  }),
+];
 onBeforeUnmount(() => {
-  clearInterval(linkTimer);
+  clearTimeout(marksTimer);
   for (const s of stopLink) s?.();
 });
 
 onBeforeUnmount(() => {
   stop?.abort();
-  clearInterval(timer);
-  document.removeEventListener('visibilitychange', onVisible);
   window.removeEventListener('keydown', onKey);
   // Edits still waiting are written as it closes.
   ink.stop();

@@ -1063,6 +1063,9 @@ importers:
       '@floating-ui/dom':
         specifier: ^1.8.0
         version: 1.8.0
+      '@tanstack/vue-query':
+        specifier: ^5.108.4
+        version: 5.108.4(vue@3.5.45(typescript@6.0.3))
       lucide:
         specifier: ^1.87.0
         version: 1.87.0
@@ -2049,6 +2052,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
@@ -2477,6 +2483,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit

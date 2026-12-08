@@ -481,6 +481,7 @@ impl Shell {
                 match shell.updates.install(&app) {
                     Ok(true) => {
                         crate::tray::before_restart(&app);
+                        to_the_closing_page(&app);
                         shell.close_down(&app, true);
                         app.restart();
                     }
@@ -490,6 +491,7 @@ impl Shell {
                 return;
             }
             crate::tray::before_restart(&app);
+            to_the_closing_page(&app);
             shell.close_down(&app, true);
             if let Err(e) = shell.updates.install(&app) {
                 log(&app, format!("[updates] could not put the update in place: {e}"));
@@ -625,6 +627,15 @@ pub fn update_status(app: &AppHandle, status: &Value) {
 
 /// The version whose update the system's notifications have told of (0391): told once.
 static UPDATE_TOLD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Restarting to update: the updates window closed and the app's window brought forward, showing the closing page
+/// that says how saving and syncing go (it was left behind the updates window, which stayed open over it).
+fn to_the_closing_page(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("updates") {
+        let _ = w.close();
+    }
+    crate::tray::show_window(app);
+}
 
 /// Check for Updates…: a small window of the app's own, over the main one, that stays open and shows how updating goes, as it goes (updates.html).
 pub async fn show_updates(app: &AppHandle) {

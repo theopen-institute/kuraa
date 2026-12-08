@@ -576,11 +576,16 @@ function revert(e: Event, i: SetItem, key: string) {
 const options = computed(() => new Map(properties.value.filter((p) => p.type === 'select' || p.type === 'tags').map((p) => [p.key, usedValues(items.value, p.key, p.type, p.options)])));
 const optionsOf = (p: Property) => options.value.get(p.key) ?? [];
 
-// A new document, by its title, at the foot: the field kept for the next.
+// A new document, by its title, at the foot: the field kept for the next, after Enter. Left for somewhere else
+// on the page (a click away, Tab), what was typed is added all the same, the focus left where it went.
 const newTitle = ref('');
 const newField = ref<HTMLInputElement | null>(null);
 const adding = ref(false);
-async function addItem() {
+/** The field left: added, unless the window itself lost the focus (another app), the field then as it was. */
+function addOnLeave() {
+  if (document.hasFocus()) void addItem(false);
+}
+async function addItem(again = true) {
   const t = newTitle.value.trim();
   if (!t || adding.value) return;
   adding.value = true;
@@ -596,6 +601,7 @@ async function addItem() {
     await load();
     // The field again where it is seen, the row just added above it (enabled again first, so it takes the focus).
     adding.value = false;
+    if (!again) return;
     await nextTick();
     newField.value?.focus();
     newField.value?.scrollIntoView({ block: 'nearest' });
@@ -963,8 +969,8 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <p v-if="!items.length" class="sets-muted sets-empty">{{ S.empty }}</p>
         <p v-else-if="!rows.length" class="sets-muted sets-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
-        <form class="sets-row sets-new" @submit.prevent="addItem">
-          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" @keydown.up="toRowAbove" />
+        <form class="sets-row sets-new" @submit.prevent="addItem()">
+          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" @keydown.up="toRowAbove" @blur="addOnLeave" />
         </form>
       </div>
       <p v-if="finishedCount" class="sets-finished" data-testid="set-finished">

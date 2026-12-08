@@ -5,15 +5,14 @@
 // sends Escape to the one on top. What is ours: Tab goes round inside it (the
 // browser would go on to its own address bar), focus goes into it and back
 // where it was afterwards, with the caret, and Escape is the dialog's to answer.
+import { tabbable } from 'tabbable';
 
-const FOCUSABLE = [
-  'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])', 'select:not([disabled])',
-  'textarea:not([disabled])', 'summary', 'iframe', '[tabindex]:not([tabindex="-1"])', '[contenteditable="true"]',
-].join(',');
-
-/** The elements Tab reaches inside `root`, in order. */
+/**
+ * The elements Tab reaches inside `root`, in order, as tabbable (focus-trap's) tells them: not those in a disabled
+ * fieldset, hidden or inert; one radio button of a group; a positive tabindex first.
+ */
 export function focusables(root: HTMLElement): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest('[hidden], [inert]') && el.getClientRects().length > 0);
+  return tabbable(root) as HTMLElement[];
 }
 
 /** Where focus is, to give it back later: the element, and the caret in it when it is text being edited. */

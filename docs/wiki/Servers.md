@@ -4,15 +4,17 @@ How to look after one once it runs is in [Running a server](../running-a-server.
 
 ## A server that updates itself
 
-For a computer that runs kuraa all the time, each release has it on its own:
-`kuraa-server-<version>.tar.gz`, one program in two roles, needing only Node 24 and git 2.38 or later
+For a computer that runs kuraa all the time, each release has it on its own, an archive for each platform
+(`kuraa-server-<version>-linux-x64.tar.gz`, `-linux-arm64`, `-darwin-arm64`, `-darwin-x64`, `-win32-x64`,
+`-win32-arm64`; [decision 0492](../decisions/0492-smaller-downloads.md)): one program in two roles, needing only Node 24 and git 2.38 or later
 (and Podman to run R): a **host** serving the app to browsers (this section), or a **server**, a headless,
 always-on device of shared workspaces (the next section). Installed, it updates itself
 ([decision 0052](../decisions/0052-the-server-updates-itself.md)):
 
 ```sh
 v=$(curl -sLo /dev/null -w '%{url_effective}' https://github.com/<owner>/<repo>/releases/latest); v=${v##*/v}
-curl -L https://github.com/<owner>/<repo>/releases/download/v$v/kuraa-server-$v.tar.gz | tar xz
+p=$(node -p 'process.platform + "-" + process.arch')   # this computer's, as the archive names it
+curl -L https://github.com/<owner>/<repo>/releases/download/v$v/kuraa-server-$v-$p.tar.gz | tar xz
 node kuraa-server-*/kuraa-host.mjs install --service -- --workspaces ~/kuraa
 # Installed kuraa in ~/.kuraa/server, with a service (systemd on Linux, launchd on macOS) that runs
 # ~/.kuraa/server/kuraa-host --auto-update --workspaces ~/kuraa, with an access code of its own.
@@ -183,7 +185,10 @@ kuraa.example.org {
 ```
 
 `--web-port` and `--web-host` say where it listens; `--web-origin`, where its pages are if not
-`https://<domain>`; `--trust-proxy`, a proxy on another computer; `--name`, what it is called to
+`https://<domain>`; `--trust-proxy`, a proxy on another computer, by its address or a range
+(`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
+address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
+one by its /64); `--name`, what it is called to
 people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).

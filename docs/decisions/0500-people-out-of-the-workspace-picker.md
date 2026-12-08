@@ -20,7 +20,8 @@ a phone's one window to them), then **Sign in someone else…**, above Settings�
 - **The workspace picker lists workspaces alone**, with your views (0429), Add a workspace… and Settings…, as before
   0479. No one signed in, and no Sign in someone else….
 - **One group, from the first workspace through Add a workspace…**: no divider between the workspaces here and those
-  offered from your other computers (0376), nor above the line saying your settings are still arriving (0461) or the
+  offered from your other computers (0376; changes [0496](0496-yours-offered-by-name.md)'s *apart … as before*: they
+  are told apart by their grey italics alone), nor above the line saying your settings are still arriving (0461) or the
   one asking your other devices (0467). Your views and Settings… stay apart below it.
 - **Settings › You has them**, beside **Sign out…** (0402, 0484), under your devices (or in a section of their own where
   no devices are listed): everyone signed in, where several are, you tagged and each other with **Show** (their window

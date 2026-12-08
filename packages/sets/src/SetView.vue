@@ -470,7 +470,7 @@ const vRows: Directive<HTMLElement> = {
     stops.get(el)?.();
   },
 };
-/** Not from a row's field, where dragging selects its text (not its title's until it is clicked: editTitle). */
+/** Not from a row's field, where dragging selects its text (not its title's until it is typed in: clickTitle). */
 function fromField(e: DragEvent) {
   if ((e.target as HTMLElement).closest('input, select, textarea')) e.preventDefault();
 }
@@ -504,37 +504,21 @@ function nudge(e: KeyboardEvent, i: SetItem) {
   void nav.place(i.path, folder, placeBeside(nameOf(i.path), nameOf(other.path), e.key === 'ArrowUp' ? 'before' : 'after'));
 }
 /**
- * A row's title, clicked: typed in, the caret where it was clicked. Until then it is the row's grip, to drag it (its
- * field takes no pointer, so a drag from it is the row's, not a selection of its text), so nothing else on the screen
- * is needed to drag a document out of the set.
+ * A row's title, clicked: the document opened, where the set says (0493), as ↗ opens it. It is also the row's grip, to
+ * drag it (its field takes no pointer until it is typed in, so a drag from it is the row's, not a selection of its
+ * text: 0372). Typed in once ✎ or Tab has put the caret there; a click in it then is the field's.
  */
-function editTitle(e: MouseEvent) {
+function clickTitle(i: SetItem, e: MouseEvent) {
   const input = (e.currentTarget as HTMLElement).querySelector('input');
-  if (!input || document.activeElement === input) return;
-  input.focus();
-  const at = caretAt(input, e.clientX);
-  input.setSelectionRange(at, at);
+  if (input && document.activeElement === input) return;
+  openRow(i.path, e);
 }
-let measure: CanvasRenderingContext2D | null = null;
-/** Where in a field's text a point across it falls: the nearest place between two characters, by their widths. */
-function caretAt(input: HTMLInputElement, clientX: number): number {
-  const v = input.value;
-  measure ??= document.createElement('canvas').getContext('2d');
-  if (!measure) return v.length;
-  const s = getComputedStyle(input);
-  measure.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-  const x = clientX - input.getBoundingClientRect().left - parseFloat(s.borderLeftWidth) - parseFloat(s.paddingLeft) + input.scrollLeft;
-  let best = 0;
-  let off = Math.abs(x);
-  let at = 0;
-  for (const ch of v) {
-    at += ch.length;
-    const d = Math.abs(measure.measureText(v.slice(0, at)).width - x);
-    if (d > off) break;
-    best = at;
-    off = d;
-  }
-  return best;
+/** ✎ beside a row's title: its field typed in, its text selected to type over. */
+function renameTitle(e: MouseEvent) {
+  const input = (e.currentTarget as HTMLElement).parentElement?.querySelector('input');
+  if (!input) return;
+  input.focus();
+  input.select();
 }
 const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${dropAt.value.side}` : '');
 </script>
@@ -617,7 +601,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           @contextmenu.prevent="nav.fileMenu(i.path, { x: $event.clientX, y: $event.clientY })"
         >
           <template v-for="p in columns" :key="p?.key ?? ' title'">
-            <span v-if="!p" role="cell" class="sets-cell sets-item-title" @click="editTitle">
+            <span v-if="!p" role="cell" class="sets-cell sets-item-title" :title="S.open(titleOf(i))" @click="clickTitle(i, $event)">
               <input
                 :value="titleText(i)"
                 :aria-label="S.title"
@@ -627,6 +611,15 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
                 @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
                 @keydown.esc="revert($event, i, 'title')"
               />
+              <button
+                type="button"
+                class="sets-x sets-rename"
+                :title="S.rename(titleOf(i))"
+                :aria-label="S.rename(titleOf(i))"
+                :data-testid="`set-rename:${i.path}`"
+                @mousedown.prevent
+                @click.stop="renameTitle($event)"
+              >✎</button>
             </span>
             <span v-else role="cell" :class="['sets-cell', { 'sets-num': p.type === 'number', 'sets-check': p.type === 'checkbox', 'sets-imputed': cell(i, p).imputed }]" :title="cell(i, p).imputed && cell(i, p).value !== null ? S.imputed(p.name) : undefined">
               <span

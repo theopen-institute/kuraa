@@ -45,7 +45,7 @@ pub fn platform_report() -> Value {
     }
     // The system's own menus for the page's, where they say when they close (0369, step 4).
     if crate::menu::popup_offered() {
-        report.insert("popupMenus".into(), json!("1.1"));
+        report.insert("popupMenus".into(), json!("1.2"));
     }
     // Links to Kuraa from other apps (0391, step 2).
     report.insert("links".into(), json!("1.0"));

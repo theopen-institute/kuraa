@@ -197,6 +197,11 @@ const TABLE_LIKE = /^\+[-=:]+\+|(^|\n)[ \t]*-{3,}[ \t]+-{3,}/;
 /** The first line of a grid table. */
 const GRID_START = /^\+[-=:]+\+/;
 /**
+ * Display math with its attributes after its closing fence, `$$` … `$$ {#eq-energy}`, as the editor writes it (0501):
+ * the TeX between, without its last line's end, and the attributes. Only the whole paragraph, so written.
+ */
+const LABELLED_MATH = /^\$\$\n((?:(?!\$\$)[\s\S])*?)\n\$\$ (\{[^{}\n]*\})$/;
+/**
  * What a grid table's cell, read alone, could not read as it is read in the
  * document: a footnote's reference, a link to a reference given elsewhere
  * (`[text][ref]`, `[ref]`). Such a table stays raw. Looked for in the cell
@@ -549,6 +554,10 @@ function parseUnsafe(schema: Schema, hooks: ParseHooks[], source: string, depth:
         // are to Pandoc once the item is written again; as text, their colons would be escaped (0136).
         const nested = ((node.position?.start as { column?: number } | undefined)?.column ?? 1) > 1;
         if (nested && /(?:^|\n)[ \t>]*(?::{3,}|[:~](?:[ \t]|$))/.test(src)) return raw(node);
+        // Display math with its label, `$$` … `$$ {#eq-energy}` (0501): to Pandoc a paragraph of the math and its
+        // attributes, which Quarto numbers; here the block of math it is written as, its attributes kept.
+        const labelled = nested ? null : LABELLED_MATH.exec(src);
+        if (labelled) return n.math_display!.create({ attrs: labelled[2] }, text(labelled[1]!));
         return n.paragraph!.create(null, convertInlines(node, []));
       }
       case 'heading': {

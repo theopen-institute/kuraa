@@ -55,7 +55,9 @@ export const CITING_SERVICE = 'library.citing';
  */
 export function nodeViewsFor(type: DocumentType, ctx: EditorContext, formatEditor?: FormatEditor, nodeCtx?: NodeViewContext, rows?: TitleRows): Record<string, NodeViewConstructor> {
   const code = type.semantics?.code;
-  return { ...buildNodeViews(formatEditor?.views ?? {}, { ...nodeCtx, ...(code ? { code } : {}) }), ...(formatEditor?.nodeViews?.(ctx) ?? {}), ...headerViews(type, ctx, rows) };
+  // The TeX a document defines outside its math, for the math typeset (0495), as its editor module reads it.
+  const tex = formatEditor?.texDefinitions?.bind(formatEditor);
+  return { ...buildNodeViews(formatEditor?.views ?? {}, { ...nodeCtx, ...(code ? { code } : {}), ...(tex ? { texDefinitions: tex } : {}) }), ...(formatEditor?.nodeViews?.(ctx) ?? {}), ...headerViews(type, ctx, rows) };
 }
 
 /**

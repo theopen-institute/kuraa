@@ -15,8 +15,9 @@ export const POINTS = Object.freeze({
   // (the window's view over an editor, a room's `prosemirror`, the formats' `editor`; with `shell.tabs`' split the open
   // document's `view()`, and with `shell.surfaces` 2 and `shell.menus` 2 a surface's frame's `editor`, the open document's
   // view beside it and the ⋯ menu's), each marked `@since kuraa.prosemirror 1.2`, so that a ProseMirror major is this
-  // point's alone.
-  'kuraa.prosemirror': '1.2', // contribution and service point
+  // point's alone. 1.3 (0495): a look may be typeset (`typeset: 'tex'`, a chip's `displayAttr`), and an editor module
+  // may give the TeX a document defines outside its math (`texDefinitions`).
+  'kuraa.prosemirror': '1.3', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

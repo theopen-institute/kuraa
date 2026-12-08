@@ -14,6 +14,7 @@ import { CODE_RUN_KEYS, type BlockClaim, type BlockEditor, type BlockNeed, type 
 import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
 import { S } from './strings.js';
+import { documentMacros, drewWith, katexLoaded, loadKatex, typesetPart, typesetTex } from './typeset.js';
 
 /** What node views can use besides the document: its runner, when its type runs code; the blocks block renderers draw. */
 export interface NodeViewContext {
@@ -27,6 +28,28 @@ export interface NodeViewContext {
   keepDrawings?: boolean;
   /** A question for the person (an atom's source changed), as the window asks it: none, and nothing is asked. */
   ask?: (message: string, value?: string, ok?: string) => Promise<string | null>;
+  /** The looks of the format's nodes, all of them: where its typeset math is, for the definitions it makes (0495). */
+  looks?: Record<string, NodeLook>;
+  /** The TeX the format says a document defines outside its math (its editor module's `texDefinitions`, 0495). */
+  texDefinitions?: (doc: PMNode) => string;
+}
+
+/** The math typeset in a view, with what its document defines (0495). Null: KaTeX not loaded yet. */
+function typesetIn(view: PMView, ctx: NodeViewContext, tex: string, display: boolean, self: () => void): ReturnType<typeof typesetTex> | null {
+  const k = katexLoaded();
+  if (!k) return null;
+  const { key, macros } = documentMacros(k, view.state.doc, ctx.looks ?? {}, ctx.texDefinitions);
+  const out = typesetTex(k, tex, display, macros);
+  drewWith(view, key, self);
+  return out;
+}
+
+/** Typeset HTML (KaTeX's, run untrusted) as the page's elements. */
+function typesetElement(html: string, tag: 'span' | 'div'): HTMLElement {
+  const el = document.createElement(tag);
+  el.className = 'editor-typeset';
+  el.innerHTML = html;
+  return el;
 }
 
 /** A checked drawing as elements of the page: parsed as SVG (as it was checked), not as HTML. */
@@ -43,8 +66,9 @@ function size(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1000))} KB`;
 }
 
-/** How long typing pauses before a block is drawn again, and before what is drawn is sent to be kept. */
+/** How long typing pauses before a block is drawn again (math, quick to typeset, sooner), and before what is drawn is sent to be kept. */
 const DRAW_AFTER_MS = 400;
+const TYPESET_AFTER_MS = 120;
 const KEEP_AFTER_MS = 2500;
 
 /**
@@ -108,11 +132,14 @@ class CodeView implements NodeView {
   private edits = false;
   /** What its type says of the block: whether it runs, and with what engine (0428 §3). */
   private readonly code: CodeReader | undefined;
+  /** Where its look is typeset (0495): what it is drawn with, and how it stops being drawn again with the document's definitions. */
+  private readonly ctx: NodeViewContext;
 
   constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'code' }>, ctx: NodeViewContext = {}) {
     this.dom = document.createElement('div');
     this.dom.className = `editor-code-node editor-code-node-${node.type.name}`;
     this.isEditable = view.editable;
+    this.ctx = ctx;
     const header = document.createElement('div');
     header.className = 'editor-code-node-header';
     const h = hint.header;
@@ -167,7 +194,8 @@ class CodeView implements NodeView {
         if (l && !this.gone) this.cm.dispatch({ effects: this.languageSlot.reconfigure(l) });
       });
     }
-    if (hint.languageAttr && ctx.blocks) this.startDrawing(ctx.blocks, !!ctx.keepDrawings);
+    if (hint.typeset) this.startDrawing(null, false);
+    else if (hint.languageAttr && ctx.blocks) this.startDrawing(ctx.blocks, !!ctx.keepDrawings);
     let mine = codeViews.get(view);
     if (!mine) codeViews.set(view, (mine = new Set()));
     mine.add(this);
@@ -189,7 +217,7 @@ class CodeView implements NodeView {
    * clicked or moved into (and while what it says cannot be drawn); drawn again as it is typed, after a pause, and as
    * the theme or the system's scheme changes. Nothing of the drawing is in the document.
    */
-  private startDrawing(blocks: BlocksService, keep: boolean): void {
+  private startDrawing(blocks: BlocksService | null, keep: boolean): void {
     this.blocks = blocks;
     this.keepDrawings = keep;
     this.drawing = document.createElement('div');
@@ -246,7 +274,14 @@ class CodeView implements NodeView {
       }
       left();
     });
-    this.stopDrawing.push(blocks.onChange(() => this.draw()));
+    if (blocks) this.stopDrawing.push(blocks.onChange(() => this.draw()));
+    // Typeset math (0495): drawn again as the document's definitions change, and once KaTeX has loaded.
+    else {
+      const again = () => this.draw();
+      this.stopDrawing.push(typesetPart(this.view, again));
+      if (!katexLoaded()) void loadKatex().then(again, (e: unknown) => console.error('[kuraa] KaTeX could not be loaded', e));
+      this.drawing.title = S.code.mathTitle;
+    }
     this.draw();
   }
 
@@ -414,7 +449,7 @@ class CodeView implements NodeView {
   private drawSoon(): void {
     if (!this.drawing) return;
     if (this.drawTimer) clearTimeout(this.drawTimer);
-    this.drawTimer = setTimeout(() => this.draw(), DRAW_AFTER_MS);
+    this.drawTimer = setTimeout(() => this.draw(), this.hint.typeset ? TYPESET_AFTER_MS : DRAW_AFTER_MS);
   }
 
   private draw(): void {
@@ -422,6 +457,7 @@ class CodeView implements NodeView {
     if (!box) return;
     if (this.drawTimer) clearTimeout(this.drawTimer);
     this.drawTimer = null;
+    if (this.hint.typeset) return this.typeset(box);
     const claim = this.claimed();
     // The renderer's editor stays while the person works in it; drawn again once they are done.
     if (claim && (this.visual || this.visualOpening)) return;
@@ -467,6 +503,37 @@ class CodeView implements NodeView {
       this.letGoHeight();
       this.showSwitch();
     });
+  }
+
+  /**
+   * Math typeset in place of its TeX (0495), which is shown while the block is clicked or moved into, the formula
+   * typeset again under it as it is typed; where it cannot be typeset, its TeX is shown, and why under it. A block with
+   * nothing in it yet is shown as its TeX, to be typed in.
+   */
+  private typeset(box: HTMLElement): void {
+    if (this.gone) return;
+    const tex = this.node.textContent;
+    const out = tex.trim() ? typesetIn(this.view, this.ctx, tex, true, () => this.draw()) : null;
+    if (!out) {
+      // Nothing yet, or KaTeX still loading (drawn once it has): its TeX alone.
+      this.dom.classList.remove('editor-drawn', 'editor-draw-failed');
+      box.hidden = true;
+      box.replaceChildren();
+      return;
+    }
+    this.dom.classList.add('editor-drawn', 'editor-typeset-math');
+    box.hidden = false;
+    if ('html' in out) {
+      box.replaceChildren(typesetElement(out.html, 'div'));
+      this.dom.classList.remove('editor-draw-failed');
+    } else if ('defines' in out) {
+      // Definitions alone (Quarto's `$$` block of `\newcommand`s): what they define, quietly, in place of nothing.
+      box.replaceChildren(Object.assign(document.createElement('div'), { className: 'editor-typeset-defines', textContent: S.code.mathDefines(out.defines.join(', ')) }));
+      this.dom.classList.remove('editor-draw-failed');
+    } else {
+      box.replaceChildren(Object.assign(document.createElement('pre'), { className: 'editor-drawing-error', textContent: out.error }));
+      this.dom.classList.add('editor-draw-failed');
+    }
   }
 
   /**
@@ -865,14 +932,24 @@ class CodeView implements NodeView {
   }
 }
 
-/** An inline atom shown as a chip (citation, inline math, raw markup); double-click to edit its source. */
+/**
+ * An inline atom shown as a chip (citation, inline math, raw markup); double-click to edit its source. Math typeset
+ * (0495): the formula in the line, the chip only where it cannot be typeset (and why, in its tooltip).
+ */
 class AtomView implements NodeView {
   dom: HTMLElement;
-  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'atom' }>, ask?: NodeViewContext['ask']) {
+  private stop: (() => void) | null = null;
+  private gone = false;
+  constructor(private node: PMNode, private view: PMView, private getPos: () => number | undefined, private hint: Extract<NodeLook, { kind: 'atom' }>, ask?: NodeViewContext['ask'], private ctx: NodeViewContext = {}) {
     this.dom = document.createElement('span');
     this.dom.className = `editor-atom ${hint.className ?? ''}`;
-    this.render();
+    if (hint.typeset) {
+      const again = () => this.render();
+      this.stop = typesetPart(view, again);
+      if (!katexLoaded()) void loadKatex().then(() => { if (!this.gone) again(); }, (e: unknown) => console.error('[kuraa] KaTeX could not be loaded', e));
+    }
     this.dom.title = S.code.doubleClick;
+    this.render();
     this.dom.addEventListener('dblclick', (e) => {
       e.preventDefault();
       if (!this.view.editable || !ask) return;
@@ -884,22 +961,43 @@ class AtomView implements NodeView {
     });
   }
   private render() {
-    this.dom.textContent = `${this.hint.prefix ?? ''}${String(this.node.attrs[this.hint.attr] ?? '')}${this.hint.suffix ?? ''}`;
+    const value = String(this.node.attrs[this.hint.attr] ?? '');
+    const source = `${this.hint.prefix ?? ''}${value}${this.hint.suffix ?? ''}`;
+    if (this.hint.typeset) {
+      const display = !!(this.hint.displayAttr && this.node.attrs[this.hint.displayAttr]);
+      const out = value.trim() ? typesetIn(this.view, this.ctx, value, display, () => this.render()) : null;
+      if (out && 'html' in out) {
+        this.dom.classList.add('editor-atom-typeset');
+        this.dom.classList.remove('editor-atom-failed');
+        this.dom.title = S.code.mathInlineTitle(value);
+        this.dom.replaceChildren(typesetElement(out.html, 'span'));
+        return;
+      }
+      this.dom.classList.remove('editor-atom-typeset');
+      this.dom.classList.toggle('editor-atom-failed', !!out && 'error' in out);
+      this.dom.title = out && 'error' in out ? S.code.mathCannot(out.error) : out && 'defines' in out ? S.code.mathDefines(out.defines.join(', ')) : S.code.doubleClick;
+    }
+    this.dom.textContent = source;
   }
   update(node: PMNode) {
     if (node.type !== this.node.type) return false;
+    const same = node.attrs[this.hint.attr] === this.node.attrs[this.hint.attr] && (!this.hint.displayAttr || node.attrs[this.hint.displayAttr] === this.node.attrs[this.hint.displayAttr]);
     this.node = node;
-    this.render();
+    if (!same) this.render();
     return true;
   }
   ignoreMutation() { return true; }
+  destroy() {
+    this.gone = true;
+    this.stop?.();
+  }
 }
 
 export function buildNodeViews(hints: Record<string, NodeLook>, ctx: NodeViewContext = {}): Record<string, NodeViewConstructor> {
   const out: Record<string, NodeViewConstructor> = {};
   for (const [name, hint] of Object.entries(hints)) {
     out[name] = (node, view, getPos) =>
-      hint.kind === 'code' ? new CodeView(node, view, getPos, hint, ctx) : new AtomView(node, view, getPos, hint, ctx.ask);
+      hint.kind === 'code' ? new CodeView(node, view, getPos, hint, { ...ctx, looks: ctx.looks ?? hints }) : new AtomView(node, view, getPos, hint, ctx.ask, { ...ctx, looks: ctx.looks ?? hints });
   }
   return out;
 }

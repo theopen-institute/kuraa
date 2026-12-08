@@ -2673,6 +2673,9 @@ importers:
       franc:
         specifier: ^6.2.0
         version: 6.2.0
+      katex:
+        specifier: ^0.18.10
+        version: 0.18.10
       lucide:
         specifier: ^1.87.0
         version: 1.87.0

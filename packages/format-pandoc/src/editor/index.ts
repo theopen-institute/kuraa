@@ -25,6 +25,7 @@ import { pandocBar } from './bar.js';
 import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.js';
 import { splitTask, taskPlugin, taskRules, untask } from './tasks.js';
 import { markerPlugin } from './markers.js';
+import { texDefinitions } from './math.js';
 
 export { arrangeNotes } from './notes.js';
 export { pandocHeaderFields } from '../header.js';
@@ -339,10 +340,11 @@ export const PANDOC_HELP: HelpItem[] = [
 export const pandocViews: Record<string, NodeLook> = {
   code_block: { kind: 'code', languageAttr: 'info' },
   raw_block: { kind: 'code', language: 'markdown', header: { attr: '', prefix: 'raw' } },
-  math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' } },
+  // Typeset in the page (0495), its TeX shown to be changed.
+  math_display: { kind: 'code', language: 'latex', header: { attr: '', prefix: 'math' }, typeset: 'tex' },
   raw_inline: { kind: 'atom', attr: 'text', className: 'format-pandoc-raw-inline' },
   citation: { kind: 'atom', attr: 'text', className: 'format-pandoc-citation' },
-  math_inline: { kind: 'atom', attr: 'tex', className: 'format-pandoc-math-inline', prefix: '$', suffix: '$' },
+  math_inline: { kind: 'atom', attr: 'tex', className: 'format-pandoc-math-inline', prefix: '$', suffix: '$', typeset: 'tex', displayAttr: 'display' },
 };
 
 /**
@@ -355,6 +357,7 @@ const pandocDoc = () => new Plugin({ props: { attributes: { class: 'format-pando
 export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEditor {
   return {
     views: { ...pandocViews, ...(ext.views ?? {}) },
+    texDefinitions,
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);

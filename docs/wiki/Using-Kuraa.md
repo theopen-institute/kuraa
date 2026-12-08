@@ -113,7 +113,10 @@ paragraphs left, centred, right or justified. The file keeps them as named class
 and dark (a theme's **Text colours**), and every export follows them in Kuraa's light colours
 ([decision 0439](../decisions/0439-text-colour-and-alignment-by-named-classes.md)); `| a | b |` then Enter
 makes a table (Tab between cells, right-click for rows and columns; **Insert table** in the menu);
-`$$` then Enter starts display math. ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
+`$$` then Enter starts display math, and `$x$` puts math in the line: each is typeset as you write (click a formula,
+or move into it, to change its TeX; double-click one in a line), and may use what the document defines with
+`\newcommand` in its math or its header's `header-includes`
+([decision 0495](../decisions/0495-math-typeset-in-the-editor.md)). ⌘F finds and replaces, ⌥⌘O shows the outline, and F8 goes to
 the next conflict; clicking a file's conflict count opens it at the first
 ([decision 0040](../decisions/0040-writing-in-the-editor.md)). An empty document says how to start,
 and ⌘/ (Ctrl+/), the menu, or the desktop app's Help menu lists everything that can be typed and

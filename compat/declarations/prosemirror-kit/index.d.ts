@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.2";
+    readonly 'kuraa.prosemirror': "1.3";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -163,6 +163,12 @@ type NodeLook = {
     };
     /** Wrap long lines (the default), or keep each line on one line and scroll sideways. */
     wrap?: boolean;
+    /**
+     * Typeset as what its text is written in (`tex`: TeX math, as Pandoc and Quarto read `$$ … $$`), its text shown to
+     * be changed while the block is clicked or moved into, and where it cannot be typeset (0495).
+     * @since kuraa.prosemirror 1.3
+     */
+    typeset?: 'tex';
 } | {
     kind: 'atom';
     attr: string;
@@ -171,6 +177,13 @@ type NodeLook = {
     /** Shown around the value, e.g. `$` … `$` for inline math. */
     prefix?: string;
     suffix?: string;
+    /**
+     * Typeset its value as what it is written in (`tex`: TeX math), shown as the chip where it cannot be (0495); as
+     * display math where `displayAttr` is true. @since kuraa.prosemirror 1.3
+     */
+    typeset?: 'tex';
+    /** The attribute that says the math is display math (`display`), where `typeset`. @since kuraa.prosemirror 1.3 */
+    displayAttr?: string;
 };
 interface FormatEditor {
     /** What it is called where people turn it on or off (the Components panel): 'Markdown editing'. */
@@ -187,6 +200,11 @@ interface FormatEditor {
     nodeViews?(ctx: EditorContext): Record<string, NodeViewConstructor>;
     /** How the editor's own node views draw its nodes, by node name: its code blocks and chips (`NodeLook`). */
     views?: Record<string, NodeLook>;
+    /**
+     * TeX a document defines outside its math, for the math the editor typesets (0495): Pandoc's `header-includes`
+     * (`\newcommand{\R}{\mathbb{R}}`). Definitions in the math itself are read by the editor. @since kuraa.prosemirror 1.3
+     */
+    texDefinitions?(doc: Node): string;
     /** Commands the client may offer by name (FormatCommands). */
     commands?(ctx: EditorContext): FormatCommands;
     /**

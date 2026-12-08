@@ -38,6 +38,16 @@ export interface PairedOptions {
 const QUICK_MS = 4_000;
 /** Offers ended, kept a while for `server pair` to hear how. */
 const OFFER_KEPT_MS = 15 * 60_000;
+/**
+ * How long words are given to be announced, with the listener for what the app asks next: past it, none are shown, and
+ * `server pair` says why rather than waiting with nothing said.
+ */
+const ANNOUNCE_MS = 60_000;
+/**
+ * Words taken, how long the app is given to ask for its role (its own limit, a minute, and some): past it, the pairing
+ * ends unclaimed, its claim dropped.
+ */
+const CLAIM_WAIT_MS = 2 * 60_000;
 
 const IDENTITY_ONLY = 'changing this server’s owner or admins needs your identity: do it on the device keeping it';
 const NO_ROLE = 'you are not this server’s owner or one of its admins (or no longer): pair it again (kuraa-host server pair, there)';
@@ -62,10 +72,27 @@ const send = (res: ServerResponse, status: number, body: unknown) => {
 /** Not listening for what is handed to it (Paired.offer). */
 class NotListening extends Error {}
 
+/**
+ * How an offer stands, as `server pair` asks: waiting (`taken` once its words are, its claim still to come); `paired`
+ * once its claim is honoured, not before; `unclaimed` where the words were taken and no claim came.
+ */
+type OfferState = 'waiting' | OfferEnd | 'unclaimed';
+
+interface Offered {
+  offer: PairOffer;
+  /** Its claim's token, to know the offer by when it is honoured. */
+  claim: string;
+  state: OfferState;
+  taken?: true;
+  at: number;
+}
+
 export class Paired {
   private listener: { close(): Promise<void> } | null = null;
   private listening: Promise<void> | null = null;
-  private readonly offers = new Map<string, { offer: PairOffer; state: 'waiting' | OfferEnd; at: number }>();
+  private renewing: Promise<void> | null = null;
+  private closed = false;
+  private readonly offers = new Map<string, Offered>();
   /** Its owner and admins (0451). */
   readonly people: ServerPeople;
 
@@ -87,7 +114,9 @@ export class Paired {
     this.listening ??= (async () => {
       try {
         const { addKeyPair, listenForAdds } = await serverAdds();
-        this.listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r, who) => this.answer(r, who), log: this.o.log });
+        const listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r, who) => this.answer(r, who), log: this.o.log });
+        if (this.closed) await listener.close().catch(() => undefined);
+        else this.listener = listener;
       } finally {
         this.listening = null;
       }
@@ -95,7 +124,28 @@ export class Paired {
     return this.listening;
   }
 
+  /**
+   * Listening anew, as each offer is made: its announcement on the DHT made afresh, and waited for, so whoever takes the
+   * words reaches it. One listening since the server started was seen to go unreached while new words were found (the
+   * app: "was not reached"), and a restart mended it; this is that restart, for the listener alone. A request from
+   * someone else in the moment between is cut off, and they ask again.
+   */
+  private renew(): Promise<void> {
+    this.renewing ??= (async () => {
+      try {
+        const old = this.listener;
+        this.listener = null;
+        await old?.close().catch(() => undefined);
+        await this.listen();
+      } finally {
+        this.renewing = null;
+      }
+    })();
+    return this.renewing;
+  }
+
   async close(): Promise<void> {
+    this.closed = true;
     for (const o of this.offers.values()) await o.offer.cancel().catch(() => undefined);
     await this.listener?.close();
     this.listener = null;
@@ -105,12 +155,14 @@ export class Paired {
   /**
    * Pairing words offered, for ten minutes, carrying a claim: whoever takes them, and asks as their identity, has its
    * role (0456: `person`, the owner where there is none, else an admin). None where it is not listening for what is
-   * handed to it (no DHT when it started, and still none): paired, every hand-off would be "not reached".
+   * handed to it (no DHT when it started, and still none): paired, every hand-off would be "not reached". The
+   * listener is renewed with them, and both are given a minute to be announced (ANNOUNCE_MS): past it, none.
    */
   async offer(role: ClaimRole = 'person'): Promise<{ id: string; code: string; expires: number }> {
-    await this.listen().catch((e: Error) => {
+    const renewed = this.renew().catch((e: Error) => {
       throw new NotListening(`This server is not listening for workspaces handed to it (${e.message}), so it pairs with no one: start it again where it reaches the network (server join still works)`);
     });
+    renewed.catch(() => undefined);
     const { newClaim, serverLine, addKeyPair } = await serverAdds();
     const { OFFER_MS, offerPairing } = await pairingWords();
     const now = Date.now();
@@ -120,16 +172,42 @@ export class Paired {
     const line = serverLine({ name: this.o.name, key: this.o.signing.publicKey.toString('hex'), at, claim });
     await this.people.offerClaim(claim, role, now + CLAIM_MS);
     const offer = offerPairing('server', line, { bootstrap: this.o.bootstrap });
-    const entry = { offer, state: 'waiting' as 'waiting' | OfferEnd, at: now };
+    const entry: Offered = { offer, claim, state: 'waiting', at: now };
     // Listed by an id of its own: `server pair` asks how its offer ended by it.
     const id = randomBytes(12).toString('base64url');
     this.offers.set(id, entry);
     void offer.done.then(async (end) => {
-      if (end === 'paired') this.o.log?.(`people: pairing words taken (${role === 'owner' ? 'for the owner' : role === 'admin' ? 'for an admin' : 'the owner where there is none, else an admin'})`);
-      else await this.people.dropClaim(claim).catch(() => undefined);
-      Object.assign(entry, { state: end, at: Date.now() });
+      // Claimed already: the app may ask before the offer has heard its last word.
+      if (entry.state !== 'waiting') return;
+      if (end !== 'paired') {
+        await this.people.dropClaim(claim).catch(() => undefined);
+        Object.assign(entry, { state: end, at: Date.now() });
+        return;
+      }
+      // Taken: paired once the app, as its person, asks for the role the claim gives (answerAs), not before.
+      this.o.log?.(`people: pairing words taken (${role === 'owner' ? 'for the owner' : role === 'admin' ? 'for an admin' : 'the owner where there is none, else an admin'}): waiting for the app to claim it`);
+      Object.assign(entry, { taken: true, at: Date.now() });
+      setTimeout(() => {
+        if (entry.state !== 'waiting') return;
+        Object.assign(entry, { state: 'unclaimed', at: Date.now() });
+        this.o.log?.('people: pairing words taken, but no claim came from the app: no one was given a role');
+        void this.people.dropClaim(claim).catch(() => undefined);
+      }, CLAIM_WAIT_MS).unref?.();
     });
-    await offer.ready;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<'late'>((resolve) => (timer = setTimeout(() => resolve('late'), ANNOUNCE_MS)));
+    try {
+      if ((await Promise.race([Promise.all([renewed, offer.ready]), late])) === 'late') {
+        throw new NotListening('This server could not announce the words on the network within a minute: see that it reaches the internet, UDP included (its firewall, and --dht-port if set), then try again');
+      }
+    } catch (e) {
+      this.offers.delete(id);
+      await offer.cancel().catch(() => undefined);
+      await this.people.dropClaim(claim).catch(() => undefined);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
     return { id, code: offer.code, expires: now + OFFER_MS };
   }
 
@@ -159,7 +237,16 @@ export class Paired {
 
   /** The rest, each as an identity: a claim honoured; the people listed; anyone leaving; the owner's acts. */
   private async answerAs(r: Exclude<AddRequest, { t: 'add' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
-    if (r.t === 'claim') return { t: 'claimed', role: await this.people.claim(r.claim, me) };
+    if (r.t === 'claim') {
+      const got = await this.people.claim(r.claim, me);
+      // Its offer paired now (`server pair` says so), the role given.
+      for (const o of this.offers.values()) {
+        if (o.claim !== r.claim || o.state !== 'waiting') continue;
+        Object.assign(o, { state: 'paired', at: Date.now() });
+        this.o.log?.(`people: ${me.name} claimed the pairing: now ${got === 'owner' ? 'the owner' : 'an admin'}`);
+      }
+      return { t: 'claimed', role: got };
+    }
     if (!role) return { t: 'refused', message: NO_ROLE };
     if (r.t === 'people') return { t: 'people', ...this.people.list(), you: role };
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
@@ -206,7 +293,7 @@ export class Paired {
       else if (req.method === 'DELETE') {
         await o.offer.cancel();
         send(res, 200, { ok: true });
-      } else send(res, 200, { state: o.state });
+      } else send(res, 200, { state: o.state, ...(o.taken ? { taken: true } : {}) });
       return true;
     }
     // Its owner and admins (0451), from its shell: listed, an admin made the owner, anyone taken off.

@@ -81,8 +81,9 @@ async function claimed(s: RunningServer, who: Person, role: 'owner' | 'admin', o
   expect(line.key).toBe(s.key);
   expect(line.claim).toBeTruthy();
   expect(Object.keys(line).sort()).toEqual(['at', 'claim', 'key', 'name']);
-  if (offer) expect(await offer.until).toBe('paired');
   expect(await askServer(line.at, { t: 'claim', claim: line.claim! }, { bootstrap: bootstrap(), as: who })).toEqual({ t: 'claimed', role });
+  // Paired once the claim is honoured, not when the words were taken.
+  if (offer) expect(await offer.until).toBe('paired');
   return line;
 }
 

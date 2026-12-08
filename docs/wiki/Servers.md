@@ -97,8 +97,10 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
   admins stay, and its command line changes the rest.
 
 Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
-own computer. A server that could not listen there when it started (no network) shows no words: `server pair` tries
-again, and says why where it still cannot. Being its owner or an admin lets a device hand the server invite links for
+own computer. `server pair` starts listening there anew each time it shows words, and shows them once they are
+announced: if it cannot within a minute (no network, or UDP blocked), it shows none and says why. It says when the
+words are typed, and *paired* once the app has claimed its role; if the app never reaches it to claim it, it says no
+one was paired, and you run it again ([0490](../decisions/0490-server-pair-reached-and-said.md)). Being its owner or an admin lets a device hand the server invite links for
 a server, nothing else: the workspace's devices still check that each is the workspace owner's. A device proves who is
 asking by its identity's key, signed over that one connection; a device of yours that does not keep your identity
 signs with its own key, which your identity vouched for, and the server counts it while your identity still does

@@ -540,7 +540,7 @@ export const S = {
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
-    email: 'Email, for co-author credit',
+    email: 'Email (optional), saved with your changes for everyone in your workspaces',
     colour: 'Cursor colour',
     /**
      * A setting of yours set differently on this device (0201, step 2), where your settings follow you (0205): offered

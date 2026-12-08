@@ -21,7 +21,7 @@ import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import {
-  deviceState, offersOf, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
+  deviceState, deviceSync, offersOf, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
@@ -180,6 +180,7 @@ async function rename(current: string) {
           <span v-if="d.otherVersion" class="device-tag" :title="S.devices.otherVersionTitle">{{ S.devices.otherVersion }}</span>
           <span v-if="d.kuraa" class="device-tag warn" :title="d.kuraa === 'newer' ? S.devices.newerTitle : S.devices.olderTitle" :data-testid="`kuraa:${d.name}`">{{ d.kuraa === 'newer' ? S.devices.newer : S.devices.older }}</span>
           <span class="device-state" :title="deviceState(i, d).title" :data-testid="`state:${d.name}`">{{ deviceState(i, d).text }}</span>
+          <span v-if="deviceSync(d)" :class="['device-synced', { behind: deviceSync(d)!.behind }]" :title="deviceSync(d)!.title" :data-testid="`synced:${d.name}`">{{ deviceSync(d)!.text }}</span>
           <span v-if="offersOf(d)" class="device-offers" :title="S.devices.offersTitle" :data-testid="`offers:${d.name}`">{{ offersOf(d) }}</span>
           <button v-if="mayBlockDevice(d)" type="button" class="lost" :disabled="busy" :title="m.kind === 'person' && m.p.you ? S.account.removeTitle(d.name) : S.keys.lostTitle" :data-testid="`lost:${d.name}`" @click="lostOrStolen(d)">{{ m.kind === 'person' && m.p.you ? S.account.remove : S.keys.lost }}</button>
         </li>

@@ -93,9 +93,10 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-format-bar-top .editor-format-bar-button svg { width: 16px; height: 16px; }
 .editor-format-bar-top .editor-format-bar-mono { font-size: var(--fs-12); }
 .editor-format-bar-top .editor-format-bar-divider { height: 18px; margin: 0 var(--sp-4); }
-/* The text's style (0396), as quiet as the buttons beside it (0525): no box, the muted colour, a chevron of its own. */
+/* The text's style (0396), as quiet as the buttons beside it (0525): no box, the muted colour, a chevron of its own.
+   As wide as its longest choice, not the one shown, so the bar does not shift as a choice is made. */
 .editor-format-bar-choice { flex: none; position: relative; display: flex; align-items: center; color: var(--muted); }
-.editor-format-bar-choices { flex: none; height: 30px; max-width: 11rem; padding: 0 calc(var(--sp-6) + 16px) 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: inherit; font: 13px var(--font); cursor: pointer; -webkit-appearance: none; appearance: none; field-sizing: content; }
+.editor-format-bar-choices { flex: none; height: 30px; max-width: 11rem; padding: 0 calc(var(--sp-6) + 16px) 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: inherit; font: 13px var(--font); cursor: pointer; -webkit-appearance: none; appearance: none; }
 .editor-format-bar-choices:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .editor-format-bar-choice svg { position: absolute; right: var(--sp-6); width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.875; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .editor-format-bar-choice:hover { color: var(--text); }

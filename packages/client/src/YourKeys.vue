@@ -10,7 +10,7 @@
 //   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
 //   browsers signing in there within it (0533: yourDevices.ts);
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
-//   devices are listed), with who is signed in beside you and Sign in someone else… (0479; not in the header's menu);
+//   devices are listed), with who is signed in beside you and Sign in to another account… (0479; not in the header's menu);
 // - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
 //   saved from here; then folded, recovering your identity (what it costs said first), signing in here as you from
 //   another device (only where this device has no identity yet), and the keys themselves.

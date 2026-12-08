@@ -218,10 +218,6 @@ impl Shell {
         self.state.lock().unwrap().config.clone()
     }
 
-    pub fn manages_host(&self) -> bool {
-        self.config().and_then(|c| c.get("managesHost").and_then(Value::as_bool)).unwrap_or(false)
-    }
-
     /// Which page an address is.
     pub fn page_of(&self, url: &Url) -> Page {
         if is_app_url(url) {
@@ -375,11 +371,9 @@ impl Shell {
         Ok(())
     }
 
-    /// Open a folder…: the page does it, through the hub, as in a browser (its own dialogs); from the launcher, or joined to another host, this app's own workspaces are opened with it.
+    /// The launcher's Open folder…: this app's own workspaces opened with it. (Where they are open, Add a workspace…
+    /// is the page's own, in File.)
     pub async fn pick_folder(&self, app: &AppHandle) {
-        if self.manages_host() {
-            return self.emit(app, "open-folder", Value::Null);
-        }
         let Some(path) = choose_folder(app, S::folder::CHOOSE).await else { return };
         if let Err(e) = self.open_folder(app, path).await {
             error_box(app, S::folder::COULD_NOT_OPEN, &e).await;

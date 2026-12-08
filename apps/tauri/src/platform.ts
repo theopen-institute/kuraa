@@ -23,7 +23,7 @@ export const invoke = <T>(cmd: string, args?: Record<string, unknown>): Promise<
 
 const withAccelerators = (m: MenuBarMenu) => ({
   ...m,
-  items: m.items.map((i) => (i ? { id: i.id, label: i.label, ...(accelerator(i.keys) ? { accelerator: accelerator(i.keys) } : {}) } : null)),
+  items: m.items.map((i) => (i ? { id: i.id, label: i.label, ...(accelerator(i.keys) ? { accelerator: accelerator(i.keys) } : {}), ...(i.disabled ? { disabled: true } : {}) } : null)),
 });
 
 /** Each service's methods, each a command of the app's. A service the app does not report is never asked. */

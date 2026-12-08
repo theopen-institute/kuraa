@@ -26,7 +26,7 @@ const E2E = 'tests/e2e';
 
 // Packages with no test ids of their own, and the specs that go through them.
 const AREAS = {
-  host: ['app', 'collab', 'devices', 'conflicts', 'versions', 'rules', 'spaces'],
+  host: ['app', 'collab', 'devices', 'conflicts', 'versions', 'rules', 'only-read', 'spaces'],
   server: ['hub', 'signin', 'preferences'],
   kernel: ['app', 'collab'],
   session: ['run', 'render'],

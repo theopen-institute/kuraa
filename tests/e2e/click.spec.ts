@@ -83,21 +83,32 @@ test('Copy in a code block’s header puts all of its code on the clipboard', as
   await expect(copy).toHaveText('Copy');
 });
 
-test('Delete in a code block’s header takes the block out; Backspace takes out an empty one', async ({ page }) => {
+test('a code block’s header selects the block: Delete takes it out, typing replaces it; Backspace takes out an empty one', async ({ page }) => {
   const path = `runs/delete-${Date.now().toString(36)}.Rmd`;
-  await openNew(page, path, '# Delete\n\n```{r setup}\nx <- 1\n```\n\nAfter\n\n```{r}\n```\n');
+  await openNew(page, path, '# Delete\n\n```{r setup}\nx <- 1\n```\n\nAfter\n\n```r\ny <- 2\n```\n\n```{r}\n```\n');
   const editor = page.getByTestId('editor');
-  await expect(editor.locator('.editor-code-node')).toHaveCount(2);
-  await editor.locator('.editor-code-node').first().getByTestId('code-delete').click();
-  await expect(editor.locator('.editor-code-node')).toHaveCount(1);
+  const blocks = editor.locator('.editor-code-node');
+  await expect(blocks).toHaveCount(3);
+  // Its header clicked (not its language): the whole block selected, then Delete.
+  await blocks.first().getByTestId('code-header').click({ position: { x: 300, y: 8 } });
+  await expect(blocks.first()).toHaveClass(/ProseMirror-selectednode/);
+  await page.keyboard.press('Delete');
+  await expect(blocks).toHaveCount(2);
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).not.toContain('x <- 1');
+
+  // Selected, then typed over: what is typed in its place.
+  await blocks.first().getByTestId('code-header').click({ position: { x: 300, y: 8 } });
+  await expect(blocks.first()).toHaveClass(/ProseMirror-selectednode/);
+  await page.keyboard.type('Instead');
+  await expect(blocks).toHaveCount(1);
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('After\n\nInstead\n');
 
   // The empty one left: Backspace in it leaves a paragraph to type in.
   await editor.locator('.editor-code-node .cm-content').click();
   await page.keyboard.press('Backspace');
   await expect(editor.locator('.editor-code-node')).toHaveCount(0);
   await page.keyboard.type('Typed');
-  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe('# Delete\n\nAfter\n\nTyped\n');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toBe('# Delete\n\nAfter\n\nInstead\n\nTyped\n');
 });
 
 test('arrow keys leave a code block that ends or starts the document', async ({ page }) => {

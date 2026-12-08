@@ -8,8 +8,9 @@ open: text, messages, warnings, errors, data frames as tables, and plots at the 
 `fig.width` and `fig.height`. Each document has its own R session, so objects carry over between
 runs; **Interrupt**, **Restart** and **Run all** are in the menu, which also says where code runs. Outputs are kept in `.git/kuraa/`, never in the `.Rmd`.
 
-Every code block, a chunk or not, has **Copy** and **Delete** at the right of its header (Undo brings
-a deleted block back), and Backspace in an empty block takes it away. A block drawn (a Mermaid
+Every code block, a chunk or not, has **Copy** at the right of its header. A click on the header (not on its
+language) selects the whole block: Delete or Backspace then takes it away, and typing puts what is typed in its place
+(Undo brings it back). Backspace in an empty block takes it away too. A block drawn (a Mermaid
 diagram) shows its header once it is clicked.
 
 A `mermaid` block is drawn as its diagram by Mermaid. Most people never draw one, so the desktop app and servers do not

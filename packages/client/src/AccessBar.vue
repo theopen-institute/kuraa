@@ -33,6 +33,7 @@ function seen(commit: string) {
   </div>
   <div v-if="!access.canWrite || access.readers" class="banner info access-bar" data-testid="access">
     <span v-if="access.readers" data-testid="readers-line">{{ S.readers.line(access.readers.words) }}</span>
-    <span v-if="!access.canWrite" data-testid="read-only">{{ S.access.readOnly(access.rule?.by ?? []) }}</span>
+    <!-- Reading only the workspace (0508): said as such, with whom to ask, not as a rule's names. -->
+    <span v-if="!access.canWrite" data-testid="read-only">{{ access.onlyReading ? S.access.onlyReading(access.onlyReading) : S.access.readOnly(access.rule?.by ?? []) }}</span>
   </div>
 </template>

@@ -191,6 +191,8 @@ export interface FileAccess {
   notKept?: { commit: string; date: string }[];
   /** Who reads it: null for everyone in the workspace; else its audience, and that in words (0066). */
   readers?: { audience: string[]; words: string } | null;
+  /** Where you only read the workspace (0508: not among those chosen to change it): the admins' names, to ask. */
+  onlyReading?: string[];
 }
 
 /** A file's or folder's permissions (0069), for its Permissions… dialog. */
@@ -240,7 +242,15 @@ export interface PeopleInfo {
    * `formerly`: the name they went by before, for a while after they changed it (0292); `tag`: the start of their
    * identity ID, where someone else here goes by the same name.
    */
-  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string }[];
+  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean }[];
+  /**
+   * Who can change the workspace as a whole (0508): everyone in it; the people chosen (each person's `changes` says
+   * whether they are; an admin always), the rest reading only; or as its permission for everything says otherwise.
+   * Absent from a host before it.
+   */
+  changers?: 'everyone' | 'chosen' | 'set';
+  /** The group of the people chosen, where they are: named in words (S.rules.changersWords), never by its name. */
+  changersGroup?: string;
   /** The servers in the workspace (0099): each by its key, what its devices call themselves, its devices, and whether this is one. */
   servers?: { key: string; name: string; devices: string[]; you: boolean }[];
   /** Whether you invite and remove servers: the owner (0099). */

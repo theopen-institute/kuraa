@@ -65,15 +65,19 @@ watch([() => read.value.mode, me], () => {
   if (!folder.value && read.value.mode === 'chosen' && me.value && !read.value.chosen.includes(me.value)) read.value.chosen = [me.value, ...read.value.chosen];
 });
 
+/** The group of the people chosen to change the workspace, as a permission names it (0508); null where there are none. */
+const changersEntry = computed(() => (people.value?.changers === 'chosen' && people.value.changersGroup ? `group:${people.value.changersGroup}` : null));
 const nameOf = (w: string) => {
   if (w === 'admins') return S.permissions.admins;
+  // The people chosen to change the workspace (0508), in words, never by their group's name.
+  if (w === changersEntry.value) return S.rules.changersWords;
   if (w.startsWith('group:') || w.startsWith('email:')) return w.slice(6);
   const p = people.value?.people.find((x) => x.id === w);
   return p ? `${p.name ?? `${w.slice(0, 8)}…`}${p.you ? S.permissions.you : ''}` : `${w.slice(0, 8)}…`;
 };
 /** Who can be chosen: groups first (they last as people come and go), then the admins, then people. */
 const choices = computed(() => [
-  ...groups.value.map((g) => ({ value: `group:${g.name}`, label: g.name, group: true })),
+  ...groups.value.filter((g) => g.entries.length || `group:${g.name}` === changersEntry.value).map((g) => ({ value: `group:${g.name}`, label: nameOf(`group:${g.name}`), group: true })),
   { value: 'admins', label: S.permissions.admins, group: true },
   ...(people.value?.people ?? []).map((p) => ({ value: p.id, label: nameOf(p.id), group: false })),
 ]);

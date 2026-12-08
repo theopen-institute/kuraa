@@ -180,6 +180,19 @@ export const S = {
     untitled: 'New document',
   },
 
+  /** A peek over the page (0490): a document opened without leaving where you are. */
+  peek: {
+    label: 'Peek',
+    close: 'Close',
+    openAsPage: 'Open as a page',
+    openBeside: 'Open in a pane beside',
+    toCenter: 'Show in the middle',
+    toSide: 'Show at the side',
+    /** A file's menu, a link's (0490). */
+    inSide: 'Open in a side peek',
+    inCenter: 'Open in a centre peek',
+  },
+
   /** Links to Kuraa from other apps (0391, step 2: appLinks.ts). */
   links: {
     untitled: 'Untitled',

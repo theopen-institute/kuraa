@@ -255,6 +255,22 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .pane-divider:hover::before, .pane-divider.dragging::before, .pane-divider:focus-visible::before { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* While one is dragged, the text either side is not chosen by the pointer. */
 .panes-area:has(.pane-divider.dragging) { user-select: none; }
+/*
+ * A peek over the page (0490): a sheet at its right, or a card in its middle over the page dimmed. Over the panes and
+ * their dividers, under menus and popovers (30). Narrower than it would be drawn, all of the area's width.
+ */
+.peek { position: absolute; z-index: 22; display: flex; flex-direction: column; box-sizing: border-box; background: var(--surface); outline: none; border: 1px solid var(--border); box-shadow: 0 12px 40px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.08); }
+.peek.side { top: 0; right: 0; bottom: 0; width: min(max(50%, 560px), 100%); border-width: 0 0 0 1px; animation: peek-side-in 160ms ease-out; }
+.peek.center { top: 32px; bottom: 32px; left: 50%; width: min(900px, calc(100% - 48px)); transform: translateX(-50%); border-radius: var(--r-10); overflow: hidden; animation: peek-center-in 160ms ease-out; }
+.peek-scrim { position: absolute; inset: 0; z-index: 21; background: rgb(0 0 0 / 0.28); }
+.peek-bar { display: flex; align-items: center; gap: var(--sp-2); flex: none; padding: var(--sp-4) var(--sp-8); border-bottom: 1px solid var(--border); }
+.peek-bar button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-17); line-height: 1; }
+@media (hover: hover) { .peek-bar button:hover { color: var(--text); background: var(--selected); border-color: var(--border); } }
+.peek-bar button:active, .peek-bar button:focus-visible { color: var(--text); background: var(--selected); border-color: var(--border); }
+.peek-pane { position: relative; flex: 1; min-height: 0; }
+@keyframes peek-side-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes peek-center-in { from { transform: translateX(-50%) scale(0.98); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .peek.side, .peek.center { animation: none; } }
 /* Where a drop would land (0489): the room what is dragged would take there, over the main area, one at a time. */
 .drop-zone { position: absolute; z-index: 30; pointer-events: none; transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s; }
 .drop-zone::before { content: ''; position: absolute; inset: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--r-6); }
@@ -1069,6 +1085,9 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 /* The page alone is the active pane's, all of the main area (0178). */
 .app.page-alone .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
 .app.page-alone .panes { grid-template-columns: minmax(0, 1fr) !important; }
+/* A peek's document alone (0490): all of the area, without the peek's bar or the page dimmed under it. */
+.app.page-alone .peek { inset: 0; width: auto; transform: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
+.app.page-alone .peek-bar, .app.page-alone .peek-scrim { display: none; }
 .app.page-alone .document-menu-button { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .document-menu-button:hover, .app.page-alone .document-menu-button:focus-visible { opacity: 1; }
 /* Left on a touch screen by Done at the upper right (0349), in place of the ⋯ that only a hover shows; Escape elsewhere. */

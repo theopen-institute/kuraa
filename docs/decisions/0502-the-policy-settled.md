@@ -40,13 +40,32 @@ months ago, and with it all that grant let its holder do. Records travel by goss
 - **Nothing settled yet works as today.** A change takes effect on every device as it arrives; until it is settled, a
   change made at the same time may still beat it, as now.
 
-## What the spike answers first
+## What the spike found
+
+In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, `lost-indexer-more.mjs`,
+`one-indexer.mjs`).
+
+- **A lost indexer** (2026-12-08). Dropping an indexer is itself a change to settle, and it settles only with the
+  indexers before it: most of them. So:
+  - **Two indexers, one lost: settling stops for good.** The laptop drops the phone; its `apply` has one indexer, but
+    settling still counts on two, and nothing more is settled in fifty rounds; a new phone added is never an indexer.
+    Changes still take effect, unsettled, as today. The phone found again, settling goes on.
+  - **Three, one lost: nothing stops.** The other two settle, the drop with it, and a new phone becomes an indexer.
+  - **One, with the phone a writer only:** the laptop settles at once alone; the phone's changes once they meet;
+    the phone lost and dropped changes nothing.
+  - Of the phone's changes made apart after its drop, none counts (as a dropped key's today).
+
+  Hence: **an odd number of indexers**: one while there are one or two to choose from (the owner's laptop and phone:
+  the laptop, or whichever made the workspace; one server: it), three from three. And as most of them lost stops
+  settling whatever their number (the one, of one), **the owner may begin it again**: a new base, its first operation
+  the owner's, naming the old one and how far it was settled, the operations held of it carried over in their order,
+  and every device moving to it on the owner's word. Not tried yet.
+
+## What the spike answers next
 
 - Our randomized policy histories (policy.md's *What always holds*) through an Autobase with our rules as `apply`,
   all still holding, plus: nothing settled changes.
-- **A lost indexer.** With the owner's laptop and phone as indexers, settling needs both; one lost or dropped must not
-  stall it for good (Autobase cannot remove the last indexer). What `removeWriter` does without the lost one's say,
-  and if nothing, a way for the owner to begin settling again from the last settled point.
+- Beginning again, as above.
 - What a dishonest majority of indexers could do, beyond settling early.
 - Autobase's storage (Corestore, a native addon) in the desktop app, on Bare on phones, and in a browser seat.
 - Moving a workspace's records over: one protocol break, every device updated together.

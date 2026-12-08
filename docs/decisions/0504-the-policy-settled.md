@@ -103,12 +103,21 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
   with what was settled as it has it, carries over its own change the new one lacked, and writes on; the new base
   settles. The word is the owner's, and only the owner's moves a device.
 
-## Before it is built
+## Built in steps
 
-- **What the policy reads joins the order too**: a key revoked (`revoke-key`) and a key a server holds (`held`, 0174)
-  cut only what comes after them in the order, as a dropped key does, not what came before (`evaluateInOrder` still
-  asks them of the records beside, as `evaluate` does).
-- Writers: a device is added to the base by `apply` when the records show it is a person's in the workspace (its
-  `signs` and `vouch`), or a server's; and removed with its key.
-- One base a workspace, encrypted with its secret; gossip.ts's policy records go, the rest stays.
-- Moving a workspace's records over: one protocol break, every device updated together.
+1. **Who is who as far as the order has come.** `evaluateInOrder` asks who a key is (its person, a key revoked, a key
+   a server holds) as the records before each operation in the order say, not as all of them do: a key revoked, or
+   marked held, cuts only what comes after it, as a dropped key does. Worked out from records in one order; not yet
+   used by the app (there is no order until step 3).
+2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, encrypted with its secret, kept in
+   `.git/kuraa/` beside the records; written to and read in its order; carried over the links devices already have
+   (Corestore's replication beside our own channels); no fast-forwarding. Its `apply` adds a device as a writer when
+   the records show it a person's in the workspace (`signs`, `vouch`) or a server's, removes it with its key, and keeps
+   the indexers an odd number (the workspace's servers, else the owner's devices). On Node, Bare and in the desktop
+   app; not yet used.
+3. **The policy from the base** (the protocol's break): the policy's records (operations, and the identity records it
+   reads) written to the base, not to `records.json`, and no longer gossiped; the policy worked out by step 1 over the
+   base's order. A workspace from before moves when its owner's device opens it: the records it holds, in today's
+   order, become the base's first entries. Every device updated together.
+4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a
+   setting), as `restart.mjs` tried it.

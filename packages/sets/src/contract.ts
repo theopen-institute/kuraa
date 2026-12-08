@@ -7,6 +7,6 @@
 // history read as a set's columns from it are. The inspector's fields (0210) are
 // the same kinds of field as a set's properties, read and made the same way.
 export { KEY, keyFor, nameFor, PROPERTY_TYPES, readProperty, readSet, setFolder, SET_FILE, type DocumentSet, type Property, type PropertyType, type Value } from './set.js';
-export { coerce, shown, valueOf, type FileHistory, type Stamp } from './values.js';
+export { coerce, dayOf, shown, valueOf, type FileHistory, type Stamp } from './values.js';
 // A document's first and last change, and who made them, from the history (0166): Search's `created:`, `modified:`, `by:`.
 export { historiesFrom, withEdited } from './history.js';

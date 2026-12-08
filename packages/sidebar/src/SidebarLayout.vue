@@ -34,6 +34,8 @@ const views = shallowRef(nav.views());
 const newOpen = ref(nav.newMenuOpen());
 /** Where ＋ makes a new document (0378), for its tooltip. */
 const newIn = ref(nav.newDocumentIn());
+/** Whether a new document may be made there (0508: not by someone who only reads); a core before it does not say. */
+const mayMake = ref(nav.mayMakeHere?.() ?? true);
 const search = shallowRef(nav.search());
 /** The core draws the button that puts the sidebar away, in the window's row (0514): none at the foot. */
 const rowButton = ref(nav.navigationButton?.() ?? false);
@@ -48,6 +50,7 @@ const stop = nav.onChange(() => {
   if (sig(next) !== sig(views.value)) views.value = next;
   newOpen.value = nav.newMenuOpen();
   newIn.value = nav.newDocumentIn();
+  mayMake.value = nav.mayMakeHere?.() ?? true;
 });
 onBeforeUnmount(stop);
 
@@ -308,8 +311,8 @@ onBeforeUnmount(() => stopDrop());
             :data-testid="`${b.id}-button`"
             @click="nav.askPanel(b.feature, b.id)"
           ><FileIcon :icon="b.icon" /></button>
-          <!-- ＋, a new document at once (0097), quiet; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). -->
-          <span class="sidebar-new-split">
+          <!-- ＋, a new document at once (0097), quiet; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). Not where you may not make a file (0508). -->
+          <span v-if="mayMake" class="sidebar-new-split">
             <button
               type="button"
               class="sidebar-new-main"

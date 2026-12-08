@@ -72,6 +72,31 @@ describe('a linked notebook’s document read back as its paragraphs (0252, step
       cannot: ['words in italics, bold or code within a line', 'a table', 'a link or a footnote', 'an image of its own'],
     });
   });
+
+  it('says so of bold, struck, raised words, math, a citation, HTML and a link by reference within a line too', () => {
+    const one = (line: string) => readBody(`${line}\n`, 'n.md.files');
+    for (const [line, why] of [
+      ['Some **bold** words', 'words in italics, bold or code within a line'],
+      ['Some __bold__ words', 'words in italics, bold or code within a line'],
+      ['Some ~~struck~~ words', 'words struck through, raised or lowered'],
+      ['H~2~O and x^2^', 'words struck through, raised or lowered'],
+      ['Where $e = mc^2$ holds', 'math'],
+      ['As $$x$$ says', 'math'],
+      ['As said [@doe99, p. 3]', 'a citation'],
+      ['As said [see -@doe99; @roe]', 'a citation'],
+      ['A <span>word</span> here', 'HTML'],
+      ['Tom &amp; Jerry', 'HTML'],
+      ['A <!-- note --> here', 'HTML'],
+      ['A [link][ref] here', 'a link or a footnote'],
+      ['A [link][] here', 'a link or a footnote'],
+      ['[ref]: https://example.org', 'a link or a footnote'],
+      ['A note^[inline] here', 'a link or a footnote'],
+      ['Some [red words]{.red} here', 'words styled within a line'],
+    ]) expect(one(line!), line).toEqual({ cannot: [why] });
+    // What a notebook shows as it is: prices, an address, words with underscores, an asterisk escaped, a whole bold line.
+    for (const line of ['It costs $5 and $10', 'Mail a@b.org [now]', 'snake_case words', 'Five \\* three', 'a < b and c > d']) expect(one(line), line).toHaveProperty('pages');
+    expect(one('**Bold one**')).toEqual({ pages: [[{ style: 'bold', text: 'Bold one' }]] });
+  });
 });
 
 describe('the edit that makes a notebook’s text say what its document says (0252, step 5)', () => {

@@ -71,7 +71,8 @@ gets the line, exactly as if it had been pasted, to read as it would be read pas
 
 Asked next: *"put it in the app"*.
 
-- **Shown**: an invite link just made, **Show as words** beside Copy (the invite dialog); your
+- **Shown**: an invite link just made, **Show as words** beside Copy (the invite dialog; since
+  [0515](0515-invite-words-at-once.md) shown at once, beside the link, for someone joining now); your
   identity, **Show as words** beside Copy identity (Settings › You › Sign in from another device).
   The words in large type, *Waiting for the other computer…* until they are used, then *Done: the
   other computer has it*, or that the code expired or was refused, with **New code**. Leaving the

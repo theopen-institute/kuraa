@@ -58,8 +58,7 @@ export const rmarkdownHeaderFields: HeaderField[] = [
 export const rmarkdown: DocumentType = createPandocType({
   id: 'rmarkdown',
   // Its schema is Pandoc's with its own nodes on it, so a change to either must invalidate rooms: Pandoc's version is
-  // its base's, its own its additions'. Its merge is Pandoc's, at the same version, so it gives no `mergeVersion`
-  // (0428 §8).
+  // its base's, its own its additions'. Its merge is Pandoc's: its `mergeVersion` is this and Pandoc's merge's (0428 §8).
   version: PANDOC_VERSION * 1000 + RMARKDOWN_VERSION,
   label: 'R Markdown',
   priority: 10,

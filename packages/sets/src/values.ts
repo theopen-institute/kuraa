@@ -151,13 +151,19 @@ export function opsFor(kind: FilterKind): Op[] {
 /** Whether a condition compares with a value of its own (not `checked`, `empty`…). */
 export const needsValue = (op: Op): boolean => !['checked', 'unchecked', 'empty', 'not-empty'].includes(op);
 
-/** A date's day: a moment's (an innate column's, 0166) as it is here, else the date as written. */
-function dayOf(v: string): string | null {
+/**
+ * A date's day: a moment's (a time with it, as an innate column's, 0166) as it is here, else the date as written (one
+ * YAML made a Date, as it was written: in UTC); null where it is not one. A set's filters and Search's conditions (0203)
+ * read days alike.
+ */
+export function dayOf(v: unknown): string | null {
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
+  if (typeof v !== 'string') return null;
   if (v.includes('T') && !Number.isNaN(Date.parse(v))) {
     const d = new Date(v);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  return DATE.exec(v)?.[1] ?? null;
+  return DATE.exec(v.trim())?.[1] ?? null;
 }
 
 const isEmpty = (v: Value) => v === null || v === '' || (Array.isArray(v) && !v.length);

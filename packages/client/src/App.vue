@@ -1214,6 +1214,12 @@ watch(() => {
   if (workspaceOpening || now.shown === was.shown) return;
   if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
+// So too for a panel beside the document (Export, History, Words…) opened or asked again from the drawer (＋'s menu, a
+// folder's): it is drawn over the pane, under the drawer, so with the drawer left open it was not seen to open.
+watch(() => [sidePanel.value, inspectorPanel.value].map((p) => (p ? `${p.active.feature.id}:${p.panel.id}:${p.asks}` : '')), (now, was) => {
+  if (!now.some((k, i) => k && k !== was[i])) return;
+  if (navDrawer.value && !navHidden.value) setNavHidden(true);
+});
 
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.
 // A host's theme's fonts (0212, step 3) from the host; one's own's are kept in this browser.

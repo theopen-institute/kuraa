@@ -391,18 +391,27 @@ test('saves two downloads asked for at once, each where the person says, and non
     const both = mkdtempSync(join(tmpdir(), 'kuraa-saved-two-'));
     await app.answerSave(join(both, 'one.txt'));
     await app.answerSave(join(both, 'two.txt'));
-    // Each download begun in a task of its own, half a second apart, as a page's are (two links clicked in one task are
-    // one navigation in WebKit: the second takes the first's place before it is a download).
-    const download = (files: [string, string][]) => `(() => { ${JSON.stringify(files)}.forEach(([name, text], i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; document.body.append(a); a.click(); a.remove(); }, 500 * i)); return true; })()`;
-    await app.evaluate(download([['a.txt', 'first'], ['b.txt', 'second']]));
+    // Each download begun once the app has taken in the one before. In WebKit a link's download is a navigation until
+    // the app has made it a download, and one begun meanwhile takes its place: the first lost, unsaid. That takes a
+    // moment here, but on a busy runner half a second was not enough (the page's two timers half a second apart ran
+    // together, and the cancel below took the one download left, 2026-12-08).
+    const stamp = Date.now();
+    const download = async (files: [string, string][]) => {
+      for (const [name, text] of files) {
+        await app.evaluate(`(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([${JSON.stringify(text)}])); a.download = ${JSON.stringify(name)}; document.body.append(a); a.click(); a.remove(); return true; })()`);
+        await expect.poll(() => app.output(), { timeout: 30_000 }).toContain(`[tauri] taking in a download: ${name}`);
+      }
+    };
+    // Names of their own: the webview numbers one the Downloads folder already has.
+    await download([[`a-${stamp}.txt`, 'first'], [`b-${stamp}.txt`, 'second']]);
     await expect.poll(() => ['one.txt', 'two.txt'].filter((f) => existsSync(join(both, f))).length, { timeout: 30_000 }).toBe(2);
     expect(['one.txt', 'two.txt'].map((f) => readFileSync(join(both, f), 'utf8')).sort()).toEqual(['first', 'second']);
     // One of two cancelled (whichever finishes first: the same bytes, so either), the other saved: nothing more saved,
     // and neither left where they were taken in.
-    const names = [`c-${Date.now()}.txt`, `d-${Date.now()}.txt`];
+    const names = [`c-${stamp}.txt`, `d-${stamp}.txt`];
     await app.answerSave(null);
     await app.answerSave(join(both, 'three.txt'));
-    await app.evaluate(download(names.map((n) => [n, 'third'] as [string, string])));
+    await download(names.map((n) => [n, 'third'] as [string, string]));
     await expect.poll(() => existsSync(join(both, 'three.txt')), { timeout: 30_000 }).toBe(true);
     expect(readFileSync(join(both, 'three.txt'), 'utf8')).toBe('third');
     const takenIn = join(tmpdir(), 'kuraa-downloads');

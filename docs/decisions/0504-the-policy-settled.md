@@ -160,6 +160,11 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
      named.
    - **The order is kept whole**, not looked up in the records kept: those keep only the latest of what says the same
      (a renamed key's vouch), and a vouch moved later would change how an operation before it was judged.
+   - **An operation can reach the order before its parent** (found after merging, 2026-12-08: spaces.test failed 4
+     times in 6): one made while the base was still opening is appended only when the base opens, after one made
+     on it meanwhile. Judging dropped the later one for good, its parent not yet seen, with no clash said. Now each
+     operation waits in the order until right after the last of its parents (who.ts `parentsFirst`), the same on
+     every device; one whose parents never come is still left out.
    - **Removing the only indexer stops settling**: the workspace's one server, taken out by the owner, is cut off
      before it can sign its own removal. Changes go on taking effect, unsettled. Step 4 begins settling again.
 4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a

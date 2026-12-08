@@ -112,4 +112,22 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
       }
     }
   });
+
+  it('counts an operation that reached the order before its parent, from right after that parent, the same on every device', () => {
+    const h = history([member(bo), phone], [member(cy), laptop]);
+    const [genesis, first, second] = h.records as [MemberRecord, MemberRecord, MemberRecord];
+    // The second (made after the first) appended first: as when the first was made while the base was still opening.
+    const p = policyInOrder([...known, genesis, second, first], WS, h.pin);
+    expect(p.counted.has(h.ops[1]!.id)).toBe(true);
+    expect(p.counted.has(h.ops[2]!.id)).toBe(true);
+    expect(p.groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
+    // Judged where it falls once its parent has come, not where it reached the order: its key revoked in between cuts it.
+    const cut = policyInOrder([...known, genesis, second, revoke(laptop, ada), first], WS, h.pin);
+    expect(cut.counted.has(h.ops[1]!.id)).toBe(true);
+    expect(cut.counted.has(h.ops[2]!.id)).toBe(false);
+    // One whose parent never comes counts for nothing, and holds nothing else up.
+    const alone = policyInOrder([...known, genesis, second], WS, h.pin);
+    expect(alone.counted.has(h.ops[2]!.id)).toBe(false);
+    expect(alone.groups.get(WORKSPACE)!.has(bo.id)).toBe(false);
+  });
 });

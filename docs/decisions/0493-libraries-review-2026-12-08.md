@@ -7,8 +7,8 @@
 > that could be done better with an existing open source library or tool? Especially for complex business logic, I
 > want to avoid accumulating tech debt."* And then: *"let's do the other changes you recommended"*.
 
-**Status: built in parts.** This branch holds the client's keys and focus; the host's and the client's other rows
-follow on branches of their own.
+**Status: built in parts**, on three branches: the client's keys and focus; the host's and the server's; the client's
+other rows.
 
 ## Taken
 
@@ -22,8 +22,33 @@ follow on branches of their own.
   our own took fields in a disabled fieldset (Who reads, for one who may not change it), so focus went first to one
   that could not take it; and every radio button of a group, and elements hidden by `visibility`. The Tab loop stays
   ours (0160).
+- **One lock file, with the boot time** (host `processLock.ts`, for youStore and the server's folder): two locks were
+  written apart, and youStore's trusted a process number alone, so after a crash and a restart a number taken by
+  another program held the settings store shut. Both now take youStore's way, safe when two take over at once, naming
+  the process and when the computer started, as the server's did (0121); a lock without a boot time, from before,
+  still holds.
+- **Limits on work at once are p-queue's** (host `renders.ts`, `peers/connections.ts`): renders' slots, a limit
+  changed as it runs, and dialing hints, three at once and twenty a minute. p-queue 9: 10 does not load on Bare (no
+  `DOMException`), so the host stays on 9 until it does or a fill gives it.
+- **The server's address of a browser is proxy-addr's** (server `web.ts`): `--trust-proxy` takes addresses, ranges
+  and proxy-addr's names (`loopback`, the default), follows a chain of trusted proxies, and refuses at start what is
+  none of these (it was taken before, and never matched). Sign-in tries are counted per IPv6 /64, not per address, of
+  which anyone has thousands.
+- **The server's passing on to seats is http-proxy-3's** (server `web.ts`): requests and WebSockets to a seat's hub;
+  our own code only adds the page's meta tag and swaps the cookie for the seat's bearer.
+- **One copy each**: git trees read by objectCheck's reader in the libgit repository too (stricter there, the check no
+  looser), CRC-32 in the kernel (Bare's zlib filled with it), the pictures' MIME types the kernel's.
 
 ## Weighed and not taken
+
+- **proper-lockfile**: it keeps a lock by touching it every few seconds and counts it lost once it misses, which a
+  laptop asleep or a phone's app in the background does; it removes a stale lock and makes its own in two steps, the
+  race youStore's closes; and graceful-fs and signal-exit are untried on Bare.
+- **The hub's workspaces answered in its own process, not passed to their ports**: not yet. Only the hub's proxy uses
+  a workspace host's port, but a workspace still opening (0103) holds its request's body on Bare, Hocuspocus would be
+  given requests by a server that never listens, and closing that server on Bare is untried. Its way: the relay
+  (session `server.ts`) answers a request and an upgrade handed to it, a host the hub keeps listens on no port, the
+  hub hands it them; tried by the hub's tests and host-bare's.
 
 - **Autobase for the records devices pass on**: taken for the policy alone, for another reason
   ([0492](0492-the-policy-settled.md)).

@@ -22,9 +22,13 @@
 // Anything else a component draws is its own to style, in its own package, under classes prefixed with its id (0426
 // §3). The frame a surface is drawn in (a pane and its heading, a dialog's window) is the core's: it draws and styles
 // it, and a component draws inside it.
+//
+// A box a component draws itself by something on screen (a menu at the text, a list that follows typing) is placed as
+// the window's popovers are: `placeBy` (./place.ts, Floating UI's, 0497).
 import type { FileIcon } from '@kuraa-writer/kernel';
 
 export { COMMON_CLASSES, COMMON_STYLES } from './common.js';
+export { placeBy, type PlaceAt, type PlaceOptions, type Placed } from './place.js';
 
 /** A file's icon (the kernel's), as a format defines it: given here so that feature-ui needs nothing unpublished (0196). */
 export type { FileIcon };

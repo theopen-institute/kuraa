@@ -1,4 +1,5 @@
 // Times shown in the menu and panels. (The words are in strings.ts.)
+import { currentLanguage } from '@kuraa-writer/language-kit';
 import { S } from './strings.js';
 
 /** A time: hours and minutes if today, the date and time otherwise; a dash if none. */
@@ -17,8 +18,45 @@ export const when = (iso: string) => {
   return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString() : d.toLocaleString();
 };
 
-/** How long ago a time was (ms since 1970), as Account says when a device was last seen (0433). */
+/** The words for a time before now, in the language the page shows (0269), as the platform has them; null where it has none. */
+const relatives = new Map<string, Intl.RelativeTimeFormat | null>();
+function relativeFormat(): Intl.RelativeTimeFormat | null {
+  const { locale } = currentLanguage();
+  if (!relatives.has(locale)) {
+    let f: Intl.RelativeTimeFormat | null = null;
+    // A runtime with small ICU may have none (as Segmenter, 0158), or not for this language.
+    try {
+      if (typeof Intl.RelativeTimeFormat === 'function') f = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    } catch {
+      f = null;
+    }
+    relatives.set(locale, f);
+  }
+  return relatives.get(locale)!;
+}
+
+/**
+ * How long ago a time was (ms since 1970), as Account says when a device was last seen (0433): '2 hours ago',
+ * 'yesterday', in the language the page shows, by Intl.RelativeTimeFormat (0497); in English where the platform has no
+ * words for it.
+ */
 export const ago = (ms: number, now = Date.now()) => {
+  const f = relativeFormat();
+  if (!f) return agoInEnglish(ms, now);
+  const seconds = Math.max(0, Math.floor((now - ms) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  if (seconds < 60) return f.format(-seconds, 'second');
+  if (minutes < 60) return f.format(-minutes, 'minute');
+  if (hours < 24) return f.format(-hours, 'hour');
+  if (days < 30) return f.format(-days, 'day');
+  if (days < 365) return f.format(-Math.floor(days / 30), 'month');
+  return f.format(-Math.floor(days / 365), 'year');
+};
+
+/** The same in Kuraa's own English, where the platform has no words for it. */
+function agoInEnglish(ms: number, now: number): string {
   const A = S.account.ago;
   const minutes = Math.floor((now - ms) / 60_000);
   if (minutes < 1) return A.now;
@@ -31,4 +69,4 @@ export const ago = (ms: number, now = Date.now()) => {
   if (days < 2) return A.day;
   if (days < 30) return A.days(days);
   return A.on(new Date(ms).toLocaleDateString());
-};
+}

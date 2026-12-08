@@ -4,6 +4,7 @@
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { useQueryClient } from '@tanstack/vue-query';
 import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
@@ -284,7 +285,9 @@ const windowPrimitives = featureWindow({
 // This device's features (0417 §10): kept by its hub where the page is its owner's, else in this browser.
 const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceFeatures.stop);
+const queries = useQueryClient();
 const fh = useFeatureHost({
+  queries,
   clients: () => props.features,
   manifests: () => props.manifests ?? [],
   // The features for you and for this device, with no workspace open too (0417 §10).
@@ -1036,11 +1039,12 @@ function openLink(href: string, from: string | null = path.value) {
 const blocks = blocksService((d) => api.value.keepDrawing(d));
 // What renderers need downloaded first (0475), from the open workspace's host, and where it serves their files.
 onBeforeUnmount(useBlockDownloads({
+  host: () => api.value,
   list: () => api.value.tools(),
   download: (id) => api.value.downloadTool(id),
   onChanged: (fn) => watch(toolsKey, fn),
   base: () => api.value.baseUrl,
-}));
+}, queries));
 
 // Documents' rooms as a page part is given them (`kuraa.rooms`): one opened for a document tab held by the pane it is
 // drawn in (its standing, its access, its edits on their way, as the pane shows them), any other by none.

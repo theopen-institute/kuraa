@@ -533,6 +533,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
@@ -1027,6 +1030,9 @@ importers:
 
   packages/feature-ui:
     dependencies:
+      '@floating-ui/dom':
+        specifier: ^1.8.0
+        version: 1.8.0
       lucide:
         specifier: ^1.87.0
         version: 1.87.0
@@ -1286,6 +1292,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit

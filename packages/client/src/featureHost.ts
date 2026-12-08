@@ -27,6 +27,8 @@ import { editorLayer, editorLayers, layerFor } from './editorLayer.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
 import { pageBackups } from './backupService.js';
+import { makeQueryClient } from './forApi.js';
+import type { QueryClient } from '@tanstack/vue-query';
 import { keyLabel, keyMatches } from './keys.js';
 import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
@@ -41,6 +43,8 @@ const STANDARD_LABELS: Record<string, string> = { html: 'HTML', docx: 'Word', pd
 export interface FeatureHostOptions {
   /** The page parts the shell passed (definePage), by their features' ids. */
   clients: () => Record<string, Page>;
+  /** The page's cache of answers (0363), which what the services read of the host is kept in. Absent: one of their own. */
+  queries?: QueryClient;
   /**
    * The manifests of the page parts passed (each package's `kuraa`, 0403), Kuraa's own: what each requires, uses,
    * provides and may do, for those started before the host has said (`navigation: true`: the editor's, 0423 step 4),
@@ -335,7 +339,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const toolsChanged = () => tell(toolListeners, 'a tool changing');
   const codeChanged = () => tell(codeListeners, 'the code session changing');
   /** Your personal backups of the open workspace (0422), for the panel a feature draws. */
-  const backups = pageBackups(() => api.value);
+  const backups = pageBackups(() => api.value, o.queries ?? makeQueryClient());
   watch(api, () => backups.workspaceChanged());
   /** The host's own services, offered to components (0089, 0091): always the open workspace's. */
   const coreHost: CoreHost = {

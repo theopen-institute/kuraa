@@ -1,0 +1,64 @@
+// Your personal backups as the page's service (0422), read through the page's query cache (0497): every few seconds
+// while a panel listens, once for every panel, and an answer from a workspace no longer open never told as the open one's.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// TanStack Query takes a page with no window for a server, and polls nothing there: a window, before it loads.
+vi.hoisted(() => {
+  (globalThis as { window?: unknown }).window ??= globalThis;
+});
+import type { Backups } from '@kuraa-writer/page-kit';
+import type { HostApi } from '../src/api.js';
+import { pageBackups } from '../src/backupService.js';
+import { makeQueryClient } from '../src/forApi.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const backupsOf = (name: string) => ({ canManage: true, kinds: [], backups: [{ name, kind: 'git', url: `https://example.org/${name}.git` }] }) as unknown as Backups;
+
+describe('your backups, as the page gives them', () => {
+  it('are read every few seconds while a panel listens, once for every panel, and no longer once none does', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    const read = vi.fn(async () => backupsOf('one'));
+    const api = { backups: read } as unknown as HostApi;
+    const { service } = pageBackups(() => api, makeQueryClient());
+    const told: [(Backups | null)[], (Backups | null)[]] = [[], []];
+    const stopA = service.onChange((b) => told[0].push(b));
+    const stopB = service.onChange((b) => told[1].push(b));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(service.now()?.backups[0]?.name).toBe('one');
+    expect(told[0].at(-1)?.backups[0]?.name).toBe('one');
+    expect(told[1].at(-1)?.backups[0]?.name).toBe('one');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(read).toHaveBeenCalledTimes(2);
+    stopA();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(read).toHaveBeenCalledTimes(3);
+    stopB();
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('keep an answer from a workspace no longer open to it: the open one’s told', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    let answerA: (b: Backups) => void = () => undefined;
+    const a = { backups: () => new Promise<Backups>((resolve) => (answerA = resolve)) } as unknown as HostApi;
+    const b = { backups: async () => backupsOf('b') } as unknown as HostApi;
+    let open = a;
+    const backups = pageBackups(() => open, makeQueryClient());
+    const told: (Backups | null)[] = [];
+    backups.service.onChange((x) => told.push(x));
+    await vi.advanceTimersByTimeAsync(0);
+    // Another workspace opened while the first is still asked.
+    open = b;
+    backups.workspaceChanged();
+    await vi.advanceTimersByTimeAsync(0);
+    answerA(backupsOf('a'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(backups.service.now()?.backups[0]?.name).toBe('b');
+    expect(told.some((x) => x?.backups[0]?.name === 'a')).toBe(false);
+    expect(told.at(-1)?.backups[0]?.name).toBe('b');
+  });
+});

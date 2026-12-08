@@ -12,6 +12,7 @@
 // Zotero, with their own key), whose entries are copied into the bibliography when taken.
 import { CITING_SERVICE, REFERENCE_DRAG_TYPE, type EditorReferences, type Quotation, type ReferenceMatch } from '@kuraa-writer/library/contract';
 import { DELIBERATE_EDIT, type EditorContext } from '@kuraa-writer/prosemirror-kit';
+import { placeBy, type Placed } from '@kuraa-writer/feature-ui';
 import { writeQuotation } from './quotation.js';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
@@ -403,6 +404,8 @@ class PickerView {
   private items: Option[] = [];
   private active = 0;
   private shown: PickerState | null = null;
+  /** Its place by the text, while it is shown. */
+  private placed: Placed | null = null;
   private readonly off: () => void;
   /** The library's matches for the query shown, once they come, and which asking is the latest. */
   private library: { query: string; label: string; items: ReferenceMatch[] } | null = null;
@@ -442,19 +445,35 @@ class PickerView {
       this.ask(p);
       this.fill(p);
     }
-    this.place(p);
+    this.place();
   }
 
-  private place(p: PickerState) {
+  private place() {
     if (!this.items.length) {
       this.dom.style.display = 'none';
+      this.unplace();
       return;
     }
-    const at = this.view.coordsAtPos(p.from);
     this.dom.style.display = '';
-    this.dom.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - this.dom.offsetWidth - 8))}px`;
-    const below = at.bottom + 4;
-    this.dom.style.top = below + this.dom.offsetHeight > window.innerHeight - 8 ? `${Math.max(4, at.top - this.dom.offsetHeight - 4)}px` : `${below}px`;
+    // Under where the citation is typed, above it where there is no room below; following it as the page scrolls and
+    // as the list grows (0497).
+    if (this.placed) this.placed.move();
+    else this.placed = placeBy(this.dom, () => this.anchor(), { margin: 4 });
+  }
+
+  /** Where the citation being typed starts on screen, while one is. */
+  private anchor() {
+    if (!this.shown || this.view.isDestroyed) return null;
+    try {
+      return this.view.coordsAtPos(this.shown.from);
+    } catch {
+      return null;
+    }
+  }
+
+  private unplace() {
+    this.placed?.stop();
+    this.placed = null;
   }
 
   /** Ask the library for the query, once typing rests; what comes back is shown if it is still the query. */
@@ -473,7 +492,7 @@ class PickerView {
         const now = this.shown;
         if (now && now.query === p.query) {
           this.fill(now);
-          this.place(now);
+          this.place();
         }
       }, () => undefined);
     }, LIBRARY_WAIT_MS);
@@ -539,6 +558,7 @@ class PickerView {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.dom.style.display = 'none';
+    this.unplace();
     this.items = [];
   }
 
@@ -724,6 +744,7 @@ class PickerView {
     this.off();
     this.offInsert();
     this.view.dom.removeEventListener('focus', this.onFocus);
+    this.unplace();
     this.dom.remove();
   }
 }

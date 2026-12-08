@@ -1026,7 +1026,7 @@ export const S = {
     title: 'Servers',
     about: 'An always-on computer that keeps everyone’s work and passes it on while you are apart. It reads everything in the workspace, and changes nothing.',
     add: 'Add a server…',
-    /** The Add a server… dialog (0505): your servers first, then a link for any other. */
+    /** The Add a server… dialog (0507): your servers first, then a link for any other. */
     addTitle: 'Add a server',
     yoursNone: 'None paired with you yet. Pair one to add it here, and to any workspace after, with nothing typed on it.',
     yoursAllIn: 'Your servers are all in this workspace.',

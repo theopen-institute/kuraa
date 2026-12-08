@@ -48,7 +48,7 @@ on while people are apart; it reads everything in the workspace, as its owner do
 people read too ([decision 0110](../decisions/0110-the-owner-reads-everything.md)), and changes
 nothing. Only the workspace's owner adds one: **People › Add a server…** offers the servers paired with you
 (below), and makes an invite link for any other server
-([decision 0505](../decisions/0505-add-a-server-one-dialog.md)).
+([decision 0507](../decisions/0507-add-a-server-one-dialog.md)).
 
 It is the same program as the host above, in its server role: `kuraa-host server`. For a computer
 that runs one unattended, install the release (as above) with a service that runs it as a server,

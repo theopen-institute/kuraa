@@ -33,7 +33,7 @@ const { info, load } = usePeers(() => props.api);
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
 const { busy, error, act } = useAction(load);
 
-/** Add a server… open (0505): your servers, and an invite link for any other. */
+/** Add a server… open (0507): your servers, and an invite link for any other. */
 const addingServer = ref(false);
 /** Your servers handed the workspace there, said to be joining until they are in it. */
 const handed = ref<YourServer[]>([]);

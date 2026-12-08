@@ -1,4 +1,4 @@
-# 0505 · Add a server…: one dialog, your servers and a link
+# 0507 · Add a server…: one dialog, your servers and a link
 
 > Asked by the owner (2026-12-08), of Workspace settings › People: *"Remove buttons like "add kuraa.mateo.lol", and
 > instead have the "add a server" button pop up a new dialog that gives both the key and options to add one's own

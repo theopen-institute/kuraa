@@ -878,7 +878,7 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
       expect(facts.online).toBe(true);
       // A tap felt on the trackpad, and the system's pop-up menus (0369, step 4): each command answered, not refused.
       // A menu itself is not shown: it would wait for a choice.
-      expect(report).toMatchObject({ haptics: '1.0', popupMenus: '1.1' });
+      expect(report).toMatchObject({ haptics: '1.0', popupMenus: '1.2' });
       expect(await app.evaluate(`window.kuraaPlatform.call('haptics', 'impact', ['light']).then(() => 'felt')`)).toBe('felt');
     } else {
       expect(report.spelling).toBeUndefined();

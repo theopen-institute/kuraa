@@ -298,6 +298,119 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(typ).toMatch(/let w = calc\.min\(size\.width, measure\(image\("[^"]*wide\.png"\)\)\.height \* 1\)/);
   });
 
+  // 0501: figures, tables, equations, sections and theorems numbered, as the editor numbers them, and referred to.
+  const NUMBERED = '---\nlof: true\nlot: true\n---\n\n# Results {#sec-results}\n\n![A pixel](art/pixel.png){#fig-pixel}\n\n'
+    + '| a | b |\n|---|---|\n| 1 | 2 |\n\n: Counts {#tbl-counts}\n\n$$\nE = mc^2\n$$ {#eq-energy}\n\n'
+    + '::: {#thm-line}\n## Line\nA line is straight.\n:::\n\n'
+    + 'See @fig-pixel, [@tbl-counts], @eq-energy, @sec-results and @thm-line; also @fig-missing.\n';
+
+  it('numbers what is labelled and refers to it in HTML: captions, an equation’s number, a theorem, lists, links', async () => {
+    const html = await render(doc(NUMBERED), 'html');
+    expect(html.ok).toBe(true);
+    const page = readFileSync(html.file!, 'utf8').replace(/\s+/g, ' ');
+    expect(page).toMatch(/<figcaption[^>]*><strong>Figure 1:<\/strong> A pixel/);
+    expect(page).toMatch(/<caption><strong>Table 1:<\/strong> Counts/);
+    expect(page).toMatch(/id="eq-energy"[\s\S]*<math[\s\S]*\(1\)/);
+    // In italic, as LaTeX's plain style has a theorem (0498).
+    expect(page).toContain('<strong>Theorem 1 (Line).</strong> <em>A line is straight.</em>');
+    expect(page).toContain('<a href="#fig-pixel">Figure 1</a>');
+    expect(page).toContain('<a href="#tbl-counts">Table 1</a>');
+    expect(page).toContain('<a href="#eq-energy">Equation 1</a>');
+    expect(page).toContain('<a href="#sec-results">Section 1</a>');
+    expect(page).toContain('<a href="#thm-line">Theorem 1</a>');
+    expect(page).toContain('<strong>?@fig-missing</strong>');
+    expect(page).toMatch(/List of Figures[\s\S]*Figure 1: A pixel[\s\S]*List of Tables[\s\S]*Table 1: Counts/);
+    expect(html.message).toContain('#fig-missing');
+    // No citation of a label, nor a bibliography made for one.
+    expect(page).not.toContain('(fig-pixel?)');
+  });
+
+  it('numbers what is labelled in Word, and in a PDF Typst makes with no numbers of its own', async () => {
+    const word = await render(doc(NUMBERED), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('Figure 1:');
+    expect(body).toContain('Table 1:');
+    expect(body).toContain('Theorem 1');
+    expect(body).toContain('(1)');
+    if (!typstParts()) return;
+    const pdf = await render(doc(NUMBERED), 'pdf');
+    expect(pdf.ok).toBe(true);
+    expect(pdf.message).toMatch(/^Rendered to PDF\. Nothing in the document is labelled #fig-missing/);
+    expect(readFileSync(pdf.file!).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  // 0498: callouts, theorems' names, proofs and epigraphs, as the editor draws them.
+  const BLOCKS = '::: {.callout-warning title="Mind the gap"}\nKeep back.\n:::\n\n::: callout-tip\n## Try this\nA tip.\n:::\n\n'
+    + '::: {#def-line name="Line"}\nA line is straight.\n:::\n\n::: proof\nObvious.\n:::\n\n'
+    + '::: epigraph\nAll happy families are alike.\n\nTolstoy\n:::\n';
+
+  it('draws callouts, proofs and epigraphs in HTML, and names a theorem by its name', async () => {
+    const html = await render(doc(BLOCKS), 'html');
+    expect(html.ok).toBe(true);
+    const page = readFileSync(html.file!, 'utf8').replace(/\s+/g, ' ');
+    // A box in its colour, its title in it; a heading it starts with as its title.
+    // Its title said once, not again as the box's tooltip.
+    expect(page).toMatch(/<div class="callout-warning" style="border-left:3px solid #[0-9a-f]{6};background:#[0-9a-f]{6};[^"]*"> <p><span class="orange" style="color:#[0-9a-f]{6}"><strong>Mind the gap<\/strong><\/span><\/p> <p>Keep back.<\/p>/);
+    expect(page).toMatch(/<span class="green" style="color:#[0-9a-f]{6}"><strong>Try this<\/strong><\/span><\/p> <p>A tip.<\/p>/);
+    expect(page).not.toContain('<h2');
+    // A definition upright, named.
+    expect(page).toContain('<div id="def-line"> <p><strong>Definition 1 (Line).</strong> A line is straight.');
+    expect(page).toMatch(/<em>Proof.<\/em> Obvious.<span style="float:right">∎<\/span>/);
+    expect(page).toMatch(/<div class="epigraph" style="margin:1em 0 1.5em 35%"> <p><em>All happy families are alike.<\/em><\/p> <div class="text-right" style="text-align:right"> <p>Tolstoy<\/p>/);
+  });
+
+  it('draws callouts, proofs and epigraphs in Word and in a PDF', async () => {
+    const word = await render(doc(BLOCKS), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('Mind the gap');
+    expect(body).toContain('∎');
+    expect(body).toMatch(/Tolstoy/);
+    if (!typstParts()) return;
+    const pdf = await render(doc(BLOCKS), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    const typ = readFileSync(join(scratch, 'out', 'document.typ'), 'utf8');
+    expect(typ).toMatch(/#block\(width: 100%, inset: \(x: 10pt, y: 8pt\), radius: 3pt, fill: rgb\("#[0-9a-f]{6}"\), stroke: \(left: 3pt \+ rgb\("#[0-9a-f]{6}"\)\)\)\[/);
+    expect(typ).toContain('#h(1fr)∎');
+    expect(typ).toContain('#pad(left: 35%)[');
+  });
+
+  // 0499: what the document makes, where it is written: its contents, references, lists and glossary.
+  const MADE = '---\nbibliography: refs.bib\n---\n\n::: toc\n:::\n\n# Arrival\n\nAs shown [@doe], with @gls-mean-free-path.\n\n'
+    + '![A pixel](art/pixel.png){#fig-pixel}\n\n## The boats {.unlisted}\n\n::: {.callout-note}\n## Aside\nNot listed.\n:::\n\n'
+    + '# Terms\n\n::: glossary\nZeta\n: Last.\n\nMean free path\n: How far.\n:::\n\n::: lof\n:::\n\n::: {#refs}\n:::\n\nAfter the references.\n';
+
+  it('makes the contents, the references, a list of figures and a glossary where they are written, in HTML', async () => {
+    writeFileSync(join(ws, 'novel', 'refs.bib'), '@book{doe, author = {Doe, Jane}, title = {Tides}, year = {1999}}\n');
+    const html = await render(doc(MADE), 'html');
+    expect(html.ok).toBe(true);
+    const page = readFileSync(html.file!, 'utf8').replace(/\s+/g, ' ');
+    // The contents: its title, the headings listed and linked, not one marked unlisted nor a callout's.
+    // (Pandoc writes a div starting with a heading as a section.)
+    expect(page).toMatch(/<section class="[^"]*toc"> <h1 class="unnumbered unlisted">Contents<\/h1> <ul> <li><a href="#arrival">Arrival<\/a><\/li> <li><a href="#terms">Terms<\/a><\/li> <\/ul> <\/section>/);
+    // The glossary sorted, its terms referred to by their words.
+    expect(page).toMatch(/<a href="#gls-mean-free-path">Mean free path<\/a>/);
+    expect(page.indexOf('id="gls-mean-free-path"')).toBeLessThan(page.indexOf('id="gls-zeta"'));
+    // The figures listed where `::: lof` is, its title given.
+    expect(page).toMatch(/<section class="[^"]*lof"> <h1 class="unnumbered unlisted">List of Figures<\/h1> <ul> <li><a href="#fig-pixel">Figure 1: A pixel<\/a><\/li>/);
+    // The references where `::: {#refs}` is, before what follows it, titled.
+    expect(page).toMatch(/<h1 class="unnumbered">References<\/h1>[\s\S]*Doe[\s\S]*Tides[\s\S]*After the references\./);
+  });
+
+  it('makes the contents an outline in a PDF, and a list in Word', async () => {
+    writeFileSync(join(ws, 'novel', 'refs.bib'), '@book{doe, author = {Doe, Jane}, title = {Tides}, year = {1999}}\n');
+    const word = await render(doc(MADE), 'docx');
+    expect(word.ok).toBe(true);
+    const body = unzip(word.file!, 'word/document.xml');
+    expect(body).toContain('Contents');
+    expect(body).toContain('Tides');
+    if (!typstParts()) return;
+    const pdf = await render(doc(MADE), 'pdf');
+    expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
+    expect(readFileSync(join(scratch, 'out', 'document.typ'), 'utf8')).toContain('#outline(title: none, depth: 3)');
+  });
+
   // 0439: text colours, backgrounds and alignment by named classes, in each format.
   const LOOKS = 'A [red words]{.red} and [**marked**]{.yellow-background} here.\n\n::: text-center\nCentred words.\n:::\n\n# Right {.text-right}\n';
 

@@ -37,8 +37,6 @@ export interface WorkspaceSyncContext {
   /** A workspace on another computer of yours copied here (0376), asked first. */
   openYours: (w: YourWorkspace) => Promise<void>;
   openSettings: (place: SettingsPlace) => void;
-  /** The people signed in on this device (0479, step 5), above Settings: each other's window, Sign in someone else…. */
-  peopleItems?: () => MenuItem[];
 }
 
 /** Synced with its online copies at most this often by the moments that ask for it (the window to the front, the menu). */
@@ -110,10 +108,10 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const hubs = hubItems({ unchecked: layoutMenuItems.some((m) => m.checked), chosen: layoutChosen });
     const more = layoutMenuItems.map((m, i): MenuItem => ({ label: m.label, run: () => m.run(), ...(m.checked !== undefined ? { checked: m.checked } : {}), ...(m.testid ? { testid: m.testid } : {}), divided: i === 0 && hubs.length > 0 }));
     // At its foot, Settings (0429: in place of the sidebar's ⚙), opened at You (0304), whatever is open: with the
-    // layout's items, apart from the workspaces only where there are none.
-    const people = ctx.peopleItems?.() ?? [];
-    const settings: MenuItem = { label: S.workspaceSwitcher.allSettings, run: () => ctx.openSettings({ section: 'you' }), testid: 'workspace-settings', divided: !more.length && !people.length && hubs.length > 0 };
-    return [...hubs, ...more, ...people, settings];
+    // layout's items, apart from the workspaces only where there are none. Not the people signed in on this device
+    // (0479): the app's People menu and Settings › You have them.
+    const settings: MenuItem = { label: S.workspaceSwitcher.allSettings, run: () => ctx.openSettings({ section: 'you' }), testid: 'workspace-settings', divided: !more.length && hubs.length > 0 };
+    return [...hubs, ...more, settings];
   };
   /**
    * The workspaces' items; `unchecked`, `chosen`: as the layout that opened the menu asked (0429), else none; `add`

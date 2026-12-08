@@ -150,9 +150,13 @@ export function keyMatches(
   if (p.alt !== e.altKey) return false;
   if (p.key === '/') return e.key === '/' || (e.code === 'Slash' && !e.shiftKey);
   if (p.shift !== e.shiftKey) return false;
+  if (e.key.toLowerCase() === p.key.toLowerCase()) return true;
+  // A letter is the one typed, by the keyboard's layout (⌃Y on a German one is on the key a US one has Z on, and is
+  // ⌃Y), as the editor's keys take it (prosemirror-keymap); the physical key only where what was typed is no letter
+  // of A–Z: a modifier changed it (⌥O types ø), or the layout is not Latin (⌃ and the key of Я is ⌃Z).
+  if (/^[a-z]$/i.test(p.key) && /^[a-z]$/i.test(e.key)) return false;
   const code = codeFor(p.key);
-  if (code && e.code === code) return true;
-  return e.key.toLowerCase() === p.key.toLowerCase();
+  return !!code && e.code === code;
 }
 
 /** The kinds of input Backspace deletes in. */

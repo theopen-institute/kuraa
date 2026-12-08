@@ -1,23 +1,8 @@
 // What Bare's modules (through bare-node-runtime's map) lack of Node's that the host, or what it bundles, uses: put in
 // for Node's own names by the build (build.mjs), only where Bare's module has none (0265). Each is a small part of
 // Node, made from what Bare has. (Starting a program, on a computer, src/child-process.ts: 0366.)
-const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c >>> 0;
-  }
-  return t;
-})();
-
-/** zlib.crc32: CRC-32 as zlib reckons it, of bytes or a string's UTF-8, going on from `value`. */
-export function crc32(data: Uint8Array | string, value = 0): number {
-  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
-  let c = ~value >>> 0;
-  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]!) & 0xff]! ^ (c >>> 8);
-  return ~c >>> 0;
-}
+/** zlib.crc32: CRC-32 as zlib reckons it, of bytes or a string's UTF-8, going on from `value` (the kernel's one copy). */
+export { crc32 } from '@kuraa-writer/kernel/crc32';
 
 /** What is not in Kuraa under Bare at all: said where it is asked for, not where the host starts. */
 export function notUnderBare(name: string): (...args: unknown[]) => never {

@@ -4,6 +4,7 @@
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { useQueryClient } from '@tanstack/vue-query';
 import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
@@ -69,7 +70,6 @@ import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
-import SignInBeside from './SignInBeside.vue';
 import { usePeopleSignedIn } from './peopleSignedIn.js';
 import PresentSign from './PresentSign.vue';
 import IdentityLineAsk from './IdentityLineAsk.vue';
@@ -285,7 +285,9 @@ const windowPrimitives = featureWindow({
 // This device's features (0417 §10): kept by its hub where the page is its owner's, else in this browser.
 const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceFeatures.stop);
+const queries = useQueryClient();
 const fh = useFeatureHost({
+  queries,
   clients: () => props.features,
   manifests: () => props.manifests ?? [],
   // The features for you and for this device, with no workspace open too (0417 §10).
@@ -949,9 +951,9 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
 // (workspaceSync.ts).
-// Several people signed in at once (0479, step 5): the header menu's people, and the window's colour band.
-const peopleSignedIn = usePeopleSignedIn(hubApi);
-const { several: severalSignedIn, signingIn: signingInBeside, here: peopleHere } = peopleSignedIn;
+// Several people signed in at once (0479, step 5): the window's colour band. Who is signed in, and signing in someone
+// else, are in Settings › You and the app's People menu, not the header's.
+const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
 const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   hubApi,
   savingBattery,
@@ -970,7 +972,6 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
   addWorkspace: () => (addingWorkspace.value = true),
   openYours: (w) => openYours(w),
   openSettings: (place) => openSettingsAt(place),
-  peopleItems: () => peopleSignedIn.items(),
 });
 
 // Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,
@@ -1038,11 +1039,12 @@ function openLink(href: string, from: string | null = path.value) {
 const blocks = blocksService((d) => api.value.keepDrawing(d));
 // What renderers need downloaded first (0475), from the open workspace's host, and where it serves their files.
 onBeforeUnmount(useBlockDownloads({
+  host: () => api.value,
   list: () => api.value.tools(),
   download: (id) => api.value.downloadTool(id),
   onChanged: (fn) => watch(toolsKey, fn),
   base: () => api.value.baseUrl,
-}));
+}, queries));
 
 // Documents' rooms as a page part is given them (`kuraa.rooms`): one opened for a document tab held by the pane it is
 // drawn in (its standing, its access, its edits on their way, as the pane shows them), any other by none.
@@ -1785,7 +1787,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     />
 
     <AwaySignIn v-if="awayName" :hub="hubApi" :name="awayName" />
-    <SignInBeside v-if="signingInBeside" :hub="hubApi" :here="peopleHere" @done="peopleSignedIn.started" @cancel="signingInBeside = false" />
     <SettingsDialog
       v-if="editingSettings && !awayName"
       :initial="settings"

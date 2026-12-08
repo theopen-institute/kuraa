@@ -487,6 +487,9 @@ importers:
       reka-ui:
         specifier: 2.11.0
         version: 2.11.0(vue@3.5.45(typescript@6.0.3))
+      tabbable:
+        specifier: ^6.5.3
+        version: 6.5.3
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -530,6 +533,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
@@ -1024,6 +1030,9 @@ importers:
 
   packages/feature-ui:
     dependencies:
+      '@floating-ui/dom':
+        specifier: ^1.8.0
+        version: 1.8.0
       lucide:
         specifier: ^1.87.0
         version: 1.87.0
@@ -1283,6 +1292,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
+      '@kuraa-writer/feature-ui':
+        specifier: workspace:*
+        version: link:../feature-ui
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
@@ -1617,6 +1629,9 @@ importers:
       lib0:
         specifier: 0.2.120
         version: 0.2.120
+      p-queue:
+        specifier: ^9.3.5
+        version: 9.3.5
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13
@@ -1765,6 +1780,9 @@ importers:
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../host
+      '@kuraa-writer/kernel':
+        specifier: workspace:*
+        version: link:../kernel
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../language-en
@@ -2459,13 +2477,25 @@ importers:
       apns2:
         specifier: ^14.0.0
         version: 14.0.0
+      http-proxy-3:
+        specifier: ^2.0.2
+        version: 2.0.2(supports-color@7.2.0)
       hypercore-crypto:
         specifier: ^3.7.0
         version: 3.7.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-events@2.9.2(bare-abort-controller@1.1.3))(bare-url@2.5.8)
+      ipaddr.js:
+        specifier: ^2.5.0
+        version: 2.5.0
       p-limit:
         specifier: ^7.3.3
         version: 7.3.3
+      proxy-addr:
+        specifier: ^2.0.8
+        version: 2.0.8
     devDependencies:
+      '@types/proxy-addr':
+        specifier: ^2.0.3
+        version: 2.0.3
       hyperdht:
         specifier: ^6.36.0
         version: 6.36.0(bare-abort-controller@1.1.3)(bare-buffer@3.7.3)(bare-url@2.5.8)
@@ -2679,6 +2709,9 @@ importers:
       franc:
         specifier: ^6.2.0
         version: 6.2.0
+      katex:
+        specifier: ^0.18.10
+        version: 0.18.10
       lucide:
         specifier: ^1.87.0
         version: 1.87.0
@@ -4105,6 +4138,9 @@ packages:
   '@types/papaparse@5.5.2':
     resolution: {integrity: sha512-gFnFp/JMzLHCwRf7tQHrNnfhN4eYBVYYI897CGX4MY1tzY9l2aLkVyx2IlKZ/SAqDbB3I1AOZW5gTMGGsqWliA==}
 
+  '@types/proxy-addr@2.0.3':
+    resolution: {integrity: sha512-TgAHHO4tNG3HgLTUhB+hM4iwW6JUNeQHCLnF1DjaDA9c69PN+IasoFu2MYDhubFc+ZIw5c5t9DMtjvrD6R3Egg==}
+
   '@types/semver@7.8.0':
     resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
@@ -5407,6 +5443,9 @@ packages:
     resolution: {integrity: sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g==}
     engines: {node: '>=0.10.0'}
 
+  eventemitter3@5.0.4:
+    resolution: {integrity: sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==}
+
   events-universal@1.0.1:
     resolution: {integrity: sha512-LUd5euvbMLpwOF8m6ivPCbhQeSiYVNb8Vs0fQ8QjXo0JTkEHpz8pxdQf0gStltaPpw0Cca8b39KxvK9cfKRiAw==}
 
@@ -5485,6 +5524,10 @@ packages:
   format@0.2.2:
     resolution: {integrity: sha512-wzsgA6WOq+09wrU1tsJ09udeR/YZRaeArL9e1wPbFg3GG2yDnC2ldKpxs4xunpFF9DgqCqOIra3bc1HWrJ37Ww==}
     engines: {node: '>=0.4.x'}
+
+  forwarded@0.2.0:
+    resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
+    engines: {node: '>= 0.6'}
 
   franc@6.2.0:
     resolution: {integrity: sha512-rcAewP7PSHvjq7Kgd7dhj82zE071kX5B4W1M4ewYMf/P+i6YsDQmj62Xz3VQm9zyUzUXwhIde/wHLGCMrM+yGg==}
@@ -5572,6 +5615,10 @@ packages:
   htmlparser2@10.1.0:
     resolution: {integrity: sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ==}
 
+  http-proxy-3@2.0.2:
+    resolution: {integrity: sha512-JUeHVBJl3JhVvnXBi3JEcXpQaeAteidEwdeMQlp32d2o76/6trHtIz/rByB7DHsDOtUqG4QPZlW6zV9nIGjgkg==}
+    engines: {node: '>=22'}
+
   https-proxy-agent@5.0.1:
     resolution: {integrity: sha512-dFcAjpTQFgoLMzC2VwU+C/CbS7uRL0lWmxDITmqm7C+7F0Odmj6s9l6alZc6AELXhrnggM2CeWSXHGOdX2YtwA==}
     engines: {node: '>= 6'}
@@ -5631,6 +5678,10 @@ packages:
 
   intl-messageformat@12.1.5:
     resolution: {integrity: sha512-quhcDFAxy4wr/GrgWgmMjuegoedNUIxGNLORfXgDgdjuv8cBM88ClLTLXmfYC1roMSR1PPc55yUEkpJ5m67W2g==}
+
+  ipaddr.js@1.9.1:
+    resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
+    engines: {node: '>= 0.10'}
 
   ipaddr.js@2.5.0:
     resolution: {integrity: sha512-aq+t5NAc+cS6rZQQVWC2x98CPqGtKKTMDd4Gaodv0wShnItdKg/51djkGJ1hqH+Oy0ivDftCbSLCQob8zso01w==}
@@ -6093,6 +6144,14 @@ packages:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
 
+  p-queue@9.3.5:
+    resolution: {integrity: sha512-Lki/zhXFVmDhesBUn/yHRLW9Bte7mE7xoFHzTR8sIomV7a2z+LxYAPkGvdfidNiu4fKSfjtawixxSHcZci5QcQ==}
+    engines: {node: '>=20'}
+
+  p-timeout@7.0.2:
+    resolution: {integrity: sha512-prbX4Z3YszrFNgH+MW5Zoeq3baXrMtP/MQnFeET90UB/GtGcGDQ5Usg9OCy6ETjTTntOw1SL2z9fMPUppN3Guw==}
+    engines: {node: '>=20'}
+
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
 
@@ -6224,6 +6283,10 @@ packages:
 
   protomux@3.13.1:
     resolution: {integrity: sha512-oi42rR8J8Pil/gj7nwl8KTVf/m7omMStkpsUrlPUMOtowEhGc0N8OTTLiBQvskKyKU4uoM4JKtRD27NAat4dzg==}
+
+  proxy-addr@2.0.8:
+    resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
+    engines: {node: '>= 0.10'}
 
   proxy-from-env@2.1.0:
     resolution: {integrity: sha512-cJ+oHTW1VAEa8cJslgmUZrc+sjRKgAKl3Zyse6+PV38hZe/V6Z14TbCuXcan9F9ghlz4QrFr2c92TNF82UkYHA==}
@@ -6407,6 +6470,9 @@ packages:
   supports-color@7.2.0:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
     engines: {node: '>=8'}
+
+  tabbable@6.5.3:
+    resolution: {integrity: sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==}
 
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
@@ -8128,6 +8194,10 @@ snapshots:
       undici-types: 8.9.0
 
   '@types/papaparse@5.5.2':
+    dependencies:
+      '@types/node': 26.6.6
+
+  '@types/proxy-addr@2.0.3':
     dependencies:
       '@types/node': 26.6.6
 
@@ -9865,6 +9935,8 @@ snapshots:
 
   esutils@2.0.3: {}
 
+  eventemitter3@5.0.4: {}
+
   events-universal@1.0.1(bare-abort-controller@1.1.3):
     dependencies:
       bare-events: 2.9.2(bare-abort-controller@1.1.3)
@@ -9941,6 +10013,8 @@ snapshots:
       mime-types: 2.1.35
 
   format@0.2.2: {}
+
+  forwarded@0.2.0: {}
 
   franc@6.2.0:
     dependencies:
@@ -10032,6 +10106,13 @@ snapshots:
       domhandler: 5.0.3
       domutils: 3.2.2
       entities: 7.0.1
+
+  http-proxy-3@2.0.2(supports-color@7.2.0):
+    dependencies:
+      debug: 4.4.3(supports-color@7.2.0)
+      follow-redirects: 1.16.3(debug@4.4.3(supports-color@7.2.0))
+    transitivePeerDependencies:
+      - supports-color
 
   https-proxy-agent@5.0.1(supports-color@7.2.0):
     dependencies:
@@ -10148,6 +10229,8 @@ snapshots:
     dependencies:
       '@formatjs/fast-memoize': 3.1.7
       '@formatjs/icu-messageformat-parser': 3.5.23
+
+  ipaddr.js@1.9.1: {}
 
   ipaddr.js@2.5.0: {}
 
@@ -10770,6 +10853,13 @@ snapshots:
     dependencies:
       p-limit: 3.1.0
 
+  p-queue@9.3.5:
+    dependencies:
+      eventemitter3: 5.0.4
+      p-timeout: 7.0.2
+
+  p-timeout@7.0.2: {}
+
   package-manager-detector@1.10.0: {}
 
   pako@1.0.11: {}
@@ -10917,6 +11007,11 @@ snapshots:
       unslab: 1.3.1
     transitivePeerDependencies:
       - react-native-b4a
+
+  proxy-addr@2.0.8:
+    dependencies:
+      forwarded: 0.2.0
+      ipaddr.js: 1.9.1
 
   proxy-from-env@2.1.0: {}
 
@@ -11161,6 +11256,8 @@ snapshots:
     dependencies:
       has-flag: 4.0.0
     optional: true
+
+  tabbable@6.5.3: {}
 
   teex@1.0.1(bare-abort-controller@1.1.3):
     dependencies:

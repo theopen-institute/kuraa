@@ -10,6 +10,7 @@
 // width (0294).
 import type { DialogOptions, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/page-kit';
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
+import { placeBy, type Placed } from '@kuraa-writer/feature-ui';
 import type { ContextItem } from './ContextMenu.vue';
 import { focusables, focusBack, focusPlace, openModal } from './focus.js';
 import { COMPACT_QUERY } from './navColumn.js';
@@ -41,23 +42,7 @@ export function pointOf(at: WindowAnchor): { x: number; y: number } {
   return 'x' in at ? at : { x: at.left, y: at.bottom };
 }
 
-/** A box to open a popover by: an element's, a point's, or a line's. */
-function boxOf(at: WindowAnchor): { left: number; top: number; bottom: number } {
-  if (isElement(at)) {
-    const box = at.getBoundingClientRect();
-    return { left: box.left, top: box.top, bottom: box.bottom };
-  }
-  return 'x' in at ? { left: at.x, top: at.y, bottom: at.y } : at;
-}
-
 const isElement = (at: unknown): at is HTMLElement => typeof HTMLElement !== 'undefined' && at instanceof HTMLElement;
-
-/** Put a box by a place on screen: below it, or above where there is no room below; kept inside the window. */
-export function placeBy(box: HTMLElement, at: { left: number; top: number; bottom: number }): void {
-  box.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - box.offsetWidth - 8))}px`;
-  const below = at.bottom + 4;
-  box.style.top = below + box.offsetHeight > window.innerHeight - 8 && at.top - box.offsetHeight - 4 > 8 ? `${at.top - box.offsetHeight - 4}px` : `${below}px`;
-}
 
 /** A transient the window shows, as the shell keeps it. */
 interface Shown {
@@ -128,7 +113,6 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
   }
 
   function popover(at: WindowAnchor | (() => WindowAnchor | null), mount: WindowMount, opts: PopoverOptions): WindowTransient {
-    const anchor = (): WindowAnchor | null => (typeof at === 'function' ? at() : at);
     makeRoom(typeof at === 'function' ? null : at);
     o.closeMenu();
     const el = document.createElement('div');
@@ -145,15 +129,9 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
     let told: (how: WindowClosing) => void = () => undefined;
     const closed = new Promise<WindowClosing>((resolve) => (told = resolve));
 
-    const place = () => {
-      if (sheet || done) return;
-      const a = anchor();
-      if (a) placeBy(el, boxOf(a));
-    };
-    const follow = (e?: Event) => {
-      if (e?.target instanceof Node && el.contains(e.target)) return;
-      place();
-    };
+    // Placed by what it is by, and again as that moves, the page scrolls or is resized, or it grows (0497); a sheet is
+    // at the window's foot.
+    let placed: Placed | null = null;
     /** Not outside it: inside it, what opened it, a menu opened from it, or a question asked over it. */
     const within = (target: EventTarget | null) => target instanceof Node && (
       el.contains(target)
@@ -184,8 +162,7 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
       gone(shown);
       document.removeEventListener('mousedown', outside, true);
       document.removeEventListener('keydown', escape, true);
-      window.removeEventListener('scroll', follow, true);
-      window.removeEventListener('resize', follow);
+      placed?.stop();
       el.removeEventListener('keydown', own);
       // Focus back where it was, where it is in the popover (or nowhere): not where a press elsewhere put it. Before
       // the feature is told, which may put it somewhere of its own (the text, with what was done selected).
@@ -199,7 +176,7 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
       }
       told(how);
     }
-    const transient: WindowTransient = { element: el, close, move: () => place(), open: () => !done, closed };
+    const transient: WindowTransient = { element: el, close, move: () => placed?.move(), open: () => !done, closed };
     const shown: Shown = { element: el, close };
     open.push(shown);
     document.body.append(el);
@@ -210,16 +187,12 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
       throw e;
     }
     if (done) return transient;
-    place();
+    if (!sheet) placed = placeBy(el, at);
     const first = el.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ?? (opts.focus === false ? null : focusables(el)[0] ?? el);
     first?.focus();
     el.addEventListener('keydown', own);
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('keydown', escape, true);
-    if (typeof at === 'function') {
-      window.addEventListener('scroll', follow, true);
-      window.addEventListener('resize', follow);
-    }
     return transient;
   }
 

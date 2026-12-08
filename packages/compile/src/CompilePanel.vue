@@ -109,6 +109,8 @@ let asked = 0;
 const subtitle = ref('');
 const author = ref('');
 const toc = ref(false);
+const lof = ref(false);
+const lot = ref(false);
 const numbering = ref<Numbering | 'none'>('none');
 const separator = ref('');
 const referenceDoc = ref('');
@@ -203,6 +205,8 @@ function fill(all: boolean) {
   if (!edited.author) author.value = s?.author ?? '';
   const free = (k: keyof CompileSettings) => all || !keeping[k];
   if (free('toc')) toc.value = s?.toc ?? false;
+  if (free('lof')) lof.value = s?.lof ?? false;
+  if (free('lot')) lot.value = s?.lot ?? false;
   if (free('numbering')) numbering.value = s?.numbering ?? 'none';
   if (!edited.separator) separator.value = s?.separator ?? '';
   if (free('referenceDoc')) referenceDoc.value = s?.referenceDoc ?? '';
@@ -287,6 +291,8 @@ async function compile() {
       ...(subtitle.value.trim() ? { subtitle: subtitle.value.trim() } : {}),
       ...(author.value.trim() ? { author: author.value.trim() } : {}),
       toc: toc.value,
+      ...(lof.value ? { lof: true } : {}),
+      ...(lot.value ? { lot: true } : {}),
       ...(numbering.value !== 'none' ? { numbering: numbering.value } : {}),
       ...(separator.value.trim() ? { separator: separator.value.trim() } : {}),
       ...(style.value ? { style: style.value } : {}),
@@ -438,6 +444,14 @@ onBeforeUnmount(() => {
       <label class="compile-check">
         <input v-model="toc" type="checkbox" :disabled="busy" data-testid="compile-toc" @change="keep({ toc })" />
         {{ S.toc }}
+      </label>
+      <label class="compile-check" :title="S.listsTitle">
+        <input v-model="lof" type="checkbox" :disabled="busy" data-testid="compile-lof" @change="keep({ lof })" />
+        {{ S.lof }}
+      </label>
+      <label class="compile-check" :title="S.listsTitle">
+        <input v-model="lot" type="checkbox" :disabled="busy" data-testid="compile-lot" @change="keep({ lot })" />
+        {{ S.lot }}
       </label>
       <label class="compile-field" :title="S.numberingTitle">
         <span>{{ S.numbering }}</span>

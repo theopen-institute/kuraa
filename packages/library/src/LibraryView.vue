@@ -60,7 +60,7 @@ const queryOf = (library: string | null | undefined, c: string | null | undefine
 /** The view as last drawn, where it was of what is kept (0429): drawn at once, looked at again. */
 const before = lastShown.sources && lastShown.library === (was.library ?? null) ? lastShown : null;
 
-// What it reads of the host, through the page's cache of answers (feature-ui's useForHost, 0520): each kept under the
+// What it reads of the host, through the page's cache of answers (feature-ui's useForHost, 0524): each kept under the
 // host the page shows and what it is of (an answer to a library no longer shown never lands on the one that is), asked
 // once at a time, those wanted meanwhile one more after; what was shown before kept while the next is asked.
 

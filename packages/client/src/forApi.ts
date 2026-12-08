@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { hostKey, hostQueryKey, makeQueryClient } from '@kuraa-writer/feature-ui/queries';
 import type { HostApi } from './api.js';
 
-// The page's cache and the keys, feature-ui's (0520), so that a component's parts, reading through its `useForHost`,
+// The page's cache and the keys, feature-ui's (0524), so that a component's parts, reading through its `useForHost`,
 // read the same cache, their hosts numbered as the core's are.
 export { hostKey, hostQueryKey, makeQueryClient };
 

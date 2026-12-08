@@ -185,7 +185,7 @@ function readInspector(): OpenPanel | null {
 
 export function useFeatureHost(o: FeatureHostOptions) {
   const { api, ready } = o;
-  // The host the page shows, said to feature-ui's cache (0520): what a component's part reads through useForHost is
+  // The host the page shows, said to feature-ui's cache (0524): what a component's part reads through useForHost is
   // kept under it, so an answer from the workspace shown before never lands on this one's.
   const stopShowingHost = showHost(() => api.value);
 

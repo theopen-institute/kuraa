@@ -27,7 +27,7 @@
 // the window's popovers are: `placeBy` (./place.ts, Floating UI's, 0497).
 //
 // What a part reads of the host, and reads again, it reads as the core's parts do, through the page's one cache of
-// answers (TanStack Query's, 0363): `useForHost`, and `useForHostPages` for a list a page at a time (./query.ts, 0520).
+// answers (TanStack Query's, 0363): `useForHost`, and `useForHostPages` for a list a page at a time (./query.ts, 0524).
 import type { FileIcon } from '@kuraa-writer/kernel';
 
 export { COMMON_CLASSES, COMMON_STYLES } from './common.js';

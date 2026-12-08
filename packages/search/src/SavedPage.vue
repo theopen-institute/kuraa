@@ -17,7 +17,7 @@ const query = typeof arg?.query === 'string' ? arg.query : '';
 const name = typeof arg?.title === 'string' && arg.title ? arg.title : query;
 
 /**
- * The list, through the page's cache of answers (feature-ui's useForHost, 0520): one search at a time, those asked for
+ * The list, through the page's cache of answers (feature-ui's useForHost, 0524): one search at a time, those asked for
  * meanwhile (the files changed again, Refresh) one more after it; the list shown stays while it is searched again, and
  * where that fails.
  */

@@ -1,4 +1,4 @@
-# 0520 · Components read the host through the page's cache
+# 0524 · Components read the host through the page's cache
 
 > Asked for by the owner (2026-12-08). Carries [0363](0363-settings-reads-on-tanstack-query.md)'s rule, as
 > [0497](0497-libraries-review-2026-12-08.md) kept it ("a part that reads a host anew uses `useForApi`"), to components'

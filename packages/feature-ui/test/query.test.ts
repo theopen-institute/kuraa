@@ -1,4 +1,4 @@
-// What a component's part reads of the host (0520): through the page's one cache, under the host the page shows,
+// What a component's part reads of the host (0524): through the page's one cache, under the host the page shows,
 // never asked twice at once, once more after where asked again meanwhile; a list a page at a time.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, shallowRef } from 'vue';

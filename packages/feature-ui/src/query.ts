@@ -1,4 +1,4 @@
-// What a component's part reads of the host (0520): through the page's one cache of answers, TanStack Query's, as the
+// What a component's part reads of the host (0524): through the page's one cache of answers, TanStack Query's, as the
 // core's own parts read theirs (0363, 0497), whatever Vue app the part is drawn in. Each answer kept under the host the
 // page shows, so one asked of a host no longer shown never lands on another's; asked once for every part showing it at
 // once, and never a second time while it is being asked (asked again meanwhile: once more, after it); read again every

@@ -179,7 +179,7 @@
       "name": "@kuraa-writer/feature-ui/queries",
       "page": true,
       "published": false,
-      "why": "The page's cache of what is asked of a host (0520): the core installs it and says which host is shown; components read it through feature-ui's useForHost, never by this module."
+      "why": "The page's cache of what is asked of a host (0524): the core installs it and says which host is shown; components read it through feature-ui's useForHost, never by this module."
     },
     {
       "name": "vue",
@@ -234,7 +234,7 @@
       "page": true,
       "range": "^5.108.4",
       "published": false,
-      "why": "One copy on the page (0520), the core's and feature-ui's useForHost's, so that one cache (a QueryClient) and its observers are one library's; a component reads through useForHost, not by this module."
+      "why": "One copy on the page (0524), the core's and feature-ui's useForHost's, so that one cache (a QueryClient) and its observers are one library's; a component reads through useForHost, not by this module."
     },
     {
       "name": "yjs",

@@ -34,7 +34,7 @@ const root = ref<HTMLElement | null>(null);
 /** Where the cursor was in the field as the query last changed (0217): its end, where the field cannot say. */
 const caretAt = ref(query.value.length);
 /**
- * What the workspace can be narrowed by (GET properties), through the page's cache (feature-ui's useForHost, 0520): asked
+ * What the workspace can be narrowed by (GET properties), through the page's cache (feature-ui's useForHost, 0524): asked
  * again as something is typed, once its answer is a while old. Without them (it failed), no suggestions: the search is
  * as it was, and they are asked again as the next thing is typed.
  */
@@ -130,7 +130,7 @@ function joined(pages: readonly SearchResult[]): SearchResult {
   return { ...first!, files, truncated: rest[rest.length - 1]!.truncated };
 }
 /**
- * What is found, through the page's cache (feature-ui's useForHostPages, 0520): a page of files at a time, by words, the
+ * What is found, through the page's cache (feature-ui's useForHostPages, 0524): a page of files at a time, by words, the
  * next asked for after those listed; one search at a time; what was found for what was typed before shown until what
  * is found for this comes.
  */

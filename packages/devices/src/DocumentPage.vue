@@ -133,7 +133,7 @@ async function read() {
  * A notebook as it is now, as it changes on the device: looked at once the device has synced (the host says so), every
  * minute while it is in view (that news is not sure to come), and on coming back to it. Read again only where the
  * library says it changed (else looking costs the list, never the pages); the copy shown stays until the new one comes.
- * The looks go through the page's cache of answers (feature-ui's useForHost, 0520): one at a time, polled only while
+ * The looks go through the page's cache of answers (feature-ui's useForHost, 0524): one at a time, polled only while
  * the page is shown, and asked again as it is shown again.
  */
 const LOOK_EVERY_MS = 60_000;

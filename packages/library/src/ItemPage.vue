@@ -34,7 +34,7 @@ const devices: DeviceService | undefined = props.ctx.service(DEVICE_SERVICE) ?? 
 const pdfLinks: PdfLinkService | undefined = props.ctx.service(PDF_LINKS_SERVICE) ?? undefined;
 
 const id = String((props.tab.arg() as { id?: string } | null)?.id ?? '');
-// What it reads of the host, through the page's cache of answers (feature-ui's useForHost, 0520): the item, its notes and
+// What it reads of the host, through the page's cache of answers (feature-ui's useForHost, 0524): the item, its notes and
 // the documents linked to notes (the Library's view's too: one answer for both), each asked once at a time.
 const known = !!refs && !!id;
 const itemAsked = useForHost<ReferenceItemView>(['library', 'item', id], () => refs!.item(id), { enabled: known });

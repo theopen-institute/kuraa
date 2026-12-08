@@ -53,7 +53,7 @@ other rows.
   the page's query client given to it. Each answer is kept under what it was asked of, so one from another host no
   longer lands; no ask begins while one is waiting; one answer is shared. They ask at once, not after a first wait,
   and not while the page is hidden.
-  *Since [0520](0520-components-read-the-host-through-the-pages-cache.md):* components' parts too, through
+  *Since [0524](0524-components-read-the-host-through-the-pages-cache.md):* components' parts too, through
   feature-ui's `useForHost` and `useForHostPages` (0.5), the page's one cache given them by feature-ui, not `provide`.
 - **"… ago" is Intl.RelativeTimeFormat's**, in the language chosen (0269), the English of before where the platform has
   none (small ICU). Its English changes a little: *1 minute ago*, seconds under a minute, months and years where it

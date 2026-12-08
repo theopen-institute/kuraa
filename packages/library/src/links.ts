@@ -201,14 +201,14 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       return {};
     }
   };
-  let storeTurn: Promise<unknown> = Promise.resolve();
+  const storeTurn = ctx.serial();
   /**
    * One link's state changed (`change` gets it as kept and gives it as it is to be, undefined for none), one change at
    * a time, the rest of the store as it is then: a round that waits on a library between reading and writing never
    * undoes a link made or taken away meanwhile.
    */
-  const changeLink = (note: string, change: (s: LinkState | undefined) => LinkState | undefined): Promise<void> => {
-    const run = storeTurn.then(async () => {
+  const changeLink = (note: string, change: (s: LinkState | undefined) => LinkState | undefined): Promise<void> =>
+    storeTurn(async () => {
       const links = await readStore();
       const next = change(links[note]);
       if (next === links[note]) return;
@@ -216,9 +216,6 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       else delete links[note];
       await store()?.write(JSON.stringify({ links }));
     });
-    storeTurn = run.catch(() => undefined);
-    return run;
-  };
   /** A document linked to a note, with the note as it is now as the text both sides start from. */
   const keepLink = (note: string, s: LinkState) => changeLink(note, () => s);
 

@@ -2,7 +2,7 @@
 // made and last changed, and who was credited with each, from the workspace's
 // history (WorkspaceContext.history, 0125) and what is open in rooms here and not
 // committed yet. Host side; asked only for a set that shows such a column.
-import type { CommitPerson, EditedDocument, WorkspaceContext, FileChange, HistoryCommit } from '@kuraa-writer/host-kit';
+import type { CommitPerson, EditedDocument, WorkspaceContext, FileChange, HistoryCommit, Serial } from '@kuraa-writer/host-kit';
 import type { FileHistory, Stamp } from './values.js';
 
 /** Who a commit credits: those it names as co-authors (an automatic save names whoever changed its documents), else its author. */
@@ -63,9 +63,12 @@ export function withEdited(histories: Map<string, FileHistory>, edited: readonly
  */
 export class Histories {
   private readonly changed = new Map<string, FileChange[]>();
-  private reading: Promise<void> = Promise.resolve();
+  /** One reading at a time. */
+  private readonly reading: Serial;
 
-  constructor(private readonly ctx: WorkspaceContext) {}
+  constructor(private readonly ctx: WorkspaceContext) {
+    this.reading = ctx.serial();
+  }
 
   async of(paths: readonly string[]): Promise<Map<string, FileHistory>> {
     const log = await this.known();
@@ -87,9 +90,7 @@ export class Histories {
       const asked = await this.ctx.history.changes(todo);
       for (const id of todo) this.changed.set(id, asked[id] ?? []);
     };
-    const next = this.reading.then(read, read);
-    this.reading = next.catch(() => undefined);
-    await next;
+    await this.reading(read);
     return log;
   }
 }

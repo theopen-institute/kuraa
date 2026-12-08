@@ -2,14 +2,14 @@
 // takes a newer release only if signed with the release key, puts it beside the
 // one running, names it as the one to run, keeps the one before, and installs
 // with a service that starts it again when it stops to update.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, leavesDevicesBehind, markGood, runsAsService, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, archiveName, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, runsAsService, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 
 const temps: string[] = [];
@@ -321,6 +321,41 @@ describe('a released server', () => {
     p.files.set('sig', Buffer.from(sign(null, bytes, privateKey).toString('base64')));
     await expect(update(root, p)).rejects.toThrow('needs Node 999');
     expect(currentVersion(root)).toBe('0.1.0');
+  });
+
+  it('does not put in place an archive for another platform (0492)', async () => {
+    const root = installed();
+    const p = published('0.2.0');
+    // The same release, with only another platform's native parts.
+    const dir = releaseDir('0.2.0');
+    mkdirSync(join(dir, 'native', 'plan9-mips'), { recursive: true });
+    const archive = join(dir, '..', 'kuraa-server-0.2.0.tar.gz');
+    execFileSync('tar', ['-czf', archive, '-C', join(dir, '..'), 'kuraa-server-0.2.0']);
+    const bytes = readFileSync(archive);
+    p.files.set('archive', bytes);
+    p.files.set('sig', Buffer.from(sign(null, bytes, privateKey).toString('base64')));
+    await expect(update(root, p)).rejects.toThrow('not for this platform');
+    expect(currentVersion(root)).toBe('0.1.0');
+  });
+
+  it('takes its own platform’s archive from a release, else the one with every platform’s (0492)', async () => {
+    const asset = (name: string) => ({ name, browser_download_url: `https://github.com/o/r/releases/download/v0.2.0/${name}`, digest: null });
+    const answer = (names: string[]) => vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(JSON.stringify({ tag_name: 'v0.2.0', assets: names.map(asset) })));
+    const mine = archiveName('0.2.0');
+    const every = archiveName('0.2.0', null);
+    expect(mine).toBe(`kuraa-server-0.2.0-${process.platform}-${process.arch}.tar.gz`);
+    try {
+      answer([every, `${every}.sig`, mine, `${mine}.sig`, 'kuraa-server-0.2.0-plan9-mips.tar.gz']);
+      expect(await latestRelease('o/r')).toMatchObject({ version: '0.2.0', archive: asset(mine).browser_download_url, signature: asset(`${mine}.sig`).browser_download_url });
+      // A release before 0492: only the one with every platform's.
+      answer([every, `${every}.sig`]);
+      expect(await latestRelease('o/r')).toMatchObject({ archive: asset(every).browser_download_url, signature: asset(`${every}.sig`).browser_download_url });
+      // Neither: nothing to take.
+      answer(['kuraa-server-0.2.0-plan9-mips.tar.gz']);
+      expect(await latestRelease('o/r')).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('compares versions as semver does', () => {

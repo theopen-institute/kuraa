@@ -1,25 +1,44 @@
 {
   "name": "@kuraa-writer/blocks-mermaid",
   "version": "0.1.0",
-  "description": "Kuraa's first block renderer (0196, step 12): a ```mermaid block drawn as its diagram, in the page.",
+  "description": "Kuraa's first block renderer (0196, step 12): a ```mermaid block drawn as its diagram, in the page. Mermaid is downloaded when first asked for (0492), and carried only by the iPhone app.",
   "private": true,
   "type": "module",
   "kuraa": {
     "id": "blocks-mermaid",
     "label": "Mermaid",
+    "description": "Diagrams written as text in documents (flowcharts, sequences, timelines and more), drawn as you write. Mermaid is downloaded when you first ask for it.",
+    "scope": "person",
+    "onByDefault": true,
     "page": "./src/index.ts",
+    "host": "./src/host.ts",
+    "runtimes": [
+      "node"
+    ],
     "brings": {
-      "blocks": ["mermaid"]
+      "blocks": ["mermaid"],
+      "features": ["blocks-mermaid"]
     },
     "requires": {
-      "kuraa.block": "1.1"
-    }
+      "kuraa.block": "1.2",
+      "kuraa.host": "6.0",
+      "kuraa.host.downloads": "1.1"
+    },
+    "hosts": [
+      "registry.npmjs.org"
+    ],
+    "may": [
+      "network"
+    ]
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./host": "./src/host.ts",
+    "./package.json": "./package.json"
   },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
     "mermaid": "12.4.0"
   }
 }

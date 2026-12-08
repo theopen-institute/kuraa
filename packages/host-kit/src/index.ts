@@ -1154,10 +1154,34 @@ export interface BackupMaker {
   /** What is made, as the box offering it says (`'Back up to GitHub'`). */
   label: string;
   /**
-   * Make one: its https address, to push to. A name taken is not an error: another is chosen (`notes-2`). Throws, in
-   * words for people, where it could not be made (the token may not make repositories).
+   * Make one: its https address, to push to, and the id the site gave it (`id`, @since kuraa.backup-kinds 1.2): one
+   * that stays the same while the repository is renamed or moved, kept with the backup so that `delete` may later find
+   * that one and no other. A name taken is not an error: another is chosen (`notes-2`). Throws, in words for people,
+   * where it could not be made (the token may not make repositories).
    */
-  make(request: BackupMakeRequest, ctx: BackupMakeContext): Promise<{ url: string }>;
+  make(request: BackupMakeRequest, ctx: BackupMakeContext): Promise<{ url: string; id?: string }>;
+  /**
+   * Delete a repository it made (0542), found by the id `make` gave: only that one, and only where the site still says
+   * it is the token's own, private, and shared with no one (no other person given access, no fork), else it throws,
+   * saying why, and deletes nothing (one the site no longer shows the token too: gone already, or out of its
+   * reach). Asked only where the person ticks it as they remove the backup; the core removes the backup once it is gone. Throws, in words for people, where it could not
+   * be deleted (the token may not delete repositories).
+   * @since kuraa.backup-kinds 1.2
+   */
+  delete?(request: BackupDeleteRequest, ctx: BackupMakeContext): Promise<void>;
+}
+
+/** @since kuraa.backup-kinds 1.2 */
+export interface BackupDeleteRequest {
+  /** The id `make` gave the repository. */
+  id: string;
+  /** The backup's address, as kept: what people were shown. */
+  url: string;
+  /** The site it was made on, one of `sites`. */
+  site: string;
+  /** The token kept for that site, and the user name kept with it. */
+  token: string;
+  user: string;
 }
 
 /** @since kuraa.backup-kinds 1.1 */

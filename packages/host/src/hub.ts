@@ -1578,7 +1578,7 @@ export class Hub {
         tell('backup', maker?.site ?? label);
         try {
           const r = await makeBackup({ makers, key, name: made.name, signIn: (site) => this.backupToken(site), log: (m) => this.log(`[${made.id}] ${m}`) });
-          await h.backups.add(r.kind, r.url);
+          await h.backups.add(r.kind, r.url, r.made);
           backed.push({ key, label, url: r.url });
         } catch (e) {
           this.log(`[${made.id}] no backup made by ${key}: ${(e as Error).message}`);

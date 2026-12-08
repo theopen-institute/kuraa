@@ -520,6 +520,15 @@ export const BACKUP_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 export const BACKUP_KIND = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
 const MOST_ADDRESS = 2048;
 
+/**
+ * A repository Kuraa made for a backup (0466), as the site knows it (0542): the site, and the id the site gave it, the
+ * same while it is renamed or moved. Kept so that only one Kuraa made is ever deleted from Kuraa, and that one alone.
+ */
+export interface MadeRepository {
+  site: string;
+  id: string;
+}
+
 /** One personal backup as your settings keep it. */
 export interface StoredBackup {
   /** The workspace's own id. */
@@ -527,6 +536,8 @@ export interface StoredBackup {
   name: string;
   kind: string;
   url: string;
+  /** Where Kuraa made its repository (0542): which, on which site. */
+  made?: MadeRepository;
 }
 
 /** An address as it may be kept and shown: no user:password@ in it. */
@@ -534,10 +545,17 @@ export function shownUrl(url: string): string {
   return url.trim().replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1');
 }
 
+/** A site as tokens are kept by (`github.com`, `example.org_8443`), and a site's id for a repository: short, plain. */
+const MADE_SITE = /^[a-z0-9.-]+(_\d+)?$/i;
+const MADE_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+const madeOf = (v: unknown): MadeRepository | undefined =>
+  isObject(v) && typeof v.site === 'string' && typeof v.id === 'string' && MADE_SITE.test(v.site) && v.site.length <= 255 && MADE_ID.test(v.id) ? { site: v.site, id: v.id } : undefined;
+
 const backupOf = (workspace: string, name: string, v: unknown): StoredBackup | null => {
   if (!isObject(v) || typeof v.kind !== 'string' || typeof v.url !== 'string') return null;
   if (!BACKUP_KIND.test(v.kind) || !v.url.trim() || v.url.length > MOST_ADDRESS) return null;
-  return { workspace, name, kind: v.kind, url: shownUrl(v.url) };
+  const made = madeOf(v.made);
+  return { workspace, name, kind: v.kind, url: shownUrl(v.url), ...(made ? { made } : {}) };
 };
 
 /** The backups your settings keep, every workspace's (those removed left out), by workspace and then name. */
@@ -557,7 +575,7 @@ export function readBackups(textOf: string): StoredBackup[] {
 export interface BackupChange {
   workspace: string;
   name: string;
-  backup: { kind: string; url: string } | null;
+  backup: { kind: string; url: string; made?: MadeRepository } | null;
 }
 
 /** The file with backups added, changed or removed, at `at`. One it does not have is not removed; one as it is, not dated again. */
@@ -569,7 +587,7 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
     const b = c.backup && backupOf(c.workspace, c.name, c.backup);
     if (c.backup && !b) continue;
     if (!b && !e[k]) continue;
-    const value = b ? { kind: b.kind, url: b.url } : null;
+    const value = b ? { kind: b.kind, url: b.url, ...(b.made ? { made: b.made } : {}) } : null;
     if (e[k] && stable(e[k].value) === stable(value)) continue;
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }

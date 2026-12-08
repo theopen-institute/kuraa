@@ -19,6 +19,17 @@ with access to all repositories and *Administration* and *Contents* set to read 
 cannot be made, the workspace is made all the same, and the dialog says why before it opens. For a
 workspace you already have, make the repository on GitHub and paste its address as above.
 
+**Deleted with its backup, where you tick it** ([decision 0542](../decisions/0542-a-repository-kuraa-made-deleted-with-its-backup.md)).
+**Remove** on a backup whose repository Kuraa made asks first, with **Also delete its repository on
+github.com**, unticked. Ticked, Kuraa deletes that repository, found by the id GitHub gave it, and no
+other: it leaves one that is no longer yours, has been made public, has forks, or is shared with or
+offered to anyone else, saying why, and keeps the backup. A classic token needs the `delete_repo` scope
+for this, beside `repo`; a fine-grained one, *Administration* read and write. GitHub keeps a deleted
+repository for 90 days, to restore from your account's Settings › Repositories. A repository whose
+address you pasted, or one made before Kuraa kept which it made, is never deleted from Kuraa, and
+removing a workspace from your list deletes nothing. Only on a computer of yours, not from a browser
+signed in to a server.
+
 The address and the token are kept with your settings, so your other computers back the workspace up
 to it too as they open it, with nothing to add there: a workspace you copy onto another computer
 from your list of workspaces backs up from the start. Where a computer has no token for the site (you

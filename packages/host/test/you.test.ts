@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeYou, mergeYouFile, readYou } from '../src/you.js';
+import { changeBackups, changeYou, mergeYouFile, readBackups, readYou } from '../src/you.js';
 
 describe('your settings’ file (0205)', () => {
   it('keeps each setting with when it was set, checked to be of its kind', () => {
@@ -122,5 +122,21 @@ describe('your settings’ file (0205)', () => {
     const merged = mergeYouFile('', newer, changeYou('', { name: 'Ada' }, 1));
     expect(JSON.parse(merged.text)).toMatchObject({ layout: { value: 'wide', at: 5 }, name: { value: 'Ada', at: 1 } });
     expect(JSON.parse(changeYou(newer, { name: 'Ada' }, 1))).toHaveProperty('layout');
+  });
+});
+
+describe('your backups (0422)', () => {
+  const ws = 'ab'.repeat(16);
+  it('keep which repository Kuraa made, by its site and the id it gave (0542); one not as they look, left out', () => {
+    const text = changeBackups('', [
+      { workspace: ws, name: 'online-ada-notes', backup: { kind: 'sync-git.git', url: 'https://github.com/ada/notes.git', made: { site: 'github.com', id: '4242' } } },
+      { workspace: ws, name: 'online-ada-pasted', backup: { kind: 'sync-git.git', url: 'https://github.com/ada/pasted.git' } },
+      { workspace: ws, name: 'online-ada-odd', backup: { kind: 'sync-git.git', url: 'https://github.com/ada/odd.git', made: { site: 'github.com/x', id: '../1' } } },
+    ], 1);
+    expect(readBackups(text)).toEqual([
+      { workspace: ws, name: 'online-ada-notes', kind: 'sync-git.git', url: 'https://github.com/ada/notes.git', made: { site: 'github.com', id: '4242' } },
+      { workspace: ws, name: 'online-ada-odd', kind: 'sync-git.git', url: 'https://github.com/ada/odd.git' },
+      { workspace: ws, name: 'online-ada-pasted', kind: 'sync-git.git', url: 'https://github.com/ada/pasted.git' },
+    ]);
   });
 });

@@ -16,3 +16,8 @@
 .sync-git-add { display: flex; gap: var(--sp-8); }
 .sync-git-add input { flex: 1; font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-4) var(--sp-8); min-width: 0; }
 .sync-git-add button { white-space: nowrap; }
+/* Removing a backup whose repository Kuraa made (0542): asked first, with a box to delete the repository too. */
+.sync-git-confirm { display: grid; gap: var(--sp-6); padding: var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-6); font-size: var(--fs-13); }
+.sync-git-confirm p { margin: 0; }
+.sync-git-confirm label { display: flex; align-items: center; gap: var(--sp-6); }
+.sync-git-confirm-buttons { display: flex; gap: var(--sp-8); justify-content: flex-end; }

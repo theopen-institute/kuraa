@@ -4,7 +4,8 @@
 // own work. This feature describes the kind (`kuraa.backup-kinds`): what people call it, how to get an address, and the
 // token it signs in to a site with. Which backups there are is the person's settings, by workspace, kept on each of
 // their computers; it is a person's feature (`"scope": "person"`), on for them everywhere unless they turn it off. On
-// GitHub it makes the repository for a new workspace too, where the person ticks it (0466, github.ts).
+// GitHub it makes the repository for a new workspace too, where the person ticks it (0466, github.ts), and deletes one
+// it made as its backup is removed, where they tick that (0542).
 import { BACKUPS, contribute, defineHost } from '@kuraa-writer/host-kit';
 import { githubMaker } from './github.js';
 
@@ -25,7 +26,7 @@ export const gitBackup = contribute(BACKUPS, {
   credential: {
     label: 'Token',
     placeholder: 'ghp_…',
-    help: 'A personal access token that can read and write repositories. GitHub: Settings › Developer settings › Personal access tokens; for Kuraa to make a repository for each new workspace, a classic token with the repo scope, or a fine-grained one for all repositories with Administration and Contents: read and write. GitLab: Preferences › Access tokens, with read_repository and write_repository.',
+    help: 'A personal access token that can read and write repositories. GitHub: Settings › Developer settings › Personal access tokens; for Kuraa to make a repository for each new workspace, a classic token with the repo scope, or a fine-grained one for all repositories with Administration and Contents: read and write; to delete one it made as you remove its backup, the delete_repo scope too on a classic token. GitLab: Preferences › Access tokens, with read_repository and write_repository.',
     user: { label: 'User name', placeholder: TOKEN_USER },
     travels: true,
     perSite: true,

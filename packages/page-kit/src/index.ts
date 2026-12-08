@@ -250,8 +250,12 @@ export interface BackupService {
   onChange(fn: (backups: Backups | null) => void): () => void;
   /** One added, of a kind (`BackupKindView.key`), at an address: kept for this workspace in your settings. */
   add(kind: string, address: string): Promise<Backups>;
-  /** One removed, by its name: from your settings, so from each of your computers; what is there stays. */
-  remove(name: string): Promise<Backups>;
+  /**
+   * One removed, by its name: from your settings, so from each of your computers; what is there stays. With
+   * `repository` (@since kuraa.backups 1.1, 0542), where it is one Kuraa made (`BackupView.made`), that repository is
+   * deleted on its site first: refused, saying why, and nothing removed, where it could not be.
+   */
+  remove(name: string, options?: { repository?: boolean }): Promise<Backups>;
   /**
    * The core's row for the credential a backup signs in with (its kind's, for its address's site: a token), drawn in
    * the element; nothing where it signs in with none. What is typed there goes to the core alone. Returns how to stop.
@@ -301,6 +305,13 @@ export interface BackupView {
   busy: boolean;
   /** Saves here it does not have yet, as far as this device knows; null if unknown. */
   pending?: number | null;
+  /**
+   * Its repository was made by Kuraa, as the workspace was (0466), and may be deleted with it (0542): the site it is on
+   * (`github.com`). Absent for one whose address was given, one made before Kuraa kept which it made, and one whose kind
+   * cannot delete.
+   * @since kuraa.backups 1.1
+   */
+  made?: { site: string };
 }
 
 /**

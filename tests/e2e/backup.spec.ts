@@ -68,3 +68,60 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
     await host.close();
   }
 });
+
+test('removing a backup whose repository Kuraa made asks first, its repository kept unless ticked (0542)', async ({ page }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-backup-made-'));
+  const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+  git(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'notes.md'), '# Notes\n');
+  git(dir, 'add', '-A');
+  git(dir, '-c', 'user.name=Owner', '-c', 'user.email=owner@example.org', 'commit', '-q', '-m', 'Initial');
+  const id = giveWorkspaceId(dir);
+  const bare = mkdtempSync(join(tmpdir(), 'kuraa-e2e-backup-made-there-'));
+  git(bare, 'init', '-q', '--bare', '-b', 'main');
+  // Kept as one Kuraa made on github.com (its id there); here at a folder, so that nothing reaches GitHub.
+  const yours = memoryBackups();
+  await yours.changeBackups([{ workspace: id, name: 'online-made', backup: { kind: 'sync-git.git', url: bare, made: { site: 'github.com', id: '1' } } }]);
+  const host = await startHost({
+    features: standardFeatures, manifests: standardManifests, dir, manageOnline: true, managePerson: true, yourBackups: () => yours,
+    staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
+    timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000, onlineMs: 300 },
+  });
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    await expect(page.getByTestId('file:notes.md')).toBeVisible();
+    await openSettings(page);
+    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('tier:you').click();
+    await page.getByTestId('open-feature-you-sync-git').click();
+    const kind = page.getByTestId('feature-you-sync-git').getByTestId('sync:sync-git.git');
+    const row = kind.getByTestId('sync-target:online-made');
+    const confirm = kind.getByTestId('sync-remove-confirm');
+    const tick = confirm.getByTestId('sync-delete-repository');
+    await expect(row).toBeVisible();
+    await expect(confirm).toBeHidden();
+    // Asked first, the box unticked; still asked once the backups are read again.
+    await row.getByTestId('sync-remove').click();
+    await expect(confirm).toBeVisible();
+    await expect(confirm).toContainText('Also delete its repository on github.com');
+    await expect(tick).not.toBeChecked();
+    await page.waitForResponse((r) => r.url().endsWith('/api/backups') && r.request().method() === 'GET');
+    await expect(confirm).toBeVisible();
+    // Cancelled: kept.
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await expect(confirm).toBeHidden();
+    await expect(row).toBeVisible();
+    // Ticked, the button says so; unticked, the backup alone removed, and nothing deleted.
+    await row.getByTestId('sync-remove').click();
+    await tick.check();
+    await expect(confirm.getByTestId('sync-remove-confirmed')).toHaveText('Remove and delete');
+    await tick.uncheck();
+    await expect(confirm.getByTestId('sync-remove-confirmed')).toHaveText('Remove');
+    await confirm.getByTestId('sync-remove-confirmed').click();
+    await expect(row).toBeHidden();
+    await expect(confirm).toBeHidden();
+    expect(readBackups(yours.text())).toEqual([]);
+  } finally {
+    await host.close();
+  }
+});

@@ -101,8 +101,9 @@ export const POINTS = Object.freeze({
   // (`edit`). 1.2 (0510): the languages the renderers draw (`languages`).
   'kuraa.blocks': '1.2', // service point
   // Your personal backups of the open workspace (0422: `BackupService`), a panel's; the kinds contributed to the core
-  // are host-kit's `kuraa.backup-kinds` (0434 §5).
-  'kuraa.backups': '1.0', // service point
+  // are host-kit's `kuraa.backup-kinds` (0434 §5). 1.1 (0542): a repository Kuraa made said (`BackupView.made`), and
+  // deleted with its backup where asked (`remove(name, { repository: true })`).
+  'kuraa.backups': '1.1', // service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

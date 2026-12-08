@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BACKUPS, contribute, defineHost, type BackupMaker } from '@kuraa-writer/host-kit';
-import { backupMakers, backupOffers, makeBackup } from '../src/backupMaking.js';
+import { BACKUPS, contribute, defineHost, type BackupKind, type BackupMaker } from '@kuraa-writer/host-kit';
+import { backupMakers, backupOffers, deletableOn, deleteMade, makeBackup } from '../src/backupMaking.js';
 
 const manifest = (id: string) => ({ id, scope: 'person', onByDefault: true, host: './host.js', brings: { features: [id] }, requires: { 'kuraa.host': '6.0' }, uses: { 'kuraa.backup-kinds': '1.1' } });
 
@@ -40,5 +40,29 @@ describe('repositories made for a new workspace’s backups (0466)', () => {
     await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: async () => null, log: () => undefined })).rejects.toThrow(/No token is kept for example\.org/);
     await expect(makeBackup({ makers, key: 'backup.git@nowhere', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/No repository can be made/);
     await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/no https address/);
+  });
+});
+
+describe('a repository Kuraa made, deleted with its backup (0542)', () => {
+  const kindOf = (make?: Partial<BackupMaker>) => (feature('backup', make).contributes![0]!.contribution as BackupKind);
+
+  it('keeps which it made only where its kind can delete it', async () => {
+    const plain = backupMakers([feature('backup', { make: async () => ({ url: 'https://example.org/ada/n.git', id: '7' }) })], [manifest('backup')]);
+    await expect(makeBackup({ makers: plain, key: 'backup.git@example.org', name: 'n', signIn: token, log: () => undefined })).resolves.not.toHaveProperty('made');
+    const deleting = backupMakers([feature('backup', { make: async () => ({ url: 'https://example.org/ada/n.git', id: '7' }), delete: async () => undefined })], [manifest('backup')]);
+    await expect(makeBackup({ makers: deleting, key: 'backup.git@example.org', name: 'n', signIn: token, log: () => undefined })).resolves.toMatchObject({ made: { site: 'example.org', id: '7' } });
+  });
+
+  it('asks its maker, with the site’s token, reaching its own hosts alone; only on a site of its', async () => {
+    let given: unknown;
+    const kind = kindOf({ delete: async (r, ctx) => ((given = r), void (await ctx.fetch('https://elsewhere.example/x'))) });
+    expect(deletableOn(kind, { site: 'example.org' })).toBe('example.org');
+    expect(deletableOn(kind, { site: 'other.org' })).toBeNull();
+    expect(deletableOn(kindOf(), { site: 'example.org' })).toBeNull();
+    const o = { feature: 'backup', kind, made: { site: 'example.org', id: '7' }, url: 'https://example.org/ada/n.git', signIn: token, log: () => undefined };
+    await expect(deleteMade(o)).rejects.toThrow(/reaches elsewhere\.example/);
+    expect(given).toEqual({ id: '7', url: 'https://example.org/ada/n.git', site: 'example.org', token: 't0k', user: 'oauth2' });
+    await expect(deleteMade({ ...o, made: { site: 'other.org', id: '7' } })).rejects.toThrow(/can’t delete repositories on other\.org/);
+    await expect(deleteMade({ ...o, signIn: async () => null })).rejects.toThrow(/No token is kept/);
   });
 });

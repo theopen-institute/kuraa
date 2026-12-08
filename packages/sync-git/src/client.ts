@@ -49,7 +49,46 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
   add.dataset.testid = 'sync-add';
   form.append(input, add);
   const help = el('p', 'muted sync-git-note', kind.help);
-  root.append(list, errors, credentials, form, help);
+  // Removing one whose repository Kuraa made (0542): asked first, here, kept while the list is drawn again.
+  const confirm = el('div', 'sync-git-confirm');
+  confirm.setAttribute('role', 'group');
+  confirm.dataset.testid = 'sync-remove-confirm';
+  const ask = el('p');
+  const tick = el('input');
+  tick.type = 'checkbox';
+  tick.dataset.testid = 'sync-delete-repository';
+  const tickLabel = el('label');
+  const tickText = el('span');
+  tickLabel.append(tick, tickText);
+  const note = el('p', 'muted sync-git-note', S.deleteNote);
+  const cancel = el('button', undefined, S.cancel);
+  cancel.type = 'button';
+  const confirmRemove = el('button', undefined, S.remove);
+  confirmRemove.type = 'button';
+  confirmRemove.dataset.testid = 'sync-remove-confirmed';
+  const buttons = el('div', 'sync-git-confirm-buttons');
+  buttons.append(cancel, confirmRemove);
+  confirm.append(ask, tickLabel, note, buttons);
+  show(confirm, false);
+  /** The backup being asked about, by name; null while none is. */
+  let confirming: string | null = null;
+  let lastDrawn: { mine: BackupView[]; canManage: boolean; busy: boolean } = { mine: [], canManage: false, busy: false };
+  const redraw = () => update(lastDrawn.mine, lastDrawn.canManage, lastDrawn.busy);
+  tick.addEventListener('change', () => (confirmRemove.textContent = tick.checked ? S.removeAndDelete : S.remove));
+  cancel.addEventListener('click', () => {
+    confirming = null;
+    redraw();
+  });
+  confirmRemove.addEventListener('click', () => {
+    const name = confirming;
+    if (!name) return;
+    const repository = tick.checked;
+    // Asked again where it did not go through (the repository could not be deleted: why is said), gone where it did.
+    act(() => backups.remove(name, { repository }), () => {
+      if (confirming === name) confirming = null;
+    });
+  });
+  root.append(list, confirm, errors, credentials, form, help);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const address = input.value.trim();
@@ -59,6 +98,7 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
   const drawn = new Map<string, { box: HTMLElement; stop: () => void }>();
 
   function update(mine: BackupView[], canManage: boolean, busy: boolean) {
+    lastDrawn = { mine, canManage, busy };
     show(list, mine.length > 0);
     list.replaceChildren(...mine.map((b) => {
       const li = el('li');
@@ -70,7 +110,15 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
         const remove = el('button', undefined, S.remove);
         remove.type = 'button';
         remove.disabled = busy;
-        remove.addEventListener('click', () => act(() => backups.remove(b.name)));
+        remove.dataset.testid = 'sync-remove';
+        remove.addEventListener('click', () => {
+          // One Kuraa made: asked first, its repository kept unless ticked. Any other: removed, as before.
+          if (!b.made) return act(() => backups.remove(b.name));
+          confirming = b.name;
+          tick.checked = false;
+          confirmRemove.textContent = S.remove;
+          redraw();
+        });
         li.append(remove);
       }
       return li;
@@ -100,6 +148,15 @@ function kindPart(ctx: PageContext, kind: BackupKindView, act: (fn: () => Promis
       const box = el('div');
       credentials.append(box);
       drawn.set(b.name, { box, stop: backups.mountCredential(box, b.name) });
+    }
+    const asked = canManage && confirming ? mine.find((b) => b.name === confirming && b.made) : undefined;
+    if (!asked) confirming = null;
+    show(confirm, !!asked);
+    if (asked) {
+      ask.textContent = S.removeAsk(asked.url);
+      tickText.textContent = S.alsoDelete(asked.made!.site);
+      confirmRemove.disabled = busy;
+      cancel.disabled = busy;
     }
     // Each leads with one; any more added elsewhere are listed the same way.
     const adding = canManage && !mine.length;

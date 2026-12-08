@@ -4,7 +4,7 @@
 // (`kuraa:<id>`); a page leaving takes them away.
 //
 // The app's own: on a Mac, the app's menu (About, Check for Updates…, Services, Hide, Quit; Kuraa's Settings among
-// them); File (Kuraa's New Document first; Your Workspaces, Open Folder… ⌘O); Edit's standard items, which the webview
+// them); File (Kuraa's New Document first; Open Folder… ⌘O); Edit's standard items, which the webview
 // needs for ⌘C, ⌘V and the like; View (Kuraa's first; Reload, the developer tools on ⌥⌘J, not ⌥⌘I, which is the page's
 // own: a new R chunk; zoom; full screen); Kuraa's menus of their own (Go, Document, Tools); Window; Help (Kuraa's
 // Markdown and Shortcuts, and Show Log File). Find (⌘F) is the page's own, so no item of the app's takes its key. Keep
@@ -198,7 +198,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     }
 
     let mut file = Items::new();
-    file.kuraa(app, "file")?.line(app)?.item(item("workspaces", M::YOUR_WORKSPACES, None)?).item(item("open", M::OPEN_FOLDER, Some("CmdOrCtrl+O"))?);
+    file.kuraa(app, "file")?.line(app)?.item(item("open", M::OPEN_FOLDER, Some("CmdOrCtrl+O"))?);
     if !mac {
         file.line(app)?;
         if let Some(keep) = keep {
@@ -445,13 +445,6 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     let shell = app.state::<Shared>().inner().clone();
     let app = app.clone();
     match id {
-        "workspaces" => {
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = shell.show_workspaces(&app, None, None).await {
-                    shell::error_box(&app, crate::strings::errors::WORKSPACES, &e).await;
-                }
-            });
-        }
         "open" => {
             tauri::async_runtime::spawn(async move { shell.pick_folder(&app).await });
         }

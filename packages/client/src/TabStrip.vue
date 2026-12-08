@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // A pane's tabs (0178, 0192), along its top: each what it shows, by its title and its icon (its own, 0413, else its type's); the one shown
 // marked. Pressed, it is shown; its × or a middle click closes it; its right-click menu has the rest. Dragged, a tab
-// moves among these, to the other pane's, or to a new pane beside (paneDrops.ts). On reka-ui's tabs (0353): ← and →,
-// Home and End go between them, showing each; Delete closes one, Shift+F10 opens its menu. At the
-// right, while there is one pane, the button that opens one beside. Where one pane is seen at a time (0343: a phone,
-// a narrow window), the only one (0443), none beside: ＋, a file opened in a new tab.
+// moves among these, to another pane's, or to a new pane at a side of one or along an edge of the whole area
+// (paneDrops.ts). On reka-ui's tabs (0353): ← and →, Home and End go between them, showing each; Delete closes one,
+// Shift+F10 opens its menu. At the right, while there is one pane, the button that splits it right (⌥: down, 0489).
+// Where one pane is seen at a time (0343: a phone, a narrow window), the only one (0443), none beside: ＋, a file
+// opened in a new tab.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FileIcon as Icon } from '@kuraa-writer/kernel';
@@ -39,7 +40,8 @@ const emit = defineEmits<{
   show: [tab: string];
   close: [tab: string];
   menu: [tab: string, at: { x: number; y: number }];
-  beside: [];
+  /** The split button (0489): right, or down with ⌥. */
+  beside: [down: boolean];
   /** ＋: a new document in a new tab (0352). */
   add: [];
   /** ＋ held (or right-clicked): a document chosen to open in a new tab. */
@@ -95,7 +97,7 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
   <!-- A tab is shown as it is pressed (a browser's tabs are) or reached by the keys; tapped, by its click. -->
   <TabsRoot :class="['tab-strip', { active }]" data-testid="tab-strip" :model-value="shown ?? undefined" @update:model-value="(id) => emit('show', String(id))">
     <TabsList as-child loop :aria-label="S.panes.tabs">
-      <div ref="strip" class="tab-strip-tabs" @dblclick.self="beside && emit('beside')">
+      <div ref="strip" class="tab-strip-tabs" @dblclick.self="beside && emit('beside', false)">
         <TabsTrigger v-for="(t, i) in tabs" :key="t.id" :value="t.id" as-child>
           <div
             :data-tab="t.id"
@@ -142,9 +144,9 @@ watch(() => props.shown, (id) => strip.value?.querySelector(`[data-tab="${id}"]`
       type="button"
       class="tab-strip-split"
       :title="S.panes.beside"
-      :aria-label="S.panes.openBeside"
+      :aria-label="S.panes.splitRight"
       data-testid="pane-beside"
-      @click="emit('beside')"
+      @click="(e) => emit('beside', e.altKey)"
     ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2" y="2.75" width="12" height="10.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2" /><path d="M8 2.75v10.5" stroke="currentColor" stroke-width="1.2" /></svg></button>
   </TabsRoot>
 </template>

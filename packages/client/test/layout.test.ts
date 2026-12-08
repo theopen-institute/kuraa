@@ -1,7 +1,7 @@
-// The main area's panes (0178, 0192): a tree of splits and groups of tabs, each tab with its way back; what the app
-// offers of it, one page or two side by side.
+// The main area's panes (0178, 0192, 0489): a tree of splits and groups of tabs, each tab with its way back; panes
+// split either way or along an edge of the whole area, moved whole, swapped, and each kept room enough.
 import { describe, expect, it } from 'vitest';
-import { activate, beside, canGo, close, closeOthers, closeWhere, go, groupOrder, isSplit, join, move, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, unjoin, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, close, closeOthers, closeWhere, fits, go, groupOrder, isSplit, join, move, moveGroup, moveToEdge, moveToSide, movedTargets, open, parse, place, removeGroup, renamed, resize, retarget, shareBetween, showPlace, shownTab, single, split, splitEdge, swap, unjoin, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -431,7 +431,7 @@ describe('one pane where there is room for one (0443)', () => {
     expect(paths(one)).toEqual(['a.md', 'b.md', 'c.md', 'd.md', 'e.md']);
     expect(shownPath(one)).toBe('b.md');
 
-    let back = unjoin(one, joined);
+    let back = unjoin(one, [joined]);
     expect(groupOrder(back)).toHaveLength(2);
     const made = groupOrder(back)[1]!;
     expect(groupOrder(back)[0]).toBe(left);
@@ -445,7 +445,7 @@ describe('one pane where there is room for one (0443)', () => {
 
     // A tab from beside shown while narrow: shown still, in its pane again, that pane the active one.
     const d = one.groups[left]!.tabs.find((t) => nameOf(t) === 'd.md')!.id;
-    back = unjoin(activate(one, left, d), joined);
+    back = unjoin(activate(one, left, d), [joined]);
     expect(back.active).not.toBe(left);
     expect(shownPath(back)).toBe('d.md');
   });
@@ -455,17 +455,165 @@ describe('one pane where there is room for one (0443)', () => {
     l = split(l, l.active, 'left', file('b.md'));
     l = activate(l, groupOrder(l)[1]!);
     const { layout: one, joined } = join(l);
-    expect(joined[0]!.side).toBe('left');
     expect(paths(one)).toEqual(['a.md', 'b.md']);
     // b.md closed: nothing to put back.
     const closed = close(one, one.active, one.groups[one.active]!.tabs[1]!.id);
-    expect(groupOrder(unjoin(closed, joined))).toHaveLength(1);
+    expect(groupOrder(unjoin(closed, [joined]))).toHaveLength(1);
     // a.md closed: b.md is all there is, kept in the one pane.
     const only = close(one, one.active, one.groups[one.active]!.tabs[0]!.id);
-    expect(groupOrder(unjoin(only, joined))).toHaveLength(1);
+    expect(groupOrder(unjoin(only, [joined]))).toHaveLength(1);
     // Both open: b.md at the left again.
-    const back = unjoin(one, joined);
+    const back = unjoin(one, [joined]);
     expect(paths(back, groupOrder(back)[0])).toEqual(['b.md']);
     expect(paths(back, groupOrder(back)[1])).toEqual(['a.md']);
+  });
+
+  it('puts back the whole shape (0489): a pane below another, one along the foot', () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = split(l, a, 'right', file('b.md'));
+    const b = l.active;
+    l = split(l, b, 'down', file('c.md'));
+    l = splitEdge(l, 'down', file('d.md'));
+    l = activate(l, a);
+    const shape = JSON.stringify(place(l).groups);
+    const { layout: one, joined } = join(l);
+    expect(groupOrder(one)).toEqual([a]);
+    const back = unjoin(one, [joined]);
+    expect(JSON.stringify(place(back).groups)).toBe(shape);
+    expect(groupOrder(back).map((g) => paths(back, g))).toEqual([['a.md'], ['b.md'], ['c.md'], ['d.md']]);
+  });
+
+  it('undoes several joins, the latest first: a pane made while narrow is put back beside the one it was made from', () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = split(l, a, 'down', file('b.md'));
+    l = activate(l, a);
+    const first = join(l);
+    // Made while narrow, joined at once.
+    const made = split(first.layout, a, 'right', file('c.md'));
+    const second = join(activate(made, a));
+    const back = unjoin(second.layout, [first.joined, second.joined]);
+    const p = place(back).groups;
+    const at = (path: string) => p[groupOrder(back).find((g) => paths(back, g).includes(path))!]!;
+    expect(at('a.md')).toEqual({ x: 0, y: 0, w: 0.5, h: 0.5 });
+    expect(at('c.md')).toEqual({ x: 0.5, y: 0, w: 0.5, h: 0.5 });
+    expect(at('b.md')).toEqual({ x: 0, y: 0.5, w: 1, h: 0.5 });
+  });
+});
+
+describe('panes of any shape (0489)', () => {
+  /** A row of a, b; b over c on the right. */
+  const three = () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = split(l, a, 'right', file('b.md'));
+    const b = l.active;
+    l = split(l, b, 'down', file('c.md'));
+    return { l, a, b, c: l.active };
+  };
+
+  it('splits the whole area along an edge: a pane across all of its foot, or one more in a row running that way', () => {
+    const { l, a, b, c } = three();
+    const foot = splitEdge(l, 'down', file('d.md'));
+    const d = foot.active;
+    expect(paths(foot, d)).toEqual(['d.md']);
+    expect(place(foot).groups[d]).toEqual({ x: 0, y: 0.5, w: 1, h: 0.5 });
+    expect(place(foot).groups[a]).toEqual({ x: 0, y: 0, w: 0.5, h: 0.5 });
+    // The top split is a row: one more in it, a third each.
+    const right = splitEdge(l, 'right', file('d.md'));
+    expect(isSplit(right.root) && right.root.dir).toBe('row');
+    expect(isSplit(right.root) && right.root.sizes.map((s) => +s.toFixed(4))).toEqual([0.3333, 0.3333, 0.3333]);
+    expect(groupOrder(right)).toEqual([a, b, c, right.active]);
+    const left = splitEdge(l, 'left', null);
+    expect(groupOrder(left)[0]).toBe(left.active);
+    expect(left.groups[left.active]!.tabs).toEqual([]);
+  });
+
+  it('moves a pane whole, its tabs and their ways back with it, beside another or along an edge', () => {
+    const { l: start, a, b, c } = three();
+    let l = start;
+    l = open(l, file('e.md'), { group: c });
+    const tabs = l.groups[c]!.tabs;
+    // c from below b to the left of a.
+    const moved = moveGroup(l, c, { group: a, side: 'left' });
+    expect(groupOrder(moved)).toEqual([c, a, b]);
+    expect(moved.groups[c]!.tabs).toBe(tabs);
+    expect(moved.active).toBe(c);
+    // b's column gone with c: b is the row's last, as wide as it was, all the height.
+    expect(place(moved).groups[b]).toEqual({ x: 0.5, y: 0, w: 0.5, h: 1 });
+    expect(isSplit(moved.root) && moved.root.children.every((n) => !isSplit(n))).toBe(true);
+    // a along the top of the whole area: what is left is b over c, a column, so a is a third in it, as much as each.
+    const round = (r: { x: number; y: number; w: number; h: number } | undefined) => r && Object.fromEntries(Object.entries(r).map(([k, v]) => [k, +v.toFixed(4)]));
+    const top = moveGroup(l, a, { edge: 'up' });
+    expect(round(place(top).groups[a])).toEqual({ x: 0, y: 0, w: 1, h: 0.3333 });
+    expect(round(place(top).groups[b])).toEqual({ x: 0, y: 0.3333, w: 1, h: 0.3333 });
+    // From a row of two, along the top: the whole of the rest below it, half each.
+    const one = single(file('x.md'));
+    const x = one.active;
+    const two = split(one, x, 'right', null);
+    const up = moveGroup(split(two, two.active, 'right', null), x, { edge: 'up' });
+    expect(place(up).groups[x]).toEqual({ x: 0, y: 0, w: 1, h: 0.5 });
+  });
+
+  it('a move that changes nothing is no move: the same layout', () => {
+    const { l, a, b, c } = three();
+    expect(moveGroup(l, a, { group: a, side: 'right' })).toBe(l);
+    expect(moveGroup(l, c, { group: b, side: 'down' })).toBe(l);
+    const one = single(file('a.md'));
+    expect(moveGroup(one, one.active, { edge: 'left' })).toBe(one);
+    expect(moveToEdge(one, one.active, one.groups[one.active]!.tabs[0]!.id, 'left')).toBe(one);
+  });
+
+  it('swaps two panes, each with all it had', () => {
+    const { l, a, c } = three();
+    const s = swap(l, a, c);
+    expect(place(s).groups[a]).toEqual(place(l).groups[c]);
+    expect(place(s).groups[c]).toEqual(place(l).groups[a]);
+    expect(s.groups).toBe(l.groups);
+    expect(s.active).toBe(a);
+    expect(swap(l, a, a)).toBe(l);
+  });
+
+  it('moves a tab to an edge: a new pane there with it; its pane, left with none, gone', () => {
+    const { l, b } = three();
+    const t = l.groups[b]!.tabs[0]!.id;
+    const m = moveToEdge(l, b, t, 'left');
+    expect(m.groups[b]).toBeUndefined();
+    expect(paths(m, m.active)).toEqual(['b.md']);
+    expect(place(m).groups[m.active]).toEqual({ x: 0, y: 0, w: 1 / 3, h: 1 });
+  });
+
+  it('fits: each pane at least the least room, or no less than it had', () => {
+    const one = single(file('a.md'));
+    const area = { w: 1000, h: 600 };
+    expect(fits(one, split(one, one.active, 'right', null), area)).toBe(true);
+    // 1000 wide: a third pane in the row leaves 250 each, too narrow.
+    const two = split(one, one.active, 'right', null);
+    expect(fits(two, split(two, two.active, 'right', null), area)).toBe(false);
+    expect(fits(two, split(two, two.active, 'down', null), area)).toBe(true);
+    // 300 high: no split down.
+    expect(fits(one, split(one, one.active, 'down', null), { w: 1000, h: 300 })).toBe(false);
+    // A pane already narrower than the least (a divider dragged): no narrower, but what keeps it as it is fits.
+    const narrow = resize(two, [], [0.2, 0.8]);
+    const right = groupOrder(narrow)[1]!;
+    expect(fits(narrow, split(narrow, right, 'down', null), area)).toBe(true);
+    // A new pane is given the least at least: none below the narrow one.
+    expect(fits(narrow, split(narrow, groupOrder(narrow)[0]!, 'down', null), area)).toBe(false);
+    expect(fits(narrow, split(narrow, groupOrder(narrow)[0]!, 'right', null), area)).toBe(false);
+  });
+
+  it('a split taken into one running the same way, as a pane is taken out: no more dividers than the shape needs', () => {
+    let l = single(file('a.md'));
+    const a = l.active;
+    l = split(l, a, 'right', file('b.md'));
+    const b = l.active;
+    l = split(l, b, 'down', file('c.md'));
+    const c = l.active;
+    l = split(l, c, 'right', file('d.md'));
+    // row[a, column[b, row[c, d]]]: b taken out leaves row[a, row[c, d]], one row of three.
+    const r = removeGroup(l, b);
+    expect(isSplit(r.root) && r.root.children.length).toBe(3);
+    expect(place(r).dividers).toHaveLength(2);
   });
 });

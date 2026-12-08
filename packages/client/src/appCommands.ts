@@ -21,7 +21,10 @@ export interface AppCommandsContext {
   canAddWorkspace: () => boolean;
   addWorkspace: () => void;
   goTab: (dir: -1 | 1) => void;
-  toggleBeside: () => void;
+  /** The active pane split right or down; the whole area split along its right or its foot; the active pane closed (0489). */
+  splitPane: (side: 'right' | 'down') => void;
+  splitWindow: (side: 'right' | 'down') => void;
+  closePane: () => void;
   closeTab: (group: string, tab: string) => void;
   /** Whether a layout draws navigation, and whether it is put away. */
   navigationDrawn: () => boolean;
@@ -59,14 +62,25 @@ export function useAppCommands(ctx: AppCommandsContext) {
     const c = S.commands;
     const group = S.help.findYourWay;
     const t = ctx.activeTab();
-    const two = L.groupOrder(layout.value).length > 1;
+    const several = L.groupOrder(layout.value).length > 1;
     const out: PaletteCommand[] = [{ id: 'core:new-document', label: c.newDocument, keys: ctx.newDocumentKeys(), group, run: () => ctx.newDocument() }];
     // File › Add a workspace… in the desktop app: a new folder, one already on the computer, or one joined. Opened once
     // what closed for it (Go to file's list) has gone, so that no dialog is left beneath it.
     if (ctx.canAddWorkspace()) out.push({ id: 'core:add-workspace', label: c.addWorkspace, group, run: () => void setTimeout(() => ctx.addWorkspace()) });
     if (L.canGo(t, -1, ctx.stillThere)) out.push({ id: 'core:back', label: S.panes.back, keys: APP_KEYS.back, group, run: () => ctx.goTab(-1) });
     if (L.canGo(t, 1, ctx.stillThere)) out.push({ id: 'core:forward', label: S.panes.forward, keys: APP_KEYS.forward, group, run: () => ctx.goTab(1) });
-    out.push({ id: 'core:beside', label: two ? c.closeBeside : c.openBeside, keys: APP_KEYS.beside, group, run: () => ctx.toggleBeside() });
+    // The panes (0489): split either way; with several, the whole area split along an edge, and the active one closed.
+    out.push(
+      { id: 'core:beside', label: c.splitRight, keys: APP_KEYS.beside, group, run: () => ctx.splitPane('right') },
+      { id: 'core:split-down', label: c.splitDown, keys: APP_KEYS.splitDown, group, run: () => ctx.splitPane('down') },
+    );
+    if (several) {
+      out.push(
+        { id: 'core:split-window-right', label: c.splitWindowRight, group, run: () => ctx.splitWindow('right') },
+        { id: 'core:split-window-down', label: c.splitWindowDown, group, run: () => ctx.splitWindow('down') },
+        { id: 'core:close-pane', label: c.closePane, group, run: () => ctx.closePane() },
+      );
+    }
     if (t) out.push({ id: 'core:close-tab', label: c.closeTab, group, run: () => ctx.closeTab(layout.value.active, t.id) });
     if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, keys: APP_KEYS.navigation, group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
     const type = ctx.type();

@@ -67,7 +67,7 @@ test('after >, or by ⇧⌘P: the commands there are now, by name, with their ke
   const dialog = page.getByTestId('quick-open');
   await expect(dialog.getByTestId('quick-open-input')).toHaveValue('> ');
   await expect(dialog.getByTestId('quick-open-command:history:save-version')).toBeVisible();
-  await page.keyboard.type('pane beside');
+  await page.keyboard.type('split right');
   const beside = dialog.getByTestId('quick-open-command:core:beside');
   await expect(beside).toHaveAttribute('aria-selected', 'true');
   await expect(beside).toContainText(/⌘'|Ctrl\+'/);

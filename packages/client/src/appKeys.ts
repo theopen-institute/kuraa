@@ -26,7 +26,8 @@ export interface AppKeysContext {
   openSettings: () => void;
   toggleHelp: () => void;
   newDocument: () => void;
-  toggleBeside: () => void;
+  /** The active pane split right or down (0489). */
+  splitPane: (side: 'right' | 'down') => void;
   goTab: (dir: -1 | 1, group?: string) => void;
   /** A workspace's key (0394): that workspace opened; true where it was one. */
   workspaceKey: (e: KeyboardEvent) => boolean;
@@ -70,10 +71,10 @@ export function useAppKeys(ctx: AppKeysContext) {
     } else if (k(APP_KEYS.navigation) && ctx.navigationDrawn() && !pageAlone.value) {
       e.preventDefault();
       ctx.setNavHidden(!ctx.navHidden.value);
-    } else if (k(APP_KEYS.beside) && ready.value && !pageAlone.value) {
-      // The pane beside, opened or closed (0192).
+    } else if ((k(APP_KEYS.beside) || k(APP_KEYS.splitDown)) && ready.value && !pageAlone.value) {
+      // The active pane split right, or down (0489).
       e.preventDefault();
-      ctx.toggleBeside();
+      ctx.splitPane(k(APP_KEYS.beside) ? 'right' : 'down');
     } else if ((k(APP_KEYS.back) || k(APP_KEYS.forward)) && ready.value) {
       // Back and forward in the active pane's tab (0192).
       e.preventDefault();

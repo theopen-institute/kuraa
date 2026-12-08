@@ -47,5 +47,14 @@ it("puts the core's commands where a computer's apps have them, every component'
     },
     { id: 'help', label: 'help', items: [{ id: 'core:help', label: 'Markdown and Shortcuts', keys: 'Mod-/' }] },
   ]);
-  expect(menusOf([])).toEqual([]);
+});
+
+it('keeps Document in the menu bar with no document open, a greyed line in it (0488)', () => {
+  const noDocument = { id: 'document', label: 'Document', items: [{ id: 'menu-bar:no-document', label: 'No document open', disabled: true }] };
+  expect(menusOf([])).toEqual([noDocument]);
+  expect(menusOf([c('core:new-document', 'New Document'), c('core:back', 'Back')])).toEqual([
+    { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }] },
+    { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back' }] },
+    noDocument,
+  ]);
 });

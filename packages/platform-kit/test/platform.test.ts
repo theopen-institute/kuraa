@@ -82,8 +82,8 @@ describe("the app's menu bar (0369, step 4)", () => {
     };
     expect(makePlatform({ menuBar: 1 }, call).get('menuBar')).toBeNull();
     const bar = makePlatform({ menuBar: 1 }, call, {}, listen).get('menuBar')!;
-    await bar.set([{ id: 'file', label: 'File', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n', extra: 1 } as never, null] }]);
-    expect(said).toEqual([['menuBar', 'set', [{ id: 'file', label: 'File', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }, null] }]]]);
+    await bar.set([{ id: 'file', label: 'File', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n', extra: 1 } as never, null, { id: 'none', label: 'None', disabled: true }] }]);
+    expect(said).toEqual([['menuBar', 'set', [{ id: 'file', label: 'File', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }, null, { id: 'none', label: 'None', disabled: true }] }]]]);
     const chosen: string[] = [];
     const stop = bar.onChoose((id) => chosen.push(id));
     listeners.get('menuBar:choose')!('core:new-document');

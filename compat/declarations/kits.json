@@ -108,7 +108,7 @@
       "platform.save": "1.0",
       "platform.share": "1.0",
       "platform.open": "1.0",
-      "platform.menuBar": "1.0",
+      "platform.menuBar": "1.1",
       "platform.pick": "1.0",
       "platform.popupMenus": "1.1",
       "platform.haptics": "1.0",

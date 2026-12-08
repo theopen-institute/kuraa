@@ -25,6 +25,8 @@ struct KuraaItem {
     id: String,
     label: String,
     accelerator: Option<String>,
+    /// Greyed, not to be chosen now (menuBar 1.1, 0488): a menu kept in its place with nothing in it to do.
+    disabled: bool,
 }
 
 /// One of the menus Kuraa's items go in: the app's own (`app`, `file`, `edit`, `view`, `window`, `help`), else one of
@@ -49,7 +51,7 @@ const MOST_MENUS: usize = 12;
 const MOST_ITEMS: usize = 400;
 const LONGEST: usize = 200;
 
-/// Kuraa's menus as the page says them (`[{ id, label, items: [{ id, label, accelerator? } | null] }]`): what is
+/// Kuraa's menus as the page says them (`[{ id, label, items: [{ id, label, accelerator?, disabled? } | null] }]`): what is
 /// not one left out, within the limits.
 fn kuraa_menus(said: &Value) -> Vec<KuraaMenu> {
     let text = |v: &Value| v.as_str().filter(|s| !s.is_empty() && s.chars().count() <= LONGEST).map(String::from);
@@ -66,7 +68,7 @@ fn kuraa_menus(said: &Value) -> Vec<KuraaMenu> {
             if i.is_null() {
                 items.push(None);
             } else if let (Some(id), Some(label)) = (text(&i["id"]), text(&i["label"])) {
-                items.push(Some(KuraaItem { id, label, accelerator: text(&i["accelerator"]) }));
+                items.push(Some(KuraaItem { id, label, accelerator: text(&i["accelerator"]), disabled: i["disabled"].as_bool().unwrap_or(false) }));
             }
         }
         out.push(KuraaMenu { id, label, items });
@@ -133,7 +135,7 @@ impl Items {
             for i in &m.items {
                 match i {
                     Some(i) if keep(&i.id) => {
-                        self.item(MenuItem::with_id(app, format!("{PREFIX}{}", i.id), &i.label, true, i.accelerator.as_deref())?);
+                        self.item(MenuItem::with_id(app, format!("{PREFIX}{}", i.id), &i.label, !i.disabled, i.accelerator.as_deref())?);
                     }
                     Some(_) => {}
                     None => {

@@ -865,7 +865,7 @@ test('the system’s spell checker (a Mac’s), for the editor’s own menus; th
     // reports none, and the editor's menus offer no suggestions (the webview still checks as you type).
     const report = await app.evaluate<Record<string, string>>(`window.kuraaPlatform.report`);
     // The app's menu bar, on every system (0369, step 4); each service at `major.minor` (0403).
-    expect(report.menuBar).toBe('1.0');
+    expect(report.menuBar).toBe('1.1');
     if (process.platform === 'darwin') {
       expect(report).toMatchObject({ spelling: '1.0' });
       const suggestions = await app.evaluate<string[] | null>(`window.kuraaPlatform.call('spelling', 'suggest', ['recieve'])`);

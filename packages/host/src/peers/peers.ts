@@ -2130,7 +2130,7 @@ export class Peers {
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
    * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation by a device still in (another device's, after it in the base's order: 0512).
+   * made since the revocation by a device still in (another device's, after it in the base's order: 0516).
    */
   async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;

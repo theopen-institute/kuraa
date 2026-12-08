@@ -36,7 +36,7 @@ const MAX_OPS_WAITING = 1000;
 /**
  * The records to give a device: all, but the workspace's secret, and its base's key (0504), never to a removed one
  * (told it was removed, it must not learn where the others are, nor read what they write). A secret's mark (`rekey`,
- * 0512) goes with the rest: it names the secret's record by a hash of its signature, and is in the base it holds anyway.
+ * 0516) goes with the rest: it names the secret's record by a hash of its signature, and is in the base it holds anyway.
  */
 function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
   return removed.has(key) ? records.filter((r) => r.kind !== 'secret' && r.kind !== 'base') : records;

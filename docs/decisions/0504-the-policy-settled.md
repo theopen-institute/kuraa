@@ -26,7 +26,7 @@ months ago, and with it all that grant let its holder do. Records travel by goss
   identity records the policy reads go in too (`key-event`, `vouch`, `revoke-key`, `held`); invite links and the
   workspace's secret stay in gossip (the secret must never reach a removed device). Which secret counts is the base's
   order's to say, by a mark of each secret made that names its record and not the secret
-  ([0512](0512-the-secret-by-the-order.md)).
+  ([0516](0516-the-secret-by-the-order.md)).
 - **Settled is fixed.** What the indexers have signed (`signedLength`) never changes again.
 - **Each change judged in the order, by all before it** (the owner chose this after the spike, 2026-12-08: *"do A"*):
   not by its own past, and no restrictive wins (0078) between changes at the same time; a late change, ordered after

@@ -29,7 +29,7 @@
 // expired says nothing of where the devices are), which every member announces
 // while the link lets people in; and the workspace's secret, made anew (secret)
 // when a device is removed, so the removed device can no longer find the
-// others. Never passed to a removed device. Which secret counts is said by the workspace's base (0512): with each
+// others. Never passed to a removed device. Which secret counts is said by the workspace's base (0516): with each
 // secret its maker marks that it made one (rekey: the secret record named by a hash of its signature, the secret not
 // in it), and the base orders the marks; the secret the last of them names counts. Where there is no order yet, the
 // latest by its maker's clock.
@@ -122,7 +122,7 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
 }
 
 /**
- * What names a secret record in its mark (rekey, 0512): a hash of the record's signature, which is all the base (read
+ * What names a secret record in its mark (rekey, 0516): a hash of the record's signature, which is all the base (read
  * by every device ever let in, a removed one too) learns of it. Not the secret's hash (secretHashOf): that one is the
  * secret's alone, in links handed to outsiders; this one names one record, its maker and its date, and a signature
  * says nothing of what it signs to whoever lacks it.
@@ -195,7 +195,7 @@ export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(
 /**
  * How far ahead of this device's clock a record may say it was made (0071):
  * further, and it waits until it is no longer ahead. The latest of some records
- * counts (the secret where the base has no order yet, 0512; which key a device signs with, a person's name), so one
+ * counts (the secret where the base has no order yet, 0516; which key a device signs with, a person's name), so one
  * dated years ahead would count for good.
  */
 export const FUTURE_MS = 10 * 60_000;
@@ -219,7 +219,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('add') }),
   anyRecord.extend({ kind: z.literal('remove') }),
   anyRecord.extend({ kind: z.literal('secret') }),
-  // That a secret was made (0512), its record named (rekeyOf), for the base to order: never the secret itself.
+  // That a secret was made (0516), its record named (rekeyOf), for the base to order: never the secret itself.
   anyRecord.extend({ kind: z.literal('rekey') }),
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),

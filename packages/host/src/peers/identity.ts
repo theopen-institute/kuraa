@@ -72,7 +72,7 @@ const NO_POLICY = 'This workspace has no policy yet';
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
 type Decided = { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
 
-/** The kinds of record that say which secret counts (0512): secrets, and the marks the base orders them by. */
+/** The kinds of record that say which secret counts (0516): secrets, and the marks the base orders them by. */
 const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
 
 /** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
@@ -306,7 +306,7 @@ export class Identity {
    * the latest a person's device made, as the records it sent say; where they say
    * none (never made anew since the workspace began), the one the link's maker had.
    * A link that says none (from before 0121) is refused (0453, L6): it would take any.
-   * Or one a person's device made and marked (0512): which of those counts is the
+   * Or one a person's device made and marked (0516): which of those counts is the
    * base's order's to say, which a device joining does not have yet; a server
    * could as well leave the later ones out of the records it sends.
    */
@@ -621,7 +621,7 @@ export class Identity {
         return out;
       });
       for (const r of kept) await this.applyOrLater(r, { rethrow: false, secretLater: true });
-      // Which secret counts follows the order (0512), which may have changed with nothing new kept: always worked out again.
+      // Which secret counts follows the order (0516), which may have changed with nothing new kept: always worked out again.
       await this.applySecret().catch(() => {
         this.unapplied = true;
       });
@@ -1249,7 +1249,7 @@ export class Identity {
 
   /**
    * The workspace's secret as the records say (made anew when a device is removed), into the config; none if none says.
-   * Which one, the base's order says (0512, policyOrder.ts, currentSecret): the one the last mark of a device not out
+   * Which one, the base's order says (0516, policyOrder.ts, currentSecret): the one the last mark of a device not out
    * names, once its record is here; where there is no order, the latest by its maker's clock. By the clock alone, a
    * device whose clock ran ahead made a secret that stayed the latest after a later removal's, which the device removed
    * knew. Not a record made by a device now out (0136): a device does not take one from a device out (judge), but one
@@ -1272,7 +1272,7 @@ export class Identity {
 
   /**
    * Whether the workspace's secret was made anew after a key's revocation (`revocation`, as lost: Peers.lostHere) by a
-   * device still in (0473 M7, 0512): in the base's order, a mark after it; with no order, one dated at or after it.
+   * device still in (0473 M7, 0516): in the base's order, a mark after it; with no order, one dated at or after it.
    * One a device now out made, dated ahead before its key's revocation reached the others (a stolen device's), says
    * nothing, as applySecret passes it over too.
    */
@@ -1288,7 +1288,7 @@ export class Identity {
    * to a removed device): devices find each other by it, so a device removed,
    * which knew the old one, can no longer find them. The new one is the secret
    * from now on, here and on each member as the record reaches it. With it, in the
-   * same step, the mark that it was made (0512: `rekey`, naming its record, not
+   * same step, the mark that it was made (0516: `rekey`, naming its record, not
    * the secret), which the base orders, and whose place there makes it count.
    */
   async newSecret(): Promise<string> {
@@ -1326,7 +1326,7 @@ export class Identity {
     // Pairings from before say nothing now (0072); removals from before still count.
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
     else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
-    // The secret, its mark (0512), or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
+    // The secret, its mark (0516), or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
     if (!o.secretLater && (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
@@ -1430,7 +1430,7 @@ export class Identity {
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.store.keepRecord(r))) continue;
-          // The secret, its mark (0512), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
+          // The secret, its mark (0516), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
           if (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind)) secret = true;
           await this.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.

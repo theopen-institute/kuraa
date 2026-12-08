@@ -212,7 +212,7 @@ admins (M9); then the low findings.
   the passkey used lately, as before. A lost device's revocation makes the workspace's secret anew unless a device
   still in made one since (`Identity.secretSince`): one the lost device made, dated ahead before its revocation
   reached the others, no longer stops it, as `applySecret` already passed it over. Since
-  [0512](0512-the-secret-by-the-order.md), "since" is after the revocation in the workspace's base's order, where
+  [0516](0516-the-secret-by-the-order.md), "since" is after the revocation in the workspace's base's order, where
   there is one, not by the date a clock gave it.
 - **Step 8, your servers looked at after a recovery** (M9). A recovery tells each server of yours your identity's log
   now, as before, and marks each, in your settings' store (so on every device of yours), with *look at its people*

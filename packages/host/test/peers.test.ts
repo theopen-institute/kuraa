@@ -2081,7 +2081,7 @@ describe('the policy settled in the workspace’s base (0504)', () => {
     expect((await a.host.peers!.status()).settling).toMatchObject({ stopped: false });
   });
 
-  it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0512)', async () => {
+  it('says which secret counts by its order, not by clocks: one made after a removal counts, though a clock ahead dated another later (0516)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));

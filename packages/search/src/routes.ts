@@ -56,6 +56,7 @@ export const SEARCH = defineRoute({
 
 const PropertyInfo = z.object({
   key: z.string(),
+  name: z.string().optional(),
   count: z.number(),
   kind: z.enum(['number', 'date', 'checkbox', 'tags', 'text']),
   values: z.array(z.object({ value: z.string(), count: z.number() })),

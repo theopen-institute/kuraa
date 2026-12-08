@@ -8,7 +8,7 @@
 // otherwise learn who opened the document, and when: anyone editing it could
 // put one there to find out), and anything else (file:, javascript:) does not.
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
-import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
+import { UNDO_STEP, type EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { NodeSelection, Plugin, PluginKey, type Command } from 'prosemirror-state';
@@ -707,7 +707,8 @@ async function addImages(view: EditorView, ctx: EditorContext, files: File[], po
       if (view.isDestroyed) return;
       const at = placeOf(view, id);
       if (at === null) break;
-      view.dispatch(view.state.tr.replaceWith(at, at, image.create({ src, alt })));
+      // An undo step of its own (0537): it lands once uploaded, maybe beside another edit, never taken back with it.
+      view.dispatch(view.state.tr.replaceWith(at, at, image.create({ src, alt })).setMeta(UNDO_STEP, true));
     } catch (e) {
       ctx.ui.notify?.(`Could not add ${name}: ${(e as Error).message}`, 'warn');
     }

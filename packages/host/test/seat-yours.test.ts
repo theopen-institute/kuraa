@@ -156,6 +156,35 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
     }
   });
 
+  it('copies several, one after another and two at once, each opened and none left opening', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    for (const name of ['One', 'Two', 'Three', 'Four']) {
+      const made = await laptop.call('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) });
+      expect(made.status).toBe(201);
+    }
+    await until(async () => Object.keys((await laptop.you.workspaces()) ?? {}).length === 4, 30_000, 'the laptop to list all four');
+    const s = await seat(ada, (await laptop.you.source())!);
+    try {
+      await until(async () => {
+        const r = await s.call<{ computers: { online: boolean }[] }>('/hub/api/yours');
+        return r.status === 200 && r.body.computers.some((c) => c.online);
+      }, 60_000, 'the seat to be connected to the laptop');
+      const asked = await s.call<{ workspaces: { id: string; name: string }[] }>('/hub/api/yours/ask', { method: 'POST' });
+      const byName = new Map(asked.body.workspaces.map((w) => [w.name, w.id]));
+      const copy = (name: string) => s.call<{ workspace?: { id: string }; error?: string }>(`/hub/api/yours/${byName.get(name)}`, { method: 'POST' });
+      expect((await copy('One')).status).toBe(201);
+      expect((await copy('Two')).status).toBe(201);
+      const [three, four] = await Promise.all([copy('Three'), copy('Four')]);
+      expect([three.status, four.status]).toEqual([201, 201]);
+      const list = (await s.call<{ workspaces: { name: string; opening?: boolean; error?: string }[] }>('/hub/api/workspaces')).body.workspaces;
+      expect(list.map((w) => w.name).sort()).toEqual(['Four', 'One', 'Three', 'Two']);
+      expect(list.filter((w) => w.opening || w.error)).toEqual([]);
+    } finally {
+      await s.stop();
+    }
+  }, 300_000);
+
   it('refuses an ask the server could make itself, and one answered already', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
     const before = Date.now() - 1000;

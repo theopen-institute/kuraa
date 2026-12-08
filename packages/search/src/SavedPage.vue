@@ -7,8 +7,10 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
 import { useForHost } from '@kuraa-writer/feature-ui';
 import type { SearchResult } from './search.js';
+import type { PropertyList } from './properties.js';
 import { S } from './strings.js';
-import { SEARCH } from './routes.js';
+import { PROPERTIES, SEARCH } from './routes.js';
+import { nameOf as propertyName } from './suggest.js';
 
 const props = defineProps<{ ctx: PageContext; tab: PageTabFrame }>();
 
@@ -26,6 +28,8 @@ const result = computed(() => asked.value.value ?? null);
 const error = computed(() => (asked.error.value ? props.ctx.explain(asked.error.value) : null));
 const loading = asked.asking;
 const load = asked.load;
+/** What the workspace's properties are called (GET properties, the panel's answer where it has one): its columns' headings. */
+const properties = useForHost<PropertyList>(['search', 'properties'], () => props.ctx.route(PROPERTIES), { freshMs: 15_000 });
 // The files changed: searched again, after a moment (several changes at once, one search).
 let timer: ReturnType<typeof setTimeout> | undefined;
 const stopChange = props.tab.navigation.onChange(() => {
@@ -74,7 +78,7 @@ const sorted = computed(() => {
   });
 });
 const ariaSort = (by: string) => (sort.value?.by !== by ? 'none' : sort.value.down ? 'descending' : 'ascending');
-const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'folder', label: S.listFolder }, ...keys.value.map((k) => ({ by: k, label: k }))]);
+const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'folder', label: S.listFolder }, ...keys.value.map((k) => ({ by: k, label: propertyName(k, properties.value.value ?? null) }))]);
 </script>
 
 <template>

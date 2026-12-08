@@ -247,6 +247,15 @@ export interface HelpItem {
  */
 export const DELIBERATE_EDIT = 'kuraa:deliberate-edit';
 
+/**
+ * Transactions that are an undo step of their own carry this meta, set to true: never merged with the edits just
+ * before or after them, as edits close together are (typing). For an edit that lands when something it waited for
+ * answers (an image once it is uploaded, a cover once one is found) and so may land beside another, which one ⌘Z
+ * would otherwise take back with it; and for a header's field set by a feature (Add cover, Add icon).
+ * @since kuraa.prosemirror 1.6
+ */
+export const UNDO_STEP = 'kuraa:undo-step';
+
 /** A format's page half, its editor module ProseMirror's. */
 export interface EditorFormat extends Format {
   editor?: FormatEditor;

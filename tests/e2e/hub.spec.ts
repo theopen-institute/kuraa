@@ -425,6 +425,49 @@ test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged
   }
 });
 
+test('at a phone\'s width (0294), another workspace chosen in the drawer leaves it open; a file opened from it still closes it', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-drawer-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const call = (path: string, body: object) => fetch(`${hub.url}${path}`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  for (const name of ['Thesis', 'Fieldwork']) expect((await call('/hub/api/workspaces', { kind: 'new', name })).status).toBe(201);
+  expect((await call('/w/thesis/api/files', { path: 'chapter.md', content: '---\ntitle: Chapter one\n---\n\nIt begins.\n' })).status).toBe(201);
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    const show = page.getByTestId('show-navigation');
+    const scrim = page.getByTestId('nav-scrim');
+    // A file open in Thesis, so that each workspace's panes show something else.
+    await show.click();
+    await page.getByTestId('file:chapter.md').click();
+    await expect(page.getByTestId('editor')).toContainText('It begins.');
+    await expect(scrim).toHaveCount(0);
+
+    // Fieldwork chosen in the drawer: the drawer stays open, on Fieldwork.
+    await show.click();
+    await page.getByTestId('workspace-switcher').click();
+    await page.getByTestId('workspace:fieldwork').click();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+    await expect(page.getByTestId('sidebar')).toBeVisible();
+    await expect(scrim).toBeVisible();
+    // And back to Thesis, its file shown again behind it: still open.
+    await page.getByTestId('workspace-switcher').click();
+    await page.getByTestId('workspace:thesis').click();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+    await expect(page.getByTestId('editor')).toContainText('It begins.');
+    await expect(scrim).toBeVisible();
+    await expect(page.getByTestId('file:chapter.md')).toBeVisible();
+
+    // A file opened from it closes it, as before.
+    await page.getByTestId('file:chapter.md').click();
+    await expect(scrim).toHaveCount(0);
+  } finally {
+    await hub.close();
+  }
+});
+
 test('a workspace in a folder a cloud service keeps is said to be, and moved out of it into the workspaces’ folder (0103)', async ({ page }) => {
   // A home of the test's own, with a Dropbox folder in it: found as Dropbox's by its name (cloud.ts).
   const home = mkdtempSync(join(tmpdir(), 'kuraa-e2e-home-'));

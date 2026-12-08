@@ -1,4 +1,4 @@
-// 0502's first question: a person's laptop and phone are the indexers; the phone is lost. Does settling go on without
+// 0504's first question: a person's laptop and phone are the indexers; the phone is lost. Does settling go on without
 // it, once the laptop drops it?
 import { mkdirSync } from 'node:fs';
 import { close, connect, device, rounds, show } from './base.mjs';

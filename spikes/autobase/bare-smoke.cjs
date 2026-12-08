@@ -1,4 +1,4 @@
-// 0502: Autobase and its storage (Corestore on RocksDB, a native addon) under Bare, as the host runs on phones.
+// 0504: Autobase and its storage (Corestore on RocksDB, a native addon) under Bare, as the host runs on phones.
 // `node_modules/.bin/bare bare-smoke.cjs`. CommonJS, as Bare runs it here.
 /* eslint-disable @typescript-eslint/no-require-imports */
 const Autobase = require('autobase');

@@ -712,7 +712,7 @@ export function evaluate(entries: PolicyEntry[], ctx: PolicyContext): Policy {
 }
 
 /**
- * The policy in one order (0502, its spike): each operation judged by everything before it in `order` (Autobase's, the
+ * The policy in one order (0504, its spike): each operation judged by everything before it in `order` (Autobase's, the
  * same on every device), not by its own past; none made at the same time as another, so no restrictive wins (0078) and
  * nothing narrowed together: one not allowed where it falls is refused (a clash, `refused`, won by no one). What anyone
  * ever made an admin, the spaces made with a nonce and the rules' version are as far as the order has come, never what

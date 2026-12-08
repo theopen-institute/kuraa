@@ -1,4 +1,4 @@
-// 0502, its spike: the policy through Autobase itself. Devices (Ada's laptop, the one indexer; Ada's phone; Bo's and
+// 0504, its spike: the policy through Autobase itself. Devices (Ada's laptop, the one indexer; Ada's phone; Bo's and
 // Cy's laptops) make policy operations on the policy as each knows it, meet and part at random, and each works the
 // policy out in its base's order (evaluateInOrder over the view). After every step, on every device: what is settled
 // (the view's signed part) is in the same order as before, and every operation in it judged as before. At the end,

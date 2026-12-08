@@ -1,4 +1,4 @@
-// 0502's first question, the other way round: the laptop the one indexer, the phone a writer only. Does the laptop
+// 0504's first question, the other way round: the laptop the one indexer, the phone a writer only. Does the laptop
 // settle alone, the phone's changes once they meet, and is losing the phone harmless?
 import { mkdirSync } from 'node:fs';
 import { close, connect, device, rounds, show } from './base.mjs';

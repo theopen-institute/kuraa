@@ -1,4 +1,4 @@
-# 0502 · The policy settled, on Autobase
+# 0504 · The policy settled, on Autobase
 
 **Status: asked for by the owner (2026-12-08); the spike done (its findings below); not built.** It interprets how changes made at the same
 time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back

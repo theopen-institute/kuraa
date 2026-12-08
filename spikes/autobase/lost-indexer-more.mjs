@@ -1,4 +1,4 @@
-// 0502's first question, further: (a) two indexers, one lost, many rounds: does the laptop ever settle alone?
+// 0504's first question, further: (a) two indexers, one lost, many rounds: does the laptop ever settle alone?
 // (b) three indexers (laptop, phone, tablet), the phone lost: do the other two settle, drop it, and add a new one?
 import { mkdirSync } from 'node:fs';
 import { close, connect, device, rounds, show } from './base.mjs';

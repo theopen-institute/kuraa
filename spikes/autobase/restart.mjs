@@ -1,4 +1,4 @@
-// 0502: the owner begins settling again. The laptop and phone are the indexers (as 0502 no longer has it, to make
+// 0504: the owner begins settling again. The laptop and phone are the indexers (as 0504 no longer has it, to make
 // settling stop); the laptop is lost; the phone drops it, and settling stops. The phone, the owner's, begins a new base:
 // its first entry names the old one and how far it was settled, then every entry it holds of the old one in its order;
 // it says so in the old base too. Bo's device, reading that word in the old base, moves: it checks that the new base

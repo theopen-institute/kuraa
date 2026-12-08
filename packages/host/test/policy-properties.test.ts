@@ -546,7 +546,7 @@ describe('the policy, over histories made at random', () => {
   }
 });
 
-// 0502, its spike: the policy in one order (Autobase's), each operation judged by all before it in the order. Over the
+// 0504, its spike: the policy in one order (Autobase's), each operation judged by all before it in the order. Over the
 // same histories, in any order Autobase might settle on (parents first, ties at random): the rules that say what the
 // policy is hold as before; those of operations at the same time (restrictive wins) say instead "after it in the
 // order"; and nothing later changes how an operation before it was judged, which is what settling needs.
@@ -572,7 +572,7 @@ function causalOrder(entries: PolicyEntry[], seed: number): PolicyEntry[] {
   return out;
 }
 
-/** The rules of docs/policy.md as they read in one order (0502): what breaks them. */
+/** The rules of docs/policy.md as they read in one order (0504): what breaks them. */
 function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): string[] {
   const out: string[] = [];
   const ws = p.groups.get(WORKSPACE)!;
@@ -637,7 +637,7 @@ function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): st
   return out;
 }
 
-describe('the policy in one order (0502, its spike)', () => {
+describe('the policy in one order (0504, its spike)', () => {
   for (const [name, step] of [['honest', honestStep], ['with adversaries', fc.oneof(honestStep, adversarialStep)]] as const) {
     describe(name, () => {
       it('keeps its rules, read in the order, on every device and in any order Autobase might settle on', () => {

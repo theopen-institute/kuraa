@@ -1426,7 +1426,7 @@ export const S = {
     forYou: 'On for you in every workspace, and with none open.',
     onForYou: (label: string) => `${label} · on for you`,
     /** Where a feature is switched (0417 §10), said in the Host tab beside one not switched for a workspace. */
-    scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › This host.' } as Record<'person' | 'device', string>,
+    scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › Host.' } as Record<'person' | 'device', string>,
     /** The host's features by where each is switched (0427), a heading over each. */
     scopes: { workspace: 'For a workspace', person: 'For each person', device: 'For each device' } as Record<'workspace' | 'person' | 'device', string>,
     /** What a feature contributes to running code (0427 §6), said in its row where the host lists it. */
@@ -1436,7 +1436,7 @@ export const S = {
       renderer: (label: string) => `Renders documents: ${label}.`,
       tool: (label: string) => label,
     },
-    /** Settings › This host (0417 §10): its features, on or off here, and their settings for it. */
+    /** Settings › Host (0417 §10): its features, on or off here, and their settings for it. */
     deviceFeatures: 'This device’s features',
     deviceFeaturesAbout: 'On or off for this device only.',
     deviceKeptHub: 'Kept by this device, with its name.',
@@ -1445,7 +1445,7 @@ export const S = {
     deviceOn: (label: string) => `${label} · on for this device`,
     /**
      * The slots (0417 §7): what fills each where more than one feature offers to, chosen for the workspace (Settings ›
-     * Workspace) or for this device (Settings › This host). Kuraa's own is used where none is chosen.
+     * Workspace) or for this device (Settings › Host). Kuraa's own is used where none is chosen.
      */
     slots: {
       workspace: 'Which does it',
@@ -1630,12 +1630,12 @@ export const S = {
   sections: {
     label: 'Settings',
     you: 'You',
-    /** Beneath This host in the list, where the host is elsewhere (0485): how many of this device's features are on. */
+    /** Beneath Host in the list, where the host is elsewhere (0485): how many of this device's features are on. */
     deviceAbout: (on: number, n: number) => `${on} of ${n} features on`,
-    document: 'This document',
-    workspace: 'This workspace',
+    document: 'Document',
+    workspace: 'Workspace',
     /** This device's features (0417 §10) and the host's settings, one section (0485). */
-    host: 'This host',
+    host: 'Host',
     /** Each section's first line: who its settings apply to, and where they are kept (0169). */
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
     youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author.',
@@ -1650,7 +1650,7 @@ export const S = {
     /** Settings › Components (0095): every component, switched for the host, the workspace and you. */
     componentsScope: 'What the app can do, and where each part is on.',
     componentsElsewhere: 'What the app can do, and where each part is on.',
-    /** Beneath This host in the list: whose it is. */
+    /** Beneath Host in the list: whose it is. */
     thisComputer: 'This computer',
     elsewhere: 'Shown only',
     noDocument: 'Open a document to change its settings.',

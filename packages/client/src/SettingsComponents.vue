@@ -36,7 +36,7 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 //   shown or hidden), the host's owner too; and a person's feature (0417 §10),
 //   on or off for you in every workspace and with none open, kept with your
 //   settings (your personal backup's among them, its panel the open workspace's
-//   backups, 0422). A device's feature is in Settings › This host, not here; and
+//   backups, 0422). A device's feature is in Settings › Host, not here; and
 //   neither is listed where the workspace decides.
 //
 // A level a kind is not switched at shows a dash. A feature's own settings, for
@@ -71,7 +71,7 @@ import { useForApi } from './forApi.js';
 
 const props = defineProps<{
   api: HostApi;
-  /** The host's settings, as its owner changes them (shared with Settings › This host). */
+  /** The host's settings, as its owner changes them (shared with Settings › Host). */
   form: HostSettingsForm;
   /** The host's settings may be changed here (its owner, decision 0047). */
   canChangeSettings: boolean;
@@ -245,7 +245,7 @@ const featureRows = computed<FeatureRow[]>(() => {
 });
 /**
  * The features a tier lists (0417 §10): the host every one it has; the workspace those it turns on; you those you hide
- * or show and those for you. A device's is in Settings › This host.
+ * or show and those for you. A device's is in Settings › Host.
  */
 const rowsOf = (t: ComponentsTier) => featureRows.value.filter((x) => t === 'host' || x.scope === 'workspace' || (t === 'you' && x.scope === 'person'));
 /** The host's features by where each is switched (0427): for a workspace, for each person, for each device; other tiers' in one. */
@@ -321,7 +321,7 @@ watch(tier, (t) => emit('tier', t), { immediate: true });
 const tierKinds = computed(() => {
   const has = new Map(kinds.value.map((k) => [k.id, k]));
   // The host lists what it has: features it lacks are the workspace's to say. A tier lists only the features it
-  // switches (0417 §10: a device's in Settings › This host).
+  // switches (0417 §10: a device's in Settings › Host).
   return TIER_KINDS[tier.value].filter((k) => has.has(k) && !(k === 'features' && !rowsOf(tier.value).length && !(tier.value === 'workspace' && missingFeatures.value.length)));
 });
 const panelTestId = (kind: Kind) => `components-${kind}`;
@@ -420,7 +420,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
         <FeatureMount :key="`${sub.kind}:${sub.id}`" :mount="subPanel.mount" />
       </section>
     </template>
-    <!-- The owner's switches in the Host tab are the host's settings: applied with Settings › This host's, as the window closes. -->
+    <!-- The owner's switches in the Host tab are the host's settings: applied with Settings › Host's, as the window closes. -->
     <form v-show="!sub" :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
       <section class="settings-part components-part" data-testid="components">
         <ErrorBanner v-if="componentsError" :error="componentsError" inline />

@@ -13,7 +13,7 @@
 // point of its own; each point's kit does (host-kit, page-kit, theme-kit, language-kit, platform-kit).
 //
 // A feature is on where three say so: the host loads it and has it on (its
-// operator: Settings › This host, --feature), the workspace has it on (its
+// operator: Settings › Host, --feature), the workspace has it on (its
 // .kuraa/features.json, committed, the same for everyone in it), and the person
 // has not hidden it (Settings › Components, You column, in their browser). Off never changes a file.
 //
@@ -108,7 +108,7 @@ export type FeatureSettings = { [key: string]: Json };
 /**
  * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
  * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components › You, kept with
- * their settings); for this device (Settings › This host, kept on it).
+ * their settings); for this device (Settings › Host, kept on it).
  */
 export type FeatureScope = 'workspace' | 'person' | 'device';
 

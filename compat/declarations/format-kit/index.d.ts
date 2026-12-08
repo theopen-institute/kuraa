@@ -1095,7 +1095,8 @@ interface PassageMark {
     color: string;
     /**
      * A highlight, a comment's passage (underlined too, something to open), or a coded passage (0511: lighter, underlined
-     * in its code's colour, something to open; @since 4.2, drawn as a highlight by a view of 4.1).
+     * in its code's colour, something to open; `coding` new in 4.2, drawn as a highlight by a view of 4.1). The member
+     * is 4.0's, untagged: a component writing `highlight` or `comment` needs no 4.2.
      */
     kind?: 'highlight' | 'comment' | 'coding';
     /** Said when the pointer rests on it. */

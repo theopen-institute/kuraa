@@ -1,6 +1,7 @@
 // A workspace's base (0504): one Autobase, in which each device appends to its own log and every device puts them all
-// in one order, the same everywhere, a part of it settled for good once the indexers have signed it. Not used by the
-// app yet: what goes in, and who writes and settles, are the policy's (step 3).
+// in one order, the same everywhere, a part of it settled for good once the indexers have signed it. What goes in,
+// and who writes and settles, are the policy's (step 3): the host keeps it in baseKeeper.ts, and Identity's policy is
+// worked out over its order.
 //
 // Its store is under the workspace's .git/kuraa/, beside records.json (baseDir), encrypted with a key made of the one
 // given (the workspace's secret). Each device works the whole order out itself, never taking a settled view from its
@@ -37,7 +38,7 @@ export type MembersRule<T extends BaseEntry = BaseEntry> = (order: readonly Orde
 export interface PolicyBaseOptions<T extends BaseEntry = BaseEntry> {
   /** The base's key (hex or bytes), to join one another device made; null to make one (or open one made here). */
   bootstrap: Buffer | string | null;
-  /** What the base is encrypted with (step 3: the workspace's secret); every device of it gives the same. */
+  /** What the base is encrypted with (step 3: its own key, in the workspace's `base` record); every device gives it. */
   encryptionKey: Uint8Array | string;
   members: MembersRule<T>;
   /** How often an indexer signs what it has (ms); 0: only when `ack` is called. 1 s by default. */

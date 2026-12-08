@@ -170,7 +170,7 @@ async function workspace(n: number, timings: Partial<HostTimings> = {}, made?: n
     dirs.push(parent);
     const dir = join(parent, 'notes');
     const invitation = await first.host.host.peers!.inviteLink({ hours: 1, once: true });
-    await joinWorkspaceAs({ dir, invitation, name: names[i - 1], bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person: await personFor(dir, names[i - 1]), signing: signingFor(dir), ...(i === made ? { deviceKey: madeKey() } : {}) });
+    await joinWorkspaceAs({ dir, invitation, name: names[i - 1], bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: await personFor(dir, names[i - 1]), signing: signingFor(dir), ...(i === made ? { deviceKey: madeKey() } : {}) });
     git(dir, 'config', 'user.name', names[i - 1]!);
     git(dir, 'config', 'user.email', `${names[i - 1]}@example.org`);
     await start(net, dir, timings);

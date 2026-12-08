@@ -14,7 +14,7 @@ const ROOT = join(import.meta.dirname, '../../..');
 // out, as it does the kits.
 const PACKED = ['format-kit', 'prosemirror-kit', 'feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'run-kit', 'text-type', 'format-pandoc', 'component-test'];
 /** What an author installs from npm beside the packed packages: the contracts' and the kit's peers and dependencies, and Vite (with Vue's plugin) to build. */
-const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'vite', '@vitejs/plugin-vue', 'vue', 'typescript', 'zod'];
+const INSTALLED = ['prosemirror-model', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'sodium-native', 'udx-native', 'rocksdb-native', 'fs-native-extensions', 'quickbit-native', 'simdle-native', 'which', 'intl-messageformat', '@formatjs/icu-messageformat-parser', 'vite', '@vitejs/plugin-vue', 'vue', 'typescript', 'zod'];
 
 let work: string;
 

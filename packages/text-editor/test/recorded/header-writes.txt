@@ -20,6 +20,28 @@ bibliometric-trends.Rmd | text | title "" | refused
 bibliometric-trends.Rmd | block | title "" | "title: \"\"\nauthor:\n  - name: Ana Beatriz Lourenço\n  - name: Kenji Matsumoto\ndate: \"2024-03-11\"\noutput:\n  pdf_document:\n    toc: false\n    citation_package: biblatex\n    latex_engine: lualatex\n  html_document:\n    df_print: paged\nbibliography: citsci.bib\nlink-citations: yes"
 bibliometric-trends.Rmd | text | title "Quote: \"and\" # not a comment" | "---\ntitle: \"Quote: \\\"and\\\" # not a comment\"\nauthor:\n  - name: Ana Beatriz Lourenço\n  - name: Kenji Matsumoto\ndate: \"2024-03-11\"\noutput:\n  pdf_document:\n    toc: false\n    citation_package: biblatex\n    latex_engine: lualatex\n  html_document:\n    df_print: paged\nbibliography: citsci.bib\nlink-citations: yes\n---\n" bf79084fa7fea4ea
 bibliometric-trends.Rmd | block | title "Quote: \"and\" # not a comment" | "title: \"Quote: \\\"and\\\" # not a comment\"\nauthor:\n  - name: Ana Beatriz Lourenço\n  - name: Kenji Matsumoto\ndate: \"2024-03-11\"\noutput:\n  pdf_document:\n    toc: false\n    citation_package: biblatex\n    latex_engine: lualatex\n  html_document:\n    df_print: paged\nbibliography: citsci.bib\nlink-citations: yes"
+fancy-lists.md | text | status | "---\ntitle: Consent form, second draft\nstatus: Draft\n---\n" 169cc2a5d2eb40a7
+fancy-lists.md | block | status | "title: Consent form, second draft\nstatus: Draft"
+fancy-lists.md | text | title as a field | "---\ntitle: A title set as a field\n---\n" 79db7e9d98545238
+fancy-lists.md | block | title as a field | "title: A title set as a field"
+fancy-lists.md | text | authors | "---\ntitle: Consent form, second draft\nauthor:\n  - Ada Lovelace\n  - Charles Babbage\n---\n" 4ad6c0faad17a792
+fancy-lists.md | block | authors | "title: Consent form, second draft\nauthor:\n  - Ada Lovelace\n  - Charles Babbage"
+fancy-lists.md | text | title taken away | null d1ddd6b63708b4a3
+fancy-lists.md | block | title taken away | null
+fancy-lists.md | text | id renamed | "---\ntitle: Consent form, second draft\nkuraa-document-id: k7f3q2ab\n---\n" acac9a741f7faed1
+fancy-lists.md | block | id renamed | "title: Consent form, second draft\nkuraa-document-id: k7f3q2ab"
+fancy-lists.md | text | several | "---\ntitle: Consent form, second draft\nsynopsis: |-\n  Line one\n  line two\ntarget-words: 1200\n---\n" e1c4e2c043e0d014
+fancy-lists.md | block | several | "title: Consent form, second draft\nsynopsis: |-\n  Line one\n  line two\ntarget-words: 1200"
+fancy-lists.md | text | structured | "---\ntitle: Consent form, second draft\nparams:\n  n: 10\n  label: x\n---\n" aef7140e14a7854d
+fancy-lists.md | block | structured | "title: Consent form, second draft\nparams:\n  n: 10\n  label: x"
+fancy-lists.md | text | title "The harbour" | "---\ntitle: The harbour\n---\n" ebf9c83d5fb0841a
+fancy-lists.md | block | title "The harbour" | "title: The harbour"
+fancy-lists.md | text | title "  Spaced \n  out  " | "---\ntitle: Spaced out\n---\n" cf2e641822deb63d
+fancy-lists.md | block | title "  Spaced \n  out  " | "title: Spaced out"
+fancy-lists.md | text | title "" | refused
+fancy-lists.md | block | title "" | "title: \"\""
+fancy-lists.md | text | title "Quote: \"and\" # not a comment" | "---\ntitle: 'Quote: \"and\" # not a comment'\n---\n" b7e067fedbededfd
+fancy-lists.md | block | title "Quote: \"and\" # not a comment" | "title: 'Quote: \"and\" # not a comment'"
 field-notes-saltmarsh.md | text | status | "---\ntitle: \"Field Notes: Saltmarsh Transects, Spring Season\"\nauthor: Inês Carvalho\ndate: 2024-04-18\nkeywords: [ ecology, saltmarsh, field notes ]\nstatus: Draft\n---\n" 301b10c5fb76c683
 field-notes-saltmarsh.md | block | status | "title: \"Field Notes: Saltmarsh Transects, Spring Season\"\nauthor: Inês Carvalho\ndate: 2024-04-18\nkeywords: [ ecology, saltmarsh, field notes ]\nstatus: Draft"
 field-notes-saltmarsh.md | text | title as a field | "---\ntitle: \"A title set as a field\"\nauthor: Inês Carvalho\ndate: 2024-04-18\nkeywords: [ ecology, saltmarsh, field notes ]\n---\n" d435c79452d77fcf

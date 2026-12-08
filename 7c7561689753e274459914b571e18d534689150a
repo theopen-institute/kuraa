@@ -1,0 +1,41 @@
+Kuraa-Release: v0.26.2
+
+## New
+
+- **Move several at once** (0542). Choose rows together, then *Move to…*, within the workspace or into another. *Move to…* now calls the top level by the workspace's name, shows icons, and says when something is already there. A move to another workspace tells you in passing.
+- **Copy an image** (0543). ⌘C or ⌘X on an image copies the picture for other apps; pasted in the same workspace, it is the same file.
+- **Delete a workspace** (0545) with *Delete this workspace…*; its folder goes to the Trash.
+- **Delete a repository Kuraa made** (0544) along with its personal backup, where you tick the box.
+- **A set opens its documents in a new tab or a new pane** (0541), as its *Open in* menu says.
+- **A set too wide for its columns becomes a list** of its documents (0546), each with its values in brief.
+- **A document opens where you write** (0547): in its title when it has none, otherwise at the end of its text.
+- **A device says when it last synced** (0551), in People: synced, syncing…, not synced since…, or offline.
+- **Switch workspace from Settings** (0552), by its key or a chooser at the foot of the list, with Settings staying open on it.
+- **Your servers show the version each one runs**, and a server not reached has *check again*.
+- **Your browsers have names on every device** (0550): your identity signs what a browser is called and the server it signs in through, so all your devices list it the same.
+
+## Changed
+
+- Settings › Host lists only the device features this device can run (0548).
+- The formatting bar has no indent buttons (0549): Tab and Shift-Tab still move a list item. Its lists are as wide as their longest choice, so the bar no longer shifts.
+- A set's fields under the title use the document's font (0553).
+- Theme's light or dark is a menu button beside *New theme…* and *Edit…*, and says *System*.
+- The EPUB reader's Pages and Scroll are one button.
+- *Sign in to another account…* in Settings › You, in place of *Sign in someone else…*
+- Changes that did not count say why, and *Make it again* appears only where it would change something.
+- On Windows and Linux, in a browser and in full screen, the navigation runs to the top of the window (0514).
+- On a phone, the page, the drawer and peeks reach up under the clock and battery in their own colour; a panel such as Export… opened from the drawer puts the drawer away; a set's back and forward sit in a row over the folder view.
+- *Restart Now* closes the updates window and brings the app's window forward.
+
+## Fixed
+
+- A set sorted by a checkbox now turns when you reverse the order; checked rows no longer come first both ways.
+- A set's new-document field adds what you typed when you click elsewhere, not only on Enter.
+- Escape in a peek's text closes the peek (0490).
+- Zoom In's shortcut ⌘= works again in the desktop app's View menu.
+- The row above a document's title no longer runs into Back, Forward and the way back to a set on a touch screen.
+- Closing a dialog gives the focus back without scrolling.
+
+## Updating
+
+- Devices on 0.26 still sync with this version, but a device on 0.26 does not recognise the names browsers now carry: it counts those browsers as no one's, and the changes made in them don't count there. Update every device, and your servers, to 0.26.2.

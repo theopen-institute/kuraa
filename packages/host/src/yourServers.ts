@@ -59,6 +59,11 @@ export interface ServerPeopleShown {
   you: ServerPeopleRole | null;
   /** Your identity's id: which of them is you. */
   me: string;
+  /**
+   * Said from the server's answer of the last minute (0528), not asked just now: the page shows it at once and asks
+   * again (`fresh`) to bring it up to date.
+   */
+  earlier?: true;
 }
 
 /**
@@ -131,6 +136,12 @@ const STATUS_ASK_MS = 15_000;
  * one address (serverAdd.ts), which You opened a few times should not spend before People… or a hand-off.
  */
 const REACHED_MS = 60_000;
+/**
+ * How long the DHT node is kept after a server of yours was asked (0528): the next request within it neither starts a
+ * node afresh nor looks the server up again (the node remembers where it found it), so People… opened again, or a
+ * change made there, is answered in a moment rather than in seconds.
+ */
+const WARM_MS = 2 * 60_000;
 const ID = /^[0-9a-f]{64}$/;
 
 /** The hub's side: your servers listed, paired, changed, removed, and handed links; their owner and admins (0451). */
@@ -139,6 +150,38 @@ export class YourServers {
 
   /** When each server (by its DHT key) last answered any request, and what it refused then (0520). */
   private readonly heard = new Map<string, { at: number; why?: string }>();
+  /** What each server (by its DHT key) last said of its owner and admins, and when (0528): shown again within the minute. */
+  private readonly saidPeople = new Map<string, { at: number; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }>();
+  /** The DHT node held between requests (0528), let go of WARM_MS after the last; none once closed. */
+  private warm: { held: Promise<(() => Promise<void>) | null>; timer?: NodeJS.Timeout } | null = null;
+  private closed = false;
+
+  /** The DHT node held, made where it is not, until WARM_MS from now. */
+  private async keepWarm(): Promise<void> {
+    if (this.closed) return;
+    if (!this.warm) {
+      const held = talk().then((t) => t.holdDht(this.o.bootstrap())).catch(() => null);
+      this.warm = { held };
+    }
+    const w = this.warm;
+    clearTimeout(w.timer);
+    w.timer = setTimeout(() => void this.letGo(w), WARM_MS);
+    w.timer.unref?.();
+    await w.held;
+  }
+
+  private async letGo(w = this.warm): Promise<void> {
+    if (!w) return;
+    if (this.warm === w) this.warm = null;
+    clearTimeout(w.timer);
+    await (await w.held)?.().catch(() => undefined);
+  }
+
+  /** The DHT node held between requests let go of, and none held again: as the hub closes. */
+  async close(): Promise<void> {
+    this.closed = true;
+    await this.letGo();
+  }
 
   private async open(): Promise<{ store: ServerStore; key: Buffer; person: Person; servers: YourServer[] } | null> {
     const store = this.o.store();
@@ -183,17 +226,27 @@ export class YourServers {
    */
   private async ask(s: ServerLine, person: Person, request: AddRequest, ms?: number): Promise<AddAnswer> {
     const { askServer, ServerAskError } = await talk();
+    // Its owner and admins as last said are not shown again once a request may change them (a claim, an admin taken
+    // off, the owner handed on).
+    if (request.t !== 'people' && request.t !== 'add' && request.t !== 'admin-words') this.saidPeople.delete(s.at);
+    await this.keepWarm();
     try {
       const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person), ...(ms ? { ms } : {}) });
-      this.heard.set(s.at, { at: Date.now() });
+      const at = Date.now();
+      this.heard.set(s.at, { at });
+      if (a.t === 'people') this.saidPeople.set(s.at, { at, owner: a.owner, admins: a.admins, you: a.you });
       return a;
     } catch (e) {
+      this.saidPeople.delete(s.at);
       if (e instanceof ServerAskError) {
         if (e.reason === 'refused') this.heard.set(s.at, { at: Date.now(), why: e.message });
         else this.heard.delete(s.at);
         throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
       }
       throw e;
+    } finally {
+      // Kept WARM_MS from the answer, not from the question.
+      void this.keepWarm();
     }
   }
 
@@ -271,6 +324,7 @@ export class YourServers {
     const { store, s, person } = await this.one(serverKey);
     const { askServer } = await talk();
     let left = !s.role;
+    this.saidPeople.delete(s.at);
     if (s.role) {
       try {
         await askServer(s.at, { t: 'remove-admin', id: person.id }, { bootstrap: this.o.bootstrap(), ms: 10_000, name: s.name, as: await this.signer(person) });
@@ -308,9 +362,17 @@ export class YourServers {
     if (e instanceof HttpError && e.status === 400 && /not this server’s owner/.test(e.message)) await this.keepRole(o, o.s, null);
   }
 
-  /** A server's owner and admins (0451), as its owner or an admin may ask; your role there kept as it says. */
-  async people(serverKey: string): Promise<ServerPeopleShown> {
+  /**
+   * A server's owner and admins (0451), as its owner or an admin may ask; your role there kept as it says. As it said
+   * them within the last minute (0528: You's dot asks the same, as it opens), marked `earlier`, unless `fresh`.
+   */
+  async people(serverKey: string, { fresh = false }: { fresh?: boolean } = {}): Promise<ServerPeopleShown> {
     const o = await this.one(serverKey);
+    const kept = fresh ? undefined : this.saidPeople.get(o.s.at);
+    if (kept && Date.now() - kept.at < REACHED_MS) {
+      await this.keepRole(o, o.s, kept.you, null);
+      return { owner: kept.owner, admins: kept.admins, you: kept.you, me: o.person.id, earlier: true };
+    }
     let a: AddAnswer;
     try {
       a = await this.ask(o.s, o.person, { t: 'people' });

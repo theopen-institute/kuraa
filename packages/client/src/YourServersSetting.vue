@@ -119,10 +119,28 @@ function togglePeople(s: YourServer) {
 }
 
 async function loadPeople(s: YourServer) {
+  let earlier = false;
   await act(async () => {
     const p = await props.hub.yourServerPeople(s.key);
     if (peopleOf.value?.key === s.key) people.value = p;
+    earlier = !!p.earlier;
   });
+  if (earlier) void refreshPeople(s);
+}
+
+/**
+ * Shown as the server said them within the last minute (0528: You's dot asked it as it opened): asked again meanwhile,
+ * without holding the buttons, and shown as it now says where it is still open.
+ */
+async function refreshPeople(s: YourServer) {
+  try {
+    const p = await props.hub.yourServerPeople(s.key, true);
+    if (peopleOf.value?.key === s.key && !busy.value) people.value = p;
+  } catch (e) {
+    if (peopleOf.value?.key === s.key && !busy.value) error.value = e;
+  }
+  // Its role there as it now says (none: People… gone, Pair again shown).
+  servers.value = await props.hub.yourServers().catch(() => servers.value);
 }
 
 function addAdmin(s: YourServer) {

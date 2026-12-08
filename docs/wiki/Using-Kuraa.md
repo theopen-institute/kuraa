@@ -314,8 +314,9 @@ or one less) and two or more show together as one text, a folder chosen with all
 ## Panes and tabs
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
-place, and **‹** at its top left, in the window's row (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where
-you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
+place, with the cursor at the end of its text, ready to go on writing, or in its title where it has none
+([decision 0547](../decisions/0547-a-document-opens-where-it-is-written-on.md)); **‹** at its top left, in the window's
+row (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
 ([0514](../decisions/0514-the-windows-row.md)); **⌥-click** (Alt-click),
 or **Open beside** on a document's menu, opens it in the **pane beside**, or a new one at the right. **⌘'** (Ctrl+') splits
@@ -422,7 +423,8 @@ the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); 
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
 document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
-once and opens it with the cursor in its title; when you leave it, its filename is made from the title you typed
+once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
+its title above it; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
 file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the

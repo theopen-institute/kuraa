@@ -716,6 +716,12 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .menu-devices li { display: flex; align-items: center; gap: var(--sp-6); }
 .device-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); flex: none; }
 .device-dot.online { background: var(--accent); }
+.device-dot.unreached { background: var(--warn); }
+.device-dot.checking { animation: dot-checking 1.2s ease-in-out infinite alternate; }
+@keyframes dot-checking { to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .device-dot.checking { animation: none; } }
+.your-server-name .device-dot { display: inline-block; vertical-align: middle; margin-right: var(--sp-6); }
+button.device-tag { border: 0; font: inherit; font-size: var(--fs-11); cursor: pointer; }
 .device-dot.through { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .device-tag { font-size: var(--fs-11); padding: 0 var(--sp-5); border-radius: var(--r-3); background: var(--selected); color: var(--muted); }
 .device-tag.warn { background: var(--warn-soft); color: var(--warn); }

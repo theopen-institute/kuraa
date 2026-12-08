@@ -61,6 +61,17 @@ export interface ServerPeopleShown {
   me: string;
 }
 
+/**
+ * Whether a server of yours answered just now (0520), as Settings › You shows it beside its name; with your role there as
+ * it said, and why it was not reached, or what it refused.
+ */
+export interface ServerStatusShown {
+  reached: boolean;
+  role: ServerPeopleRole | null;
+  /** Why it was not reached; or, reached, what it refused (anything but your having no role there). */
+  why?: string;
+}
+
 /** Your settings' store, as far as servers go: null where it is not open here. */
 export interface ServerStore {
   servers(): Promise<Record<string, string> | null>;
@@ -113,11 +124,21 @@ const NOT_KEPT = 'Your settings are not kept by this host, so it keeps no server
  * spend the words for nothing.
  */
 const CLAIM_ASK_MS = 60_000;
+/** How long a server is given to answer whether it is reached (0520): sooner than a routine request, as a page waits on it. */
+const STATUS_ASK_MS = 15_000;
+/**
+ * How long a server reached is said to be without asking it again (0520): a server takes ten requests a minute from
+ * one address (serverAdd.ts), which You opened a few times should not spend before People… or a hand-off.
+ */
+const REACHED_MS = 60_000;
 const ID = /^[0-9a-f]{64}$/;
 
 /** The hub's side: your servers listed, paired, changed, removed, and handed links; their owner and admins (0451). */
 export class YourServers {
   constructor(private readonly o: YourServersOptions) {}
+
+  /** When each server (by its DHT key) last answered any request, and what it refused then (0520). */
+  private readonly heard = new Map<string, { at: number; why?: string }>();
 
   private async open(): Promise<{ store: ServerStore; key: Buffer; person: Person; servers: YourServer[] } | null> {
     const store = this.o.store();
@@ -163,9 +184,15 @@ export class YourServers {
   private async ask(s: ServerLine, person: Person, request: AddRequest, ms?: number): Promise<AddAnswer> {
     const { askServer, ServerAskError } = await talk();
     try {
-      return await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person), ...(ms ? { ms } : {}) });
+      const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person), ...(ms ? { ms } : {}) });
+      this.heard.set(s.at, { at: Date.now() });
+      return a;
     } catch (e) {
-      if (e instanceof ServerAskError) throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
+      if (e instanceof ServerAskError) {
+        if (e.reason === 'refused') this.heard.set(s.at, { at: Date.now(), why: e.message });
+        else this.heard.delete(s.at);
+        throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
+      }
       throw e;
     }
   }
@@ -324,6 +351,35 @@ export class YourServers {
       }
       await this.keepRole(o, s, role === undefined ? s.role ?? null : role, at).catch((e: Error) => this.o.log(`your servers: ${s.name} not marked to look at: ${e.message}`));
     }
+    return out;
+  }
+
+  /**
+   * Whether a server of yours is reached (0520): asked who its people are, as its owner and admins may, which every
+   * server since 0451 answers. Reached where it answers or refuses (a refusal is its word); your role kept as it says.
+   * One that answered anything within the last minute is not asked again.
+   */
+  async status(serverKey: string): Promise<ServerStatusShown> {
+    const o = await this.one(serverKey);
+    const h = this.heard.get(o.s.at);
+    if (h && Date.now() - h.at < REACHED_MS && !(h.why && /not this server’s owner/.test(h.why))) {
+      return { reached: true, role: o.s.role ?? null, ...(h.why ? { why: h.why } : {}) };
+    }
+    let role: ServerPeopleRole | null = o.s.role ?? null;
+    let out: ServerStatusShown;
+    try {
+      const a = await this.ask(o.s, o.person, { t: 'people' }, STATUS_ASK_MS);
+      if (a.t === 'people') role = a.you;
+      out = { reached: true, role };
+    } catch (e) {
+      if (!(e instanceof HttpError)) throw e;
+      if (e.status >= 500) return { reached: false, role, why: e.message };
+      if (/not this server’s owner/.test(e.message)) {
+        role = null;
+        out = { reached: true, role };
+      } else out = { reached: true, role, why: e.message };
+    }
+    await this.keepRole(o, o.s, role).catch((e: Error) => this.o.log(`your servers: ${o.s.name}’s role not kept: ${e.message}`));
     return out;
   }
 

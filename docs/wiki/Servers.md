@@ -93,6 +93,11 @@ whoever can reach it, as it always was. Nothing ever makes an owner or an admin 
 In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
 every device of yours (it is kept, sealed, in your settings), with your role beside its name, and:
 
+- **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
+  where the server answered, orange with *not reached* where it did not (hover for why; click *not reached* to ask
+  again). A server that answered anything in the last minute is not asked again, as it takes only ten requests a
+  minute from one address.
+
 - **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
   is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server
   join` would: your browsers signed in to that server see it there.

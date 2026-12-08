@@ -3,8 +3,8 @@
 // one device. Pure: the same records give every device the same answer. Identity keeps what it worked out for the
 // records it last asked about (its memos).
 import { hashing } from '../crypto.js';
-import type { MemberRecord } from './records.js';
-import type { Policy } from './policy.js';
+import { policyEntry, type MemberRecord, type RecordKind } from './records.js';
+import { evaluateInOrder, type Policy, type PolicyContext, type PolicyEntry } from './policy.js';
 import { eventHash, identityId, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent, type Settle } from './kel.js';
 import { add, latestBy, latestEach } from './recordIndex.js';
 
@@ -231,4 +231,94 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
   const ops = list.filter((r) => r.kind === 'policy' && r.signer === key);
   const held = list.filter((r) => r.kind === 'held' && r.subject === key);
   return [signs, ...vouches, ...events, ...ops, ...held];
+}
+
+/** The records who is who is worked out from, for the policy (with a server's join: its key no person's, 0112). */
+const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key', 'held', 'witness']);
+
+/** Who is who for the policy, as `list` says (Identity's evaluatePolicy asks the same of all the records). */
+function contextOf(list: MemberRecord[], workspace: string, pin: string): PolicyContext {
+  const w = whoOf(list, identitiesOf(list));
+  return {
+    workspace,
+    pin,
+    personOf: (key) => (w.personOf.get(key) ?? w.formerly.get(key))?.key ?? null,
+    // A key revoked or left behind before it: nothing it signs from here on counts, as a dropped key's (0504). What it
+    // signed before counts, its revoker's view of the policy no longer asked: the order says what came before.
+    cutKey: (key) => (w.personOf.has(key) || !w.cut.has(key) ? undefined : []),
+    // A key marked held by a server before it: from here on it changes nothing about the workspace (0174), the same.
+    heldKey: (key) => (w.held.has(key) ? [[]] : undefined),
+  };
+}
+
+/**
+ * The order with each of the workspace's operations after the operations it names as its parents (0504). The base
+ * orders what devices append as they append it, and an operation can reach it before one it was made after (made
+ * while the base was still opening, its parent appended later; taken from a device before its parent was). Such an
+ * operation waits until right after the last of its parents, and those waiting on it after it: the same on every
+ * device, as it follows from the order alone, and nothing before it is judged otherwise. One whose parents never come
+ * stays last, where judging leaves it out (evaluateInOrder). Every other record keeps its place.
+ */
+export function parentsFirst(order: readonly MemberRecord[], workspace: string): MemberRecord[] {
+  const ours = (r: MemberRecord) => r.kind === 'policy' && r.workspace === workspace;
+  const out: MemberRecord[] = [];
+  const placed = new Set<string>();
+  /** Operations waiting, by the parent they wait on. */
+  const waiting = new Map<string, MemberRecord[]>();
+  const left = new Set<MemberRecord>();
+  for (const first of order) {
+    const todo = [first];
+    while (todo.length) {
+      const r = todo.pop()!;
+      if (ours(r)) {
+        const e = policyEntry(r);
+        const missing = e.parents.find((p) => !placed.has(p));
+        if (missing !== undefined) {
+          const list = waiting.get(missing);
+          if (list) list.push(r);
+          else waiting.set(missing, [r]);
+          left.add(r);
+          continue;
+        }
+        left.delete(r);
+        out.push(r);
+        if (!placed.has(e.id)) {
+          placed.add(e.id);
+          // Those it frees, in the order they came (popped last first).
+          const freed = waiting.get(e.id);
+          waiting.delete(e.id);
+          if (freed) todo.push(...freed.reverse());
+        }
+      } else out.push(r);
+    }
+  }
+  return left.size ? [...out, ...order.filter((r) => left.has(r))] : out;
+}
+
+/**
+ * The policy from records in one order (0504: the workspace's base): each operation judged by everything before it,
+ * and with who is who as the records before it say, not as all of them do; so a key revoked, or marked held, cuts
+ * only what comes after it, and nothing later changes how one before it was judged. Who is who is worked out again
+ * only where a record bearing on it came in between.
+ */
+export function policyInOrder(order: MemberRecord[], workspace: string, pin: string | null): Policy {
+  const none: PolicyContext = { workspace, pin, personOf: () => null };
+  if (!pin) return evaluateInOrder([], none);
+  const entries: PolicyEntry[] = [];
+  const at = new Map<string, PolicyContext>();
+  const before: MemberRecord[] = [];
+  let now: PolicyContext | null = null;
+  for (const r of parentsFirst(order, workspace)) {
+    if (r.kind === 'policy' && r.workspace === workspace) {
+      now ??= contextOf(before, workspace, pin);
+      const e = policyEntry(r);
+      if (!at.has(e.id)) {
+        at.set(e.id, now);
+        entries.push(e);
+      }
+      if (r.op?.t === 'join' && r.op.role === 'server') now = null;
+    } else if (WHO_KINDS.has(r.kind)) now = null;
+    before.push(r);
+  }
+  return evaluateInOrder(entries, none, (e) => at.get(e.id)!);
 }

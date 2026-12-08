@@ -96,5 +96,13 @@ export const S = messages('editor', {
     mathInlineTitle: message('${tex}$ (double-click to edit)', 'tex'),
     mathCannot: message('This cannot be typeset: {why} (double-click to edit)', 'why'),
     mathDefines: message('Defines {names}', 'names'),
+    /** A plain block in a language this document runs as a chunk (0510): shown, not run, and how to make it run. */
+    shownNotRun: 'Shown, not run',
+    shownNotRunTitle: message('This block shows {language} code; nothing runs it. A chunk ({fence}) runs.', 'language', 'fence'),
+    makeChunk: 'Make it a chunk',
+    makeChunkTitle: message('Make it a chunk ({fence}), to run it', 'fence'),
+    /** A language nothing knows, a letter or two from one something does (0510). */
+    meant: message('Did you mean {word}?', 'word'),
+    meantTitle: message('Nothing knows “{written}”: neither drawn nor highlighted. Click to make it {word}.', 'written', 'word'),
   },
 });

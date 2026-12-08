@@ -34,11 +34,12 @@ const ASK_MS = 1000;
 const MAX_OPS_WAITING = 1000;
 
 /**
- * The records to give a device: all, but the workspace's secret never to a
- * removed one (told it was removed, it must not learn where the others are).
+ * The records to give a device: all, but the workspace's secret, and its base's key (0504), never to a removed one
+ * (told it was removed, it must not learn where the others are, nor read what they write). A secret's mark (`rekey`,
+ * 0517) goes with the rest: it names the secret's record by a hash of its signature, and is in the base it holds anyway.
  */
 function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
-  return removed.has(key) ? records.filter((r) => r.kind !== 'secret') : records;
+  return removed.has(key) ? records.filter((r) => r.kind !== 'secret' && r.kind !== 'base') : records;
 }
 
 /** What a link asks (asked): records it lacks, saying which it has (want); operations (ops); this device's asking in turn (gossip). */
@@ -209,6 +210,14 @@ export class Gossip {
     // Said once (0136): the records offered were not kept.
     if (this.ctx.identity.tooLarge && !stood) this.ctx.log(`peers: ${this.ctx.identity.tooLarge}`);
     if (!taken.length) return;
+    await this.changed(before, taken, link);
+  }
+
+  /**
+   * Who is in may have changed: records taken (`taken`, from `link`, or from the base), or the base's order changed
+   * (0504). `before`: the devices in before. Those now in are met, those now out told and let go of.
+   */
+  async changed(before: Set<string>, taken: MemberRecord[], link?: PeerLink): Promise<void> {
     // Out (0072): dropped, its key revoked, or its person taken out.
     const removed = new Set(await this.ctx.identity.removed());
     // Joining: the records first say what was (a server taken out, someone invited back), before its own join is
@@ -216,6 +225,9 @@ export class Gossip {
     if (removed.has(this.ctx.myKey()) && this.ctx.joining() && !this.ctx.joinedIn()) return;
     if (removed.has(this.ctx.myKey())) {
       this.ctx.log('peers: this device is out of the workspace (removed, or its person taken out); not syncing');
+      // The others told first what this device made or took that they lack (its own key dropped here, 0138: found
+      // out by the base's order before the change itself had gone out).
+      await this.membersChanged(link).catch(() => undefined);
       await this.ctx.close();
       return;
     }
@@ -239,7 +251,7 @@ export class Gossip {
       else if (r.kind === 'link') this.ctx.log(`peers: ${who} made invite link ${r.subject}`);
       else if (r.kind === 'secret') this.ctx.log(`peers: ${who} made the workspace's secret anew`);
     }
-    if (taken.some((r) => r.kind === 'secret')) await this.ctx.secretChanged();
+    if (taken.some((r) => r.kind === 'secret' || r.kind === 'rekey')) await this.ctx.secretChanged();
     for (const r of taken) if (r.kind === 'revoke-key' && r.lost) this.ctx.lost(r);
     if (taken.some((r) => r.kind === 'key-event')) await this.ctx.keyEvents().catch((e: Error) => this.ctx.log(`peers: your identity’s log: ${e.message}`));
     await this.membersChanged(link);

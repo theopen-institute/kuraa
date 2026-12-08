@@ -56,6 +56,19 @@ async function startAfresh() {
   if (await askConfirm(S.devices.startAfreshAsk, S.devices.startAfreshButton, true)) await act(() => props.api.startAfresh());
 }
 
+/** How long the policy's changes may go unsettled before it is said (0504): an hour. */
+const UNSETTLED_MS = 60 * 60_000;
+/** Since when, as words, changes to who is in have not settled, once that is long or settling has stopped for good. */
+const unsettled = (i: Info) => {
+  const s = i.removed ? null : i.settling;
+  if (!s || s.unmovedSince === null || (!s.stopped && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
+  return time(new Date(s.unmovedSince).toISOString());
+};
+/** Settling begun again (0504, step 4): the owner's, asked first. */
+async function settleAgain() {
+  if (await askConfirm(S.devices.settleAgainAsk, S.devices.settleAgainButton)) await act(() => props.api.settleAgain());
+}
+
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
 async function rename(current: string) {
   const name = (await askText(S.devices.renameAsk, current, S.common.rename))?.trim();
@@ -95,6 +108,10 @@ const noContact = (i: Info) =>
     </template>
     <p v-if="info.tooLarge" class="menu-facts warn" role="status" data-testid="policy-too-large">{{ S.devices.tooLarge }}</p>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
+    <template v-if="unsettled(info)">
+      <p class="menu-facts warn" role="status" data-testid="unsettled">{{ info.people?.assignsAdmins ? S.devices.unsettledOwner(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+      <div v-if="info.people?.assignsAdmins" class="menu-actions"><button type="button" :disabled="busy" data-testid="settle-again" @click="settleAgain">{{ S.devices.settleAgain }}</button></div>
+    </template>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 
     <!-- The people (0111): by role; a line opens their own view, where anything is changed. -->

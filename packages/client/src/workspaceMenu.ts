@@ -4,8 +4,9 @@
 // no Sync to press (0377, in place of 0101's and 0279's icon); a workspace with
 // something keeping it from syncing as it should has a warning at the right of
 // its row, saying what when pointed at. Workspace settings are not here but at the foot of ＋'s menu (0156).
-// Right below them, where the host allows it, Add a workspace… in italics, as something new (a new one, one
-// joined from an invite link, or a folder opened). Where a layout opens it
+// Right below them, where the host allows it, Add a workspace…, with ＋ where the open one has ✓ and in the accent colour,
+// an action rather than one more workspace (0516; not in italics, which say *not here*, 0496): a new one, one joined
+// from an invite link, or a folder opened. Where a layout opens it
 // (workspaceSync.ts), its own items (`more`: the person's views, 0429) below these,
 // apart, and Settings… at their foot, with them (0429, in place of the sidebar's ⚙).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
@@ -121,6 +122,6 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       run: () => act.add(),
       testid: 'workspace-yours-ask',
     }] : []),
-    ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', emphasis: true }] : []),
+    ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', adds: true }] : []),
   ];
 }

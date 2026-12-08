@@ -161,7 +161,7 @@ export interface NavigationRegion {
    */
   workspace(): { name: string; open: boolean; menu: boolean; id?: string };
   connection(): ConnectionInfo;
-  /** Be told when the workspace, its connection, the views, the surfaces' buttons or navigationHidden() change. Returns how to stop. */
+  /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden() or navigationButton() change. Returns how to stop. */
   onChange(fn: () => void): () => void;
   /**
    * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
@@ -206,6 +206,12 @@ export interface NavigationRegion {
    * with no `/` at the end; '' for the top level. For ＋'s tooltip, to say so.
    */
   newDocumentIn(): string;
+  /**
+   * Whether the person may make a file where `newDocument` makes it (0508): not someone who only reads the workspace,
+   * nor in a folder whose permission names others. Where not, navigation offers no ＋. Absent from a core before it:
+   * offered. @since shell.surfaces 2.1
+   */
+  mayMakeHere?(): boolean;
   /** The workspace's surfaces beside the document with an icon (`Surface.icon`), to offer as buttons. */
   panelButtons(): { feature: string; id: string; label: string; keys?: string; icon: FileIcon }[];
   /** One of `panelButtons` pressed: its surface opened, or asked again where it is open. */
@@ -242,6 +248,13 @@ export interface NavigationRegion {
   navigationHidden(): boolean;
   /** The keys that hide navigation and show it again ('Mod-\\'), as key bindings write them. */
   navigationKeys(): string;
+  /**
+   * Whether the core draws the button that puts navigation away and shows it again, in the window's row above it
+   * (0514): navigation then draws none of its own. It changes with the window's width (`onChange` says so). Absent, a
+   * core that does not: navigation draws its own.
+   * @since shell.surfaces 2.1
+   */
+  navigationButton?(): boolean;
 }
 
 /**

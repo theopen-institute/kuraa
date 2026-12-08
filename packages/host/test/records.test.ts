@@ -903,13 +903,13 @@ describe('a device and its records', () => {
       const lostAt = Date.now();
       // Bo's device, stolen, makes a secret dated ahead before its revocation reaches the others.
       await a.id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: lostAt + 5 * 60_000 }, bo)]);
-      expect(await a.id.secretSince(lostAt)).toBe(true);
+      expect(await a.id.secretSince({ at: lostAt })).toBe(true);
       // Out: his secret no longer counts as one made since, so the others make it anew (Peers.lostHere).
       await a.id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
       expect(await a.id.removed()).toContain(hex(bo));
-      expect(await a.id.secretSince(lostAt)).toBe(false);
+      expect(await a.id.secretSince({ at: lostAt })).toBe(false);
       await a.id.newSecret();
-      expect(await a.id.secretSince(lostAt)).toBe(true);
+      expect(await a.id.secretSince({ at: lostAt })).toBe(true);
     });
 
     it('made while in and held by all is replaced by the remover’s, as ever, in either order', async () => {

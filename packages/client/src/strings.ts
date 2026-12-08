@@ -249,6 +249,17 @@ export const S = {
     openFolder: 'Open a folder…',
     /** The quiet button where navigation was, while it is hidden (0168): the sidebar, or another surface (0424). */
     showNavigation: 'Show navigation',
+    /** The window's row (0514): the button that puts navigation away, at the row's part over it. */
+    hideNavigation: 'Hide navigation',
+    /** In the window's row (0514), while an update waits: pressed, what it is is said again. */
+    updateReadySign: 'Update ready',
+    updateReadySignTip: (version: string) => `Kuraa ${version} is ready: restart to put it in place`,
+    updateHeldSign: 'Update waiting',
+    updateHeldSignTip: (version: string) => `Kuraa ${version} is out, held for your servers`,
+    /** Who else has the open document open, in the window's row (0514). */
+    hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
+    /** Whose window this is, where several people are signed in on this computer (0479), in its row (0514). */
+    whoseWindow: (name: string) => `${name}’s window: Settings › You`,
     /** The page alone (0120) left, on a touch screen, where there is no Escape key (0349). */
     leavePageAlone: 'Done',
     leavePageAloneLabel: 'Show everything again',
@@ -656,6 +667,9 @@ export const S = {
 
   tree: {
     label: 'Files',
+    /** New file or New folder where you may not make one (0508). */
+    mayNotMake: 'You can read this workspace, but not add to it.',
+    mayNotMakeIn: (folder: string) => `You can’t add files to ${folder}.`,
     newFile: 'New file',
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} ${paths.length === 1 ? 'still points' : 'still point'} to the old place: ${paths.length === 1 ? 'it is' : 'they are'} not yours to change.`,
     newFileMenu: (where: string) => `New file${where}…`,
@@ -736,6 +750,8 @@ export const S = {
   },
 
   addFiles: {
+    /** Files dropped, added or pasted where you may not make one (0508). */
+    mayNot: (folder: string) => (folder ? `Nothing was added: you can’t add files to ${folder}.` : 'Nothing was added: you can read this workspace, but not add to it.'),
     tooLarge: 'it is larger than 50 MB.',
     tooMany: (most: number) => `Nothing was added: more than ${most.toLocaleString()} files at once. Copy a folder that large into the workspace’s folder instead.`,
     title: (n: number) => (n === 1 ? 'Add a large file' : `Add ${n.toLocaleString()} files`),
@@ -885,6 +901,17 @@ export const S = {
     title: (workspace: string) => `Invite people to ${workspace}`,
     label: 'Invite people',
     about: 'Whoever joins can read and change everything in this workspace. Share links only with people you trust.',
+    /** With Can only read chosen (0508). */
+    aboutReading: 'Whoever joins can read everything in this workspace, and comment, but change nothing. Share links only with people you trust.',
+    /** What whoever joins may do (0508): change everything, or only read. */
+    whatTheyDo: 'What they can do',
+    canChange: 'Read and change',
+    onlyRead: 'Only read',
+    /** Asked before the first link for someone who only reads, where everyone could change everything until then (0508). */
+    readingFirst: 'From now on, only the people in this workspace now, and those you choose, can change it. Whoever joins by a link made before this one can only read, until you let them change things in Settings › Workspace › Permissions.',
+    readingFirstOk: 'Make the link',
+    /** Where the workspace's Default permission says who changes it in a way of its own (0508). */
+    changersSet: 'Who can change this workspace is set by its Default permission, in Settings › Workspace › Permissions.',
     asAdmin: 'Invite as an Administrator',
     adminAbout: 'An administrator can do more than read and change everything: they invite people, remove people and their computers, and say who may change each file or folder. Only the owner makes or unmakes administrators.',
     turnsOn: ' Making one turns on syncing for this workspace.',
@@ -900,7 +927,9 @@ export const S = {
     anyoneAbout: 'Anyone with the link can join, until it expires or you revoke it.',
     until: (when: string) => `until ${when}`,
     noExpiry: 'with no expiry',
-    linkFor: (once: boolean, until: string) => (once ? `The link, for one person, ${until}` : `The link, for anyone with it, ${until}`),
+    /** The link made, for someone to join whenever they like (0515). */
+    later: 'To join later: send them this link',
+    laterAbout: (once: boolean, until: string) => `${once ? 'It lets one person in' : 'It lets in anyone who has it'}, ${until}. They paste it under Add a workspace… › Join from an invite link.`,
     howToUse: 'They add it under Add a workspace… › Join from an invite link.',
     made: 'Links made here',
     /** On the row that opens them: how many still let people in. */
@@ -919,8 +948,18 @@ export const S = {
     making: 'Making…',
     make: 'Make the link',
     another: 'Make another',
-    showWords: 'Show as words',
-    wordsAbout: 'Or read these words out while both computers have Kuraa open. They type them under Add a workspace… › Join from an invite link.',
+    /** The same link as three words, shown as soon as it is made, for someone with Kuraa open now (0515). */
+    now: 'To join right now: read them these words',
+    wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Join from an invite link.',
+    /** Once the words were stopped. */
+    nowAbout: 'Three words to read out, for someone with Kuraa open now.',
+    showWords: 'Show the words',
+    /** The words used (0518): said in their place, then who was let in, once the link's record says. */
+    handed: 'They have the link',
+    handedAbout: 'Their computer is joining the workspace now: it is let in, then copies it.',
+    handedIn: (name: string) => `${name} is in`,
+    handedInAbout: 'Their computer was let in, and is copying the workspace. It opens there once copied.',
+    moreWords: 'Words for someone else',
   },
 
   // Pairing words (0171): a line shown as three words for another computer to type, while both are online.
@@ -1001,6 +1040,13 @@ export const S = {
     startAfreshAbout: 'Or carry on with this copy as your own workspace, history and all.',
     startAfreshAsk: 'Start afresh with this copy as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
     startAfreshButton: 'Start afresh',
+    /** 0504: changes to who is in it and what they may do, not settled for long. */
+    unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
+    unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
+    unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
+    settleAgain: 'Begin settling again…',
+    settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
+    settleAgainButton: 'Begin again',
     noContact: (since: string) => `No other device has connected since ${since}. They may all be offline, or this device may have been removed while it was offline.`,
     renameAsk: 'What should this device be called? Your other devices and everyone in your workspaces will see it.',
     rename: 'Rename this computer…',
@@ -1059,6 +1105,8 @@ export const S = {
   },
 
   access: {
+    /** Above each document, for someone who only reads the workspace (0508): the admins to ask. */
+    onlyReading: (admins: string[]) => `You can read this workspace, and comment, but not change it.${admins.length === 1 ? ` Ask ${admins[0]} if you should.` : admins.length ? ` Ask an admin (${admins.join(', ')}) if you should.` : ''}`,
     readOnly: (by: string[]) => (by.length ? `Only ${list(by)} can change this document. You can read it.` : 'You cannot change this document. You can read it.'),
     notKept: (date: string) => `Your changes of ${date} were not kept: you could not change this document by then. They are in its history.`,
     show: 'Show them',
@@ -1189,6 +1237,25 @@ export const S = {
     clashesAboutAdmin: 'Two changes made at the same time could not both count: the one that gives less counted. Make the other again to have it count.',
     redo: 'Make it again',
     redoTitle: 'Make the change that did not count again, now.',
+    /** Who can change the workspace (0508): everyone, or only those chosen; the rest read, and comment. */
+    changers: 'Who can change things',
+    changersAbout: 'Everyone in the workspace, or only the people you choose. The others can read everything and comment, but whatever they change reaches no one else. Admins can always change things.',
+    everyone: 'Everyone',
+    chosen: 'Only people you choose',
+    canChange: 'Can change',
+    readsOnly: 'Reads only',
+    adminAlways: 'Admins can always change things.',
+    chosenAbout: 'People who join from now on can only read, unless their invite says they can change things.',
+    changersSet: 'Set by the Default permission below.',
+    /** Asked before choosing (0508): no one's say changes yet. */
+    toChosenAsk: 'Choose who can change this workspace? Everyone in it now still can, until you untick them. People who join from now on, by links made before too, can only read until you tick them.',
+    toChosen: 'Choose',
+    toEveryoneAsk: 'Let everyone in this workspace change everything in it, including those who only read now?',
+    toEveryone: 'Let everyone',
+    /** The group of those chosen, wherever it is named (0508), never by its own name. */
+    changersWords: 'whoever can change the workspace',
+    /** The Default permission's row, where it names those chosen. */
+    everythingChosen: 'Changed by the people chosen above, and admins.',
   },
 
   people: {

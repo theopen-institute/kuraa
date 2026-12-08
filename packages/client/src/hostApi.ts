@@ -170,6 +170,8 @@ export class HostApi {
   /** An invite link: for one person (`once`) or anyone, lasting `hours` (null: no expiry). Turns syncing on if it is not. */
   /** Who may change a file (0066). */
   access(path: string) { return this.json<FileAccess>(`/api/access?path=${encodeURIComponent(path)}`); }
+  /** Whether you may make a file in a folder ('' the top), by the rules there (0508); a host from before says nothing: you may. */
+  async mayMake(folder: string) { return (await this.json<{ may?: boolean }>(`/api/access/make?folder=${encodeURIComponent(folder)}`)).may !== false; }
   rules() { return this.json<RulesInfo>('/api/rules'); }
   /** Make a clash's losing change again, on purpose, after both (0078). */
   redoClash(op: string) { return this.json<RulesInfo>(`/api/clashes/${encodeURIComponent(op)}/redo`, { method: 'POST' }); }
@@ -186,7 +188,12 @@ export class HostApi {
   makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${encodeURIComponent(id)}`, { method: 'POST' }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
   removePerson(id: string) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
-  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server' }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
+  /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (the rest reading only). */
+  setChangers(to: 'everyone' | 'chosen') { return this.json<PeopleInfo>('/api/peers/changers', { method: 'POST', body: JSON.stringify({ to }) }); }
+  /** Whether someone may change the workspace, or only read it (0508; an admin's to do). */
+  setChanges(id: string, may: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}/changes`, { method: 'POST', body: JSON.stringify({ may }) }); }
+  /** `changes`: whether whoever joins may change the workspace, or only read it (0508); may, if not said. */
+  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
   revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   /**
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to
@@ -206,6 +213,7 @@ export class HostApi {
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, you its owner. */
   startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }
+  settleAgain() { return this.json<{ ok: boolean }>('/api/peers/settle-again', { method: 'POST' }); }
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.
@@ -263,7 +271,7 @@ export class HostApi {
   approveServer(address: string, code: string, key: string) { return this.json('/api/person/server/approve', { method: 'POST', body: JSON.stringify({ address, code, key }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }
-  runs(path: string) { return this.json<{ runs: RunRecord[]; pending: RunRecord[]; session: RunSessionInfo }>(`/api/runs?path=${encodeURIComponent(path)}`); }
+  runs(path: string) { return this.json<{ runs: RunRecord[]; pending: RunRecord[]; session: RunSessionInfo; asked?: string[] }>(`/api/runs?path=${encodeURIComponent(path)}`); }
   run(req: RunRequest) { return this.json<RunRecord>('/api/runs', { method: 'POST', body: JSON.stringify(req) }); }
   interruptRuns(path: string) { return this.json('/api/runs/interrupt', { method: 'POST', body: JSON.stringify({ path }) }); }
   restartRuns(path: string) { return this.json('/api/runs/restart', { method: 'POST', body: JSON.stringify({ path }) }); }

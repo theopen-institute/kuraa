@@ -6,6 +6,8 @@
   "windows": ["main"],
   "remote": { "urls": ["http://*", "https://*", "http://*:*", "https://*:*"] },
   "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "allow-leave",
     "allow-home",
     "allow-spelling",

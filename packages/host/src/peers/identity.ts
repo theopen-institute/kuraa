@@ -20,7 +20,7 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { judge, policyEntry, readRecord, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { judge, policyEntry, readRecord, recordKey, rekeyOf, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
@@ -28,8 +28,9 @@ import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } 
 import type { KeyPair } from '../keys.js';
 import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
-import { devicesFrom, identitiesOf, person0, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
-import { RecordStore } from './recordStore.js';
+import { devicesFrom, identitiesOf, person0, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
+import { RecordStore, type BaseOrder } from './recordStore.js';
+import { BASE_KINDS, currentSecret, movingOrder, secretAnewSince } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
 
@@ -67,6 +68,12 @@ export const HELD_HERE = 'A server keeps the key that signs for you here, so it 
 
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 const NO_POLICY = 'This workspace has no policy yet';
+
+/** What a record made here (Identity.decide) carries besides its kind and subject. */
+type Decided = { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
+
+/** The kinds of record that say which secret counts (0517): secrets, and the marks the base orders them by. */
+const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
 
 /** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
 const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove', 'held', 'witness']);
@@ -299,6 +306,9 @@ export class Identity {
    * the latest a person's device made, as the records it sent say; where they say
    * none (never made anew since the workspace began), the one the link's maker had.
    * A link that says none (from before 0121) is refused (0453, L6): it would take any.
+   * Or one a person's device made and marked (0517): which of those counts is the
+   * base's order's to say, which a device joining does not have yet; a server
+   * could as well leave the later ones out of the records it sends.
    */
   async secretMatches(list: unknown[], workspace: string, secret: string, link?: InviteLink): Promise<boolean> {
     const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
@@ -307,7 +317,9 @@ export class Identity {
     // None sent (0121): as the link's maker had it (a server that leaves the records out gains nothing).
     if (!made.length) return !!link?.secretHash && secretHashOf(secret) === link.secretHash;
     const latest = made.reduce((a, b) => (b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a));
-    return latest.subject === secret;
+    if (latest.subject === secret) return true;
+    const marked = new Set(records.filter((r) => r.kind === 'rekey' && people.has(r.by)).map((r) => `${r.by}\0${r.subject}`));
+    return made.some((r) => r.subject === secret && marked.has(`${r.by}\0${rekeyOf(r)}`));
   }
 
   /** Whether records a device not known to be in sends could show it is (proven): cheap, before the policy is worked out. */
@@ -543,9 +555,86 @@ export class Identity {
     const name = await this.deviceName();
     const latest = latestBy('signs', self, await this.records());
     if (latest?.subject === hex && latest.name === name) return;
-    // With this device's name (0072): what the others call it.
-    await this.decide('signs', hex, { proof: sign(signsMessage(self), key), name });
+    // With this device's name (0072): what the others call it; and its log in the base, as it said (0504).
+    await this.decide('signs', hex, { proof: sign(signsMessage(self), key), name, ...(latest?.writer ? { writer: latest.writer } : {}) });
   }
+
+  /**
+   * Say this device's log in the workspace's base (0504): its `signs` again, naming it, so that it writes there once it
+   * is in. Nothing where it already says so, or where this device signs with no key yet.
+   */
+  async nameWriter(writer: string): Promise<void> {
+    if (!(await this.workspace())) return;
+    const self = (await this.deviceKey()).publicKey.toString('hex');
+    const latest = latestBy('signs', self, await this.records());
+    if (!latest || latest.writer === writer) return;
+    await this.decide('signs', latest.subject, { proof: latest.proof!, ...(latest.name !== undefined ? { name: latest.name } : {}), writer });
+  }
+
+  /**
+   * The workspace's base (0504): the first made by a device of its owner's, or of its founder's (the genesis's admin,
+   * whose device moved it into one); then, each time the owner began settling again (step 4), the one a device of the
+   * owner's made after it, naming it. Null: none yet. No one else's device names it.
+   */
+  async baseRecord(): Promise<MemberRecord | null> {
+    const ws = await this.workspace();
+    const records = await this.records();
+    const made = records.filter((r) => r.kind === 'base' && r.workspace === ws?.id);
+    if (!made.length) return null;
+    const pin = await this.pin();
+    const founders = records.find((r) => r.kind === 'policy' && r.subject === pin && r.op?.t === 'genesis')?.op;
+    const owner = (await this.policy(records)).owner;
+    const w = this.who(records);
+    const personOf = (device: string) => {
+      const key = latestBy('signs', device, records)?.subject;
+      return key ? (w.personOf.get(key)?.key ?? null) : null;
+    };
+    const first = (list: MemberRecord[]) => list.sort((a, b) => a.at - b.at || (a.sig < b.sig ? -1 : 1))[0];
+    const ofOwner = (r: MemberRecord) => !!owner && personOf(r.by) === owner;
+    let at = first(made.filter((r) => !r.previous && (ofOwner(r) || (founders?.t === 'genesis' && founders.admins.includes(personOf(r.by) ?? '')))));
+    for (const seen = new Set<string>(); at && !seen.has(at.subject);) {
+      seen.add(at.subject);
+      const next = first(made.filter((r) => r.previous === at!.subject && ofOwner(r)));
+      if (!next) break;
+      at = next;
+    }
+    return at ?? null;
+  }
+
+  /** The base's order as the host keeping it last wrote it (0504); null, none. */
+  baseOrder(): Promise<BaseOrder | null> {
+    return this.store.order();
+  }
+
+  /**
+   * The base's order, as the host keeping it reads it (0504): written down for every process here, and the records in
+   * it kept with the rest (passed on by gossip as any, so a device not yet writing has them). Returns those new here.
+   */
+  takeFromBase(read: () => Promise<BaseOrder>): Promise<{ order: BaseOrder; kept: MemberRecord[] }> {
+    return this.serial(async () => {
+      // Read here, in turn with records made here (baseWriter): never an order older than one written.
+      const order = await read();
+      await this.store.writeOrder(order);
+      const kept = await this.store.batch(async () => {
+        const out: MemberRecord[] = [];
+        for (const r of order.records) if (await this.store.keepRecord(r)) out.push(r);
+        return out;
+      });
+      for (const r of kept) await this.applyOrLater(r, { rethrow: false, secretLater: true });
+      // Which secret counts follows the order (0517), which may have changed with nothing new kept: always worked out again.
+      await this.applySecret().catch(() => {
+        this.unapplied = true;
+      });
+      return { order, kept };
+    });
+  }
+
+  /**
+   * The base, as the host keeping it lends it (0504): a record of its kinds made here appended at once, where this
+   * device writes, and the order it then has; null where it does not write (the record reaches it through one that
+   * does). A change made here takes effect here at once.
+   */
+  baseWriter: ((list: MemberRecord[]) => Promise<BaseOrder | null>) | null = null;
 
   /** Put an identity's events on record in this workspace (those not yet), so every device can follow its keys. */
   async publishIdentity(events: KeyEvent[]): Promise<void> {
@@ -688,10 +777,12 @@ export class Identity {
     const old = await this.policy();
     const perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     const spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'link', 'revoke-link'];
+    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'rekey', 'link', 'revoke-link', 'base'];
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
       await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
+      // The base and its order too (0504): the workspace's policy begins again, in a base of its own.
+      await this.store.forgetOrder();
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
       await rm(this.inviting.linksFile, { force: true });
@@ -719,9 +810,13 @@ export class Identity {
     // Nothing in it depends on this computer's clock.
     // By the records it is worked out from alone (0099): operations, and who people are (their logs, vouches and
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    // From the base's order where there is one (0504): what is in it alone counts, each judged where it fell.
+    const ordered = await this.inOrder(records, ws?.id ?? '', pin);
+    const inOrder = !!ordered;
+    const from = ordered ?? records;
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${inOrder ? 'order' : ''}\0`).update(from.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) return this.policyMemo.policy;
-    const policy = this.evaluatePolicy(records, ws?.id ?? '', pin);
+    const policy = inOrder ? Promise.resolve(policyInOrder(from, ws?.id ?? '', pin)) : this.evaluatePolicy(records, ws?.id ?? '', pin);
     this.policyMemo = { key, policy };
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;
@@ -730,6 +825,19 @@ export class Identity {
   }
 
   private policyMemo: { key: string; policy: Promise<Policy> } | null = null;
+
+  /**
+   * The records in the base's order (0504), and after it what has come here that is not in it yet (no device here
+   * writes yet, or none that writes has appended it), placed as a workspace from before moves (movingOrder): a change
+   * takes effect as it arrives, and is put in its place in the order once there. Null: no order here that begins with
+   * this workspace's genesis (no base yet, a device still joining).
+   */
+  private async inOrder(records: MemberRecord[], workspace: string, pin: string | null): Promise<MemberRecord[] | null> {
+    const order = await this.store.order();
+    if (!pin || !order?.records.some((r) => r.subject === pin)) return null;
+    const inIt = new Set(order.records.map(recordKey));
+    return [...order.records, ...movingOrder(records.filter((r) => !inIt.has(recordKey(r))), workspace)];
+  }
 
   /** The policy records make under a genesis; none pinned, no policy yet. */
   private async evaluatePolicy(records: MemberRecord[], workspace: string, pin: string | null): Promise<Policy> {
@@ -1083,6 +1191,8 @@ export class Identity {
       // A device that may come back (0433): what it says of its new key and its person's vouch is taken (judge).
       back,
       ...(await this.managers()),
+      // Records dated ahead of this device's clock wait (FUTURE_MS).
+      now: this.clock(),
     };
   }
 
@@ -1138,12 +1248,14 @@ export class Identity {
   }
 
   /**
-   * The workspace's secret as the latest record of it says (made anew when a device is removed), into the config; null
-   * if none says. Not a record made by a device now out (0136): a device does not take one from a device out (judge),
-   * but one taken while its maker was in stayed the latest where it was dated after the remover's, so a device that
-   * held it went on being found by a secret the removed one made, apart from those that never took it. Whoever
-   * removes a device makes the secret anew, so there is a later one of someone in; worked out again whenever who is
-   * out may have changed (takeNow, apply).
+   * The workspace's secret as the records say (made anew when a device is removed), into the config; none if none says.
+   * Which one, the base's order says (0517, policyOrder.ts, currentSecret): the one the last mark of a device not out
+   * names, once its record is here; where there is no order, the latest by its maker's clock. By the clock alone, a
+   * device whose clock ran ahead made a secret that stayed the latest after a later removal's, which the device removed
+   * knew. Not a record made by a device now out (0136): a device does not take one from a device out (judge), but one
+   * taken while its maker was in stayed current, so a device that held it went on being found by a secret the removed
+   * one made. Whoever removes a device makes the secret anew; worked out again whenever who is out, or the order, may
+   * have changed (takeNow, apply, takeFromBase).
    */
   private async applySecret(): Promise<void> {
     const ws = await this.workspace();
@@ -1151,39 +1263,48 @@ export class Identity {
     const records = await this.records();
     if (!records.some((r) => r.kind === 'secret' && r.workspace === ws.id)) return;
     const { out } = await this.devices();
-    let latest: MemberRecord | undefined;
-    for (const r of records) if (r.kind === 'secret' && r.workspace === ws.id && !out.has(r.by) && (!latest || r.at > latest.at || (r.at === latest.at && r.sig > latest.sig))) latest = r;
-    if (latest && latest.subject !== ws.secret) {
+    const current = currentSecret(records, ws.id, out, await this.inOrder(records, ws.id, await this.pin()));
+    if (current && current.subject !== ws.secret) {
       await this.settings.closeConfig();
-      await this.settings.write((g) => g.setSetting('kuraa.secret', latest.subject));
+      await this.settings.write((g) => g.setSetting('kuraa.secret', current.subject));
     }
   }
 
   /**
-   * Whether the workspace's secret was made anew at or after `at` by a device still in (0473 M7): one a device now out
-   * made, dated ahead before its key's revocation reached the others (a stolen device's), says nothing, as applySecret
-   * passes it over too.
+   * Whether the workspace's secret was made anew after a key's revocation (`revocation`, as lost: Peers.lostHere) by a
+   * device still in (0473 M7, 0517): in the base's order, a mark after it; with no order, one dated at or after it.
+   * One a device now out made, dated ahead before its key's revocation reached the others (a stolen device's), says
+   * nothing, as applySecret passes it over too.
    */
-  async secretSince(at: number): Promise<boolean> {
+  async secretSince(revocation: Pick<MemberRecord, 'at'> & { sig?: string }): Promise<boolean> {
     const ws = await this.workspace();
     const records = await this.records();
     const { out } = await this.devices(records);
-    return records.some((r) => r.kind === 'secret' && (!ws || r.workspace === ws.id) && !out.has(r.by) && r.at >= at);
+    return secretAnewSince(records, ws?.id ?? '', out, await this.inOrder(records, ws?.id ?? '', await this.pin()), revocation);
   }
 
   /**
    * Make the workspace's secret anew, on record (passed on to the members, never
    * to a removed device): devices find each other by it, so a device removed,
    * which knew the old one, can no longer find them. The new one is the secret
-   * from now on, here and on each member as the record reaches it.
+   * from now on, here and on each member as the record reaches it. With it, in the
+   * same step, the mark that it was made (0517: `rekey`, naming its record, not
+   * the secret), which the base orders, and whose place there makes it count.
    */
   async newSecret(): Promise<string> {
     const secret = randomBytes(32).toString('hex');
-    // The latest counts: later than any on record, even if this computer's clock is behind (0071).
-    const latest = Math.max(0, ...(await this.records()).filter((r) => r.kind === 'secret').map((r) => r.at));
-    await this.decide('secret', secret, { at: Math.max(Date.now(), latest + 1) });
+    await this.serial(() => this.store.batch(async () => {
+      // The latest counts where there is no order yet: later than any on record, even if this computer's clock is behind (0071).
+      const latest = Math.max(0, ...(await this.records()).filter((r) => r.kind === 'secret').map((r) => r.at));
+      const at = Math.max(this.clock(), latest + 1);
+      const made = await this.decideNow('secret', secret, { at });
+      await this.decideNow('rekey', rekeyOf(made), { at });
+    }));
     return secret;
   }
+
+  /** This device's clock (ms), for when the secret is made and for judging records dated ahead: a test's to set. */
+  clock: () => number = () => Date.now();
 
   /** The topics of the invite links members made that still let people in (inviting.ts, linkTopics). */
   linkTopics(now = Date.now()): Promise<{ topics: string[]; next: number }> {
@@ -1205,8 +1326,8 @@ export class Identity {
     // Pairings from before say nothing now (0072); removals from before still count.
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
     else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
-    // The secret, or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
-    if (!o.secretLater && (r.kind === 'secret' || CHANGES_WHO.has(r.kind))) await this.applySecret();
+    // The secret, its mark (0517), or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
+    if (!o.secretLater && (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
 
@@ -1214,17 +1335,22 @@ export class Identity {
    * A change this device makes: signed with its key, kept, applied here, and
    * passed on. Any member may make one, and every other takes it (records.ts, judge).
    */
-  decide(kind: RecordKind, subject: string, extra: { held?: true; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true } = {}): Promise<MemberRecord> {
-    return this.serial(async () => {
-      const ws = await this.workspace();
-      if (!ws) throw new Error('This repository is not a workspace shared between devices');
-      if (this.unapplied) await this.reconcileNow();
-      const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, await this.deviceKey());
-      await this.store.keepRecord(r);
-      await this.applyOrLater(r, { rethrow: true });
-      await this.syncRemotesOrLater();
-      return r;
-    });
+  decide(kind: RecordKind, subject: string, extra: Decided = {}): Promise<MemberRecord> {
+    return this.serial(() => this.decideNow(kind, subject, extra));
+  }
+
+  /** decide, in turn already (serial). */
+  private async decideNow(kind: RecordKind, subject: string, extra: Decided = {}): Promise<MemberRecord> {
+    const ws = await this.workspace();
+    if (!ws) throw new Error('This repository is not a workspace shared between devices');
+    if (this.unapplied) await this.reconcileNow();
+    const r = signRecord({ kind, workspace: ws.id, subject, ...extra }, await this.deviceKey());
+    await this.store.keepRecord(r);
+    await this.applyOrLater(r, { rethrow: true });
+    const order = this.baseWriter && BASE_KINDS.has(kind) ? await this.baseWriter([r]) : null;
+    if (order) await this.store.writeOrder(order);
+    await this.syncRemotesOrLater();
+    return r;
   }
 
   /**
@@ -1248,6 +1374,10 @@ export class Identity {
           return [];
         }
       });
+      // Into the base at once, where this device writes (0504): what it takes counts here as it did before.
+      const ofBase = taken.filter((r) => BASE_KINDS.has(r.kind));
+      const order = this.baseWriter && ofBase.length ? await this.baseWriter(ofBase) : null;
+      if (order) await this.store.writeOrder(order);
       return taken;
     });
   }
@@ -1300,8 +1430,8 @@ export class Identity {
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.store.keepRecord(r))) continue;
-          // The secret, and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
-          if (r.kind === 'secret' || CHANGES_WHO.has(r.kind)) secret = true;
+          // The secret, its mark (0517), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
+          if (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind)) secret = true;
           await this.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.
           if (CHANGES_WHO.has(r.kind)) stale = true;

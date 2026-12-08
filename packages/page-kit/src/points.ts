@@ -39,8 +39,10 @@ export const POINTS = Object.freeze({
   // `o.chosen`), and each view's `scope` in `views()` (0429). 1.2: that menu with the workspaces alone (`o.workspacesOnly`).
   // 2.0 (0434 §5): without the editor's views (`SurfaceFrame.editor`, `SurfaceDocument.view()`), now
   // `kuraa.prosemirror`'s; 1.2 served (SERVED), a component naming it given them as before
-  // (src/translate/shell-surfaces-1.ts).
-  'shell.surfaces': '2.0', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
+  // (src/translate/shell-surfaces-1.ts). 2.1: whether the person may make a file where ＋ makes it
+  // (`NavigationRegion.mayMakeHere`, 0508), and whether the core draws navigation's button in the window's row
+  // (`NavigationRegion.navigationButton`, 0514).
+  'shell.surfaces': '2.1', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,
@@ -96,8 +98,8 @@ export const POINTS = Object.freeze({
   // naming it given the module as before (src/translate/kuraa-formats-1.ts).
   'kuraa.formats': '2.0', // service point
   // kuraa.blocks 1.1 (0475): what a renderer needs downloaded (`needs`, `fetch`), and a block changed from its drawing
-  // (`edit`).
-  'kuraa.blocks': '1.1', // service point
+  // (`edit`). 1.2 (0510): the languages the renderers draw (`languages`).
+  'kuraa.blocks': '1.2', // service point
   // Your personal backups of the open workspace (0422: `BackupService`), a panel's; the kinds contributed to the core
   // are host-kit's `kuraa.backup-kinds` (0434 §5).
   'kuraa.backups': '1.0', // service point

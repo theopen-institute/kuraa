@@ -23,6 +23,7 @@ import { LINKED_DOCUMENTS_SERVICE, type WorkspaceContext, type Json, type Outsid
 import { byView, fieldIn, fieldNames, isOwnFileName, kuraaField, linkerFields, linkerOf, pathForTitle, UNLINKED, whose, writingFields, type Linker } from '@kuraa-writer/feature-kit/workspace';
 import type { Capture, DeviceCaptures, DeviceConnections, DrawnDocument, PageTextEdit } from './contract.js';
 import { readBody, textEdit, type Base, type Style } from './notebookText.js';
+import { restAfterFailures } from './rest.js';
 
 /** The header field naming a device's notebook a document is linked to (0207: Kuraa's own). */
 export const notebookField = (device: string) => kuraaField(`${device}-notebook`);
@@ -272,9 +273,8 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
    */
   const touched = new Set<string>();
   let everything = true;
-  /** Rounds in a row where a notebook failed, and until when the clock's rounds rest (0287). */
-  let failedRounds = 0;
-  let restUntil = 0;
+  /** How the clock's rounds rest after rounds where a notebook failed (0287). */
+  const rest = restAfterFailures(NOTEBOOK_REST);
   /** Every notebook linked in the workspace that this person keeps, kept in step once (a round going is waited for). */
   const sync = (): Promise<void> => {
     if (running) return running;
@@ -328,8 +328,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
         }
       }
       // The device failing (reMarkable asking Kuraa to slow down, 0287): the clock's rounds rest a while.
-      failedRounds = failed ? failedRounds + 1 : 0;
-      restUntil = failed ? Date.now() + Math.min(NOTEBOOK_REST.first * 2 ** (failedRounds - 1), NOTEBOOK_REST.most) : 0;
+      rest.after(failed);
       await writeStore(links);
     })().finally(() => {
       running = null;
@@ -411,7 +410,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       const asked = news;
       news = false;
       if (!devices()) return;
-      if (!asked && Date.now() < restUntil) return;
+      if (!asked && rest.resting()) return;
       for (const fn of rounds) fn();
       // The folder links first (0465): what they bring in, move or take away, then every notebook kept in step.
       if (folders) await folders.round().catch((e: Error) => ctx.log(`could not keep linked folders in step: ${e.message}`));

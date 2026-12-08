@@ -35,10 +35,10 @@ import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'n
 import { cp, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { deviceLabel, unnamedDevice } from './peers/config.js';
-import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { connect } from 'node:net';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { HostFeatures, knownFeatures } from './features.js';
@@ -69,7 +69,7 @@ import type { KeyPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
-import { startHost, joinWorkspace, copyFromDevice, type RunningHost } from './index.js';
+import { startHost, joinWorkspace, copyFromDevice, type KeptHost } from './index.js';
 import { copyFromBackup, Unreached } from './peers/join.js';
 import { NON_INTERACTIVE } from './git.js';
 import { runProviders, type RunProviders } from './run-providers.js';
@@ -420,7 +420,7 @@ export function slugOf(name: string): string {
 
 export class Hub {
   private entries: Entry[] = [];
-  private readonly hosts = new Map<string, RunningHost>();
+  private readonly hosts = new Map<string, KeptHost>();
   /** Your settings' workspace (0205), where this hub keeps it; on no list, at no address. */
   private you: YouKeeper | null = null;
   /** The workspaces you are in, listed in your settings for your other computers (0376), where this hub keeps them. */
@@ -441,9 +441,9 @@ export class Hub {
   readonly token: string;
   private rootDir: string;
   private readonly registry: string;
-  /** WebSockets passed through to workspaces, and those waiting for theirs to open: closed with the hub (the server does not track them). */
-  private readonly tunnels = new Set<import('node:net').Socket>();
-  /** Closing: no WebSocket passed through from now on. */
+  /** WebSockets handed to workspaces, and those waiting for theirs to open: closed with the hub (the server does not track them). */
+  private readonly sockets = new Set<import('node:net').Socket>();
+  /** Closing: no WebSocket handed on from now on. */
   private closing = false;
   /** Its person's folder, on a device several people use (0402): their devices let go of as it stops. */
   private readonly personDir: string | null;
@@ -1202,6 +1202,9 @@ export class Hub {
       youJoin: async (src) => this.you?.join(src),
       deviceName: async () => (await this.deviceName()).name,
       peers: this.peerOptions(),
+      // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
+      // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
+      ...(this.opaque ? { opaque: this.opaque } : {}),
     };
     return { options, log: (m: string) => this.log(m) } as unknown as Host;
   }
@@ -1347,7 +1350,9 @@ export class Hub {
         // A server's (0099): nothing edits its folders.
         ...(this.o.server ? { watchFiles: false } : {}),
         // A server's (0099): an access code of its own, told to no one (nothing is passed to it: headless).
-        token: this.o.server ? undefined : this.token, host: '127.0.0.1', port: 0, requests: this.gate, peers, log: (m) => this.log(`[${e.id}] ${m}`),
+        token: this.o.server ? undefined : this.token, requests: this.gate,
+        // Handed what is asked of it by the hub, in this process: on no port of its own (0497).
+        listens: false, peers, log: (m) => this.log(`[${e.id}] ${m}`),
         // The list says what the workspace calls itself (0061), and keeps it for when it is not open.
         onName: (name) => this.named(e, name),
         // People may invite others to a hub's workspaces from the app (every member has the same say, 0038);
@@ -2429,7 +2434,7 @@ export class Hub {
   }
 
   /** The host of a workspace, by id. */
-  hostOf(id: string): RunningHost | undefined {
+  hostOf(id: string): KeptHost | undefined {
     return this.hosts.get(id);
   }
 
@@ -2447,7 +2452,7 @@ export class Hub {
         if (!sameToken(tokenOf(req), this.token)) return send(res, 401, { error: 'Unauthorized' });
         return await this.serverApi(req, res, url);
       }
-      if (w) return this.proxy(req, res, w[1]!, `${w[2] ?? '/'}${url.search}`);
+      if (w) return this.pass(req, res, w[1]!, `${w[2] ?? '/'}${url.search}`);
       if (url.pathname.startsWith('/hub/api/')) {
         corsHeaders(req, res, this.gate);
         if (req.method === 'OPTIONS') {
@@ -3058,12 +3063,12 @@ export class Hub {
     return { host: h.host, name: e.name };
   }
 
-  /** Pass a request to a workspace's host, as if it had come to it. */
-  private proxy(req: IncomingMessage, res: ServerResponse, id: string, path: string, held?: Buffer): void {
+  /** Hand a request to a workspace's host, in this process (0497): at its own path, as if it had come to its port. */
+  private pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void {
     const h = this.hosts.get(id);
-    // Still opening (0103): passed on once the workspace has opened, or told why it could not. Its body read meanwhile
-    // and passed on whole: under Bare (a phone's host, 0275) a request no one reads is let go of, and one piped once it
-    // has ended never ends the request it is piped into.
+    // Still opening (0103): handed on once the workspace has opened, or told why it could not. Its body read meanwhile
+    // and handed on whole, in a request of its own (heldRequest): under Bare (a phone's host, 0275) a request no one
+    // reads as it ends is let go of, and whoever reads it after never hears it end.
     const opening = this.opening.get(id);
     if (!h && opening) {
       const parts: Buffer[] = [];
@@ -3073,34 +3078,17 @@ export class Hub {
         req.once('close', () => done(Buffer.concat(parts)));
       });
       return void Promise.all([opening, body]).then(([, b]) => {
-        if (!res.destroyed) this.proxy(req, res, id, path, b);
+        if (!res.destroyed) this.pass(heldRequest(req, b), res, id, path);
       });
     }
     if (!h) return send(res, this.entries.some((e) => e.id === id) ? 503 : 404, { error: this.errors.get(id) ?? `No workspace ${id}` });
-    const target = new URL(h.url);
-    const out = request({ host: target.hostname, port: target.port, method: req.method, path, headers: req.headers }, (answer) => {
-      res.writeHead(answer.statusCode ?? 502, answer.headers);
-      answer.pipe(res);
-      // The workspace's answer cut off part way: so is the client's, which would otherwise wait for the rest for ever.
-      answer.on('aborted', () => res.destroy());
-      answer.on('error', () => res.destroy());
-    });
-    out.on('error', (e) => {
-      if (res.destroyed || res.writableEnded) return;
-      if (!res.headersSent) send(res, 502, { error: e.message });
-      else res.destroy();
-    });
-    // The client gone (a clone cancelled, a page left with a long poll open): so is the request to the workspace, whose
-    // work for it (git's http-backend, a format service's poll) stops then, not when it would have finished.
-    res.on('close', () => {
-      if (!res.writableFinished) out.destroy();
-    });
-    req.on('aborted', () => out.destroy());
-    if (held) out.end(held);
-    else req.pipe(out);
+    // The same request and answer: a client gone (a clone cancelled, a page left with a long poll open) is the
+    // workspace's to hear, and its work for it (git's http-backend, a format service's poll) stops then.
+    req.url = path;
+    h.host.answer(req, res);
   }
 
-  /** WebSockets (a workspace's rooms): the upgrade request, rewritten, then the bytes both ways. */
+  /** WebSockets (a workspace's rooms, its change feed): handed to its host, in this process (0497), at its own path. */
   private upgrade(req: IncomingMessage, socket: import('node:net').Socket, head: Buffer): void {
     const url = requestUrl(req);
     if (!url) return void socket.destroy();
@@ -3111,43 +3099,25 @@ export class Hub {
     }
     const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
     const h = w && this.hosts.get(w[1]!);
-    // Still opening (0103): let in once it has opened. Kept with the tunnels meanwhile, so that closing ends it: one
-    // passed through after close() began would hold its server's closing, and with it the hub's, until the page let go
-    // (a seat started again as a browser signed in, its request waiting with it: 0174).
+    // Still opening (0103): let in once it has opened. Kept with the others meanwhile, so that closing ends it: one
+    // handed on after close() began would hold its host's closing, and with it the hub's, until the page let go (a seat
+    // started again as a browser signed in, its request waiting with it: 0174).
     const opening = w && !h && !this.o.server ? this.opening.get(w[1]!) : undefined;
     if (opening && !this.closing) {
-      this.tunnels.add(socket);
+      this.sockets.add(socket);
+      // A client gone while it waits: no one else listens for its error yet.
+      socket.on('error', () => socket.destroy());
       return void opening.then(() => {
-        this.tunnels.delete(socket);
+        this.sockets.delete(socket);
         if (!socket.destroyed) this.upgrade(req, socket, head);
       });
     }
     // A server is headless (0099): no rooms for anyone. Nor a hub closing.
     if (this.o.server || this.closing || !h || !upgradeAllowed(req, this.gate)) return void socket.destroy();
-    const target = new URL(h.url);
-    const upstream = connect(Number(target.port), target.hostname, () => {
-      const lines = [`${req.method} ${w[2]}${url.search} HTTP/${req.httpVersion}`];
-      // As sent, where Node keeps them (rawHeaders); under Bare (a phone's host, 0275), whose requests have no
-      // rawHeaders, from its headers, each value of a repeated one on a line of its own.
-      if (req.rawHeaders) for (let i = 0; i < req.rawHeaders.length; i += 2) lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
-      else for (const [k, v] of Object.entries(req.headers)) for (const one of [v ?? []].flat()) lines.push(`${k}: ${one}`);
-      upstream.write(`${lines.join('\r\n')}\r\n\r\n`);
-      if (head.length) upstream.write(head);
-      upstream.pipe(socket);
-      socket.pipe(upstream);
-    });
-    this.tunnels.add(socket);
-    this.tunnels.add(upstream);
-    const end = () => {
-      upstream.destroy();
-      socket.destroy();
-      this.tunnels.delete(socket);
-      this.tunnels.delete(upstream);
-    };
-    upstream.on('error', end);
-    socket.on('error', end);
-    upstream.on('close', end);
-    socket.on('close', end);
+    this.sockets.add(socket);
+    socket.once('close', () => this.sockets.delete(socket));
+    req.url = `${w[2]}${url.search}`;
+    h.host.take(req, socket, head);
   }
 
   /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
@@ -3336,8 +3306,8 @@ export class Hub {
     this.sendTimers.clear();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
-    for (const s of this.tunnels) s.destroy();
-    this.tunnels.clear();
+    for (const s of this.sockets) s.destroy();
+    this.sockets.clear();
     await closed;
     // A workspace still opening is let finish, and closed with the others; your identity being named, too.
     await this.opened();
@@ -3386,6 +3356,24 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   const hub = new Hub(hosts ? { ...options, hosts } : options);
   hub.watchComponents(dev);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
+}
+
+/**
+ * A request whose body was read while its workspace opened (0103), made again for the workspace's host to read: its
+ * method, headers and socket, its body whole. What a host reads of a request (`for await`, a pipe, `data`) it reads of
+ * this; its client gone, it hears from the answer, as ever.
+ */
+function heldRequest(req: IncomingMessage, body: Buffer): IncomingMessage {
+  return Object.assign(Readable.from(body.length ? [body] : []), {
+    method: req.method,
+    url: req.url,
+    headers: req.headers,
+    rawHeaders: req.rawHeaders,
+    httpVersion: req.httpVersion,
+    socket: req.socket,
+    complete: true,
+    aborted: false,
+  }) as unknown as IncomingMessage;
 }
 
 /** A folder in `parent` called `name`, or `name 2`, `name 3`… if there is one already. */

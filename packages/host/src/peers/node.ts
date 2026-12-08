@@ -41,6 +41,7 @@ import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
+import { BaseKeeper, type Settling } from './baseKeeper.js';
 import { Gossip, MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
@@ -70,6 +71,12 @@ export interface NodeOptions {
   ticket?: string;
   /** Joining: any device the link's maker vouches for lets this one in. */
   joining?: boolean;
+  /**
+   * Copying a workspace of yours from another device (copyFromDevice, 0376): no base opened or made (0504) until it
+   * goes on as its host's (becomeMember), by when it holds the workspace's records, the `base` record among them. An
+   * owner's device copying one otherwise made a base of its own before that record came.
+   */
+  copying?: boolean;
   /**
    * Joining by a link that does not carry the workspace's secret (0050): the
    * workspace, the topic to look its members up by, and the devices to dial
@@ -243,6 +250,8 @@ export class PeerNode {
   private readonly hellos: Hellos;
   /** Who is in, passed on between devices (gossip.ts). */
   private readonly gossiping: Gossip;
+  /** The workspace's base (0504): its policy settled, carried over the links let in. */
+  private readonly keeping: BaseKeeper;
   /** Who may do what, as the records said when the members last changed (access.ts). */
   private readonly access: Access;
   /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
@@ -449,6 +458,14 @@ export class PeerNode {
       helloFor: (link, same) => this.helloFor(link, same),
       members: () => this.events.members?.(),
     });
+    this.keeping = new BaseKeeper({
+      identity: this.identity,
+      stateDir: o.stateDir,
+      self: () => this.myKey,
+      changed: (before, taken) => this.gossiping.changed(before, taken),
+      links: () => [...this.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.ws.id),
+      log: (m) => this.o.log(m),
+    });
     // The topics this device is on, and what choosing them reaches of this node.
     this.announcing = new Announcing({
       swarm: () => this.swarm,
@@ -572,6 +589,16 @@ export class PeerNode {
     });
   }
 
+  /** How far the workspace's policy has settled here (0504), null with no base yet. */
+  get settling(): Settling | null {
+    return this.keeping.settling;
+  }
+
+  /** Begin settling again, in a new base carrying on from this one (0504, step 4): the owner's. */
+  settleAgain(): Promise<void> {
+    return this.keeping.beginAgain();
+  }
+
   get myKey(): string {
     return this.key.publicKey.toString('hex');
   }
@@ -617,6 +644,8 @@ export class PeerNode {
       await this.close();
       return;
     }
+    // The workspace's base, opened, or made on its owner's device (0504): not waited for.
+    this.keepBase();
     await this.bridge.start();
     await this.hintsStore.read();
     if (this.closing) return;
@@ -870,7 +899,7 @@ export class PeerNode {
    * device was being let in are answered now, as a member.
    */
   async becomeMember(o: MemberOptions, events: NodeEvents): Promise<void> {
-    Object.assign(this.o, o, { joining: false, ticket: undefined });
+    Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
     await this.self.syncPerson();
     // The members the join learned of: just paired, so dialled.
@@ -1208,8 +1237,15 @@ export class PeerNode {
   private readonly hellosWaiting = new WeakMap<PeerLink, number>();
 
   /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on (gossip.ts, takeRecords). */
-  private takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
-    return this.gossiping.takeRecords(link, records);
+  private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
+    await this.gossiping.takeRecords(link, records);
+    this.keepBase();
+  }
+
+  /** The base opened, or made, and given the records it lacks (0504): after records taken or made here. */
+  private keepBase(): void {
+    // Not while joining, nor copying: the host that starts after opens it (one program at a time holds a base).
+    if (!this.closing && !this.o.joining && !this.o.copying) void this.keeping.ensure().catch((e: Error) => this.logUnlessClosing(e));
   }
 
   private async heard(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
@@ -1386,6 +1422,7 @@ export class PeerNode {
     link.spaces = readHeads(h.spaces);
     link.data = readData(h.data);
     if (same) await this.gossiping.asked(link, { gossip: true });
+    if (same) this.keeping.carry(link);
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
     if (same && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
@@ -1504,6 +1541,7 @@ export class PeerNode {
    * one) the records taken or made here since, and a new hello (gossip.ts, membersChanged).
    */
   membersChanged(except?: PeerLink): Promise<void> {
+    this.keepBase();
     return this.gossiping.membersChanged(except);
   }
 
@@ -1620,6 +1658,7 @@ export class PeerNode {
     this.announcing.close();
     this.transfer.close();
     this.connections.close();
+    await this.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`));
     if (this.key) this.tunnels.unregister();
     await this.local?.close();
     await this.hintsStore.flush();

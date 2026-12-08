@@ -23,10 +23,14 @@ export interface NavigationApp {
   newDocument(): void;
   newDocumentKeys(): string;
   newDocumentIn(): string;
+  /** Whether you may make a file where `newDocument` makes one (0508). */
+  mayMakeHere(): boolean;
   hideNavigation(): void;
   showNavigation(): void;
   navigationHidden(): boolean;
   navigationKeys(): string;
+  /** Whether the window's row has navigation's button (0514). */
+  navigationButton(): boolean;
   search: NavigationRegion['search'];
   mountSearch: NavigationRegion['mountSearch'];
   onSearchAsked: NavigationRegion['onSearchAsked'];
@@ -106,6 +110,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     newDocument: () => app.newDocument(),
     newDocumentKeys: () => app.newDocumentKeys(),
     newDocumentIn: () => app.newDocumentIn(),
+    mayMakeHere: () => app.mayMakeHere(),
     search: () => app.search(),
     mountSearch: (element, field) => app.mountSearch(element, field),
     onSearchAsked: (fn) => app.onSearchAsked(fn),
@@ -118,6 +123,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     showNavigation: () => app.showNavigation(),
     navigationHidden: () => app.navigationHidden(),
     navigationKeys: () => app.navigationKeys(),
+    navigationButton: () => app.navigationButton(),
   };
 }
 

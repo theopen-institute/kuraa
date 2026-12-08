@@ -13,6 +13,15 @@ language) selects the whole block: Delete or Backspace then takes it away, and t
 (Undo brings it back). Backspace in an empty block takes it away too. A block drawn (a Mermaid
 diagram) shows its header once it is clicked.
 
+A plain code block's header says when its kind is likely not what was meant
+([decision 0510](../decisions/0510-a-blocks-kind-cued.md)), to whoever may change the document. In R Markdown, a block
+written ```` ```r ```` shows R and runs nothing: where R runs, its header says **Shown, not run**, with **Make it a chunk**,
+which makes it ```` ```{r} ```` (one step for Undo). A block with more after its language (```` ```r {.numberLines} ````) was
+written to be shown, and is left without the cue. A language nothing knows, a letter or two from one something does
+(```` ```mermiad ````, ```` ```pyhton ````), offers **Did you mean mermaid?**, which puts it right. Words for plain text
+(`text`, `output`, `none`) are known. Plain blocks of any language stay as they are written: they show code, and
+Markdown from elsewhere is full of them.
+
 A `mermaid` block is drawn as its diagram by Mermaid. Most people never draw one, so the desktop app and servers do not
 carry Mermaid ([0492](../decisions/0492-smaller-downloads.md)): the first `mermaid` block offers to **Download** it
 (28 MB from npm's registry, checked against the checksum Kuraa was built with, of which about 5 MB is kept once per computer and listed
@@ -33,7 +42,10 @@ In a shared workspace, outputs reach the other devices too: each device publishe
 outputs on a git ref of its own (`refs/kuraa/data/code/<device>`, the code component's shelf of the device's data, not a branch, never merged, pushed
 to backups or to a personal backup), and the others fetch it. Devices connected with the document
 open are also sent each run as it happens, so it shows there within moments, and a run under way
-on another device shows where ("Running on ada-laptop… 3 s"). An output from
+on another device shows where ("Running on ada-laptop… 3 s"). A run this device asked another to do (a server, or a
+computer that runs code for it: [decision 0368](../decisions/0368-work-sent-to-a-device-that-can-do-it.md)) shows **Stop**, as one
+run here does, queued or under way, and still after the page is loaded again; once the app has started again, it no
+longer can be stopped from here. An output from
 another device says where it ran ("Ada · on ada-laptop · 14:02"); the newest output of a chunk is
 shown, whichever device it came from, dimmed as usual if the code has changed since. Clearing an
 output clears it on every device ([decisions 0058](../decisions/0058-shared-outputs.md),

@@ -22,14 +22,14 @@ import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fetchFonts, fetchPandoc, typstCompiler } from './fetch-render-tools.mjs';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from './host-shared.mjs';
 import { carryGitNative } from '../packages/git-native/build/carry.mjs';
+import { BINDING, NATIVE, nativePackageDir } from './native-addons.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const NATIVE = ['sodium-native', 'udx-native'];
 const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
 
 const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
@@ -55,18 +55,12 @@ const dir = join(out, name);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
 
-/** Where a native package is, as Hyperswarm finds it (through hyperdht). */
-function packageDir(pkg) {
-  const host = createRequire(join(ROOT, 'packages/host/package.json'));
-  return dirname(createRequire(host.resolve('hyperdht')).resolve(`${pkg}/package.json`));
-}
-
 // Native addons load from native/<platform>-<arch>/ beside the bundle, as in the desktop app.
 const nativeAddons = {
   name: 'native-addons',
   setup(b) {
-    b.onLoad({ filter: new RegExp(`[\\\\/](${NATIVE.join('|')})[\\\\/]binding\\.js$`) }, (args) => {
-      const pkg = NATIVE.find((n) => args.path.includes(n));
+    b.onLoad({ filter: BINDING }, (args) => {
+      const pkg = BINDING.exec(args.path)[1];
       return { loader: 'js', contents: `module.exports = require(require('node:path').join(__dirname, 'native', process.platform + '-' + process.arch, ${JSON.stringify(`${pkg}.node`)}));` };
     });
     // Not ONNX Runtime, which runs Kokoro's voices (0254): a server reads aloud for nobody it serves, and its library
@@ -112,7 +106,7 @@ await bundleGitWorker(dir);
 writeHostEntry(dir, 'kuraa-host.mjs', 'kuraa-host-main.mjs');
 for (const pkg of NATIVE) {
   for (const p of PLATFORMS) {
-    const addon = join(packageDir(pkg), 'prebuilds', p, `${pkg}.node`);
+    const addon = join(nativePackageDir(pkg), 'prebuilds', p, `${pkg}.node`);
     if (!existsSync(addon)) throw new Error(`${pkg} has no build for ${p}`);
     mkdirSync(join(dir, 'native', p), { recursive: true });
     cpSync(addon, join(dir, 'native', p, `${pkg}.node`));

@@ -18,7 +18,7 @@ import { lockForProcess } from './processLock.js';
 import { writeAtomic } from './files.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { HostTimings } from './host.js';
-import { startHost, type RunningHost } from './index.js';
+import { startHost, type KeptHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
@@ -95,7 +95,7 @@ export interface YouKeeperOptions {
 }
 
 export class YouKeeper {
-  private running: RunningHost | null = null;
+  private running: KeptHost | null = null;
   /** How to let go of the lock beside the store, while this process holds it. */
   private locked: (() => Promise<void>) | null = null;
   private closed = false;
@@ -127,7 +127,7 @@ export class YouKeeper {
   }
 
   /** The store's host, while it is open here. */
-  get host(): RunningHost | null {
+  get host(): KeptHost | null {
     return this.running;
   }
 
@@ -219,8 +219,8 @@ export class YouKeeper {
     await mkdir(this.o.dir, { recursive: true });
     this.running = await startHost({
       dir: this.o.dir, init: true, label: 'Your settings', types: [...this.o.types, youType],
-      // Nothing reaches it but this process: no access code given anyone, on this computer alone.
-      token: randomBytes(24).toString('hex'), host: '127.0.0.1', port: 0,
+      // Nothing reaches it but this process: no access code given anyone, and no port (0497).
+      token: randomBytes(24).toString('hex'), listens: false,
       peers: joined ? { ...peers, node: joined } : peers,
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       log: (m) => this.o.log(`[your settings] ${m}`),

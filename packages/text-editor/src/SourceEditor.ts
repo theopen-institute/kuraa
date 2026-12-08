@@ -17,10 +17,12 @@
 // other: a source edit cannot undo a change it has not seen. One subtlety: a
 // keystroke reaches the page before CodeMirror reads it (on the next frame), and
 // CodeMirror drops unread input when it is updated from outside. So when a change
-// arrives from elsewhere, the source first reads pending input, the two edits are
-// merged as text against the source they both started from, and the user's edit
-// reaches the document just after (not inside y-prosemirror's handling of the
-// incoming change, which would ignore it).
+// arrives from elsewhere, the source first reads pending input, the document's
+// change is found against the source both started from, stretch by stretch, and
+// made over the user's edit (sourceMerge.ts), so the cursor stays among the
+// stretches it changed; and the user's edit reaches the document just after
+// (not inside y-prosemirror's handling of the incoming change, which would
+// ignore it).
 import type { DocumentType, ParsedDocument } from '@kuraa-writer/format-kit';
 import { DELIBERATE_EDIT } from '@kuraa-writer/prosemirror-kit';
 import type { Node as PMNode } from 'prosemirror-model';
@@ -32,55 +34,14 @@ import { EditorView, keymap, lineNumbers, drawSelection } from '@codemirror/view
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { syntaxHighlighting } from '@codemirror/language';
 import { search, searchKeymap } from '@codemirror/search';
+import { minimalReplace } from './docActions.js';
 import { highlighter } from './languages.js';
+import { rebaseOnto } from './sourceMerge.js';
 
 /** Marks document transactions made from the source view, so they are not echoed back. */
 export const FROM_SOURCE = 'kuraa-from-source';
 /** Marks source changes made from the document, so they are not applied back. */
 const fromDocument = Annotation.define<boolean>();
-
-/** The smallest replace that turns `from` into `to`: positions in `from`, and the slice of `to`. */
-function minimalReplace(from: PMNode, to: PMNode): { start: number; endA: number; endB: number } | null {
-  const start = from.content.findDiffStart(to.content);
-  if (start === null || start === undefined) return null;
-  let { a: endA, b: endB } = from.content.findDiffEnd(to.content)!;
-  // When the change repeats nearby text, the end can run before the start.
-  const overlap = start - Math.min(endA, endB);
-  if (overlap > 0) {
-    endA += overlap;
-    endB += overlap;
-  }
-  return { start, endA, endB };
-}
-
-/** Apply both changes to `base`, each found against it; where they overlap, theirs then ours. */
-function merge3(base: string, ours: string, theirs: string): string {
-  const a = textChange(base, ours);
-  const b = textChange(base, theirs);
-  if (!a) return theirs;
-  if (!b) return ours;
-  if (a.to <= b.from) return base.slice(0, a.from) + a.insert + base.slice(a.to, b.from) + b.insert + base.slice(b.to);
-  if (b.to <= a.from) return base.slice(0, b.from) + b.insert + base.slice(b.to, a.from) + a.insert + base.slice(a.to);
-  // Overlapping edits to the same characters: keep both, theirs first.
-  const from = Math.min(a.from, b.from);
-  const to = Math.max(a.to, b.to);
-  return base.slice(0, from) + b.insert + a.insert + base.slice(to);
-}
-
-/** Prefix and suffix the two strings share: the one span that differs. */
-function textChange(a: string, b: string): { from: number; to: number; insert: string } | null {
-  if (a === b) return null;
-  const min = Math.min(a.length, b.length);
-  let start = 0;
-  while (start < min && a.charCodeAt(start) === b.charCodeAt(start)) start++;
-  let endA = a.length;
-  let endB = b.length;
-  while (endA > start && endB > start && a.charCodeAt(endA - 1) === b.charCodeAt(endB - 1)) {
-    endA--;
-    endB--;
-  }
-  return { from: start, to: endA, insert: b.slice(start, endB) };
-}
 
 export class SourceEditor {
   private readonly cm: EditorView;
@@ -213,10 +174,9 @@ export class SourceEditor {
       // The document's new text, against the source it last matched; then the
       // user's unsynced edit (if any) on top.
       const theirs = this.type.serialize(this.view.state.doc, this.parse(this.base));
-      const merged = merge3(this.base, current, theirs);
+      const changes = rebaseOnto(this.base, current, theirs);
       this.base = theirs;
-      const change = textChange(current, merged);
-      if (change) this.cm.dispatch({ changes: change, annotations: fromDocument.of(true) });
+      if (!changes.empty) this.cm.dispatch({ changes, annotations: fromDocument.of(true) });
     } catch {
       // A format never throws on its own output; if it did, leave the source as it is.
     } finally {

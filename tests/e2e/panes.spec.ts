@@ -18,7 +18,8 @@ const readIn = (p: string) => (existsSync(join(E2E.dir, p)) ? readFileSync(join(
 /** Each pane, in the order drawn: whether it is the active one, and its tabs (* the one shown). */
 const panesNow = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps.map((p) => ({
   active: (p as HTMLElement).dataset.active === 'true',
-  tabs: [...p.querySelectorAll('.tab')].map((t) => `${t.querySelector('.tab-title')!.textContent}${t.classList.contains('shown') ? '*' : ''}`),
+  // Its tabs, in it, or in the window's row where it is the only pane (0514).
+  tabs: [...p.querySelectorAll('.tab'), ...document.querySelectorAll(`.window-row .tab-strip[data-group="${(p as HTMLElement).dataset.group}"] .tab`)].map((t) => `${t.querySelector('.tab-title')!.textContent}${t.classList.contains('shown') ? '*' : ''}`),
 })));
 /** What each pane shows, by its document's title. */
 const titles = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps.map((p) => p.querySelector('h1.editor-title')?.textContent ?? ''));
@@ -64,28 +65,30 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
   await expect(page.getByTestId('pane')).toHaveCount(1);
   await expect(page.getByTestId('tab-strip')).toBeHidden();
 
-  // Back and Forward: the buttons, and the keys.
-  await pane(0).getByTestId('pane-back').click();
+  // Back and Forward: the buttons (the only pane's, in the window's row: 0514), and the keys.
+  const row = page.getByTestId('window-row');
+  await row.getByTestId('pane-back').click();
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
-  await expect(pane(0).getByTestId('pane-forward')).toBeEnabled();
+  await expect(row.getByTestId('pane-forward')).toBeEnabled();
   await page.keyboard.press(MAC ? 'Control+Meta+ArrowRight' : 'Alt+ArrowRight');
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Boats');
-  await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
+  await expect(row.getByTestId('pane-forward')).toBeDisabled();
   await page.keyboard.press(MAC ? 'Control+Meta+ArrowLeft' : 'Alt+ArrowLeft');
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
   // Something else opened: forward forgotten.
   await page.getByTestId(`file:${folder}/b.md`).click();
-  await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
+  await expect(row.getByTestId('pane-forward')).toBeDisabled();
 
-  // ⌘-click (Ctrl elsewhere): a tab of its own, after the one shown; the strip drawn.
+  // ⌘-click (Ctrl elsewhere): a tab of its own, after the one shown; the strip drawn, in the window's row (0514).
   await page.getByTestId(`file:${folder}/c.md`).click({ modifiers: ['ControlOrMeta'] });
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats', 'Cliffs*'] }]);
-  await expect(page.getByTestId('tab-strip')).toBeVisible();
-  // Its own way back: none yet.
-  await expect(pane(0).getByTestId('pane-history')).toHaveCount(0);
+  await expect(row.getByTestId('tab-strip')).toBeVisible();
+  await expect(pane(0).getByTestId('tab-strip')).toHaveCount(0);
+  // Its own way back: none yet; the buttons there all the same, greyed (0514).
+  await expect(row.getByTestId('pane-back')).toBeDisabled();
   await page.getByTestId(`tab:${folder}/b.md`).click();
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Boats');
-  await expect(pane(0).getByTestId('pane-back')).toBeEnabled();
+  await expect(row.getByTestId('pane-back')).toBeEnabled();
 
   // ⌥-click: beside, the new pane active; again: into that pane, in place of what it shows.
   await page.getByTestId(`file:${folder}/a.md`).click({ modifiers: ['Alt'] });
@@ -93,7 +96,8 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
   await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Boats*', 'Cliffs'] }, { active: true, tabs: ['Arrival*'] }]);
   await expect(page.getByTestId('pane-divider')).toHaveCount(1);
   await expect(page).toHaveTitle(/^Arrival · /);
-  // Tabs only in a pane with several: the pane beside, with one, has none.
+  // Tabs only in a pane with several, each pane's own again: the pane beside, with one, has none.
+  await expect(row.getByTestId('tab-strip')).toHaveCount(0);
   await expect(pane(0).getByTestId('tab-strip')).toBeVisible();
   await expect(pane(1).getByTestId('tab-strip')).toBeHidden();
   await pane(0).getByText('Little ones in the harbour.').click();

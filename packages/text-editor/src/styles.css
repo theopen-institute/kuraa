@@ -34,6 +34,9 @@
 .editor-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; cursor: text; position: relative; }
 /* Where files dragged beside or below the text would go (0447): a caret at that place in the text. */
 .editor-drop-caret { position: absolute; width: 2px; margin-left: -1px; background: var(--accent); border-radius: 1px; pointer-events: none; z-index: 2; }
+/* Where a drag over the text would land (dropMarker.ts, 0521): prosemirror-dropcursor's line between two blocks or caret
+   in a line, sized and placed by it, in the same accent as the caret above. */
+.editor-drop-cursor { background: var(--accent); border-radius: 1px; }
 /* What features put beside the text (0082): marks in the margin at their lines, and actions beside a selection. */
 .editor-mark { position: absolute; width: 22px; height: 20px; padding: 0; border: 0; background: none; font: 12px/20px var(--font); cursor: pointer; text-align: center; border-radius: var(--r-4); }
 .editor-mark:hover, .editor-mark:focus-visible { background: var(--accent-soft); }
@@ -246,6 +249,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-code-node-header { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-8); font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border); }
 .editor-code-node-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
 .editor-code-node-attr { font: inherit; color: var(--text); background: transparent; border: 0; outline: none; flex: 0 1 auto; min-width: 4ch; field-sizing: content; max-width: 70%; }
+/* A plain block's cue to its kind (0510): a quiet note beside its language, and its change. */
+.editor-code-node-cue { display: flex; align-items: center; gap: var(--sp-2); font: var(--fs-12) var(--font); color: var(--muted); }
+.editor-code-node-cue .editor-code-node-cue-action { color: var(--accent); }
 .editor-code-node .cm-editor { background: transparent; }
 /* The whole block selected, its header clicked: Delete takes it away, typing replaces it. */
 .editor-code-node.ProseMirror-selectednode, .editor-code-node.editor-drawn.ProseMirror-selectednode { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }

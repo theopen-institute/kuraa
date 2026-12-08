@@ -3,14 +3,15 @@
 // codebook, each person's codings kept in their own file beside the document (the base's). Off unless a workspace turns
 // it on (comments are for any workspace, coding a method a project chooses). Its host half is here: the codebook (its
 // file type, where a workspace keeps it, its changes one at a time), how many passages each code has, every passage
-// coded with a code, and what a search can be narrowed by of a document's codes. Its client half is ./client.
+// coded with a code, what a search can be narrowed by of a document's codes, and which annotations the base keeps for it
+// on a file shown as it is (0511: a PDF coded). Its client half is ./client.
 import { createTextType } from '@kuraa-writer/text-type';
 import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { routeError } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { contribute, contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
-import { aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, type Item } from '@kuraa-writer/annotations/contract';
+import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, textForFinding, type Item } from '@kuraa-writer/annotations/contract';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE } from './routes.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 
@@ -49,7 +50,23 @@ const codebookType = {
   },
 };
 
-/** Everyone's codings this device holds: in each person's file beside each document. */
+/**
+ * On a file shown as it is (0511: a PDF): codings of a passage of it, or of it as a whole, each naming its code. Whether
+ * the code is in the codebook is not asked: a coding of a code not yet seen here (made on another device) is kept, as in
+ * a document.
+ */
+export function takes(item: Item): string | null | undefined {
+  if (kindOf(item) !== 'coding') return undefined;
+  const about = aboutOf(item);
+  if (about?.kind !== 'passage' && about?.kind !== 'document') return 'A coding is of a passage, or of the file as a whole';
+  if (!codeOf(item)) return 'A coding names its code';
+  return null;
+}
+
+/**
+ * Everyone's codings this device holds: in each person's file beside each document, with the text their passages are
+ * found in (a PDF's, as its format reads it: 0511).
+ */
 async function everyonesCodings(ctx: WorkspaceContext): Promise<{ path: string; person: string; item: Item; docText: string | null }[]> {
   const out: { path: string; person: string; item: Item; docText: string | null }[] = [];
   const texts = new Map<string, string | null>();
@@ -58,7 +75,7 @@ async function everyonesCodings(ctx: WorkspaceContext): Promise<{ path: string; 
     if (!doc) continue;
     const items = readPage(await ctx.read(p)).filter((i) => kindOf(i) === 'coding');
     if (!items.length) continue;
-    if (!texts.has(doc)) texts.set(doc, await ctx.read(doc));
+    if (!texts.has(doc)) texts.set(doc, await textForFinding(ctx, doc));
     const person = p.slice(p.lastIndexOf('/@') + 2, p.lastIndexOf('/@') + 66);
     for (const item of items) out.push({ path: doc, person, item, docText: texts.get(doc) ?? null });
   }
@@ -116,7 +133,7 @@ export const codingFeature = defineHost({
   types: [codebookType],
   // Where the workspace names none, the one at the top too: to move it into .kuraa.
   files: (settings) => (chosenCodebook(settings) ? [codebookPath(settings)] : [CODEBOOK, TOP_CODEBOOK]),
-  contributes: [contributeOpened(PROPERTIES, properties)],
+  contributes: [contribute(HOST_KINDS, { takes }), contributeOpened(PROPERTIES, properties)],
   workspace(ctx) {
     // The codebook's changes, one at a time: each reads what the last wrote.
     const inTurn = ctx.serial();

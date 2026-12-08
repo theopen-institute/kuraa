@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { createServer, request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
+import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -317,9 +317,11 @@ describe('a hub', () => {
       for (const path of ['//', '///', '//[', '//%']) {
         expect(await ask(path)).toBe(400);
         expect(await ask(path, true)).toBe(0);
-        // The workspace's own host, reached past the hub.
-        const inner = new URL([...(h.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.values()][0]!.url);
-        expect(await new Promise<number>((done) => request({ host: inner.hostname, port: inner.port, path }, (res) => (res.resume(), done(res.statusCode ?? 0))).on('error', () => done(0)).end())).toBe(400);
+        // The workspace's own host, handed it by the hub (0497): no port of its own to reach it past the hub.
+        const [id] = [...(h.hub as unknown as { hosts: Map<string, unknown> }).hosts.keys()];
+        expect(h.hub.hostOf(id!)!.host.address).toBeNull();
+        expect(await ask(`/w/${id}${path}`)).toBe(400);
+        expect(await ask(`/w/${id}${path}`, true)).toBe(0);
       }
       await new Promise((r) => setTimeout(r, 50));
       expect(errors).toEqual([]);
@@ -640,23 +642,40 @@ describe('a hub', () => {
   });
 });
 
-/** A workspace's host stood in for by a server of the test's own, on the hub's list as `fake`: what reaches it, as it reaches it. */
-async function behindHub(answer: (req: IncomingMessage, res: import('node:http').ServerResponse) => void): Promise<{ h: RunningHub; port: number; closed: Promise<void> }> {
+/** A workspace's host stood in for by the test's own, on the hub's list as `fake`: what the hub hands it, as it hands it (0497). */
+async function behindHub(answer: (req: IncomingMessage, res: import('node:http').ServerResponse) => void): Promise<{ h: RunningHub; closed: Promise<void> }> {
   const h = await hub();
   let closedNow!: () => void;
   const closed = new Promise<void>((r) => (closedNow = r));
-  const inner = createServer((req, res) => {
-    res.on('close', closedNow);
-    answer(req, res);
-  });
-  await new Promise<void>((r) => inner.listen(0, '127.0.0.1', r));
-  const port = (inner.address() as { port: number }).port;
-  (h.hub as unknown as { hosts: Map<string, unknown> }).hosts.set('fake', { url: `http://127.0.0.1:${port}`, close: async () => void inner.close(), host: {} });
-  running.push({ close: async () => void inner.closeAllConnections() } as RunningHub);
-  return { h, port, closed };
+  const host = {
+    answer: (req: IncomingMessage, res: import('node:http').ServerResponse) => {
+      res.on('close', closedNow);
+      answer(req, res);
+    },
+    take: (_req: IncomingMessage, socket: import('node:stream').Duplex) => void socket.destroy(),
+  };
+  (h.hub as unknown as { hosts: Map<string, unknown> }).hosts.set('fake', { token: h.token, close: async () => undefined, host });
+  return { h, closed };
 }
 
 describe('the hub passing requests to a workspace', () => {
+  it('hands a workspace’s host what is asked of it at its own path, as it was asked (0497)', async () => {
+    let seen: { url?: string; method?: string; header?: unknown; body?: string } = {};
+    const { h } = await behindHub((req, res) => {
+      const parts: Buffer[] = [];
+      req.on('data', (b: Buffer) => parts.push(b));
+      req.on('end', () => {
+        seen = { url: req.url, method: req.method, header: req.headers['x-said'], body: Buffer.concat(parts).toString() };
+        res.writeHead(201, { 'content-type': 'text/plain' });
+        res.end('taken');
+      });
+    });
+    const res = await fetch(`${h.url}/w/fake/api/files?path=a.md`, { method: 'POST', headers: { authorization: `Bearer ${h.token}`, 'x-said': 'so' }, body: 'the body' });
+    expect(res.status).toBe(201);
+    expect(await res.text()).toBe('taken');
+    expect(seen).toEqual({ url: '/api/files?path=a.md', method: 'POST', header: 'so', body: 'the body' });
+  });
+
   it('passes on a client gone: what the workspace was answering stops with it', async () => {
     // A long answer (a clone's pack, a format service's long poll), begun and not ended.
     const { h, closed } = await behindHub((_req, res) => {
@@ -720,6 +739,32 @@ describe('the hub opening its workspaces again', () => {
     expect(asked.length).toBeGreaterThan(1);
     expect(asked.filter((s) => s !== 200)).toEqual([]);
     expect(h.hub.list()[0]).not.toHaveProperty('opening');
+  });
+
+  it('hands what is sent meanwhile to its new host whole, and ends the WebSockets handed to the old one as it closes (0497)', async () => {
+    const h = await hub();
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Thesis' }) });
+    const ws = new WebSocket(`${h.url.replace(/^http/, 'ws')}/w/thesis/collab`);
+    const ended = new Promise<void>((r) => ws.addEventListener('close', () => r()));
+    await new Promise<void>((r, reject) => {
+      ws.addEventListener('open', () => r());
+      ws.addEventListener('error', () => reject(new Error('no WebSocket to the workspace')));
+    });
+    // Its host slow to close (writing and committing its edits, say).
+    const was = h.hub.hostOf('thesis')!;
+    const close = was.close.bind(was);
+    was.close = async (o) => {
+      await new Promise((r) => setTimeout(r, 300));
+      return close(o);
+    };
+    const again = (h.hub as unknown as { reconfigure(): Promise<void> }).reconfigure();
+    await until(() => !!h.hub.list()[0]!.opening, 5000, 'the workspace opening again');
+    const made = call(h, '/w/thesis/api/files', { method: 'POST', body: JSON.stringify({ path: 'late.md', content: '# Late\n' }) });
+    await Promise.race([ended, new Promise((_, reject) => setTimeout(() => reject(new Error('the old host’s WebSocket was never ended')), 5000))]);
+    expect((await made).status).toBe(201);
+    await again;
+    expect(h.hub.hostOf('thesis')).not.toBe(was);
+    expect(readFileSync(join(h.hub.hostOf('thesis')!.host.dir, 'late.md'), 'utf8')).toBe('# Late\n');
   });
 });
 

@@ -1,6 +1,6 @@
 # 0504 · The policy settled, on Autobase
 
-**Status: asked for by the owner (2026-12-08); the spike done (its findings below); not built.** It interprets how changes made at the same
+**Status: asked for by the owner (2026-12-08); the spike done (its findings below); built in four steps (below).** It interprets how changes made at the same
 time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back
 "at the same time" reaches. It builds [0066](0066-permissions-without-a-centre.md)'s sequencer of policy changes, which
 that record left for later, and makes it any workspace's, not only a shared server's. It would be rules 17.
@@ -24,7 +24,9 @@ months ago, and with it all that grant let its holder do. Records travel by goss
   ([holepunchto/autobase](https://github.com/holepunchto/autobase)): each device appends to its own log, Autobase puts
   them in one order on every device, and our rules are its `apply`. `apply` may read only what is in the base, so the
   identity records the policy reads go in too (`key-event`, `vouch`, `revoke-key`, `held`); invite links and the
-  workspace's secret stay in gossip (the secret must never reach a removed device).
+  workspace's secret stay in gossip (the secret must never reach a removed device). Which secret counts is the base's
+  order's to say, by a mark of each secret made that names its record and not the secret
+  ([0517](0517-the-secret-by-the-order.md)).
 - **Settled is fixed.** What the indexers have signed (`signedLength`) never changes again.
 - **Each change judged in the order, by all before it** (the owner chose this after the spike, 2026-12-08: *"do A"*):
   not by its own past, and no restrictive wins (0078) between changes at the same time; a late change, ordered after
@@ -103,12 +105,100 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
   with what was settled as it has it, carries over its own change the new one lacked, and writes on; the new base
   settles. The word is the owner's, and only the owner's moves a device.
 
-## Before it is built
+## Built in steps
 
-- **What the policy reads joins the order too**: a key revoked (`revoke-key`) and a key a server holds (`held`, 0174)
-  cut only what comes after them in the order, as a dropped key does, not what came before (`evaluateInOrder` still
-  asks them of the records beside, as `evaluate` does).
-- Writers: a device is added to the base by `apply` when the records show it is a person's in the workspace (its
-  `signs` and `vouch`), or a server's; and removed with its key.
-- One base a workspace, encrypted with its secret; gossip.ts's policy records go, the rest stays.
-- Moving a workspace's records over: one protocol break, every device updated together.
+1. **Who is who as far as the order has come.** `evaluateInOrder` asks who a key is (its person, a key revoked, a key
+   a server holds) as the records before each operation in the order say, not as all of them do: a key revoked, or
+   marked held, cuts only what comes after it, as a dropped key does; what it signed before counts, its revoker's view
+   of the policy no longer asked. Who is who is worked out again only where a record bearing on it came in between.
+   Built (2026-12-08): `policyInOrder` (who.ts) over records in one order; used by the app since step 3, over the
+   base's order (`policyOf`, policyOrder.ts).
+2. **The workspace's base** (host `peers/policyBase.ts`): one Autobase a workspace, kept in `.git/kuraa/base/` beside
+   the records; written to and read in its order; carried over the links devices already have (Corestore's
+   replication on the link's own protomux, beside our channels); no fast-forwarding. After each batch its writers and
+   indexers are brought to what a rule over the order says (adding before removing, never the last indexer). On Node,
+   Bare and in the desktop app; the iPhone's build links its addons as it does the others' (untried on a device).
+   Built (2026-12-08). Found building it:
+   - **Encrypted with a key of its own, not the workspace's secret**: the secret is made anew whenever a device is
+     removed, and a base's key is for its life. The key is carried as the secret is, never to a removed device.
+   - **A writer's log has a key of its own**, made with the device's store, not its device key: a device that lost its
+     store and wrote again with the same key would fork its own log, which freezes it. The device names it, signed.
+   - Autobase, made to promote a former indexer and a new one in one batch, left the new one idle (indexers two, an
+     even number) until it wrote something: so each device newly an indexer writes an entry of its own at once.
+   - Only one program opens a base at a time (RocksDB's lock): the command line asks the running host.
+3. **The policy from the base**: **the base orders; gossip still delivers.** A device joining is not a writer until
+   its join is in the order, so its records must reach the base through one: the records of who is who and the
+   policy's operations still travel by gossip as now, and every writer appends those it holds that the base lacks
+   (twice is harmless: the first counts). The policy is worked out by step 1 over the order, and after it over what
+   has come but is not in it yet: a change takes effect as it arrives, and takes its place once in the order, where
+   what is settled is never judged otherwise. In detail:
+   - A device's `signs` record names its log in the base (`writer`). The writers are the devices in the workspace (as
+     the order so far says), by the log each names; the indexers, the workspace's servers in the order they came,
+     else the owner's devices in the order they came, an odd number of them.
+   - A `base` record says which base the workspace has and its key: made by a device of the owner's, withheld from a
+     removed device as the secret is.
+   - A workspace from before moves when its owner's device next opens it: it makes the base and appends the records it
+     holds in today's order (each revocation, and each mark of a held key, after the last operation its maker had
+     seen, so what counted counts); a new workspace makes its base with its genesis. Until a device has the base's
+     order, its policy is worked out as before.
+   - Every device updated together.
+
+   Built (2026-12-08): `peers/policyOrder.ts` (the base's kinds, its writers and indexers, the order a workspace
+   moves in), `peers/baseKeeper.ts` (the host's node keeps the base and writes its order to `base-order.json`, which
+   every process here works the policy out from: the command line too, which cannot open the base itself). Found
+   building it:
+   - **A device that writes appends at once** what it makes and what it takes by gossip, and works the policy out over
+     the order it then has: a change takes effect where it is made, and a device let in by another counts on it as soon
+     as its join arrives there (otherwise its first fetch, asked a moment later, was refused).
+   - **What has come counts at once, after the order**, even where no device here writes: a device just let in does
+     not write until its join is in the order, and the one that let it in may be gone by then (a link for anyone, its
+     maker away): a third device it lets in, and a change it makes (a copy of the workspace on the same computer
+     removing its key, 0138), must count all the same. Only the order's part is settled.
+   - **A device that finds itself out tells the others first** what it holds that they lack: the base's order may
+     say so before its own change has gone out.
+   - **Only the host keeps a base**, never a device still joining (the host started after it opens the same store).
+   - **Starting afresh lets go of the base** (0138): the workspace's policy begins again in a base of its own, made by
+     its owner's device; a base the workspace no longer names is closed, and its store taken away where another is
+     named.
+   - **The order is kept whole**, not looked up in the records kept: those keep only the latest of what says the same
+     (a renamed key's vouch), and a vouch moved later would change how an operation before it was judged.
+   - **An operation can reach the order before its parent** (found after merging, 2026-12-08: spaces.test failed 4
+     times in 6): one made while the base was still opening is appended only when the base opens, after one made
+     on it meanwhile. Judging dropped the later one for good, its parent not yet seen, with no clash said. Now each
+     operation waits in the order until right after the last of its parents (who.ts `parentsFirst`), the same on
+     every device; one whose parents never come is still left out.
+   - **Removing the only indexer stops settling**: the workspace's one server, taken out by the owner, is cut off
+     before it can sign its own removal. Changes go on taking effect, unsettled. Step 4 begins settling again.
+4. **Beginning again**: the owner's, from Settings › This workspace where settling has stopped (a word, not a
+   setting), as `restart.mjs` tried it; and by the owner's device by itself where its own change left most of the
+   indexers out (the only server taken out), as nothing else could settle again. Built:
+   - **A new base carries on from the old**: the owner's device makes it, says so in a `base` record naming the one
+     before (`previous`), and appends the old order to it whole, settled and not, before anything else. The base a
+     workspace uses is the chain of these from the first, each made by a device of the owner's; every other device
+     follows it, closing the old one and taking its store away, and names its log in the new one (its `signs` again).
+     The new base is carried over the links already open, as the old one was (each base its own channels on a link).
+   - **Stopped for good** is when most of those settling counts on now (Autobase's indexers, which become the ones the
+     order names only once most of the old have signed it) are devices the order no longer lets write. Then nothing
+     could ever settle there, so the owner's device begins again at once, by itself. Not where they are only away:
+     they may come back.
+   - **The word, where settling has not moved for an hour**: the peers' status says how far settling has come here
+     (`settling`: how many settled, of how many, since when it has not moved, whether it stopped for good), and
+     Settings › This workspace says so in the people's section, with **Begin settling again…** for the owner
+     (`POST /api/peers/settle-again`, refused to anyone else). Others are told only that it has not moved.
+
+## Tried on the phone (iOS Simulator, 2026-12-08)
+
+The iOS app built for the Simulator (iOS 27), its host under Bare there, with a host under Node on the same Mac, the
+phone signed in as the owner's device by its words:
+
+- **A copy of your workspace made a base of its own.** The phone copying a workspace of the owner's (Copy here…,
+  0376) is the owner's device, and its node, started for the copy before it held the workspace's `base` record (the
+  list in your settings carries the records as they were when listed), made a second base and named it. Both devices
+  went on following the first (the earlier by its maker's clock), but the stray `base` record stays among the records,
+  and with a phone's clock behind the computer's it would have been the one followed. A copy's node now opens or
+  makes no base (`copying`) until it goes on as its host's (`becomeMember`), by when the record has come.
+- **A phone took no connections from the local network.** Devices on one network find each other by saying where
+  they take TCP connections (lan.ts, 0053), on one listener per process (tcp.ts), opened with no address named: all of
+  them under Node, but under Bare `localhost`, the loopback alone. A computer reached the phone only by dialling out
+  from the phone; two phones on a network with no DHT would never have met. Under Bare it listens on `::` now, which
+  takes IPv4's too (tried: a computer's connection to the phone's address on the network taken).

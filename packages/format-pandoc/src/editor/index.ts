@@ -47,6 +47,8 @@ export interface PandocEditorExtension {
    * Return the block to make for `info`, or null for Pandoc's code block.
    */
   fence?(info: string, schema: Schema): { type: NodeType; attrs: Attrs } | null;
+  /** The block that runs code in a language, where the extension has one (its editor module's `chunkFor`, 0510). */
+  chunkFor?(language: string, schema: Schema): { type: NodeType; attrs: Attrs } | null;
   /** More key bindings, taking precedence over Pandoc's. */
   keys?(schema: Schema, ctx: EditorContext): Record<string, Command>;
   /** More typing cues, tried before Pandoc's. */
@@ -374,6 +376,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
   return {
     views: { ...pandocViews, ...(ext.views ?? {}) },
     texDefinitions,
+    ...(ext.chunkFor ? { chunkFor: ext.chunkFor } : {}),
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);

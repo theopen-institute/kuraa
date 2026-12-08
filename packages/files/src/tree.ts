@@ -1,11 +1,13 @@
 // The file tree (0087): files grouped into folders, the rows the keyboard moves
 // through, and what each row can do. The folders and their order are the
 // workspace's (@kuraa-writer/feature-kit/workspace, 0426 H2), as every view of
-// them has them; this module adds what only the tree's own view uses.
-import type { InjectionKey, Ref } from 'vue';
+// them has them; this module adds what only the tree's own view uses. The rows are
+// drawn as one list by reka-ui's tree (0512), which moves the focus through them;
+// what they do is the tree's own.
+import type { ComputedRef, InjectionKey, Ref } from 'vue';
 import type { FileIcon } from '@kuraa-writer/feature-kit';
 import type { FileMark, NavigationFile, OpenIn } from '@kuraa-writer/page-kit';
-import type { Folder as WorkspaceFolder } from '@kuraa-writer/feature-kit/workspace';
+import { shownName, type Folder as WorkspaceFolder } from '@kuraa-writer/feature-kit/workspace';
 
 export * from './contract.js';
 
@@ -72,42 +74,68 @@ export function visibleItems(root: Folder, collapsed: ReadonlySet<string>, whole
   return out;
 }
 
-/** What a key does on a row of the tree. */
-export type TreeAction =
-  | { kind: 'focus'; path: string }
-  | { kind: 'expand' | 'collapse' | 'open' | 'show' | 'rename' | 'delete' | 'menu' | 'up' | 'down'; path: string };
+/**
+ * A row as reka-ui's tree is given it (`TreeRoot`'s items): by its key (a folder's ending in `/`, as rows are chosen
+ * by), its folder or file, the name type-ahead finds it by (`textValue`: a document's title, a folder with text by its
+ * text's), and, for a folder that opens, what is in it: none for a file or a whole folder (0149), which never open.
+ */
+export interface Row {
+  key: string;
+  path: string;
+  textValue: string;
+  folder?: Folder;
+  file?: TreeFile;
+  children?: Row[];
+}
+
+/** The tree's rows, each folder's in its order, for reka-ui's tree, which shows those of the folders open (`openFolders`). */
+export function rowsOf(root: Folder, whole: (folder: string) => boolean = () => false): Row[] {
+  return root.children.map((c): Row => {
+    if (c.file) return { key: c.file.path, path: c.file.path, textValue: shownName(c.file), file: c.file };
+    const f = c.folder;
+    if (whole(f.path)) return { key: `${f.path}/`, path: f.path, textValue: f.name, folder: f };
+    return { key: `${f.path}/`, path: f.path, textValue: f.text ? shownName(f.text) : f.name, folder: f, children: rowsOf(f, whole) };
+  });
+}
+
+/** The folders open, by key (`path/`, as `rowsOf` has them): all those in the tree but the ones closed. */
+export function openFolders(root: Folder, collapsed: ReadonlySet<string>, out: string[] = []): string[] {
+  for (const f of root.folders.values()) {
+    if (!collapsed.has(f.path)) out.push(`${f.path}/`);
+    openFolders(f, collapsed, out);
+  }
+  return out;
+}
 
 /**
- * The tree's keys, as a tree view has them: ↑ ↓ Home End move; → opens a
- * folder, or goes into an open one; ← closes it, or goes up to the folder
- * around; Enter (or Space) opens a file or opens and closes a folder (shows a
- * whole one, 0149, which → does not open); F2
- * renames; Delete deletes; Shift+F10 (or the menu key) shows its menu; Alt+↑
- * and Alt+↓ move it up and down its folder (0093). Null if the key does nothing here.
+ * Where the line a dragged row would land by is drawn (0093): by the row it is beside, from that row's indent (its
+ * `level`); after an open folder, below the last row shown in it, the rows being one list, not each folder's drawn
+ * inside its own.
+ */
+export function lineOf(items: readonly TreeItem[], beside: { path: string; side: 'before' | 'after' } | null): { path: string; side: 'before' | 'after'; level: number } | null {
+  if (!beside) return null;
+  const i = items.findIndex((x) => x.path === beside.path);
+  const item = items[i];
+  if (!item) return null;
+  let at = i;
+  if (beside.side === 'after') while (items[at + 1] && items[at + 1]!.level > item.level) at++;
+  return { path: items[at]!.path, side: beside.side, level: item.level };
+}
+
+/** What a key does on a row of the tree. */
+export type TreeAction = { kind: 'expand' | 'collapse' | 'open' | 'show' | 'rename' | 'delete' | 'menu' | 'up' | 'down'; path: string };
+
+/**
+ * The tree's own keys, those reka-ui's tree has not (it moves with ↑ ↓ Home End, goes into and out of folders with →
+ * and ←, which open and close them, and goes to a row by its name's first letters, 0512): Enter (or Space) opens a
+ * file, or opens and closes a folder (shows a whole one, 0149); F2 renames; Delete deletes; Shift+F10 (or the menu
+ * key) shows its menu; Alt+↑ and Alt+↓ move it up and down its folder (0093). Null if the key does nothing here.
  */
 export function treeKey(items: readonly TreeItem[], current: string, key: string, shift = false, alt = false): TreeAction | null {
-  const i = items.findIndex((x) => x.path === current);
-  const item = items[i];
-  if (!item) return items[0] ? { kind: 'focus', path: items[0].path } : null;
+  const item = items.find((x) => x.path === current);
+  if (!item) return null;
   if (alt) return key === 'ArrowUp' ? { kind: 'up', path: item.path } : key === 'ArrowDown' ? { kind: 'down', path: item.path } : null;
-  const focus = (j: number) => {
-    const to = items[Math.max(0, Math.min(items.length - 1, j))]!;
-    return to.path === current ? null : { kind: 'focus' as const, path: to.path };
-  };
   switch (key) {
-    case 'ArrowDown': return focus(i + 1);
-    case 'ArrowUp': return focus(i - 1);
-    case 'Home': return focus(0);
-    case 'End': return focus(items.length - 1);
-    case 'ArrowRight':
-      if (!item.folder || item.whole) return null;
-      if (!item.expanded) return { kind: 'expand', path: item.path };
-      return items[i + 1]?.level === item.level + 1 ? focus(i + 1) : null;
-    case 'ArrowLeft': {
-      if (item.folder && item.expanded) return { kind: 'collapse', path: item.path };
-      for (let j = i - 1; j >= 0; j--) if (items[j]!.level < item.level) return focus(j);
-      return null;
-    }
     case 'Enter':
     case ' ':
       if (item.whole) return { kind: 'show', path: item.path };
@@ -120,6 +148,12 @@ export function treeKey(items: readonly TreeItem[], current: string, key: string
   }
 }
 
+/**
+ * What reka-ui's tree asks before it selects a row or opens or closes a folder (its `select` and `toggle`): a click,
+ * Enter or Space, → or ←. Cancelled, the row's own is done instead.
+ */
+export type RowEvent = CustomEvent<{ originalEvent: Event }>;
+
 /** What the tree's rows share: the state and actions of the whole tree. */
 export interface TreeContext {
   selected: Ref<string | null>;
@@ -128,11 +162,17 @@ export interface TreeContext {
   tabStop: Ref<string | null>;
   /** A row took focus: Tab comes back to it. */
   focused(path: string): void;
+  /** A key on a row (the tree's own: `treeKey`, and Shift+↑/↓ choosing). */
+  key(e: KeyboardEvent): void;
+  /** reka-ui's tree selecting a row (a click, Enter, Space): cancelled, and Enter's and Space's done as the tree's own. */
+  select(e: RowEvent, path: string): void;
+  /** reka-ui's tree opening or closing a folder (a click, → or ←): cancelled, and → and ← done in the tree's folds. */
+  toggle(e: RowEvent, folder: string): void;
   /** What is being dragged, and the folder it would land in ('' for the top level). */
   dragging: Ref<string | null>;
   over: Ref<string | null>;
-  /** The row it would land beside (0093), and on which side: a line there. */
-  beside: Ref<{ path: string; side: 'before' | 'after' } | null>;
+  /** Where the line is drawn by the row it would land beside (0093): on which row, which side, from which level. */
+  line: ComputedRef<{ path: string; side: 'before' | 'after'; level: number } | null>;
   /** A document's row it would be dropped onto, for a component to take (0146). */
   onto: Ref<string | null>;
   /** Features' marks on a file or folder (its path ending in `/`). */
@@ -140,7 +180,7 @@ export interface TreeContext {
   /** The whole folder (0149: a document set, never opened in the tree) a path is in, if it is in one. */
   wholeFolderOf(path: string | null): string | null;
   /** A file opened (0192): here, in a tab of its own, or beside. */
-  select(path: string, how?: OpenIn): void;
+  open(path: string, how?: OpenIn): void;
   /** The rows chosen together (0150), by key (a folder's ending in `/`). */
   chosen: Ref<Set<string>>;
   /** A row clicked (0150, 0192): with Shift (and ⌘, one at a time), chosen with others; else `open`, where its keys say. */
@@ -149,7 +189,8 @@ export interface TreeContext {
   showConflicts(path: string): void;
   /** The pointer rests on a file (null: it left): its room is asked for ahead, so it opens sooner. */
   prefetch(path: string | null, now?: boolean): void;
-  toggle(folder: string): void;
+  /** A folder opened or closed (its icon clicked). */
+  fold(folder: string): void;
   /** A folder's name clicked (0096): shown in the main area (its corkboard, its outline); where nothing shows folders, opened or closed. */
   openFolder(folder: string, how?: OpenIn): void;
   /** The folder shown in the main area, if one is. */
@@ -173,8 +214,8 @@ export interface TreeContext {
 export { DRAGGED } from './contract.js';
 
 /**
- * An element of the tree as the drag sees it: a folder's space (`folder` alone: onto it, at its end), or a row
- * (`row`: beside it, or into it if it is a folder; `depth` its level), dragged as `drag` if it is dragged.
+ * An element of the tree as the drag sees it: the space below the rows (`folder` alone: onto it, at its end), or a row
+ * (`row`: beside it, or into it if it is a folder; `depth` its level, 0 at the top), dragged as `drag` if it is dragged.
  */
 export interface DropAt {
   folder: string;

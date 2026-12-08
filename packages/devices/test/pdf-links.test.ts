@@ -9,7 +9,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { pdfFile } from '@kuraa-writer/format-pdf';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, MarkedPage, SentItem } from '../src/contract.js';
 import type { PdfAnnotation, PdfAnnotationWritten, PdfMarkWrite, ReferenceLibrary } from '@kuraa-writer/references/contract';
-import { markUrn, PdfLinks, type PdfLinkWorld } from '../src/pdf-links.js';
+import type { RoundOptions } from '@kuraa-writer/host-kit';
+import { markUrn, PdfLinks, type PdfLinkPace, type PdfLinkWorld } from '../src/pdf-links.js';
 
 const PDF = new Uint8Array(readFileSync(new URL('../../host/test/fixtures/field-note.pdf', import.meta.url)));
 const MD5 = createHash('md5').update(PDF).digest('hex');
@@ -24,6 +25,8 @@ class Tablet {
   /** Why each call fails, while it does (its cloud asking Kuraa to slow down); how many times its marks were read. */
   failing: string | null = null;
   marksRead = 0;
+  /** How many times a document was looked for. */
+  finds = 0;
   private n = 0;
   put(id: string, bytes: Uint8Array, pages: MarkedPage[]) {
     this.docs.set(id, { item: { id, version: `v${++this.n}`, name: 'A Field Note', folder: [] }, bytes, pages });
@@ -47,6 +50,7 @@ class Tablet {
         sent: async () => [...this.docs.values()].map((d) => d.item),
         file: async (item) => this.docs.get(item.id)!.bytes,
         find: async (id) => {
+          this.finds++;
           if (this.failing) throw new Error(this.failing);
           return this.docs.get(id)?.item ?? null;
         },
@@ -145,6 +149,23 @@ const world = (): PdfLinkWorld => ({
   label: (kind, id) => (kind === 'device' ? (id === 'remarkable' ? 'reMarkable' : id) : id === 'zotero' ? 'Zotero' : id),
   log: () => undefined,
 });
+/** The host's clock and turn, as the test's: the turn as the host's (each after the one before), the clock's rounds run by the test (`clock`). */
+let clock: { o: RoundOptions; nudged: number; stopped: boolean } | null = null;
+const pace = (): PdfLinkPace => ({
+  serial: () => {
+    let tail: Promise<unknown> = Promise.resolve();
+    return <T>(fn: () => T | Promise<T>) => {
+      const next = tail.then(fn, fn);
+      tail = next.catch(() => undefined);
+      return next;
+    };
+  },
+  every: (o) => {
+    const c = { o, nudged: 0, stopped: false };
+    clock = c;
+    return { nudge: () => void c.nudged++, stop: () => void (c.stopped = true) };
+  },
+});
 const target = { device: 'remarkable', source: 'zotero', library: 'users/4242', item: ITEM, file: 'ATTACH01' };
 const fieldNote = (): MarkedPage[] => [{ id: PAGE_ID, page: 0, marks: structuredClone(MARKS) }];
 const keyFor = (doc: string, mark: string) => keyOf(markUrn('remarkable', doc, mark));
@@ -156,7 +177,7 @@ beforeEach(() => {
   library = new Library();
   kept = null;
   why = null;
-  links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, world());
+  links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, world(), pace());
 });
 
 describe('a PDF on a device linked to a library’s (0251)', () => {
@@ -313,7 +334,7 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
 
   it('after a round the device failed, says so once, and is in step again without reading its marks again (0287)', async () => {
     const lines: string[] = [];
-    links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, { ...world(), log: (l) => lines.push(l) });
+    links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, { ...world(), log: (l) => lines.push(l) }, pace());
     tablet.put('same', PDF, fieldNote());
     await links.link({ ...target, document: 'same' });
     await settled();
@@ -335,9 +356,42 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
     expect(library.annotations.size).toBe(7);
   });
 
+  it('rests the clock’s rounds after rounds that failed, not those news asks for (0287), on the host’s clock', async () => {
+    let news: (() => void) | null = null;
+    links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, { ...world(), watch: (fn) => {
+      news = fn;
+      return () => void (news = null);
+    } }, pace());
+    tablet.put('same', PDF, fieldNote());
+    await links.link({ ...target, document: 'same' });
+    await settled();
+    links.start();
+    // Every minute, news settled for 3 s; caught up as it starts (news).
+    expect(clock).toMatchObject({ o: { ms: 60_000, soonMs: 3000 }, nudged: 1 });
+    const round = () => clock!.o.due() as Promise<void>;
+    tablet.failing = 'reMarkable asked Kuraa to slow down.';
+    await round();
+    expect((await links.list())[0]).toMatchObject({ state: 'stopped' });
+    // The clock's next round rests: nothing asked of the tablet.
+    tablet.failing = null;
+    const finds = tablet.finds;
+    await round();
+    expect(tablet.finds).toBe(finds);
+    expect((await links.list())[0]).toMatchObject({ state: 'stopped' });
+    // News of a change (watched once a round found links): a round whatever the rest, in step again.
+    news!();
+    expect(clock!.nudged).toBe(2);
+    await round();
+    expect(tablet.finds).toBeGreaterThan(finds);
+    expect((await links.list())[0]).toMatchObject({ state: 'in-step' });
+    links.stop();
+    expect(clock!.stopped).toBe(true);
+    expect(news).toBeNull();
+  });
+
   it('keeps its links across restarts, from what it wrote', async () => {
     await links.send(target);
-    const again = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, world());
+    const again = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, world(), pace());
     expect((await again.list()).map((l) => l.file)).toEqual(['ATTACH01']);
   });
 });

@@ -8,6 +8,13 @@ import type { ReleaseNotes, Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
 
+/** An update that waits for the person (0514): ready to put in place, or held (0293); its notice, to say again. */
+export interface UpdateWaiting {
+  kind: 'ready' | 'held';
+  version: string;
+  notice: Notice;
+}
+
 export interface AppKeysContext {
   shell: () => Shell;
   /** Whether a workspace is open. */
@@ -21,6 +28,8 @@ export interface AppKeysContext {
   navHidden: Readonly<Ref<boolean>>;
   setNavHidden: (hidden: boolean) => void;
   notice: Ref<Notice | null>;
+  /** The update waiting, kept after its notice goes, for the window's row to show (0514). */
+  updateWaiting: Ref<UpdateWaiting | null>;
   /** Show an update's release notes in the app (0262), and those of the releases since the version running, newest first (0296). */
   showReleaseNotes: (releases: ReleaseNotes[]) => void;
   openSettings: () => void;
@@ -121,6 +130,7 @@ export function useAppKeys(ctx: AppKeysContext) {
       if (releases.length) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes(releases), testid: 'update-notes' });
       else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
       ctx.notice.value = { kind: 'info', text: S.app.updateReady(version), actions };
+      ctx.updateWaiting.value = { kind: 'ready', version, notice: ctx.notice.value };
     });
     // An update held, not downloaded, as it would no longer sync with servers that do not update themselves (0293): a
     // warning, with Update Anyway last, and its notes.
@@ -132,6 +142,7 @@ export function useAppKeys(ctx: AppKeysContext) {
       if (releases.length) actions.unshift({ label: S.app.releaseNotes, run: () => ctx.showReleaseNotes(releases), testid: 'update-notes' });
       else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
       ctx.notice.value = { kind: 'warn', text: S.app.updateHeld(version, servers), actions };
+      ctx.updateWaiting.value = { kind: 'held', version, notice: ctx.notice.value };
     });
   });
   onBeforeUnmount(() => {

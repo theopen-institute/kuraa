@@ -18,6 +18,10 @@ const codeText = (group: string, extra: Partial<NodeSpec> = {}): NodeSpec => ({
   ...extra,
 });
 
+/** An ordered list's style (0522) as HTML's `<ol type>` numbers it, and back. */
+const OL_TYPES: Record<string, string> = { 'lower-alpha': 'a', 'upper-alpha': 'A', 'lower-roman': 'i', 'upper-roman': 'I' };
+const OL_STYLES: Record<string, string> = Object.fromEntries(Object.entries(OL_TYPES).map(([style, type]) => [type, style]));
+
 export const pandocNodes: Record<string, NodeSpec> = {
   doc: { content: 'block+' },
 
@@ -88,12 +92,14 @@ export const pandocNodes: Record<string, NodeSpec> = {
     toDOM: (node) => ['ul', { 'data-tight': node.attrs.tight ? 'true' : null }, 0],
   },
 
+  // Numbered as its first item says (0522): its number, its style (`a)` lower-alpha, `iv.` lower-roman, `#.` default,
+  // Pandoc's fancy_lists) and what follows each number (`.`, `)`, or `()` round it). Shown as HTML numbers them.
   ordered_list: {
-    attrs: { order: { default: 1 }, tight: { default: true }, delim: { default: '.' } },
+    attrs: { order: { default: 1 }, tight: { default: true }, delim: { default: '.' }, style: { default: 'decimal' } },
     content: 'list_item+',
     group: 'block',
-    parseDOM: [{ tag: 'ol', getAttrs: (dom) => ({ order: Number((dom as HTMLElement).getAttribute('start') ?? 1) }) }],
-    toDOM: (node) => ['ol', { start: node.attrs.order === 1 ? null : node.attrs.order, 'data-tight': node.attrs.tight ? 'true' : null }, 0],
+    parseDOM: [{ tag: 'ol', getAttrs: (dom) => ({ order: Number((dom as HTMLElement).getAttribute('start') ?? 1), style: OL_STYLES[(dom as HTMLElement).getAttribute('type') ?? ''] ?? 'decimal' }) }],
+    toDOM: (node) => ['ol', { start: node.attrs.order === 1 ? null : node.attrs.order, type: OL_TYPES[node.attrs.style as string] ?? null, 'data-tight': node.attrs.tight ? 'true' : null }, 0],
   },
 
   list_item: {

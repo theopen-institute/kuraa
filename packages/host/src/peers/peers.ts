@@ -19,6 +19,7 @@ import { NamesSeen } from './namesSeen.js';
 import { commitSigner } from '../signing.js';
 import { digestOf } from './gossip.js';
 import { clashWords } from './clashes.js';
+import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
 import { mergeTrailerValue } from '../merging.js';
 import { isoTime } from '../repository.js';
 import { PEER_SPACES } from './transfer.js';
@@ -26,6 +27,7 @@ import { spaceRef } from '../spaces.js';
 import { onlyHere } from './onlyHere.js';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, saidByPeer, type NodeEvents } from './node.js';
+import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import { Rooms } from './rooms.js';
@@ -263,6 +265,8 @@ export interface PeersStatus {
   people: PeopleInfo;
   /** Why the workspace's records are no longer taken here, if they are not (0136: Identity.tooLarge). */
   tooLarge?: string;
+  /** How far the workspace's policy has settled here (0504); null with no base yet. */
+  settling: Settling | null;
 }
 
 /** Who may change a file (0066). */
@@ -278,6 +282,11 @@ export interface FileAccess {
   readers: { audience: string[]; words: string } | null;
   /** This person's changes to it that were not kept (0072: they could not change it), newest first: to tell them, once. */
   notKept: { commit: string; date: string }[];
+  /**
+   * Where this person only reads the workspace (0508: not among those chosen to change it): the admins' names, to
+   * ask, the owner first; absent otherwise.
+   */
+  onlyReading?: string[];
 }
 
 /** An audience in words: "Only you", "Ada and Bo", "editors", "admins". */
@@ -301,7 +310,16 @@ export function readersWords(audience: string[], me: string | null, names: Map<s
 /** An audience's entries in words, you first: "You", "Bo", "editors", "admins". */
 function audienceList(audience: string[], me: string | null, names: Map<string, string>): string[] {
   const ordered = [...audience].sort((x, y) => Number(y === me) - Number(x === me));
-  return ordered.map((w, i) => (w === me ? (i === 0 ? 'You' : 'you') : w === 'admins' ? 'admins' : w.startsWith('group:') ? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`));
+  return ordered.map((w, i) => (w === me ? (i === 0 ? 'You' : 'you') : w === 'admins' ? 'admins' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`));
+}
+
+/** What the people chosen to change the workspace are called, wherever their group is named in words (0508), rather than its name. */
+export const CHANGERS_WORDS = 'whoever can change the workspace';
+
+/** People's names, with the group of those chosen to change the workspace (0508) in words, where there is one. */
+function namesWithChangers(names: Map<string, string>, policy: Policy): Map<string, string> {
+  const c = policy.founded ? changersOf(policy) : null;
+  return c?.state === 'chosen' ? new Map([...names, [`group:${c.group}`, CHANGERS_WORDS]]) : names;
 }
 
 const listWords = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
@@ -373,7 +391,15 @@ export interface PeopleInfo {
    * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED);
    * `tag`, the start of their identity ID, where someone else here goes by the same name, to tell them apart.
    */
-  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string }[];
+  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean }[];
+  /**
+   * Who can change the workspace as a whole (0508, changers.ts): everyone in it; the people chosen (each person's
+   * `changes` says whether they are, an admin always), the rest reading only; or as a rule of another shape says,
+   * set under Permissions.
+   */
+  changers: Changers['state'];
+  /** The group of the people chosen, where they are (to name it in words, CHANGERS_WORDS, rather than by its name). */
+  changersGroup?: string;
   /**
    * The servers in the workspace (0099): each by its key, what its devices call
    * themselves, its devices here, and whether this is one of them.
@@ -1311,16 +1337,37 @@ export class Peers {
    * first device it lets in uses it up) or anyone with it, until it expires
    * (`hours`; null: never) or is revoked.
    */
-  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string }): Promise<string> {
+  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean }): Promise<string> {
     // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
     // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
     const person = await this.node.me();
-    const grant = person ? { key: await this.node.signingKeyNow(), group: o.group, role: o.role } : undefined;
+    const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
+    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role } : undefined;
     // A link for a server (0099) lets one in.
     const link = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once, await this.node.linkHints(), grant);
     // On record, so every member announces its topic while it lets people in (0050).
     await this.node.membersChanged();
     return link;
+  }
+
+  /** What changers.ts changes (0508), as this person: the policy as it stands, and their operations. */
+  private changersWork(): ChangersWork {
+    return { policy: async () => (await this.node.policy()).policy, op: (op) => this.adminOp(op) };
+  }
+
+  /** The group a link for a person puts its holder in, besides the workspace (0508, changers.ts). */
+  private changersFor(admin: boolean, may: boolean): Promise<string | undefined> {
+    return changersFor(this.changersWork(), admin, may);
+  }
+
+  /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (changers.ts). */
+  async setChangers(to: 'everyone' | 'chosen'): Promise<void> {
+    await setChangers(this.changersWork(), to);
+  }
+
+  /** Whether a person may change the workspace as a whole, or only read it (0508, changers.ts). An admin always may. */
+  async setChanges(person: string, may: boolean): Promise<void> {
+    await setChanges(this.changersWork(), person, may);
   }
 
   /** The invite links this device made, and whether each still lets people in. */
@@ -1471,8 +1518,11 @@ export class Peers {
       if (name?.trim()) alike.set(sameName(name), (alike.get(sameName(name)) ?? 0) + 1);
     }
     const held = !id.present && policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
+    const changers = changersOf(policy);
     return {
       founded: policy.founded,
+      changers: changers.state,
+      ...(changers.state === 'chosen' ? { changersGroup: changers.group } : {}),
       admin: policy.founded ? policy.isAdmin(me) : true,
       ...(held ? { held } : {}),
       // The owner (0070), and whether this person makes and unmakes admins (the owner).
@@ -1483,7 +1533,8 @@ export class Peers {
         const was = renamed.get(p.id);
         const formerly = was && was.from.trim() && Date.now() - was.at < RECENTLY_RENAMED ? was.from : null;
         const tag = k?.name && (alike.get(sameName(k.name)) ?? 0) > 1 ? idTag(p.id) : null;
-        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}) };
+        const can = policy.founded ? changes(policy, changers, p.id) : true;
+        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}) };
       }),
       servers,
       managesServers: policy.founded && policy.isOwner(me),
@@ -1502,6 +1553,13 @@ export class Peers {
 
   /** Make a person of the workspace an admin, or a member (an admin's to do). */
   async setRole(person: string, role: Role): Promise<void> {
+    const { policy } = await this.node.policy();
+    // An admin made a member where only the people chosen may change the workspace (0508): still among them, as an
+    // admin they could; whether they stay is for an admin to say after.
+    const c = policy.founded ? changersOf(policy) : null;
+    if (role === 'member' && c?.state === 'chosen' && policy.isAdmin(person) && !policy.groups.get(c.group)?.has(person)) {
+      await this.adminOp({ t: 'grant', group: c.group, who: person, role: 'member' });
+    }
     await this.adminOp({ t: 'grant', group: WORKSPACE, who: person, role });
   }
 
@@ -1526,10 +1584,16 @@ export class Peers {
     const { policy, me } = await this.node.policy();
     const space = this.host.spaceOf(path);
     const rule = policy.founded ? policy.ruleFor(path) : null;
-    const names = new Map((await this.node.identity.people()).map((p) => [p.key, p.name]));
-    const words = (w: string) => (w === 'admins' ? 'admins' : w.startsWith('group:') ? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
+    const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
+    const words = (w: string) => (w === 'admins' ? 'admins' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
+    const canWrite = !policy.founded || policy.mayWrite(me, path);
+    // Read only by the whole workspace's permission, where it names the people chosen (0508): whom to ask.
+    const onlyReading = !canWrite && rule?.path === '' && changersOf(policy).state === 'chosen'
+      ? policy.people().filter((p) => policy.isAdmin(p.id) && p.id !== me).sort((a, b) => Number(policy.isOwner(b.id)) - Number(policy.isOwner(a.id))).map((p) => names.get(p.id) || `${p.id.slice(0, 8)}…`)
+      : null;
     return {
-      canWrite: !policy.founded || policy.mayWrite(me, path),
+      canWrite,
+      ...(onlyReading ? { onlyReading } : {}),
       // In words, and as the policy says it (for the document's Permissions… to show and change: 0067).
       rule: rule && { path: rule.path, by: rule.by.map(words), who: rule.by },
       // Whether this person may say who changes it (make a rule): the workspace's admins (0066).
@@ -1539,6 +1603,15 @@ export class Peers {
       readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(policy.spaces.get(space)?.audience ?? [], me, names, policy) } : null,
       notKept: await this.notKeptOf(path, me),
     };
+  }
+
+  /**
+   * Whether this person may make a file in a folder ('' the top, else without its `/`): by the permission nearest it,
+   * which a file made there would have (0508: ＋, dropping and adding files offered only where they would be kept).
+   */
+  async mayMake(folder: string): Promise<boolean> {
+    const { policy, me } = await this.node.policy();
+    return !policy.founded || policy.mayWrite(me, folder ? `${folder}/` : '');
   }
 
   /** A person's changes to a file that were not kept (Host.notKept), the latest few: whose each is, by its signature. */
@@ -1563,14 +1636,18 @@ export class Peers {
    */
   async marks(paths: string[]): Promise<{ files: Map<string, { readers?: string; writers?: string }>; folders: { path: string; readers?: string; writers?: string }[] }> {
     const { policy, me } = await this.node.policy();
-    const names = new Map((await this.node.identity.people()).map((p) => [p.key, p.name]));
+    const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
     const words = (who: string[]) => audienceWords(who, me, names);
     const readers = await this.readersInWords();
     const files = new Map<string, { readers?: string; writers?: string }>();
     const folders = new Set<string>();
+    // The whole workspace's permission naming the people chosen (0508) marks no file: it is the workspace's, said in
+    // its settings, and whoever only reads is told above each document.
+    const chosen = policy.founded && changersOf(policy).state === 'chosen';
     for (const path of paths) {
       const space = this.host.spaceOf(path);
-      const rule = policy.founded ? policy.ruleFor(path) : null;
+      const found = policy.founded ? policy.ruleFor(path) : null;
+      const rule = found && !(chosen && found.path === '') ? found : null;
       const m = { ...(space ? { readers: readers.get(space) ?? '' } : {}), ...(rule ? { writers: words(rule.by) } : {}) };
       if (m.readers !== undefined || m.writers !== undefined) files.set(path, m);
       for (const f of pathsAbove(path).slice(1)) if (f) folders.add(f);
@@ -2017,9 +2094,9 @@ export class Peers {
   /**
    * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
    * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation by a device still in (another device's, which every device takes alike: the latest).
+   * made since the revocation by a device still in (another device's, after it in the base's order: 0517).
    */
-  async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'>): Promise<boolean> {
+  async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;
     if ((await this.node.me())?.id === r.person) {
       await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
@@ -2027,7 +2104,7 @@ export class Peers {
     // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
     if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
     // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
-    if (await this.node.identity.secretSince(r.at)) return false;
+    if (await this.node.identity.secretSince(r)) return false;
     return this.secretAnewFor(r.subject);
   }
 
@@ -2051,6 +2128,15 @@ export class Peers {
    * owner (identity.ts, startAfresh). This device's syncing stops first; the
    * host starts it again after, as a new workspace's (Host, startAfresh).
    */
+  /**
+   * Begin settling the workspace's policy again (0504, step 4): the owner's, where settling has not moved for long
+   * (most of those it counts on gone, and not coming back). A new base carries on from the old one's order.
+   */
+  async settleAgain(): Promise<void> {
+    if (!(await this.node.identity.baseRecord())) throw new HttpError(409, 'This workspace has no base to settle its policy in yet');
+    await this.node.settleAgain();
+  }
+
   async startAfresh(): Promise<void> {
     if (!(await this.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
     const person = (await this.node.me())!;
@@ -2095,6 +2181,7 @@ export class Peers {
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),
       ...(id.tooLarge ? { tooLarge: id.tooLarge } : {}),
+      settling: this.node.settling,
     };
   }
 

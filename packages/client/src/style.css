@@ -864,7 +864,13 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 /* Each part of a section a card of its own (a settings-part; in Workspace, a menu-section), so where one ends and the next
    begins is plain at a glance; the groups within one are divided by a line, the first drawing none. */
 .settings-content .settings-part, .settings-content .menu-section { margin: var(--sp-12) 0 0; padding: var(--sp-16) var(--sp-18); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); }
-.settings-content .settings-part > .pref-group:first-child, .settings-content .settings-part > form > .pref-group:first-child { border-top: 0; padding-top: 0; }
+/* A card that is a fieldset (Settings › Host's): a block, not a grid, as WebKit (the desktop app on a Mac) draws a grid
+   fieldset's legend on its border, floated or not; the grid's gap is its children's margins, its hints each a line. */
+.settings-content fieldset.settings-part.pref-group { display: block; }
+.settings-content fieldset.settings-part.pref-group > :not(legend) + * { margin-top: var(--sp-6); }
+.settings-content fieldset.settings-part.pref-group > span { display: block; }
+.settings-content fieldset.settings-part.pref-group > :not(legend) { clear: both; }
+.settings-content .settings-part > .pref-group:first-child,.settings-content .settings-part > form > .pref-group:first-child { border-top: 0; padding-top: 0; }
 /* A part's heading, larger than the words in it. */
 .settings-content .pref-group legend { font-size: var(--fs-15); margin-bottom: var(--sp-8); }
 .settings-content .menu-section h3 { font-size: var(--fs-15); color: var(--text); text-transform: none; letter-spacing: 0; }
@@ -907,9 +913,11 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
   .settings-nav { border-radius: 0; padding-right: var(--sp-32); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 }
 .settings-done { align-items: center; }
-/* Settings › This host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
+/* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
 .settings-host > form, .settings-components > form { display: grid; gap: var(--sp-4); min-width: 0; }
 .components-part { gap: var(--sp-10); }
+/* Host's This device card: its heading as the other cards' (a legend's), without an h4's margins over the gap. */
+.settings-device .components-part > h4 { margin: 0; font-size: var(--fs-15); }
 /* A tab for each kind it has, with how many (0104): kept in view against the top of the scrolling content (its padding, 20px, above, covered),
    one line high (scrolled sideways where they do not fit), the column heads kept in view beneath it (--kinds-h). */
 .components-part { --kinds-h: 38px; }

@@ -243,7 +243,7 @@ export interface PeopleInfo {
   /** Servers taken out before, not blocked (0121): the owner may block one still. */
   formerServers?: { key: string; name: string }[];
   /** The latest removals (0072): people taken out, computers dropped, servers removed (0099); who has confirmed each so far. */
-  removals?: { kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
+  removals?: { op: string; kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
 }
 
 /** A document linked to something outside the workspace (0191), and how it stands: as the host's outside-links.ts. */

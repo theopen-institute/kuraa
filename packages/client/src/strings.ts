@@ -1219,10 +1219,15 @@ export const S = {
       `. ${name} will read every space; you, only those whose readers include you.`,
     removeAsk: (who: string) => `Remove ${who} from this workspace? Their computers stop syncing; they keep their copy up to now. You can invite them back later.`,
     removals: 'Recent removals',
-    removalsAbout: 'A removal takes effect on each device as it hears of it.',
     removal: (kind: 'person' | 'computer' | 'server' | 'server-out', who: string, by: string | null) => (kind === 'person' ? `${who} removed` : kind === 'server-out' ? `The server ${who} removed` : kind === 'server' ? `The server ${who}’s access blocked` : `A computer of ${who}’s blocked`) + (by ? ` by ${by}` : ''),
 
-    confirmed: (names: string[]) => (names.length ? `confirmed by ${list(names)}` : 'not confirmed by anyone else yet'),
+    /** A removal's own view (0072): who has heard of it so far, and who not yet (it takes effect on a device as it does). */
+    heardBy: (names: string[]) => (names.length ? `Heard of by ${list(names)}.` : 'Not heard of by anyone else yet.'),
+    notHeardBy: (names: string[]) => `Not yet heard of by ${list(names)}.`,
+    /** A removal's view, once it is no longer among the latest. */
+    removalGone: 'No longer among the recent removals.',
+    /** A person removed may be invited again (0111): said beside Invite people… in their removal's view. */
+    inviteAgain: (who: string) => `${who} can come back if invited again.`,
   },
 
   /** A credential a component asks for (0298): a key, a pairing, a token, one row for each. */
@@ -1433,7 +1438,7 @@ export const S = {
     forYou: 'On for you in every workspace, and with none open.',
     onForYou: (label: string) => `${label} · on for you`,
     /** Where a feature is switched (0417 §10), said in the Host tab beside one not switched for a workspace. */
-    scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › This host.' } as Record<'person' | 'device', string>,
+    scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › Host.' } as Record<'person' | 'device', string>,
     /** The host's features by where each is switched (0427), a heading over each. */
     scopes: { workspace: 'For a workspace', person: 'For each person', device: 'For each device' } as Record<'workspace' | 'person' | 'device', string>,
     /** What a feature contributes to running code (0427 §6), said in its row where the host lists it. */
@@ -1443,8 +1448,8 @@ export const S = {
       renderer: (label: string) => `Renders documents: ${label}.`,
       tool: (label: string) => label,
     },
-    /** Settings › This host (0417 §10): its features, on or off here, and their settings for it. */
-    deviceFeatures: 'This device’s features',
+    /** Settings › Host (0417 §10): its features, on or off here, and their settings for it. */
+    deviceFeatures: 'This device',
     deviceFeaturesAbout: 'On or off for this device only.',
     deviceKeptHub: 'Kept by this device, with its name.',
     deviceKeptBrowser: 'Kept in this browser.',
@@ -1452,7 +1457,7 @@ export const S = {
     deviceOn: (label: string) => `${label} · on for this device`,
     /**
      * The slots (0417 §7): what fills each where more than one feature offers to, chosen for the workspace (Settings ›
-     * Workspace) or for this device (Settings › This host). Kuraa's own is used where none is chosen.
+     * Workspace) or for this device (Settings › Host). Kuraa's own is used where none is chosen.
      */
     slots: {
       workspace: 'Which does it',
@@ -1637,12 +1642,12 @@ export const S = {
   sections: {
     label: 'Settings',
     you: 'You',
-    /** Beneath This host in the list, where the host is elsewhere (0485): how many of this device's features are on. */
+    /** Beneath Host in the list, where the host is elsewhere (0485): how many of this device's features are on. */
     deviceAbout: (on: number, n: number) => `${on} of ${n} features on`,
-    document: 'This document',
-    workspace: 'This workspace',
+    document: 'Document',
+    workspace: 'Workspace',
     /** This device's features (0417 §10) and the host's settings, one section (0485). */
-    host: 'This host',
+    host: 'Host',
     /** Each section's first line: who its settings apply to, and where they are kept (0169). */
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
     youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author.',
@@ -1657,7 +1662,7 @@ export const S = {
     /** Settings › Components (0095): every component, switched for the host, the workspace and you. */
     componentsScope: 'What the app can do, and where each part is on.',
     componentsElsewhere: 'What the app can do, and where each part is on.',
-    /** Beneath This host in the list: whose it is. */
+    /** Beneath Host in the list: whose it is. */
     thisComputer: 'This computer',
     elsewhere: 'Shown only',
     noDocument: 'Open a document to change its settings.',

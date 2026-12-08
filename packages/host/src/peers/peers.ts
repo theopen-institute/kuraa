@@ -380,9 +380,9 @@ export interface PeopleInfo {
   formerServers: { key: string; name: string }[];
   /**
    * The latest removals (0072: people taken out, computers dropped; 0099:
-   * servers), each with the names of those whose devices hold it so far.
+   * servers), each with the names of those whose devices hold it so far, and its policy entry's id (the view of it).
    */
-  removals: { kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
+  removals: { op: string; kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
 }
 
 /** An invite link this device made, and whether it still lets people in. */
@@ -1478,7 +1478,7 @@ export class Peers {
       formerServers: policy.founded && policy.isOwner(me)
         ? [...(await id.everServers())].filter((k) => !policy.servers.has(k) && !policy.dropped.has(k)).map((key) => ({ key, name: nameOf(key) }))
         : [],
-      removals: (await id.confirmations()).map((r) => ({ kind: r.kind, who: nameOf(r.who), by: r.by ? nameOf(r.by) : null, confirmedBy: r.confirmedBy.map(nameOf) })),
+      removals: (await id.confirmations()).map((r) => ({ op: r.op, kind: r.kind, who: nameOf(r.who), by: r.by ? nameOf(r.by) : null, confirmedBy: r.confirmedBy.map(nameOf) })),
     };
   }
 

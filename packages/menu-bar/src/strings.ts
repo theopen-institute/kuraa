@@ -4,4 +4,6 @@ export const S = {
   go: 'Go',
   document: 'Document',
   tools: 'Tools',
+  /** Document, greyed, while nothing in it can be done (0488): no document open, or a version of one shown. */
+  noDocument: 'No document open',
 };

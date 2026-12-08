@@ -3,7 +3,7 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
@@ -51,6 +51,7 @@ import { useYou, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEYS, keyLabel } from './keys.js';
+import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
@@ -852,7 +853,6 @@ useAppKeys({
   openSettings: () => openSettings(),
   toggleHelp,
   newDocument: () => newDocument(),
-  openFolder: () => openFolder(),
   splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
@@ -1221,7 +1221,7 @@ const groupIds = computed(() => Object.keys(layout.value.groups));
  * while it is narrow, has its tabs joined into the one seen; with room for two again, they are in a pane beside again.
  */
 let joined: L.Joined[] = [];
-watch([oneAtATime, () => groupIds.value.length], ([narrow, panes]) => {
+watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) => {
   if (narrow && panes > 1) {
     const r = L.join(layout.value);
     joined = [...joined, r.joined];
@@ -1236,7 +1236,7 @@ watch([oneAtATime, () => groupIds.value.length], ([narrow, panes]) => {
 // drops, a split resized (paneCommands.ts).
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
-const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit } = usePaneCommands({
+const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
   layout,
   tabOf,
   files,
@@ -1264,6 +1264,11 @@ const { commandList } = useAppCommands({
   stillThere,
   newDocumentKeys: () => newDocumentKeys[0],
   newDocument: () => newDocument(),
+  canAddWorkspace: () => canAdd.value,
+  // Not under a dialog: a workspace opened beneath it would be what it then acts on (Permissions, Invite, Settings).
+  addWorkspace: () => {
+    if (!dialogOpen()) addingWorkspace.value = true;
+  },
   goTab: (dir) => goTab(dir),
   splitPane: (side) => splitPane(side),
   splitWindow: (side) => splitWindow(side),
@@ -1359,9 +1364,36 @@ const paneViews = computed(() => groupIds.value.map((id) => {
     tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,
   };
 }));
-/** Each pane's body a place to drop a tab or a file (paneDrops.ts), once. */
+/** The panes in the tree, as drawn; and a peek over them (0490), where one is open. */
+const treeViews = computed(() => paneViews.value.filter((v) => v.id !== layout.value.peek?.group));
+const peekView = computed(() => paneViews.value.find((v) => v.id === layout.value.peek?.group) ?? null);
+/** The peek's own (0490), for what is within it. */
+const peekEl = ref<HTMLElement | null>(null);
+/**
+ * Escape closes the peek (0490), wherever the focus is (in it, in the file tree it was opened from, nowhere), but where
+ * something took the key first (a menu, a search, the editor's own) or is a place of its own to type or choose in: a
+ * dialog, a menu, a field outside the peek.
+ */
+function peekKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented || !layout.value.peek) return;
+  const at = e.target instanceof Element ? e.target : null;
+  if (at && !peekEl.value?.contains(at) && at.closest('dialog, [role="menu"], [role="dialog"], input, textarea, select, [contenteditable="true"]')) return;
+  e.preventDefault();
+  closePeek();
+}
+onMounted(() => window.addEventListener('keydown', peekKey));
+onBeforeUnmount(() => window.removeEventListener('keydown', peekKey));
+// A peek opened is where the keys go (0490): the focus moved into it, once what opened it (a menu) has given it back.
+watch(() => layout.value.peek?.group, (g) => {
+  if (g) requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = peekEl.value;
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  }));
+});
+/** Each pane's body a place to drop a tab or a file (paneDrops.ts), once; not a peek's (0490: it shows one thing). */
 const bodyRefs = new Map<string, (el: unknown) => void>();
 function bodyRef(group: string) {
+  if (group === layout.value.peek?.group) return () => {};
   let r = bodyRefs.get(group);
   if (!r) {
     let down: (() => void) | null = null;
@@ -1381,8 +1413,9 @@ function bodyRef(group: string) {
 watch(groupIds, (ids) => {
   for (const id of [...bodyRefs.keys()]) if (!ids.includes(id)) bodyRefs.delete(id);
 });
-/** The style that puts a pane where the layout places it. */
+/** The style that puts a pane where the layout places it; a peek's (0490), all of the peek. */
 function paneStyle(group: string) {
+  if (group === layout.value.peek?.group) return { left: '0', top: '0', width: '100%', height: '100%' };
   const r = placed.value.groups[group];
   return r ? { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` } : { display: 'none' };
 }
@@ -1466,7 +1499,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :style="navStyle"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
-      <FeatureMount v-if="layoutMount && !navAway" :key="navLayoutKey" class="layout-area" :mount="layoutMount" />
+      <!-- A click in it closes a peek over the page first (0490), so that what it opens is the page's; a drag from it does not. -->
+      <FeatureMount v-if="layoutMount && !navAway" :key="navLayoutKey" class="layout-area" :mount="layoutMount" @click.capture="closePeek" />
       <div v-else class="layout-none" data-testid="layout-none" />
       <!-- A phone's width (0294): behind the drawer, the page dimmed; pressed, the drawer goes. -->
       <div v-if="navDrawer && !navHidden" class="nav-scrim" aria-hidden="true" data-testid="nav-scrim" @click="setNavHidden(true)" />
@@ -1516,7 +1550,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
         <div v-else ref="panesArea" class="panes-area" data-testid="panes">
-          <PaneGroup v-for="v in paneViews" :key="v.id" :v="v" :count="paneViews.length" :app="paneApp" />
+          <PaneGroup v-for="v in treeViews" :key="v.id" :v="v" :count="treeViews.length" :app="paneApp" />
           <PaneDivider
             v-for="d in placed.dividers"
             :key="`${d.at.join('.')}:${d.index}`"
@@ -1535,6 +1569,44 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
             :style="{ left: `${drops.zone.value.rect.x * 100}%`, top: `${drops.zone.value.rect.y * 100}%`, width: `${drops.zone.value.rect.w * 100}%`, height: `${drops.zone.value.rect.h * 100}%` }"
             data-testid="drop-zone"
           />
+          <!--
+            A peek over the page (0490): a sheet at its right, or a card in its middle over the page dimmed; what it shows
+            a pane's (its document, ⋯, Back), worked in while it is open. Closed by its ×, Esc, a click outside it.
+          -->
+          <div v-if="peekView && layout.peek?.how === 'center'" class="peek-scrim" aria-hidden="true" data-testid="peek-scrim" @pointerdown="closePeek" />
+          <div
+            v-if="peekView"
+            ref="peekEl"
+            :class="['peek', layout.peek?.how]"
+            tabindex="-1"
+            role="dialog"
+            :aria-label="S.peek.label"
+            data-testid="peek"
+            :data-how="layout.peek?.how"
+          >
+            <div class="peek-bar">
+              <button type="button" :title="`${S.peek.close} (Esc)`" :aria-label="S.peek.close" data-testid="peek-close" @click="closePeek">×</button>
+              <button type="button" :title="S.peek.openAsPage" :aria-label="S.peek.openAsPage" data-testid="peek-open" @click="unpeek('here')">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+              <button v-if="!oneAtATime" type="button" :title="S.peek.openBeside" :aria-label="S.peek.openBeside" data-testid="peek-beside" @click="unpeek('beside')">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 3v10" stroke="currentColor" stroke-width="1.3" /></svg>
+              </button>
+              <button
+                type="button"
+                :title="layout.peek?.how === 'side' ? S.peek.toCenter : S.peek.toSide"
+                :aria-label="layout.peek?.how === 'side' ? S.peek.toCenter : S.peek.toSide"
+                data-testid="peek-how"
+                @click="turnPeek"
+              >
+                <svg v-if="layout.peek?.how === 'side'" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="4.5" y="5" width="7" height="6" rx="1" fill="currentColor" /></svg>
+                <svg v-else viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="8.5" y="4.5" width="4" height="7" rx="1" fill="currentColor" /></svg>
+              </button>
+            </div>
+            <div class="peek-pane">
+              <PaneGroup :v="peekView" :count="1" :app="paneApp" />
+            </div>
+          </div>
         </div>
       </main>
 
@@ -1592,6 +1664,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @document-settings="openDocumentSettings"
       @side="openToSide"
       @tab="(p) => select(p, { in: 'tab' })"
+      @peek="(p, how) => select(p, { in: how })"
       @created="created"
       @draft="(p: string) => openDraftIn(p)"
       @permissions="openPermissions"

@@ -279,6 +279,15 @@ export interface AskOptions {
 }
 
 /** A computer's side: one request to the server listening under `at`, and its answer. */
+/**
+ * The DHT node held, between steps that each take and let go of it (pairing words, then the server asked): kept as it
+ * is, so the second need not start one afresh. Let go of by the function given back.
+ */
+export async function holdDht(bootstrap?: unknown[]): Promise<() => Promise<void>> {
+  const dht = await useDht(bootstrap?.map(bootstrapNode));
+  return () => dht.destroy().catch(() => undefined);
+}
+
 export async function askServer(at: string, request: AddRequest, o: AskOptions): Promise<AddAnswer> {
   const dht = await useDht(o.bootstrap?.map(bootstrapNode));
   const who = o.name ? `“${o.name}”` : 'The server';

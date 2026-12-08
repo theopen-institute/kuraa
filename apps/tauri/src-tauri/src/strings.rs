@@ -4,8 +4,6 @@
 
 pub mod menu {
     pub const PREFERENCES: &str = "Settings…";
-    pub const YOUR_WORKSPACES: &str = "Your Workspaces";
-    pub const OPEN_FOLDER: &str = "Open Folder…";
     pub const HELP: &str = "Help";
     pub const CHECK_UPDATES: &str = "Check for Updates…";
     pub const SHOW_LOG: &str = "Show Log File";
@@ -44,6 +42,7 @@ pub mod people {
     /// Someone kept here with no name yet.
     pub const SOMEONE: &str = "Someone";
     pub const SIGN_IN_FAILED: &str = "Could not sign them in";
+    pub const SIGN_OUT_FAILED: &str = "Could not sign them out";
 }
 
 pub mod updates {

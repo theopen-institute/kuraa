@@ -608,14 +608,24 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
  * for ten minutes, making whoever types them its owner where it has none, else an admin; with `owner`, the owner.
  * `until`: how the offer ended, once it has (paired, expired, refused: too many wrong tries, cancelled).
  */
-export async function pairServer(data = defaultServerData(), o: { owner?: boolean } = {}): Promise<{ code: string; expires: number; until: Promise<string> }> {
+/**
+ * Pairing words from the running server (0442, 0456), once it has announced them (a minute at most, or why not): how the
+ * offer ends, `until`, once the app has claimed its role (`paired`), not merely taken the words; `taken` called as they
+ * are.
+ */
+export async function pairServer(data = defaultServerData(), o: { owner?: boolean; taken?: () => void } = {}): Promise<{ code: string; expires: number; until: Promise<string> }> {
   const a = await readAddress(data, { waitMs: STARTING_MS });
   const { id, code, expires } = await ask<{ id: string; code: string; expires: number }>(a, '/hub/api/server/pair', { method: 'POST', body: o.owner ? { role: 'owner' } : {} });
   const until = (async () => {
+    let taken = false;
     for (;;) {
       await new Promise((r) => setTimeout(r, 1000));
-      const { state } = await ask<{ state: string }>(a, `/hub/api/server/pair/${id}`);
-      if (state !== 'waiting') return state;
+      const s = await ask<{ state: string; taken?: boolean }>(a, `/hub/api/server/pair/${id}`);
+      if (s.taken && !taken) {
+        taken = true;
+        o.taken?.();
+      }
+      if (s.state !== 'waiting') return s.state;
     }
   })();
   return { code, expires, until };

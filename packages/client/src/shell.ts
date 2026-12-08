@@ -58,12 +58,6 @@ export interface Shell {
   reconnect?(): void;
   /** Be told when the shell's own menus ask for Settings (the desktop app's menu bar icon's Settings…, 0244). */
   onPreferences?(show: () => void): void;
-  /**
-   * Be told when the shell's own menu asks to open a folder (the desktop app's ⌘O): the app's, as which workspace it
-   * shows is. Kuraa's own items in its menu bar (Settings, New Document, the shortcuts) are the System menu bar
-   * component's (0369, step 4), through the platform's `menuBar`.
-   */
-  onOpenFolder?(show: () => void): void;
   /** Be told when the shell (the desktop app) has downloaded an update (decision 0051), again for a newer one downloaded since (0296). */
   onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */
@@ -252,8 +246,6 @@ export interface ShellBridge {
   home(): Promise<void>;
   /** Called when the app's own menus ask for Settings (its menu bar icon's). */
   onPreferences?(show: () => void): void;
-  /** Called when the app's menu asks to open a folder. */
-  onOpenFolder?(show: () => void): void;
   /** Called when the desktop app has downloaded an update (decision 0051), and again for a newer one downloaded since (0296). */
   onUpdateReady?(show: (update: UpdateReady) => void): void;
   /** Save everything, quit, put the update in place and start again. */

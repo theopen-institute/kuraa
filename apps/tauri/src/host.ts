@@ -239,7 +239,8 @@ async function signedIn(): Promise<object | null> {
     window: { folder: window, name: name(window) },
     beside: also.map((folder) => {
       const h = device.alongside.get(folder);
-      return { folder, name: name(folder), ...(h ? { url: h.url, token: h.token } : {}) };
+      // Someone new (step 5) who has not said who they are yet: signed out without being asked how.
+      return { folder, name: name(folder), ...(h ? { url: h.url, token: h.token } : {}), ...(PEOPLE.isSomeone(folder) ? {} : { new: true }) };
     }),
     kept: list.filter((p) => p.keys && !p.signedIn && p.name).map((p) => ({ folder: p.folder, name: p.name })),
   };
@@ -347,6 +348,17 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   signInNew: async () => {
     const { folder, hub: h } = await device.signInNew();
     return { folder, url: h.url, token: h.token };
+  },
+  // Someone new who never said who they are signed out (the People menu's Sign Out… in their window).
+  signOutNew: async (r) => {
+    await device.signOutNew(text(r.folder) ?? '');
+    return null;
+  },
+  // Whose window is in front (0479): their hub kept while memory is short, and started again where it was closed.
+  front: async (r) => {
+    if (!PEOPLE) return null;
+    const h = await device.front(text(r.folder) ?? '');
+    return h ? { url: h.url, token: h.token } : null;
   },
   notice: async (r) => {
     device.current?.hub.notice(r.notice);

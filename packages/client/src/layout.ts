@@ -34,8 +34,8 @@ export type Tab = TabTarget & {
   forward?: TabTarget[];
 };
 
-/** Where something opened goes (0192): in place of what the active pane's tab shows, a tab of its own, or beside. */
-export type OpenIn = 'here' | 'tab' | 'beside';
+/** Where something opened goes (0192, 0490): the contract's. */
+export type { OpenIn } from '@kuraa-writer/page-kit';
 
 /** How far back a tab remembers. */
 export const HISTORY = 50;
@@ -63,6 +63,20 @@ export interface Layout {
   groups: Record<string, Group>;
   /** The active group's id. */
   active: string;
+  /**
+   * A peek over the panes (0490): a group of `groups` that is not in the tree, drawn over the page at its right
+   * (`side`) or in its middle (`center`), active while it is open; `from`, the pane it was opened from.
+   */
+  peek?: Peek;
+}
+
+/** How a peek is shown (0490): a sheet at the page's right, or a card in its middle. */
+export type PeekHow = 'side' | 'center';
+export interface Peek {
+  group: string;
+  how: PeekHow;
+  /** The pane worked in when it was opened: worked in again when it closes. */
+  from: string;
 }
 
 /** Where something lands beside a group: a side of it (a new group there). */
@@ -187,7 +201,9 @@ export interface Place {
  * place of what that tab shows; else in a tab showing it now; else in a tab of its own, in its pane if that is still
  * there, else in the active one.
  */
-export function showPlace(l: Layout, p: Place): Layout {
+export function showPlace(was: Layout, p: Place): Layout {
+  // A place in the panes, from a peek over them (0490): the peek closed, as the browser's Back closes it.
+  const l = was.peek && p.group !== was.peek.group ? closePeek(was) : was;
   const g = l.groups[p.group];
   const t = g?.tabs.find((x) => x.id === p.tab);
   if (g && t) {
@@ -237,7 +253,7 @@ export function close(l: Layout, group: string, tab: string): Layout {
   const at = g ? g.tabs.findIndex((t) => t.id === tab) : -1;
   if (!g || at < 0) return l;
   const tabs = g.tabs.filter((t) => t.id !== tab);
-  if (!tabs.length && Object.keys(l.groups).length > 1) return removeGroup(l, group);
+  if (!tabs.length && (group === l.peek?.group || groupOrder(l).length > 1)) return removeGroup(l, group);
   const shown = g.shown === tab ? (tabs[at] ?? tabs[at - 1])?.id ?? null : g.shown;
   return withGroup(l, { ...g, tabs, shown });
 }
@@ -293,11 +309,19 @@ const without = (root: Node, group: string): Node | null => mapLeaves(root, (g) 
 
 /** A group taken out of the tree; its share goes to the neighbour before (else after), and a split left with one child is that child. */
 export function removeGroup(l: Layout, group: string): Layout {
-  if (!l.groups[group] || Object.keys(l.groups).length <= 1) return l;
+  if (!l.groups[group]) return l;
+  // The peek (0490): closed, the pane it was opened from worked in again.
+  if (group === l.peek?.group) {
+    const { [group]: _peeked, ...rest } = l.groups;
+    const { peek: _closed, ...kept } = l;
+    return { ...kept, groups: rest, active: rest[l.peek.from] ? l.peek.from : groupOrder(l)[0]! };
+  }
   const order = groupOrder(l);
+  if (order.length <= 1) return l;
   const near = order[order.indexOf(group) + 1] ?? order[order.indexOf(group) - 1]!;
   const { [group]: _gone, ...groups } = l.groups;
-  return { root: without(l.root, group) ?? { group: near }, groups, active: l.active === group ? near : l.active };
+  const peek = l.peek && l.peek.from === group ? { peek: { ...l.peek, from: near } } : {};
+  return { ...l, ...peek, root: without(l.root, group) ?? { group: near }, groups, active: l.active === group ? near : l.active };
 }
 
 const dirOf = (side: Side): Split['dir'] => (side === 'left' || side === 'right' ? 'row' : 'column');
@@ -363,13 +387,13 @@ function freshGroup(tab: TabTarget | null): Group {
 export function split(l: Layout, group: string, side: Side, tab: TabTarget | null): Layout {
   if (!l.groups[group]) return l;
   const fresh = freshGroup(tab);
-  return { root: insertBeside(l.root, group, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
+  return { ...l, root: insertBeside(l.root, group, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
 }
 
 /** A new group along an edge of the whole area (0489: the window split), with a tab in it, or none; made active. */
 export function splitEdge(l: Layout, side: Side, tab: TabTarget | null): Layout {
   const fresh = freshGroup(tab);
-  return { root: insertAtEdge(l.root, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
+  return { ...l, root: insertAtEdge(l.root, fresh.id, side), groups: { ...l.groups, [fresh.id]: fresh }, active: fresh.id };
 }
 
 /** Where a pane is moved to (0489): a side of another pane, or an edge of the whole area. */
@@ -380,8 +404,9 @@ export type PaneTo = { group: string; side: Side } | { edge: Side };
  * area; made active. The same layout where that changes nothing (there already, the only one, beside itself).
  */
 export function moveGroup(l: Layout, group: string, to: PaneTo): Layout {
-  if (!l.groups[group] || Object.keys(l.groups).length < 2) return l;
-  if ('group' in to && (to.group === group || !l.groups[to.group])) return l;
+  // Panes of the tree alone (0490: a peek over them is none of theirs).
+  if (!l.groups[group] || group === l.peek?.group || groupOrder(l).length < 2) return l;
+  if ('group' in to && (to.group === group || !l.groups[to.group] || to.group === l.peek?.group)) return l;
   const rest = without(l.root, group);
   if (!rest) return l;
   const root = 'edge' in to ? insertAtEdge(rest, group, to.edge) : insertBeside(rest, to.group, group, to.side);
@@ -391,7 +416,7 @@ export function moveGroup(l: Layout, group: string, to: PaneTo): Layout {
 
 /** Two groups' places swapped (0489: a pane dropped on another's middle), each as it was; the first made active. */
 export function swap(l: Layout, a: string, b: string): Layout {
-  if (a === b || !l.groups[a] || !l.groups[b]) return l;
+  if (a === b || !l.groups[a] || !l.groups[b] || a === l.peek?.group || b === l.peek?.group) return l;
   const root = mapLeaves(l.root, (g) => ({ group: g === a ? b : g === b ? a : g }))!;
   return { ...l, root, active: a };
 }
@@ -447,7 +472,7 @@ export function moveToSide(l: Layout, from: string, tab: string, beside: string,
 /** A tab moved into a new group along an edge of the whole area (0489). Nothing, where it is all there is. */
 export function moveToEdge(l: Layout, from: string, tab: string, side: Side): Layout {
   const t = l.groups[from]?.tabs.find((x) => x.id === tab);
-  if (!t || (Object.keys(l.groups).length === 1 && l.groups[from]!.tabs.length === 1)) return l;
+  if (!t || (groupOrder(l).length === 1 && l.groups[from]!.tabs.length === 1)) return l;
   const next = splitEdge(l, side, t);
   const made = next.active;
   return { ...close(next, from, tab), active: made };
@@ -469,7 +494,7 @@ export interface Joined {
  */
 export function join(l: Layout): { layout: Layout; joined: Joined } {
   const order = groupOrder(l);
-  const into = l.active;
+  const into = worked(l);
   let next = l;
   const joined: Joined = { root: l.root, into, groups: {} };
   for (const g of order) {
@@ -478,7 +503,9 @@ export function join(l: Layout): { layout: Layout; joined: Joined } {
     if (g === into) continue;
     for (const t of tabs) next = move(next, g, t, into);
   }
-  return { layout: activate({ ...next, active: into }, into, l.groups[into]!.shown ?? undefined), joined };
+  const layout = activate({ ...next, active: into }, into, l.groups[into]!.shown ?? undefined);
+  // A peek open over them stays open, worked in as it was (0490).
+  return { layout: l.peek && layout.groups[l.peek.group] ? { ...layout, active: l.active } : layout, joined };
 }
 
 /** One `join` undone: its panes made again, in its tree, from the tabs of theirs the one pane still has. */
@@ -688,4 +715,32 @@ export function parse(text: string | null): Layout | null {
   } catch {
     return null;
   }
+}
+
+/** The pane worked in, of those in the tree (0490): the one a peek over them was opened from, while it is open. */
+export const worked = (l: Layout): string => (l.peek && l.active === l.peek.group && l.groups[l.peek.from] ? l.peek.from : l.active);
+
+/**
+ * Something opened in a peek over the panes (0490), made the one worked in: in place of what an open peek shows (its way
+ * back kept, as a tab's is), shown as said; else in a new peek, opened from the pane worked in.
+ */
+export function peek(l: Layout, target: TabTarget, how: PeekHow): Layout {
+  if (l.peek && l.groups[l.peek.group]) return { ...open(l, target, { group: l.peek.group }), peek: { ...l.peek, how } };
+  const id = newId('g');
+  const t: Tab = { ...targetOf(target), id: newId('t') };
+  return { ...l, groups: { ...l.groups, [id]: { id, tabs: [t], shown: t.id } }, active: id, peek: { group: id, how, from: worked(l) } };
+}
+
+/** The peek closed (0490), if one is open: the pane it was opened from worked in again. */
+export const closePeek = (l: Layout): Layout => (l.peek ? removeGroup(l, l.peek.group) : l);
+
+/**
+ * What a peek shows, opened as a page (0490): in place of what the pane it was opened from shows (`here`), or beside it,
+ * the peek closed.
+ */
+export function unpeek(l: Layout, where: 'here' | 'beside'): Layout {
+  const t = l.peek ? shownTab(l.groups[l.peek.group]) : null;
+  if (!t) return closePeek(l);
+  const closed = closePeek(l);
+  return where === 'beside' ? beside(closed, targetOf(t)) : open(closed, targetOf(t));
 }

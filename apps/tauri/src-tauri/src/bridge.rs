@@ -34,7 +34,7 @@ pub fn platform_report() -> Value {
         report.insert("speech".into(), json!("1.0"));
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
-    report.insert("menuBar".into(), json!("1.0"));
+    report.insert("menuBar".into(), json!("1.1"));
     // The device's power and network, as its system says them (0389).
     if crate::device::offered() {
         report.insert("device".into(), json!("1.0"));
@@ -99,7 +99,7 @@ fn only(app: &AppHandle, webview: &Webview, allowed: &[Page]) -> Result<(), Stri
 const OWN: &[Page] = &[Page::App, Page::Hub];
 const ANY: &[Page] = &[Page::App, Page::Hub, Page::Joined];
 
-/// Open a folder (the launcher's Open folder…; the menu's, where the page does not do it).
+/// Open a folder (the launcher's Open folder…).
 #[tauri::command]
 pub async fn open_folder(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, OWN)?;

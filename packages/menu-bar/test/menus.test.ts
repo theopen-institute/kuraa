@@ -8,6 +8,7 @@ const c = (id: string, label: string, keys?: string, group?: string): PaletteCom
 it("puts the core's commands where a computer's apps have them, every component's in Tools, each component's together (0369, step 4)", () => {
   const menus = menusOf([
     c('core:new-document', 'New Document', 'Alt-Mod-n'),
+    c('core:add-workspace', 'Add a workspace…'),
     c('core:close-tab', 'Close'),
     c('core:back', 'Back', 'Ctrl-Mod-ArrowLeft'),
     c('core:beside', 'Open a Pane Beside', 'Mod-\\'),
@@ -23,7 +24,12 @@ it("puts the core's commands where a computer's apps have them, every component'
   expect(menus).toEqual([
     { id: 'app', label: 'app', items: [{ id: 'core:settings', label: 'Settings', keys: 'Mod-,' }] },
     // ⌘N and ⌘W (the tab's) in the menu, as a computer's apps have them.
-    { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }, { id: 'core:close-tab', label: 'Close', keys: 'Mod-w' }] },
+    // Add a workspace… beside New Document: a new folder, one already there, or one joined.
+    {
+      id: 'file',
+      label: 'file',
+      items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }, { id: 'core:add-workspace', label: 'Add a workspace…' }, { id: 'core:close-tab', label: 'Close', keys: 'Mod-w' }],
+    },
     // Undo and Redo in Edit, in place of the webview's own (0398).
     { id: 'edit', label: 'edit', items: [{ id: 'core:undo', label: 'Undo', keys: 'Mod-z' }, { id: 'core:redo', label: 'Redo', keys: 'Mod-Shift-z' }] },
     { id: 'view', label: 'view', items: [{ id: 'core:beside', label: 'Open a Pane Beside', keys: 'Mod-\\' }] },
@@ -41,5 +47,14 @@ it("puts the core's commands where a computer's apps have them, every component'
     },
     { id: 'help', label: 'help', items: [{ id: 'core:help', label: 'Markdown and Shortcuts', keys: 'Mod-/' }] },
   ]);
-  expect(menusOf([])).toEqual([]);
+});
+
+it('keeps Document in the menu bar with no document open, a greyed line in it (0488)', () => {
+  const noDocument = { id: 'document', label: 'Document', items: [{ id: 'menu-bar:no-document', label: 'No document open', disabled: true }] };
+  expect(menusOf([])).toEqual([noDocument]);
+  expect(menusOf([c('core:new-document', 'New Document'), c('core:back', 'Back')])).toEqual([
+    { id: 'file', label: 'file', items: [{ id: 'core:new-document', label: 'New Document', keys: 'Mod-n' }] },
+    { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back' }] },
+    noDocument,
+  ]);
 });

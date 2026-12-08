@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { IMAGE_SIGN, readerStart, shorten } from '../src/reading.js';
+import { readerStart, shorten } from '../src/reading.js';
 
-const start = (text: string, chars = 400) => readerStart(pandocMarkdown, text, chars);
+const read = (text: string, chars = 400) => readerStart(pandocMarkdown, text, chars);
+const start = (text: string, chars = 400) => read(text, chars).words;
 
 describe('a document’s start, as a reader reads it', () => {
   it('has none of the marks Markdown is written with', () => {
@@ -46,9 +47,10 @@ describe('a document’s start, as a reader reads it', () => {
     );
   });
 
-  it('reads an image by its description, or by a sign where it has none', () => {
-    expect(start('---\ntitle: T\n---\n\n![](shot.png)\n')).toBe(IMAGE_SIGN);
-    expect(start('See ![a red door](door.jpg) here.\n\n![](b.png)')).toBe(`See a red door here. ${IMAGE_SIGN}`);
+  it('reads an image by its description, and counts the images', () => {
+    expect(read('---\ntitle: T\n---\n\n![](shot.png)\n')).toEqual({ words: '', images: 1 });
+    expect(read('See ![a red door](door.jpg) here.\n\n![](b.png)')).toEqual({ words: 'See a red door here.', images: 2 });
+    expect(read('No pictures.').images).toBe(0);
   });
 
   it('is cut at a word, with an ellipsis', () => {

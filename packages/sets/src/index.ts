@@ -16,7 +16,7 @@ import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
 import { fieldsFor, type SetItem } from './values.js';
-import { readerStart, readsStart, shorten } from './reading.js';
+import { readerStart, readsStart, shorten, type Start } from './reading.js';
 import { ADD_ITEM, SAVE_SET, SET, SETS, UNSET } from './routes.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
@@ -44,6 +44,7 @@ interface Reading {
   title: string | null;
   fields: SetItem['fields'];
   body: string;
+  images?: number;
 }
 
 /**
@@ -51,6 +52,9 @@ interface Reading {
  * reading each of its documents' header and start (parsing it as its type does) is most of what that costs.
  */
 export type Readings = Map<string, Reading>;
+
+/** A document's start as a row has it: its words, and its images where it has any. */
+const asRead = ({ words, images }: Start): Pick<Reading, 'body' | 'images'> => ({ body: words, images });
 
 /** How many documents are read at once. */
 const AT_ONCE = 16;
@@ -74,11 +78,11 @@ export async function itemsOf(ctx: WorkspaceContext, folder: string, readings: R
         title: typeof fields.title === 'string' && fields.title.trim() ? fields.title.trim() : null,
         // As JSON has them (a date YAML read as one, as its text).
         fields: JSON.parse(JSON.stringify(fields)) as SetItem['fields'],
-        body: readsStart(type) ? readerStart(type, text, BODY_CHARS) : shorten(type.prose?.(text) ?? '', BODY_CHARS),
+        ...(readsStart(type) ? asRead(readerStart(type, text, BODY_CHARS)) : { body: shorten(type.prose?.(text) ?? '', BODY_CHARS) }),
       };
       readings.set(p, r);
     }
-    return { path: p, title: r.title, fields: r.fields, body: r.body };
+    return { path: p, title: r.title, fields: r.fields, body: r.body, ...(r.images ? { images: r.images } : {}) };
   };
   const items: SetItem[] = [];
   for (let i = 0; i < paths.length; i += AT_ONCE) {

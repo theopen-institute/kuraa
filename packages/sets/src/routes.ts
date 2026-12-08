@@ -42,6 +42,7 @@ const SetItem = z.object({
   title: z.string().nullable(),
   fields: z.record(z.string(), z.unknown()),
   body: z.string(),
+  images: z.number().int().positive().optional(),
   history: z.object({ created: Stamp.nullable(), modified: Stamp.nullable(), people: z.array(z.string()).optional() }).optional(),
 });
 

@@ -1,4 +1,4 @@
-# 0493 · A library review of the core, 8 December 2026
+# 0497 · A library review of the core, 8 December 2026
 
 > Applies the owner's rule, as [0160](0160-dialogs-menus-and-find-from-libraries.md),
 > [0162](0162-the-hosts-checks-and-small-parts-from-libraries.md), [0163](0163-legacy-gone-and-libraries.md) and
@@ -39,7 +39,34 @@ other rows.
 - **One copy each**: git trees read by objectCheck's reader in the libgit repository too (stricter there, the check no
   looser), CRC-32 in the kernel (Bare's zlib filled with it), the pictures' MIME types the kernel's.
 
+- **A box by something is placed by Floating UI** (feature-ui 0.4's `placeBy`, `@floating-ui/dom`, which reka-ui
+  places its menus with already): the page's popovers, the code box and a code's menu, the table menu, the colour and
+  alignment menus, the citation picker, each placed by a copy of its own before, once and again on the window's scroll.
+  Now each flips and shifts to stay on screen, is kept no taller than the room (`--kuraa-room`), and is placed again
+  as its anchor moves, a box it is in scrolls, or it grows. In feature-ui, not `ctx.window`: page-kit stays as it is,
+  and editors' plugins, which have no `ctx.window`, reach it; components depend on feature-ui, not on Floating UI.
+  0160's comment and code cards keep their own placing no longer, though they stay not modal. annotations' contract
+  loses its `place` (the contract is the host's too, which cannot take feature-ui; coding was its one user).
+- **What a part asks a host again and again goes through TanStack Query** (0363's rule, kept by those made since):
+  your backups, your workspaces as they stand, the pairing code, joining, a block's drawings. `useForApi` takes the hub
+  and a pairing source as well as a host, a key that changes, and `enabled`; a part in plain TypeScript (backups) has
+  the page's query client given to it. Each answer is kept under what it was asked of, so one from another host no
+  longer lands; no ask begins while one is waiting; one answer is shared. They ask at once, not after a first wait,
+  and not while the page is hidden.
+- **"… ago" is Intl.RelativeTimeFormat's**, in the language chosen (0269), the English of before where the platform has
+  none (small ICU). Its English changes a little: *1 minute ago*, seconds under a minute, months and years where it
+  said *on* a date.
+- **The Files… list is reka-ui's Listbox with its filter**: the filter a combobox, the active file told to a screen
+  reader and scrolled to. Not reka's way of letting go of the active file when the pointer leaves the list: on a phone
+  a lifted finger leaves before the tap is a click, and the tap opened another file.
+
 ## Weighed and not taken
+
+- **The file tree on reka-ui's Tree**: its keys are Kuraa's own (choosing as file lists choose, 0150; whole folders'
+  rows; ⌥↑ ⌥↓ moving a file, F2, Shift+F10, Delete), and reka's model would mean writing most of the view again, its
+  dragging (0161), naming in the row (0310) and touches (0309) with it, for type-ahead, a few lines of `treeKey`, and
+  rows drawn only where seen, which waits for a workspace large enough to need it. And the files component would take
+  reka-ui on (0350).
 
 - **proper-lockfile**: it keeps a lock by touching it every few seconds and counts it lost once it misses, which a
   laptop asleep or a phone's app in the background does; it removes a stale lock and makes its own in two steps, the
@@ -51,7 +78,7 @@ other rows.
   hub hands it them; tried by the hub's tests and host-bare's.
 
 - **Autobase for the records devices pass on**: taken for the policy alone, for another reason
-  ([0492](0492-the-policy-settled.md)).
+  ([0498](0498-the-policy-settled.md)).
 - **Kept as they are, for the reasons recorded:** the three-way merge (0247), image cleaning (0108, 0449), the policy,
   keys and identities (0066), fetching and checking git objects between devices (0227, 0136), the session's lead
   (0246), finding devices on the network (0324), the self-update, the panes' layout (0178), Back and Forward (0395).

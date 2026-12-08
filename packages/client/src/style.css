@@ -871,7 +871,7 @@ button.device-tag { border: 0; font: inherit; font-size: var(--fs-11); cursor: p
 .help-keys { white-space: nowrap; text-align: right; }
 .help-keys kbd { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-5); }
 .help-or { color: var(--muted); margin: 0 4px; }
-/* Changing shortcuts (0521): each key that may be changed a button; yours marked; what was refused or is asked above. */
+/* Changing shortcuts (0526): each key that may be changed a button; yours marked; what was refused or is asked above. */
 .help-changes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); margin: var(--sp-12) 0 0; padding: var(--sp-8) var(--sp-12); border-radius: var(--r-6); background: var(--surface); font-size: var(--fs-13); }
 .help-changes > span { flex: 1; min-width: 0; }
 .help-reset-all { margin-left: auto; }

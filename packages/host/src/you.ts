@@ -27,7 +27,7 @@ export interface YouSettings {
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
   /**
-   * Your shortcuts (0521): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
+   * Your shortcuts (0526): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
    * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.
    */
   shortcuts?: Record<string, string>;
@@ -149,7 +149,7 @@ const keyNames = (v: unknown): Record<string, string> | undefined =>
 const workspaceOrder = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string' && !!id && id.length <= 200))].slice(0, 500) : undefined;
 
-/** Your shortcuts (0521): each a slot's name and its keys, or '' for none; at most 1000, the rest passed over. */
+/** Your shortcuts (0526): each a slot's name and its keys, or '' for none; at most 1000, the rest passed over. */
 const shortcuts = (v: unknown): Record<string, string> | undefined =>
   (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, k]) => id.length <= 200 && typeof k === 'string' && k.length <= 60).slice(0, 1000)) as Record<string, string> : undefined);
 

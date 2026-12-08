@@ -43,7 +43,7 @@ export interface AppKeysContext {
   workspaceKey: (e: KeyboardEvent) => boolean;
   /** The last file action undone, or done again (0397); whether there was one. */
   fileUndo: (redo: boolean) => boolean;
-  /** One of the app's commands without keys at first, by the keys you gave it (0521): whether it was one. */
+  /** One of the app's commands without keys at first, by the keys you gave it (0526): whether it was one. */
   coreKey: (e: KeyboardEvent) => boolean;
   /** A feature's command or panel, by its keys. */
   commandKey: (e: KeyboardEvent) => void;
@@ -64,7 +64,7 @@ export function useAppKeys(ctx: AppKeysContext) {
   // ⌘, (Ctrl+,) opens Settings, at You (0483), as ⌥⌘, does; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
   // searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait.
   const onKey = (e: KeyboardEvent) => {
-    // A key handed to an editor as its module's own (0521) is the editor's alone.
+    // A key handed to an editor as its module's own (0526) is the editor's alone.
     if (e.defaultPrevented || handedOn(e)) return;
     const k = (spec: string) => keyMatches(e, spec);
     if (k(APP_KEYS.menu) && !dialogOpen()) {
@@ -98,7 +98,7 @@ export function useAppKeys(ctx: AppKeysContext) {
     } else if (ctx.workspaceKey(e)) {
       // A workspace given a key (0394), opened.
     } else if (ctx.coreKey(e)) {
-      // One of the app's commands you gave keys to (0521), done.
+      // One of the app's commands you gave keys to (0526), done.
       e.preventDefault();
     } else {
       // A feature's command or panel, by its keys (0082, 0089, 0091).
@@ -157,6 +157,6 @@ export function useAppKeys(ctx: AppKeysContext) {
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('mouseup', onMouseBack);
   });
-  /** The page's keys, for a key that reaches them another way (0521: one an editor gave away, kept from it). */
+  /** The page's keys, for a key that reaches them another way (0526: one an editor gave away, kept from it). */
   return { onKey };
 }

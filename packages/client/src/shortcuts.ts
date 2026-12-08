@@ -1,4 +1,4 @@
-// Your shortcuts (0521): the one keyboard map's keys as you changed them. Each key on the page belongs to a slot, named
+// Your shortcuts (0526): the one keyboard map's keys as you changed them. Each key on the page belongs to a slot, named
 // by what it does: the app's own (`core:settings`), a component's command (`<feature>:<command>`, as its contributions
 // say it), an editor module's key (`editor:<its key>`, as its help lists it). A slot keeps its default until you give it
 // other keys or none; your changes are a setting of yours (`shortcuts`), so they follow you to your other devices.
@@ -28,7 +28,7 @@ export const APP_SLOTS: Partial<Record<AppKeyName, string>> = {
   forward: 'core:forward',
 };
 
-/** The app's commands that have no keys at first, which you may give some (0521): by their slot, as Go to file's `>` names them. */
+/** The app's commands that have no keys at first, which you may give some (0526): by their slot, as Go to file's `>` names them. */
 export const CORE_KEYLESS = [
   'core:split-window-right',
   'core:split-window-down',
@@ -122,7 +122,7 @@ function keyCodeOf(key: string): number {
 /** Key presses made here, handing an editor its module's own key: no one else acts on them. */
 const handed = new WeakSet<Event>();
 
-/** Whether a key press is one made here for an editor (0521): what acts on keys passes it over. */
+/** Whether a key press is one made here for an editor (0526): what acts on keys passes it over. */
 export const handedOn = (e: Event): boolean => handed.has(e);
 
 /** A key press of `spec` as a person's would be: what it says of itself, for the key bindings that read it. */

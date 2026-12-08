@@ -454,7 +454,7 @@ test('dialogs keep focus while open, close on Escape, and give focus back; the m
   await page.waitForTimeout(100);
 
   // ⌘, opens Settings with focus inside it: typing does not reach the document behind. Safari keeps ⌘, for its own
-  // Settings (0521), where the page has ⌥⌘, for them.
+  // Settings (0526), where the page has ⌥⌘, for them.
   await page.keyboard.press(MAC && browserName === 'webkit' ? `${MOD}+Alt+Comma` : `${MOD}+Comma`);
   const menu = page.getByRole('dialog', { name: 'Settings' });
   await expect(menu).toBeVisible();

@@ -139,7 +139,7 @@ export const S = {
     copyLink: 'Copy Kuraa link',
     nextConflict: 'Next conflict',
     settings: 'Settings',
-    /** The shortcuts sheet, opened to change them (0521). */
+    /** The shortcuts sheet, opened to change them (0526). */
     changeShortcuts: 'Change shortcuts…',
   },
 
@@ -646,17 +646,17 @@ export const S = {
     /** Given in Settings › You (0394), not here. */
     workspaceNote: 'given in Settings › You',
     menu: 'Settings',
-    /** ⌥⌘, (0483: Settings at You, as ⌘, opens it), the one Safari lets the page have (0521). */
+    /** ⌥⌘, (0483: Settings at You, as ⌘, opens it), the one Safari lets the page have (0526). */
     preferences: 'Settings, another key for it',
     help: 'This list',
     undo: 'Undo',
     redo: 'Redo',
     /** Where no text is typed, ⌘Z undoes a change to files (0397). */
     undoNote: 'in text; elsewhere, the last change to files',
-    /** The app's commands with no keys at first, which you may give some (0521). */
+    /** The app's commands with no keys at first, which you may give some (0526). */
     source: 'Show the source, or the text',
     formatBar: 'Show or hide the formatting bar',
-    /** Your shortcuts (0521). */
+    /** Your shortcuts (0526). */
     change: 'Change shortcuts',
     doneChanging: 'Done',
     changeAbout: 'Click a shortcut and press the keys you want for it. Backspace leaves it with none; Esc keeps it as it was. Your shortcuts follow you to your other devices.',

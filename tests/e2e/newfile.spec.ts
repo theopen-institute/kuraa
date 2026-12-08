@@ -289,7 +289,7 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveAttribute('data-path', `${folder}/field-day.md`);
 
   // ⌘, (Ctrl+, elsewhere) opens Settings, at You though a document is open (decision 0483); Escape closes it. Safari
-  // keeps ⌘, for its own Settings (0521), where the page has ⌥⌘, for them.
+  // keeps ⌘, for its own Settings (0526), where the page has ⌥⌘, for them.
   const mac = process.platform === 'darwin';
   await page.keyboard.press(mac ? (browserName === 'webkit' ? 'Meta+Alt+Comma' : 'Meta+Comma') : 'Control+Comma');
   await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');

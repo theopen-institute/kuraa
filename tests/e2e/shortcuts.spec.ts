@@ -1,4 +1,4 @@
-// Your shortcuts (decision 0521): the shortcuts sheet changes them. A key given to an editor module's key (Bold's) does
+// Your shortcuts (decision 0526): the shortcuts sheet changes them. A key given to an editor module's key (Bold's) does
 // what it did in the editor, and its own key no longer; keys something has are offered to take from it; your changes
 // are kept on reload; and they are all put back.
 import { expect, test, type Page } from '@playwright/test';

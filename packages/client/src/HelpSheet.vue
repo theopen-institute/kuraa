@@ -6,7 +6,7 @@
 // the other, each one table so its columns line up; a filter narrows them
 // (decision 0085).
 //
-// Your shortcuts (0521): Change shortcuts makes each key that may be changed a
+// Your shortcuts (0526): Change shortcuts makes each key that may be changed a
 // button. Click it and press the keys you want; Backspace leaves it with none,
 // Esc as it was. Keys something else has are offered to take from it; keys the
 // browser or the app keep, and those that cannot be a shortcut, are refused,
@@ -25,7 +25,7 @@ import ModalDialog from './ModalDialog.vue';
 const props = defineProps<{
   editors: Record<string, FormatEditor>;
   workspaceKeys?: WorkspaceKeyLine[];
-  /** Your shortcuts: where given, they may be changed here (0521). */
+  /** Your shortcuts: where given, they may be changed here (0526). */
   shortcuts?: Shortcuts;
   /** The app's commands without keys at first, as you gave them keys. */
   coreKeys?: (id: string) => string;
@@ -65,7 +65,7 @@ function keyLabels(keys: string[] = []): string[] {
 /** A note with the keys it names in braces ({Mod-Click}) shown for this system; other braces ({r label}) as they are. */
 const noteText = (item: HelpItem) => item.note?.replace(/\{((?:Mod|Ctrl|Alt|Shift)-[^}]+)\}/g, (_, k: string) => keyLabel(k));
 
-// Changing shortcuts (0521).
+// Changing shortcuts (0526).
 const h = S.help;
 /** The key being given: its line and slot. */
 const recording = ref<{ item: SheetItem; slot: KeySlot } | null>(null);

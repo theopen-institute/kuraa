@@ -2,7 +2,7 @@
 // says its cues and keys do (FormatEditor.help, built beside its key bindings),
 // then the client's own keys (APP_KEYS, which its handlers use). Nothing here is
 // written twice, so the sheet says what the keys do. Each key you may change has
-// its slot (0521), and the sheet changes them.
+// its slot (0526), and the sheet changes them.
 import type { FormatEditor, HelpItem } from '@kuraa-writer/prosemirror-kit';
 import { normalKeys, type KeySlot, type SheetItem } from './commands.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, type AppKeyName } from './keys.js';
@@ -25,25 +25,25 @@ export interface WorkspaceKeyLine { name: string; keys: string }
 export interface SheetOptions {
   /** Each workspace given a key (0394). */
   workspaces?: WorkspaceKeyLine[];
-  /** An editor module's key as it is now (0521: yours, '' for none): as the module says it, if not given. */
+  /** An editor module's key as it is now (0526: yours, '' for none): as the module says it, if not given. */
   editorKeys?: (keys: string) => string;
-  /** One of the app's commands without keys at first (0521), as you gave it keys ('' for none). */
+  /** One of the app's commands without keys at first (0526), as you gave it keys ('' for none). */
   coreKeys?: (id: string) => string;
 }
 
-/** A line for one of the app's keys you may change (0521): its keys now, and its slot. */
+/** A line for one of the app's keys you may change (0526): its keys now, and its slot. */
 function appLine(name: AppKeyName, does: string): Omit<SheetItem, 'group'> {
   const keys = APP_KEYS[name];
   return { does, keys: keys ? [keys] : [], slots: [{ id: APP_SLOTS[name]!, keys, initial: APP_KEY_DEFAULTS[name] }] };
 }
 
-/** A line for one of the app's commands without keys at first (0521): listed once you give it some, or to give it some. */
+/** A line for one of the app's commands without keys at first (0526): listed once you give it some, or to give it some. */
 function keylessLine(id: (typeof CORE_KEYLESS)[number], does: string, coreKeys: (id: string) => string): Omit<SheetItem, 'group'> {
   const keys = coreKeys(id);
   return { does, keys: keys ? [keys] : [], slots: [{ id, keys, initial: '' }] };
 }
 
-/** The client's own keys, by group, with the app's commands you may give keys to (0521). */
+/** The client's own keys, by group, with the app's commands you may give keys to (0526). */
 export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: string) => string = () => ''): HelpGroup[] {
   const h = S.help;
   const c = S.commands;
@@ -86,7 +86,7 @@ export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: s
   ];
 }
 
-/** An editor module's line, its keys as they are now, each that may be changed with its slot (0521). */
+/** An editor module's line, its keys as they are now, each that may be changed with its slot (0526). */
 function editorLine(item: HelpItem, editorKeys: (keys: string) => string): SheetItem {
   if (!item.keys?.length) return item;
   const slots: KeySlot[] = item.keys.map((k) => (changeable(k) ? { id: editorSlot(k), keys: editorKeys(k), initial: k } : { id: '', keys: k, initial: k }));
@@ -128,11 +128,11 @@ export function helpSheet(modules: Record<string, FormatEditor>, o: SheetOptions
 /** Whether a line is shown while shortcuts are not being changed: it has keys, or a cue to type. */
 export const listed = (item: SheetItem): boolean => !!(item.keys?.length || item.type);
 
-/** Who has a key on the sheet (0521): the line, and the slot it may be taken from ('' where it may not). */
+/** Who has a key on the sheet (0526): the line, and the slot it may be taken from ('' where it may not). */
 export interface KeyOwnerLine { item: SheetItem; slot: string }
 
 /**
- * Who has each key on the sheet (0521), by the keys as compared: the line, and the slot where it may be given away
+ * Who has each key on the sheet (0526), by the keys as compared: the line, and the slot where it may be given away
  * ('' where it may not: Undo's, a workspace's, the file list's arrows).
  */
 export function keyOwners(groups: HelpGroup[]): Map<string, KeyOwnerLine> {

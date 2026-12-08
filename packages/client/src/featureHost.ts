@@ -121,9 +121,9 @@ export interface FeatureHostOptions {
   panelAsked?(): void;
   /** Keys that are not features' to take (0091): the app's, and the formats' editor modules'. */
   takenKeys?(): KeyOwner[];
-  /** A command's keys as you changed them (0521), by its slot and its keys at first: '' for none. */
+  /** A command's keys as you changed them (0526), by its slot and its keys at first: '' for none. */
   shortcutOf?(slot: string, initial?: string): string;
-  /** Keys a component names (its own command's, an editor module's), as they are now (0521); as named if not known. */
+  /** Keys a component names (its own command's, an editor module's), as they are now (0526); as named if not known. */
   shownKeys?(keys: string): string;
   /** Do a feature's `editor` command in the open document (its `editor.plugins` contribution's `commands`). */
   runEditorCommand?(feature: string, id: string): boolean | undefined;
@@ -856,7 +856,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // One keyboard map (0417 §2, 0418 §4): the app's keys and the formats' first, then each feature's, surfaces' among
   // them, in the order features are listed; a claim on keys something has already is refused as the feature comes into
   // use, said in the console and in Settings › Components.
-  // Each command's keys as you changed them (0521), or as its feature says them; none where you gave those to another.
+  // Each command's keys as you changed them (0526), or as its feature says them; none where you gave those to another.
   const chosen = computed(() => allCommands.value.map((c): BoundCommand => {
     const keys = o.shortcutOf ? o.shortcutOf(commandSlot(c), c.keys) || undefined : c.keys;
     return { ...c, keys, ...(c.keys ? { initialKeys: c.keys } : {}) };
@@ -868,7 +868,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     return chosen.value.map((c) => (refused.has(c) ? { ...c, keys: undefined } : c));
   });
   /**
-   * Keys as a component names them, as they are now (0521): a command's, as it said them, the keys it has now (none: '');
+   * Keys as a component names them, as they are now (0526): a command's, as it said them, the keys it has now (none: '');
    * any other, an editor module's say, as the page has it.
    */
   function shownKeys(keys: string): string {

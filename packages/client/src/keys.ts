@@ -15,21 +15,21 @@ export const isWindows = (): boolean =>
   typeof navigator !== 'undefined' && /Win/.test(navigator.platform || navigator.userAgent);
 
 /**
- * Whether this page is in Safari, which keeps some keys for itself before a page has them (0521: ⌘, opens Safari's own
+ * Whether this page is in Safari, which keeps some keys for itself before a page has them (0526: ⌘, opens Safari's own
  * Settings, whatever the page does). Not the desktop app's web view (WebKit too), whose user agent does not say Safari.
  */
 export const isSafari = (): boolean =>
   typeof navigator !== 'undefined' && /Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Edg|Firefox|OPR/.test(navigator.userAgent);
 
 /**
- * Keys the browser this page is in keeps for itself, never given to the page (0521): Safari's ⌘, (on Apple's systems,
+ * Keys the browser this page is in keeps for itself, never given to the page (0526): Safari's ⌘, (on Apple's systems,
  * the only ones it runs on; not a WebKit browser elsewhere); none in the desktop app.
  */
 export function browserKeys(inBrowser: boolean): string[] {
   return inBrowser && isMac() && isSafari() ? ['Mod-,'] : [];
 }
 
-/** The keys the client itself handles, by what they do, as they are at first (0521: you may change most of them). */
+/** The keys the client itself handles, by what they do, as they are at first (0526: you may change most of them). */
 export const APP_KEY_DEFAULTS = {
   menu: 'Mod-,',
   preferences: 'Mod-Alt-,',
@@ -61,7 +61,7 @@ export const APP_KEY_DEFAULTS = {
 export type AppKeyName = keyof typeof APP_KEY_DEFAULTS;
 
 /**
- * The keys the client itself handles, by what they do, as they are now (0521): the defaults, with your changes
+ * The keys the client itself handles, by what they do, as they are now (0526): the defaults, with your changes
  * (shortcuts.ts writes them here), and none where the browser keeps a key for itself. Reactive, so what shows a key
  * shows the one that works; '' where it has none.
  */

@@ -263,15 +263,15 @@ function openPermissions(p: string) {
 /** The ⋯ menu, open under its button. */
 const docMenu = shallowRef<{ anchor: HTMLElement } | null>(null);
 const helpOpen = ref(false);
-/** The shortcuts sheet opened to change them (0521: Go to file's Change shortcuts…). */
+/** The shortcuts sheet opened to change them (0526: Go to file's Change shortcuts…). */
 const helpChanging = ref(false);
-// Your shortcuts (0521): the one keyboard map's keys as you changed them, a setting of yours that follows you; the
+// Your shortcuts (0526): the one keyboard map's keys as you changed them, a setting of yours that follows you; the
 // app's written into APP_KEYS, the components' commands claiming theirs (featureHost.ts), the editors' changed at the
 // page's edge (shortcuts.ts).
 const shortcuts = useShortcuts({ inBrowser: !!props.shell.unsent, changed: (c) => you.change({ shortcuts: c }) });
 /** One of the app's commands without keys at first, as you gave it keys ('' for none). */
 const coreKeys = (id: string) => shortcuts.keysOf(id);
-/** Keys a component names, as they are now (0521): one of the app's, or an editor module's (its own commands' are the feature host's). */
+/** Keys a component names, as they are now (0526): one of the app's, or an editor module's (its own commands' are the feature host's). */
 function shownKeys(keys: string): string {
   const n = normalKeys(keys);
   const name = (Object.keys(APP_SLOTS) as AppKeyName[]).find((x) => normalKeys(APP_KEY_DEFAULTS[x]) === n);
@@ -899,7 +899,7 @@ function toggleHelp() {
   helpChanging.value = false;
   if (helpOpen.value) docMenu.value = null;
 }
-/** The shortcuts sheet, opened to change them (0521). */
+/** The shortcuts sheet, opened to change them (0526). */
 function changeShortcuts() {
   helpChanging.value = true;
   helpOpen.value = true;
@@ -928,7 +928,7 @@ const appKeys = useAppKeys({
   goTab: (dir, group) => goTab(dir, group),
   workspaceKey: (e) => workspaceKeys.onKey(e),
   fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
-  // One of the app's commands without keys at first, by the keys you gave it (0521), where it can be done now.
+  // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
     const c = commandList().find((x) => (CORE_KEYLESS as readonly string[]).includes(x.id) && x.keys && keyMatches(e, x.keys));
     c?.run();
@@ -936,7 +936,7 @@ const appKeys = useAppKeys({
   },
   commandKey: (e) => fh.commandKey(e),
 });
-// The editors' keys as you changed them (0521), at the page's edge: a key one gave away passed to the page's keys.
+// The editors' keys as you changed them (0526), at the page's edge: a key one gave away passed to the page's keys.
 let offShortcuts = () => undefined as void;
 onMounted(() => (offShortcuts = shortcuts.install((e) => appKeys.onKey(e))));
 onBeforeUnmount(() => offShortcuts());

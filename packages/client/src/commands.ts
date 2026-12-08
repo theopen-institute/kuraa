@@ -15,7 +15,7 @@ export interface BoundCommand {
   id: string;
   label: string;
   keys?: string;
-  /** Its keys as its feature says them, where you changed them (0521). */
+  /** Its keys as its feature says them, where you changed them (0526). */
   initialKeys?: string;
   about: 'workspace' | 'document' | 'editor';
   /** The sheet's heading, and what it says (false: not listed). */
@@ -76,7 +76,7 @@ export function commandsOf(feature: { id: string }, group: string, o: CommandSou
 
 /**
  * Keys no feature may take: the app's own, and those the editor modules (that are on) list, each as it is now
- * (`editorKeys`: a module's key as you changed it, 0521); the browser's own (`browser`).
+ * (`editorKeys`: a module's key as you changed it, 0526); the browser's own (`browser`).
  */
 export function takenKeys(editors: Record<string, FormatEditor>, editorKeys: (keys: string) => string = (k) => k, browser: string[] = []): KeyOwner[] {
   return [
@@ -138,21 +138,21 @@ export function claimKeys(commands: BoundCommand[], taken: KeyOwner[]): { bound:
   return { bound, refused };
 }
 
-/** A key of a line on the sheet that you may change (0521): its slot, its keys now ('' for none), and at first. */
+/** A key of a line on the sheet that you may change (0526): its slot, its keys now ('' for none), and at first. */
 export interface KeySlot {
   id: string;
   keys: string;
   initial: string;
 }
 
-/** A line of the sheet, its keys' slots where they may be changed (0521): one for each of `keys`, and more without keys. */
+/** A line of the sheet, its keys' slots where they may be changed (0526): one for each of `keys`, and more without keys. */
 export type SheetItem = HelpItem & { slots?: KeySlot[] };
 
-/** A command's slot (0521): `<feature>:<id>`, as Go to file's `>` names it. */
+/** A command's slot (0526): `<feature>:<id>`, as Go to file's `>` names it. */
 export const commandSlot = (c: Pick<BoundCommand, 'feature' | 'id'>): string => `${c.feature}:${c.id}`;
 
 /**
- * The sheet's lines for commands that are listed and have keys; with `keyless`, those without too (0521: to give them
+ * The sheet's lines for commands that are listed and have keys; with `keyless`, those without too (0526: to give them
  * some), each with its slot.
  */
 export function commandHelp(commands: BoundCommand[], o: { keyless?: boolean } = {}): SheetItem[] {

@@ -164,7 +164,7 @@ as it was. Keys something else has are offered to you to take from it. Keys kept
 the browser or for a workspace's key are refused, saying why. ↺ puts one back, **Put every shortcut back** all of them.
 Your shortcuts are a setting of yours, so they follow you to your other devices. Safari keeps ⌘, for its own Settings
 before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop app has ⌘, as well)
-([decision 0521](../decisions/0521-your-shortcuts.md)).
+([decision 0526](../decisions/0526-your-shortcuts.md)).
 
 ## Components
 

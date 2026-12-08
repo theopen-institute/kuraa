@@ -8,7 +8,7 @@ import { S } from '../src/strings.js';
 
 const press = (o: Partial<KeyboardEvent>) => ({ key: '', code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...o });
 
-describe('your shortcuts (0521)', () => {
+describe('your shortcuts (0526)', () => {
   it('read a key press as key bindings write keys, by the key’s place where a modifier changed its character', () => {
     expect(keysOfPress(press({ key: 'B', code: 'KeyB', metaKey: true, shiftKey: true }), true)).toBe('Mod-Shift-b');
     // ⌥O types ø on a Mac; ⇧8 types *.

@@ -47,11 +47,11 @@ export interface AppCommandsContext {
   /** A link to the open document put on the clipboard, for other apps (0502); none where this app has no `kuraa:` links. */
   copyLink?: () => void;
   toggleHelp: () => void;
-  /** The shortcuts sheet opened to change them (0521). */
+  /** The shortcuts sheet opened to change them (0526). */
   changeShortcuts: () => void;
-  /** One of the app's commands without keys at first, as you gave it keys (0521): '' for none. */
+  /** One of the app's commands without keys at first, as you gave it keys (0526): '' for none. */
   coreKeys: (id: string) => string;
-  /** An editor module's key as it is now (0521): '' for none. */
+  /** An editor module's key as it is now (0526): '' for none. */
   editorKeys: (keys: string) => string;
   /** Undo (or redo) where the focus is: its text's, else the files' (0398). */
   undo: (redo: boolean) => void;
@@ -68,7 +68,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
    */
   function commandList(): PaletteCommand[] {
     const c = S.commands;
-    /** One of the app's keys as it is now (0521), if it has any. */
+    /** One of the app's keys as it is now (0526), if it has any. */
     const app = (name: AppKeyName) => (APP_KEYS[name] ? { keys: APP_KEYS[name] } : {});
     /** An editor's key, as it is now. */
     const editor = (keys: string) => {
@@ -78,7 +78,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
     const group = S.help.findYourWay;
     const t = ctx.activeTab();
     const several = L.groupOrder(layout.value).length > 1;
-    /** The keys you gave one of the app's commands that has none at first (0521), if any. */
+    /** The keys you gave one of the app's commands that has none at first (0526), if any. */
     const given = (id: string) => {
       const k = ctx.coreKeys(id);
       return k ? { keys: k } : {};
@@ -120,7 +120,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
       if (copyLink) out.push({ id: 'core:copy-link', label: c.copyLink, ...given('core:copy-link'), group: d, run: () => copyLink() });
     }
     out.push(
-      // Settings: ⌘, (Ctrl+,), or ⌥⌘, where the browser keeps ⌘, for itself (0521: Safari).
+      // Settings: ⌘, (Ctrl+,), or ⌥⌘, where the browser keeps ⌘, for itself (0526: Safari).
       { id: 'core:settings', label: c.settings, ...(APP_KEYS.menu || APP_KEYS.preferences ? { keys: APP_KEYS.menu || APP_KEYS.preferences } : {}), group: S.help.app, run: () => ctx.openSettings() },
       { id: 'core:help', label: S.menu.help, ...app('help'), group: S.help.app, run: () => ctx.toggleHelp() },
       { id: 'core:change-shortcuts', label: c.changeShortcuts, group: S.help.app, run: () => ctx.changeShortcuts() },

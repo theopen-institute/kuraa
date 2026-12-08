@@ -47,7 +47,7 @@ export interface YouSettings {
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
   /**
-   * Your shortcuts (0521): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
+   * Your shortcuts (0526): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
    * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.
    */
   shortcuts?: Record<string, string>;

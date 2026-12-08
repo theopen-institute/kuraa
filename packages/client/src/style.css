@@ -906,7 +906,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
   .settings-nav { border-radius: 0; padding-right: var(--sp-32); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 }
 .settings-done { align-items: center; }
-/* Settings › This host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
+/* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
 .settings-host > form, .settings-components > form { display: grid; gap: var(--sp-4); min-width: 0; }
 .components-part { gap: var(--sp-10); }
 /* Host's This device card: its heading as the other cards' (a legend's), without an h4's margins over the gap. */
@@ -1027,6 +1027,9 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .pref-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
 .pref-timing { display: grid; grid-template-columns: 1fr 6em; gap: var(--sp-6) var(--sp-10); align-items: center; font-size: var(--fs-13); }
 .preferences input[type='text'], .preferences input[type='number'], .preferences textarea, .preferences select { font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); width: 100%; box-sizing: border-box; }
+/* A select in Settings as tall as the fields beside it, with room round its words (WebKit, the desktop app's engine,
+   gives a styled select no room for its padding, nor a minimum height: a height). A touch screen's are 44px (0318). */
+@media not (pointer: coarse) { .preferences select { height: calc(34px * var(--density)); padding-inline: var(--sp-10); } }
 .preferences textarea { min-height: 3.2em; resize: vertical; font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-12); }
 .preferences details > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-13); }
 .preferences details[open] > summary { margin-bottom: 8px; }

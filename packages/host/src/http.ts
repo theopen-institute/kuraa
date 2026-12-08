@@ -180,6 +180,9 @@ interface RunsFor {
 
 /** A query (or body) naming a path. */
 const PathIn = z.object({ path: given('path') });
+/** A rule's path (0069): a file, a folder (with its /), or '' (or /) for everything in the workspace; there, but maybe empty. */
+const rulePath = z.string({ error: 'Missing path' });
+const RulePathIn = z.object({ path: rulePath });
 
 /** A chunk a request names, to clear its outputs; absent (or null) for every chunk. Anything else is refused. */
 const notChunk = { error: 'Not a chunk' };
@@ -1298,7 +1301,7 @@ const peerRoutes: Route[] = [
   route('GET', '/api/permissions', async ({ host, res, q }) => {
     const peers = host.peers;
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
-    const raw = query(PathIn, q).path;
+    const raw = query(RulePathIn, q).path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
     send(res, 200, await peers.permissions(path));
   }),
@@ -1307,7 +1310,7 @@ const peerRoutes: Route[] = [
     if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
     // Who may change it and who reads it: each a list, null for everyone, or left as it is if not said.
     const list = whom('Name people, groups or admins').nullable().optional();
-    const b = await readChecked(req, body({ path: given('path'), write: list, read: list }));
+    const b = await readChecked(req, body({ path: rulePath, write: list, read: list }));
     const raw = b.path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
     const change = { write: b.write, read: b.read };

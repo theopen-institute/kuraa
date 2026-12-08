@@ -3,9 +3,9 @@
 // applies to and where it is kept:
 //
 // - You (SettingsYou): yours alone, in this browser.
-// - This document (SettingsDocument): the open document's, in its file.
-// - This workspace (SettingsWorkspace): the open workspace's, in the workspace.
-// - This host (0485): the features switched on for this device, and their settings for it, kept on it (SettingsDevice,
+// - Document (SettingsDocument): the open document's, in its file.
+// - Workspace (SettingsWorkspace): the open workspace's, in the workspace.
+// - Host (0485): the features switched on for this device, and their settings for it, kept on it (SettingsDevice,
 //   0417 §10); then the host's (SettingsHost), for everyone using it, changed by whoever runs it. One section, on a
 //   computer running its own host and in a browser on a server alike.
 // - Components (SettingsComponents, 0095): every component, with a column for
@@ -25,7 +25,7 @@
 // it closes; and the host's settings, applied as it closes (reopening every
 // workspace, so said by Done once changed). Refused (a value not valid), it
 // stays open at that section, saying why, with Discard changes.
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import type { FormatPage, FormatPageContext, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
@@ -33,6 +33,7 @@ import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
 import { SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
+import type { YouPlace } from './settingsWindow.js';
 import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
@@ -63,6 +64,10 @@ const props = defineProps<{
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
   at?: ComponentsPlace | null;
+  /** Where in You to open at, if there (0502: a link's): Add a device…, or Sign in here. */
+  youAt?: YouPlace | null;
+  /** Counted up as a place is asked for: open already, the window goes to it (0502: a link followed meanwhile). */
+  asked?: number;
   /** The host's settings may be changed here (its owner, decision 0047). */
   canChangeSettings: boolean;
   /** Why they cannot be, if they cannot. */
@@ -129,8 +134,10 @@ const emit = defineEmits<{
   hiddenFeatures: [ids: string[]];
 }>();
 
-/** This device's features are This host's since 0485: a place asking for them (a component's) opens it there. */
+/** This device's features are Host's since 0485: a place asking for them (a component's) opens it there. */
 const section = ref<SettingsSection>(props.section === 'device' ? 'host' : props.section);
+// A place asked for while open (0502: a link from another app): there, as it would have opened.
+watch(() => props.asked, () => (section.value = props.section === 'device' ? 'host' : props.section));
 
 const you = useTemplateRef<InstanceType<typeof SettingsYou>>('you');
 const documentPart = useTemplateRef<InstanceType<typeof SettingsDocument>>('documentPart');
@@ -258,6 +265,7 @@ function onEscape() {
             :theme-editors="themeEditors ?? []"
             :here="youHere ?? null"
             :can-add="canAddWorkspace ?? false"
+            :at="youAt ?? null"
             @save-settings="(s) => emit('saveSettings', s)"
             @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
@@ -277,7 +285,7 @@ function onEscape() {
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
           />
-          <!-- This host (0485): this device's features first, as they are changed here whoever runs the host; then the host's. -->
+          <!-- Host (0485): this device's features first, as they are changed here whoever runs the host; then the host's. -->
           <SettingsDevice
             v-show="section === 'host'"
             :features="deviceFeatures"

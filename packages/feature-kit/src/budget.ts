@@ -38,7 +38,7 @@ export interface Budget {
 /** A person's choice for this device: follow the system (the default), or save always, or never. */
 export type SaveChoice = 'system' | 'always' | 'never';
 
-/** This device's two choices (Settings › This host). */
+/** This device's two choices (Settings › Host). */
 export interface SaveChoices {
   saveBattery: SaveChoice;
   saveData: SaveChoice;

@@ -23,7 +23,7 @@
       "type": "boolean"
     },
     "scope": {
-      "description": "Where the feature it brings is switched on (0417 §10): \"workspace\" (the default: by everyone in a workspace, in its .kuraa/features.json), \"person\" (for you, in every workspace and with none open, in Settings › Components › You), \"device\" (for this device, in Settings › This host). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.",
+      "description": "Where the feature it brings is switched on (0417 §10): \"workspace\" (the default: by everyone in a workspace, in its .kuraa/features.json), \"person\" (for you, in every workspace and with none open, in Settings › Components › You), \"device\" (for this device, in Settings › Host). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.",
       "type": "string",
       "enum": [
         "workspace",

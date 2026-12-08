@@ -33,7 +33,7 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await expect(page.getByLabel('Host address')).toHaveValue(E2E.url);
   await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
   // A page not running its host names no device (0332).
-  await expect(page.getByLabel('This device')).toHaveCount(0);
+  await expect(page.getByLabel('This device’s name')).toHaveCount(0);
   await page.getByLabel('Your name').fill('First Run');
   await page.getByLabel('Access code').fill(E2E.token);
   await page.getByRole('button', { name: 'Start writing' }).click();
@@ -119,7 +119,7 @@ test('the first run in the app running its host asks what to call this device to
   await expect(welcome).toBeVisible();
   // The host is the app's: not asked.
   await expect(welcome.getByLabel('Host address')).toHaveCount(0);
-  const device = welcome.getByLabel('This device');
+  const device = welcome.getByLabel('This device’s name');
   // The kind from the browser's user agent, as the page tells it (deviceName.ts): Playwright's WebKit says Macintosh on
   // any computer, so not from the one the test runs on.
   const mac = /Macintosh|Mac OS X/.test(await page.evaluate(() => navigator.userAgent));
@@ -230,7 +230,7 @@ test('the first run signs you in from another device of yours instead, with no i
   // Signed in: the identity's name, and this device's name suggested from it.
   await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');
   const mac = /Macintosh|Mac OS X/.test(await page.evaluate(() => navigator.userAgent));
-  await expect(welcome.getByLabel('This device')).toHaveValue(mac ? 'Ada’s Mac' : /^Ada’s (PC|computer)$/);
+  await expect(welcome.getByLabel('This device’s name')).toHaveValue(mac ? 'Ada’s Mac' : /^Ada’s (PC|computer)$/);
   // Your workspaces offered, none ticked: each copied only if asked for.
   const offered = welcome.getByTestId('welcome-yours');
   await expect(offered).toContainText('Grant from Ada’s MacBook');

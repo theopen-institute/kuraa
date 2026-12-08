@@ -1000,7 +1000,7 @@ export class HostFeatures {
     const f = this.loaded.get(id);
     if (!f) throw new HttpError(404, `No feature "${id}" here`);
     // A person's or a device's (0417 §10): not switched for a workspace, nor given its settings.
-    if (f.scope !== 'workspace') throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components › You' : 'for each device, in Settings › This host'}, not for a workspace`);
+    if (f.scope !== 'workspace') throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components › You' : 'for each device, in Settings › Host'}, not for a workspace`);
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} turns features on and off for this workspace`);
     await this.port.serial(async () => {
       await this.port.requireWritable();

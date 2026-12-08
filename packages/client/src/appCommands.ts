@@ -44,6 +44,8 @@ export interface AppCommandsContext {
   /** The open document's conflicts, as the file list has them. */
   conflicts: () => number;
   openSettings: (section?: SettingsSection) => void;
+  /** A link to the open document put on the clipboard, for other apps (0502); none where this app has no `kuraa:` links. */
+  copyLink?: () => void;
   toggleHelp: () => void;
   /** Undo (or redo) where the focus is: its text's, else the files' (0398). */
   undo: (redo: boolean) => void;
@@ -96,6 +98,8 @@ export function useAppCommands(ctx: AppCommandsContext) {
         if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, keys: 'F8', group: d, run: () => ctx.document()?.command('nextConflict') });
       }
       out.push({ id: 'core:document-settings', label: S.menu.documentSettings, group: d, run: () => ctx.openSettings('document') });
+      const copyLink = ctx.copyLink;
+      if (copyLink) out.push({ id: 'core:copy-link', label: c.copyLink, group: d, run: () => copyLink() });
     }
     out.push(
       { id: 'core:settings', label: c.settings, keys: APP_KEYS.menu, group: S.help.app, run: () => ctx.openSettings() },

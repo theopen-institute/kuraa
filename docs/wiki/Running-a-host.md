@@ -20,7 +20,7 @@ app. Either way it is the same kind of host, a hub
 `pnpm host help` (released, `kuraa-host help`) lists every command, and `pnpm host help <command>` (or
 `<command> --help`) explains one, with its options and examples; `help run` gives the options below. A command or
 option typed wrong is answered with the nearest one, or the command whose option it is
-([decision 0505](../decisions/0505-a-command-line-that-says-and-helps.md)).
+([decision 0506](../decisions/0506-a-command-line-that-says-and-helps.md)).
 
 The host says each step as it starts (each workspace as it opens), then prints its URL, the access token, a link that
 opens the client with the token filled in, and for `--dir` a `git clone` command, and says *ready*; while it runs, it

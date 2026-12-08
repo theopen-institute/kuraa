@@ -1,4 +1,4 @@
-# 0505 · A command line that says what it does, and helps
+# 0506 · A command line that says what it does, and helps
 
 Adds to [0099](0099-servers.md) (the server's command line), [0112](0112-server-hardening.md) (how a server stands) and
 [0047](0047-browser-equals-desktop.md) (what stays on the command line).

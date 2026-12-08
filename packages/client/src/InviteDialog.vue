@@ -2,8 +2,8 @@
 // Inviting people to the workspace with an invite link: for one person (the
 // first to use it) or anyone who has it, for a day, a week or with no expiry.
 // Whoever joins reads and changes everything; they join as a member, or, if
-// the dialog says so, as an admin, who may invite and remove others too
-// (0066). Making one turns syncing on, if it was not. The links made here are
+// the dialog says so ("Invite as an Administrator", its (?) saying what an
+// admin may do), as an admin, who may invite and remove others too (0066). Making one turns syncing on, if it was not. The links made here are
 // listed on a panel of their own, opened from a row, by what each is now (still
 // working, used, expired or revoked), to revoke; a link for one person says
 // whether it was used, and by whom.
@@ -12,6 +12,7 @@ import type { ShareService } from '@kuraa-writer/platform-kit';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
+import HelpTip from './HelpTip.vue';
 import ModalDialog from './ModalDialog.vue';
 import PairingCode from './PairingCode.vue';
 
@@ -161,9 +162,8 @@ function escape() {
         <!-- An admin by a link for one person only (0112). -->
         <label v-if="assignsAdmins && forWhom === 'one'" class="check">
           <input v-model="asAdmin" type="checkbox" data-testid="invite-admin">
-          <span>{{ S.invite.asAdmin }}</span>
+          <span>{{ S.invite.asAdmin }}<HelpTip :text="S.invite.adminAbout" :about="S.invite.asAdmin" /></span>
         </label>
-        <p v-if="asAdmin && forWhom === 'one'" class="naming-hint">{{ S.invite.adminAbout }}</p>
         <p class="naming-hint">
           <template v-if="forWhom === 'one'">{{ S.invite.oneAbout }}</template>
           <template v-else>{{ S.invite.anyoneAbout }}</template>

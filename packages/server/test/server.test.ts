@@ -285,7 +285,7 @@ describe('a server, run from its folder (0099)', () => {
     expect(existsSync(join(w.path, '.git', 'index.lock'))).toBe(false);
   });
 
-  it('says in its log each workspace as it opens, each member device as it connects and goes, and how it stands (0505)', async () => {
+  it('says in its log each workspace as it opens, each member device as it connects and goes, and how it stands (0506)', async () => {
     const a = await owner();
     const data = tmp('data');
     const said: string[] = [];
@@ -299,7 +299,7 @@ describe('a server, run from its folder (0099)', () => {
     await until(() => said.some((m) => m.includes(`(${device}…) gone`)), 20_000, 'the member’s device said gone');
   });
 
-  it('says how it stands in a line (0505)', async () => {
+  it('says how it stands in a line (0506)', async () => {
     const s = await server();
     expect(await s.summary()).toMatch(/^running for \d+ min: 0 workspaces; members' devices online 0 of 0; work last brought in not since it started/);
   });

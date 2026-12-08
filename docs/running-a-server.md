@@ -61,7 +61,7 @@ but a copy of the folder elsewhere would not know.
   on 4322, is for its own commands, on this computer only.
 - **Logs:** `journalctl --user -u kuraa -f` on Linux. On macOS, `~/.kuraa/server/kuraa.log`, which
   nothing trims: rotate it with `newsyslog`, or remove it now and then (the server goes on writing a
-  new one after a restart). It says what it is doing ([0505](decisions/0505-a-command-line-that-says-and-helps.md)):
+  new one after a restart). It says what it is doing ([0506](decisions/0506-a-command-line-that-says-and-helps.md)):
   as it starts, its key, folder and ports, then each workspace as it opens (`[<id>] open: <name>`) and how many
   opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on

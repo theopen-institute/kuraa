@@ -12,6 +12,9 @@ const codeText = (group: string, extra: Partial<NodeSpec> = {}): NodeSpec => ({
   group,
   code: true,
   defining: true,
+  // A block of it is somewhere to put the cursor beside (prosemirror-gapcursor), as a table is: Enter in it is a new
+  // line of its code, so without that there would be no way to write between two of them.
+  ...(group === 'block' ? { createGapCursor: true } : {}),
   ...extra,
 });
 
@@ -125,6 +128,8 @@ export const pandocNodes: Record<string, NodeSpec> = {
     content: 'block+',
     group: 'block',
     defining: true,
+    // The cursor can sit between two of them, or after one ending the document (prosemirror-gapcursor).
+    createGapCursor: true,
     parseDOM: [{ tag: 'div.format-pandoc-div', getAttrs: (dom) => ({ attrs: (dom as HTMLElement).dataset.attrs ?? '' }) }],
     // Its classes drawn by (0439): `::: text-center`, `::: red-background`.
     toDOM: (node) => ['div', { class: 'format-pandoc-div', 'data-attrs': node.attrs.attrs, 'data-classes': classesOf(String(node.attrs.attrs)) || null }, 0],
@@ -146,11 +151,13 @@ export const pandocNodes: Record<string, NodeSpec> = {
     content: 'table_row+',
     group: 'block',
     isolating: true,
+    // No cursor between its rows or cells (prosemirror-gapcursor): only in a cell, or beside the table.
+    allowGapCursor: false,
     tableRole: 'table',
     parseDOM: [{ tag: 'table' }],
     toDOM: () => ['table', ['tbody', 0]],
   },
-  table_row: { content: 'table_cell+', tableRole: 'row', parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
+  table_row: { content: 'table_cell+', allowGapCursor: false, tableRole: 'row', parseDOM: [{ tag: 'tr' }], toDOM: () => ['tr', 0] },
   table_cell: {
     // header: whether it is in the first row, which is the header (kept so by the editor). colspan and rowspan are
     // prosemirror-tables' and always 1: Pandoc's pipe tables, and the grid tables the editor holds, have no spans.

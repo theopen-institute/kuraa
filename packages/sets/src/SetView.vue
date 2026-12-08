@@ -13,7 +13,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Directive } from 'vue';
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
-import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
+import { OPEN_AS, isInnate, type DocumentSet, type Filter, type OpenAs, type Property } from './set.js';
 import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
@@ -112,6 +112,16 @@ let saving = 0;
 let pending: Partial<{ properties: Property[]; list: Partial<DocumentSet['list']> }> = {};
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
+/**
+ * A document of the set opened by a click (0192): ⌘ a tab of its own, ⌥ beside; a plain click where the set says (0490:
+ * as a page, in place of the set, or in a peek over it).
+ */
+function openRow(path: string, e: MouseEvent) {
+  const how = openIn(e);
+  const as = set.value?.list.open ?? 'page';
+  nav.open(path, { in: how === 'here' && as !== 'page' ? as : how });
+}
+
 function change(patch: { properties?: Property[]; list?: Partial<DocumentSet['list']> }, now = true) {
   const s = set.value;
   if (!s) return;
@@ -568,6 +578,13 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button type="button" :aria-expanded="showFilters" :class="{ 'sets-on': set.list.filters.length }" data-testid="set-filter-toggle" @click="showFilters = !showFilters">{{ S.filters(set.list.filters.length) }}</button>
         <button type="button" :aria-expanded="showColumns" data-testid="set-columns-toggle" @click="showColumns = !showColumns">{{ S.columns }}</button>
         <button type="button" :aria-expanded="showSort" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="showSort = !showSort">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
+        <!-- Where a document clicked opens (0490): as a page, or in a peek over it, as Notion's databases offer. -->
+        <label class="sets-open-as" :title="S.openAsHelp">
+          {{ S.openAs }}
+          <select :value="set.list.open" data-testid="set-open-as" @change="change({ list: { open: ($event.target as HTMLSelectElement).value as OpenAs } })">
+            <option v-for="o in OPEN_AS" :key="o" :value="o">{{ S.openAsChoice[o] }}</option>
+          </select>
+        </label>
       </div>
       <SetFilters v-if="showFilters" :set="set" :items="items" @update="updateFilters" @close="showFilters = false" />
       <SetSort v-if="showSort" :set="set" @update="(sort) => change({ list: { sort } })" @close="showSort = false" />
@@ -652,7 +669,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
             </span>
           </template>
           <span role="cell" class="sets-cell">
-            <button type="button" class="sets-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="nav.open(i.path, { in: openIn($event) })">↗</button>
+            <button type="button" class="sets-open" :title="S.open(titleOf(i))" :aria-label="S.open(titleOf(i))" :data-testid="`set-open:${i.path}`" @click="openRow(i.path, $event)">↗</button>
           </span>
           <button
             v-if="set.list.body"
@@ -661,7 +678,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
             :style="{ gridColumn: `${titleColumn} / -1` }"
             :title="S.bodyOpen"
             :data-testid="`set-body:${i.path}`"
-            @click="nav.open(i.path, { in: openIn($event) })"
+            @click="openRow(i.path, $event)"
           ><span v-if="i.body">{{ i.body }}</span><span v-else class="sets-muted">{{ S.noBody }}</span></button>
         </div>
 

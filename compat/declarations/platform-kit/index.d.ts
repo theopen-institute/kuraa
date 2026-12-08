@@ -7,7 +7,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.save': "1.0";
     readonly 'platform.share': "1.0";
     readonly 'platform.open': "1.0";
-    readonly 'platform.menuBar': "1.0";
+    readonly 'platform.menuBar': "1.1";
     readonly 'platform.pick': "1.0";
     readonly 'platform.popupMenus': "1.1";
     readonly 'platform.haptics': "1.0";
@@ -118,6 +118,11 @@ interface MenuBarItem {
     label: string;
     /** As key bindings write them ('Mod-Shift-z'); the app binds them where it can, else shows the item without. */
     keys?: string;
+    /**
+     * Shown greyed, not to be chosen now, so that a menu keeps its place in the menu bar with nothing in it to do (0488).
+     * @since platform.menuBar 1.1
+     */
+    disabled?: boolean;
 }
 /**
  * One of the app's menus with Kuraa's items in it (0369, step 4): `app`, `file`, `edit`, `view`, `go`, `window` or

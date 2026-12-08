@@ -2585,15 +2585,17 @@ interface WorkspaceMenuItem {
 }
 /**
  * Where something opened goes (0192): in place of what the pane worked in shows (`here`, the way back kept, as a
- * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`.
+ * browser's tab keeps it), in a tab of its own (`tab`), or in the pane beside (`beside`). Absent: `here`. Or over the
+ * page, without leaving it (0490): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
+ * ×, Esc or a click outside it. A core from before 0490 opens those in place.
  */
-type OpenIn = 'here' | 'tab' | 'beside';
+type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek';
 /** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
 declare function openIn(e: {
     metaKey: boolean;
     ctrlKey: boolean;
     altKey: boolean;
-}): OpenIn;
+}): 'here' | 'tab' | 'beside';
 /**
  * Something that can be done now, by name (0192: the commands Go to file lists after `>`): the core's own (Back, a pane
  * beside, Source, Save version…) and every component's command and panel that may be used where the person is.

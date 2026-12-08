@@ -11,7 +11,17 @@ pnpm --filter @kuraa-writer/tauri build        # this platform's app and package
 pnpm --filter @kuraa-writer/tauri build:test   # the app the desktop tests drive
 pnpm test:e2e --project tauri           # those tests (KURAA_TAURI_BUILT=1: the app built already)
 node apps/tauri/scripts/test-linux.mjs  # the same on Linux, in a Podman container, from any computer
+pnpm edge                               # on a Mac: local main's app, built and opened as your own
 ```
+
+**`pnpm edge`** runs the app as local `main` has it, as you, in place of the downloaded one (`scripts/edge.mjs`). It
+builds `main` in a worktree of its own (`~/Library/Caches/kuraa-edge`, or `KURAA_EDGE_DIR`; the checkout it is run
+from is left alone), quits the Kuraa that is running, which saves and commits first, and opens the build. The build
+has the downloaded app's bundle id and data (below), never updates itself and is not notarized. Signed with the
+keychain's Developer ID Application certificate (or `KURAA_SIGN_IDENTITY`), as the downloaded app is, it reads that
+app's Keychain items without asking; signed ad hoc, the Keychain asks after each build. It says the last release's
+version. Quitting it and opening the downloaded app goes back to the release, though data written by newer code may
+not read the same there. `--no-open` builds it only.
 
 It takes flags (on a Mac, `Kuraa.app/Contents/MacOS/Kuraa`; elsewhere the program):
 
@@ -48,7 +58,10 @@ window then asks who they are, beside whoever is signed in; nobody is signed out
 while the app runs, their window closed or not. The **People** menu in the menu bar, the header's menu and the
 menu bar icon's menu list everyone signed in, each bringing their window forward; each window has its person's
 name in its title and a thin band of their colour along its top. **Sign Out…** signs out the person of the window in
-front alone. Anyone using the computer's login can open everyone's windows and folders: a password on a person is
+front alone; someone new who has not said who they are yet is signed out at once, and asking for someone new again
+while they are signed in brings back their window rather than making another. Where memory runs short, the workspaces
+of those whose window is not in front stop syncing for a while, and start again as their window comes forward.
+Anyone using the computer's login can open everyone's windows and folders: a password on a person is
 left for later. Notifications, search results and links open in their person's window. On a phone, the header's menu
 switches the app's one window to whoever is chosen, everyone's workspaces syncing meanwhile.
 

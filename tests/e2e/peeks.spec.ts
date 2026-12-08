@@ -1,0 +1,98 @@
+// Peeks over the page (docs/decisions/0490-peeks-over-the-page.md): a document opened from a file's menu in a side
+// peek or a centre peek, the page under it kept; closed by Esc, its × or a click on the page; opened as a page, its
+// way back kept; a set whose documents open in a peek, as its file says; never kept in the saved layout.
+import { expect, test, type Page } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { E2E } from './env.js';
+
+const api = (path: string, init: RequestInit = {}) =>
+  fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
+const doc = (path: string, title: string, body: string) => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: ${title}\n---\n\n${body}\n` }) });
+const readIn = (p: string) => (existsSync(join(E2E.dir, p)) ? readFileSync(join(E2E.dir, p), 'utf8') : '');
+
+/** A file opened in a peek from its menu in the file tree. */
+async function peekFromTree(page: Page, path: string, how: 'side' | 'center') {
+  await page.getByTestId(`file:${path}`).click({ button: 'right' });
+  await page.getByTestId(`context:open-${how}-peek`).click();
+}
+
+test('a document in a peek over the page: side and centre, closed by Esc, × or the page, opened as a page', async ({ page }) => {
+  const folder = `peeks-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/harbour.md`, 'Harbour', 'Boats at dawn.')).status).toBe(201);
+  expect((await doc(`${folder}/light.md`, 'Lighthouse', 'The keeper climbs.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const peek = page.getByTestId('peek');
+  const under = page.getByTestId('pane').first();
+
+  await page.getByTestId(`file:${folder}/harbour.md`).click();
+  await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
+
+  // A side peek: the page under it as it was, the peek's document the open one, written in.
+  await peekFromTree(page, `${folder}/light.md`, 'side');
+  await expect(peek).toHaveAttribute('data-how', 'side');
+  await expect(peek.locator('h1.editor-title')).toHaveText('Lighthouse');
+  await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
+  await expect(page).toHaveTitle(/^Lighthouse/);
+  // Not kept: the layout saved has the page alone.
+  const saved = await page.evaluate(() => Object.entries(localStorage).find(([k]) => k.startsWith('kuraa:layout:'))?.[1] ?? '{}');
+  expect(Object.keys((JSON.parse(saved) as { groups?: object }).groups ?? {})).toHaveLength(1);
+
+  // Esc closes it, though the focus was given back to the tree by its menu.
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeHidden();
+  await expect(page).toHaveTitle(/^Harbour/);
+
+  // A centre peek, over the page dimmed; turned to the side; closed by its ×.
+  await peekFromTree(page, `${folder}/light.md`, 'center');
+  await expect(peek).toHaveAttribute('data-how', 'center');
+  await expect(page.getByTestId('peek-scrim')).toBeVisible();
+  await page.getByTestId('peek-how').click();
+  await expect(peek).toHaveAttribute('data-how', 'side');
+  await expect(page.getByTestId('peek-scrim')).toBeHidden();
+  await page.getByTestId('peek-close').click();
+  await expect(peek).toBeHidden();
+
+  // A press on the page under a side peek closes it; the page's document the open one again.
+  await peekFromTree(page, `${folder}/light.md`, 'side');
+  await expect(peek).toBeVisible();
+  const box = (await under.boundingBox())!;
+  await page.mouse.click(box.x + 40, box.y + box.height - 40);
+  await expect(peek).toBeHidden();
+  await expect(page).toHaveTitle(/^Harbour/);
+
+  // Opened as a page: in place of what the page showed, Back to it.
+  await peekFromTree(page, `${folder}/light.md`, 'center');
+  await page.getByTestId('peek-open').click();
+  await expect(peek).toBeHidden();
+  await expect(under.locator('h1.editor-title')).toHaveText('Lighthouse');
+  await under.getByTestId('pane-back').click();
+  await expect(under.locator('h1.editor-title')).toHaveText('Harbour');
+});
+
+test('a set whose documents open in a peek, as its file says', async ({ page }) => {
+  const folder = `peek-set-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/moby.md`, 'Moby-Dick', 'Call me Ishmael.')).status).toBe(201);
+  expect((await doc(`${folder}/march.md`, 'Middlemarch', 'Miss Brooke.')).status).toBe(201);
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/.kuraa-set.yml`, content: 'properties: []\nviews:\n  - type: list\n' }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const peek = page.getByTestId('peek');
+
+  await page.getByTestId(`mark:set:${folder}`).click();
+  await expect(page.getByTestId(`set-row:${folder}/moby.md`)).toBeVisible();
+  // As a page, unsaid.
+  await expect(page.getByTestId('set-open-as')).toHaveValue('page');
+  await page.getByTestId('set-open-as').selectOption('side-peek');
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('  - type: list\n    open: side-peek\n');
+
+  // A click opens it in a peek, the set still under it; another row's, in the same peek.
+  await page.getByTestId(`set-open:${folder}/moby.md`).click();
+  await expect(peek.locator('h1.editor-title')).toHaveText('Moby-Dick');
+  await expect(page.getByTestId(`set-row:${folder}/march.md`)).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(peek).toBeHidden();
+  // ⌘-click is still a tab of its own.
+  await page.getByTestId(`set-open:${folder}/march.md`).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
+  await expect(peek).toBeHidden();
+  await expect(page.getByTestId('tab-strip')).toBeVisible();
+});

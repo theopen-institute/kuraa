@@ -153,12 +153,13 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     // Your servers (0442, 0456): paired with a person, its owner where it has none, else an admin, who then hands it
     // workspaces from the app.
     if (command === 'pair') {
-      const { code, until } = await pairServer(data, { owner: !!values.owner });
+      say('announcing the words on the network (a minute at most)…');
+      const { code, until } = await pairServer(data, { owner: !!values.owner, taken: () => say('the words were typed: waiting for the app to claim its role…') });
       say(`in the Kuraa app, choose Settings › You › Your servers › Pair a server…, and type: ${code}`);
       say(`(the words last ten minutes, and allow three tries; whoever types them becomes ${values.owner ? 'this server’s owner' : 'its owner if it has none, else one of its admins'})`);
       const end = await until;
       if (end === 'paired') say(`paired: workspaces can now be handed to this server from the app (${name} people lists its owner and admins)`);
-      else fail(end === 'expired' ? 'no one typed the words in time: run it again' : end === 'refused' ? 'the words were typed wrong too many times: run it again for new ones' : 'the pairing was called off');
+      else fail(end === 'expired' ? 'no one typed the words in time: run it again' : end === 'refused' ? 'the words were typed wrong too many times: run it again for new ones' : end === 'unclaimed' ? 'the words were typed, but the app never reached this server to claim its role, so no one was paired: run it again' : 'the pairing was called off');
       process.exit(0);
     }
     // Its owner and admins (0451): listed; an admin made the owner; anyone taken off.

@@ -94,9 +94,13 @@ const CONTROL = 'kuraa/control/1';
  * identities' keys of P-256 as well as Ed25519: an older device drops a record
  * with either as unreadable, so it follows the identity no further than the move
  * and counts nothing its new key vouches for, and nothing counts that it would
- * not: it sees less, never more, and needs no later rules).
+ * not: it sees less, never more, and needs no later rules); 18: 0550 (a vouch
+ * saying what its key is among its person's devices, `keyName` and `seat`, as
+ * the identity signed them: an older device drops such a vouch as unreadable, so
+ * it counts that browser as no one's, and the seat's changes made by it count
+ * nothing there; it sees less, never more, and needs no later rules).
  */
-export const PROTOCOL = 17;
+export const PROTOCOL = 18;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

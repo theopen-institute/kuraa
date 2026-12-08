@@ -16,7 +16,7 @@ export interface Hints {
   tcp: Record<string, string[]>;
   relays: string[];
   seen: Record<string, number>;
-  /** When each device last held this device's latest work (0550): its branch, as it said it, had this one's in it. */
+  /** When each device last held this device's latest work (0551): its branch, as it said it, had this one's in it. */
   synced: Record<string, number>;
   /** What each of the workspace's servers last said of its kuraa, by its key (noteServer, 0293). */
   servers: Record<string, ServerHeard>;
@@ -103,7 +103,7 @@ export class HintsStore {
   }
 
   /**
-   * That a device held this device's latest work at `at` (0550). Kept at once where it is the last word (`last`: its
+   * That a device held this device's latest work at `at` (0551). Kept at once where it is the last word (`last`: its
    * link closing), else every five minutes at most, as it is noted each minute while it holds it.
    */
   noteSynced(key: string, at: number, last = false): void {

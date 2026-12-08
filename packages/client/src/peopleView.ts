@@ -86,7 +86,7 @@ export function deviceState(i: Info, d: Device): { text: string; title?: string 
 }
 
 /**
- * Whether a device has this computer's latest work (0550), beside how it is connected: connected, *synced*, *syncing…*
+ * Whether a device has this computer's latest work (0551), beside how it is connected: connected, *synced*, *syncing…*
  * for a moment after a change here, *not synced since* after that; else when it last had it, if it ever did. A server
  * connected says so in its own words instead (serverHolds), and a separate workspace's device nothing.
  */

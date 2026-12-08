@@ -302,12 +302,17 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
+    // Chosen from the menu under Appearance's button, beside New theme…, which says which it is.
+    const schemeChoice = async (c: 'light' | 'dark' | 'system') => {
+      await theme.getByTestId('theme-scheme').click();
+      await page.getByTestId(`theme-scheme-${c}`).click();
+    };
     // The system's to start with: light, as the system is.
-    await expect(theme.getByTestId('theme-scheme-system')).toBeChecked();
+    await expect(theme.getByTestId('theme-scheme')).toHaveText('Appearance · System');
     expect(await token(page, '--bg')).toBe('#fbfaf8');
 
     // Dark, the system light: the app's own dark colours, every one, and the page's controls dark too.
-    await theme.getByTestId('theme-scheme-dark').check();
+    await schemeChoice('dark');
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
     expect(await token(page, '--tok-keyword')).toBe('#d9a3e0');
     expect(await scheme()).toBe('dark');
@@ -318,7 +323,7 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
 
     // Light, the system dark: the theme's light.
     await page.emulateMedia({ colorScheme: 'dark' });
-    await theme.getByTestId('theme-scheme-light').check();
+    await schemeChoice('light');
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
     expect(await scheme()).toBe('light');
     // Kept in this browser: so again as the page opens.
@@ -329,8 +334,8 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
     // The system's again: dark, as the system is, and following it as it changes.
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await expect(theme.getByTestId('theme-scheme-light')).toBeChecked();
-    await theme.getByTestId('theme-scheme-system').check();
+    await expect(theme.getByTestId('theme-scheme')).toHaveText('Appearance · Light');
+    await schemeChoice('system');
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
     await page.emulateMedia({ colorScheme: 'light' });
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');

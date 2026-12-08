@@ -27,7 +27,7 @@ function deviceStanding(d: Device): SyncStanding {
   const base = { kind: 'device' as const, id: d.key, name: d.name, person: d.person, connected: d.online, ...(d.server ? { server: true } : {}) };
   if (d.kuraa === 'newer' || d.kuraa === 'older') return { ...base, level: 'failing', why: { reason: d.kuraa === 'newer' ? 'newer-kuraa' : 'older-kuraa' } };
   if (d.server && d.online && d.health?.lowOnSpace) return { ...base, level: 'failing', why: { reason: 'full' } };
-  // A server's alone (kuraa.sync-state 1.0): a member's device says whether it has yours in People (0550), not here.
+  // A server's alone (kuraa.sync-state 1.0): a member's device says whether it has yours in People (0551), not here.
   if (d.server && d.online && d.holdsMine === false) return { ...base, level: 'behind', why: { reason: 'lacks-yours' }, ...(d.behindSince ? { since: d.behindSince } : {}) };
   if (!d.online) return { ...base, level: 'behind', why: { reason: 'away' }, ...(d.lastSeen ? { since: d.lastSeen } : {}) };
   return { ...base, level: 'up-to-date' };

@@ -880,12 +880,12 @@ export class PeerNode {
     return this.hints.seen[key] ?? null;
   }
 
-  /** When a device last held this device's latest work (ms since 1970, 0550), if ever (kept between runs). */
+  /** When a device last held this device's latest work (ms since 1970, 0551), if ever (kept between runs). */
   lastSynced(key: string): number | null {
     return this.hints.synced[key] ?? null;
   }
 
-  /** That a device holds this device's latest work now (0550); `last`, as its link closes. */
+  /** That a device holds this device's latest work now (0551); `last`, as its link closes. */
   noteSynced(key: string, last = false): void {
     if (!this.removedKeys.has(key)) this.hintsStore.noteSynced(key, Date.now(), last);
   }

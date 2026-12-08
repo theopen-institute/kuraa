@@ -1,4 +1,4 @@
-# 0550 · A device says when it last synced
+# 0551 · A device says when it last synced
 
 > Asked by the owner (2026-12-08): *"Servers say when they were last synced, but can you do the same with users'
 > devices?"*

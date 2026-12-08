@@ -2,8 +2,8 @@
 // Settings › Host (0417 §10): the features that are about the device itself (its menu bar, its pop-up menus, its
 // taps, its notifications: `"scope": "device"`), each on or off here alone, kept on this device (featureScopes.ts), with
 // a workspace open or none; under each one on, its settings for this device (`shell.settings`' `device` panels), drawn
-// in its row. What it lacks of this device (0369) and what the shell refused of it are said in its row, as Settings ›
-// Components says them. Below them, which feature fills each of its slots (0417 §7: navigation, pop-up menus) where
+// in its row. One that needs what this device does not offer (0369) is not listed: it could do nothing here, and
+// Settings › Components still says why (0548). What the shell refused of one is said in its row, as Components says it. Below them, which feature fills each of its slots (0417 §7: navigation, pop-up menus) where
 // more than one offers to (SlotChoices).
 import { computed, ref } from 'vue';
 import type { FeatureStatus } from '@kuraa-writer/page-kit';
@@ -30,6 +30,8 @@ const props = defineProps<{
   setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 
+/** The features this device can run: one needing a service it lacks is left out (0548). */
+const shown = computed(() => props.features.filter((x) => !props.featureRelations.get(x.id)?.lacks.length));
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 const busy = ref<string | null>(null);
 const error = ref<string | null>(null);
@@ -60,14 +62,13 @@ const panels = computed(() => {
     <section class="settings-part components-part" data-testid="device-features">
       <h4>{{ S.components.deviceFeatures }}</h4>
       <p class="pref-note">{{ S.components.deviceFeaturesAbout }} {{ keptByHub ? S.components.deviceKeptHub : S.components.deviceKeptBrowser }}</p>
-      <p v-if="!features.length" class="muted components-note">{{ S.components.deviceNone }}</p>
+      <p v-if="!shown.length" class="muted components-note">{{ S.components.deviceNone }}</p>
       <table v-else class="component-table">
         <tbody>
-          <template v-for="x in features" :key="x.id">
+          <template v-for="x in shown" :key="x.id">
             <tr class="component-row" :data-testid="`component:device-feature:${x.id}`">
               <td class="component-text">
                 <span class="component-name">{{ x.label }}<HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
-                <span v-if="featureRelations.get(x.id)?.lacks.length" class="component-about component-unavailable" :data-testid="`feature-lacks-${x.id}`">{{ S.components.lacks(featureRelations.get(x.id)!.lacks) }}</span>
                 <span v-for="r in featureRelations.get(x.id)?.refused ?? []" :key="r" class="component-about component-unavailable" :data-testid="`feature-refused-${x.id}`">{{ S.components.refused(r) }}</span>
               </td>
               <td class="component-cell">

@@ -20,6 +20,7 @@ import { isoTime } from './repository.js';
 import { z } from 'zod';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { MERGE_AUTHOR } from './merging.js';
+import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
@@ -865,6 +866,26 @@ const personRoutes: Route[] = [
     }
     send(res, 200, { person: await hostPerson(host) });
   }),
+  // What one of your keys is among your devices (0550): a browser approved before its name was signed with its vouch,
+  // named now by your identity here, in each workspace with that vouch, for every device of yours to read.
+  route('POST', '/api/person/keys/name', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { key, name, seat } = await readChecked(req, body({ key: given('key'), name: given('name').transform(oneLine), seat: z.string().nullable().optional() }));
+    const keys = await personKeys(host);
+    const p = await keys.readPerson();
+    if (!p?.secretKey) throw new HttpError(409, 'Your identity is not kept on this device');
+    let proof: string;
+    try {
+      proof = keys.keyNameFor(p, key, name.trim(), seat ?? null);
+    } catch (e) {
+      throw new HttpError(400, (e as Error).message);
+    }
+    const pk = p.publicKey.toString('hex');
+    const said = host.options.nameKey
+      ? await host.options.nameKey(p.id, pk, key, name.trim(), seat ?? null, proof)
+      : Number(!!(await host.peers?.node.identity.nameKey(p.id, pk, key, name.trim(), seat ?? null, proof)));
+    send(res, 200, { said });
+  }),
   // Signing in again on this device, removed from another of yours (0433): the words your other device shows, your
   // identity's line, or your recovery key, only yours; a new signing key, and every workspace's copy starts again.
   route('POST', '/api/person/again', async ({ host, req, res }) => {
@@ -954,7 +975,8 @@ const personRoutes: Route[] = [
   }),
   route('POST', '/api/person/server/approve', async ({ host, req, res }) => {
     await hostPerson(host);
-    const { address, code, key } = await readChecked(req, body({ address: given('address'), code: given('code'), key: given('key') }));
+    // `name`: what to call the browser among your devices (0550), signed with its vouch for every device of yours to read.
+    const { address, code, key, name } = await readChecked(req, body({ address: given('address'), code: given('code'), key: given('key'), name: z.string().transform(oneLine).optional() }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
@@ -981,10 +1003,12 @@ const personRoutes: Route[] = [
     // that browser changes the workspace, once its person confirms with their passkey, as any of theirs does.
     const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
     const presentProof = present ? keys.vouchFor(p, present).proof : null;
+    // What it is among your devices (0550): its name, and the seat it signs in through, as your identity says.
+    const keyName = present && name?.trim() ? { keyName: name.trim(), seat: key, keyNameProof: keys.keyNameFor(p, present, name.trim(), key) } : {};
     // Your settings' store (0384), for the seat to take from this computer: never what is sealed, nor this computer's
     // own loopback address. None where this computer keeps none: the seat keeps none until approved from one that does.
     const you = forSeat(await youSource(host));
-    await askServer(address, code, '', { vouched, approval, ...(present && presentProof ? { present: { key: present, proof: presentProof } } : {}), ...(you ? { you } : {}) });
+    await askServer(address, code, '', { vouched, approval, ...(present && presentProof ? { present: { key: present, proof: presentProof, ...keyName } } : {}), ...(you ? { you } : {}) });
     send(res, 200, { ok: true });
   }),
   route('GET', '/api/person/export', async ({ host, res }) => {

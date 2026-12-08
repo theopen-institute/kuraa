@@ -1124,7 +1124,7 @@ export const S = {
     viaTunnel: 'online, through another device',
     viaTunnelTitle: 'Connected through another device of the workspace, as their networks block a direct connection.',
     lastSeen: (when: string) => `offline, last seen ${when}`,
-    /** Whether it has this computer's latest work (0550): connected, as it says its branch; else when it last had. */
+    /** Whether it has this computer's latest work (0551): connected, as it says its branch; else when it last had. */
     synced: 'synced',
     syncedTitle: 'It has everything written on this computer.',
     syncing: 'syncing…',
@@ -1908,7 +1908,9 @@ export const S = {
     copyOf: message('{label} (copy)', 'label'),
     /** Light or dark, whatever the theme (0302). */
     scheme: 'Appearance',
-    schemes: { light: 'Light', dark: 'Dark', system: 'As the system has it' },
+    /** The button beside New theme… that drops the choice down (0302), saying which it is. */
+    schemeButton: message('Appearance · {choice}', 'choice'),
+    schemes: { light: 'Light', dark: 'Dark', system: 'System' },
   }, 'theme'),
   /** Settings › You › Your workspaces (0463, 0532): their order, which their keys follow. */
   workspaceKeys: messages('core', {

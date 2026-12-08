@@ -21,7 +21,7 @@ describe('a server holding your work (0112)', () => {
   });
 });
 
-describe('a device having your work (0550)', () => {
+describe('a device having your work (0551)', () => {
   const now = 1_000_000_000;
   const mac = (o: Partial<Device>) => device({ name: 'mac', person: 'Ada', server: false, ...o });
   it('connected: synced, syncing for a moment, not synced since after that', () => {

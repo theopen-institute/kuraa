@@ -172,7 +172,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'lostKey' | 'recovered' | 'settingsKeyAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'nameKey' | 'lostKey' | 'recovered' | 'settingsKeyAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -1230,6 +1230,7 @@ export class Hub {
       knownKeys: (id) => this.knownKeys(id),
       keysSeen: (id) => this.keysSeen(id),
       secretsAnew: (key, except) => this.secretsAnew(key, except),
+      nameKey: (...a) => this.nameKey(...a),
       recovered: () => this.recoveredHere(),
       settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
       comeBack: () => this.comeBack(),
@@ -1304,6 +1305,12 @@ export class Hub {
    */
   private async secretsAnew(key: string, except?: Host): Promise<void> {
     await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
+  }
+
+  /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
+  private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<number> {
+    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, proof).catch((e: Error) => (this.log(`a key's name: ${e.message}`), false)) ?? false));
+    return said.filter(Boolean).length;
   }
 
   /**
@@ -1414,6 +1421,7 @@ export class Hub {
         knownKeys: (id) => this.knownKeys(id),
         keysSeen: (id) => this.keysSeen(id),
         secretsAnew: (key, except) => this.secretsAnew(key, except),
+        nameKey: (...a) => this.nameKey(...a),
         lostKey: (r) => this.lostKey(r),
         recovered: () => this.recoveredHere(),
         settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),

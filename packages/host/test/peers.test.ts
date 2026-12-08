@@ -284,7 +284,7 @@ describe('devices of one workspace', () => {
     expect(await a.host.whoRuns(['r'])).toMatch(/can run R; it was last online a moment ago\.$/);
   });
 
-  it('say whether each has this one’s latest work, and when it last had it, kept while it is away (0550)', async () => {
+  it('say whether each has this one’s latest work, and when it last had it, kept while it is away (0551)', async () => {
     const { a, b, dirA, dirB } = await pair();
     const bKey = b.host.peers!.node.myKey;
     const bOnA = async () => (await a.host.peers!.status()).devices.find((d) => d.key === bKey);

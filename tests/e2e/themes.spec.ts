@@ -74,9 +74,11 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const file = (name: string, theme: object) => ({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(theme)) });
-    await chooseFiles(theme.getByTestId('theme-add'), file('faint.json', { label: 'Faint', light: { warn: '#f3f1ed' } }));
+    await theme.getByTestId('theme-new').click();
+    await chooseFiles(page.getByTestId('theme-new-file'), file('faint.json', { label: 'Faint', light: { warn: '#f3f1ed' } }));
     await expect(theme.getByTestId('theme-problem')).toContainText('That theme was not added: its light "warn" (#f3f1ed) is too close to');
-    await chooseFiles(theme.getByTestId('theme-add'), file('plum.json', { label: 'Plum', light: { accent: '#7a1f5c' } }));
+    await theme.getByTestId('theme-new').click();
+    await chooseFiles(page.getByTestId('theme-new-file'), file('plum.json', { label: 'Plum', light: { accent: '#7a1f5c' } }));
     await expect(theme.getByTestId('theme-problem')).toBeHidden();
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
@@ -84,7 +86,8 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     expect(await token(page, '--bg')).toBe('#fbfaf8');
 
     // Removed: the app's own again.
-    await theme.getByTestId('theme-remove').click();
+    await theme.getByTestId('theme-edit').click();
+    await page.getByTestId('theme-remove').click();
     await expect(choice).toHaveValue('');
     await expect.poll(() => token(page, '--accent')).toBe('#2f6f5e');
     await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(0);
@@ -104,6 +107,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
 
     // New theme…: the editor in the chooser's place, under a way back.
     await theme.getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     const editor = page.getByTestId('theme-editor');
     await expect(editor).toBeVisible();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Theme editor');
@@ -195,7 +199,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
     await expect.poll(probe).toEqual({ text: '12px', corner: '6px', padding: '8px' });
 
-    // Saved as a file: what Add a theme from a file… takes.
+    // Saved as a file: what New theme…'s file takes.
     await theme.getByTestId('theme-edit').click();
     const download = page.waitForEvent('download');
     await editor.getByTestId('theme-editor-save-file').click();
@@ -240,6 +244,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);
     // New theme…, changed and undone back to where it started: forgotten too, even left at once.
     await theme.getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     await editor.getByTestId('theme-editor-name').fill('Passing');
     await expect(editor.getByTestId('theme-editor-hex-accent')).toBeVisible();
     await editor.getByTestId('theme-editor-range-doc-text').fill('22');
@@ -342,6 +347,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Reading');
     const serif = editor.getByTestId('theme-editor-face-serif');
@@ -431,6 +437,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     const theme = page.getByTestId('settings-theme');
     const choice = theme.getByTestId('theme-choice');
     await theme.getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Blackletter');
 
@@ -473,14 +480,17 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await page.getByTestId('subpanel-back').click();
 
     // Removed, its font with it; added again from the .zip.
-    await theme.getByTestId('theme-remove').click();
+    await theme.getByTestId('theme-edit').click();
+    await page.getByTestId('theme-remove').click();
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
-    await chooseFiles(theme.getByTestId('theme-add'), zipPath);
+    await theme.getByTestId('theme-new').click();
+    await chooseFiles(page.getByTestId('theme-new-file'), zipPath);
     await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Its JSON alone, without the font it names: refused, saying how to add it.
     const json = { label: 'Bare', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
-    await chooseFiles(theme.getByTestId('theme-add'), { name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+    await theme.getByTestId('theme-new').click();
+    await chooseFiles(page.getByTestId('theme-new-file'), { name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
     await expect(theme.getByTestId('theme-problem')).toContainText('it brings fonts: add it as a .zip with them beside its theme.json');
   } finally {
     await hub.close();
@@ -501,6 +511,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
 
     // A TrueType font added: kept as it is, the page drawn in it at once.
     await theme.getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Gothic');
     await chooseFiles(editor.getByTestId('theme-editor-add-fonts'), TTF);
@@ -526,7 +537,8 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
-    await theme.getByTestId('theme-remove').click();
+    await theme.getByTestId('theme-edit').click();
+    await page.getByTestId('theme-remove').click();
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Plex Mono, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
   } finally {
@@ -547,6 +559,7 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Pieces');
 
@@ -646,6 +659,7 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     expect(await token(page, '--doc-leading')).toBe('1.35');
     // A theme's values win over a style's.
     await page.getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
     await page.getByTestId('theme-editor-range-doc-leading').fill('2');
     await expect.poll(() => token(page, '--doc-leading')).toBe('2');
     // Reverted: the style's again, and the theme it made forgotten (0409).

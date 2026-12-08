@@ -72,6 +72,34 @@ downloads instead), and leaving out the host address and access code, which it m
 is in the system's folder for apps' data (`~/Library/Application Support/kuraa` on a Mac,
 `%APPDATA%\kuraa` on Windows, `~/.config/kuraa` on Linux), where the Electron app it replaced kept it.
 
+## Links to Kuraa
+
+The desktop app and the iPhone's open `kuraa:` links from other apps: Shortcuts, a launcher, a script, a web page, a
+note in another app ([0391](../decisions/0391-the-platform-for-the-host.md),
+[0502](../decisions/0502-links-to-settings-and-documents-by-id.md)). A browser has none. On Windows and Linux the
+installer registers them, so a portable AppImage does not open them.
+
+| Link | What it does |
+|---|---|
+| `kuraa://open?workspace=…&path=…` | Opens a workspace (by its name, or this device's id for it; none named, the one open), and a document in it by its path |
+| `kuraa://open?workspace=…&doc=…` | Opens a document by its id (where Links gives documents ids), wherever it was moved or renamed; `doc=k7f3q2%23the-harbour` at a heading |
+| `kuraa://new?workspace=…&folder=…&title=…&text=…` | Makes a new document, and opens it |
+| `kuraa://add?workspace=…&path=…&text=…` | Adds a paragraph at a document's end |
+| `kuraa://command?workspace=…&path=…&id=…` | Runs a command, by `feature:id`, its id or its label |
+| `kuraa://settings?section=…` | Opens Settings at `you`, `document`, `workspace`, `host` or `components` (with `&kind=formats`, `blocks` or `features`, and `&id=` a component) |
+| `kuraa://settings?section=you&open=add-device` | Opens **Add a device…**, where you type the words another device shows |
+| `kuraa://settings?section=you&open=add-browser&server=…` | Opens **Add a device… › A browser, on a server**, the server's address filled in; a server's sign-in page links here |
+| `kuraa://settings?section=you&open=sign-in` | Opens **Sign in here as you from another device**, where this device shows its words (on a device with no identity yet) |
+
+Values are percent-encoded. Opening a document or Settings is never asked about. Making, adding and running ask first,
+naming what and where, until you tick **Don't ask again on this device** (undone in Settings › This computer). A
+link never carries pairing words or a server's code, nor fills them in: it opens the place where you show or type them
+yourself, so a web page cannot sign a device of its own in as you.
+
+**Copy Kuraa link** (the command palette, under the open document) puts a link to the open document on the clipboard:
+its workspace by name, which is the same on each of your devices, and the document by its id where it has one, else by
+its path.
+
 ## Package the desktop app
 
 `pnpm --filter @kuraa-writer/tauri build` makes this platform's downloads, each needing nothing else, not

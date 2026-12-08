@@ -1,8 +1,8 @@
 // Notion import's words.
 export const S = {
   label: 'a Notion export',
-  about: 'From Notion (HTML, or Markdown & CSV), databases become document sets.',
-  hint: 'a Notion export (HTML, or Markdown & CSV), as its .zip or its folder',
+  name: 'Notion',
+  hint: 'An export, as HTML or Markdown & CSV',
   workspace: 'Notion',
   notOne: 'This has no Notion pages in it (files named with a page’s id, “Plans 1a2b…7f.html” or “….md”).',
   unconverted: (title: string, why: string) => `${title}: its text could not be converted (${why}); its words are kept, without their formatting`,

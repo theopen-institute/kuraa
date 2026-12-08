@@ -429,7 +429,7 @@ onBeforeUnmount(() => {
 
 /**
  * The theme saved to a file where the person says (0369: the desktop app asks where): its JSON, or where it brings
- * fonts a .zip of it with them beside it, as Add a theme from a file… and a host's package take it.
+ * fonts a .zip of it with them beside it, as New theme…'s file and a host's package take it.
  */
 function saveToFile() {
   const t = theme.value;

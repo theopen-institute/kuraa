@@ -31,6 +31,7 @@ import YourServersSetting from './YourServersSetting.vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { EditStart } from './theme.js';
 import type { DeviceOverrides } from './you.js';
+import type { YouPlace } from './settingsWindow.js';
 
 defineProps<{
   api: HostApi;
@@ -44,6 +45,8 @@ defineProps<{
   here?: DeviceOverrides | null;
   /** Workspaces may be added here: those of yours on your other devices are listed, to copy here (0376). */
   canAdd?: boolean;
+  /** Where in your keys to open (0502: a link's): Add a device…, or Sign in here. */
+  at?: YouPlace | null;
 }>();
 
 /** A theme being made or changed (0212), by a component's editor, in place of the rest of You; the chooser drawn anew after. */
@@ -91,7 +94,7 @@ defineExpose({ pending });
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
       <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
-      <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" :your-name="settings.name" @named="(n) => (deviceName = n)" />
+      <DeviceNameField v-if="hub && shell.managesHost && !shell.signedIn" :hub="hub" @named="(n) => (deviceName = n)" />
     </section>
     <!-- The language of the app's words, chosen here for this person alone (0269). -->
     <section v-show="!sub" class="settings-part">
@@ -119,7 +122,7 @@ defineExpose({ pending });
     </section>
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
          asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->
-    <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" @sub="(open) => (sub = open)" />
+    <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" @sub="(open) => (sub = open)" />
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">
         <legend>{{ S.preferences.connection }}<HelpTip :text="S.preferences.connectionAbout" :about="S.preferences.connection" /></legend>

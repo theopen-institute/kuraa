@@ -24,8 +24,11 @@ better privacy model anyway."* The device-name request to Apple is withdrawn (03
   `Ada’s Mac`, `Ada’s PC`; the kind told from the page's user agent, an iPad by its touch screen), following your
   name as you type it until you change it. Start writing gives it to the hub.
 - **Settings › You** has *This device* under your name, colour and email, where this device runs the host: saved as
-  it is changed. A device not yet named shows what its workspaces call it now, and offers the suggestion (*Call it
-  “Ada’s Mac”*).
+  it is changed. A device not yet named shows what its workspaces call it now. (It offered the suggestion too, *Call
+  it “Ada’s Mac”*, until the owner dropped it on 2026-12-08: the suggestion is the welcome's alone.)
+- **The field's label** says who sees the name: *This device’s name, seen by everyone in your workspaces*, with no
+  line under it (owner, 2026-12-08; it was *This device*, with *What your other devices, and everyone in your
+  workspaces, call this one.* under it).
 - **Renamed in a workspace's Devices** (or a member's view of you), the device is renamed in all of them: the rename
   goes to the hub.
 
@@ -51,8 +54,7 @@ better privacy model anyway."* The device-name request to Apple is withdrawn (03
 
 ## Not done
 
-- A device already set up is not asked: it keeps its name until renamed, with the suggestion offered in Settings ›
-  You.
+- A device already set up is not asked: it keeps its name until renamed in Settings › You.
 - A server's name stays its flags' or its computer's; its owner renames it from a workspace's Devices as before.
 
 ## Tested

@@ -19,8 +19,10 @@ import { editorEmbed } from './embed.js';
 import { mountTypingSettings } from './smartPunctuation.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
-// KaTeX's look, for math typeset in the page (0495): its fonts are fetched only as a formula is first shown.
+// KaTeX's look, for math typeset in the page (0495): its fonts are fetched only as a formula is first shown. Kept to
+// the math the editor typesets (each in an .editor-typeset), as a sealed component's styles are (0426).
 import KATEX_STYLES from 'katex/dist/katex.min.css?inline';
+import { scopeCss } from './scopeCss.js';
 
 export const editorPage = definePage('editor', (ctx) => ({
   contributes: [
@@ -42,7 +44,7 @@ export const editorPage = definePage('editor', (ctx) => ({
     contribute(SHELL_SETTINGS, { place: 'you', label: S.typing.label, mount: (element) => mountTypingSettings(ctx.you, element) }),
   ],
   services: [offer(EDITOR_EMBED, editorEmbed(ctx) satisfies EditorEmbed)],
-  styles: `${KATEX_STYLES}\n${STYLES}`,
+  styles: `${scopeCss(KATEX_STYLES, '.editor-typeset')}\n${STYLES}`,
 }), { navigation: true });
 
 export default editorPage;

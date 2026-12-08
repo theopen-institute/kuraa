@@ -39,6 +39,8 @@ const LINK_DOCUMENT = 'link-document';
 let active: PageContext | null = null;
 /** Where each id is, as the host half last said; null until it has. */
 let lookup: IdLookup | null = null;
+/** Its asking, while it is asked: a link followed meanwhile waits for it (0502: one from another app, as a workspace opens). */
+let loading: Promise<void> | null = null;
 /** What draws links now: told when what they show may have changed. */
 const drawn = new Set<() => void>();
 
@@ -46,13 +48,20 @@ const redraw = () => {
   for (const fn of [...drawn]) fn();
 };
 
-async function load(ctx: PageContext): Promise<void> {
-  try {
-    lookup = await ctx.route(IDS);
-  } catch {
-    // Said nothing: links show their ids until it does.
-  }
-  redraw();
+function load(ctx: PageContext): Promise<void> {
+  const now = (async () => {
+    try {
+      lookup = await ctx.route(IDS);
+    } catch {
+      // Said nothing: links show their ids until it does.
+    }
+    redraw();
+  })();
+  loading = now;
+  void now.finally(() => {
+    if (loading === now) loading = null;
+  });
+  return now;
 }
 
 /** What a bookmark shows (0210): a document's title as it is now (by its id, or its path), or a web page's address. */
@@ -301,7 +310,7 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
 }
 
 /** A link followed in a document: to a document by its id, or to a heading of its own; false for any other. */
-function followed(ctx: PageContext, href: string, from: string | null): boolean {
+function followed(ctx: PageContext, href: string, from: string | null, waited = false): boolean {
   // A heading of the document the link is in, found as one in another is (by its identifier, or what it was renamed from).
   if (href.startsWith('#') && href.length > 1 && from) {
     void toHeading(ctx, from, href.slice(1));
@@ -309,6 +318,11 @@ function followed(ctx: PageContext, href: string, from: string | null): boolean 
   }
   const to = documentLinkOf(href);
   if (!to) return false;
+  // Where each id is not yet said (the workspace just opened): followed once it is.
+  if (!lookup && loading && !waited) {
+    void loading.then(() => followed(ctx, href, from, true));
+    return true;
+  }
   const s = shown(to.id, to.anchor);
   // To the heading where it goes to one and it is found (its line), else the document; a heading not found is said.
   if (s.path && s.heading?.line) ctx.files.openMatch(s.path, { line: s.heading.line, at: 0, query: s.heading.text, caseSensitive: true });
@@ -318,6 +332,8 @@ function followed(ctx: PageContext, href: string, from: string | null): boolean 
 }
 
 export const linksClient = definePage('links', (ctx) => {
+  // Another workspace's (0502): its ids are not this one's.
+  if (active !== ctx) lookup = null;
   active = ctx;
   void load(ctx);
   ctx.onMessage((m) => {

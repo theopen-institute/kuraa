@@ -376,6 +376,9 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       mermaid:
         specifier: 12.4.0
         version: 12.4.0
@@ -2353,6 +2356,9 @@ importers:
       '@kuraa-writer/blocks-dagitty':
         specifier: workspace:*
         version: link:../blocks-dagitty
+      '@kuraa-writer/blocks-mermaid':
+        specifier: workspace:*
+        version: link:../blocks-mermaid
       '@kuraa-writer/device-remarkable':
         specifier: workspace:*
         version: link:../device-remarkable

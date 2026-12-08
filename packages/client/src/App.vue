@@ -592,18 +592,13 @@ const navApp: NavigationApp = {
 const { viewItems, navForm, navLayoutKey, layoutMount } = useNavigationLayout({ fh, navApp, navEvents });
 // A phone's width (0294): navigation's narrow form (0417 §2), a drawer (or one the window's whole width), or none at all,
 // the core's menu at the upper left standing in. The drawer goes once what the active pane shows is something else (a
-// file opened from it, a folder's view, a new document); a folder opened or closed in its tree is not that.
+// file opened from it, a folder's view, a new document); a folder opened or closed in its tree is not that, nor another
+// workspace chosen in it.
 const navAway = computed(() => compact.value && !!layoutMount.value && navForm.value === 'hidden');
 const navDrawer = computed(() => compact.value && !!layoutMount.value && !navAway.value);
 // Shown again after being put away: a surface in the navigation region told (its frame's `onShown`).
 watch(navHidden, (hidden, was) => {
   if (!hidden && was) navEvents.shown.tell();
-});
-watch(() => {
-  const t = tabOf(layout.value.active);
-  return `${layout.value.active}|${t ? JSON.stringify(L.targetOf(t)) : ''}`;
-}, () => {
-  if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
 // The drawer swiped open from the window's left edge and closed by a swipe back (0342).
 const stopDrawerSwipe = drawerSwipe({
@@ -1193,6 +1188,23 @@ const { tabPlace, keepPlace, keepDocumentPlace, followRename, placeOf, folderScr
   drafts,
   renaming: () => renaming,
   layoutRestored,
+});
+// At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
+// chosen in it, which stays open to go on in. What its panes show as it opens (as kept for it, tabs of files gone
+// closed, a blank page where nothing is open) is not something opened from the drawer: until you next touch or type.
+let workspaceOpening = false;
+const touched = () => (workspaceOpening = false);
+for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, touched, true);
+onBeforeUnmount(() => {
+  for (const kind of ['pointerdown', 'keydown'] as const) window.removeEventListener(kind, touched, true);
+});
+watch(() => {
+  const t = tabOf(layout.value.active);
+  return { of: panesOf.value, shown: `${layout.value.active}|${t ? JSON.stringify(L.targetOf(t)) : ''}` };
+}, (now, was) => {
+  if (now.of !== was.of) workspaceOpening = true;
+  if (workspaceOpening || now.shown === was.shown) return;
+  if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
 
 // The theme chosen in this browser (0196, step 4): shown at once, then one of the host's brought up to date.

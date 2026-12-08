@@ -114,15 +114,19 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   // No strip of icons down its left any more.
   await expect(page.getByTestId('sidebar-strip')).toHaveCount(0);
 
-  // The button in the window's row (0514), at the right of its part over the sidebar; none at the sidebar's foot. Put
+  // The button in the window's row (0514), none at the sidebar's foot. In a browser, with no window's buttons in the
+  // row, the row is beside the sidebar, which runs to the top: the button first in it, just right of the sidebar. Put
   // away, the sidebar gone, the page wider; the button that shows it again in the same row, at its left.
   await expect(page.getByTestId('sidebar-hide')).toHaveCount(0);
   await expect(hide).toHaveAccessibleName('Hide navigation');
   await expect(hide).toHaveAttribute('title', /^Hide navigation \(/);
   const at = (await hide.boundingBox())!;
   const side = (await nav.boundingBox())!;
-  expect(at.y + at.height).toBeLessThanOrEqual(side.y + 1);
-  expect(at.x + at.width).toBeGreaterThan(side.x + side.width - 48);
+  const row = (await page.getByTestId('window-row').boundingBox())!;
+  expect(side.y).toBeLessThan(row.y + 1);
+  expect(at.y).toBeLessThan(row.y + row.height);
+  expect(at.x).toBeGreaterThanOrEqual(side.x + side.width - 1);
+  expect(at.x).toBeLessThan(side.x + side.width + 24);
   await hide.click();
   await expect.poll(width).toBeLessThan(2);
   await expect(tree).toBeHidden();

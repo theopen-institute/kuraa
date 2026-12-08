@@ -1500,6 +1500,14 @@ const fullScreen = ref(false);
   onBeforeUnmount(() => window.removeEventListener('resize', measure));
 }
 const rowShown = computed(() => !pageAlone.value && (!compact.value || overlay.value));
+/** The window's buttons in the row: its title bar over the page, not full screen. */
+const rowButtons = computed(() => overlay.value && !fullScreen.value);
+/**
+ * The row beside navigation, over the panes alone, where the window's buttons are not in it (a browser, Windows and
+ * Linux, a Mac's full screen): its part over navigation would hold its button alone, so navigation's column runs to the
+ * window's top instead, and the row is drawn at the top of the centre column (WindowRow's `beside`).
+ */
+const rowBeside = computed(() => rowShown.value && !compact.value && !rowButtons.value);
 /** Navigation's button is the row's, over its column, where the row is drawn whole (0514). */
 const rowNavButton = computed(() => rowShown.value && !compact.value && !!layoutMount.value && !navAway.value);
 /** The only pane, where its Back, Forward and tabs are the row's. */
@@ -1520,6 +1528,17 @@ const rowWaiting = computed(() => {
   if (!w) return null;
   return w.kind === 'ready' ? { label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
 });
+/** What the row shows, wherever it is drawn. */
+const rowProps = computed(() => ({
+  buttons: rowButtons.value,
+  nav: !rowBeside.value && layoutMount.value && !navAway.value && !navHidden.value && !navDrawer.value ? navDrawn.value : null,
+  navButton: rowNavButton.value ? { hidden: navHidden.value } : null,
+  waiting: rowWaiting.value,
+  pane: rowPane.value,
+  app: paneApp,
+  others: rowOthers.value,
+  person: severalSignedIn.value ? { name: settings.value.name || S.common.anonymous, color: settings.value.color } : null,
+}));
 // A page that draws its row says so to the app (bridge.ts): its title bar's stand-in, a strip to drag it by, goes.
 watchEffect(() => {
   if (overlay.value) document.documentElement.toggleAttribute('data-window-row', rowShown.value);
@@ -1640,15 +1659,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
 <template>
   <div :class="['app', { 'page-alone': pageAlone }]">
     <WindowRow
-      v-if="rowShown"
-      :buttons="overlay && !fullScreen"
-      :nav="layoutMount && !navAway && !navHidden && !navDrawer ? navDrawn : null"
-      :nav-button="rowNavButton ? { hidden: navHidden } : null"
-      :waiting="rowWaiting"
-      :pane="rowPane"
-      :app="paneApp"
-      :others="rowOthers"
-      :person="severalSignedIn ? { name: settings.name || S.common.anonymous, color: settings.color } : null"
+      v-if="rowShown && !rowBeside"
+      v-bind="rowProps"
       @navigation="setNavHidden"
       @waiting="sayWaiting"
       @person="openSettings('you')"
@@ -1712,6 +1724,14 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       />
 
       <main class="pane pane-centre">
+        <WindowRow
+          v-if="rowBeside"
+          v-bind="rowProps"
+          beside
+          @navigation="setNavHidden"
+          @waiting="sayWaiting"
+          @person="openSettings('you')"
+        />
         <div v-if="hub && chosen === null && hubKnown" class="empty">
           <div class="no-workspace" data-testid="no-workspace">
             <h2>{{ hub.length ? S.app.chooseWorkspace : S.app.noWorkspaces }}</h2>

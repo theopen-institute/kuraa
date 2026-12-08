@@ -22,6 +22,7 @@
     },
     "uses": {
       "editor.plugins": "1.0",
+      "editor.overTitle": "1.1",
       "shown.places": "1.0",
       "kuraa.commit-line": "1.0",
       "kuraa.send-back": "1.0"

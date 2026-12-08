@@ -2,11 +2,12 @@
 // Over a document's title: the band across the top of the page (0414), each feature's part of it (its header art: its
 // contributions to `editor.overTitle`, 0417 §1), one above another in the order components are listed, hidden while
 // every part is empty; and the row just above the title (0413), in the element the format's editor puts there (EditorContext.overTitle): the document's icon, and
-// while the pointer is over the title's area, Add icon and what features offer there (Add cover). Add icon sets an icon
+// while the pointer is over the title's area, Add icon and what features offer there (Add cover; Comment and Code, 0530,
+// offered where the document may not be changed too, as they do not change it). Add icon sets an icon
 // by chance (0419), and the icon, clicked, opens the picker for one chosen, in a dialog of the window's
-// (`ctx.window.dialog`, 0423 step 4). Where the document may not be changed, the icon is shown and nothing is offered.
+// (`ctx.window.dialog`, 0423 step 4). Where the document may not be changed, the icon is shown and only what changes nothing is offered.
 import { computed, createApp, onBeforeUnmount, reactive, watch } from 'vue';
-import { type OverTitleDocument, type OverTitlePart } from '@kuraa-writer/editor/contract';
+import { type OverTitleDocument, type OverTitleOffer, type OverTitlePart } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import type { OpenDocumentHeader, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/format-kit';
@@ -77,9 +78,18 @@ function pick() {
 }
 onBeforeUnmount(() => picker?.close());
 
-/** What each part offers in the row (Add cover), by its key. */
-const offers = reactive(new Map<string, { label: string; run(from: HTMLElement): void }>());
-const offered = computed(() => (props.readOnly ? [] : [...offers.entries()].map(([key, o]) => ({ key, ...o }))));
+/** What each part offers in the row (Add cover; Comment and Code, 0530), by its key. */
+const offers = reactive(new Map<string, readonly OverTitleOffer[]>());
+/**
+ * The row's buttons: each part's, in the order components are listed, what changes the document first (Add cover),
+ * then what is the person's own about it (Comment, 0530), which alone is offered where the document may not be changed.
+ */
+const offered = computed(() => {
+  const order = props.parts.map(({ from, value }) => `${from}:${value.id}`);
+  const all = [...offers.entries()].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)).flatMap(([key, list]) => list.map((o) => ({ ...o, key: o.id ? `${key}:${o.id}` : key, changes: o.changes !== false })));
+  const kept = props.readOnly ? all.filter((o) => !o.changes) : all;
+  return [...kept.filter((o) => o.changes), ...kept.filter((o) => !o.changes)];
+});
 
 /** Whether a part is drawn for this document: a part whose `shows` fails is not. */
 function shows(from: string, part: OverTitlePart): boolean {
@@ -106,7 +116,11 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
     },
     documentFiles: () => props.files,
     offer: (button) => {
-      if (button) offers.set(key, button);
+      if (button) offers.set(key, [button]);
+      else offers.delete(key);
+    },
+    offers: (buttons) => {
+      if (buttons.length) offers.set(key, [...buttons]);
       else offers.delete(key);
     },
   };
@@ -132,9 +146,9 @@ const parts = computed(() => props.parts.filter(({ from, value }) => shows(from,
       <button v-if="!readOnly" type="button" :title="S.overTitle.changeIcon" :aria-label="S.overTitle.changeIcon" data-testid="doc-icon" @click="pick"><DocIcon :icon="icon" /></button>
       <span v-else data-testid="doc-icon"><DocIcon :icon="icon" /></span>
     </div>
-    <div v-if="!readOnly" class="editor-over-title-actions">
-      <button v-if="!icon" type="button" data-testid="add-icon" @click="choose(randomIcon())">{{ S.overTitle.addIcon }}</button>
-      <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" @click="o.run($event.currentTarget as HTMLElement)">{{ o.label }}</button>
+    <div v-if="!readOnly || offered.length" class="editor-over-title-actions">
+      <button v-if="!icon && !readOnly" type="button" data-testid="add-icon" @click="choose(randomIcon())">{{ S.overTitle.addIcon }}</button>
+      <button v-for="o in offered" :key="o.key" type="button" :data-testid="`offer:${o.key}`" :title="o.title" :aria-label="o.title" @click="o.run($event.currentTarget as HTMLElement)">{{ o.label }}</button>
     </div>
   </Teleport>
 </template>

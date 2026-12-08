@@ -5,7 +5,8 @@
 //
 //   editor.plugins 1.0     what a component does in each open document: plugins, at-cursor, the margin, the bar
 //                          beside a selection, its editor commands
-//   editor.overTitle 1.0   a part of the band over a document's title, and what it offers in the row above it
+//   editor.overTitle 1.1   a part of the band over a document's title, and what it offers in the row above it (1.1:
+//                          several offers, and those that change nothing, 0530)
 //   editor.underTitle 1.0  a part of the line under a document's title
 //   editor.footer 1.0      a line at the foot of the open document's ⋯ menu
 //   shown.places 1.0       what is drawn on places in a file shown as it is (a PDF's passages)
@@ -42,7 +43,7 @@ import type { EditorView } from 'prosemirror-view';
  */
 export const POINTS = Object.freeze({
   'editor.plugins': '1.0', // contribution point
-  'editor.overTitle': '1.0', // contribution point
+  'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
   'editor.embed': '1.0', // service point
 } as const);
@@ -199,6 +200,27 @@ export interface UnderTitlePart {
 export const EDITOR_UNDER_TITLE = contributionPoint<UnderTitlePart>('editor.underTitle', 1);
 
 /**
+ * A button a part of the band over the title offers in the row above the title (Add cover; Comment, 0530). @since
+ * editor.overTitle 1.0 (`id`, `title` and `changes` since 1.1)
+ */
+export interface OverTitleOffer {
+  /** What it says: 'Add cover'. */
+  label: string;
+  /** Done when it is clicked; given the button. */
+  run(from: HTMLElement): void;
+  /** Which of the part's offers it is, where it offers several (`offers`). @since editor.overTitle 1.1 */
+  id?: string;
+  /** What it does, said in full: its tooltip, and its name to a screen reader ('Comment on the document'). @since editor.overTitle 1.1 */
+  title?: string;
+  /**
+   * Whether what it does changes the document (Add cover: its header); absent, it does. False for what is the
+   * person's own about it, kept apart from it (a comment on it): offered where the document may not be changed too,
+   * and after those that change it. @since editor.overTitle 1.1
+   */
+  changes?: boolean;
+}
+
+/**
  * What a part of the band over the title (0414) is given: what a part of the line under it is, the document's files,
  * and the row above the title to offer something in. @since editor.overTitle 1.0
  */
@@ -208,9 +230,15 @@ export interface OverTitleDocument extends TitleDocument {
   /**
    * What the part offers in the row above the title, as a button beside Add icon (Add cover, while there is none), or
    * null for nothing; each call in place of the one before. Shown while the pointer is over the title's area or the row
-   * has the focus; never where the document may not be changed. `run` is given the button.
+   * has the focus; where the document may not be changed, only what does not change it (`changes: false`). `run` is
+   * given the button.
    */
-  offer(button: { label: string; run(from: HTMLElement): void } | null): void;
+  offer(button: OverTitleOffer | null): void;
+  /**
+   * What the part offers there, several buttons in their order (0530: Comment and Code); none, nothing. In place of
+   * what it offered before, by either. @since editor.overTitle 1.1
+   */
+  offers(buttons: readonly OverTitleOffer[]): void;
 }
 
 /**

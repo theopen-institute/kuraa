@@ -125,13 +125,14 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await expect(retrieve.getByTestId('retrieve-row')).toHaveCount(1);
   await expect(retrieve.getByTestId('retrieve-row')).toContainText('I never trusted the council');
 
-  // The document as a whole (0082, revision), from Code under its title, shown while the title is pointed at: the code
-  // box there; the code a chip under the title, above its text, not a tag in the margin; its coding's target the
-  // document alone; Retrieve listing it, first.
+  // The document as a whole (0082, revision), from Code in the row above its title (0530), shown while the title is
+  // pointed at: the code box; the code a chip under the title, above its text, not a tag in the margin; its coding's
+  // target the document alone; Retrieve listing it, first.
   const top = editor.getByTestId('document-annotations');
-  await expect(top.getByTestId('document-code-add')).toBeHidden();
+  const add = editor.getByTestId('offer:annotations:document:coding');
+  await expect(add).toHaveText('Code');
   await editor.locator('h1.editor-title').hover();
-  await top.getByTestId('document-code-add').click();
+  await add.click();
   await expect(box).toBeVisible();
   await page.keyboard.type('Distrust of institutions');
   await page.keyboard.press('Enter');
@@ -146,7 +147,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   expect(codings(path).map((c) => c.target).filter((t) => typeof t === 'string')).toEqual([`../${path}`]);
   // The same code again: not given twice.
   await editor.locator('h1.editor-title').hover();
-  await top.getByTestId('document-code-add').click();
+  await add.click();
   await expect(box).toBeVisible();
   await page.keyboard.type('Distrust of institutions');
   await page.keyboard.press('Enter');

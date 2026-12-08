@@ -1,4 +1,4 @@
-// Coding a file shown as it is (docs/decisions/0509-coding-pdfs.md): a PDF's passages coded, and the PDF as a whole, as a
+// Coding a file shown as it is (docs/decisions/0511-coding-pdfs.md): a PDF's passages coded, and the PDF as a whole, as a
 // document's are, each coding in the person's own file beside it (`paper.pdf.annotations/@<identity ID>.jsonld`), its
 // passage named as 0202 names one (its page, its quote with what is around it, its place in the PDF's text).
 //

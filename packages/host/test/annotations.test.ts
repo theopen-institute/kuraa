@@ -352,13 +352,13 @@ describe('comments', () => {
     // Refused: a file not here, a document (its annotations are kept as it is edited), and what is not a highlight, comment or reply on its kind of target.
     expect((await shown({ put: highlight }, 'gone.pdf')).status).toBe(404);
     expect((await shown({ put: highlight }, 'notes.md')).status).toBe(400);
-    // (A coding naming no code: 0509.)
+    // (A coding naming no code: 0511.)
     expect((await shown({ put: { ...highlight, motivation: 'classifying' } })).status).toBe(400);
     expect((await shown({ put: { ...reply, target } })).status).toBe(400);
     expect((await shown({ put: { ...highlight, id: 'not-a-uuid' } })).status).toBe(400);
   });
 
-  it('codes a PDF (0509): codings of a passage and of the whole kept beside it, and found in its text by Retrieve and Recent comments', async () => {
+  it('codes a PDF (0511): codings of a passage and of the whole kept beside it, and found in its text by Retrieve and Recent comments', async () => {
     // A PDF of two pages, its text as its format reads it: what places in it are counted in.
     writeFileSync(join(dir, 'smith.pdf'), pagesPdf([['After the flood the council', 'never came back'], ['Kelp on the tidal flats']]));
     git(dir, 'add', '-A');

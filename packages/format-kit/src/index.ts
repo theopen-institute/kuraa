@@ -333,7 +333,7 @@ export interface PassageMark {
   /** #rrggbb. */
   color: string;
   /**
-   * A highlight, a comment's passage (underlined too, something to open), or a coded passage (0509: lighter, underlined
+   * A highlight, a comment's passage (underlined too, something to open), or a coded passage (0511: lighter, underlined
    * in its code's colour, something to open; @since 4.2, drawn as a highlight by a view of 4.1).
    */
   kind?: 'highlight' | 'comment' | 'coding';

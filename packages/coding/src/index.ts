@@ -4,7 +4,7 @@
 // it on (comments are for any workspace, coding a method a project chooses). Its host half is here: the codebook (its
 // file type, where a workspace keeps it, its changes one at a time), how many passages each code has, every passage
 // coded with a code, what a search can be narrowed by of a document's codes, and which annotations the base keeps for it
-// on a file shown as it is (0509: a PDF coded). Its client half is ./client.
+// on a file shown as it is (0511: a PDF coded). Its client half is ./client.
 import { createTextType } from '@kuraa-writer/text-type';
 import { mergeLines } from '@kuraa-writer/feature-kit/workspace';
 import { routeError } from '@kuraa-writer/feature-kit';
@@ -51,7 +51,7 @@ const codebookType = {
 };
 
 /**
- * On a file shown as it is (0509: a PDF): codings of a passage of it, or of it as a whole, each naming its code. Whether
+ * On a file shown as it is (0511: a PDF): codings of a passage of it, or of it as a whole, each naming its code. Whether
  * the code is in the codebook is not asked: a coding of a code not yet seen here (made on another device) is kept, as in
  * a document.
  */
@@ -65,7 +65,7 @@ export function takes(item: Item): string | null | undefined {
 
 /**
  * Everyone's codings this device holds: in each person's file beside each document, with the text their passages are
- * found in (a PDF's, as its format reads it: 0509).
+ * found in (a PDF's, as its format reads it: 0511).
  */
 async function everyonesCodings(ctx: WorkspaceContext): Promise<{ path: string; person: string; item: Item; docText: string | null }[]> {
   const out: { path: string; person: string; item: Item; docText: string | null }[] = [];

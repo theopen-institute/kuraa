@@ -23,7 +23,7 @@ export function annotationsDocOf(ctx: Pick<WorkspaceContext, 'belongsTo'>, path:
 }
 
 /**
- * The text a file's passages are found in (0509): a document's, its file's text; a file shown as it is (0202: a PDF), the
+ * The text a file's passages are found in (0511): a document's, its file's text; a file shown as it is (0202: a PDF), the
  * text its format reads of it (`shownText`, 0213), in which the view counts its places, so that a passage found there
  * opens at it. Null where it has none. Read the first time asked for a file shown as it is, which may take a while.
  */

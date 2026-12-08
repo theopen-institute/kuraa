@@ -5,7 +5,7 @@
 // name; its passage is highlighted only while it, or the passage, is pointed at; a tag opens what can be done (remove
 // yours, find every passage with the code). Codes on the document as a whole are chips under its title. The Codes panel
 // (the codebook as a tree, with counts: add, rename, define, colour, nest, merge, delete); the Retrieve panel (every
-// passage coded with a code, and those under it, across the workspace). A file shown as it is (./shown; 0509: a PDF):
+// passage coded with a code, and those under it, across the workspace). A file shown as it is (./shown; 0511: a PDF):
 // its passages, and it as a whole, coded.
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
@@ -811,7 +811,7 @@ export const codingKind: ClientKind = {
   editor: (base) => {
     return editor(base);
   },
-  // A file shown as it is (0509: a PDF), with the base's context (whose route writes the files there): its passages, and
+  // A file shown as it is (0511: a PDF), with the base's context (whose route writes the files there): its passages, and
   // it as a whole, coded. The codebook through coding's own context, as in a document.
   shown: (ctx) => shownFile(ctx, {
     codes: codesOf(ctx),

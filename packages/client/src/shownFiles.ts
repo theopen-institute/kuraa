@@ -1,5 +1,5 @@
 // Files shown as they are (0198: a PDF, App.vue's): which those are, how each is drawn by its type's view with a layer
-// for features over it, and a search match (0213) or a range of its text a feature opened it at (0509: a coded passage
+// for features over it, and a search match (0213) or a range of its text a feature opened it at (0511: a coded passage
 // from Retrieve) brought into view in one once it offers its places.
 import type { ComputedRef } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
@@ -9,7 +9,7 @@ import type { HostApi, TreeFile } from './api.js';
 import { matchInShown, type MatchTarget } from './docActions.js';
 import { cachedMount, keepMount } from './mountCache.js';
 
-/** Where in a shown file's text to open it: a search match (0213), or a range of its text (0509). */
+/** Where in a shown file's text to open it: a search match (0213), or a range of its text (0511). */
 export type ShownTarget = MatchTarget | { from: number; to: number };
 
 export interface ShownFilesContext {
@@ -43,7 +43,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
   let matchMarked: { places: FilePlaces; timer: ReturnType<typeof setTimeout> } | null = null;
   /**
    * A search match brought into view in a shown file, by its place in the file's text (the text search found it in), or
-   * a range of that text (0509), and marked a moment (under search's layer).
+   * a range of that text (0511), and marked a moment (under search's layer).
    */
   function revealInShown(places: FilePlaces, target: ShownTarget) {
     const at = 'from' in target ? (target.from >= 0 && target.from < target.to && target.to <= places.text.length ? target : null) : matchInShown(places.text, target);

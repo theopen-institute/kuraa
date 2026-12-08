@@ -68,7 +68,7 @@ export interface PdfMark {
   to: number;
   /** #rrggbb: its maker's colour. */
   color: string;
-  /** A comment's passage is underlined too, so it reads as something to open; a coded one (0509) lighter, underlined in its code's colour. */
+  /** A comment's passage is underlined too, so it reads as something to open; a coded one (0511) lighter, underlined in its code's colour. */
   kind?: 'highlight' | 'comment' | 'coding';
   /** Said when the pointer rests on it. */
   title?: string;

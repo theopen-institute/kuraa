@@ -194,7 +194,7 @@ export interface MenuItem {
 }
 
 /**
- * A small menu beside an element (a tag in the margin), or a place on the screen (a coded passage on a PDF, 0509): a
+ * A small menu beside an element (a tag in the margin), or a place on the screen (a coded passage on a PDF, 0511): a
  * heading, lines about it, and what can be done. Returns how to close it.
  */
 export function openMenu(at: HTMLElement | ScreenBox, o: { title: string; color?: string; lines: string[]; items: MenuItem[] }): () => void {

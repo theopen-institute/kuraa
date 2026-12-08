@@ -51,7 +51,7 @@ export const commentsFeature = defineHost({
           // Each with whose own file it is in (`person`), which says who wrote it (0136); `by` is the name written
           // inside, which proves nothing: for the client to show only where it knows nobody by that ID.
           const out: { path: string; person: string; id: string; kind: string; text: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null }[] = [];
-          // Each document's text, read once for everyone's files beside it: a PDF's as its format reads it (0509).
+          // Each document's text, read once for everyone's files beside it: a PDF's as its format reads it (0511).
           const texts = new Map<string, Promise<string | null>>();
           for (const p of await ctx.list()) {
             const doc = annotationsDocOf(ctx, p);

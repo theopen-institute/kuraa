@@ -375,7 +375,7 @@ and drawn over its pages in everyone's colours; a comment's mark opens its threa
 ([decision 0202](../decisions/0202-highlights-and-comments-on-pdfs.md)); the speech bubble at its foot opens the Comments panel,
 which lists them, each opened at its passage. Where coding is on, it is coded as a document is: **Code** in the same bar
 codes a passage, and **# Code the PDF** at its foot the PDF as a whole; each code drawn over its passage in its colour, a
-click there offering what a coding's tag offers in a document ([decision 0509](../decisions/0509-coding-pdfs.md)). A PDF opens where you left it in its tab, at its page and zoom
+click there offering what a coding's tag offers in a document ([decision 0511](../decisions/0511-coding-pdfs.md)). A PDF opens where you left it in its tab, at its page and zoom
 ([decision 0214](../decisions/0214-reading-pdfs.md)). **Quote**, in the bar above a passage selected in it, puts the
 words in the document you last wrote in, at its cursor, with their citation and page (`“…” [@smith2020, p. 12]`, a long
 passage a block quote); the PDF's reference is the one its name says (`smith2020.pdf`), else the one chosen the first time,

@@ -568,7 +568,7 @@ async function openAtText(p: string, at?: { from: number; to: number }, how?: Op
   if (!files.value.some((f) => f.path === p)) await refreshTree();
   if (p !== path.value || (how && how !== 'here')) select(p, { in: how });
   else view(null);
-  // Shown once it is open (held by the shell until then); in a file shown as it is (0509: a PDF), once its view offers
+  // Shown once it is open (held by the shell until then); in a file shown as it is (0511: a PDF), once its view offers
   // its places.
   if (at && shownAt(p)) revealMatch(p, at);
   else if (at) docs.reveal(p, { kind: 'range', from: at.from, to: at.to });

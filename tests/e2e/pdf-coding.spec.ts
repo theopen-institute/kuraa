@@ -1,4 +1,4 @@
-// Coding a PDF (docs/decisions/0509-coding-pdfs.md): a passage selected in a PDF of the workspace, coded from the bar
+// Coding a PDF (docs/decisions/0511-coding-pdfs.md): a passage selected in a PDF of the workspace, coded from the bar
 // above it with the code box (a new code made there and then, then another code on the same passage); each kept in the
 // person's own file beside the PDF, naming the passage by its page, quote and place; drawn over the page in its code's
 // colour; a coded passage clicked offering every code over it (retrieved in the Retrieve panel beside the PDF, yours

@@ -100,6 +100,8 @@ export interface Shell {
      * their keys to sign (hex, by key); which key, and its signature (hex). Absent where they have none at all.
      */
     signPresent?(messages: Record<string, string>): Promise<{ key: string; signature: string }>;
+    /** As `signPresent` where no passkey is needed for it (opened lately, or kept for the tab); null where it is. */
+    signPresentQuietly?(messages: Record<string, string>): Promise<{ key: string; signature: string } | null>;
   };
 }
 

@@ -119,11 +119,16 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   const [topBox, title, heading] = await Promise.all([top.boundingBox(), editor.locator('h1.editor-title').boundingBox(), editor.locator('h1', { hasText: 'Interview' }).boundingBox()]);
   expect(topBox!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
   expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(heading!.y);
-  // Another, from Comment under the title: shown while the title is pointed at, not in the ⋯ menu.
-  const add = top.getByTestId('document-comment-add');
-  await expect(add).toBeHidden();
+  // Another, from Comment in the row above the title (0530), beside Add icon: shown while the title is pointed at, not
+  // in the ⋯ menu; nothing of it under the title.
+  const add = editor.getByTestId('offer:annotations:document:comments');
+  await expect(top.getByTestId('document-comment-add')).toBeHidden();
+  await editor.locator('p', { hasText: 'council' }).hover();
+  await expect(editor.locator('.editor-over-title-actions')).toHaveCSS('opacity', '0');
   await editor.locator('h1.editor-title').hover();
-  await expect(add).toBeVisible();
+  await expect(editor.locator('.editor-over-title-actions')).toHaveCSS('opacity', '1');
+  await expect(add).toHaveText('Comment');
+  await expect(add).toHaveAttribute('title', 'Comment on the document');
   await add.click();
   await expect(top.getByTestId('document-new-text')).toBeFocused();
   await page.keyboard.press('Escape');
@@ -151,7 +156,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(page.getByTestId('feature-mark')).toHaveCount(0);
   await expect(editor.locator('.comments-commented')).toHaveCount(0);
   await expect(top.getByTestId('document-thread')).toHaveCount(0);
-  await expect(editor.getByTestId('document-comment-add')).toBeHidden();
+  await expect(editor.getByTestId('offer:annotations:document:comments')).toHaveCount(0);
   await editor.locator('p', { hasText: 'council' }).selectText();
   // Nothing beside the selection: coding is off here too.
   await expect(page.getByTestId('selection-actions')).toHaveCount(0);

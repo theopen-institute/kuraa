@@ -247,6 +247,30 @@ test('the title is typed in the page: only the header’s title changes', async 
   }
 });
 
+test('a document opened has the cursor where it is written on: at the end of its text, or in its title where it has none', async ({ page }) => {
+  const { host, dir } = await ownHost();
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
+    const editor = page.getByTestId('editor');
+    // A title: what is typed at once goes at the end of the text.
+    await page.getByTestId('file:paper.md').click();
+    await expect(editor.locator('h1.editor-title')).toHaveText('Old title');
+    await expect(editor).toBeFocused();
+    await page.keyboard.type(' More.');
+    await expect.poll(onDisk(dir, 'paper.md')).toBe(PAPER.replace('The text.', 'The text. More.'));
+
+    // None: what is typed at once is its title.
+    await page.getByTestId('file:plain.md').click();
+    const title = editor.locator('h1.editor-title');
+    await expect(title).toHaveText('');
+    await expect(title).toBeFocused();
+    await page.keyboard.type('Plain words');
+    await expect.poll(onDisk(dir, 'plain.md')).toBe('---\ntitle: Plain words\n---\n\n# Plain\n\nNo header.\n');
+  } finally {
+    await host.close();
+  }
+});
+
 test('the title is copied as plain text: pasted into the text, it is a paragraph, not a heading', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {

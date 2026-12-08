@@ -6,11 +6,13 @@
 // New theme… asks how (NewThemeDialog): begun under a name in a component's theme editor (0212), or opened from a
 // file. Edit… for one of the person's own (Edit a copy… for a host's) opens the editor in the chooser's place
 // (SettingsYou), where one of the person's own is removed too (ThemeEditorMount).
-// And light or dark, or as the system has it (0302), whatever the theme: each theme has both.
+// And light or dark, or as the system has it (0302), whatever the theme: each theme has both. A menu button beside
+// New theme… and Edit…, saying which, as a set's Sort is: radio buttons of their own cluttered the section.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { NamedTheme } from '@kuraa-writer/theme-kit';
 import type { HostApi } from './api.js';
+import ContextMenu, { type ContextItem } from './ContextMenu.vue';
 import HelpTip from './HelpTip.vue';
 import NewThemeDialog from './NewThemeDialog.vue';
 import { S } from './strings.js';
@@ -51,6 +53,14 @@ const SCHEMES: SchemeChoice[] = ['light', 'dark', 'system'];
 function setScheme(c: SchemeChoice): void {
   scheme.value = c;
   chooseScheme(c);
+}
+/** The scheme's menu, under its button while open. */
+const schemeButton = ref<HTMLButtonElement | null>(null);
+const schemeMenu = shallowRef<{ x: number; y: number; items: ContextItem[] } | null>(null);
+function showSchemes(): void {
+  const box = schemeButton.value!.getBoundingClientRect();
+  const items = SCHEMES.map((c) => ({ label: S.theme.schemes[c], checked: scheme.value === c, testid: `theme-scheme-${c}`, run: () => setScheme(c) }));
+  schemeMenu.value = { x: box.left, y: box.bottom + 4, items };
 }
 
 // A theme kept or forgotten after the chooser was drawn (the editor's last save as it was left, 0405; a theme it made, forgotten, 0409): shown as it is now.
@@ -114,23 +124,18 @@ async function add(): Promise<void> {
       </select>
     </label>
     <p v-if="description" class="menu-facts" data-testid="theme-description">{{ description }}</p>
-    <div class="theme-scheme" role="radiogroup" :aria-label="S.theme.scheme" data-testid="theme-scheme">
-      <label v-for="c in SCHEMES" :key="c" class="check">
-        <input type="radio" name="theme-scheme" :value="c" :checked="scheme === c" :data-testid="`theme-scheme-${c}`" @change="setScheme(c)" />
-        <span>{{ S.theme.schemes[c] }}</span>
-      </label>
-    </div>
     <p v-if="problem" class="theme-problem" role="alert" data-testid="theme-problem">{{ problem }}</p>
     <div class="menu-actions">
       <button type="button" data-testid="theme-new" @click="asking = true">{{ S.theme.newTheme }}</button>
       <button v-for="e in edits" :key="e.editor.id" type="button" :data-testid="e.testid" @click="emit('edit', e.editor, e.start)">{{ e.label }}</button>
+      <button ref="schemeButton" type="button" aria-haspopup="menu" :aria-expanded="!!schemeMenu" data-testid="theme-scheme" @click="showSchemes">{{ S.theme.schemeButton(S.theme.schemes[scheme]) }}</button>
     </div>
+    <ContextMenu v-if="schemeMenu" :x="schemeMenu.x" :y="schemeMenu.y" :items="schemeMenu.items" @close="schemeMenu = null" />
     <NewThemeDialog v-if="asking" :editors="editors ?? []" @create="create" @file="add" @cancel="asking = false" />
   </fieldset>
 </template>
 
 <style scoped>
 .theme-choice select { max-width: 100%; }
-.theme-scheme { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); }
 .theme-problem { margin: 0; font-size: var(--fs-13); color: var(--warn); overflow-wrap: anywhere; }
 </style>

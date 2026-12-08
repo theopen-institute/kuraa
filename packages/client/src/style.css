@@ -494,13 +494,26 @@ dialog.modal-backdrop:focus { outline: none; }
   /* Its own stacking context, so the drawer is above the page but below the menus opened from it (drawn outside). */
   .panes.nav-drawer { grid-template-columns: minmax(0, 1fr) !important; isolation: isolate; }
   .panes.nav-drawer .pane-right { left: 0; }
+  /* The drawer, its scrim and a peek (a sheet the window's width here) reach up under the clock and battery, their own
+     colour there (the drawer's and the peek's padding, not the page's strip above them), the strip dimmed with the page. */
   .panes.nav-drawer > .layout-area > * {
-    position: absolute; top: 0; bottom: 0; left: 0; z-index: 40; width: min(320px, 86vw);
-    box-shadow: 6px 0 24px rgb(0 0 0 / 0.16); padding-bottom: env(safe-area-inset-bottom);
+    position: absolute; top: calc(-1 * env(safe-area-inset-top)); bottom: 0; left: 0; z-index: 40; width: min(320px, 86vw);
+    box-shadow: 6px 0 24px rgb(0 0 0 / 0.16); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
     transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 0s;
   }
   .panes.nav-drawer.nav-hidden > .layout-area > * { transform: translateX(-100%); box-shadow: none; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 200ms; }
   .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.32); animation: nav-show-in 200ms ease-out; }
+  .nav-scrim, .peek-scrim { top: calc(-1 * env(safe-area-inset-top)); }
+  .peek.side { top: calc(-1 * env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  /* …which the page's area, clipping what is wider than it, would cut off at its top. */
+  .pane-centre { overflow: clip visible; }
+  /* The page too: the strip its top's colour, the page's or, where its tabs are shown, theirs (painted only there). */
+  .app .panes.nav-drawer .pane-group.active {
+    top: calc(-1 * env(safe-area-inset-top)) !important; padding-top: env(safe-area-inset-top);
+    background: linear-gradient(var(--surface) 0 0) top / 100% env(safe-area-inset-top) no-repeat;
+  }
+  .app .panes.nav-drawer .pane-group.active.tabs-shown { background-image: linear-gradient(var(--panel) 0 0); }
+  .pane-group:not(.alone).active::before { top: env(safe-area-inset-top); }
   .panes.nav-drawer .nav-show {
     z-index: 26; width: 44px; height: 44px; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); opacity: 0.9;
     border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
@@ -1005,12 +1018,17 @@ button.device-tag:disabled { cursor: progress; }
   .settings-nav .settings-tab { flex: none; }
   .settings-content { border-radius: 0; }
   /* On a phone, the whole screen (0345), as its settings are: within what the notch and the home bar leave. The row of
-     tabs fades at its right, where more of them are, scrolled to. */
+     tabs fades at its right, where more of them are, scrolled to. Under the clock and battery, the row of tabs' own
+     colour (its padding, not the window's), and the fade onto that colour too, so the top reads as one band. */
   dialog.modal-backdrop > .modal.settings {
     width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0;
-    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  .settings-nav { border-radius: 0; padding-right: var(--sp-32); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+  .settings-layout { background: var(--bg); }
+  .settings-nav {
+    border-radius: 0; padding-top: calc(var(--sp-8) + env(safe-area-inset-top)); padding-right: var(--sp-32);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
 }
 .settings-done { align-items: center; }
 /* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */

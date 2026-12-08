@@ -185,3 +185,15 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
      (`settling`: how many settled, of how many, since when it has not moved, whether it stopped for good), and
      Settings › This workspace says so in the people's section, with **Begin settling again…** for the owner
      (`POST /api/peers/settle-again`, refused to anyone else). Others are told only that it has not moved.
+
+## Tried on the phone (iOS Simulator, 2026-12-08)
+
+The iOS app built for the Simulator (iOS 27), its host under Bare there, with a host under Node on the same Mac, the
+phone signed in as the owner's device by its words:
+
+- **A copy of your workspace made a base of its own.** The phone copying a workspace of the owner's (Copy here…,
+  0376) is the owner's device, and its node, started for the copy before it held the workspace's `base` record (the
+  list in your settings carries the records as they were when listed), made a second base and named it. Both devices
+  went on following the first (the earlier by its maker's clock), but the stray `base` record stays among the records,
+  and with a phone's clock behind the computer's it would have been the one followed. A copy's node now opens or
+  makes no base (`copying`) until it goes on as its host's (`becomeMember`), by when the record has come.

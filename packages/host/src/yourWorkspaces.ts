@@ -160,6 +160,32 @@ function openedBy(keys: Keys, id: string, s: StoredWorkspace | undefined): { ent
 }
 const opened = (keys: Keys, id: string, s: StoredWorkspace | undefined): YourWorkspace | null => openedBy(keys, id, s)?.entry ?? null;
 
+/**
+ * A workspace deleted (0544: Delete this workspace…, by you alone in it): its entry sealed as `{ deleted }` (when, ms),
+ * in place of what a copy is made by. Offered nowhere (it opens as no entry), and each computer of yours that holds it
+ * puts its copy away as it reads this (deletedHeld).
+ */
+interface Deleted {
+  deleted: number;
+}
+
+/** Whether a workspace's entry says it was deleted. */
+function isDeleted(keys: Keys, id: string, s: StoredWorkspace | undefined): boolean {
+  if (!s?.sealed) return false;
+  const v = unsealAny(ring(keys), s.sealed, workspaceSetting(id))?.value as Partial<Deleted> | null | undefined;
+  return !!v && typeof v === 'object' && typeof v.deleted === 'number';
+}
+
+/** What to change in the store for it to say a workspace was deleted (0544), at `now`: sealed with the first of `keys`. */
+export function deleting(keys: Keys, id: string, now: number): WorkspacesChange {
+  return { workspaces: { [id]: seal(ring(keys)[0]!, { deleted: now } satisfies Deleted, workspaceSetting(id)) } };
+}
+
+/** Of the workspaces this computer holds (by workspace id), those your store says were deleted. */
+export function deletedHeld(keys: Keys, stored: Record<string, StoredWorkspace>, held: Iterable<string>): string[] {
+  return [...held].filter((id) => isDeleted(keys, id, stored[id]));
+}
+
 /** What a holder says of itself: its name, and its computer's signing key (0464; none from an earlier release). */
 interface HolderSays {
   name: string;
@@ -200,6 +226,8 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     const id = h.workspace.id;
     const s = stored[id];
     const mine = s?.holders.find((x) => x.key === h.key);
+    // Deleted (0544): never listed again from here; its copy here is the hub's to put away (deletedHeld).
+    if (isDeleted(keys, id, s)) continue;
     if (!h.inside) {
       // You are out: the entry marked out (your other computers are out too, and offer it no more), and this one off it.
       if (s?.sealed) workspaces[id] = null;
@@ -288,6 +316,8 @@ export interface YourWorkspacesOptions {
   backupOn?: () => Promise<(kind: string) => boolean>;
   /** Your computers as this one knows them (0464): which to offer a workspace from, and in what order. None: all, the latest first. */
   computers?: () => Promise<ComputersKnown | null>;
+  /** A workspace this computer holds that your store says was deleted (0544), by its workspace id: put away here. */
+  deleted?: (id: string) => Promise<void>;
   log: (m: string) => void;
 }
 
@@ -341,6 +371,25 @@ export class YourWorkspaces {
     const known = await this.known();
     const change = noting(key, stored, await this.o.held(), known ? { now: known.now, cut: known.cut } : {});
     if (change) await store.changeWorkspaces(change);
+    // Deleted on another computer of yours (0544): its copy here put away too. Started, not waited for: the hub puts it
+    // away in its own turn, which may be waiting for this (Hub.deleteWorkspace's `deleted`).
+    if (this.o.deleted) {
+      for (const id of deletedHeld(key, stored, await this.o.heldIds())) {
+        void this.o.deleted(id).catch((e: Error) => this.o.log(`your workspaces: ${id} was deleted, but could not be put away here: ${e.message}`));
+      }
+    }
+  }
+
+  /**
+   * A workspace deleted (0544): its entry said so in your store, for your other computers to put their copies away and
+   * offer it no more. Thrown where your store is not kept here, as then they would never hear of it.
+   */
+  async deleted(id: string, now = Date.now()): Promise<void> {
+    await this.noting;
+    const store = this.o.store();
+    const key = await this.key();
+    if (!store || !key) throw new Error('this computer does not keep your list of workspaces, so your other computers would not hear of it');
+    await store.changeWorkspaces(deleting(key, id, now));
   }
 
   /** This computer taken off a workspace (Remove this device from this workspace…): off its entry, which stays. */

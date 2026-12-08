@@ -386,6 +386,51 @@ test('the workspaces open by their places in the order, the first by ⌃⌘1 in 
   }
 });
 
+test('a workspace taken off with its folder, and one deleted: each folder kept where there is no Trash, and said (0544)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-delete-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  const add = (name: string) => fetch(`${hub.url}/hub/api/workspaces`, {
+    method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'new', name }),
+  });
+  expect((await add('Thesis')).status).toBe(201);
+  expect((await add('Fieldwork')).status).toBe(201);
+  const kept = join(root, 'Deleted workspaces');
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');
+
+    // Remove this device…, the box ticked: off the list, its folder kept (a browser's hub has no Trash), and said.
+    await openSettings(page);
+    await page.getByTestId('menu-remove-workspace').click();
+    const ask = page.getByTestId('ask');
+    await expect(ask).toContainText('unless you tick below');
+    await ask.getByTestId('ask-check').check();
+    await ask.getByRole('button', { name: 'Remove this device' }).click();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
+    await expect(page.getByTestId('notice')).toContainText('is kept for 30 days');
+    expect(existsSync(join(root, 'thesis'))).toBe(false);
+    expect(readdirSync(kept)).toEqual([expect.stringMatching(/^thesis \(deleted \d{4}-\d{2}-\d{2}\)$/)]);
+
+    // Delete this workspace…: no one else is in one that does not sync. Cancelled, nothing happens; then deleted.
+    await openSettings(page);
+    await page.getByTestId('menu-delete-workspace').click();
+    await expect(ask).toContainText('taken off all your computers');
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    expect(existsSync(join(root, 'fieldwork'))).toBe(true);
+    await openSettings(page);
+    await page.getByTestId('menu-delete-workspace').click();
+    await ask.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByTestId('notice')).toContainText('The folder of “Fieldwork” is kept for 30 days');
+    expect(existsSync(join(root, 'fieldwork'))).toBe(false);
+    await expect(page.getByText('Cannot reach the host')).toHaveCount(0);
+    expect(readdirSync(kept)).toHaveLength(2);
+    const list = await (await fetch(`${hub.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${hub.token}` } })).json() as { workspaces: unknown[] };
+    expect(list.workspaces).toEqual([]);
+  } finally {
+    await hub.close();
+  }
+});
+
 test('the workspaces are arranged in Settings › You, by ↑ and ↓ or dragged, and the menu lists them so (0463)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-order-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });

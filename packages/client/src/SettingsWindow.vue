@@ -125,6 +125,8 @@ const emit = defineEmits<{
   editorsOff: [ids: string[]];
   renameWorkspace: [];
   removeWorkspace: [];
+  /** Delete this workspace… (0544): on all your computers. */
+  deleteWorkspace: [];
   invite: [];
   /** One of your workspaces on your other devices, to copy here (0376). */
   openYours: [w: YourWorkspace];
@@ -282,6 +284,7 @@ function onEscape() {
             :set-slot="setSlot ?? (async () => undefined)"
             @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
+            @delete="thenClose(() => emit('deleteWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
           />

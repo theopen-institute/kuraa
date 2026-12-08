@@ -1,13 +1,13 @@
 // Your workspaces on all your computers (0376): listed in your settings' store, sealed with a key made from your
 // identity; each computer saying what it holds, offering what it does not, and copying one when asked, with no invite.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces } from '../src/you.js';
-import { copySource, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, workspacesKey, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
+import { copySource, deletedHeld, deleting, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, workspacesKey, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from '../src/index.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -80,6 +80,21 @@ describe('the entries (0376)', () => {
     expect(offered(key, readWorkspaces(out), new Set())).toEqual([]);
     // Your identity's key replaced: what no longer opens is sealed again by a computer that holds it.
     expect(Object.keys(noting(other, readWorkspaces(two), [held()])!.workspaces!)).toEqual([ID]);
+  });
+
+  it('say a workspace was deleted (0544): offered nowhere, never listed again by a computer still holding it, which puts it away', () => {
+    const two = mergeYouFile('', apply('', noting(key, readWorkspaces(''), [held()]), 1000), apply('', noting(key, readWorkspaces(''), [held({ key: PHONE, device: 'Phone' })]), 1001)).text;
+    expect(deletedHeld(key, readWorkspaces(two), [ID])).toEqual([]);
+    // Deleted on the laptop, which took itself off too.
+    const gone = changeWorkspaces(changeWorkspaces(two, deleting(key, ID, 2000), 2000), { holders: [{ id: ID, key: LAPTOP, sealed: null }] }, 2000);
+    const stored = readWorkspaces(gone);
+    expect(offered(key, stored, new Set())).toEqual([]);
+    expect(copySource(key, stored, ID)).toBeNull();
+    // The phone, holding it still, writes nothing back over it (not even itself as a holder, a day on), and is told to put it away.
+    expect(noting(key, stored, [held({ key: PHONE, device: 'Phone' })], { now: 2000 + HOLDER_REFRESH_MS })).toBeNull();
+    expect(deletedHeld(key, stored, [ID, 'e5'.repeat(16)])).toEqual([ID]);
+    // Only for your keys: another identity's reads nothing deleted.
+    expect(deletedHeld(other, stored, [ID])).toEqual([]);
   });
 });
 
@@ -236,6 +251,38 @@ describe('your workspaces between two computers (0376)', () => {
       const r = await laptop.call<{ workspaces: { name: string; on: string[] }[] }>('/hub/api/yours');
       return r.body.workspaces.length === 1 && r.body.workspaces[0]!.on.join() === 'Desktop';
     }, 30_000, 'the laptop to offer it back, from the desktop');
+  });
+
+  it('deletes a workspace you are alone in on both (0544): each folder put away, offered on neither', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const desktop = await computer(ada, 'Desktop');
+    await desktop.you.join((await laptop.you.source())!);
+    const made = await laptop.call<{ workspace: { id: string; dir: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant' }) });
+    expect(made.status).toBe(201);
+    let offered: { id: string }[] = [];
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: typeof offered }>('/hub/api/yours');
+      offered = r.status === 200 ? r.body.workspaces : [];
+      return offered.length === 1;
+    }, 60_000, 'the desktop to be offered the laptop’s workspace');
+    const copied = await desktop.call<{ workspace: { id: string } }>(`/hub/api/yours/${offered[0]!.id}`, { method: 'POST' });
+    expect(copied.status).toBe(201);
+    await until(async () => (await laptop.you.workspaces())?.[offered[0]!.id]?.holders.filter((x) => x.sealed).length === 2, 60_000, 'the laptop to hear the desktop holds it');
+
+    // Ada alone in it, no server: it may be deleted. Asked first, then done; the laptop has no Trash, so it keeps the folder.
+    expect((await laptop.call<{ why: string | null }>(`/hub/api/workspaces/${made.body.workspace.id}/delete`)).body.why).toBeNull();
+    const deleted = await laptop.call<{ went: { kept?: string } }>(`/hub/api/workspaces/${made.body.workspace.id}/delete`, { method: 'POST' });
+    expect(deleted.status).toBe(200);
+    // Kept by its folder's name, as the Trash would show it.
+    expect(deleted.body.went.kept).toContain(join(laptop.home, 'Deleted workspaces', 'grant (deleted '));
+    expect((await laptop.call<{ workspaces: unknown[] }>('/hub/api/workspaces')).body.workspaces).toEqual([]);
+
+    // The desktop hears of it through Ada's settings, and puts its copy away too; offered on neither.
+    await until(async () => (await desktop.call<{ workspaces: unknown[] }>('/hub/api/workspaces')).body.workspaces.length === 0, 60_000, 'the desktop to put its copy away');
+    await until(() => existsSync(join(desktop.home, 'Deleted workspaces')) && readdirSync(join(desktop.home, 'Deleted workspaces')).length === 1, 10_000, 'the desktop’s copy kept');
+    expect((await desktop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
+    expect((await laptop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
   });
 
   it('copies two workspaces asked for at once, each from the computer that holds it', async () => {

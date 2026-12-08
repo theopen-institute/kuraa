@@ -7,8 +7,9 @@
 // two ways out (0111): Leave this workspace (you are taken out, as an admin takes
 // someone out, and everyone is told; not the owner, who hands the role on first),
 // and, where the host allows it, Remove this device from this workspace (local:
-// this computer stops syncing it and takes it off its list; its folder stays, and
-// no one is told). Its branch and version are not shown here (0230). Its name is
+// this computer stops syncing it and takes it off its list; its folder stays, unless
+// moved to the Trash with it, and no one is told), and, where no one else is in it,
+// Delete this workspace (0544: off all your computers, each folder in the Trash). Its branch and version are not shown here (0230). Its name is
 // the section's heading, renamed there (SettingsWindow, 0061). Which components
 // it uses (its features, and their settings; its online copy) is in Settings ›
 // Components, in its Workspace column (0095); which of them fills each of its slots, where more than one offers to
@@ -43,7 +44,7 @@ const props = defineProps<{
   setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; invite: []; permissions: [path: string]; you: [] }>();
+const emit = defineEmits<{ remove: []; delete: []; invite: []; permissions: [path: string]; you: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -67,11 +68,21 @@ const me = computed(() => {
   if (!i?.people?.founded || i.removed) return null;
   return i.people.people.find((p) => p.you) ?? null;
 });
+/**
+ * Whether no one else is in it (0544), for Delete this workspace…: one that does not sync, or whose people are you
+ * alone. Not known till its people are read. Whether a server holds it is the hub's to say, as it is asked.
+ */
+const alone = computed(() => {
+  const i = peers.value;
+  if (!i) return false;
+  if (!i.enabled) return true;
+  return !!i.people && !i.removed && i.people.people.every((p) => p.you);
+});
 async function leave() {
   const you = me.value;
   if (!you || !props.workspace) return;
   // The owner may not leave (0230): said here, when asked, not on the panel (0484).
-  if (you.role === 'owner') return void (await askTell(S.menu.leaveOwner(props.workspace.name)));
+  if (you.role === 'owner') return void (await askTell(alone.value ? S.menu.leaveAlone(props.workspace.name) : S.menu.leaveOwner(props.workspace.name)));
   if (!(await askConfirm(S.menu.leaveAsk(props.workspace.name), S.menu.leave, true))) return;
   leaving.value = true;
   leaveError.value = null;
@@ -104,6 +115,10 @@ async function leave() {
         </div>
         <div v-if="canRemove" class="pref-row leave-row">
           <span><button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
+        </div>
+        <!-- Deleted everywhere (0544): only where no one else is in it, and the host lets it be taken off the list. -->
+        <div v-if="canRemove && hub && alone" class="pref-row leave-row">
+          <span><button type="button" class="danger" :title="S.menu.deleteWorkspaceTitle" data-testid="menu-delete-workspace" @click="emit('delete')">{{ S.menu.deleteWorkspace }}</button><HelpTip :text="S.menu.deleteWorkspaceAbout" :about="S.menu.deleteWorkspace" /></span>
         </div>
         <ErrorBanner v-if="leaveError" :error="leaveError" inline />
       </section>

@@ -3,7 +3,8 @@
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
 import type { HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
-import { askConfirm, askText } from './ask.js';
+import { askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
+import type { PutAway } from './hubApi.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
@@ -176,7 +177,36 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
    */
   async function removeWorkspace(id: string) {
     const w = hub.value?.find((x) => x.id === id);
-    if (!w || !(await askConfirm(S.app.removeWorkspace(w.name, w.path), S.app.stopUsing, true))) return;
+    if (!w) return;
+    // Its folder too, where ticked (0544): said first where this device holds work no other has.
+    const only = await hubApi.value.onlyHere(id).catch(() => false);
+    const asked = await askConfirmChecked(S.app.removeWorkspace(w.name, w.path, only), S.app.stopUsing, S.app.removeFolderToo, true);
+    if (!asked.yes) return;
+    await takeOff(id, w.name, () => hubApi.value.remove(id, { putAway: asked.checked }));
+  }
+
+  /**
+   * Delete this workspace… (0544): refused first, in words, where it may not be (others in it, a server holding it);
+   * then asked, then taken off as removeWorkspace takes it off, on all your computers.
+   */
+  async function deleteWorkspace(id: string) {
+    const w = hub.value?.find((x) => x.id === id);
+    if (!w) return;
+    try {
+      const why = await hubApi.value.whyNotDelete(id);
+      if (why) return void (await askTell(why));
+    } catch (e) {
+      return fail(e);
+    }
+    if (!(await askConfirm(S.app.deleteWorkspace(w.name), S.app.delete, true))) return;
+    await takeOff(id, w.name, () => hubApi.value.deleteWorkspace(id));
+  }
+
+  /**
+   * A workspace taken off the list by `act`: the open one left at once for another (the first that opens), and off the
+   * menu, before the host has closed it; put back where it could not be. Where its folder went, said.
+   */
+  async function takeOff(id: string, name: string, act: () => Promise<PutAway | null>) {
     const list = hub.value ?? [];
     const next = list.find((x) => x.id !== id && !x.error && !x.opening) ?? list.find((x) => x.id !== id && !x.error);
     if (chosen.value === id) {
@@ -185,8 +215,10 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     }
     hub.value = list.filter((x) => x.id !== id);
     try {
-      await hubApi.value.remove(id);
+      const went = await act();
       await ctx.loadHub();
+      if (went && 'trash' in went) notice.value = { kind: 'info', text: S.app.folderInTrash(name) };
+      else if (went && 'kept' in went) notice.value = { kind: 'info', text: S.app.folderKept(name, went.kept) };
     } catch (e) {
       await ctx.loadHub();
       fail(e);
@@ -253,5 +285,5 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, renameWorkspace };
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace };
 }

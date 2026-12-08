@@ -443,13 +443,20 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await field.press('ArrowUp');
   await expect(page.getByTestId(`set-item-title:${folder}/ask-about-the-roof.md`)).toBeFocused();
 
+  // A title typed and the field left by a click elsewhere, no Enter: added all the same, the field not taking the focus back.
+  await field.fill('Mend the fence');
+  await page.getByTestId('set-title').click();
+  await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md ask-about-the-roof.md mend-the-fence.md');
+  await expect(field).toHaveValue('');
+  await expect(field).not.toBeFocused();
+
   // Sorted again (the other way, then back): each in its place, none marked.
   await page.getByTestId('set-head:title').click();
-  await expect.poll(rowsIn(page)).toBe('report.md milk.md ask-about-the-roof.md answer-the-letter.md');
+  await expect.poll(rowsIn(page)).toBe('report.md mend-the-fence.md milk.md ask-about-the-roof.md answer-the-letter.md');
   await page.getByTestId('set-head:title').click();
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
   await page.getByTestId('set-head:title').click();
-  await expect.poll(rowsIn(page)).toBe('answer-the-letter.md ask-about-the-roof.md milk.md report.md');
+  await expect.poll(rowsIn(page)).toBe('answer-the-letter.md ask-about-the-roof.md milk.md mend-the-fence.md report.md');
   await expect(page.locator('.sets-row.sets-fresh')).toHaveCount(0);
 });
 

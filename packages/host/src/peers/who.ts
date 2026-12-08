@@ -30,6 +30,11 @@ export interface Who {
   cut: Map<string, string[] | null>;
   /** Keys held by a server (0174): the policy operations each of its own marks had ([[]] where only a vouch marks it). */
   held: Map<string, string[][]>;
+  /**
+   * What a person's key is among their devices, where their identity said so in a vouch for it (a browser's present
+   * key: no device signing with it says its name), and the seat it signs in through (its key; null: none said).
+   */
+  keyNames: Map<string, { name: string; seat: string | null }>;
 }
 
 /**
@@ -151,10 +156,18 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>): Wh
     return (all ? latestOf(all) : v).name ?? '';
   };
   const personOf = new Map<string, { key: string; name: string }>();
+  const keyNames = new Map<string, { name: string; seat: string | null }>();
   for (const [key, vs] of vouches) {
     if (new Set(vs.map((v) => v.person)).size !== 1) continue;
     const v = latestOf(vs);
-    if (!revoked.has(`${v.person}\0${key}`)) personOf.set(key, { key: v.person!, name: nameOf(v) });
+    if (revoked.has(`${v.person}\0${key}`)) continue;
+    personOf.set(key, { key: v.person!, name: nameOf(v) });
+    // What it is, as the latest of those saying so says (0550).
+    const named = vs.filter((x) => x.keyName);
+    if (named.length) {
+      const n = latestOf(named);
+      keyNames.set(key, { name: n.keyName!, seat: n.seat ?? null });
+    }
   }
   const formerly = new Map<string, { key: string; name: string }>();
   const cut = new Map<string, string[] | null>();
@@ -172,7 +185,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>): Wh
   const held = new Map<string, string[][]>();
   for (const r of list) if (r.kind === 'held') add(held, r.subject, r.policyHeads ?? []);
   for (const r of list) if (r.kind === 'vouch' && r.held && !held.has(r.subject)) held.set(r.subject, [[]]);
-  return { signsWith, names, personOf, formerly, cut, held };
+  return { signsWith, names, personOf, formerly, cut, held, keyNames };
 }
 
 /** Which devices are in, and which out (devicesFrom). */

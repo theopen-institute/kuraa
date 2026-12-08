@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { HELD_HERE, Identity } from '../src/peers/identity.js';
 import { decodeLink } from '../src/peers/invite.js';
-import { heldMessage, judge, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, witnessMessage, type Standing } from '../src/peers/records.js';
+import { heldMessage, judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, witnessMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
 import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
@@ -115,6 +115,35 @@ describe('records a device makes about itself', () => {
     expect(await id.personOf(hex(boKey))).toBeNull();
     expect(await id.personOf(hex(bo))).toBeNull();
     expect(await id.people()).toEqual([]);
+  });
+
+  it('a browser’s key named by its identity in its vouch, for every device to read (0550)', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    const browser = crypto.keyPair();
+    const seat = crypto.keyPair();
+    const boIdentity = identity();
+    const mallory = crypto.keyPair();
+    const named = (signer: { secretKey: Buffer }, o: { keyName?: string; seat?: string; keyNameProof?: string } = {}) => {
+      const v = vouchFor(ws.id, browser, boIdentity, 'Bo');
+      const { sig: _sig, by: _by, v: _v, ...body } = v;
+      return signRecord({ ...body, keyName: 'Safari, on example.org', seat: hex(seat), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(seat)), signer), ...o }, bo);
+    };
+    expect(readRecord(named(boIdentity.key))).not.toBeNull();
+    // Only the identity says what its key is; a name needs its proof, and a seat its name.
+    expect(readRecord(named(mallory))).toBeNull();
+    expect(readRecord(named(boIdentity.key, { keyNameProof: undefined }))).toBeNull();
+    expect(readRecord(named(boIdentity.key, { keyName: undefined, keyNameProof: undefined }))).toBeNull();
+    // Said as approved before it was signed: named afterwards by the identity, from the vouch as it was.
+    await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo')]);
+    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, said: null }]);
+    const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(seat)), boIdentity.key);
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), proof)).toBe(true);
+    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, said: { name: 'Firefox, on example.org', seat: hex(seat) } }]);
+    expect((await id.personOf(hex(browser)))?.name).toBe('Bo');
+    // Said once; and not for a key no vouch here is for.
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), proof)).toBe(false);
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(mallory), 'Firefox, on example.org', hex(seat), proof)).toBe(false);
   });
 
   it('a key whose holder vouched for it in two names is no one’s', async () => {

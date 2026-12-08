@@ -353,6 +353,11 @@ export interface HostOptions {
    * be in someone else's hands): a hub's, each of its workspaces and your settings' store; else this one.
    */
   secretsAnew?: (key: string, except?: Host) => Promise<void>;
+  /**
+   * Say what one of a person's keys is among their devices (0550: Identity.nameKey), by their identity's word: a hub's,
+   * in each of its workspaces and your settings' store; else this one. How many said it.
+   */
+  nameKey?: (person: string, personKey: string, key: string, name: string, seat: string | null, proof: string) => Promise<number>;
   /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
   recovered?: () => Promise<void>;
   /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace of a hub (Peers.lostHere). */

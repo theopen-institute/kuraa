@@ -157,7 +157,7 @@ interface Approval {
   ask?: string;
   options?: PublicKeyCredentialCreationOptionsJSON;
   /** The app's word for this browser's key: whose, by which of their identity's keys, and its signature. */
-  present?: { id: string; name: string; personKey: string; proof: string };
+  present?: { id: string; name: string; personKey: string; proof: string } & KeyName;
   /** Keys a browser approving this one sealed for it: the identity (0473 M6). */
   keys?: Boxed;
 }
@@ -165,8 +165,11 @@ interface Approval {
 /** The keys this browser is given by its approval, and (the app's) the key's vouch for its place, with the key's own. */
 interface Given {
   keys: Unsealed;
-  vouch?: { key: string; proof: string; keyProof: string };
+  vouch?: { key: string; proof: string; keyProof: string } & KeyName;
 }
+
+/** What this browser is among its person's devices, as their identity signed it where the app approved it (0550): passed back as given. */
+type KeyName = { keyName?: string; seat?: string; keyNameProof?: string };
 
 async function keysGiven(s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<Given | null> {
   const sealed = s.keys ? await openBox(box.privateKey, s.keys) : null;
@@ -175,7 +178,9 @@ async function keysGiven(s: Approval, present: KeyHex, box: { privateKey: Crypto
   if (!s.present) return null;
   const keyProof = await sign(vouchMessage(present.publicKey, s.present.id, s.present.name), present);
   const identity = sealed?.identity && sealed.id === s.present.id ? { identity: sealed.identity } : {};
-  return { keys: { v: 1, id: s.present.id, ...identity, present: present.secretKey }, vouch: { key: present.publicKey, proof: s.present.proof, keyProof } };
+  const { keyName, seat, keyNameProof } = s.present;
+  const named = keyName && keyNameProof ? { keyName, keyNameProof, ...(seat ? { seat } : {}) } : {};
+  return { keys: { v: 1, id: s.present.id, ...identity, present: present.secretKey }, vouch: { key: present.publicKey, proof: s.present.proof, keyProof, ...named } };
 }
 
 /** Signed in: the app's word for this browser's key given to its place, so it signs changes from here. */

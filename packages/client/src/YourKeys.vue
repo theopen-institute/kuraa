@@ -10,7 +10,7 @@
 //   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
 //   browsers signing in there within it (0533: yourDevices.ts);
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
-//   devices are listed), with who is signed in beside you and Sign in someone else… (0479; not in the header's menu);
+//   devices are listed), with who is signed in beside you and Sign in to another account… (0479; not in the header's menu);
 // - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
 //   saved from here; then folded, recovering your identity (what it costs said first), signing in here as you from
 //   another device (only where this device has no identity yet), and the keys themselves.
@@ -92,7 +92,31 @@ const load = async () => {
   if (m?.identity?.keyHere && m.identity.only && holder.value !== m.signing && props.hub) {
     if (await props.hub.changeYou({ identityHolder: m.signing }).then(() => true, () => false)) holder.value = m.signing;
   }
+  void nameKnownBrowsers();
 };
+
+/**
+ * Browsers named only in your settings or this page's (0550: approved before their name was signed with their vouch):
+ * named by your identity, where it is kept here, for every device of yours to read; each once while this is open.
+ */
+const naming = new Set<string>();
+async function nameKnownBrowsers() {
+  const m = me.value;
+  if (!person.value || !m?.identity?.keyHere) return;
+  const unnamed = new Set(m.keys.filter((k) => !k.thisComputer && !k.held && !k.names?.length && keyNames.value[k.key]).map((k) => k.key));
+  const asks: { key: string; name: string; seat: string | null }[] = [];
+  for (const d of devices.value) {
+    if (unnamed.has(d.key)) asks.push({ key: d.key, name: keyNames.value[d.key]!, seat: null });
+    for (const b of d.browsers) if (unnamed.has(b.key)) asks.push({ key: b.key, name: keyNames.value[b.key]!, seat: d.key });
+  }
+  let said = 0;
+  for (const a of asks.filter((x) => !naming.has(x.key))) {
+    naming.add(a.key);
+    const n = await person.value.nameKey(a.key, a.name, a.seat);
+    if (typeof n === 'number') said += n;
+  }
+  if (said) me.value = await person.value.get();
+}
 
 /**
  * A browser approved here (0454): its present key named among your devices, as it said what it is and where, and,
@@ -272,7 +296,9 @@ const keyRows = computed<KeyRow[]>(() => {
 });
 const byHereAndSeen = (a: KeyRow, b: KeyRow) => Number(b.here) - Number(a.here) || (b.seen ?? 0) - (a.seen ?? 0) || a.name.localeCompare(b.name);
 /** Your devices: each browser on a server within its server's row (0533), seen when it or a browser of it last was. */
-const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, browserSeats.value).sort(byHereAndSeen));
+// The seat each browser signs in through: as your identity said with its vouch (0550), else as your settings say.
+const seatsOf = computed(() => ({ ...browserSeats.value, ...Object.fromEntries((me.value?.keys ?? []).filter((k) => k.within).map((k) => [k.key, k.within!])) }));
+const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, seatsOf.value).sort(byHereAndSeen));
 /** What a row says beside its name: a seat's one browser by name (several are listed beneath it), and when last seen. */
 const facts = (d: DeviceRow) =>
   [d.seat ? S.account.seat : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');

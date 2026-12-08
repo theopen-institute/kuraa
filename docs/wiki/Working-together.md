@@ -112,7 +112,9 @@ networks) connect through another device of the workspace that reaches both, whi
 it cannot read, or through a relay: the workspace's other computers on ordinary networks offer one.
 **Devices** says how each device is connected (on this network, by its address, through another
 device), when an offline one was last seen, and when this computer's network is the problem
-([0053](../decisions/0053-reaching-each-other.md)). A workspace on only two computers needs one run elsewhere: `pnpm host relay`
+([0053](../decisions/0053-reaching-each-other.md)). Beside it, each device says whether it has what was written on
+this computer: *synced*, *syncing…* for a moment after a change, *not synced since* a time where it has not taken it
+in, and, offline, when it *last synced* ([0551](../decisions/0551-a-device-says-when-it-last-synced.md)). A workspace on only two computers needs one run elsewhere: `pnpm host relay`
 runs one and prints its key, to name in Settings (Other computers › Advanced) or with
 `--relay`. Computers on the same local network find each other there too, with or without the
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
@@ -166,8 +168,10 @@ key and hands it your settings (**Not mine** signs nothing, and its words still 
 ([0454](../decisions/0454-one-place-holds-your-identity.md), [0473](../decisions/0473-the-second-identity-review.md)); for a browser on a server it takes the four words that server's sign-in page shows,
 and vouches for the key the server keeps for you and the browser's own, never giving it your identity. The server is then
 one row among your devices (*On field-server · browser on a server · Safari on macOS*), each browser signing in there
-within it, and several each with a **Remove…** of their own ([0533](../decisions/0533-a-server-and-its-browsers-one-row.md));
-removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
+within it, and several each with a **Remove…** of their own ([0533](../decisions/0533-a-server-and-its-browsers-one-row.md)).
+What a browser is called, and which server it signs in through, your identity signs with its vouch, so every device of
+yours lists it the same; a browser approved before that is named so by the device holding your identity when it next
+opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)). Removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your

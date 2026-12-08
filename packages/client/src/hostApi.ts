@@ -289,7 +289,8 @@ export class HostApi {
   /** A code a browser on a server shows (0170): which server, and the key its seat for you would sign with. */
   askServer(address: string, code: string) { return this.json<ServerAsk>('/api/person/server/ask', { method: 'POST', body: JSON.stringify({ address, code }) }); }
   /** Approve it: your identity vouches for that key, there. */
-  approveServer(address: string, code: string, key: string) { return this.json('/api/person/server/approve', { method: 'POST', body: JSON.stringify({ address, code, key }) }); }
+  approveServer(address: string, code: string, key: string, name?: string) { return this.json('/api/person/server/approve', { method: 'POST', body: JSON.stringify({ address, code, key, ...(name ? { name } : {}) }) }); }
+  nameKey(key: string, name: string, seat: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, seat }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }
   runs(path: string) { return this.json<{ runs: RunRecord[]; pending: RunRecord[]; session: RunSessionInfo; asked?: string[] }>(`/api/runs?path=${encodeURIComponent(path)}`); }

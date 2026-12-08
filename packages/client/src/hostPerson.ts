@@ -86,7 +86,14 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return (e as Error).message;
       }
     },
-    approveServer: (address, code, key) => attempt(() => api.approveServer(address, code, key)),
+    approveServer: (address, code, key, name) => attempt(() => api.approveServer(address, code, key, name)),
+    nameKey: async (key, name, seat) => {
+      try {
+        return (await api.nameKey(key, name, seat)).said;
+      } catch (e) {
+        return (e as Error).message;
+      }
+    },
   };
 }
 

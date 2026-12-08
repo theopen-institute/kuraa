@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Sign in someone else… (0479, step 5): someone kept on this device, or someone new, signed in beside whoever is here,
+// Sign in to another account… (0479, step 5): someone kept on this device, or someone new, signed in beside whoever is here,
 // in a window of their own (the app opens it as their hub starts). Nobody here is signed out.
 import { computed, ref } from 'vue';
 import type { HubApi, PeopleHere, PersonPage } from './hubApi.js';

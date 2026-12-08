@@ -266,10 +266,15 @@ export function fieldsFor(filters: readonly Filter[], properties: readonly Prope
   return fields;
 }
 
-/** In a sort's order (those without a value last, whichever way), else as they came (the folder's order). */
+/** In a sort's order (those without a value last, whichever way; a box not checked is unchecked), else as they came (the folder's order). */
 export function sorted(items: readonly SetItem[], sort: Sort | null, properties: readonly Property[], titleOf: (item: SetItem) => string): SetItem[] {
   if (!sort) return [...items];
-  const keyed = items.map((item, at) => ({ item, at, v: subject(item, sort.key, properties, titleOf)?.value ?? null }));
+  const keyed = items.map((item, at) => {
+    const s = subject(item, sort.key, properties, titleOf);
+    // A box not checked is unchecked, never without a value (as `unchecked` holds for it): else, with no default, the
+    // checked always came first whichever way.
+    return { item, at, v: s?.kind === 'checkbox' ? s.value === true : (s?.value ?? null) };
+  });
   const rank = (v: Value): number | string | null => {
     if (isEmpty(v)) return null;
     if (typeof v === 'boolean') return v ? 1 : 0;

@@ -758,6 +758,11 @@ button.device-tag:disabled { cursor: progress; }
 /* The start of an identity ID beside a name another person here has too (0292). */
 .device-tag.id-tag { font-family: var(--mono); }
 .device-state { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }
+/* Whether it has this computer's latest work (0551), after how it is connected. */
+.device-synced { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+.menu-devices li:has(.device-synced) { flex-wrap: wrap; }
+.device-synced::before { content: '· '; }
+.device-synced.behind { color: var(--warn); }
 .menu-devices button { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-8); }
 .menu-people { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-10); font-size: var(--fs-13); }
 .person-block { display: grid; gap: var(--sp-3); }
@@ -972,6 +977,8 @@ button.device-tag:disabled { cursor: progress; }
 .settings-tab.active { background: var(--selected); }
 .settings-tab.active .settings-tab-label { font-weight: 600; }
 .settings-tab.idle .settings-tab-label { color: var(--muted); }
+.settings-switch { display: grid; gap: var(--sp-4); margin-top: auto; padding: var(--sp-12) var(--sp-10) 0; font-size: var(--fs-12); color: var(--muted); }
+.settings-switch select { min-width: 0; font-size: var(--fs-13); }
 .settings-tab-about { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The shown section on a quieter ground than its parts (the nav's), its corner the window's. */
 .settings-content { overflow: auto; padding: var(--sp-20) var(--sp-24) var(--sp-16); display: grid; align-content: start; gap: var(--sp-4); min-width: 0; background: var(--bg); border-radius: 0 var(--r-10) 0 0; }
@@ -1015,7 +1022,8 @@ button.device-tag:disabled { cursor: progress; }
 @media (max-width: 640px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: var(--sp-8); border-radius: var(--r-10) var(--r-10) 0 0; }
-  .settings-nav h2, .settings-tab-about { display: none; }
+  .settings-nav h2, .settings-tab-about, .settings-switch-label { display: none; }
+  .settings-switch { flex: none; margin: 0 0 0 auto; padding: 0; align-content: center; }
   /* Each tab its whole name, the row scrolling where they do not fit (not squeezed over each other). */
   .settings-nav .settings-tab { flex: none; }
   .settings-content { border-radius: 0; }

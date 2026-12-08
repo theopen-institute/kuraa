@@ -202,7 +202,7 @@ export interface DeviceInfo {
   /** The release of kuraa it said it runs, last it connected while this one ran (`0.14.1`, 0155); null: not known, or not a release. */
   release: string | null;
   /**
-   * A server's, connected (0112): whether its branch holds this device's latest
+   * Connected (0112; any device's since 0551): whether its branch holds this device's latest
    * work; and if not, since when it has not (ms since 1970). A server that keeps
    * not taking it in is no longer relied on (syncsThroughServer).
    */
@@ -214,6 +214,8 @@ export interface DeviceInfo {
   via: Via | null;
   /** When it was last connected here (ms since 1970), if ever. */
   lastSeen: number | null;
+  /** When it last held this device's latest work, as far as this device knows (ms since 1970, 0551); now, while it does. */
+  lastSynced: number | null;
   /** What it offers to do (0368): as it says now, connected, or as it last said; empty where it never said. */
   offers: Offer[];
 }
@@ -480,6 +482,13 @@ export class Peers {
       this.rooms.disconnected(link);
       this.yours.closed(link);
       if (!this.node.links.get(link.key)?.accepted) this.work.gone(link.key);
+      // Whether it went with this device's latest work (0551), kept at once; a member's device behind starts afresh
+      // when it comes back (a server's is kept: one that keeps not taking work in is not relied on, syncsThroughServer).
+      if (link.accepted && this.sameWorkspace(link)) {
+        void this.holding(link, undefined, true).catch(() => undefined).finally(() => {
+          if (!this.node.can(link.key, 'relay') && !this.node.links.get(link.key)?.accepted) this.behind.delete(link.key);
+        });
+      }
       this.data?.disconnected(link.key);
       const remote = link.remote;
       if (remote && this.linkTo.get(remote) === link) {
@@ -559,10 +568,10 @@ export class Peers {
     this.stateDir = stateDir;
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.gate(x, y, space ?? null, o?.ours ?? false);
-    // Whether each server connected holds this device's work (0112), looked at each minute, window open or not (every
-    // five while the device saves its battery: 0389).
+    // Whether each device connected holds this device's work (0112: servers; 0551: every device, to say when it last
+    // did), looked at each minute, window open or not (every five while the device saves its battery: 0389).
     this.holdingClock = paced(() => {
-      for (const l of this.node.links.values()) if (l.accepted && !l.closed && this.node.can(l.key, 'relay')) void this.serverHolding(l).catch(() => undefined);
+      for (const l of this.node.links.values()) if (l.accepted && !l.closed && this.sameWorkspace(l)) void this.holding(l).catch(() => undefined);
     }, () => (this.savingBattery() ? SAVING_BATTERY.holdingMs : 60_000), 60_000);
     // The budget changed: each clock's wait made anew, at its new pace.
     this.stopBudget = host.budget.onBudget(() => {
@@ -1016,21 +1025,48 @@ export class Peers {
   /** When work from another device was last brought in here (0112: a server's status says it); null, not since starting. */
   lastBrought: number | null = null;
 
-  /** Since when each server connected has not held this device's latest work (0112), by its device key. */
+  /** Since when each device connected has not held this device's latest work (0112, 0551), by its device key. */
   private readonly behind = new Map<string, number>();
 
-  /**
-   * Whether a server's branch holds this device's latest work (0112), as it last
-   * said its branches, and since when it has not; kept for syncsThroughServer.
-   */
-  private async serverHolding(link: PeerLink): Promise<{ holdsMine: boolean; behindSince: number | null }> {
-    const git = this.host.git;
+  /** This device's branch and its commit now: the work each device is asked to hold (holding). */
+  private async myHead(): Promise<{ branch: string; commit: string } | null> {
     const branch = await this.host.branchName().catch(() => null);
-    const mine = branch ? ((await git.commitAt(`refs/heads/${branch}`)) ?? '') : '';
-    const theirs = branch ? link.heads?.[branch] : undefined;
-    const holds = !mine || (!!theirs && (theirs === mine || (await git.isAncestor(mine, theirs))));
-    if (holds) this.behind.delete(link.key);
-    else if (!this.behind.has(link.key)) this.behind.set(link.key, Date.now());
+    const commit = branch ? await this.host.git.commitAt(`refs/heads/${branch}`) : null;
+    return branch && commit ? { branch, commit } : null;
+  }
+
+  /** Whether one commit has another in it (holding), the last few answers kept: asked for each device every few seconds while People is shown. */
+  private readonly holdsCache = new Map<string, boolean>();
+
+  /** A link of this workspace's, not of a separate workspace's met through it (0138): its branches say nothing of this one's. */
+  private sameWorkspace(link: PeerLink): boolean {
+    return !link.hello || link.hello.workspace === this.node.ws.id;
+  }
+
+  /**
+   * Whether a device's branch holds this device's latest work (0112: a server's; 0551: any device's), as it last
+   * said its branches, and since when it has not; kept for syncsThroughServer, and when it does, noted as the time
+   * it last synced (0551). `head`: this device's, where the caller has it (undefined: read here; null: it has none); `last`: its link
+   * closing, the time kept at once.
+   */
+  private async holding(link: PeerLink, head?: { branch: string; commit: string } | null, last = false): Promise<{ holdsMine: boolean; behindSince: number | null }> {
+    const mine = head === undefined ? await this.myHead() : head;
+    const theirs = mine ? link.heads?.[mine.branch] : undefined;
+    let holds = !mine || theirs === mine.commit;
+    if (mine && theirs && !holds) {
+      const k = `${mine.commit} ${theirs}`;
+      const known = this.holdsCache.get(k);
+      holds = known ?? (await this.host.git.isAncestor(mine.commit, theirs));
+      if (known === undefined) {
+        if (this.holdsCache.size >= 64) this.holdsCache.delete(this.holdsCache.keys().next().value!);
+        this.holdsCache.set(k, holds);
+      }
+    }
+    if (holds) {
+      this.behind.delete(link.key);
+      // Nothing written here yet: nothing it could have synced.
+      if (mine) this.node.noteSynced(link.key, last);
+    } else if (!this.behind.has(link.key)) this.behind.set(link.key, Date.now());
     return { holdsMine: holds, behindSince: this.behind.get(link.key) ?? null };
   }
 
@@ -2085,7 +2121,9 @@ export class Peers {
       revoked,
       keys: keys.map((k) => {
         const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
-        return { key: k.key, names: [...new Set(k.devices.map((d) => d.name).filter(Boolean))], held: k.held, seen: seen.length ? Math.max(...seen) : null };
+        // Named by the devices signing with it; or, where none does (a browser's), as its person's identity said (0550).
+        const names = [...new Set(k.devices.map((d) => d.name).filter(Boolean))];
+        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: k.held, seen: seen.length ? Math.max(...seen) : null, within: k.said?.seat ?? null };
       }),
       cut,
     };
@@ -2148,8 +2186,10 @@ export class Peers {
     const devices: DeviceInfo[] = [];
     const mine = (await this.node.signingKeyNow()).publicKey.toString('hex');
     const names = await id.deviceNames();
+    const head = await this.myHead();
     for (const m of await id.devicesToMeet()) {
       const link = this.node.links.get(m.key);
+      const held = link?.accepted && !link.closed && this.sameWorkspace(link) ? await this.holding(link, head) : null;
       devices.push({
         name: names.get(m.key) ?? m.name,
         key: m.key,
@@ -2164,8 +2204,10 @@ export class Peers {
         release: this.node.releases.get(m.key) ?? null,
         via: this.node.via(m.key),
         lastSeen: this.node.lastSeen(m.key),
+        lastSynced: this.node.lastSynced(m.key),
         offers: this.node.offersOf(m.key)?.offers ?? [],
-        ...(link?.accepted && this.node.isServerDevice(m.key) ? { ...(await this.serverHolding(link)), health: link.health } : {}),
+        ...(held ?? {}),
+        ...(link?.accepted && this.node.isServerDevice(m.key) ? { health: link.health } : {}),
       });
     }
     const connected = devices.some((d) => d.online);

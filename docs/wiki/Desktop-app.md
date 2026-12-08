@@ -62,7 +62,7 @@ then keeps, so a bookmark works after a restart too), and can open Kuraa at logi
 where the desktop shows no tray, opening Kuraa again shows its window.
 
 **Several people signed in at once** on one computer, each in a window of their own
-([0479](../decisions/0479-several-people-signed-in-at-once.md)): **Sign in someone else…** in Settings › You,
+([0479](../decisions/0479-several-people-signed-in-at-once.md)): **Sign in to another account…** in Settings › You,
 beside Sign Out… (or the **People** menu's **New Window As**) signs in someone kept on this computer, or someone new, whose
 window then asks who they are, beside whoever is signed in; nobody is signed out. Each person's workspaces sync
 while the app runs, their window closed or not. The **People** menu in the menu bar, Settings › You and the

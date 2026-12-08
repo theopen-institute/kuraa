@@ -496,7 +496,9 @@ component the host has; your personal backup is in its You tab, with its setting
 **You**, however it is opened (**Settings…** in the menu of the workspace's name, ⌘, or Ctrl+,, ⌥⌘, or
 Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
 file open it at the document, a component's link at its own settings
-([0483](../decisions/0483-settings-open-at-you.md)). In the menu of the workspace's name, ⟳ at the right
+([0483](../decisions/0483-settings-open-at-you.md)). To change several workspaces' settings in turn, open another
+from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the foot of the
+list of sections; Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name
 says whether you are connected (green), and its tooltip who else is here. In a document, each other person
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their

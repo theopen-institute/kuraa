@@ -847,9 +847,18 @@ const workspaceKeys = useWorkspaceKeys({
   inBrowser: !!props.shell.unsent,
   workspaces: () => hub.value,
   current: () => (ready.value ? chosen.value : null),
-  open: (id) => void switchWorkspace(id),
+  open: (id) => void openWorkspace(id),
   orderChanged: (order) => you.change({ workspaceOrder: order }),
 });
+/**
+ * A workspace opened by its key (0532), Settings open or not: open, Settings stays open on it (0552), the open document's
+ * header written first, as closing would.
+ */
+const settingsWindow = useTemplateRef<InstanceType<typeof SettingsWindow>>('settingsWindow');
+async function openWorkspace(id: string) {
+  if (settingsOpen.value && settingsWindow.value && !(await settingsWindow.value.beforeSwitch())) return;
+  await switchWorkspace(id);
+}
 /** The hub's workspaces as you arranged them (0463): as the menu, Move to… and imports list them. */
 const arranged = computed(() => (hub.value ? workspaceKeys.state.ordered(hub.value) : null));
 provide(WORKSPACE_KEYS, workspaceKeys.state);
@@ -1917,6 +1926,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     />
     <SettingsWindow
       v-if="settingsOpen"
+      ref="settingsWindow"
       :hub="hubApi"
       :api="api"
       :shell="shell"
@@ -1961,6 +1971,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @rename-workspace="renameWorkspace"
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @delete-workspace="chosen && deleteWorkspace(chosen)"
+      @switch-workspace="(id: string) => void switchWorkspace(id)"
       @invite="invite"
       @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"

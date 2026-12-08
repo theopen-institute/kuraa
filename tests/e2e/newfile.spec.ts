@@ -468,6 +468,9 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
+  // Open again: once its text is shown (where it may put the cursor, 0547), so the commands below leave the text and
+  // the document opening late takes no focus back from them.
+  await expect(page.getByTestId('editor')).toContainText('Going.');
 
   // Redo and Undo as commands too (0398: Edit › Undo's, in Go to file's list): done where the focus is once the list
   // has closed, outside the text, so the files'.

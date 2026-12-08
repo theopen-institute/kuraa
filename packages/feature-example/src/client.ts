@@ -292,20 +292,27 @@ export const marksClient = definePage('marks', (ctx) => ({
         el.append(bar, body);
         let chosen: string | null = null;
         let down: (() => void) | null = null;
+        // The bar's buttons, made again only when the views are others: a button replaced while it is pressed (a
+        // change as a document opens) loses the click.
+        let barViews = '';
         const draw = () => {
           const views = nav.views();
           const view = views.find((v) => v.key === chosen) ?? views[0];
-          bar.replaceChildren(...views.map((v) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.textContent = v.label;
-            b.dataset.testid = `example-layout-view:${v.key}`;
-            b.onclick = () => {
-              chosen = v.key;
-              draw();
-            };
-            return b;
-          }));
+          const named = JSON.stringify(views.map((v) => [v.key, v.label]));
+          if (named !== barViews) {
+            barViews = named;
+            bar.replaceChildren(...views.map((v) => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.textContent = v.label;
+              b.dataset.testid = `example-layout-view:${v.key}`;
+              b.onclick = () => {
+                chosen = v.key;
+                draw();
+              };
+              return b;
+            }));
+          }
           if (view && body.dataset.view !== view.key) {
             down?.();
             body.replaceChildren();

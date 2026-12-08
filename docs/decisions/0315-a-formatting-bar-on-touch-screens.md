@@ -29,7 +29,7 @@ has a bar of undo, redo and the keyboard alone. A component's format may give it
 
 **Pandoc's (and R Markdown's) buttons do what its keys do**, made from the same table (`pandocKeys`), so the two never
 differ: Bold, Italic, Struck through, Code, Link; a Heading, a level smaller at each tap (1, 2, 3, then a paragraph
-again); Bullet list and Numbered list (and off again, in one); Block quote (and out of it); Out a level and In a level;
+again); Bullet list and Numbered list (and off again, in one); Block quote (and out of it); Out a level and In a level (taken off, [0547](0547-no-indent-buttons.md));
 Footnote; Table, and in one its rows and columns (the menu Shift+F10 or a right-click opens there).
 
 ## The iOS app

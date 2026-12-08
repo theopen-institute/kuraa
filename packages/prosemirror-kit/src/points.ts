@@ -17,8 +17,8 @@ export const POINTS = Object.freeze({
   // view beside it and the ⋯ menu's), each marked `@since kuraa.prosemirror 1.2`, so that a ProseMirror major is this
   // point's alone. 1.3 (0495): a look may be typeset (`typeset: 'tex'`, a chip's `displayAttr`), and an editor module
   // may give the TeX a document defines outside its math (`texDefinitions`). 1.4 (0501): a header's field may say what
-  // it is for while empty (`placeholder`).
-  'kuraa.prosemirror': '1.4', // contribution and service point
+  // it is for while empty (`placeholder`). 1.5 (0510): an editor module may say what block runs a language (`chunkFor`).
+  'kuraa.prosemirror': '1.5', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

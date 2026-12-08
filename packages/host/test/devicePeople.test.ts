@@ -553,6 +553,11 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       expect(people.alsoSignedIn()).toEqual([grace, n.folder]);
       expect(device.alongside.has(n.folder)).toBe(true);
       expect(told).toBeGreaterThan(before);
+      // Asked again before they said who they are: theirs again, their window shown, never a second.
+      const again = await api(ada.url, 'tok', '/hub/api/people/new', { method: 'POST' });
+      expect(((await again.json()) as { folder: string }).folder).toBe(n.folder);
+      expect(shown.at(-1)).toBe(n.folder);
+      expect(people.alsoSignedIn()).toEqual([grace, n.folder]);
       // Their folder is not given to anyone else meanwhile.
       const another = await people.signInNew();
       expect(another).not.toBe(n.folder);
@@ -565,6 +570,64 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       expect(people.alsoSignedIn()).toEqual([grace]);
       expect([...device.alongside.keys()]).toEqual([grace]);
       expect(await people.signInNew()).toBe(n.folder);
+    } finally {
+      await device.stop();
+    }
+  }, 60_000);
+
+  it('keeps the hub of the window in front while memory is short, starts one closed as its window comes forward, and signs out someone new at once', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signIn(FIRST);
+    // The device's clock moved on between one word of memory short and the next (a burst is said once).
+    let clock = 0;
+    const memory = new DeviceMemory(() => clock);
+    let port = 0;
+    const device = new DeviceHub({
+      people,
+      data,
+      memory,
+      // Not woken by time in this test: only by a window coming forward.
+      wakeMs: 60_000,
+      start: async (p) => {
+        const h = await startHub({ root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: p.alongside ? `tok-${p.folder}` : 'tok', hosts: { timings: FAST }, personFile: p.file, ...(p.people ? { people: p.people } : {}) });
+        if (!p.alongside) port = Number(new URL(h.url).port);
+        return h;
+      },
+      log: () => undefined,
+    });
+    try {
+      await device.ensure();
+      await device.signInAlso(grace);
+      const { folder: someone } = await device.signInNew();
+      expect(people.isSomeone(someone)).toBe(false);
+
+      // Grace's window in front: hers kept while memory is short, the others' closed.
+      expect(await device.front(grace)).toBe(device.alongside.get(grace));
+      memory.short('critical');
+      await vi.waitFor(() => expect(device.alongside.has(someone)).toBe(false), { timeout: 10_000 });
+      expect([...device.alongside.keys()]).toEqual([grace]);
+
+      // Someone new's window comes forward: theirs started again, said for the window to load.
+      const back = await device.front(someone);
+      expect(back).not.toBeNull();
+      expect(device.alongside.get(someone)).toBe(back);
+
+      // Ada's in front and memory short again: everyone beside her closed.
+      await device.front(FIRST);
+      clock += 60_000;
+      memory.short('critical');
+      await vi.waitFor(() => expect(device.alongside.size).toBe(0), { timeout: 10_000 });
+
+      // Someone new signed out with nothing asked, even with their hub closed; anyone made is refused that way.
+      await expect(device.signOutNew(grace)).rejects.toThrow(/not yet made/);
+      await device.signOutNew(someone);
+      expect(people.alsoSignedIn()).toEqual([grace]);
     } finally {
       await device.stop();
     }

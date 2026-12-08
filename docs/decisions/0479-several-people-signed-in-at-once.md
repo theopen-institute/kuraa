@@ -198,6 +198,13 @@ Each a merge of its own.
      beside the others (`DevicePeople.signInNew`), never one another person is using or someone new is in, whose hub's
      welcome makes them (its *Who is using Kuraa?* without those signed in already, who have windows of their own).
      Someone new who leaves before saying who they are is signed out as the app next starts, their folder free again.
+   - **Found in use** (2026-12-08): a window whose hub memory had closed said *Cannot reach the host* with nothing to
+     bring it back, and its Sign Out… was in that same unreachable page; a second **Someone New…** made a second
+     someone new beside the first. Now the shell tells the host whose window is in front (`DeviceHub.front`): theirs is
+     kept while memory is short, as decided above, and one closed is started again as its window comes forward, its page
+     loaded again once the hub is back. Sign Out… starts it first, then opens Settings › You there; someone new who has
+     not said who they are is signed out at once (`signOutNew`), with nothing to choose. **Someone new** asked for while
+     someone new is signed in brings back theirs rather than making another.
    - **A window says whose it is**: their name in its title, said again as they are made or named (the hub telling the
      app, `PeopleOnHub.named`), and a thin band of their colour along the page's top, where several are signed in.
    - The wiki's page on the desktop app says it.

@@ -33,6 +33,8 @@ pub struct Person {
 pub struct Beside {
     pub person: Person,
     pub hub: Option<(String, String)>,
+    /// Someone new who has not said who they are yet (step 5): signed out without being asked how.
+    pub new: bool,
 }
 
 /// Who is signed in, as the host says it: none where the device keeps one person alone.
@@ -45,6 +47,7 @@ pub struct SignedIn {
 }
 
 /// A person's window: its hub's origin (all it may show, and answer as the hub's), and what its page is told once loaded.
+/// Its `url` is empty while their hub is closed (memory short): its page is loaded again once the hub is back.
 struct Window {
     origin: url::Origin,
     url: String,
@@ -125,7 +128,7 @@ pub fn read(message: &Value) -> SignedIn {
                 (Some(u), Some(t)) if u.starts_with("http://127.0.0.1:") => Some((u.to_string(), t.to_string())),
                 _ => None,
             };
-            Some(Beside { person, hub })
+            Some(Beside { person, hub, new: b.get("new").and_then(Value::as_bool).unwrap_or(false) })
         })
         .collect();
     SignedIn { window: message.get("window").and_then(person), beside, kept: list("kept").iter().filter_map(person).collect() }
@@ -146,6 +149,14 @@ pub fn told(app: &AppHandle, message: &Value) {
         let gone: Vec<String> = s.windows.keys().filter(|l| !labels.contains(*l)).cloned().collect();
         for l in &gone {
             s.windows.remove(l);
+        }
+        // Their hub closed (memory short): their page can reach nothing, so it is loaded again once the hub is back, and
+        // what it is told waits for that.
+        for b in now.beside.iter().filter(|b| b.hub.is_none()) {
+            if let Some(w) = s.windows.get_mut(&label(&b.person.folder)) {
+                w.url.clear();
+                w.loaded = false;
+            }
         }
         let open: Vec<Beside> = now.beside.iter().filter(|b| b.hub.as_ref().is_some_and(|(u, _)| s.windows.get(&label(&b.person.folder)).is_none_or(|w| &w.url != u))).cloned().collect();
         s.signed_in = now;
@@ -186,18 +197,55 @@ pub fn refresh_menus(app: &AppHandle) {
     crate::tray::refresh(app);
 }
 
-/// A Kuraa window came in front: the People menu ticks its person.
+/// A Kuraa window came in front: the People menu ticks its person, and the host is told whose it is (their hub kept while
+/// memory is short, and started again where it was closed).
 pub fn fronted(app: &AppHandle, label: &str) {
     if label != "main" && !is_window(label) {
         return;
     }
-    let changed = {
+    let (changed, down, people) = {
         let mut s = state();
         let was = s.front.replace(label.to_string());
-        was.as_deref() != Some(label) && s.signed_in.window.is_some()
+        let down = s.windows.get(label).is_some_and(|w| w.url.is_empty());
+        (was.as_deref() != Some(label), down, s.signed_in.window.is_some())
     };
+    if !people {
+        return;
+    }
+    if changed || down {
+        let app = app.clone();
+        let label = label.to_string();
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = bring_back(&app, &label).await {
+                shell::log(&app, format!("[tauri] the window in front: {e}"));
+            }
+        });
+    }
     if changed {
         refresh_menus(app);
+    }
+}
+
+/// Whose a Kuraa window is: the window's person's for the main one, else whoever it is beside them.
+fn folder_at(label: &str) -> Option<String> {
+    if label == "main" {
+        return state().signed_in.window.as_ref().map(|p| p.folder.clone());
+    }
+    label.strip_prefix(PREFIX).and_then(folder_of)
+}
+
+/// The host told whose window is in front: their hub kept while memory is short, and started again where it was closed,
+/// their page loaded again at it.
+async fn bring_back(app: &AppHandle, label: &str) -> Result<(), String> {
+    let folder = folder_at(label).ok_or("No one’s window.")?;
+    let host = app.state::<Shared>().inner().clone().host()?;
+    let hub = host.ask("front", json!({ "folder": folder })).await?;
+    let Some(url) = hub["url"].as_str() else { return Ok(()) };
+    let token = hub["token"].as_str().unwrap_or_default();
+    let person = state().signed_in.beside.iter().find(|b| b.person.folder == folder).map(|b| b.person.clone());
+    match person {
+        Some(p) if is_window(label) => open_window(app, &p, url, token, false),
+        _ => Ok(()),
     }
 }
 
@@ -220,14 +268,18 @@ fn open_window(app: &AppHandle, person: &Person, url: &str, token: &str, show: b
     let label = label(&person.folder);
     let at = page_at(url, token)?;
     let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+    let window = app.get_webview_window(&label);
     let moved = {
         let mut s = state();
-        let moved = s.windows.get(&label).is_some_and(|w| w.url != url);
-        let pending = s.windows.remove(&label).map(|w| w.pending).unwrap_or_default();
-        s.windows.insert(label.clone(), Window { origin: at.origin(), url: url.to_string(), loaded: false, pending });
+        let had = s.windows.remove(&label);
+        let moved = had.as_ref().is_some_and(|w| w.url != url);
+        // A page loaded where it is not loaded again: what it is told goes on reaching it.
+        let loaded = !moved && window.is_some() && had.as_ref().is_some_and(|w| w.loaded);
+        let pending = had.map(|w| w.pending).unwrap_or_default();
+        s.windows.insert(label.clone(), Window { origin: at.origin(), url: url.to_string(), loaded, pending });
         moved
     };
-    match app.get_webview_window(&label) {
+    match window {
         Some(w) if moved => w.navigate(at).map_err(|e| e.to_string())?,
         Some(_) => {}
         None => {
@@ -466,19 +518,36 @@ pub fn chose(app: &AppHandle, id: &str) -> bool {
         return true;
     }
     if id == SIGN_OUT {
-        // Sign out… is in Settings › You (0484): the window in front's, for its person.
         let front = front();
         show_label(app, &front);
-        if is_window(&front) {
-            emit_to(app, &front, "preferences", Value::Null);
-        } else {
-            let shell = app.state::<Shared>().inner().clone();
-            let app = app.clone();
-            tauri::async_runtime::spawn(async move { shell.show_preferences(&app).await });
-        }
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = sign_out(&app, &front).await {
+                shell::error_box(&app, S::SIGN_OUT_FAILED, &e).await;
+            }
+        });
         return true;
     }
     false
+}
+
+/// Sign Out… for the window in front: in Settings › You (0484), for its person, their hub started again first where it
+/// was closed (memory short); someone new who has not said who they are, with nothing to choose, at once.
+async fn sign_out(app: &AppHandle, front: &str) -> Result<(), String> {
+    let shell = app.state::<Shared>().inner().clone();
+    if !is_window(front) {
+        shell.show_preferences(app).await;
+        return Ok(());
+    }
+    let folder = folder_at(front).ok_or("No one’s window.")?;
+    let new = state().signed_in.beside.iter().any(|b| b.person.folder == folder && b.new);
+    if new {
+        shell.host()?.ask("signOutNew", json!({ "folder": folder })).await?;
+        return Ok(());
+    }
+    bring_back(app, front).await?;
+    emit_to(app, front, "preferences", Value::Null);
+    Ok(())
 }
 
 /// Someone kept here signed in beside the others: their hub started, and their window shown.
@@ -514,7 +583,7 @@ mod tests {
             "window": { "folder": "", "name": "Ada" },
             "beside": [
                 { "folder": "0123456789abcdef", "name": "Grace", "url": "http://127.0.0.1:4100", "token": "t" },
-                { "folder": "fedcba9876543210", "name": null },
+                { "folder": "fedcba9876543210", "name": null, "new": true },
                 { "folder": "../x", "name": "Eve" },
                 { "folder": "00000000000000aa", "name": "Far", "url": "https://elsewhere.example", "token": "t" }
             ],
@@ -525,6 +594,7 @@ mod tests {
         assert_eq!(said.beside[0].hub, Some(("http://127.0.0.1:4100".into(), "t".into())));
         assert_eq!(said.beside[1].person.name, S::SOMEONE);
         assert_eq!(said.beside[1].hub, None);
+        assert!(said.beside[1].new && !said.beside[0].new);
         // A hub elsewhere is not shown in a window of the app's.
         assert_eq!(said.beside[2].hub, None);
         assert_eq!(said.kept, vec![Person { folder: "1111111111111111".into(), name: "Bo".into() }]);

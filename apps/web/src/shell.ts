@@ -47,9 +47,8 @@ export function resolveShell(): ResolvedShell {
         leave: () => void bridge.leave(),
         // Its own workspaces again, with the hub's current address and access code.
         ...(config?.managesHost ? { reconnect: () => void bridge.home() } : {}),
-        // The app's own folder dialog, and its menu's Preferences, Open Folder, Help and New Document.
+        // The app's own folder dialog, and its menu's Preferences.
         ...(bridge.onPreferences ? { onPreferences: (show: () => void) => bridge.onPreferences!(show) } : {}),
-        ...(bridge.onOpenFolder ? { onOpenFolder: (show: () => void) => bridge.onOpenFolder!(show) } : {}),
         // The app updating itself (decision 0051): Restart now, once an update is downloaded, and its release notes (0143).
         ...(bridge.onUpdateReady ? { onUpdateReady: (show: (update: UpdateReady) => void) => bridge.onUpdateReady!(show) } : {}),
         ...(bridge.restartToUpdate ? { restartToUpdate: () => bridge.restartToUpdate!() } : {}),

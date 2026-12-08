@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › This workspace (decision 0064): the open workspace's own settings, kept
+// Settings › Workspace (decision 0064): the open workspace's own settings, kept
 // in the workspace, for everyone in it: its people and servers, and inviting
 // people (DevicesSection), each opening a view of their own in this one's place
 // (MemberView, 0111: their role, their computers, removing them, a computer lost
@@ -24,6 +24,7 @@ import { S } from './strings.js';
 import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
 import MemberView from './MemberView.vue';
+import RemovalView from './RemovalView.vue';
 import type { Who } from './peopleView.js';
 import type { SlotOffer } from './featureHost.js';
 import SlotChoices from './SlotChoices.vue';
@@ -45,6 +46,8 @@ const props = defineProps<{
 const emit = defineEmits<{ remove: []; invite: []; permissions: [path: string]; you: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
+/** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
+const removal = ref<string | null>(null);
 
 /** Who you are here, for Leave this workspace (0111): read when the section opens, and again after leaving. */
 const peers = shallowRef<PeersInfo | null>(null);
@@ -87,8 +90,9 @@ async function leave() {
   <div data-testid="settings-workspace">
     <template v-if="workspace">
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" @back="member = null" />
-      <div v-show="!member" class="workspace-main">
-      <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @open="(w) => (member = w)" @you="emit('you')" />
+      <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
+      <div v-show="!member && !removal" class="workspace-main">
+      <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <section v-if="me || canRemove" class="settings-part settings-danger">

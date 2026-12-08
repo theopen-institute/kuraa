@@ -1,6 +1,10 @@
 // Links to Kuraa from other apps (0391, step 2): what the app's `links` service tells the page, done here.
 //
 //   kuraa://open?workspace=…&path=…            a workspace (by its id or its name; else the one open), a document in it
+//   kuraa://open?workspace=…&doc=…             a document by its id (0182: Links gives them), found wherever it was moved
+//   kuraa://settings?section=…&kind=…&id=…     Settings at a place (0502: 0183's), nothing changed
+//   kuraa://settings?section=you&open=…        and in You, Add a device… (`add-device`), for a browser on a server
+//                                              (`add-browser`, `&server=` its address), or Sign in here (`sign-in`)
 //
 // Each may say whose it is (`&person=`, a search result's on a device several people are signed in on, 0479): one of
 // someone else's is not opened in this window's person's, nor one of a workspace another person signed in here has.
@@ -9,13 +13,32 @@
 //   kuraa://command?workspace=…&path=…&id=…    a command run (a component's, by `feature:id` or its id), a document open first
 //
 // Any web page may open a link, so what changes something (new, add, command) is asked about first, naming what and
-// where, until the person says not to on this device; opening is not.
+// where, until the person says not to on this device; opening is not, nor is Settings opened at a place. Pairing words
+// and a server's code are never in a link, nor filled in from one (0502): a link opens where they are shown or typed,
+// and the person shows or types them there, so a page cannot sign a device of its own in as them.
 import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/storage';
 import type { BoundCommand } from './commands.js';
+import type { ComponentKind } from './settingsSections.js';
 import { S } from './strings.js';
 
+/** In You, what a link may open (0502): where pairing words or a server's code are shown or typed, never filled in. */
+export type YouPart = 'add-device' | 'add-browser' | 'sign-in';
+const YOU_PARTS: readonly YouPart[] = ['add-device', 'add-browser', 'sign-in'];
+const SECTIONS = ['you', 'device', 'document', 'workspace', 'host', 'components'] as const;
+const KINDS: readonly ComponentKind[] = ['formats', 'blocks', 'features'];
+
+/**
+ * A place in Settings a link opens (0502): 0183's, and in You a part of it. `server`, for a browser on a server: its
+ * address, as its sign-in page says it (the code it shows is typed by the person, never given).
+ */
+export type LinkPlace =
+  | { section: 'you'; open?: YouPart; server?: string }
+  | { section: 'device' | 'document' | 'workspace' | 'host' }
+  | { section: 'components'; kind?: ComponentKind; id?: string };
+
 export type KuraaLink = { person?: string } & (
-  | { action: 'open'; workspace?: string; path?: string }
+  | { action: 'open'; workspace?: string; path?: string; doc?: string }
+  | { action: 'settings'; place: LinkPlace }
   | { action: 'new'; workspace?: string; folder?: string; title?: string; text?: string }
   | { action: 'add'; workspace?: string; path: string; text: string }
   | { action: 'command'; workspace?: string; path?: string; id: string }
@@ -40,8 +63,15 @@ export function parseLink(url: string): KuraaLink | null {
   const at = (o: object) => ({ ...(workspace ? { workspace } : {}), ...(person ? { person } : {}), ...o });
   const path = q('path')?.replace(/^\/+/, '');
   switch (action) {
-    case 'open':
-      return at({ action, ...(path ? { path } : {}) }) as KuraaLink;
+    case 'open': {
+      // A document's id (0182), as a link between documents names it, a heading of it after `#`.
+      const doc = q('doc')?.replace(/^doc:/i, '');
+      return at({ action, ...(doc ? { doc } : path ? { path } : {}) }) as KuraaLink;
+    }
+    case 'settings': {
+      const place = placeOf(q);
+      return place ? ({ action, place, ...(person ? { person } : {}) } as KuraaLink) : null;
+    }
     case 'new': {
       const folder = q('folder')?.replace(/^\/+|\/+$/g, '');
       return at({ action, ...(folder ? { folder } : {}), ...(q('title') ? { title: q('title') } : {}), ...(q('text') ? { text: q('text') } : {}) }) as KuraaLink;
@@ -53,6 +83,46 @@ export function parseLink(url: string): KuraaLink | null {
     default:
       return null;
   }
+}
+
+/** The place in Settings a link's words name; none named, You. Null: one Settings does not have. */
+function placeOf(q: (k: string) => string | undefined): LinkPlace | null {
+  const section = (q('section') ?? 'you').toLowerCase();
+  if (!(SECTIONS as readonly string[]).includes(section)) return null;
+  if (section === 'you') {
+    const open = q('open')?.toLowerCase() as YouPart | undefined;
+    if (open && !YOU_PARTS.includes(open)) return null;
+    const server = open === 'add-browser' ? serverAddress(q('server')) : undefined;
+    return { section, ...(open ? { open } : {}), ...(server ? { server } : {}) };
+  }
+  if (section === 'components') {
+    const kind = q('kind')?.toLowerCase() as ComponentKind | undefined;
+    if (kind && !KINDS.includes(kind)) return null;
+    const id = q('id');
+    return { section, ...(kind ? { kind } : {}), ...(kind && id ? { id } : {}) };
+  }
+  return { section } as LinkPlace;
+}
+
+/** A server's address as a sign-in page gives it: its origin, on http or https alone; else none (left for the person). */
+function serverAddress(given: string | undefined): string | undefined {
+  if (!given) return undefined;
+  try {
+    const u = new URL(given);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A link to a document, for other apps (0502: Copy Kuraa link): its workspace by name, the same on each device (0061),
+ * where the list's ids are this device's own; the document by its id where it has one (0182), found wherever it is
+ * moved, else by its path.
+ */
+export function linkTo(o: { workspace: string; path: string; doc?: string | null }): string {
+  const e = (v: string) => encodeURIComponent(v);
+  return `kuraa://open?workspace=${e(o.workspace)}&${o.doc ? `doc=${e(o.doc)}` : `path=${e(o.path)}`}`;
 }
 
 /** The workspace a link names: by its id, else its name (any case); none named, the one open. Null: none such. */
@@ -88,6 +158,10 @@ export interface LinksContext {
   openIn(workspace: string, path?: string): Promise<boolean>;
   /** Whether the open workspace has a file at this path. */
   exists(path: string): boolean;
+  /** A document of the open workspace opened by its id (0182, as `doc:` links are followed): whether one was found. */
+  openDocument(id: string): boolean;
+  /** Settings opened at a place (0502). */
+  openSettings(place: LinkPlace): void;
   createFile(path: string, content: string): Promise<unknown>;
   /** The extension, with its dot, of the kind of document New file makes (its type's `defaultNew`). */
   newExtension(): string;
@@ -116,9 +190,12 @@ export async function followLink(url: string, ctx: LinksContext): Promise<void> 
   // Saying whose it is (0479): someone else's signed in here is theirs, not opened in this window's person's.
   if (link.person) {
     const w = await whose({ person: link.person });
-    if (w === null) return ctx.notify(link.workspace ? S.links.noWorkspace(link.workspace) : S.links.noneOpen, 'warn');
+    const named = link.action === 'settings' ? undefined : link.workspace;
+    if (w === null) return ctx.notify(named ? S.links.noWorkspace(named) : S.links.noneOpen, 'warn');
     if (w !== 'mine') return ctx.notify(S.links.theirs(w.name), 'warn');
   }
+  // Settings: this window's, whichever workspace is open, or none.
+  if (link.action === 'settings') return ctx.openSettings(link.place);
   const ws = workspaceFor(link.workspace, list, ctx.current());
   if (!ws && link.workspace && !link.person) {
     // Not this window's person's: another's signed in here, perhaps (0479).
@@ -131,6 +208,10 @@ export async function followLink(url: string, ctx: LinksContext): Promise<void> 
     switch (link.action) {
       case 'open':
         if (!(await ctx.openIn(ws))) return;
+        if (link.doc) {
+          if (!ctx.openDocument(link.doc)) ctx.notify(S.links.noDocument(link.doc), 'warn');
+          return;
+        }
         if (link.path) {
           if (!ctx.exists(link.path)) return ctx.notify(S.links.noDocument(link.path), 'warn');
           await ctx.openIn(ws, link.path);

@@ -1,7 +1,7 @@
 // Features for you and for this device (0417 §10), as each scope keeps which are on. A person's feature
 // (`"scope": "person"`) is switched in Settings › Components › You and kept with your settings (0205), so it follows
 // you between your computers where the hub keeps them, in this browser where it does not; a device's
-// (`"scope": "device"`) is switched in Settings › This host and kept on this device: by its hub, beside its name and
+// (`"scope": "device"`) is switched in Settings › Host and kept on this device: by its hub, beside its name and
 // what it saves (0332, 0389), where the page is its owner's and the hub keeps settings, as the hub's notices read it
 // (0391); in this browser elsewhere (a server's page, a joined host's), the browser being the device there. One not
 // switched is as its manifest's `onByDefault` says (chosenOn, features.ts). What the device chose for its slots (0417

@@ -73,7 +73,7 @@ export const S = messages('editor', {
   },
   code: {
     copyTitle: 'Copy all of this code',
-    deleteTitle: 'Delete this block (Undo brings it back)',
+    headerTitle: 'Click to select the whole block: Delete takes it away, typing replaces it',
     drawingTitle: 'Click to change what it draws, or to delete it',
     drawingUnreadable: 'What was drawn could not be shown.',
     /** A block changed from its drawing (0475): the drawing clicked opens it to be changed there. */

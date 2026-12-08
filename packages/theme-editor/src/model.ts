@@ -81,7 +81,7 @@ export function fileName(theme: Theme, extension: 'json' | 'zip' = 'json'): stri
   return `${slug || 'theme'}.${extension}`;
 }
 
-/** A theme as its file has it: what Add a theme from a file… takes, and a host's package's `theme`. */
+/** A theme as its file has it: what New theme…'s file takes, and a host's package's `theme`. */
 export const themeText = (theme: Theme): string => `${JSON.stringify(theme, null, 2)}\n`;
 
 /** Weights by the words font files are named with, heaviest-named first so `ExtraBold` is not taken for `Bold`. */

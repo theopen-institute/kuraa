@@ -156,7 +156,7 @@ describe('the theme editor', () => {
     expect(splitFaces(files)).toEqual([1, 3]);
   });
 
-  it('saves a file Add a theme from a file… takes, named by the theme', () => {
+  it('saves a file New theme… takes, named by the theme', () => {
     const theme: Theme = { label: 'Café au lait!', light: { accent: '#6b4226' } };
     expect(fileName(theme)).toBe('cafe-au-lait.json');
     expect(fileName({ label: '★' })).toBe('theme.json');

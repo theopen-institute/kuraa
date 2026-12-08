@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The slots' chooser (0417 §7): for each slot that more than one feature offers to fill, which one fills it, chosen for
-// the workspace (Settings › This workspace, for everyone in it) or for this device (Settings › This host). A slot with one
+// the workspace (Settings › Workspace, for everyone in it) or for this device (Settings › Host). A slot with one
 // candidate, or none, offers no choice and is not shown; none shown, the section is not either.
 import { computed, ref } from 'vue';
 import { offeredSlots, type SlotOffer } from './featureHost.js';

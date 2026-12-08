@@ -4,7 +4,9 @@
 // Whoever joins reads and changes everything; they join as a member, or, if
 // the dialog says so, as an admin, who may invite and remove others too
 // (0066). Making one turns syncing on, if it was not. The links made here are
-// listed, to revoke.
+// listed on a panel of their own, opened from a row, by what each is now (still
+// working, used, expired or revoked), to revoke; a link for one person says
+// whether it was used, and by whom.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { ShareService } from '@kuraa-writer/platform-kit';
 import type { HostApi, InviteLinkInfo, PairingSource } from './api.js';
@@ -38,6 +40,11 @@ const pairing = computed<PairingSource | null>(() => {
   return line ? { start: () => props.api.offerPairing('invite', line), state: (id) => props.api.pairingState(id), cancel: (id) => props.api.cancelPairing(id) } : null;
 });
 const error = shallowRef<unknown>(null);
+/** The links made here shown, in place of the rest. */
+const listing = ref(false);
+const SECTIONS = ['active', 'used', 'expired', 'revoked'] as const;
+const sections = computed(() => SECTIONS.map((state) => ({ state, links: links.value.filter((l) => l.state === state) })).filter((s) => s.links.length));
+const working = computed(() => links.value.filter((l) => l.state === 'active').length);
 
 async function loadLinks() {
   try {
@@ -99,12 +106,42 @@ async function revoke(id: string) {
 
 const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 const until = computed(() => (made.value ? (made.value.expires ? S.invite.until(when(made.value.expires)) : S.invite.noExpiry) : ''));
-const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.state === 'revoked' ? S.invite.revoked : l.state === 'expired' ? S.invite.expired : l.expires ? S.invite.until(when(l.expires)) : S.invite.noExpiryShort);
+/** For one person: whether it was used, and by whom. */
+const usedOf = (l: InviteLinkInfo) => (!l.once ? '' : l.state === 'used' ? S.invite.usedBy(l.by) : l.state === 'active' ? S.invite.notUsed : '');
+const detailOf = (l: InviteLinkInfo) =>
+  S.invite.madeAt(when(l.created)) + (l.state === 'active' ? (l.expires ? S.invite.worksUntil(when(l.expires)) : S.invite.worksAlways) : l.state === 'expired' && l.expires ? S.invite.expiredAt(when(l.expires)) : '');
+/** Escape on the links' panel goes back to the rest. */
+function escape() {
+  if (listing.value) listing.value = false;
+  else emit('close');
+}
 </script>
 
 <template>
-  <ModalDialog labelledby="invite-title" @escape="emit('close')" @backdrop="emit('close')">
-    <div class="modal naming invite" data-testid="invite">
+  <ModalDialog labelledby="invite-title" @escape="escape" @backdrop="emit('close')">
+    <!-- The links made here, by what each is now. -->
+    <div v-if="listing" class="modal naming invite" data-testid="invite">
+      <h2 id="invite-title">{{ S.invite.made }}</h2>
+      <div class="invite-links" data-testid="invite-links">
+        <section v-for="s in sections" :key="s.state" :data-testid="`invite-links-${s.state}`">
+          <h3>{{ S.invite.sections[s.state] }}</h3>
+          <ul>
+            <li v-for="l in s.links" :key="l.id" :data-testid="`link:${l.id}`">
+              <div class="invite-link-text">
+                <span>{{ l.once ? S.invite.forOne : S.invite.forAnyone }}<template v-if="usedOf(l)"> · <span :class="{ 'invite-link-used': l.state === 'used' }">{{ usedOf(l) }}</span></template></span>
+                <span class="invite-link-detail">{{ detailOf(l) }}</span>
+              </div>
+              <button v-if="l.state === 'active'" type="button" class="danger" :data-testid="`revoke:${l.id}`" @click="revoke(l.id)">{{ S.invite.revoke }}</button>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <ErrorBanner v-if="error" :error="error" inline class="naming-error" />
+      <div class="modal-actions">
+        <button type="button" class="primary" data-testid="invite-links-back" @click="listing = false">{{ S.invite.back }}</button>
+      </div>
+    </div>
+    <div v-else class="modal naming invite" data-testid="invite">
       <h2 id="invite-title">{{ S.invite.title(workspace) }}</h2>
       <p class="naming-hint">
         {{ S.invite.about }}<template v-if="!syncing && !made">{{ S.invite.turnsOn }}</template>
@@ -142,15 +179,11 @@ const stateOf = (l: InviteLinkInfo) => (l.state === 'used' ? S.invite.used : l.s
         <PairingCode v-if="words && pairing" :source="pairing" :about="S.invite.wordsAbout" @close="words = false" />
       </template>
 
-      <section v-if="links.length" class="invite-links" data-testid="invite-links">
-        <h3>{{ S.invite.made }}</h3>
-        <ul>
-          <li v-for="l in links" :key="l.id" :data-testid="`link:${l.id}`">
-            <span>{{ S.invite.linkRow(l.once, when(l.created)) }}<span :class="l.state">{{ stateOf(l) }}</span></span>
-            <button v-if="l.state === 'active'" type="button" class="danger" :data-testid="`revoke:${l.id}`" @click="revoke(l.id)">{{ S.invite.revoke }}</button>
-          </li>
-        </ul>
-      </section>
+      <button v-if="links.length" type="button" class="invite-links-open" data-testid="invite-links-open" @click="listing = true">
+        <span>{{ S.invite.made }}</span>
+        <span class="invite-links-count">{{ S.invite.stillWork(working) }}</span>
+        <span aria-hidden="true">›</span>
+      </button>
 
       <ErrorBanner v-if="error" :error="error" inline class="naming-error" />
       <div class="modal-actions">

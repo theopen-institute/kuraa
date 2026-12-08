@@ -48,7 +48,8 @@ vouched for by someone the workspace has in it; taking someone out takes their c
 **Block…**, beside someone else's computer in their view, drops that computer's key for good (an admin;
 [0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). One of your own is removed instead
 ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)): its key revoked, and it
-comes back by signing in again on it. Workspace settings list recent removals and who has confirmed each so far.
+comes back by signing in again on it. Workspace settings list recent removals; each opens to say who has heard of
+it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
 a file's or folder's **Permissions…** (its right-click menu, or a document's ⋯ menu) say who can
@@ -104,8 +105,10 @@ online or not ([0068](../decisions/0068-people-and-their-computers.md),
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
 connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
 an admin, **Block…** beside someone else's (blocking its key, for good), and
-**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes and
-lists invite links, to revoke; you rename this computer from your own view, and everyone sees it by the
+**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, which makes
+invite links; its **Links made here** opens the ones this computer made, under Still working, Used,
+Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
+with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace
 settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the button's dialog says to them,
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),

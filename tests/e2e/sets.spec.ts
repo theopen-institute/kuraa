@@ -517,6 +517,10 @@ test('a folder is not dropped into a set; a document is dragged out of one by it
   await expect.poll(rowsIn(page)).toBe('report.md');
 
   // A row's title clicked (0493): the document opened, as a page by default, in place of the set.
+  // The pointer moved first, as a person's would: after a drop, Pragmatic drag and drop leaves a "honey pot" where the
+  // drag began (Buy milk's title, where Write the report now has moved up to) until the next pointermove, and
+  // Playwright looks at what is under the point before it moves there (Firefox: the click lands on the honey pot).
+  await page.mouse.move(into.x + into.width / 2, into.y + into.height / 2 + 4);
   await titleCell(`${folder}/report.md`).click();
   await expect(page.getByTestId('set-view')).toHaveCount(0);
   await expect(page.locator('h1.editor-title')).toHaveText('Write the report now');

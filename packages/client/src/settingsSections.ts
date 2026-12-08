@@ -13,7 +13,7 @@ export type { ComponentKind, SettingsPlace } from '@kuraa-writer/page-kit';
 
 export type SettingsSection = SettingsPlace['section'] | 'acknowledgments';
 
-/** The sections the window lists: a place naming `device` opens This host (0485). */
+/** The sections the window lists: a place naming `device` opens Host (0485). */
 export const SETTINGS_SECTIONS: Exclude<SettingsSection, 'device'>[] = ['you', 'document', 'workspace', 'host', 'components', 'acknowledgments'];
 
 /** Where in Components to open, of a place: its kind's tab, and the component. */

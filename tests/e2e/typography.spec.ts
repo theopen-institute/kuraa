@@ -282,6 +282,7 @@ test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the 
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+  await page.getByTestId('theme-new-create').click();
   const editor = page.getByTestId('theme-editor');
   await editor.getByTestId('theme-editor-name').fill('Marked');
   await editor.getByTestId('theme-editor-marks-shown').check();

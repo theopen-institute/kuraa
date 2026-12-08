@@ -41,7 +41,7 @@ export async function recognizeNotion(offered: Offered): Promise<Recognized | nu
 
 export const notionSource: ImportSource = {
   label: S.label,
-  about: S.about,
+  name: S.name,
   hint: S.hint,
   accept: ['.zip', '.html', '.md'],
   recognize: recognizeNotion,

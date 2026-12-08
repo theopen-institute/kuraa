@@ -16,7 +16,7 @@
 //
 // A browser seat on a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
 // the host where it listens only on this computer (0047); where it does not, only a seat's part is shown.
-import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
@@ -34,6 +34,7 @@ import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import SignOutDialog from './SignOutDialog.vue';
 import SubpanelLink from './SubpanelLink.vue';
+import type { YouPlace } from './settingsWindow.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -43,6 +44,8 @@ const props = defineProps<{
   settings: Settings;
   /** This device's name, as You's field says (0332). */
   deviceName?: string | null;
+  /** Where to open (0502: a link's): Add a device…, for a browser on a server with its address, or Sign in here. */
+  at?: YouPlace | null;
 }>();
 /** `sub`: a subpanel opened or closed, for You to hide the rest meanwhile. */
 const emit = defineEmits<{ sub: [open: boolean] }>();
@@ -124,12 +127,39 @@ watch(sub, (open) => {
   message.value = null;
   words.value = false;
   addKind.value = 'device';
+  serverAt.value = '';
   emit('sub', !!open);
   // A device asking left unanswered as the panel closes (0473 W4): said no, so nothing is signed for it.
   const a = asking.value;
   asking.value = null;
   if (a) void person.value?.answer(a.asking, false);
 });
+
+// Opened where a link asks (0502): the panel where words or a code are typed or shown, nothing typed or shown for the
+// person. Each asking a place of its own, so the same link followed again opens it again.
+/** Sign in here unfolded, by a link. */
+const signInOpen = ref(false);
+/** The server's address for a browser's sign-in, as its sign-in page's link gave it. */
+const serverAt = ref('');
+watch(
+  () => props.at,
+  async (at) => {
+    if (!at) return;
+    if (at.open === 'sign-in') {
+      sub.value = null;
+      signInOpen.value = true;
+      await nextTick();
+      document.querySelector('[data-testid="account-sign-in-here"]')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    sub.value = 'add';
+    // After the subpanel's own watch, which starts it at a computer or phone.
+    await nextTick();
+    addKind.value = at.open === 'add-browser' ? 'browser' : 'device';
+    serverAt.value = at.open === 'add-browser' ? (at.server ?? '') : '';
+  },
+  { immediate: true },
+);
 
 async function done(error: string | null, what: string) {
   if (error) {
@@ -403,7 +433,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       </div>
     </form>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
-      <SignInOnServer :person="person" @approved="approvedBrowser" />
+      <SignInOnServer :person="person" :given-address="serverAt" @approved="approvedBrowser" />
     </section>
 
     <!-- Moving your identity (0454): the device to keep it shows three words, typed on the one keeping it now. -->
@@ -553,7 +583,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         </details>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->
-        <details v-if="!me.identity" data-testid="account-sign-in-here">
+        <details v-if="!me.identity" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">
           <summary>{{ S.account.signInHere }}</summary>
           <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>

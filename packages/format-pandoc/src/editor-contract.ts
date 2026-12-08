@@ -21,7 +21,7 @@ export const PANDOC_PAGE = serviceToken<PandocPage>('format-pandoc.page', 1);
  */
 export interface PandocPage {
   /**
-   * The header's form (Settings › This document) for a document of this type, of its header's fields (Pandoc's, and the
+   * The header's form (Settings › Document) for a document of this type, of its header's fields (Pandoc's, and the
    * type's own after them), drawn into `element` against the open document's header: a format's `headerForm`.
    */
   headerForm(type: DocumentType, element: HTMLElement, ctx: HeaderFormContext): HeaderForm;

@@ -5,22 +5,23 @@
 // computers). A line opens their own view (MemberView: their role, their
 // computers, removing them, a computer lost or stolen); nothing on the list
 // itself changes anything, so nothing is done by a click gone astray. Admins
-// invite people, at the foot of People; the owner adds a server (an invite link
-// for one server, to give to kuraa-server join) at the foot of Servers, or
-// beside Invite while there is no server yet to make that section. With no
+// invite people, at the foot of People; the owner adds a server (AddServerDialog:
+// one of theirs, or any by an invite link) at the foot of Servers, or beside
+// Invite while there is no server yet to make that section. With no
 // policy yet, everyone has the same say (0038), there are no people to list,
 // and the computers are listed instead.
-import { onMounted, ref, shallowRef } from 'vue';
+import { ref } from 'vue';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { time } from './labels.js';
 import { usePeers } from './polling.js';
 import { useAction } from './actions.js';
 import { S } from './strings.js';
+import AddServerDialog from './AddServerDialog.vue';
 import ErrorBanner from './ErrorBanner.vue';
+import FormerServers from './FormerServers.vue';
 import HelpTip from './HelpTip.vue';
 import MemberRow from './MemberRow.vue';
-import ServerLink from './ServerLink.vue';
 import { deviceState, isAdmin, label, managesServers, members, NO_CONTACT_MS, others, type Info, type Who } from './peopleView.js';
 
 const props = defineProps<{
@@ -36,35 +37,14 @@ const { info, load } = usePeers(() => props.api);
 // Busy while something is done, what went wrong said, the people read again after (actions.ts).
 const { busy, error, act } = useAction(load);
 
-/** An invite link for a server just made (0099), to give to kuraa-server join. */
-const serverLink = ref<string | null>(null);
-async function addServer() {
-  await act(async () => {
-    serverLink.value = (await props.api.createLink({ hours: 24 * 7, once: true, role: 'server' })).link;
-  });
-}
-
-/** Your servers (0442), read as the section opens: each not in this workspace is offered, Add “…”, to the owner. */
-const yourServers = shallowRef<YourServer[]>([]);
-onMounted(async () => {
-  if (props.hub && props.hubWorkspace) yourServers.value = (await props.hub.yourServers().catch(() => null)) ?? [];
-});
-/** Those not in it, nor taken out of it before (blocking one is the owner's, as before). */
-const notIn = (i: Info) => yourServers.value.filter((s) => !i.people?.servers?.some((x) => x.key === s.key));
-/** Handed it here, and not in the list yet: said, not offered again. */
-const handed = ref<string[]>([]);
-/** Your servers handed this workspace, on their way in; and those still to offer, Add “…”. */
-const joining = (i: Info) => notIn(i).filter((s) => handed.value.includes(s.key));
-const toGive = (i: Info) => notIn(i).filter((s) => !handed.value.includes(s.key));
-/** Handed this workspace: it joins as with a link given to server join, and shows in the list once its join arrives. */
-async function giveTo(s: YourServer) {
-  const hub = props.hub;
-  const id = props.hubWorkspace;
-  if (hub && id) await act(async () => {
-    await hub.giveToYourServer(s.key, id);
-    handed.value = [...handed.value, s.key];
-  });
-}
+/** Add a server… open (0507): your servers, and an invite link for any other. */
+const addingServer = ref(false);
+/** Your servers handed the workspace there, said to be joining until they are in it. */
+const handed = ref<YourServer[]>([]);
+const joining = (i: Info) => handed.value.filter((s) => !i.people?.servers?.some((x) => x.key === s.key));
+const handOver = (s: YourServer) => {
+  if (!handed.value.some((x) => x.key === s.key)) handed.value = [...handed.value, s];
+};
 
 /** A server taken out before, blocked (0121): its key shut out of the workspace for good. */
 async function blockFormer(f: { key: string; name: string }) {
@@ -144,7 +124,6 @@ const noContact = (i: Info) =>
 
     <!-- No server yet, so no Servers section: one is added here, beside Invite. -->
     <template v-if="!hasServers(info)">
-      <ServerLink v-if="serverLink" :link="serverLink" @done="serverLink = null" />
       <p v-for="s in joining(info)" :key="s.key" class="menu-facts" :data-testid="`your-server-joining:${s.name}`">{{ S.yourServers.joining(s.name) }}</p>
     </template>
     <p v-if="info.people?.held && !info.removed" class="menu-facts" data-testid="held-here">{{ S.devices.heldHere }}</p>
@@ -152,10 +131,7 @@ const noContact = (i: Info) =>
     <!-- A removed device's invitations are refused by the others: none offered. -->
     <div v-if="info.canInvite && !info.removed" class="menu-actions">
       <button v-if="isAdmin(info)" type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button>
-      <template v-if="!hasServers(info) && addsServers(info)">
-        <button v-for="s in toGive(info)" :key="s.key" type="button" :disabled="busy" :data-testid="`add-your-server:${s.name}`" @click="giveTo(s)">{{ S.addWorkspace.addServer(s.name) }}</button>
-        <button v-if="!serverLink" type="button" :disabled="busy" data-testid="add-server" @click="addServer">{{ S.servers.add }}</button>
-      </template>
+      <button v-if="!hasServers(info) && addsServers(info)" type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
       <button v-if="!info.people?.founded" type="button" :disabled="busy" data-testid="rename-device" @click="rename(info.device.name)">{{ S.devices.rename }}</button>
     </div>
 
@@ -185,15 +161,23 @@ const noContact = (i: Info) =>
       <li v-for="m in servers(info)" :key="m.id"><MemberRow :info="info" :m="m" @open="(w) => emit('open', w)" /></li>
     </ul>
     <p v-if="info.people?.servers?.some((s) => s.you)" class="menu-facts" data-testid="this-is-a-server">{{ S.servers.youAre }}</p>
-    <ServerLink v-if="serverLink" :link="serverLink" @done="serverLink = null" />
     <p v-for="s in joining(info)" :key="s.key" class="menu-facts" :data-testid="`your-server-joining:${s.name}`">{{ S.yourServers.joining(s.name) }}</p>
-    <div v-if="addsServers(info) && (toGive(info).length || !serverLink)" class="menu-actions">
-      <button v-for="s in toGive(info)" :key="s.key" type="button" :disabled="busy" :data-testid="`add-your-server:${s.name}`" @click="giveTo(s)">{{ S.addWorkspace.addServer(s.name) }}</button>
-      <button v-if="!serverLink" type="button" :disabled="busy" data-testid="add-server" @click="addServer">{{ S.servers.add }}</button>
+    <div v-if="addsServers(info)" class="menu-actions">
+      <button type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
     </div>
     <FormerServers v-if="info.people?.formerServers?.length && managesServers(info)" :formers="info.people.formerServers" :busy="busy" @block="blockFormer" />
     <ErrorBanner v-if="error" :error="error" inline />
   </section>
+  <AddServerDialog
+    v-if="addingServer && info?.enabled"
+    :api="api"
+    :hub="hub"
+    :hub-workspace="hubWorkspace"
+    :in-workspace="info.people?.servers?.map((s) => s.key) ?? []"
+    :handed="handed.map((s) => s.key)"
+    @handed="handOver"
+    @close="addingServer = false"
+  />
 </template>
 
 <style scoped>

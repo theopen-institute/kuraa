@@ -1,13 +1,16 @@
 // Builds the server as released (decision 0052): kuraa-host (packages/server/src/
 // release.ts: one program, a host or, with `server`, a server, 0099) bundled into
 // one file, with the web client beside it, pandoc.wasm and Typst's (0107, 0113), and
-// Hyperswarm's native parts for every platform it ships on (and libgit2's, where its
-// release is pinned: packages/git-native/build/carry.mjs), in one folder that
-// needs only Node 24 and git; then that folder as an archive and, with the
-// release key, its signature. (Its checksum is the one GitHub lists for it.)
+// Hyperswarm's native parts (and libgit2's, where its release is pinned:
+// packages/git-native/build/carry.mjs), in one folder that needs only Node 24
+// and git; then that folder as an archive for each platform it ships on, with
+// only that platform's native parts (0491), and, with the release key, their
+// signatures. (Their checksums are the ones GitHub lists for them.)
 //
-//   node scripts/build-server.mjs       → dist/server/kuraa-server-<version>.tar.gz
-//                                         (and .sig, with SERVER_SIGNING_KEY)
+//   node scripts/build-server.mjs       → dist/server/kuraa-server-<version>-<platform>-<arch>.tar.gz
+//                                         for each platform, and kuraa-server-<version>.tar.gz with
+//                                         every platform's, for servers before 0491
+//                                         (and .sig for each, with SERVER_SIGNING_KEY)
 //
 // The version is the app's (apps/tauri/package.json). KURAA_UPDATES
 // (github:<owner>/<repo>) is where the server looks for newer releases;
@@ -19,7 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fetchFonts, fetchPandoc, typstCompiler } from './fetch-render-tools.mjs';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from './host-shared.mjs';
@@ -80,7 +83,10 @@ await build({
   platform: 'node',
   target: 'node24',
   format: 'esm',
-  sourcemap: 'linked',
+  // No source map (0491: it was 36 MB, and Node never read it): names kept, as the desktop app's host has them (0280),
+  // so a stack trace in a log still says which functions it went through. Anyone who wants one builds the server.
+  minifyWhitespace: true,
+  minifySyntax: true,
   logLevel: 'warning',
   // The modules it shares with components (0196), each by its exact name: left out, given by kuraa-host.mjs.
   plugins: [nativeAddons, sharedExternal],
@@ -139,8 +145,23 @@ for (const name of ['PROTOCOL', 'MIN_PROTOCOL']) {
 // The Node it needs: a server does not switch to a release its Node cannot run (selfupdate.ts).
 writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: 'kuraa-server', version, type: 'module', private: true, engines: { node: '>=24' } }, null, 2)}\n`);
 
-const archive = join(out, `${name}.tar.gz`);
-execFileSync('tar', ['-czf', archive, '-C', out, name]);
-const bytes = readFileSync(archive);
-if (key) writeFileSync(`${archive}.sig`, `${sign(null, bytes, key).toString('base64')}\n`);
-process.stdout.write(`server: ${archive}${key ? ' (signed)' : given ? ' (not signed yet: to be signed with the key SERVER_PUBLIC_KEY names)' : ' (not signed: no SERVER_SIGNING_KEY)'}${gh ? `, updating from ${gh[1]}` : ', not updating itself (no KURAA_UPDATES)'}\n`);
+// One archive for each platform, its native parts alone (0491: each platform's libgit2 is 3 to 9 MB), the folder in it
+// named as before; and, for servers before 0491, which look for no other, one with every platform's.
+const archives = [];
+const pack = (file, from) => {
+  const archive = join(out, file);
+  execFileSync('tar', ['-czf', archive, '-C', from, name]);
+  if (key) writeFileSync(`${archive}.sig`, `${sign(null, readFileSync(archive), key).toString('base64')}\n`);
+  archives.push(archive);
+};
+pack(`${name}.tar.gz`, out);
+const one = join(out, '.one');
+for (const p of PLATFORMS) {
+  rmSync(one, { recursive: true, force: true });
+  mkdirSync(one);
+  cpSync(dir, join(one, name), { recursive: true, filter: (f) => !f.startsWith(join(dir, 'native') + sep) || f.startsWith(join(dir, 'native', p)) });
+  pack(`${name}-${p}.tar.gz`, one);
+}
+rmSync(one, { recursive: true, force: true });
+for (const a of archives) process.stdout.write(`server: ${a}${key ? ' (signed)' : ''}\n`);
+process.stdout.write(`server: ${key ? 'signed' : given ? 'not signed yet: to be signed with the key SERVER_PUBLIC_KEY names' : 'not signed: no SERVER_SIGNING_KEY'}${gh ? `, updating from ${gh[1]}` : ', not updating itself (no KURAA_UPDATES)'}\n`);

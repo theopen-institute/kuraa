@@ -1,7 +1,8 @@
 // The server as released, updating itself (decision 0052; the server's since 0311: the desktop app has Tauri's
 // updater, and phones never run it).
 //
-// Each release carries kuraa-server-<version>.tar.gz (scripts/build-server.mjs):
+// Each release carries kuraa-server-<version>-<platform>-<arch>.tar.gz for each platform (scripts/build-server.mjs,
+// 0491), and kuraa-server-<version>.tar.gz with every platform's native parts for servers before 0491:
 // the server and the web client in one folder, needing only Node and git. It is
 // signed with the release key (Ed25519; the private key is the release
 // workflow's secret, and the public key is built into every server), and a
@@ -53,8 +54,9 @@ export interface Release {
   checksum: string | null;
 }
 
-/** The archive's name in a release. */
-export const archiveName = (version: string) => `kuraa-server-${version}.tar.gz`;
+/** The archive's name in a release: this platform's (0491), or (`platform` null) the one with every platform's. */
+export const archiveName = (version: string, platform: string | null = `${process.platform}-${process.arch}`) =>
+  platform ? `kuraa-server-${version}-${platform}.tar.gz` : `kuraa-server-${version}.tar.gz`;
 
 /** The latest published release on GitHub (pre-releases are never latest), or null if there is none. */
 export async function latestRelease(repo: string): Promise<Release | null> {
@@ -65,10 +67,12 @@ export async function latestRelease(repo: string): Promise<Release | null> {
   const version = String(body.tag_name ?? '').replace(/^v/, '');
   if (!isVersion(version)) return null;
   const asset = (name: string) => body.assets?.find((a) => a.name === name);
-  const archive = asset(archiveName(version));
-  if (!archive) return null;
+  // This platform's, else (a release before 0491) the one with every platform's.
+  const name = [archiveName(version), archiveName(version, null)].find((n) => asset(n));
+  const archive = name ? asset(name) : undefined;
+  if (!name || !archive) return null;
   const digest = /^sha256:([0-9a-f]{64})$/i.exec(archive.digest ?? '');
-  return { version, archive: archive.browser_download_url, signature: asset(`${archiveName(version)}.sig`)?.browser_download_url ?? null, checksum: digest ? digest[1]! : null };
+  return { version, archive: archive.browser_download_url, signature: asset(`${name}.sig`)?.browser_download_url ?? null, checksum: digest ? digest[1]! : null };
 }
 
 /** The most an archive, and a signature, may be (0112): checked before the signature is, so read with a limit. */
@@ -273,12 +277,15 @@ export function placeVersion(root: string, version: string, running?: string): v
 export async function installArchive(root: string, archive: Buffer, version: string, place = true, running?: string): Promise<void> {
   const tmp = await mkdtemp(join(root, 'versions', '.incoming-'));
   try {
-    const file = join(tmp, archiveName(version));
+    const file = join(tmp, archiveName(version, null));
     await writeFile(file, archive);
     await promisify(execFile)('tar', ['-xzf', file, '-C', tmp]);
     const unpacked = join(tmp, `kuraa-server-${version}`);
     const said = await readFile(join(unpacked, 'VERSION'), 'utf8').catch(() => null);
     if (!existsSync(join(unpacked, 'kuraa-host.mjs')) || said?.trim() !== version) throw new Error('The archive is not the server it says it is');
+    // Another platform's (0491) would not start here: its native parts are not this one's.
+    const native = join(unpacked, 'native');
+    if (existsSync(native) && !existsSync(join(native, `${process.platform}-${process.arch}`))) throw new Error(`The archive is not for this platform (${process.platform}-${process.arch})`);
     // One that needs a newer Node than runs it would not start (the service names this Node): not put in place.
     const needs = nodeNeeded(unpacked);
     const have = Number(process.versions.node.split('.')[0]);

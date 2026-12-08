@@ -1,7 +1,8 @@
-// The main area's panes (docs/decisions/0192-one-page-tabs-and-beside.md, revising 0178 and 0184): one page, a
+// The main area's panes (docs/decisions/0192-one-page-tabs-and-beside.md, revising 0178 and 0184; 0487): one page, a
 // click opening in place of what it shows, Back and Forward to go back; ⌘-click a tab of its own (the strip drawn
-// while there are several); ⌥-click, Open beside or ⌘' a pane beside, never a third; each pane written in, the open
-// document the active pane's; each place as it was left, by Back too; tabs and files dragged; dividers dragged; the
+// while there are several); ⌥-click or Open beside into the pane beside; ⌘' and ⇧⌘' a split right or down; each pane
+// written in, the open document the active pane's; each place as it was left, by Back too; tabs and files dragged to a
+// pane's side or an edge of the whole area; a pane moved by its grip or its menu, two swapped; dividers dragged; the
 // panes as they were after a reload; a deleted file's tabs gone back from, or closed.
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
@@ -21,6 +22,15 @@ const panesNow = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps
 })));
 /** What each pane shows, by its document's title. */
 const titles = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => ps.map((p) => p.querySelector('h1.editor-title')?.textContent ?? ''));
+/** Each pane's title and room, as shares of the main area to a twentieth, top to bottom, left to right. */
+const shape = (page: Page) => page.getByTestId('pane').evaluateAll((ps) => {
+  const area = ps[0]!.parentElement!.getBoundingClientRect();
+  const f = (v: number) => Math.round(v * 20) / 20;
+  return ps.map((p) => {
+    const r = p.getBoundingClientRect();
+    return { title: p.querySelector('h1.editor-title')?.textContent ?? '', x: f((r.left - area.left) / area.width), y: f((r.top - area.top) / area.height), w: f(r.width / area.width), h: f(r.height / area.height) };
+  }).sort((a, b) => a.y - b.y || a.x - b.x);
+});
 
 /** A drag with the mouse, from the middle of one element to a point of another (shares of its box). */
 async function drag(page: Page, from: ReturnType<Page['locator']>, to: ReturnType<Page['locator']>, fx = 0.5, fy = 0.5) {
@@ -38,7 +48,7 @@ async function drag(page: Page, from: ReturnType<Page['locator']>, to: ReturnTyp
   await page.mouse.up();
 }
 
-test('one page: a click in place of what it shows, Back and Forward; ⌘-click a tab; ⌥-click and ⌘\' beside, never a third pane', async ({ page }) => {
+test('one page: a click in place of what it shows, Back and Forward; ⌘-click a tab; ⌥-click beside; ⌘\' and ⇧⌘\' split', async ({ page }) => {
   const folder = `panes-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
   expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones in the harbour.')).status).toBe(201);
@@ -103,14 +113,31 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
   await expect(page).toHaveTitle(/^Boats · /);
   await expect.poll(() => readIn(`${folder}/b.md`), { timeout: 15_000 }).toContain('Little ones in the harbour. Red and blue.');
 
-  // ⌘': the pane beside closed (the one not worked in); again: back as it was, the pane worked in still the one.
-  await page.keyboard.press("ControlOrMeta+'");
+  // The pane beside closed by its ×; ⌘' with one pane: back as it was, the pane worked in still the one (0487).
+  await pane(1).hover();
+  await pane(1).getByTestId('pane-close').click();
   await expect(page.getByTestId('pane')).toHaveCount(1);
   await expect(page.getByTestId('pane-divider')).toHaveCount(0);
+  await pane(0).getByText('Little ones in the harbour.').click();
   await page.keyboard.press("ControlOrMeta+'");
   await expect.poll(() => titles(page)).toEqual(['Boats', 'Cliffs']);
   await expect(page).toHaveTitle(/^Boats · /);
-  await page.keyboard.press("ControlOrMeta+'");
+  // ⇧⌘': the pane worked in split down, what it shows again below it; still the one worked in.
+  await page.keyboard.press("ControlOrMeta+Shift+'");
+  await expect.poll(() => shape(page)).toEqual([
+    { title: 'Boats', x: 0, y: 0, w: 0.5, h: 0.5 },
+    { title: 'Cliffs', x: 0.5, y: 0, w: 0.5, h: 1 },
+    { title: 'Boats', x: 0, y: 0.5, w: 0.5, h: 0.5 },
+  ]);
+  await expect(page).toHaveTitle(/^Boats · /);
+  await expect(page.getByTestId('pane-divider')).toHaveCount(2);
+  // Its grip's menu closes it; the ×, the pane beside: one again.
+  await pane(2).hover();
+  await pane(2).getByTestId('pane-grip').click();
+  await page.getByTestId('pane-menu:close').click();
+  await expect.poll(() => titles(page)).toEqual(['Boats', 'Cliffs']);
+  await pane(1).hover();
+  await pane(1).getByTestId('pane-close').click();
   await expect.poll(() => titles(page)).toEqual(['Boats']);
 
   // Open beside, from a file's menu; then a tab's menu moves a tab to the other side.
@@ -227,8 +254,8 @@ test('tabs and files dragged into a pane or to a new pane beside; dividers dragg
   // A tab to the pane's right side: a new pane there, with it.
   await drag(page, page.getByTestId(`tab:${folder}/b.md`), pane(0).locator('.pane-body'), 0.95, 0.5);
   await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Arrival*'] }, { active: true, tabs: ['Boats*'] }]);
-  // With two, a file dragged to a pane's side goes into it: never a third pane.
-  await drag(page, page.getByTestId(`file:${folder}/c.md`), pane(1).locator('.pane-body'), 0.95, 0.5);
+  // A file dragged to a pane's middle goes into it, in a tab of its own.
+  await drag(page, page.getByTestId(`file:${folder}/c.md`), pane(1).locator('.pane-body'));
   await expect.poll(() => panesNow(page)).toEqual([{ active: false, tabs: ['Arrival*'] }, { active: true, tabs: ['Boats', 'Cliffs*'] }]);
   await expect(page.getByTestId('pane-divider')).toHaveCount(1);
   // A tab into another pane's middle: moved there.
@@ -260,4 +287,71 @@ test('tabs and files dragged into a pane or to a new pane beside; dividers dragg
   await expect.poll(() => titles(page)).toEqual(['Boats', 'Boats']);
   expect((await api(`/api/files?path=${encodeURIComponent(`${folder}/b.md`)}`, { method: 'DELETE' })).ok).toBe(true);
   await expect.poll(() => panesNow(page), { timeout: 15_000 }).toEqual([{ active: true, tabs: ['Arrival*', 'Cliffs'] }]);
+});
+
+test('panes of any shape (0487): split down and along an edge by dragging; a pane moved by its grip and its menu; two swapped; as it was after a reload', async ({ page }) => {
+  const folder = `panes-shape-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/a.md`, 'Arrival', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/b.md`, 'Boats', 'Little ones.')).status).toBe(201);
+  expect((await doc(`${folder}/c.md`, 'Cliffs', 'High and white.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const pane = (i: number) => page.getByTestId('pane').nth(i);
+  const area = page.getByTestId('panes');
+  await page.getByTestId(`file:${folder}/a.md`).click();
+  await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
+  // No grip, nor ×, with one pane.
+  await expect(page.getByTestId('pane-grip')).toHaveCount(0);
+
+  // A file dragged to the foot of the only pane: a pane below it.
+  await drag(page, page.getByTestId(`file:${folder}/b.md`), pane(0).locator('.pane-body'), 0.1, 0.97);
+  await expect.poll(() => shape(page)).toEqual([
+    { title: 'Arrival', x: 0, y: 0, w: 1, h: 0.5 },
+    { title: 'Boats', x: 0, y: 0.5, w: 1, h: 0.5 },
+  ]);
+  // A file dragged to the right edge of the whole area: a pane all down that side.
+  await drag(page, page.getByTestId(`file:${folder}/c.md`), area, 0.995, 0.25);
+  await expect.poll(() => shape(page)).toEqual([
+    { title: 'Arrival', x: 0, y: 0, w: 0.5, h: 0.5 },
+    { title: 'Cliffs', x: 0.5, y: 0, w: 0.5, h: 1 },
+    { title: 'Boats', x: 0, y: 0.5, w: 0.5, h: 0.5 },
+  ]);
+
+  // Boats, by its grip, to the top edge of the whole area: along all of the top, the others below it.
+  await pane(1).hover();
+  await drag(page, pane(1).getByTestId('pane-grip'), area, 0.1, 0.01);
+  await expect.poll(() => shape(page)).toEqual([
+    { title: 'Boats', x: 0, y: 0, w: 1, h: 0.5 },
+    { title: 'Arrival', x: 0, y: 0.5, w: 0.5, h: 0.5 },
+    { title: 'Cliffs', x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
+  ]);
+  // Its editor stayed as it was: written in still.
+  await pane(1).getByText('Little ones.').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Moored.');
+  await expect.poll(() => readIn(`${folder}/b.md`), { timeout: 15_000 }).toContain('Little ones. Moored.');
+
+  // Cliffs, by its grip's menu, to the left of the window.
+  await pane(2).hover();
+  await pane(2).getByTestId('pane-grip').click();
+  await page.getByTestId('pane-menu:edge-left').click();
+  await expect.poll(() => shape(page)).toEqual([
+    { title: 'Cliffs', x: 0, y: 0, w: 0.5, h: 1 },
+    { title: 'Boats', x: 0.5, y: 0, w: 0.5, h: 0.5 },
+    { title: 'Arrival', x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
+  ]);
+
+  // Arrival dropped on Cliffs' middle: the two swap places.
+  await pane(0).hover();
+  await drag(page, pane(0).getByTestId('pane-grip'), pane(2).locator('.pane-body'));
+  const swapped = [
+    { title: 'Arrival', x: 0, y: 0, w: 0.5, h: 1 },
+    { title: 'Boats', x: 0.5, y: 0, w: 0.5, h: 0.5 },
+    { title: 'Cliffs', x: 0.5, y: 0.5, w: 0.5, h: 0.5 },
+  ];
+  await expect.poll(() => shape(page)).toEqual(swapped);
+
+  // Reloaded: as it was.
+  await page.reload();
+  await expect(page.locator('h1.editor-title')).toHaveCount(3);
+  await expect.poll(() => shape(page)).toEqual(swapped);
 });

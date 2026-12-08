@@ -255,10 +255,9 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .pane-divider:hover::before, .pane-divider.dragging::before, .pane-divider:focus-visible::before { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* While one is dragged, the text either side is not chosen by the pointer. */
 .panes-area:has(.pane-divider.dragging) { user-select: none; }
-/* Where a drop would land: the pane, or the half of it a new pane would take. */
-.drop-zone { position: absolute; z-index: 30; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--r-6); inset: 4px; transition: inset 0.12s; }
-.drop-zone.left { right: 50%; }
-.drop-zone.right { left: 50%; }
+/* Where a drop would land (0487): the room what is dragged would take there, over the main area, one at a time. */
+.drop-zone { position: absolute; z-index: 30; pointer-events: none; transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s; }
+.drop-zone::before { content: ''; position: absolute; inset: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--r-6); }
 @media (prefers-reduced-motion: reduce) { .drop-zone { transition: none; } }
 
 /* A pane's tabs, along its top (0178): quiet, the one shown marked; the active pane's marked more. A finger's height on
@@ -296,6 +295,9 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 /* Its ×, at its top right beside the ⋯, as the pane is pointed at. */
 .pane-close { position: absolute; top: 8px; right: 48px; z-index: 16; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-17); line-height: 1; opacity: 0; transition: opacity 0.15s; }
 .pane-group:hover .pane-close, .pane-close:focus-visible { opacity: 1; }
+/* A pane's grip (0487), beside its ×: dragged, the pane moved; pressed, its menu. */
+.pane-grip { right: 76px; cursor: grab; }
+.pane-grip:active { cursor: grabbing; }
 @media (hover: hover) { .pane-close:hover { color: var(--text); background: var(--selected); border-color: var(--border); } }
 .pane-close:active { color: var(--text); background: var(--selected); border-color: var(--border); }
 @media (prefers-reduced-motion: reduce) { .pane-close { transition: none; } }
@@ -487,6 +489,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
   /* The document's menu as a phone's: its lines as the context menu's. */
   .document-menu .menu-item { font-size: var(--fs-15); }
   .document-menu-button { top: 2px; right: 4px; }
+  .pane-grip { right: 94px; }
   .settings-nav .settings-tab { min-width: 44px; }
   /* A small round (?) drawn as it is, its target a finger's: the press reaches it from around. */
   .help-tip-button { position: relative; }

@@ -266,13 +266,19 @@ or one less) and two or more show together as one text, a folder chosen with all
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
 place, and **‹** at its top left (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it.
 **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several; **⌥-click** (Alt-click),
-or **Open beside** on a document's menu, opens it in a **pane beside**, two side by side at most; ⌘' (Ctrl+') opens or
-closes the pane beside. In the desktop app ⌘W (Ctrl+W) closes the tab you are in, as **File › Close this tab** does, and the
-window only once no tab is left; ⇧⌘W closes the window meanwhile. In another of its windows (Updates) ⌘W closes that window. Drag tabs, or documents from the file tree, into a pane, or to a side of the only one for a pane
-beside it; drag the divider between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
+or **Open beside** on a document's menu, opens it in the **pane beside**, or a new one at the right. **⌘'** (Ctrl+') splits
+the pane you are in to the right, **⇧⌘'** below it (with one pane, ⌘' brings back the pane you last closed); so do **Split
+right** and **Split down** on a tab's menu, and, by name in Go to file, **Split the window right** and **down**, a pane
+along all of that side. With several panes, pointing at one shows its **×** and a **grip** (⠿) beside it: drag the grip to
+move the pane to a side of another, to an edge of the window, or onto another to swap the two; click it for its menu
+(split it, move it to a side of the window, close it). Panes are split and moved only where each keeps room to be used
+([0487](../decisions/0487-panes-of-any-shape.md)). In the desktop app ⌘W (Ctrl+W) closes the tab you are in, as **File › Close this tab** does, and the
+window only once no tab is left; ⇧⌘W closes the window meanwhile. In another of its windows (Updates) ⌘W closes that window. Drag tabs, or documents from the file tree, into a pane, to any side of one for a new pane
+there, or to an edge of the window for a pane along all of it; drag the dividers between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
 panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),
-[0192](../decisions/0192-one-page-tabs-and-beside.md)). In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
+[0192](../decisions/0192-one-page-tabs-and-beside.md)). Where the window is too narrow for two, the panes' tabs are in
+one; widened again, the panes come back as they were. In **Go to file** (⌘P), `>` (or ⇧⌘P) lists every command by
 name, with its keys.
 
 ## Corkboard and outline

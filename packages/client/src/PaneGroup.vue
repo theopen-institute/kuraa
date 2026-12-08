@@ -4,6 +4,7 @@
 // editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
 // page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
+import { onBeforeUnmount } from 'vue';
 import type { FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
 import type { OpenDocument, OpenIn } from '@kuraa-writer/page-kit';
@@ -86,7 +87,10 @@ export interface PaneGroupApp {
   showTab: (group: string, tab: string) => void;
   closeTab: (group: string, tab: string) => void;
   tabMenu: (group: string, tab: string, at: { x: number; y: number }) => void;
-  toggleBeside: () => void;
+  /** A pane split right or down (0487: the strip's button, ⌥ for down). */
+  splitPane: (side: 'right' | 'down', group?: string) => void;
+  /** A pane's menu (0487: its grip pressed), at a place. */
+  paneMenu: (group: string, at: { x: number; y: number }) => void;
   /** A new document in a new tab of this pane (0343, 0352: the tabs' ＋). */
   newTab: (group: string) => void;
   /** A document chosen to open in a new tab of `group` (＋ held). */
@@ -113,12 +117,25 @@ export interface PaneGroupApp {
   editorSettings: () => void;
 }
 
-defineProps<{
+const props = defineProps<{
   v: PaneView;
   /** How many panes there are. */
   count: number;
   app: PaneGroupApp;
 }>();
+
+/** Its grip made to drag the pane by (0487), while it is drawn. */
+let gripDown: (() => void) | null = null;
+let gripAt: HTMLElement | null = null;
+function gripRef(el: unknown) {
+  const e = el instanceof HTMLElement ? el : null;
+  if (e === gripAt) return;
+  gripDown?.();
+  gripDown = null;
+  gripAt = e;
+  if (e) gripDown = props.app.drops.grip(e, () => props.v.id);
+}
+onBeforeUnmount(() => gripDown?.());
 </script>
 
 <template>
@@ -144,28 +161,40 @@ defineProps<{
       @show="(t) => app.showTab(v.id, t)"
       @close="(t) => app.closeTab(v.id, t)"
       @menu="(t, at) => app.tabMenu(v.id, t, at)"
-      @beside="app.toggleBeside"
+      @beside="(down) => app.splitPane(down ? 'down' : 'right', v.id)"
       @add="app.newTab(v.id)"
       @pick="app.pickTab(v.id)"
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">
-      <!-- With two panes (0192): this one closed, at its top right, as it is pointed at (⌘' closes the one not worked in). -->
-      <button
-        v-if="count > 1"
-        type="button"
-        class="pane-close"
-        :title="S.panes.closePane"
-        :aria-label="S.panes.closePane"
-        data-testid="pane-close"
-        @click="app.closePane(v.id)"
-      >×</button>
+      <!--
+        With several panes (0192, 0487): at its top right, as it is pointed at, its grip (dragged, the pane moved; pressed,
+        its menu) and its × (this one closed).
+      -->
+      <template v-if="count > 1">
+        <button
+          :ref="gripRef"
+          type="button"
+          class="pane-close pane-grip"
+          :title="S.panes.gripTip"
+          :aria-label="S.panes.grip"
+          aria-haspopup="menu"
+          data-testid="pane-grip"
+          @click="(e) => { const b = (e.currentTarget as HTMLElement).getBoundingClientRect(); app.paneMenu(v.id, { x: b.left, y: b.bottom }); }"
+        ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="currentColor"><circle cx="5.5" cy="3.5" r="1.25" /><circle cx="10.5" cy="3.5" r="1.25" /><circle cx="5.5" cy="8" r="1.25" /><circle cx="10.5" cy="8" r="1.25" /><circle cx="5.5" cy="12.5" r="1.25" /><circle cx="10.5" cy="12.5" r="1.25" /></g></svg></button>
+        <button
+          type="button"
+          class="pane-close"
+          :title="S.panes.closePane"
+          :aria-label="S.panes.closePane"
+          data-testid="pane-close"
+          @click="app.closePane(v.id)"
+        >×</button>
+      </template>
       <!-- Back and forward in its tab (0192), at its top left, while there is somewhere to go. -->
       <nav v-if="(v.back || v.forward) && !v.pane.viewing" class="pane-history" :aria-label="S.panes.history" data-testid="pane-history">
         <button type="button" :disabled="!v.back" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="app.goTab(-1, v.id)">‹</button>
         <button type="button" :disabled="!v.forward" :title="`${S.panes.forward} (${keyLabel(APP_KEYS.forward)})`" :aria-label="S.panes.forward" data-testid="pane-forward" @click="app.goTab(1, v.id)">›</button>
       </nav>
-      <!-- Where a drop would land: this pane, or a new one at its side. -->
-      <div v-if="app.drops.zone.value?.group === v.id" :class="['drop-zone', app.drops.zone.value.side]" data-testid="drop-zone" />
       <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
       <div v-if="v.tab?.kind === 'folder' && app.ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => app.folderScrolled(v.id, e)">
         <FeatureMount :key="v.tab.id + '|' + v.tab.view + '|' + v.tab.folder + '|' + (v.tab.paths?.join('\n') ?? '')" class="folder-view" testid="folder-view" :mount="v.folderMount" />

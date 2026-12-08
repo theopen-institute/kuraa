@@ -1,6 +1,7 @@
 # 0192 · One page, tabs by ⌘, two side by side, and each command where it belongs
 
-**Status: built.** Revises [0178](0178-panes-and-tabs.md) and [0184](0184-tabs-only-when-there-are-several.md)
+**Status: built** (its two side by side and ⌘' opening or closing the pane beside revised by
+[0487](0487-panes-of-any-shape.md): panes of any shape, ⌘' and ⇧⌘' splits, a grip to move a pane). Revises [0178](0178-panes-and-tabs.md) and [0184](0184-tabs-only-when-there-are-several.md)
 (how panes and tabs are opened), [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) (an item's PDF), [0147](0147-documents-in-documents.md)
 (where Split, Merge and New document inside are offered), [0150](0150-files-chosen-together.md) (the keys that choose
 files together) and the document's ⋯ menu ([0065](0065-no-menu.md), [0094](0094-word-counts-and-document-details.md)); does

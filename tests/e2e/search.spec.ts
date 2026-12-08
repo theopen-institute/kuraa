@@ -150,7 +150,7 @@ test('search narrows by properties, showing the conditions as read and each file
   await expect(panel.getByTestId('search-summary')).toHaveText('Type what it is to be after the colon.');
 });
 
-test('search shows a set’s property by its name, found by its words, its key typed (0533)', async ({ page }) => {
+test('search shows a set’s property by its name, found by its words, its key typed (0534)', async ({ page }) => {
   const id = Date.now().toString(36);
   const key = `importance-to-mateo-${id}`;
   const folder = `runs/named-${id}`;
@@ -160,7 +160,7 @@ test('search shows a set’s property by its name, found by its words, its key t
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: a, content: `---\ntitle: Named ${id}\n${key}: High\n---\n\nGulls.\n` }) })).status).toBe(201);
 
   await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
-  await expect(page.getByTestId(`file:${a}`)).toBeVisible();
+  await expect(page.getByTestId(`folder:${folder}`)).toBeVisible();
   await page.keyboard.press(`${MOD}+Shift+F`);
   const input = page.getByTestId('search-input');
   const panel = page.getByTestId('search-panel');

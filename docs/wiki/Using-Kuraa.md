@@ -453,7 +453,9 @@ typed, and the text of PDFs, read in the background and kept on this device, a r
 [0213](../decisions/0213-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by
 properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modified:7d`, `by:ana`, `in:chapters`, `-label:red`,
 [0203](../decisions/0203-search-by-properties.md), suggested as they are typed, and listed while nothing is
-([0217](../decisions/0217-search-suggests-properties.md)), and by what other components add: an annotation's code
+([0217](../decisions/0217-search-suggests-properties.md)), a set's property shown by its name and found by any of its
+words, though its key is what is typed (*Importance to Mateo* for `importance-to-mateo:`,
+[0534](../decisions/0534-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
 (`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
 condition ([0220](../decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](../decisions/0042-search.md),

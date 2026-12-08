@@ -526,11 +526,10 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   const editor = page.getByTestId('editor');
   await expect(editor).toContainText('The Alder text.');
 
-  // One tab: no strip (0406), no pane beside.
+  // One tab: no strip (0406).
   const strip = page.locator('.pane-group.active .tab-strip');
   const tabs = page.locator('.pane-group.active [role="tab"]');
   await expect(strip).toBeHidden();
-  await expect(page.getByTestId('pane-beside')).toHaveCount(0);
 
   // A file's menu: a new tab, nothing beside; the strip shown then, a finger's height, ＋ at its right.
   const menu = page.getByTestId('context-menu');
@@ -578,7 +577,8 @@ test('tabs where one pane is seen at a time (0343, 0406): none with one, as on a
   // still shown; room again, two again.
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 1200, height: 800 });
-  await page.getByTestId('pane-beside').tap();
+  await press(page, page.getByTestId(`tab:${b}`), 700);
+  await menu.getByTestId('tab-menu:split-right').tap();
   await expect(page.getByTestId('pane')).toHaveCount(2);
   // The pane beside made the one worked in (it opens keeping the first so), and Dogwood opened there.
   const besidePane = page.getByTestId('pane').nth(1);

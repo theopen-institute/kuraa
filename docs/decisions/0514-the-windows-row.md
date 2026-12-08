@@ -45,6 +45,14 @@ row they are always drawn, each greyed while there is nowhere to go that way, an
 and the tabs after them keep their place. A pane's own, with several panes, still float over its document only while
 there is somewhere to go (0192): they have no tabs beside them to move.
 
+### No split button after the tabs
+
+And of the button after the last tab that split the pane right (0489): *"It seems to split the screen but adds a
+currently unopened file? I don't think I want that."* With one pane it brought back the tabs of the pane last closed,
+which looked like a file opened from nowhere. It is gone, from the row and from a pane's own strip: the pane is split
+from a tab's menu (**Split right**, **Split down**), by ⌘' and ⇧⌘', by Open beside or ⌥-click, and by dragging a tab to
+a side, as before.
+
 ### What waits for you
 
 The space between the window's buttons and navigation's button is left empty, to drag the window by, but for one quiet

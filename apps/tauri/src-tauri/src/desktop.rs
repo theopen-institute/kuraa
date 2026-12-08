@@ -325,6 +325,9 @@ fn download(app: &AppHandle, event: DownloadEvent) -> bool {
             let name = destination.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "download".into());
             match taking_in(&name) {
                 Ok(at) => {
+                    // Said once the webview has made it a download (here, and not before): a test begins another only
+                    // then, as one begun sooner takes the place of this one in WebKit (tauri.spec.ts, 0446).
+                    shell::log(app, format!("[tauri] taking in a download: {name}"));
                     taken_in().entry(url.to_string()).or_default().push_back(at.clone());
                     *destination = at;
                     true

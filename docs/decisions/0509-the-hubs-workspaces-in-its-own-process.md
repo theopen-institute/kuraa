@@ -55,3 +55,11 @@ closes, as it did its tunnels.
 ## Not tried
 
 On a phone itself: the Bare tests run Bare on a computer.
+
+## Tried on the phone (iOS Simulator, 2026-12-08)
+
+The iOS app built for the Simulator (iOS 27), two workspaces and your settings open in its hub: the hub's port alone
+answers HTTP, as built. But each workspace still listened on a loopback port of its own: the git bridge
+(`peers/bridge.ts`), through which the git program fetches from `kuraa://` remotes, which a phone, where no program
+starts, never runs. It is not started where no program starts (`programsHere`), so the phone's hub listens on its one
+port and, for the workspaces' devices together, the one TCP port they take connections on (tcp.ts).

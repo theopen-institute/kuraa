@@ -298,7 +298,8 @@ export function queryString(query: unknown): string {
 /** A query as the host reads it for a schema: each name's value, or its values where it is given more than once. */
 export function queryObject(q: URLSearchParams): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = {};
-  for (const k of new Set(q.keys())) {
+  // Its names by iterating it, not keys(): Bare's URLSearchParams (bare-url, a phone's host) has no keys().
+  for (const k of new Set(Array.from(q, ([name]) => name))) {
     const all = q.getAll(k);
     out[k] = all.length > 1 ? all : all[0]!;
   }

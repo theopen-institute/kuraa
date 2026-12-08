@@ -10,7 +10,7 @@
 // apart, and Settings… at their foot, with them (0429, in place of the sidebar's ⚙).
 // A host of one folder shows just that one. A workspace still opening says so, and one whose folder a
 // cloud storage service keeps says which (0103).
-// Below the workspaces, in the same group (0493: no divider between them, through Add a workspace…), those you are in
+// Below the workspaces, in the same group (0500: no divider between them, through Add a workspace…), those you are in
 // that another computer of yours holds and this one does not (0376),
 // each opened here when chosen: copied from that computer, asked first. Nothing is copied unasked. One whose computers
 // are all offline has an icon after its words saying so (0480); under them, while your settings are still arriving
@@ -97,7 +97,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ...(keys ? { keys } : {}),
       };
     }),
-    // Yours, on your other computers (0376): only where workspaces may be added here; no divider above them (0493).
+    // Yours, on your other computers (0376): only where workspaces may be added here; no divider above them (0500).
     ...(s.canAdd ? (s.elsewhere ?? []).map((w): ContextItem => {
       const status = offlineStatus(w, s.computers, at);
       return {

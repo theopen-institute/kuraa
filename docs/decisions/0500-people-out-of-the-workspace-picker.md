@@ -1,4 +1,4 @@
-# 0493 · The people signed in: not in the workspace picker, in Settings › You
+# 0500 · The people signed in: not in the workspace picker, in Settings › You
 
 > Asked by the owner (2026-12-08): *"Don't show user lists in the workspace picker. Access to that should be in the top
 > menu and settings only."*

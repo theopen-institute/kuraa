@@ -57,7 +57,7 @@ describe('the workspaces menu', () => {
     expect(pressed).toEqual(['b', 'a']);
   });
 
-  it('offers, below them in the same group (0493: no divider), your workspaces on your other computers (0376), each copied here when chosen; none where nothing may be added', () => {
+  it('offers, below them in the same group (0500: no divider), your workspaces on your other computers (0376), each copied here when chosen; none where nothing may be added', () => {
     const opened: string[] = [];
     const elsewhere = [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook', 'iPhone'] }];
     const items = menu([], { elsewhere, opened });
@@ -99,7 +99,7 @@ describe('the workspaces menu', () => {
     expect(items.indexOf(line)).toBe(workspaces.length + 1);
     expect(line).toMatchObject({ label: note, disabled: true, note: true });
     expect(line.divided).toBeFalsy();
-    // With none offered, still no divider: one group from the first workspace through Add a workspace… (0493).
+    // With none offered, still no divider: one group from the first workspace through Add a workspace… (0500).
     expect(menu([], { elsewhereNote: note }).find((i) => i.testid === 'workspace-yours-note')!.divided).toBeFalsy();
     expect(menu([], { elsewhere, elsewhereNote: note, canAdd: false }).some((i) => i.testid === 'workspace-yours-note')).toBe(false);
   });

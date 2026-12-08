@@ -64,9 +64,6 @@ export const S = {
   folderOrder: 'Folder order',
   sortHeader: (name: string) => `Sort by ${name}`,
   // Sort (0175).
-  sortWord: 'By',
-  sortField: 'Sort by',
-  sortOrder: 'Order',
   /** Which way a sort goes, as its kind of value reads: ascending, then descending. */
   orderWords: (kind: FilterKind): [string, string] =>
     kind === 'date' ? ['Oldest first', 'Newest first'] : kind === 'number' ? ['Lowest first', 'Highest first'] : kind === 'checkbox' ? ['Unchecked first', 'Checked first'] : ['A → Z', 'Z → A'],
@@ -77,9 +74,6 @@ export const S = {
   and: 'and',
   addFilter: '＋ Add a filter',
   removeFilter: 'Remove this filter',
-  closeFilters: 'Close filters',
-  closeSort: 'Close sort',
-  closeColumns: 'Close columns',
   filterValue: 'Value',
   ops: {
     checked: 'is checked',

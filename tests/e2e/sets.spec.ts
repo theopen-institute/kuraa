@@ -72,6 +72,11 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.getByTestId(`set-check:${folder}/milk.md:done`)).not.toBeChecked();
   expect(readIn(`${folder}/milk.md`)).not.toContain('done');
 
+  // The columns drop down over the list (0532): Escape closes them, the Columns button again for it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('set-columns')).toHaveCount(0);
+  await expect(page.getByTestId('set-columns-toggle')).toHaveAttribute('aria-expanded', 'false');
+
   // Checked: into its header, the field alone.
   await page.getByTestId(`set-check:${folder}/milk.md:done`).check();
   await expect.poll(() => withoutId(readIn(`${folder}/milk.md`))).toBe('---\ntitle: Buy milk\ndue: 2026-12-02\ndone: true\n---\n\nSemi-skimmed, **two** litres.\n');
@@ -81,8 +86,14 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
 
   // Done said to finish a document (0165): both checked, both faint; hidden from the list's foot, and shown again.
   await expect(page.getByTestId('set-finished')).toHaveCount(0);
+  await page.getByTestId('set-columns-toggle').click();
+  await expect(page.getByTestId('set-columns-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await page.getByTestId('set-column-open:done').click();
   await page.getByTestId('set-column-finishes:done').check();
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    default: false\n    finishes: true\n');
+  // A press on the list outside them closes them.
+  await page.getByTestId('set-title').click();
+  await expect(page.getByTestId('set-columns')).toHaveCount(0);
   await expect(page.getByTestId(`set-row:${folder}/milk.md`)).toHaveClass(/\bsets-row-finished\b/);
   await expect(page.getByTestId('set-finished')).toContainText('2 finished');
   await page.getByTestId('set-finished-toggle').click();
@@ -93,6 +104,8 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('hideFinished');
   // Not said any more: nothing finished, nothing to hide.
+  await page.getByTestId('set-columns-toggle').click();
+  await page.getByTestId('set-column-open:done').click();
   await page.getByTestId('set-column-finishes:done').uncheck();
   await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bsets-row-finished\b/);
   await expect(page.getByTestId('set-finished')).toHaveCount(0);
@@ -167,13 +180,17 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
     expect(new Set([at, ...all]).size, `${head} lined up`).toBe(1);
   }
 
-  // Only what is not done, soonest first: kept in the set's file.
+  // Only what is not done, soonest first: kept in the set's file. Filter dropped down in the columns' place.
   await page.getByTestId('set-filter-toggle').click();
+  await expect(page.getByTestId('set-columns')).toHaveCount(0);
   await page.getByTestId('set-filter-add').click();
   await page.getByTestId('set-filter-op:0').selectOption('unchecked');
   await expect.poll(rowsIn(page)).toBe('call-the-plumber.md');
   await page.getByTestId('set-filter-remove:0').click();
   await expect.poll(rowsIn(page)).toBe('milk.md call-the-plumber.md report.md');
+  // Its button again closes it.
+  await page.getByTestId('set-filter-toggle').click();
+  await expect(page.getByTestId('set-filters')).toHaveCount(0);
   // Dragged, while no sort is chosen (0161): Call the plumber onto the top of Buy milk's row, above it, kept in the
   // folder's order.
   await page.getByTestId(`set-row:${folder}/call-the-plumber.md`).dragTo(page.getByTestId(`set-row:${folder}/milk.md`), { sourcePosition: { x: 2, y: 6 }, targetPosition: { x: 2, y: 2 } });
@@ -182,30 +199,38 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await page.getByTestId('set-head:due').click();
   await expect.poll(rowsIn(page)).toBe('report.md milk.md call-the-plumber.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    sort:\n      key: due\n      order: ascending\n');
-  // The same sort in the toolbar's Sort (0175): the other way, said as dates read (Call the plumber, with no date,
-  // last either way); by the title; then the folder's order again, as arranged.
+  // The same sort in the toolbar's Sort, a menu (0175, 0532): the other way, said as dates read (Call the plumber, with
+  // no date, last either way); by the title; then the folder's order again, as arranged.
+  const sortMenu = page.getByTestId('context-menu');
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort · Due ▲');
   await page.getByTestId('set-sort-toggle').click();
-  await expect(page.getByTestId('set-sort-key')).toHaveValue('due');
-  await expect(page.getByTestId('set-sort-order').locator('option')).toHaveText(['Oldest first', 'Newest first']);
-  await page.getByTestId('set-sort-order').selectOption('descending');
+  await expect(sortMenu.getByTestId('set-sort-key:due')).toHaveAttribute('aria-checked', 'true');
+  await expect(sortMenu.getByTestId('set-sort-order:ascending')).toHaveText(/Oldest first/);
+  await expect(sortMenu.getByTestId('set-sort-order:descending')).toHaveText(/Newest first/);
+  await sortMenu.getByTestId('set-sort-order:descending').click();
+  await expect(sortMenu).toHaveCount(0);
+  await expect(page.getByTestId('set-sort-toggle')).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(rowsIn(page)).toBe('milk.md report.md call-the-plumber.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('    sort:\n      key: due\n      order: descending\n');
-  await page.getByTestId('set-sort-key').selectOption('title');
-  await expect(page.getByTestId('set-sort-order').locator('option')).toHaveText(['A → Z', 'Z → A']);
-  await expect(page.getByTestId('set-sort-order')).toHaveValue('descending');
+  await page.getByTestId('set-sort-toggle').click();
+  await sortMenu.getByTestId('set-sort-key:title').click();
   await expect.poll(rowsIn(page)).toBe('report.md call-the-plumber.md milk.md');
-  await page.getByTestId('set-sort-key').selectOption('');
-  await expect(page.getByTestId('set-sort-order')).toHaveCount(0);
+  await page.getByTestId('set-sort-toggle').click();
+  await expect(sortMenu.getByTestId('set-sort-order:ascending')).toHaveText(/A → Z/);
+  await expect(sortMenu.getByTestId('set-sort-order:descending')).toHaveAttribute('aria-checked', 'true');
+  await sortMenu.getByTestId('set-sort-key:').click();
   await expect.poll(rowsIn(page)).toBe('call-the-plumber.md milk.md report.md');
   await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toContain('sort:');
   await expect(page.getByTestId('set-sort-toggle')).toHaveText('Sort');
-  // Closed by the × in its upper right, as its toolbar button closes it.
-  await page.getByTestId('set-sort-close').click();
-  await expect(page.getByTestId('set-sort')).toHaveCount(0);
-  await expect(page.getByTestId('set-sort-toggle')).toHaveAttribute('aria-expanded', 'false');
+  // No sort: no way to choose which way.
+  await page.getByTestId('set-sort-toggle').click();
+  await expect(sortMenu.getByTestId('set-sort-key:')).toHaveAttribute('aria-checked', 'true');
+  await expect(sortMenu.getByTestId('set-sort-order:ascending')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sortMenu).toHaveCount(0);
 
   // Due taken away: the column gone, every document's field as it was.
+  await page.getByTestId('set-columns-toggle').click();
   await page.getByTestId('set-column-open:due').click();
   await page.getByTestId('set-column-remove:due').click();
   await expect(page.getByTestId(`set-field:${folder}/milk.md:due`)).toHaveCount(0);
@@ -213,8 +238,8 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   expect(readIn(`${folder}/milk.md`)).toContain('due: 2026-12-02');
   // Done still before the title.
   expect(readIn(`${folder}/.kuraa-set.yml`)).toContain('    titleAt: 1\n');
-  // Columns closed by its ×, as Sort's is.
-  await page.getByTestId('set-columns-close').click();
+  // Columns closed by its button again.
+  await page.getByTestId('set-columns-toggle').click();
   await expect(page.getByTestId('set-columns')).toHaveCount(0);
 
   // A document opened from its row; the folder clicked again shows its list, not the corkboard.
@@ -287,6 +312,8 @@ test('a box checked while a list asked for before it is on its way: the list, an
   await page.route('**/api/documents/header', (route) => {
     header.send = () => route.continue();
   });
+  // The columns, dropped down over the list (0532), closed first.
+  await page.keyboard.press('Escape');
   await box.check();
   await expect.poll(() => !!header.send).toBe(true);
   await letGo();
@@ -308,7 +335,7 @@ test('a set left without columns opens again as its list, its columns not opened
   await page.getByTestId('context:make-set').click();
   // Just made: its columns open, to choose them; closed with none chosen.
   await expect(page.getByTestId('set-columns')).toBeVisible();
-  await page.getByTestId('set-columns-close').click();
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('set-columns')).toHaveCount(0);
 
   // The page opened again and the set with it: its list, the columns behind their button.

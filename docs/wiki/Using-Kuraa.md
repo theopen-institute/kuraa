@@ -360,12 +360,14 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 (its settings kept: still under the title, filtered and sorted by), click one for its settings (its name, kind,
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
-every condition holds for, and a column's heading sorts by it. Click a document's title to open it; **Open in**,
+every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
+column's heading sorts by it too. Click a document's title to open it; **Open in**,
 beside Sort, says where: as a **Page** (in place of the set), or in a **Side peek** or a **Centre peek** over it
 ([0490](../decisions/0490-peeks-over-the-page.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To
 change a title, click the ✎ that shows at its right as you point at it
-([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Each of these boxes closes from its
-button again or from the × in its upper right. The set is kept in the folder's
+([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
+buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again
+([0532](../decisions/0532-a-sets-toolbar-drops-down.md)). The set is kept in the folder's
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 

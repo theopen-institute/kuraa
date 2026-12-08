@@ -394,6 +394,8 @@ export interface LinkInfo {
   /** For one person: the first device it lets in uses it up. */
   once: boolean;
   state: 'active' | 'expired' | 'revoked' | 'used';
+  /** used: the name of whom it let in, where known. */
+  by?: string;
 }
 
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
@@ -1313,13 +1315,21 @@ export class Peers {
   async links(): Promise<LinkInfo[]> {
     const revoked = await this.node.identity.revokedLinks();
     const used = await this.node.identity.usedLinks();
-    return (await this.node.identity.links()).map((l) => ({
-      id: l.id,
-      created: l.created,
-      expires: l.expires,
-      once: !!l.once,
-      state: used.includes(l.id) ? 'used' : revoked.includes(l.id) ? 'revoked' : l.expires && l.expires < Date.now() ? 'expired' : 'active',
-    }));
+    // Whom a link for one person let in, by name, as the policy says (where it has their join yet).
+    const { policy } = await this.node.policy();
+    const names = new Map([...(await this.node.identity.people()).map((p) => [p.key, p.name] as const), ...(await this.node.identity.serverNames())]);
+    return (await this.node.identity.links()).map((l) => {
+      const who = policy.usedBy.get(l.id);
+      const by = who ? names.get(who) : undefined;
+      return {
+        id: l.id,
+        created: l.created,
+        expires: l.expires,
+        once: !!l.once,
+        state: used.includes(l.id) || who ? 'used' : revoked.includes(l.id) ? 'revoked' : l.expires && l.expires < Date.now() ? 'expired' : 'active',
+        ...(by?.trim() ? { by } : {}),
+      };
+    });
   }
 
   /** Revoke an invite link, on record, and tell the other devices. */

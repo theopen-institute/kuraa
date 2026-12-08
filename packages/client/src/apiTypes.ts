@@ -333,6 +333,8 @@ export interface InviteLinkInfo {
   /** For one person: the first device it lets in uses it up. */
   once: boolean;
   state: 'active' | 'expired' | 'revoked' | 'used';
+  /** used: the name of whom it let in, where known. */
+  by?: string;
 }
 
 export interface RoomInfo {

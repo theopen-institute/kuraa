@@ -435,6 +435,8 @@ export interface PolicyParts {
   heads: string[];
   /** Links for one person that let someone in. */
   usedLinks?: Set<string>;
+  /** Of those, whom each let in: a person, or a server (0099). */
+  usedBy?: Map<string, string>;
   /** Files' and folders' permissions (0069): path (or its hash) → who may change it, and who reads what is made in it. */
   perms?: Map<string, Perm>;
   /** Clashes settled (0078): operations made at the same time of which one counted, the other not (or narrowed). */
@@ -469,6 +471,8 @@ export class Policy {
   readonly applied: string[];
   readonly heads: string[];
   readonly usedLinks: Set<string>;
+  /** Whom each link for one person let in. */
+  readonly usedBy: Map<string, string>;
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
   readonly cutoffs: Map<string, string[]>;
@@ -491,6 +495,7 @@ export class Policy {
     this.applied = p.applied;
     this.heads = p.heads;
     this.usedLinks = p.usedLinks ?? new Set();
+    this.usedBy = p.usedBy ?? new Map();
     this.perms = p.perms ?? new Map();
     this.clashes = p.clashes ?? [];
     this.cutoffs = p.cutoffs ?? new Map();
@@ -749,8 +754,8 @@ interface State {
   perms: Map<string, Perm>;
   spaces: Map<string, { audience: string[]; by: string }>;
   owner: string;
-  /** Links for one person used: by which join. */
-  usedLinks: Map<string, string>;
+  /** Links for one person used: by which join, and whom it let in. */
+  usedLinks: Map<string, { op: string; by: string }>;
   applied: string[];
   /** Signing keys dropped (0072), and their cutoffs. */
   dropped: Map<string, string[]>;
@@ -1064,10 +1069,10 @@ function effect(e: PolicyEntry, by: string, s: State, env: Env): boolean {
       // A link for one person puts one in: the first, in the order every device puts them in (one made at the same time, not).
       const used = op.once ? s.usedLinks.get(op.link) : undefined;
       if (used) {
-        s.once.push({ lost: e.id, won: used, why: 'once' });
+        s.once.push({ lost: e.id, won: used.op, why: 'once' });
         return false;
       }
-      if (op.once) s.usedLinks.set(op.link, e.id);
+      if (op.once) s.usedLinks.set(op.link, { op: e.id, by });
       // A server (0099): one of the servers, in no group; not a key dropped before.
       if (op.role === 'server') {
         if (s.dropped.has(by)) return false;
@@ -1519,7 +1524,7 @@ function apply(order: PolicyEntry[], genesis: PolicyEntry, ctx: PolicyContext, r
     cutoffs.set(op.who, [...new Set([...(cutoffs.get(op.who) ?? []), ...(op.cutoff ?? [])])].sort());
   }
   return new Policy({
-    groups: state.groups, geneses: [genesis.id], applied: state.applied, heads, usedLinks: new Set(state.usedLinks.keys()), perms: state.perms, clashes, cutoffs,
+    groups: state.groups, geneses: [genesis.id], applied: state.applied, heads, usedLinks: new Set(state.usedLinks.keys()), usedBy: new Map([...state.usedLinks].map(([l, u]) => [l, u.by])), perms: state.perms, clashes, cutoffs,
     spaces: state.spaces, owner: state.owner, dropped: state.dropped, judged: ok.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...state.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: state.servers,
     rulesVersion: state.rules, publications: state.publications,

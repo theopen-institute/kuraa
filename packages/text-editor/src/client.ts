@@ -8,7 +8,7 @@
 //
 // Sealed (0426, 0423 step 5): its look is its own (styles.css, returned as its `styles`), its words a language pack's
 // (strings.ts), its settings for you its own (smart punctuation: smartPunctuation.ts; the formatting bar faded while
-// typing, 0518: barFade.ts). Its commands (Source, the
+// typing, 0525: barFade.ts). Its commands (Source, the
 // formatting bar, Insert table, Next conflict) stay the shell's menus' (0423 §5), each reading or asking the open
 // document through its frame.
 import { createApp } from 'vue';
@@ -43,7 +43,7 @@ export const editorPage = definePage('editor', (ctx) => ({
       },
     }),
     // Its settings for you (0423 step 5), kept with your settings (`ctx.you`): smart punctuation, where it was this
-    // browser's; the formatting bar faded while you type (0518).
+    // browser's; the formatting bar faded while you type (0525).
     contribute(SHELL_SETTINGS, {
       place: 'you',
       label: S.typing.label,

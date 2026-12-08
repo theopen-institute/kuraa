@@ -1,4 +1,4 @@
-# 0518 · A quiet formatting bar
+# 0525 · A quiet formatting bar
 
 Amends [0396](0396-a-formatting-bar-over-the-text.md)'s look, after [0514](0514-the-windows-row.md).
 

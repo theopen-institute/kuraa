@@ -35,7 +35,7 @@ Backspace straight afterwards undoes the conversion. The full list is in
 each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
 ([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
 move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Components,
-yours, Editor, turns that off ([decision 0518](../decisions/0518-a-quiet-formatting-bar.md)).
+yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)).
 
 **Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
 names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or

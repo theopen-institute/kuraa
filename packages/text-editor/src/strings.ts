@@ -44,7 +44,7 @@ export const S = messages('editor', {
     label: 'Typing',
     smart: 'Smart punctuation',
     about: 'Quotation marks as the document’s language writes them (“…”, „…“, « … »), apostrophes, -- as –, --- as — and ... as …. Undo or Backspace straight after gives back what you typed. Not in code.',
-    /** The formatting bar over the text faded while you type (0518). */
+    /** The formatting bar over the text faded while you type (0525). */
     barFades: 'Fade the formatting bar while you type',
     barFadesAbout: 'It comes back when you move the pointer, select text or leave the text.',
   },

@@ -89,7 +89,7 @@ const stopFrame = frame.onChange(() => {
   formatBarOn.value = frame.formatBar();
 });
 onBeforeUnmount(stopFrame);
-/** The bar over the text faded while you type (0518), as you keep it in the editor's settings. */
+/** The bar over the text faded while you type (0525), as you keep it in the editor's settings. */
 const barFades = ref(formatBarFades(props.ctx.you));
 onBeforeUnmount(props.ctx.you.onChanged(() => (barFades.value = formatBarFades(props.ctx.you))));
 

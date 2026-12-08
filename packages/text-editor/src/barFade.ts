@@ -1,4 +1,4 @@
-// The formatting bar over the text faded while you type (decision 0518), as each person wants it: on unless they turn
+// The formatting bar over the text faded while you type (decision 0525), as each person wants it: on unless they turn
 // it off. Kept in the editor's settings for them (`ctx.you`, as smart punctuation is: theirs on each of their devices),
 // and turned on and off in the editor's own panel of them (Settings › Components, yours, under Editor), the bar being
 // the editor's. The bar itself fades and comes back (FormatBar.vue); this only says whether it does.

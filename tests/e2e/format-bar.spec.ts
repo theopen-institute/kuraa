@@ -1,6 +1,6 @@
 // The formatting bar over the text, on a computer (0396): shown at first, what the keys and the markdown do a click
 // away, a style chosen by name (Normal text, Heading 1, 2, …); the file gets the markdown; hidden from the document's
-// menu, and still hidden once the page is opened again. Faded while you type (0518).
+// menu, and still hidden once the page is opened again. Faded while you type (0525).
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,7 +29,7 @@ test('the formatting bar over the text: bold and a heading level a click away, t
   // A computer's bar has no keyboard to put away.
   await expect(bar.getByTestId('format-bar:done')).toHaveCount(0);
 
-  // Faded while you type (0518, on unless turned off): back once the pointer moves; rubbed out, the text as it was.
+  // Faded while you type (0525, on unless turned off): back once the pointer moves; rubbed out, the text as it was.
   await editor.locator('p', { hasText: 'Tidewater' }).click();
   await page.keyboard.press('End');
   await page.keyboard.type(' x');

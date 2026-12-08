@@ -7,7 +7,7 @@
 // On a computer (0396), the same bar over the text, while the person has it shown: no keyboard to put away, the
 // selection's actions beside the selection as before, a list of the text's styles where the format gives one
 // (`choices`: Normal text, Heading 1, …), and each button's keys in its tooltip, so the bar teaches them. While you
-// type, faded where you keep it so (0518: `fades`), back once the pointer moves, text is selected or the text is left.
+// type, faded where you keep it so (0525: `fades`), back once the pointer moves, text is selected or the text is left.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Command } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
@@ -28,7 +28,7 @@ const props = withDefaults(defineProps<{
   place?: 'foot' | 'top';
   /** Keys as this system shows them (the editor's context's `keyLabel`). */
   keyLabel: (keys: string) => string;
-  /** Over the text: faded while you type (0518), as you keep it in the editor's settings. */
+  /** Over the text: faded while you type (0525), as you keep it in the editor's settings. */
   fades?: boolean;
 }>(), { place: 'foot', actions: () => [], fades: false });
 
@@ -108,7 +108,7 @@ function choose(b: Button, el: HTMLSelectElement) {
 }
 
 /**
- * Faded while you type (0518): a key that writes or rubs out in the text fades the bar; the pointer moved (by some
+ * Faded while you type (0525): a key that writes or rubs out in the text fades the bar; the pointer moved (by some
  * distance: a page scrolled under a still pointer moves it by none), a selection made, or the text left, it is back.
  * Hovered or holding the focus it is shown whatever this says (styles.css). Keys with ⌘ or Ctrl are commands, not
  * typing, and leave it as it is.

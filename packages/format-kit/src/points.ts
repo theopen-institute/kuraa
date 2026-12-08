@@ -17,7 +17,8 @@ export const POINTS = Object.freeze({
   // kuraa.format 4.1 (0468): a service asked for by its point's token (`FormatPageContext.service`), and offered as
   // offers (`FormatPage.services`).
   // kuraa.format 4.2 (0511): a passage marked as coded (`PassageMark.kind` 'coding').
-  'kuraa.format': '4.2', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.3 (0543): an image's own bytes from the workspace (`WorkspaceFiles.imageFile`), for an image copied.
+  'kuraa.format': '4.3', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

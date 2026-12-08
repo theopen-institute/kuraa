@@ -20,6 +20,7 @@ import { nextConflict } from './conflicts.js';
 import { columnBackspace, columnDelete, columnsOnEnter, columnsPlugin, divViews } from './columns.js';
 import { citationPlugins, citationRules, citationViews } from './citations.js';
 import { imagePlacement, imagePlugins, imageRules, imageViews, insertFile } from './images.js';
+import { imageCopy } from './imageCopy.js';
 import { insertTable, tableEnter, tableKeys, tablePlugins } from './tables.js';
 import { pandocBar } from './bar.js';
 import { joinAfterList, liftAtItemStart, listRules, switchList } from './lists.js';
@@ -380,7 +381,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
     plugins(ctx: EditorContext): Plugin[] {
       const { schema } = ctx;
       const notes = footnotes(schema, ctx);
-      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), markerPlugin(), imagePlacement(), crossrefPlugin()];
+      if (ctx.readOnly) return [pandocDoc(), ...notes.plugins, taskPlugin(true), markerPlugin(), imagePlacement(), imageCopy(ctx), crossrefPlugin()];
       const keys = pandocKeys(schema, ctx, ext, notes);
       return [
         pandocDoc(),
@@ -389,6 +390,7 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
         keymap(keys),
         ...tablePlugins(ctx),
         ...imagePlugins(ctx),
+        imageCopy(ctx),
         imagePlacement(),
         columnsPlugin(ctx),
         ...notes.plugins,

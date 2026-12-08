@@ -103,7 +103,8 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
   join` would: your browsers signed in to that server see it there.
 - **Add a server…** in Workspace settings lists each server of yours not in the workspace yet, with **Add**
   (the owner's), and **Pair a server…** for one not paired yet.
-- **People…** asks the server who its owner and admins are. **Only the owner** makes admins (**Add an admin…** shows
+- **People…** asks the server who its owner and admins are. Where it answered within the last minute (Settings › You
+  asks each server as it opens), its answer then shows at once while it is asked again. **Only the owner** makes admins (**Add an admin…** shows
   words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
   admin.
 - After your identity is recovered, each server is marked *look at its people* until you open **People…**: whoever

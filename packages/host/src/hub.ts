@@ -2854,7 +2854,7 @@ export class Hub {
       if (one && req.method === 'DELETE') return send(res, 200, await this.servers.remove(one[1]!));
       // Its owner and admins (0451): listed; words for an admin; an admin taken off, or made the owner.
       const people = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people$/.exec(url.pathname);
-      if (people && req.method === 'GET') return send(res, 200, await this.servers.people(people[1]!));
+      if (people && req.method === 'GET') return send(res, 200, await this.servers.people(people[1]!, { fresh: url.searchParams.get('fresh') === '1' }));
       // Whether it is reached (0520), as Settings › You shows it.
       const status = /^\/hub\/api\/servers\/([0-9a-f]{64})\/status$/.exec(url.pathname);
       if (status && req.method === 'GET') return send(res, 200, await this.servers.status(status[1]!));
@@ -3341,7 +3341,7 @@ export class Hub {
         .finally(saved);
     });
     void Promise.all(saves).then(() => o.saved?.());
-    await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`))]);
+    await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]);
     this.hosts.clear();
   }
 }

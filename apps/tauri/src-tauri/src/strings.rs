@@ -42,6 +42,7 @@ pub mod people {
     /// Someone kept here with no name yet.
     pub const SOMEONE: &str = "Someone";
     pub const SIGN_IN_FAILED: &str = "Could not sign them in";
+    pub const SIGN_OUT_FAILED: &str = "Could not sign them out";
 }
 
 pub mod updates {

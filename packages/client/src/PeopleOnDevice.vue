@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Several people signed in at once on this device (0479, step 5), in Settings › You beside Sign out… (0402): everyone
 // signed in, where several are, you said and each other shown when chosen (their window brought forward on a computer,
-// their page in this window on a phone); Sign in someone else…, signing in someone kept here or someone new beside you.
+// their page in this window on a phone); Sign in to another account…, signing in someone kept here or someone new beside you.
 // Here and in the app's People menu, not in the header's menu, which picks workspaces alone. Where the app has neither
 // a window for each person nor switches its one (a browser), only Sign out….
 import { computed, ref } from 'vue';

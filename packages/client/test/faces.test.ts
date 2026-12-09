@@ -52,7 +52,7 @@ describe('the bundled faces', () => {
     for (const r of rules.filter((x) => x.family.includes(' Plex '))) expect(r.file).toMatch(/^IBMPlex(Mono|Serif|Sans)-(Regular|Italic|Bold|BoldItalic)-(Latin1|Latin2|Latin3|Greek|Cyrillic|Pi)\.woff2$/);
     expect(rules.filter((x) => x.family === 'Kuraa Face Source Serif').map((r) => r.file).sort()).toEqual(['SourceSerif4Variable-Italic.ttf.woff2', 'SourceSerif4Variable-Roman.ttf.woff2']);
     // The others, in Google's parts (from Fontsource) or their makers' own files (Drafting Mono), reserve none.
-    for (const name of ['AtkinsonHyperlegibleMono', 'AtkinsonHyperlegibleNext', 'CourierPrime', 'Literata', 'CharisSIL', 'Newsreader', 'Inter', 'Recursive', 'DraftingMono']) {
+    for (const name of ['AtkinsonHyperlegibleMono', 'AtkinsonHyperlegibleNext', 'CourierPrime', 'Literata', 'CharisSIL', 'Newsreader', 'Inter', 'Recursive', 'DraftingMono', 'DMMono']) {
       expect(licence(name), name).toContain('SIL Open Font License');
       expect(licence(name), name).not.toMatch(/with Reserved Font Names?/i);
     }

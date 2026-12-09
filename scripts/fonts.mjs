@@ -41,6 +41,9 @@ const FACES = [
   { family: 'Kuraa Face Plex Mono', from: 'ibm', pkg: 'plex-mono', version: '2.5.0', sha256: '55b5ffcfcd5e9db36ef2070b2b07a573434ca02c6f3be2b921c0b88fff29acad', file: 'IBMPlexMono', licence: 'Plex' },
   { family: 'Kuraa Face Atkinson Mono', from: 'fontsource', pkg: 'atkinson-hyperlegible-mono', version: '5.3.0', sha256: '96a31c81ed8e8b264c7f2127be1fd0a1e38555ace2ac85d9c69147f7f45bfda9', css: STATIC, licence: 'AtkinsonHyperlegibleMono' },
   { family: 'Kuraa Face Courier Prime', from: 'fontsource', pkg: 'courier-prime', version: '5.3.0', sha256: 'fd204a077d81426e1425baed6d471ad78a8eccca931091e661637bb10b5f2724', css: STATIC, licence: 'CourierPrime' },
+  // DM Mono (0561), Colophon's for DeepMind: no bold, so its medium (500) is drawn for bold too (`bold`: its rule's weight
+  // `500 700`), as its makers made it, never thickened by the browser.
+  { family: 'Kuraa Face DM Mono', from: 'fontsource', pkg: 'dm-mono', version: '5.3.1', sha256: 'e613c51e103852a666a4af64c392d8c98918d261b5c51d0353054f4fb9f08719', css: ['400.css', '400-italic.css', '500.css', '500-italic.css'], bold: '500', licence: 'DMMono' },
   // Drafting Mono (0561), Indestructible Type's: on no package, so its makers' variable files, upright and italic, every
   // weight, from its repository at a commit (each named here without the brackets of `[wght]`, its bytes as they are).
   {
@@ -171,7 +174,8 @@ function take(face, tgz) {
       for (const p of partsOf(fromPackage(tgz, `package/${css}`).toString('utf8'))) {
         const name = p.file.replace(/^\.\/files\//, '');
         write(name, fromPackage(tgz, `package/files/${name}`));
-        rules.push(rule(face.family, p, name));
+        // A face with no bold: its heaviest drawn for bold as well.
+        rules.push(rule(face.family, face.bold && p.weight === face.bold ? { ...p, weight: `${face.bold} 700` } : p, name));
       }
     }
   }

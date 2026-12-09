@@ -129,7 +129,8 @@ const RECURSIVE_AXES: readonly FaceAxis[] = [
 
 /**
  * The faces Kuraa bundles (0274): Literata, a document's default (0558); IBM Plex Mono, its code's; faces for writing and reading
- * known for their clarity, chosen by the owner (step 8); Drafting Mono and Recursive, its axes set by a theme (0561). Each under a name of the app's own, `Kuraa Face …`: a font a
+ * known for their clarity, chosen by the owner (step 8); DM Mono, Drafting Mono and Recursive, the axes of the last two set
+ * by a theme (0561). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
  * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
@@ -138,6 +139,7 @@ export const BUNDLED_FACES: readonly BundledFace[] = [
   face('mono', 'IBM Plex Mono', 'Plex Mono', 'mono'),
   face('atkinson-mono', 'Atkinson Hyperlegible Mono', 'Atkinson Mono', 'mono'),
   face('courier-prime', 'Courier Prime', 'Courier Prime', 'mono'),
+  face('dm-mono', 'DM Mono', 'DM Mono', 'mono'),
   face('drafting-mono', 'Drafting Mono', 'Drafting Mono', 'mono', { axes: [weight(100, 700)] }),
   face('recursive-mono', 'Recursive Mono', 'Recursive', 'mono', { axes: RECURSIVE_AXES, preset: { MONO: 1 } }),
   face('serif', 'IBM Plex Serif', 'Plex Serif', 'serif'),

@@ -147,7 +147,7 @@ Face Literata` and the others of 0274, offered in the theme editor; the interfac
 headings, and its code; a document's text is in Literata and its code in Plex Mono where a theme names none, 0558), a
 document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274; `doc-paragraph`, the space
 between its paragraphs, 0558), the settings of a variable face's axes for each font (`axes`: a face's own, such as
-Recursive's `CASL`, `CRSV` and `MONO`, and a document's weights, `wght`; Kuraa's faces include Recursive, Recursive
+Recursive's `CASL`, `CRSV` and `MONO`, and a document's weights, `wght`; Kuraa's faces include DM Mono, Recursive, Recursive
 Mono and Drafting Mono, whose axes the theme editor offers as sliders, [0561](../decisions/0561-recursive-drafting-mono-and-a-faces-axes.md)) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
 of them is kept with the theme, not loaded, 0556). It is checked to be
 only that, and legible (its text at least 7:1 on the page, 0558), before it is offered; everyone using the host chooses

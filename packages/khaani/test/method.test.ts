@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyFor, codeSteps, fieldValues, guessKind, kindFields, kindFrom, mapCode, readConceptMap, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
+import { argumentsOf, bodyFor, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, readConceptMap, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
 
 const doc = (o: Partial<KhaaniDocument> & Pick<KhaaniDocument, 'path' | 'kind'>): KhaaniDocument => ({
@@ -188,5 +188,66 @@ describe('kinds copied from another field', () => {
     expect(text).toContain('# mine');
     expect(readProject('S', text).kindsFrom).toEqual({ field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } });
     expect(readProject('S', 'kindsFrom:\n  field: type\n  values:\n    X: not-a-kind\n').kindsFrom).toEqual({ field: 'type', values: {} });
+  });
+});
+
+describe('a line’s and a kind’s pages', () => {
+  const map = readConceptMap('## Observations\n\n### At the stall\n\n- [[the-weighing-scale]]\n\n## Arguments\n\n- Trust is weighed.\n- Prices are said aloud.\n\n## Next steps\n\n- [ ] Go back\n');
+  const project = () => workflow([
+    doc({ path: 'P/Observations/a.md', kind: 'observation' }),
+    doc({ path: 'P/Observations/b.md', kind: 'observation' }),
+    doc({ path: 'P/Observations/c.md', kind: 'observation' }),
+    doc({ path: 'P/Field memos/a retold.md', kind: 'field-memo', from: ['P/Observations/a.md'] }),
+    doc({ path: 'P/Field memos/alone.md', kind: 'field-memo' }),
+    doc({ path: 'P/Reading responses/r.md', kind: 'reading-response', source: 'polanyi' }),
+    doc({ path: 'P/Concept maps/trust.md', kind: 'concept-map', map }),
+    doc({ path: 'P/Theory memos/weighed.md', kind: 'theory-memo', from: ['P/Concept maps/trust.md'], argument: 'trust is weighed.' }),
+    doc({ path: 'P/Theory memos/other.md', kind: 'theory-memo', from: ['P/Concept maps/trust.md'], argument: 'something else' }),
+  ]);
+
+  it('pairs each document of a line’s first kind with those of its second written from it, and keeps the rest apart', () => {
+    const { documents } = project();
+    const { pairs, loose } = pairsOf(documents, LINES[0]!);
+    expect(pairs.map((x) => [x.doc.title, x.written.map((w) => w.title)])).toEqual([['a', ['a retold']], ['b', []], ['c', []]]);
+    expect(loose.map((d) => d.title)).toEqual(['alone']);
+  });
+
+  it('gives a concept map’s arguments each the theory memos taking it up', () => {
+    const { documents } = project();
+    const m = documents.find((d) => d.kind === 'concept-map')!;
+    const { claims, other } = argumentsOf(m, documents);
+    expect(claims.map((c) => [c.claim, c.memos.map((x) => x.title)])).toEqual([['Trust is weighed.', ['weighed']], ['Prices are said aloud.', []]]);
+    expect(other.map((d) => d.title)).toEqual(['other']);
+  });
+
+  it('keeps the next steps of a line’s or a kind’s, and finds the one writing from a document', () => {
+    const { documents, steps } = project();
+    const kindOf = (p: string) => documents.find((d) => d.path === p)?.kind;
+    expect(stepsOf(steps, kindOf, ['observation', 'field-memo']).map((s) => s.id)).toEqual(['field-memo:P/Observations/b.md', 'field-memo:P/Observations/c.md']);
+    expect(stepsOf(steps, kindOf, ['reading-response', 'literature-memo']).map((s) => s.id)).toEqual(['literature-memo:P/Reading responses/r.md']);
+    expect(makeStep(steps, 'P/Observations/b.md', 'field-memo')?.id).toBe('field-memo:P/Observations/b.md');
+    expect(makeStep(steps, 'P/Observations/a.md', 'field-memo')).toBeNull();
+    expect(makeStep(steps, 'P/Concept maps/trust.md', 'theory-memo', 'prices are said aloud.')?.action).toMatchObject({ argument: 'Prices are said aloud.' });
+  });
+
+  it('nudges with five steps at most, taken in turn from each kind’s', () => {
+    const many = workflow([
+      ...Array.from({ length: 40 }, (_, i) => doc({ path: `P/o${String(i).padStart(2, '0')}.md`, kind: 'observation' })),
+      doc({ path: 'P/r.md', kind: 'reading-response', source: 's' }),
+      doc({ path: 'P/m.md', kind: 'concept-map', map }),
+    ]);
+    const kindOf = (p: string) => many.documents.find((d) => d.path === p)?.kind;
+    const shown = nudges(many.steps, kindOf);
+    expect(shown).toHaveLength(NUDGES);
+    expect(shown.map((s) => kindOf(s.about))).toEqual(['observation', 'reading-response', 'concept-map', 'observation', 'concept-map']);
+    expect(nudges(many.steps.slice(0, 2), kindOf)).toHaveLength(2);
+  });
+
+  it('puts the latest first: last changed, then the day the header names, then by title', () => {
+    expect(datedIn({ title: 'x', created: '2024-01-05', date: '2024-03-01 → 2024-03-04', tags: ['2023-12-31'] })).toBe('2024-03-04');
+    expect(datedIn({ title: 'x', status: 'Done' })).toBeNull();
+    const d = (title: string, changed: string | null, dated: string | null) => ({ title, changed, dated });
+    expect(latestFirst([d('a', null, null), d('b', '2026-12-01T00:00:00.000Z', null), d('c', '2026-12-09T00:00:00.000Z', null), d('d', '2026-12-01T00:00:00.000Z', '2024-01-01'), d('e', null, '2025-01-01')]).map((x) => x.title))
+      .toEqual(['c', 'd', 'b', 'e', 'a']);
   });
 });

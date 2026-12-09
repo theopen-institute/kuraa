@@ -5,7 +5,7 @@ a project chooses). Builds on [0142](0142-document-sets.md) (a folder seen as on
 [0096](0096-corkboard-and-outline.md) (a folder's view in the main area), [0182](0182-links-between-documents.md)
 (links by a document's id) and [0082](0082-annotations.md) (the codebook).
 
-**Status: steps 1 and 2 built; steps 3–5 to come, in the owner's order.**
+**Status: steps 1 and 2 built, with a page for each line and each kind; steps 3–5 to come, in the owner's order.**
 
 > Asked for by the owner (2026-12-09): *"I'd like to make a new component now, called Kuraa Khaani. This component will
 > facilitate a social science research methodology that we teach at my organization."* It comprises six kinds of
@@ -133,6 +133,42 @@ document then says its kind wherever it goes, whatever its other fields become.
 - **The project remembers it** (`kindsFrom:` in its file: the field, and the kind each value names). Documents brought in
   later whose field says a kind as it named it are a next step (*N documents say their kind in "type"*, **Copy their
   kinds**), done at a click; the panel opens again with what it said.
+
+## A page for each line and each kind; the dashboard only a dashboard
+
+> The owner (2026-12-09): *"in addition to this dashboard, I want a dedicated page for each of the three lines (Field,
+> Reading, Concept), and then a dedicated page again for each of the six types."* And, as it was built: *"don't show
+> thousands of next steps. Not all arguments become theory memos, and not all observations become field memos. The next
+> steps box isn't meant to be comprehensive, just a nudge. We'll develop it more later. Just show five things for now."*
+> And: *"for each of the document types, just show the latest three of each, then say '57 more...' underneath and give
+> a link to the new page type you're building. This is just a dashboard."*
+
+**Pages of Khaani's own** (`shell.tabs` pages, 0179, as the Library's item is): `khaani:line`, given
+`{ folder, line, title }`, and `khaani:kind`, given `{ folder, kind, title }`, shown in place of what the pane shows, or
+in a tab of their own on ⌘-click, each a step of Back (0395) like any other place. Not more folder views of the project's
+folder: those are switched between as the folder's ways of being seen (0164 made the dashboard its only one), and a
+line or a kind is a part of the project, not another way of seeing it whole. Each page says where it is (the project,
+and a kind's line, a press away), what the method says it is (the table above, shortened), and filters by title.
+
+- **A line's page** (the dashboard's line heading): its next steps; then each document of its first kind beside those of
+  its second written from it (an observation and its field memos, a reading response and its literature memos), a quiet
+  **＋ field memo** where none is, never a warning: not every observation becomes one. On *Concepts*, the project's
+  codes first, then each concept map beside its arguments, each with the theory memos taking it up, or **＋ theory
+  memo**. Those of its second kind written from none of its first are listed apart.
+- **A kind's page** (a kind's heading, or its *N more…*): what the method says the kind is; its next steps; every
+  document of the kind, a row each, latest first or by title, with what it was written from, what it says of its kind
+  (what a reading response reads, a theory memo's argument, a concept map's code and sections), what has been written
+  from it, and when it last changed. ＋ makes one.
+
+**The dashboard is a dashboard:**
+
+- **Five next steps, a nudge**, taken in turn from each kind's (so forty observations with no field memo yet do not
+  hide a concept map's empty section), on each page too; no count of them, no *Show more*, and no count of steps
+  waiting on each card. The steps themselves are as before, to be developed later.
+- **Each kind's latest three documents** as cards, then *N more…*, its page. *Latest* is when a document last changed:
+  its last commit (as a set's *Modified* column reads it, through Document sets' contract), or now where it is changed
+  and not committed yet; documents changed together (an import, committed at once) by the latest day their headers name
+  (a Notion page's `created`, an observation's `date`), then by title.
 
 ## Steps to come
 

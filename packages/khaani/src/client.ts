@@ -5,10 +5,13 @@
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
-import { createApp } from 'vue';
+import { createApp, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import { CODE_SCOPES } from '@kuraa-writer/coding/contract';
 import Dashboard from './Dashboard.vue';
+import KindPage from './KindPage.vue';
+import LinePage from './LinePage.vue';
+import { KIND_PAGE, LINE_PAGE } from './project.js';
 import { UNMAKE_PROJECT } from './routes.js';
 import { forget, load, makeProject, projectCodes, projectKnown, projectOf, projects } from './store.js';
 import { S } from './strings.js';
@@ -18,6 +21,13 @@ import STYLES from './styles.css?inline';
 const ICON = { paths: ['M2 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M11 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M6.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M5 4.5h6', 'M4.3 5.8l2.9 4.9', 'M11.7 5.8l-2.9 4.9'] };
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+
+/** A view drawn in an element, with its props; how to take it away. */
+function drawn(view: Component, props: Record<string, unknown>, element: HTMLElement): () => void {
+  const app = createApp(view, props);
+  app.mount(element);
+  return () => app.unmount();
+}
 
 export const khaaniPage = definePage('khaani', (ctx) => {
   forget();
@@ -34,12 +44,11 @@ export const khaaniPage = definePage('khaani', (ctx) => {
         first: (folder) => projects.value.has(folder),
         // A project is its dashboard (as a set is its list, 0164): not a corkboard, an outline or one text too.
         only: (folder) => projects.value.has(folder),
-        mount(element, tab) {
-          const app = createApp(Dashboard, { ctx, tab });
-          app.mount(element);
-          return () => app.unmount();
-        },
+        mount: (element, tab) => drawn(Dashboard, { ctx, tab }, element),
       }),
+      // A line of work's own page, and a kind's (the dashboard's headings and its "N more…"): `showPage(id, { folder, line | kind, title })`.
+      contribute(SHELL_TABS_2, { shows: 'page', id: LINE_PAGE, label: S.linePage, mount: (element, tab) => drawn(LinePage, { ctx, tab }, element) }),
+      contribute(SHELL_TABS_2, { shows: 'page', id: KIND_PAGE, label: S.kindPage, mount: (element, tab) => drawn(KindPage, { ctx, tab }, element) }),
       // A project's documents coded with its codes: the code box offers those under the project's code, and makes new ones there.
       contribute(CODE_SCOPES, {
         within(path) {

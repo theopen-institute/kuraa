@@ -396,10 +396,12 @@ Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571
 
 A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
-**Khaani** dashboard, and only as that (no corkboard, outline or text): first five **Next steps**, a nudge rather than
+**Khaani** dashboard, and only as that (no corkboard, outline or text): first the project in figures (its words,
+those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
 concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked), each
-with a button that does it; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
+with a button that does it; then **Words over time**, a line of the words the project held each day (30 days, a year or
+all; point at a day for its words and those written on it), beside **Words by kind**; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
 three documents as cards (what each was written from and what has been written from it) and *N more…* below. A step
 that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at a
 kind makes one by a title.
@@ -409,7 +411,7 @@ more…* (⌘-click opens it in a tab; Back returns). A **line's page** sets eac
 from it (each reading response beside its literature memos; on *Concepts*, the project's codes, then each concept map's
 arguments beside the theory memos taking them up), with **＋ field memo** where there is none. A **kind's page** says
 what the method means by the kind and lists every document of it, latest first or by title, with what it was written
-from, what was written from it, and when it last changed. Both have their own next steps and filter by title. Documents in the project with no kind are listed last, to be given one
+from, what was written from it, its words, and when it last changed. Both have their own next steps and filter by title. Documents in the project with no kind are listed last, to be given one
 ([0570](../decisions/0570-kuraa-khaani.md)). Where their kind is already said in another field (a Notion import's
 *Type*, say), **Copy their kinds from a field…** there: choose the field, give each of its values a kind (Kuraa guesses
 from the words), and **Copy into N documents** writes the kinds, leaving any document that has one alone. The project

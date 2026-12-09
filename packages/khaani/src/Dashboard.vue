@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// A Khaani project's dashboard (0570): a few next steps, at the top, each with what does it (a nudge, not all there is
+// A Khaani project's dashboard (0570): the project in figures (its words, written today and this week, days written in a
+// row, its codes; its words over time and by kind: ./figures.ts), a few next steps, at the top, each with what does it (a nudge, not all there is
 // to do); then the method's three lines of work side by side (Field, Reading, Concepts), each a kind and what is written
 // from it, its heading the line's own page; each kind's latest three documents as cards, and how many more, on the
 // kind's own page; then the project's documents of no kind yet, each given one here. Step 2: the project's codes
@@ -9,8 +10,11 @@ import { computed, ref } from 'vue';
 import type { FolderTabFrame, PageContext } from '@kuraa-writer/page-kit';
 import CodesBlock from './CodesBlock.vue';
 import DocCard from './DocCard.vue';
+import FigureTiles from './FigureTiles.vue';
 import KindHead from './KindHead.vue';
 import StepList from './StepList.vue';
+import WordsChart from './WordsChart.vue';
+import { useFigures } from './figures.js';
 import { guessKind, KIND, KINDS, kindFields, kindFrom, latestFirst, LINES, type Kind, type KindsFrom } from './method.js';
 import { useProject } from './project.js';
 import { COPY_KINDS } from './routes.js';
@@ -23,6 +27,7 @@ const nav = tab.navigation;
 const folder = tab.folder();
 const p = useProject(ctx, folder, nav);
 const { data } = p;
+const figures = useFigures(ctx, p);
 const views = computed(() => tab.folderViews());
 
 /** A kind's latest documents shown on the dashboard; the rest on its own page. */
@@ -82,7 +87,9 @@ function copySaved() {
     </p>
 
     <template v-else>
+      <FigureTiles :p="p" :f="figures" />
       <StepList :p="p" :steps="p.everyStep.value" :copy="copySaved" />
+      <WordsChart :f="figures" />
 
       <div class="khaani-lines">
         <section v-for="line in LINES" :key="line.id" class="khaani-line" :data-line="line.id">

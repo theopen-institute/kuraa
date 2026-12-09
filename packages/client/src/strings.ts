@@ -1902,7 +1902,10 @@ export const S = {
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',
-    remove: 'Remove this theme',
+    remove: 'Remove this theme…',
+    /** Asked before a theme of yours is removed (0560), as it cannot be undone. */
+    removeAsk: message('Remove the theme “{label}”? This can’t be undone, though a copy saved as a file can be opened again with New theme….', 'label'),
+    removeOk: 'Remove theme',
     /** A save the theme editor makes after its theme is removed (as it is let go): not kept. */
     removed: 'it was removed',
     notAdded: message('That theme was not added: {problem}.', 'problem'),

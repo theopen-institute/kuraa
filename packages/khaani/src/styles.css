@@ -18,7 +18,7 @@
 /* Each kind's colour, by its line of work: field, reading, theory. */
 .khaani-view [data-kind='observation'], .khaani-view [data-kind='field-memo'], .khaani-view [data-line='field'] { --khaani-hue: #0f766e; }
 .khaani-view [data-kind='reading-response'], .khaani-view [data-kind='literature-memo'], .khaani-view [data-line='reading'] { --khaani-hue: #7c3aed; }
-.khaani-view [data-kind='concept-map'], .khaani-view [data-kind='theory-memo'], .khaani-view [data-line='theory'] { --khaani-hue: #c2410c; }
+.khaani-view [data-kind='concept-map'], .khaani-view [data-kind='theory-memo'], .khaani-view [data-line='concepts'] { --khaani-hue: #c2410c; }
 
 /* Next steps: what can be done, each with what does it. */
 .khaani-next { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); border-radius: var(--r-6); padding: var(--sp-12) var(--sp-14); }

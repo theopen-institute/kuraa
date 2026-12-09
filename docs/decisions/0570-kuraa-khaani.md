@@ -75,7 +75,7 @@ a Khaani, don't show the corkboard/text/outline modes"*):
   writes something makes the document, its `from` (and `argument`) filled in, its title from what it is written from,
   and opens it.
 - **Three lines of work**, side by side: *Field* (observations → field memos), *Reading* (reading responses →
-  literature memos) and *Theory* (concept maps → theory memos). Each document is a card: its title, what it was written
+  literature memos) and *Concepts* (concept maps → theory memos). Each document is a card: its title, what it was written
   from and what has been written from it, and, for a concept map, its sections counted. ＋ at each kind makes one by a
   title typed there.
 - **Not of a kind yet:** the project's documents with header fields and no kind, each given one from a menu.
@@ -107,7 +107,7 @@ use, named as the folder, at the codebook's top; a project made before, or with 
   code for a document anywhere in the project's folder. A document no component says anything of is coded as before,
   with every code.
 
-**The dashboard's Theory line begins with the project's codes**: each in its colour, under its parent, with how many
+**The dashboard's Concepts line begins with the project's codes**: each in its colour, under its parent, with how many
 passages it codes (pressed: Retrieve, with those under it) and its concept map; ＋ makes a code under the project's. Two
 more next steps: a code with passages and no concept map (*Write a concept map*: the map made, titled as the code, its
 `code:` the code's id), and a concept map naming none of the project's codes (*Choose its code*, a menu of them, as on

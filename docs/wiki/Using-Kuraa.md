@@ -396,7 +396,7 @@ link to each document by its id), so a renamed or moved document keeps its links
 **Khaani** dashboard, and only as that (no corkboard, outline or text): first its **Next steps** (an observation with no field memo, a reading response with no
 literature memo or no `source:`, a concept map's argument with no theory memo, its sections left empty, and the plans
 under its Next steps not yet ticked), each with a button that does it; then its three lines of work, *Field*,
-*Reading* and *Theory*, a card for each document with what it was written from and what has been written from it. A
+*Reading* and *Concepts*, a card for each document with what it was written from and what has been written from it. A
 step that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at
 a kind makes one by a title. Documents in the project with no kind are listed last, to be given one
 ([0570](../decisions/0570-kuraa-khaani.md)). Where their kind is already said in another field (a Notion import's
@@ -407,7 +407,7 @@ remembers it, so documents brought in later that say their kind the same way are
 With Coding on, a project keeps its codes under a code of its own in the workspace's codebook, made with the project and
 named as its folder (one made before is offered on the dashboard: make it, or use a code already at the codebook's top).
 Typing # in a document of the project offers only the project's codes, and a new code typed there is made among them.
-The dashboard's **Theory** line lists them, each with how many passages it codes (click for Retrieve) and its concept
+The dashboard's **Concepts** line lists them, each with how many passages it codes (click for Retrieve) and its concept
 map; a code with passages and no concept map is a next step, *Write a concept map*, which makes one that explains it.
 
 ## The sidebar and files

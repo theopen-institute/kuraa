@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // A Khaani project's dashboard (0570): what can be done next, at the top, each with what does it; then the method's
-// three lines of work side by side (Field, Reading, Theory), each a kind and what is written from it, a card for each
+// three lines of work side by side (Field, Reading, Concepts), each a kind and what is written from it, a card for each
 // document with what it was written from and what has been written from it; then the project's documents of no kind
 // yet, each given one here. A step that writes something makes the document (its `from` filled in) and opens it.
 // Step 2: the project's codes (those under its code in the workspace's codebook, Coding's `coding.codebook`) in the
-// Theory line, each with its passages and its concept map, and the next steps they leave. Kinds copied from another
+// Concepts line, each with its passages and its concept map, and the next steps they leave. Kinds copied from another
 // field (an import's), each of its values given a kind, for the documents of no kind yet.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
@@ -293,7 +293,7 @@ const waiting = computed(() => {
       <div class="khaani-lines">
         <section v-for="line in LINES" :key="line.id" class="khaani-line" :data-line="line.id">
           <h3>{{ line.label }}</h3>
-          <div v-if="line.id === 'theory'" class="khaani-kind khaani-codes" data-testid="khaani-codes">
+          <div v-if="line.id === 'concepts'" class="khaani-kind khaani-codes" data-testid="khaani-codes">
             <header class="khaani-kind-head">
               <h4>{{ S.codes }} <span v-if="root" class="khaani-count">{{ codes.length }}</span></h4>
               <button v-if="root" type="button" class="khaani-add" :title="S.addCode(root.label)" :aria-label="S.addCode(root.label)" @click="startAddCode">＋</button>

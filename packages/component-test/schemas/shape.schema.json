@@ -218,10 +218,13 @@
               "type"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "null"
           }
         ]
       },
-      "description": "Its header’s fields, by name."
+      "description": "Its header’s fields, by name (in a shape that extends another, null takes one of its away)."
     },
     "body": {
       "type": "string",
@@ -230,172 +233,179 @@
     "parts": {
       "type": "object",
       "additionalProperties": {
-        "type": "object",
-        "description": "A part: a section (heading), an item, a div, a fixed paragraph, or a field.",
-        "properties": {
-          "heading": {
-            "oneOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 6
-              },
-              {
-                "type": "string"
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "level": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A part: a section (heading), an item, a div, a fixed paragraph, or a field.",
+            "properties": {
+              "heading": {
+                "oneOf": [
+                  {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 6
                   },
-                  "id": {
+                  {
                     "type": "string"
                   },
-                  "words": {
-                    "oneOf": [
-                      {
+                  {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 6
+                      },
+                      "id": {
                         "type": "string"
                       },
-                      {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
+                      "words": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "item": {
+                "type": "object",
+                "properties": {
+                  "starts": {
+                    "type": "string",
+                    "pattern": "^doclink\\s*\\("
                   }
                 },
                 "additionalProperties": false
-              }
-            ]
-          },
-          "item": {
-            "type": "object",
-            "properties": {
-              "starts": {
-                "type": "string",
-                "pattern": "^doclink\\s*\\("
-              }
-            },
-            "additionalProperties": false
-          },
-          "div": {
-            "oneOf": [
-              {
-                "type": "string"
               },
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
+              "div": {
+                "oneOf": [
+                  {
                     "type": "string"
                   },
-                  "class": {
-                    "type": "string"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "class": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
                   }
-                },
-                "additionalProperties": false
-              }
-            ]
-          },
-          "content": {
-            "type": "string",
-            "description": "A content expression: parts and any, paragraph, quote, table, section, item, div, code(lang), list(…), tasklist(…), with ? * + {n,m} | and brackets."
-          },
-          "fixed": {
-            "const": true
-          },
-          "text": {
-            "type": "string",
-            "minLength": 1,
-            "description": "A fixed part’s words."
-          },
-          "field": {
-            "type": "object",
-            "properties": {
-              "type": {
+                ]
+              },
+              "content": {
                 "type": "string",
-                "pattern": "^(text|number|date|checkbox|select|tags|code|doclinks?(\\s*\\([^)]*\\))?)$",
-                "description": "text, number, date, checkbox, select, tags, code, doclink(shape | …) or doclinks(shape | …)."
+                "description": "A content expression: parts and any, paragraph, quote, table, section, item, div, code(lang), list(…), tasklist(…), with ? * + {n,m} | and brackets."
               },
-              "required": {
-                "type": "boolean"
+              "fixed": {
+                "const": true
               },
-              "label": {
+              "text": {
                 "type": "string",
-                "description": "What it is called, for people."
+                "minLength": 1,
+                "description": "A fixed part’s words."
               },
-              "under": {
-                "type": "boolean",
-                "description": "Shown on the line under the title."
-              },
-              "lines": {
-                "enum": [
-                  "one",
-                  "many"
-                ],
-                "description": "Text: one line, or many."
-              },
-              "length": {
+              "field": {
                 "type": "object",
                 "properties": {
+                  "type": {
+                    "type": "string",
+                    "pattern": "^(text|number|date|checkbox|select|tags|code|doclinks?(\\s*\\([^)]*\\))?)$",
+                    "description": "text, number, date, checkbox, select, tags, code, doclink(shape | …) or doclinks(shape | …)."
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "What it is called, for people."
+                  },
+                  "under": {
+                    "type": "boolean",
+                    "description": "Shown on the line under the title."
+                  },
+                  "lines": {
+                    "enum": [
+                      "one",
+                      "many"
+                    ],
+                    "description": "Text: one line, or many."
+                  },
+                  "length": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "max": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Text: how many characters, at least and at most."
+                  },
                   "min": {
-                    "type": "integer",
-                    "minimum": 0
+                    "type": "number",
+                    "description": "A number’s least value; how many links or tags at least."
                   },
                   "max": {
-                    "type": "integer",
-                    "minimum": 0
+                    "type": "number",
+                    "description": "A number’s most value; how many links or tags at most."
+                  },
+                  "step": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "A number’s steps."
+                  },
+                  "values": {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    },
+                    "minItems": 1,
+                    "description": "A select’s values."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "A field in the body: its id, as its span or div has it (`[42]{#age .field}`)."
                   }
                 },
-                "additionalProperties": false,
-                "description": "Text: how many characters, at least and at most."
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
               },
-              "min": {
-                "type": "number",
-                "description": "A number’s least value; how many links or tags at least."
-              },
-              "max": {
-                "type": "number",
-                "description": "A number’s most value; how many links or tags at most."
-              },
-              "step": {
-                "type": "number",
-                "exclusiveMinimum": 0,
-                "description": "A number’s steps."
-              },
-              "values": {
-                "type": "array",
-                "items": {
-                  "type": [
-                    "string",
-                    "number"
-                  ]
-                },
-                "minItems": 1,
-                "description": "A select’s values."
-              },
-              "id": {
+              "fixed-label": {
                 "type": "string",
-                "description": "A field in the body: its id, as its span or div has it (`[42]{#age .field}`)."
+                "description": "The fixed words before a field."
               }
             },
-            "required": [
-              "type"
-            ],
             "additionalProperties": false
           },
-          "fixed-label": {
-            "type": "string",
-            "description": "The fixed words before a field."
+          {
+            "type": "null"
           }
-        },
-        "additionalProperties": false
+        ]
       },
-      "description": "Its named parts."
+      "description": "Its named parts (in a shape that extends another, null takes one of its away)."
     }
   },
   "required": [

@@ -9,7 +9,7 @@ document is), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) §3 (a
 [0375](0375-a-sets-fields-under-the-title.md) (the line under the title), [0211](0211-templates.md) (templates) and
 [0426](0426-every-component-sealed.md) (sealed components). Its first user is [0570](0570-kuraa-khaani.md), Kuraa Khaani.
 
-**Status: decided; steps 1 to 3 built (the checker, Khaani's six kinds as shapes; the line under the title, the Shapes component and its point, documents made from their shape; the guard, cues and answers drawn in the text); step 4 to come.**
+**Status: decided; all four steps built (the checker, Khaani's six kinds as shapes; the line under the title, the Shapes component and its point, documents made from their shape; the guard, cues and answers drawn in the text; shapes written in a workspace, `extends`, and the page of them).**
 
 > Asked by the owner (2026-12-09), of Khaani's six kinds of writing: *"The six writing formats are all fundamentally
 > md documents. But, I would like to provide some mandatory structure to them. Field Memos, for example, have an
@@ -278,10 +278,31 @@ may name the shape it is of, so New from template… still checks what it makes.
   can ship them. Two components giving one `id`: the first is kept, the other passed over and said so.
 - **Written in a workspace** (step 4): `.kuraa/shapes/<id>.yml`, versioned and synced with the workspace, edited as
   text, a page listing them and what each applies to. One `extends` a component's to change it for a project; a
-  workspace's with a component's `id` is refused, not silently preferred.
+  workspace's with a component's `id` is refused, not silently preferred. As built: the Shapes component reads the
+  folder's `.yml` and `.yaml` files (YAML; one that is not is said, as its file's problem), after the components'
+  shapes (`shapes.definitions` 1.1: `ShapeGiven.file`, `WORKSPACE_SHAPES`). An extension is laid over its base as
+  written (`extendShape`): its body, guard and `applies` replace the base's where it says them; its fields and parts are
+  the base's with its own added or put in place by name, and one given as `null` taken away (`shape.schema.json` allows
+  it); its id, version and name its own. A base missing, or one coming back to the shape, leaves it out, said. Where an
+  extension applies, its base does not (`shapesOf`): it takes its place there, inheriting `applies` unless it narrows
+  them (a folder); and a document of it counts as of its base for a link (`documentsOf` lists the bases with its
+  shapes), so a field memo's Observation may still name a project's observation. Two files with one id: the first, by
+  path, kept.
+  - **The page of them** is a page of the main area (`shell.tabs` 2), shown from the Shapes component's own line in
+    Settings › Components (**Show the shapes…**, Settings giving way to the page as it is shown: the shell closes it
+    when a component shows a page): the components' shapes, then the workspace's, each with what it applies to, how
+    many documents have it as their own, its guard, what it changes, and what will not do in it. A file is opened to be
+    edited as text (**Edit**; format-text's YAML); **Change for this workspace** on a component's writes a file
+    extending it (`MAKE_SHAPE`; its id the base's last part, `concept-map`, made free) and opens it; **New shape**
+    begins one of the workspace's own, applying to documents whose header says `shape:` its id.
+  - **What a component may write** grew for it: `files` (host-kit) may name the files of a folder by a pattern,
+    `*` any characters but `/` (`.kuraa/shapes/*.yml`), as `names` already did by name; the core's own `.kuraa` files
+    stay refused whatever is declared.
 
 **A shape's `version`** is said in each finding. A document written to an older one is checked against the
-current one; where they differ, repairs are offered, never applied unasked.
+current one; where they differ, repairs are offered, never applied unasked. *Not built in step 4:* a document does not
+yet record the version it was written to, so every document is checked against the current shape, and what no longer
+fits is said with its repairs as any finding is (Not decided, below).
 
 ## 10. Steps
 
@@ -337,9 +358,16 @@ current one; where they differ, repairs are offered, never applied unasked.
    - **The picker inside a part** is the shapes' own chooser, as under the title, not Links' `[[`: Enter in an item
      of a part whose items start with a link (a concept map's location) offers the documents it may name in the new
      item, and writes the link and `: ` there. Asked before Enter: an empty item is read more cheaply as `any`.
-4. **Shapes written in a workspace.** `.kuraa/shapes/`, `extends`, the page of them.
+4. **Shapes written in a workspace.** *Built.* `.kuraa/shapes/`, `extends`, the page of them, as §9 says.
 
 ## Not decided
+
+- **A document's version of its shape.** Whether a document records the version of the shape it was written to (a
+  header field, written as it is made), so that a finding can say a shape changed since; until then, the current shape
+  is the only one, and its findings carry their repairs.
+- **Khaani's own reading of a changed shape.** Khaani reads its concept maps and next steps from its own six shapes
+  (step 1), not from a workspace's extension of them: a project's concept map with a section more is checked and kept by
+  the Shapes component as changed, while Khaani's dashboard still reads it as Khaani's.
 
 - **Links to less than a document.** For now a `doclink` names a whole document (the owner: *"For now, we can just
   link to whole docs. Passages may come later"*); a link to a heading in one (`doc:k7f3q2#the-harbour`, 0182) is read

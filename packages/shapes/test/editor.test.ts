@@ -64,7 +64,7 @@ How old are you? [42]{#age .field}
 `;
 
 function opened(text: string, shapes: Shape[]) {
-  known.value = { shapes: new Map(shapes.map((s) => [s.id, s])), documents: [], byId: new Map(), byPath: new Map() };
+  known.value = { shapes: new Map(shapes.map((s) => [s.id, s])), documents: [], byId: new Map(), byPath: new Map(), given: [], problems: [] };
   const document = fakeEditorDocument({ type: pandocMarkdown, text, path: 'study/doc.md' });
   document.open({ open: (d) => shapesEditor(fakePageContext(), d) });
   return document;

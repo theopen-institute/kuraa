@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "shapes",
     "label": "Shapes",
-    "description": "What a kind of document must hold, as components define it: its fields shown under the title, each edited as its type says (a link to a document chosen from those it may name), and what the document lacks, with a way to put it right.",
+    "description": "What a kind of document must hold, as components or the workspace define it: its fields shown under the title, each edited as its type says (a link to a document chosen from those it may name), and what the document lacks, with a way to put it right.",
     "onByDefault": true,
     "category": "organising",
     "host": "./src/index.ts",
@@ -24,12 +24,14 @@
     "uses": {
       "editor.plugins": "1.1",
       "editor.underTitle": "1.0",
+      "shell.settings": "1.0",
+      "shell.tabs": "2.0",
       "kuraa.workspace-index": "1.0"
     },
     "provides": {
-      "shapes.definitions": "1.0"
+      "shapes.definitions": "1.1"
     },
-    "may": ["workspace.header", "notify"]
+    "may": ["workspace.edit", "workspace.header", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",
@@ -64,6 +66,7 @@
     "prosemirror-transform": "^1.12.5",
     "prosemirror-view": "^1.42.9",
     "vue": "^3.5.45",
+    "yaml": "^2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

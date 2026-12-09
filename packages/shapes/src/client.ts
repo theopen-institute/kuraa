@@ -1,14 +1,26 @@
 // Shapes (docs/decisions/0586-shapes.md), the page half: under an open document's title, the fields its shapes put
 // there, each edited as its type says, and what the document lacks of them, each with a way to put it right
 // (./ShapeLine.vue); in the text, what its shapes keep guarded, cues, and its answers drawn as inputs (./editor.ts).
-// Its host half lists the shapes and the documents a link may name (./index.ts).
-import { createApp } from 'vue';
-import { definePage, contribute } from '@kuraa-writer/page-kit';
+// The page of shapes, the components' and the workspace's own (./ShapesPage.vue), shown from Settings. Its host half
+// lists the shapes and the documents a link may name (./index.ts).
+import { createApp, type Component } from 'vue';
+import { definePage, contribute, SHELL_SETTINGS, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import ShapeLine from './ShapeLine.vue';
+import ShapesPage from './ShapesPage.vue';
 import { shapesEditor } from './editor.js';
 import { forget, load } from './store.js';
+import { S } from './strings.js';
 import STYLES from './styles.css?inline';
+
+/** The page of shapes' id, as `showPage` names it. */
+export const SHAPES_PAGE = 'shapes';
+
+function drawn(view: Component, props: Record<string, unknown>, element: HTMLElement): () => void {
+  const app = createApp(view, props);
+  app.mount(element);
+  return () => app.unmount();
+}
 
 export const shapesPage = definePage('shapes', (ctx) => {
   forget();
@@ -21,14 +33,27 @@ export const shapesPage = definePage('shapes', (ctx) => {
         // A document whose type says what its nodes mean and has a header: whether a shape applies is known once drawn,
         // and one with none takes no room.
         shows: (path) => !!ctx.files.typeOf(path)?.semantics && !!ctx.files.typeOf(path)?.header,
-        mount(element, document) {
-          const app = createApp(ShapeLine, { ctx, document });
-          app.mount(element);
-          return () => app.unmount();
-        },
+        mount: (element, document) => drawn(ShapeLine, { ctx, document }, element),
       }),
       // In the text: kept as the shape's guard says, cues where something is missing, answers drawn as inputs (0586 §7).
       contribute(EDITOR_PLUGINS, { open: (document) => shapesEditor(ctx, document) }),
+      // The page of them (step 4), shown from the component's own line in Settings › Components.
+      contribute(SHELL_TABS_2, { shows: 'page', id: SHAPES_PAGE, label: S.pageLabel, mount: (element) => drawn(ShapesPage, { ctx }, element) }),
+      contribute(SHELL_SETTINGS, {
+        place: 'workspace',
+        label: S.pageLabel,
+        inline: true,
+        mount(element) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'shapes-show';
+          button.dataset.testid = 'shapes-show';
+          button.textContent = S.showPage;
+          button.addEventListener('click', () => ctx.window.showPage(SHAPES_PAGE, null));
+          element.append(button);
+          return () => button.remove();
+        },
+      }),
     ],
     styles: STYLES,
   };

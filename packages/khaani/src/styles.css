@@ -43,13 +43,41 @@
 }
 .khaani-card-title { border: 0; background: none; padding: 0 var(--sp-20) 0 0; font: inherit; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; }
 .khaani-card-title:hover { text-decoration: underline; }
-.khaani-waiting {
-  position: absolute; top: var(--sp-8); right: var(--sp-8); min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; box-sizing: border-box;
-  background: color-mix(in srgb, var(--khaani-hue, var(--accent)) 15%, var(--panel)); color: var(--khaani-hue, var(--accent)); font-size: var(--fs-12); line-height: 18px; text-align: center;
-}
 .khaani-meta { margin: 0; color: var(--muted); font-size: var(--fs-12); overflow-wrap: anywhere; }
 .khaani-meta .khaani-link { font-size: inherit; }
 .khaani-written { color: var(--khaani-hue, var(--muted)); }
+
+/* A heading that is a link: a line's page, a kind's page; a kind's "N more…". */
+.khaani-head-link { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.khaani-head-link:hover { text-decoration: underline; }
+.khaani-more { font-size: var(--fs-12); align-self: flex-start; }
+
+/* A line's or a kind's own page: where it is, its name, what the method says it is. */
+.khaani-page-head { display: flex; flex-direction: column; gap: var(--sp-6); }
+.khaani-crumbs { display: flex; align-items: baseline; gap: var(--sp-6); font-size: var(--fs-12); color: var(--muted); }
+.khaani-page-head h2 { color: var(--khaani-hue, var(--text)); }
+.khaani-about { margin: 0; color: var(--muted); max-width: 70ch; }
+.khaani-filter { margin-left: auto; font: inherit; font-size: var(--fs-12); min-width: 180px; }
+
+/* A line's documents paired: each of its first kind beside what of its second was written from it. */
+.khaani-pairs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-8) var(--sp-14); align-items: start; }
+.khaani-pair-wide { grid-column: 1 / -1; }
+.khaani-written-col, .khaani-claims { display: flex; flex-direction: column; gap: var(--sp-6); }
+.khaani-claim { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-3) var(--sp-8); padding-left: var(--sp-8); border-left: 3px solid var(--khaani-hue, var(--border)); font-size: var(--fs-12); }
+.khaani-claim-text { margin: 0; flex-basis: 100%; }
+.khaani-quiet { color: var(--muted); font-size: var(--fs-12); align-self: flex-start; padding: var(--sp-8) 0; }
+.khaani-claim .khaani-quiet { padding: 0; }
+.khaani-quiet:hover { color: var(--accent); }
+
+/* A kind's every document, a row each. */
+.khaani-table-head { display: flex; align-items: center; gap: var(--sp-14); }
+.khaani-table-head .khaani-kind-head { flex: 1; }
+.khaani-order { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--fs-12); color: var(--muted); }
+.khaani-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13, 13px); }
+.khaani-table th { text-align: left; color: var(--muted); font-weight: 400; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10) var(--sp-6) 0; border-bottom: 1px solid var(--border); }
+.khaani-table td { padding: var(--sp-6) var(--sp-10) var(--sp-6) 0; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+.khaani-table td:first-child { border-left: 3px solid var(--khaani-hue, var(--border)); padding-left: var(--sp-8); }
+.khaani-when { white-space: nowrap; text-align: right; }
 
 /* Documents of no kind yet: each given one. */
 .khaani-unkinded ul { list-style: none; margin: var(--sp-6) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }

@@ -29,6 +29,8 @@ const KhaaniDocument = z.object({
   source: z.string().nullable(),
   code: z.string().nullable(),
   map: ConceptMap.nullable(),
+  changed: z.string().nullable().optional(),
+  dated: z.string().nullable().optional(),
 });
 
 const Step = z.object({

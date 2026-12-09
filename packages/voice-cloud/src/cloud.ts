@@ -84,7 +84,7 @@ export function cloudVoices(provider: CloudProvider, o: { key: () => Promise<Clo
   const net = o.fetchImpl ? { fetchImpl: o.fetchImpl } : {};
   const need = async (): Promise<string> => {
     const key = (await o.key())?.secret.trim();
-    if (!key) throw new VoiceServiceError(`${provider.label} needs your ${provider.key.label}: add it in Settings › Components › You.`, 409);
+    if (!key) throw new VoiceServiceError(`${provider.label} needs your ${provider.key.label}: add it in Settings › Components › Cloud voices.`, 409);
     return key;
   };
   return {

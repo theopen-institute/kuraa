@@ -36,7 +36,7 @@ async function said(res: Response): Promise<{ message: string; errors: string[] 
   return { message: typeof body?.message === 'string' ? body.message : '', errors };
 }
 
-const NO_TOKEN = 'GitHub did not take the token kept for github.com: give a new one in Settings › Components › You › Personal backup.';
+const NO_TOKEN = 'GitHub did not take the token kept for github.com: give a new one in Settings › Components › Personal backup.';
 const MAY_NOT = 'The token kept for github.com may not make repositories. A classic token needs the “repo” scope; a fine-grained one needs access to all repositories, with Administration and Contents: read and write.';
 
 const MAY_NOT_DELETE = 'The token kept for github.com may not delete repositories. A classic token needs the “delete_repo” scope as well as “repo”; a fine-grained one, Administration: read and write. Or delete it on GitHub (Settings, at the foot of the repository’s page).';

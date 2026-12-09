@@ -165,7 +165,7 @@ function elsewhereWhy(me: string | null, linker: Linker | null): string[] {
 
 /** Why a note may not be edited in place where the key could: the person has not said it may (0191). */
 const editsOff = (label: string, library: string) =>
-  `Editing ${library}’s notes from Kuraa is off. Switch it on in Settings › Components › You › Reference libraries (what you change goes to ${label} as you type).`;
+  `Editing ${library}’s notes from Kuraa is off. Switch it on in Settings › Components › Reference libraries (what you change goes to ${label} as you type).`;
 
 const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
 
@@ -885,7 +885,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (!found) throw routeError('not-found', 'None of your libraries switched on has that item.');
       const l = found.l;
       if (!l.library.addNote) throw routeError('conflict', `${l.source.label} cannot be given notes here.`);
-      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in ${l.source.label}’s row under Settings › Components › You.`);
+      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in Settings › Components › ${l.source.label}.`);
       const path = docPath(body.file);
       if (!/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'A note is made from a Markdown document.');
       const text = await ctx.read(path);
@@ -932,7 +932,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
       if (!found) throw routeError('not-found', 'None of your libraries switched on has that item.');
       const l = found.l;
       if (!l.library.addNote || !l.library.updateNote) throw routeError('conflict', `${l.source.label} cannot be given notes here.`);
-      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in ${l.source.label}’s row under Settings › Components › You.`);
+      if (!l.info.write) throw routeError('forbidden', `Your ${l.source.label} key may not add notes to ${l.info.name}. Give it write access in ${l.source.label}’s settings, then add it again in Settings › Components › ${l.source.label}.`);
       if (!(await refs.editsOn(l))) throw routeError('conflict', editsOff(l.source.label, l.info.name));
       const r = await l.library.addNote(found.item.id, '', { uriOf: () => null });
       if ('cannot' in r) throw routeError('unprocessable', `Not sent to ${l.source.label}: ${r.cannot.join('; ')}.`);

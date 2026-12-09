@@ -4,9 +4,9 @@ export const S = {
   loading: 'Loading…',
   none: 'This version of Kuraa has no devices.',
   /** Where devices are paired: the words made a link to there (0183). */
-  settingsPlace: 'Settings › Components › You',
+  settingsPlace: 'Settings › Components › Devices',
   settingsPlaceTitle: 'Open Settings at Devices',
-  notPaired: (labels: string) => `Pair your ${labels} in Settings › Components › You to see it here.`,
+  notPaired: (labels: string) => `Pair your ${labels} in Settings › Components › Devices to see it here.`,
   account: (name: string) => `Paired with ${name}`,
   refresh: 'Look again',
   refreshing: 'Looking…',
@@ -62,7 +62,7 @@ export const S = {
   trashLinked: (n: number, folder: boolean) => (folder ? ` ${n} of them ${n === 1 ? 'is' : 'are'} linked here, and stop being kept in step.` : ' It is linked here, and stops being kept in step.'),
   trashOwn: ' Kuraa makes its folder again when you next send something.',
   trashOk: 'Move to trash',
-  changesOff: (label: string) => `To make folders and move things to the trash here, switch on Change it from Kuraa for your ${label} in Settings › Components › You.`,
+  changesOff: (label: string) => `To make folders and move things to the trash here, switch on Change it from Kuraa for your ${label} in Settings › Components › Devices.`,
   documentPage: 'A document on your device',
 
   reading: (label: string) => `Reading from your ${label}…`,
@@ -101,7 +101,7 @@ export const S = {
     undoTitle: 'Take back what you last drew or erased (⌘Z)',
     writing: (label: string) => `Writing to your ${label}…`,
     failed: (why: string) => `Not written: ${why} It is shown again as it is there.`,
-    off: (label: string) => `To draw here, switch on Change it from Kuraa for your ${label} in Settings › Components › You.`,
+    off: (label: string) => `To draw here, switch on Change it from Kuraa for your ${label} in Settings › Components › Devices.`,
     text: 'Text',
     textTitle: 'Type on the page',
     paragraph: 'Paragraph style',
@@ -142,7 +142,7 @@ export const S = {
   writes: 'Change it from Kuraa',
   writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders and move things to its trash, from the Devices view. Nothing is deleted for good. Off, Kuraa only adds to its own folder.`,
   removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
-  pairFirst: (label: string) => `Not paired: pair your ${label} with a one-time code in its row, in Settings › Components › You.`,
+  pairFirst: (label: string) => `Not paired: pair your ${label} with a one-time code on its page, Settings › Components › ${label}.`,
   pairIt: (label: string) => `Pair your ${label}`,
   noDevices: 'This host has no devices.',
 };

@@ -438,8 +438,8 @@ A broker and its providers are features, and what they share is the person's, so
   never seen by the broker; its manifest names `kuraa.host.credentials`. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
   the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.
 - **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
-  downloadBytes, present, fetch, remove }]` on `defineHost`: listed in its feature's row in Settings › Components ›
-  Host, fetched
+  downloadBytes, present, fetch, remove }]` on `defineHost`: listed on its feature's page in Settings › Components,
+  fetched
   once per computer, and read and started by its parts with `ctx.download(id)` (`state()`, `fetch()`); its manifest
   names `kuraa.host.downloads`. A download the page loads (a script library) says which of its files are served
   (`served(file)`, 1.1: a path, or null), each then at `/downloads/<id>/<file>` on the host's own origin, so the

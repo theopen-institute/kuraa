@@ -102,7 +102,7 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     // A workspace's says nothing of scope.
     expect(features.find((f) => f.id === 'words')!.scope).toBeUndefined();
     expect(await json('/api/features/taps', { method: 'PATCH', body: JSON.stringify({ on: false }) })).toEqual({ status: 409, body: { error: 'taps is switched on for each device, in Settings › Host, not for a workspace' } });
-    expect((await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ on: false }) })).body.error).toBe('theme is switched on for each person, in Settings › Components › You, not for a workspace');
+    expect((await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ on: false }) })).body.error).toBe('theme is switched on for each person, in Settings › Components (You decide), not for a workspace');
   });
 
   it('stands with no workspace open as the features and manifests say: on, but where it requires a workspace’s', () => {

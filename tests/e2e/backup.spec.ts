@@ -1,4 +1,4 @@
-// A personal backup added from its panel (0422): the Personal backup feature's, in Settings › Components › You,
+// A personal backup added from its panel (0422): the Personal backup feature's, in Settings › Components,
 // drawn through the page's `kuraa.backups` service. Kept in the person's settings (here in memory, as a computer of
 // theirs keeps them), and copied to by the core: a plain git repository each save is pushed to.
 import { expect, test } from '@playwright/test';

@@ -128,7 +128,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   const capturing = async (device: { id: string; label: string }) => {
     const svc = devices();
     const c = svc ? await svc.connection(device.id) : null;
-    if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › You.`);
+    if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
     if (!c.captures) throw new Error(`Nothing can be brought in from a ${device.label}.`);
     return c.captures;
   };
@@ -224,7 +224,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
 
     // Changed here: sent, as edits of the notebook's characters as they were when last in step.
     if (kept?.doc !== undefined && kept.base && docBody !== null && !sameBody(docBody, kept.doc)) {
-      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Change it from Kuraa for your ${d.device.label}, in Settings › Components › You.`], name: capture.name });
+      if (!pages?.edit) return said(d.path, { state: 'not-sent', why: [`What is changed here is not sent: switch on Change it from Kuraa for your ${d.device.label}, in Settings › Components › Devices.`], name: capture.name });
       const read = readBody(docBody, files);
       if ('cannot' in read) return said(d.path, { state: 'not-sent', why: read.cannot.map((x) => `It holds ${x}, which a notebook cannot: take it out, and the rest is sent.`), name: capture.name });
       // Nothing on the notebook yet (one just made for a document made here, 0465 step 2, or one left blank): its first
@@ -311,7 +311,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
         try {
           const there = await list(d.device.id);
           if (!there) {
-            said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer (Settings › Components › You) to keep it in step here.`] });
+            said(d.path, { state: 'problem', why: [`Pair your ${d.device.label} on this computer (Settings › Components › Devices) to keep it in step here.`] });
             continue;
           }
           const capture = await captureOf(there.c, d.id, there.found);

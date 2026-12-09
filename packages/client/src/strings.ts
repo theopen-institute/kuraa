@@ -948,7 +948,7 @@ export const S = {
     /** Made, but a repository ticked was not (0466): said before the workspace opens. */
     backupsFailed: 'The workspace is made, but not its backup:',
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
-    backupsRetry: 'Add one later from Settings › Components › You › Personal backup.',
+    backupsRetry: 'Add one later from Settings › Components › Personal backup.',
     open: 'Open the workspace',
   },
 
@@ -2225,7 +2225,7 @@ export const S = {
     accessCode: 'The host did not accept your access code. Check it in Settings.',
     gitBusy: 'Another program is using this folder’s history just now. Try again in a moment.',
     gitOperation: 'Saving is paused while a git operation outside the app (a merge or rebase) is under way in this folder. Finish it there, then try again.',
-    remoteAuth: 'The backup did not let Kuraa in. Over https, give Kuraa a token for its site (Settings › Components › You, Personal backup); over SSH, check your key.',
+    remoteAuth: 'The backup did not let Kuraa in. Over https, give Kuraa a token for its site (Settings › Components › Personal backup); over SSH, check your key.',
     remoteUnreachable: 'Cannot reach the backup. Check its address and your connection.',
     remoteMissing: 'There is no repository at the backup’s address. Check the address, and that the repository exists.',
     remoteAhead: 'The backup has work this computer does not have yet. Sync again to bring it in first.',

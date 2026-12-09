@@ -211,6 +211,17 @@ first (opened, it stays open while Settings is): what nobody need turn off is no
 Under the other filters nothing is folded: *This workspace decides* is where the editor and the sidebar are turned off.
 Formats and blocks are not grouped: they are kinds of their own, short lists, before the features.
 
+### Afterwards: messages name the page
+
+Asked for by the owner (*"Fix the Settings › Components › You messages"*): what other components say sent people to
+*Settings › Components › You*, a tab that is gone. Each now names the page of the component it is about, as a
+component's name in the list opens it: a missing key or library, *Settings › Components › Reference libraries* (and a
+source's own, *› Zotero*); a cloud voice's key, *› Cloud voices*; Unsplash's, *› Header art*; a backup's token, *›
+Personal backup*; pairing a device, or changing it from Kuraa, *› Devices* (whose panel leads on to its provider's
+page, where it is paired). Where no one component is meant, Settings › Components with the filter: the host's refusal
+to switch a person's feature for a workspace says *in Settings › Components (You decide)*; read aloud's word for any
+voice source with no key says to add it on the page of the component its voices come with.
+
 ## Not decided
 
 - Whether the device's features for running code (R, Podman, Pandoc, TinyTeX), which require the core's points
@@ -219,6 +230,3 @@ Formats and blocks are not grouped: they are kinds of their own, short lists, be
 - Whether Annotations, which a writer never meets but through Comments and Coding, should be shown as their group
   rather than as a feature.
 - The words of the levels on a component's page, and of the filter.
-- Messages elsewhere still send people to *Settings › Components › You* (Reference libraries' and Cloud voices' missing
-  key, Personal backup's token, the host's refusal to switch a person's feature for a workspace): *You decide* is
-  there, but naming the component's page would be plainer. Left for a pass over those packages' words.

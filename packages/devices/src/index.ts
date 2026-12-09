@@ -61,7 +61,7 @@ export const sentStamp = (d: Date) =>
   `${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** What is said where changing a device from Kuraa is off (0252, 0390). */
-const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Switch it on in Settings › Components › You.`;
+const offWords = (label: string) => `Changing your ${label} from Kuraa is off. Switch it on in Settings › Components › Devices.`;
 
 /** A folder a request names ('' the top level), as a prefix of paths in it; null where it is no folder of the workspace. */
 function folderOf(given: string): string | null {
@@ -138,7 +138,7 @@ export const devicesFeature = defineHost({
       const device = s.devices().find((d) => d.id === id);
       if (!device) throw routeError('not-found', 'This host has no such device.');
       const c = await s.connection(id);
-      if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › You.`);
+      if (!c) throw new Error(`Pair your ${device.label} first, in Settings › Components › Devices.`);
       return { device, c };
     };
     const browsable = async (s: DeviceConnections, id: string) => {

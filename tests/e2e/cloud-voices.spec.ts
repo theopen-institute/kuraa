@@ -1,5 +1,5 @@
 // Cloud voices (docs/decisions/0254-read-aloud-and-voices.md, step 4; a provider of read aloud's since 0427 §4): a
-// service's key added under Settings › Components › You, in its feature's row (refused in its words, then kept, never
+// service's key added on its feature's page in Settings › Components (refused in its words, then kept, never
 // shown again), its voices then offered by the reader, and the workspace's text sent to it only once the person says
 // yes there, with what the service says it does with it. The service is one of the tests' own, in a provider feature
 // of the tests' own made as Cloud voices is (cloudFeature: the same generic layer every service goes through, chunks,
@@ -108,7 +108,7 @@ test('a cloud voice: its key added under Components, then its text sent only onc
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › Components › You, in its feature's row: what the service says it does with what it is sent; a key
+  // Settings › Components, on its feature's page: what the service says it does with what it is sent; a key
   // refused, then kept (the provider's own credential: read aloud never holds it).
   await openComponents(page, 'features', 'you');
   await expect(page.getByTestId(`feature-key-${KEY_NAME}`)).toContainText('Not added yet.');

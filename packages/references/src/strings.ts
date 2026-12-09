@@ -1,4 +1,4 @@
-// References' words, in its panel (Settings › Components › You › Reference libraries).
+// References' words, in its panel (Settings › Components › Reference libraries).
 export const S = {
   label: 'Reference libraries',
   about: 'For citing with @ and browsing in the Library. Your choices here follow you to each of your computers; a key stays on the computer it is entered on unless you share it.',

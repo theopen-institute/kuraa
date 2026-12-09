@@ -210,7 +210,7 @@ export const EDIT = defineRoute({
 const Paired = z.object({
   id: z.string(),
   label: z.string(),
-  /** Its provider's feature: Settings › Components › You has its pairing under that feature's row. */
+  /** Its provider's feature: that feature's page in Settings › Components has its pairing. */
   feature: z.string(),
   account: z.object({ name: z.string(), limits: z.string().optional() }).nullable(),
   send: z.object({ formats: z.array(z.string()) }).nullable(),

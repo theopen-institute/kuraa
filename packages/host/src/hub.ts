@@ -843,7 +843,7 @@ export class Hub {
         },
         personFile: this.personFile,
         held: () => this.heldHere(),
-        // A kind of backup of a feature you turned off (Settings › Components › You) is not copied from.
+        // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
         backupOn: async () => {
           const chosen = (await you.read().catch(() => null))?.personFeatures ?? {};
           return (kind: string) => chosen[kind.split('.')[0]!] !== false;

@@ -1,5 +1,5 @@
 // Scope (0417 §10, step 5a): a device's features switched in Settings › Host, kept by the hub where the page is
-// its owner's, else by the browser (one browser's choice not another's); a person's in Settings › Components › You, on
+// its owner's, else by the browser (one browser's choice not another's); a person's in Settings › Components, on
 // for you with no workspace open too; neither listed for a workspace to switch.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';

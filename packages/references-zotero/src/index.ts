@@ -1,7 +1,7 @@
 // Zotero, as a reference library (decisions 0177, 0427): a person's own library and their groups', reached with their
 // API key through Zotero's web API. A provider of References (0427 §3): a person's feature whose person part
 // contributes Zotero as a source (`references.sources`), and keeps its own credential (`key`, entered in its row in
-// Settings › Components › You), which References never holds. Its copies of libraries are in its own cache folder;
+// Settings › Components), which References never holds. Its copies of libraries are in its own cache folder;
 // whose account the key reaches is kept beside it (`kept('account')`), so its libraries are known before Zotero is
 // reached again. Its notes are read and written as Pandoc Markdown in the host's own type (`formats`, 0426 H6), and
 // citations read with format-pandoc's published contract.

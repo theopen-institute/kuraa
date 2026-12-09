@@ -193,6 +193,11 @@ device**, which also holds their settings for it (which notifications this devic
 every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
 open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
 switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
+What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
+libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
+Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:
+*Draws \`\`\`mermaid blocks*), and only blocks no feature brings are listed under Blocks
+([0585](../decisions/0585-components-listed-by-what-they-are.md)).
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
 **Which does it** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which does it
 here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it

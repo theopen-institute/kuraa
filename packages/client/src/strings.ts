@@ -1648,8 +1648,6 @@ export const S = {
     onForYou: (label: string) => `${label} · on for you`,
     /** Where a feature is switched (0417 §10), said in the Host tab beside one not switched for a workspace. */
     scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › Host.' } as Record<'person' | 'device', string>,
-    /** The host's features by where each is switched (0427), a heading over each. */
-    scopes: { workspace: 'For a workspace', person: 'For each person', device: 'For each device' } as Record<'workspace' | 'person' | 'device', string>,
     /** What a feature contributes to running code (0427 §6), said in its row where the host lists it. */
     gives: {
       engine: (label: string, on: boolean) => `Runs ${label} code${on ? '' : ' (not on this host)'}.`,
@@ -1713,6 +1711,8 @@ export const S = {
     noEnvironment: 'No environment is loaded, so no code runs here.',
     files: (ext: string) => `${ext} files`,
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
+    /** A feature's block renderers, said in its row (0585). */
+    draws: (languages: string[]) => `Draws ${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks.`,
     toolsOff: 'Downloading tools is off in this host’s settings.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,

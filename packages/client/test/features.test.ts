@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, definePage, contributionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
-import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
 
@@ -281,5 +281,29 @@ describe('features in the client', () => {
     expect(relation({ 'kuraa.page': `${major}.0` })).toBeNull();
     // Nothing said (no manifest here): nothing to refuse.
     expect(featureRelations([status('a', true)], { a: page('a') }).get('a')!.otherVersion).toBeNull();
+  });
+});
+
+// 0585, step 1: what only serves another feature is listed with it in Settings › Components.
+describe('parts of features', () => {
+  const needing = (id: string, ...requires: string[]): FeatureStatus => ({ ...status(id, true), requires });
+  it('are the features that are nothing without one other, the editor left out', () => {
+    const parts = partsOf([
+      needing('editor'), needing('annotations', 'editor'), needing('references'), needing('read-aloud'),
+      needing('references-zotero', 'references'), needing('voice-kokoro', 'read-aloud'),
+      // Comments needs Annotations and the editor: the editor is where it shows, not what it belongs to.
+      needing('comments', 'annotations', 'editor'),
+      // Drawing in the editor alone makes no part.
+      needing('find', 'editor'),
+      // Two features it is nothing without: a part of neither.
+      needing('both', 'references', 'read-aloud'),
+      // One not here (''), or itself: none.
+      needing('lost', ''), needing('self', 'self'),
+    ]);
+    expect(Object.fromEntries(parts)).toEqual({ 'references-zotero': 'references', 'voice-kokoro': 'read-aloud', comments: 'annotations' });
+  });
+  it('of a part are given the first that is not one, and a loop folds nothing', () => {
+    const parts = partsOf([needing('a'), needing('b', 'a'), needing('c', 'b'), needing('x', 'y'), needing('y', 'x')]);
+    expect(Object.fromEntries(parts)).toEqual({ b: 'a', c: 'a' });
   });
 });

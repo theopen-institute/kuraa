@@ -26,4 +26,4 @@ const { shell, overrides, defaults: given } = resolveShell();
 // git identity, a link's): the welcome asks who it is, and offers those kept here.
 const defaults = personHere() ? {} : given;
 // Their manifests with them (0403), for the parts started before the host has said (the editor's: 0423 step 4).
-mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: standardManifests, blocks: [mermaidRenderer, dagittyRenderer], shell, overrides, defaults });
+mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: standardManifests, blocks: [{ renderer: mermaidRenderer, component: 'blocks-mermaid' }, { renderer: dagittyRenderer, component: 'blocks-dagitty' }], shell, overrides, defaults });

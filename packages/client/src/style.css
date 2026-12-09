@@ -1141,8 +1141,9 @@ button.device-tag:disabled { cursor: progress; }
 .component-links { display: flex !important; flex-wrap: wrap; gap: var(--sp-2) var(--sp-12); margin-top: 3px !important; }
 .component-links .link, .component-about .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12_5); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .component-more > td { padding: 0 0 var(--sp-8); }
-/* The host's features by where each is switched (0427), a heading over each. */
-.component-group-row > th { padding: var(--sp-12) 0 var(--sp-4); font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-align: left; text-transform: uppercase; letter-spacing: 0.05em; }
+/* A part, set in under the feature it serves (0585, step 1), with no line between them. */
+.component-row.component-part > td { border-top: none; padding-top: var(--sp-2); }
+.component-row.component-part > td.component-text { padding-left: var(--sp-16); }
 /* A tool or download in its feature's or format's row (0427 §6): how it stands, and its button beside. */
 .component-tool { display: flex !important; align-items: flex-start; justify-content: space-between; gap: var(--sp-10); margin-top: var(--sp-6) !important; }
 .component-tool-text { display: grid; gap: var(--sp-1); min-width: 0; }

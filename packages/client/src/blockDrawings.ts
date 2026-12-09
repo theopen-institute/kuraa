@@ -27,8 +27,13 @@ export interface KeptDrawing {
 const renderers: BlockRenderer[] = [];
 const changed = new Set<() => void>();
 
+/** The component that gave each renderer, by the renderer's id; none for the shell's. */
+const givenBy = new Map<string, string>();
+
 /** The renderers the page has: its shell's, then components'. */
 export const blockRenderers = (): readonly BlockRenderer[] => renderers;
+/** The component that gave a renderer (0585: a feature's are said in its row in Settings › Components); null for the shell's. */
+export const blockRendererFrom = (id: string): string | null => givenBy.get(id) ?? null;
 
 /**
  * A component's renderer (or the shell's: `from` null; a component's version is checked, by its manifest, before its
@@ -42,6 +47,7 @@ export function addBlockRenderer(r: BlockRenderer, from: string | null): void {
   const own = r.languages.filter((l) => !taken.includes(l));
   if (!own.length) return;
   renderers.push({ ...r, languages: own });
+  if (from !== null) givenBy.set(r.id, from);
   for (const fn of [...changed]) fn();
 }
 

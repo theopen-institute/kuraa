@@ -48,7 +48,7 @@ import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type Hos
 import { HttpError } from './errors.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
-import { renameOver, reservedName, writeAtomic } from './files.js';
+import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './words.js';
@@ -90,7 +90,7 @@ import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, readSeatEntry, readSeatOffered, shownBackup, type ComputersKnown, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YoursNow } from './yourWorkspaces.js';
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { homePersonFile, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
@@ -729,6 +729,9 @@ export class Hub {
     // Headless (0099): a server serves no app, until people sign in to one somehow.
     if (this.o.server && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
     this.o.server?.attach(this.forServer);
+    // The person's folder (`~/.kuraa`: their keys, settings and servers' data) opened by them alone (0579), however it was
+    // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
+    if (!process.env.KURAA_PERSON) await keepToOwner(dirname(homePersonFile())).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     // The environments loaded, so that a setting naming one no longer there is passed over.
     if (this.o.settings || this.renderPage) await this.loadComponents();
     if (this.o.folder) {

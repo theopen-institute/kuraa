@@ -94,6 +94,84 @@ describe('your settings’ workspace (0205)', () => {
     expect(readFileSync(`${dir}.lock`, 'utf8').split(' ')[0]).toBe(String(process.pid));
   });
 
+  it('is read, never changed, where another process here keeps it, and by pnpm dev always (0582)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const keeper = computer(ada, 'app');
+    await keeper.start();
+    await keeper.change({ name: 'Ada', color: '#30a46c' });
+    const dir = (keeper as unknown as { o: { dir: string } }).o.dir;
+    let told = 0;
+    const reader = (readOnly: boolean) => {
+      const k = new YouKeeper({ dir, peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada, lan: false }), types: standardTypes, timings: FAST, log: () => undefined, changed: () => told++, ...(readOnly ? { readOnly } : {}) });
+      keepers.push(k);
+      return k;
+    };
+    // pnpm dev's: read as the app keeps it, every change refused, the lock never taken.
+    const dev = reader(true);
+    await dev.start();
+    expect(dev.readOnly).toBe(true);
+    expect(await dev.read()).toEqual({ name: 'Ada', color: '#30a46c' });
+    await expect(dev.change({ name: 'Other' })).rejects.toMatchObject({ status: 409 });
+    await expect(dev.changeWorkspaces({ workspaces: {} })).rejects.toMatchObject({ status: 409 });
+    // Changed where it is kept: read again here, and the pages told.
+    const before = told;
+    await keeper.change({ name: 'Ada Lovelace' });
+    await until(async () => (await dev.read())?.name === 'Ada Lovelace' && told > before, 10_000, 'the change read');
+    // The keeper gone, and the lock free: pnpm dev still only reads it.
+    await keeper.close();
+    await dev.open();
+    expect(dev.readOnly).toBe(true);
+    expect(existsSync(`${dir}.lock`) ? readFileSync(`${dir}.lock`, 'utf8') : '').not.toContain(String(process.pid));
+    // Another process: read while a live one holds the lock, then kept once that one is gone.
+    writeFileSync(`${dir}.lock`, String(process.ppid));
+    const second = reader(false);
+    await second.start();
+    expect(second.readOnly).toBe(true);
+    expect((await second.read())?.name).toBe('Ada Lovelace');
+    await expect(second.change({ name: 'Other' })).rejects.toMatchObject({ status: 409 });
+    writeFileSync(`${dir}.lock`, '999999');
+    await second.open();
+    expect(second.readOnly).toBe(false);
+    expect(await second.change({ name: 'Ada L.' })).toMatchObject({ name: 'Ada L.' });
+  });
+
+  it('read by a hub as pnpm dev runs it (0582): your settings and your workspaces on the app offered, nothing changed', async () => {
+    const home = temp('kuraa-you-hub-');
+    const before = process.env.KURAA_PERSON;
+    process.env.KURAA_PERSON = join(home, 'person.json');
+    try {
+      await createPerson('Ada', process.env.KURAA_PERSON);
+      const youDir = join(home, 'you');
+      const peers = { bootstrap: testnet.bootstrap as never, lan: false };
+      // The desktop app: keeps your settings, and a workspace, listed in them for your other computers.
+      const app = await startHub({ defaultRoot: join(home, 'app'), registry: join(home, 'app.json'), you: { dir: youDir }, hosts: { timings: FAST }, peers });
+      hubs.push(app);
+      const at = (h: RunningHub) => (path: string, init: RequestInit = {}) => fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      await until(async () => (await at(app)('/hub/api/you')).status === 200, 20_000, 'the app to keep your settings');
+      await at(app)('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Ada' } }) });
+      expect((await at(app)('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) })).status).toBe(201);
+      // pnpm dev: its own workspaces, your settings read.
+      const dev = await startHub({ defaultRoot: join(home, 'dev'), registry: join(home, 'dev.json'), you: { dir: youDir, readOnly: true }, hosts: { timings: FAST }, peers });
+      hubs.push(dev);
+      const call = at(dev);
+      await until(async () => (await call('/hub/api/you')).status === 200, 20_000, 'pnpm dev to read your settings');
+      expect(await (await call('/hub/api/you')).json()).toEqual({ settings: { name: 'Ada' }, readOnly: true });
+      // Filling in, as a page first asks: nothing filled; a change refused.
+      const filled = await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { color: '#30a46c' }, fill: true }) });
+      expect(await filled.json()).toEqual({ settings: { name: 'Ada' }, readOnly: true });
+      expect((await call('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change: { name: 'Other' } }) })).status).toBe(409);
+      // The app's workspace offered here, from the app.
+      await until(async () => {
+        const r = await call('/hub/api/yours');
+        return r.status === 200 && ((await r.json()) as { workspaces: { name: string }[] }).workspaces.some((w) => w.name === 'Field notes');
+      }, 20_000, 'the app’s workspace offered in pnpm dev');
+      expect((await at(app)('/hub/api/you').then((r) => r.json()) as { settings: unknown }).settings).toEqual({ name: 'Ada' });
+    } finally {
+      if (before === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = before;
+    }
+  });
+
   it('is taken by your other computer from the identity’s line, and kept in step both ways', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
     let laptopTold = 0;

@@ -68,6 +68,8 @@ const props = defineProps<{
   settings: Settings;
   /** Your settings set differently on this device (0241), where your settings are kept in step (0205). */
   youHere?: DeviceOverrides | null;
+  /** Your settings only read here (0582: pnpm dev), as the app on this computer keeps them: changes stay in this browser. */
+  youReadOnly?: boolean;
   /** The section to open at. */
   section: SettingsSection;
   /** Where in Components to open at, if there (0183): a kind's tab, and one component's own settings. */
@@ -182,7 +184,7 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
 const heading = computed((): { title: string; scope: string; help?: string } => {
   switch (section.value) {
     // Where your settings follow you (0205), they apply on every device of yours, but for your theme (0241).
-    case 'you': return props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
+    case 'you': return props.youReadOnly ? { title: S.sections.you, scope: S.sections.youScopeRead, help: S.sections.youHelpRead } : props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope, help: S.sections.youHelp };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
     case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };

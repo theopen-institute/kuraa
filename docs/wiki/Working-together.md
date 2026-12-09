@@ -214,9 +214,11 @@ person [create | export | import | recovery [saved] | recover <recovery key> | r
 email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
 workspace is. Adding a device of yours takes them to it. The desktop app and `pnpm
-host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
-`KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
-browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
+host` keep it, one process at a time; another started meanwhile reads it as that one keeps it, changing nothing, until it
+can take it ([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)). `pnpm dev` only ever reads it, so your
+workspaces on your other computers are offered there and your settings shown, a change made there staying in that
+browser (`KURAA_YOU=on pnpm dev` keeps it, `KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep
+it keeps your settings in the browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
 where it is kept. Some can be kept on one device only, a change made there then staying there: in Settings ›
 Components › You, the menu beside **Document formats** (formatting as you type) and the one beside **Features**
 (which are shown) are each **Default**, the same on all your devices, or **This device**

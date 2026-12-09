@@ -908,7 +908,8 @@ const you = useYou({
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
 // here sent as a setting of yours; your themes kept in your settings' store, this browser keeping a copy.
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
-watch([() => you.kept.value, hubApi], ([kept, api]) => {
+// Only read there (0582): your themes stay this browser's, as where your settings are not kept.
+watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
   void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts, draft, base) => api.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
 }, { immediate: true });
 function setHiddenFeatures(ids: string[]) {
@@ -2106,7 +2107,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :theme-editors="themeEditors"
       :slot-offers="fh.slotOffers.value"
       :set-slot="fh.setSlot"
-      :you-here="you.kept.value ? { on: Object.keys(you.here.value) as YouKey[], yours: you.everywhere.value, toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
+      :you-read-only="you.readOnly.value"
+      :you-here="you.kept.value && !you.readOnly.value ? { on: Object.keys(you.here.value) as YouKey[], yours: you.everywhere.value, toggle: (k: YouKey, on: boolean) => you.setHere(k, on) } : null"
       :turn-feature="fh.turn"
       @save-settings="(s: Partial<Settings>) => useSettings({ ...settings, ...s })"
       @saved="hostSettingsSaved"

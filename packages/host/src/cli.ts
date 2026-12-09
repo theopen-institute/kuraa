@@ -272,8 +272,9 @@ const hub = await startHub({
   // Components an author is making (0196, step 11): loaded again as their build changes.
   componentsDev: values['component-dev'],
   allowOrigins: values['allow-origin'],
-  // Your settings' workspace (0205), beside your identity: kept here unless KURAA_YOU=off (pnpm dev, by default).
-  ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()) } }),
+  // Your settings' workspace (0205), beside your identity: kept here unless KURAA_YOU=off; only read with KURAA_YOU=read
+  // (pnpm dev, by default: 0582), as the desktop app keeps it.
+  ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()), ...(process.env.KURAA_YOU === 'read' ? { readOnly: true } : {}) } }),
   // What only flags set: more components, the sandbox, the Podman program, engines named.
   hosts: {
     features: [...standardFeatures, ...nodeFeatures],

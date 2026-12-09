@@ -96,6 +96,8 @@ declare module 'sodium-universal' {
     crypto_box_keypair(publicKey: Buffer, secretKey: Buffer): void;
     crypto_box_seal(out: Buffer, message: Buffer, publicKey: Buffer): void;
     crypto_box_seal_open(out: Buffer, sealed: Buffer, publicKey: Buffer, secretKey: Buffer): boolean;
+    /** A box key's public half from its secret half (0576: checked as it is read from the key store). */
+    crypto_scalarmult_base(publicKey: Buffer, secretKey: Buffer): void;
   };
   export default sodium;
 }

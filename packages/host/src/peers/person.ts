@@ -23,6 +23,7 @@ import type { PresentVouch } from './present.js';
 import { createOnly, keptKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
+import { forgetKeyFile, signingPair, SIGNING, writePair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
 
 export interface Person {
@@ -170,6 +171,15 @@ export function identityHome(file = personFile()): IdentityHome {
   const ours = peopleHere.has(dirname(file)) || (!several && file === homePersonFile());
   if (!underApp || development || !ours) return 'file';
   return systemKeyStore() ? 'store' : 'memory';
+}
+
+/**
+ * Whether this device's own keys kept in `dir` (a person's folder: its signing key, box key and settings keys, 0576)
+ * keep their secret halves in the key store: where the identity's would (identityHome), never in memory alone.
+ */
+export function deviceKeysInStore(dir: string): boolean {
+  const ours = peopleHere.has(dir) || (!several && dir === dirname(homePersonFile()));
+  return underApp && !development && ours && !!systemKeyStore();
 }
 
 /** Secret halves made or brought here with nowhere to keep them, by public key: until the host stops. */
@@ -374,12 +384,8 @@ function logOf(events: KeyEvent[], key: KeyPair): { id: string; events: KeyEvent
   return { id: log.id, events: log.events };
 }
 
-/** An identity's file taken out, and its secret half from the key store where it names one. */
-async function forget(file: string): Promise<void> {
-  const kept = await keptAt(file);
-  await rm(file, { force: true });
-  if (typeof kept?.keyStore === 'string') await systemKeyStore()?.store.remove(kept.keyStore).catch(() => undefined);
-}
+/** A key file taken out (an identity's, a device key's: storedKeys.ts), and its secret half from the key store where it names one. */
+const forget = (file: string): Promise<void> => forgetKeyFile(file);
 
 /** A public key as hex: 32 bytes. */
 const publicKeyOf = (hex: string): { publicKey: Buffer } => {
@@ -477,7 +483,7 @@ async function replace(file: string, p: Person): Promise<void> {
   if (now && now.id !== p.id) {
     await copyFile(file, `${file}.replaced-${Date.now()}`);
     await aside(recoveryFile(file));
-    await rm(signingFile(file), { force: true });
+    await forget(signingFile(file));
   }
   await write(file, p);
 }
@@ -621,7 +627,7 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   if (oldKey) {
     // The old key's revocation, by the identity's key now: kept, and said in each workspace as it syncs; then a new key.
     await keepRevoked({ key: oldKey, proof: crypto.sign(revokeKeyMessage(oldKey), key.secretKey).toString('hex'), by: key.publicKey.toString('hex') }, revokedFile(file));
-    await rm(signing, { force: true });
+    await forget(signing);
     await signingKey(signing);
   }
   return p;
@@ -745,7 +751,7 @@ export async function keepVouched(v: unknown, asked: { key: KeyPair; pending: bo
   const state = resolve(vouched.events)!;
   const p: Person = { name: vouched.name, id: vouched.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: null };
   // The key asked with, this device's from now on; its vouch beside it; then the identity, which says it is done.
-  if (asked.pending) await writePrivate(signingFile(file), keyJson(asked.key));
+  if (asked.pending) await writePair(signingFile(file), asked.key, SIGNING);
   await writePrivate(vouchedFile(file), JSON.stringify(vouched));
   if (!now || now.id !== vouched.id || now.events.length < state.events.length) await write(file, p);
   return (await readPerson(file)) ?? p;
@@ -1067,9 +1073,12 @@ export function signingFile(person = personFile()): string {
   return join(dirname(person), 'signing.json');
 }
 
-/** This computer's signing key, made the first time it is asked for (keys.ts). */
+/**
+ * This computer's signing key, made the first time it is asked for: its secret half in the system's key store where the
+ * app offers one (0576: storedKeys.ts), else in its file.
+ */
 export function signingKey(file = signingFile()): Promise<KeyPair> {
-  return keptKey(file);
+  return signingPair(file);
 }
 
 /** Signing keys this person has revoked (lost computers), with their signature, kept here and published to each workspace. */
@@ -1254,7 +1263,7 @@ export async function signInAgain(line: string, known: string[], file = personFi
   // The old key's revocation, as the identity says it now: kept here, and said in each workspace as it syncs.
   const revocation = had ? await ownRevocation(file) : null;
   if (revocation) await keepRevoked(revocation, revokedFile(file));
-  await rm(signing, { force: true });
+  await forget(signing);
   await signingKey(signing);
   return (await readPerson(file))!;
 }

@@ -9,7 +9,8 @@
 //
 // On a Mac only (the Keychain is what the app uses there, and Windows keeps its items another way, 0454), never where
 // KURAA_PERSON names an identity of its own (the tests', whose credentials must not reach the person's Keychain), and
-// not with KURAA_KEYCHAIN=off. The identity's own key stays in its file under pnpm dev (0454: identityUnderApp).
+// not with KURAA_KEYCHAIN=off. Keys the app moved into the Keychain (the identity's, 0454; this device's signing key,
+// box key and settings keys, 0576) are read from it too; keys made here stay in their files (identityUnderApp: no app).
 import { AsyncEntry } from '@napi-rs/keyring';
 import { useKeyStore } from '../packages/host/src/credentials.js';
 

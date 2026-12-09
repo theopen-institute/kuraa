@@ -248,6 +248,8 @@ export class HostApi {
    */
   credentials(url?: string) { return this.json<CredentialsInfo>(`/api/credentials${url ? `?url=${encodeURIComponent(url)}` : ''}`); }
   /** What was entered, checked by its component and kept on this computer. */
+  /** In a seat (0587): one your computers share, as this browser opened it, kept there for that server only. */
+  copyCredential(name: string, shared: { credential: string; account: { name: string } }) { return this.json<CredentialView>('/api/credentials/copied', { method: 'POST', body: JSON.stringify({ name, ...shared }) }); }
   keepCredential(name: string, secret: string, user?: string) { return this.json<CredentialView>('/api/credentials', { method: 'POST', body: JSON.stringify({ name, secret, ...(user ? { user } : {}) }) }); }
   removeCredential(name: string) { return this.json<CredentialView>(`/api/credentials?name=${encodeURIComponent(name)}`, { method: 'DELETE' }); }
   /** On all your computers, or taken off them (0206); where its component asks first, allowed or not. */

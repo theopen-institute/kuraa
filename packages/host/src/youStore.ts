@@ -407,14 +407,16 @@ export class YouKeeper {
   /**
    * On a seat (0583): what its person's browsers may open of your settings' sealed part, by their present keys (`keys`):
    * which settings key is sealed with now, what is sealed to each of them (sealed to its box key: the seat cannot open
-   * it), each one's box key said, and your workspaces as stored (sealed). Null where the store is not here.
+   * it), each one's box key said, and your workspaces as stored (sealed); with `credential`, what your computers share of
+   * that credential, sealed (0587), where they share one. Null where the store is not here.
    */
-  async forBrowsers(keys: readonly string[]): Promise<{ current: string | null; sealedFor: Record<string, { id: string; sealed: string }>; boxes: Record<string, string>; workspaces: ReturnType<typeof readWorkspaces> } | null> {
+  async forBrowsers(keys: readonly string[], credential?: string): Promise<{ current: string | null; sealedFor: Record<string, { id: string; sealed: string }>; boxes: Record<string, string>; workspaces: ReturnType<typeof readWorkspaces>; credential?: string } | null> {
     if (!this.running || !this.o.seat) return null;
     const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
     const k = readKeys(text);
     const pick = <T>(r: Record<string, T>) => Object.fromEntries(keys.filter((key) => r[key]).map((key) => [key, r[key]!]));
-    return { current: k.current?.id ?? null, sealedFor: pick(k.sealedFor), boxes: Object.fromEntries(Object.entries(pick(k.boxes)).map(([key, b]) => [key, b.box])), workspaces: readWorkspaces(text) };
+    const shared = credential ? readSealed(text).sealed[credential] : undefined;
+    return { current: k.current?.id ?? null, sealedFor: pick(k.sealedFor), boxes: Object.fromEntries(Object.entries(pick(k.boxes)).map(([key, b]) => [key, b.box])), workspaces: readWorkspaces(text), ...(shared ? { credential: shared } : {}) };
   }
 
   /**

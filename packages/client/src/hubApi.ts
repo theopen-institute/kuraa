@@ -127,6 +127,8 @@ export interface SealedForBrowser {
    * entry (what it is copied by, and its name), the seat's device key and name in it, and its signing key.
    */
   holding: { workspace: { id: string }; name: string; key: string; device: string; signer?: string }[];
+  /** Where asked by name (0587): what your computers share of that credential, sealed with the settings key; none where they share none. */
+  credential?: string;
 }
 
 /** Your workspaces offered here, with how far this device has heard from your others (0461). */
@@ -460,10 +462,11 @@ export class HubApi extends HostApi {
   /**
    * In a browser signed in to a server (0583): what this browser may open of your settings' sealed part, as the seat
    * keeps it (it cannot open it): the settings key sealed with now, what is sealed to this browser's keys, their box
-   * keys said, your workspaces as stored, and the workspaces the seat holds.
+   * keys said, your workspaces as stored, and the workspaces the seat holds; with `credential`, what your computers
+   * share of that one, sealed (0587).
    */
-  youSealed(): Promise<SealedForBrowser> {
-    return this.json<SealedForBrowser>('/hub/api/you/sealed');
+  youSealed(credential?: string): Promise<SealedForBrowser> {
+    return this.json<SealedForBrowser>(`/hub/api/you/sealed${credential ? `?credential=${encodeURIComponent(credential)}` : ''}`);
   }
   /** This browser's box key said in your settings (0583), signed by its present key, for your computers to seal to. */
   async sayBox(said: { key: string; box: string; proof: string }): Promise<void> {

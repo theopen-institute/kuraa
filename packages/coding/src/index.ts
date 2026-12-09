@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { contribute, contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
 import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, textForFinding, type Item } from '@kuraa-writer/annotations/contract';
-import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE } from './routes.js';
+import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RETRIEVE } from './routes.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 
 export * from './codebook.js';
@@ -241,6 +241,22 @@ export const codingFeature = defineHost({
             if (code) counts[code.id] = (counts[code.id] ?? 0) + 1;
           }
           return counts;
+        }),
+        // Every document coded, with its codings' codes and where their passages are (0572: the code graph).
+        route(CODED, async () => {
+          const book = await codebook();
+          const byPath = new Map<string, { code: string; at: { from: number; to: number } | null; whole: boolean }[]>();
+          for (const c of await everyonesCodings(ctx)) {
+            const id = codeOf(c.item);
+            const code = id ? resolveCode(book, id) : null;
+            if (!code || code.deleted) continue;
+            const about = aboutOf(c.item);
+            const at = about?.kind === 'passage' && c.docText !== null ? findPassage(c.docText, about) : null;
+            const list = byPath.get(c.path) ?? [];
+            list.push({ code: code.id, at, whole: about?.kind === 'document' });
+            byPath.set(c.path, list);
+          }
+          return [...byPath].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, codings]) => ({ path, codings }));
         }),
         // Every passage coded with a code (and the codes under it, if asked), across the documents this device holds; and
         // every document coded with it as a whole (`whole`, first in its document).

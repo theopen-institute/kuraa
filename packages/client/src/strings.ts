@@ -415,6 +415,10 @@ export const S = {
     onlyAsk: 'Your identity may also be kept on other devices of yours, copied there before. Keep it only on this device: it moves to a key made here, and your other devices go on as devices vouched for.',
     keepOnly: 'Keep it only here',
     keptOnly: 'Your identity is kept only on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
+    // 0578: renamed while the identity's key is in the system's key store, which Kuraa reads only when you confirm it is you.
+    nameToSay: (name: string) => `Your workspaces still show your old name. Your identity says ${quote(name)} to them once you confirm it is you.`,
+    sayName: 'Confirm…',
+    nameSaid: 'Your workspaces show your new name as they sync.',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',
@@ -2167,6 +2171,7 @@ export const S = {
     encoding: 'This file is not saved as UTF-8 text, so the app cannot edit it without changing its characters. Save it as UTF-8 in another program to edit it here.',
     link: 'This is a link to somewhere else. The app does not open or follow links.',
     timeout: 'That took too long and was stopped. Try again.',
+    notConfirmed: 'Nothing was done, as you did not confirm it was you. Try again, and confirm when your device asks (Touch ID or your password, say).',
     generic: 'Something went wrong.',
   },
 } as const;

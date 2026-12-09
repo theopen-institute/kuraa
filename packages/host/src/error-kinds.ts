@@ -16,7 +16,8 @@ export type ErrorKind =
   | 'link'
   | 'exists'
   | 'not-found'
-  | 'timeout';
+  | 'timeout'
+  | 'not-confirmed';
 
 /** Node's error codes (an errno's, or a network call's), by kind. */
 const BY_CODE: Record<string, ErrorKind> = {
@@ -33,6 +34,8 @@ const BY_CODE: Record<string, ErrorKind> = {
   EAI_AGAIN: 'remote-unreachable',
   ENETUNREACH: 'remote-unreachable',
   EHOSTUNREACH: 'remote-unreachable',
+  // The person did not say it was them when the system asked (0578: person.ts, IdentityNotConfirmed).
+  KURAA_NOT_CONFIRMED: 'not-confirmed',
 };
 
 /**

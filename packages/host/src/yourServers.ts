@@ -21,6 +21,9 @@ import { SERVER_KEY, serverSetting } from './you.js';
 /** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
 const talk = () => import('./peers/serverAdd.js');
 
+/** An act you started, in which your identity's key may be read, asking for your presence (0578: person.ts, identityAct). */
+const asYou = async <T>(reason: string, act: () => Promise<T>): Promise<T> => (await import('./peers/person.js')).identityAct(reason, act);
+
 /** The key the entries were sealed with before 0454: made from your identity's secret key. Read, never sealed with. */
 export function serversKey(person: { secretKey: Buffer }): Buffer {
   return hkdf('sha256', person.secretKey, 'kuraa-your-servers', 'seal/1', 32);
@@ -235,7 +238,10 @@ export class YourServers {
     if (request.t !== 'people' && request.t !== 'add' && request.t !== 'admin-words') this.saidPeople.delete(s.at);
     await this.keepWarm();
     try {
-      const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person), ...(ms ? { ms } : {}) });
+      // What the server takes from your identity alone (0451: an admin's words, the owner handed on, another admin taken
+      // off): as it, its key read for the act (0578); anything else as this device, where its key is not in hand.
+      const identity = request.t === 'admin-words' || request.t === 'owner' || (request.t === 'remove-admin' && request.id !== person.id);
+      const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person, identity), ...(ms ? { ms } : {}) });
       const at = Date.now();
       this.heard.set(s.at, { at });
       if (a.t === 'people') {
@@ -257,9 +263,13 @@ export class YourServers {
     }
   }
 
-  /** Who asks: your identity where its secret is here, else this device as vouched for (0473 W1). */
-  private async signer(person: Person): Promise<IdentitySigner> {
+  /**
+   * Who asks: your identity where its secret is in hand, else this device as vouched for (0473 W1). `identity`: as your
+   * identity, its key read from the key store for the act in hand, asking for your presence (0578), where it is kept there.
+   */
+  private async signer(person: Person, identity = false): Promise<IdentitySigner> {
     if (person.secretKey) return person;
+    if (identity && person.inStore) return (await import('./peers/person.js')).unlocked(person);
     const d = await this.o.device?.().catch(() => null);
     return { ...person, device: d && d.vouched.id === person.id ? d : null };
   }
@@ -459,7 +469,7 @@ export class YourServers {
   /** Words making whoever types them an admin of a server of yours (0451): its owner's, to pass on. */
   async adminWords(serverKey: string): Promise<{ code: string; expires: number }> {
     const { s, person } = await this.one(serverKey);
-    const a = await this.ask(s, person, { t: 'admin-words' });
+    const a = await asYou(`make words for a new admin of ${s.name}`, () => this.ask(s, person, { t: 'admin-words' }));
     if (a.t !== 'words') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
     return { code: a.code, expires: a.expires };
   }
@@ -468,7 +478,7 @@ export class YourServers {
   async removeAdmin(serverKey: string, id: string): Promise<void> {
     if (!ID.test(id)) throw new HttpError(400, 'Not an identity’s id');
     const o = await this.one(serverKey);
-    await this.ask(o.s, o.person, { t: 'remove-admin', id });
+    await asYou(`take an admin off ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'remove-admin', id }));
     if (id === o.person.id) await this.keepRole(o, o.s, null);
   }
 
@@ -476,7 +486,7 @@ export class YourServers {
   async makeOwner(serverKey: string, id: string): Promise<void> {
     if (!ID.test(id)) throw new HttpError(400, 'Not an identity’s id');
     const o = await this.one(serverKey);
-    await this.ask(o.s, o.person, { t: 'owner', id });
+    await asYou(`hand ${o.s.name} on to a new owner`, () => this.ask(o.s, o.person, { t: 'owner', id }));
     if (id !== o.person.id) await this.keepRole(o, o.s, 'admin');
   }
 }

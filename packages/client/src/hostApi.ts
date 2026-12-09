@@ -280,6 +280,8 @@ export class HostApi {
   keepIdentityHere() { return this.json('/api/person/keep-here', { method: 'POST' }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }
+  /** Your new name said by your identity (0578), asking that it is you. */
+  sayName() { return this.json('/api/person/name', { method: 'POST' }); }
   recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
   previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }

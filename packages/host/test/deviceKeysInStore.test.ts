@@ -10,7 +10,7 @@ import sodium from 'sodium-universal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, exportPerson, identityUnderApp, keepVouched, personHere, recoverPerson, recoveryLine, requestKey, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { createPerson, deleteKeys, exportPerson, identityAct, identityUnderApp, keepVouched, personHere, recoverPerson, recoveryLine, requestKey, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { boxFile, boxKeys, ensureSealKey, newSealKey, readSealKey, sealKeyFile, sealKeys } from '../src/sealing.js';
 import { KeyStoreUnavailable } from '../src/storedKeys.js';
 
@@ -21,6 +21,11 @@ function fakeStore() {
   const store: KeyStoreService = {
     get: async (name) => {
       state.gets++;
+      if (state.locked) throw new Error('locked until first unlock');
+      return kept.get(name) ?? null;
+    },
+    // The app's: what it gives once the person says it is them (0578), here at once.
+    unlock: async (name) => {
       if (state.locked) throw new Error('locked until first unlock');
       return kept.get(name) ?? null;
     },
@@ -194,7 +199,8 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect([...s.kept.keys()].filter((n) => !n.startsWith('identity/') && !n.startsWith('recovery/')).sort()).toEqual(['box/' + hex((await boxKeys()).publicKey), 'settings-key', `signing/${hex(first.publicKey)}`].sort());
 
     // Signed in again (its key revoked elsewhere): a new signing key, the old one's item gone.
-    await signInAgain(exportPerson(ada), []);
+    // An act you start (0578), as Sign in again is.
+    await identityAct('sign in again', () => signInAgain(exportPerson(ada), []));
     const second = await signingKey();
     expect(hex(second.publicKey)).not.toBe(hex(first.publicKey));
     expect(s.kept.has(`signing/${hex(first.publicKey)}`)).toBe(false);

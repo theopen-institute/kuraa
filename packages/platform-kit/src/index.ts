@@ -20,7 +20,7 @@ export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
 // added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496); notify 1.1: `clear`
-// (0402); menuBar 1.1: an item's `disabled` (0488).
+// (0402); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -382,6 +382,24 @@ export interface KeyStoreService {
   set(name: string, secret: string): Promise<void>;
   /** Taken out; nothing where none was. */
   remove(name: string): Promise<void>;
+  /**
+   * The secret kept by this name once the person has said it is them (0578: Touch ID or the Mac's password, Face ID,
+   * Touch ID or the passcode on an iPhone, Windows Hello), the system's dialog saying `reason`, which finishes the
+   * sentence "Kuraa is trying to …" ("add Ada's iPhone to your devices"); null where none is kept. Refused with
+   * `PresenceDeclined` where they do not; given without asking where the device has no way to ask (no password set, a
+   * Linux desktop). The identity's key is given only this way: `get` refuses it.
+   * @since platform.keyStore 1.1
+   */
+  unlock?(name: string, reason: string): Promise<string | null>;
+}
+
+/** The person did not say it was them when the system asked (0578: KeyStoreService.unlock): nothing is given. */
+export class PresenceDeclined extends Error {
+  readonly presenceDeclined = true;
+  constructor(message = 'You did not confirm it was you') {
+    super(message);
+    this.name = 'PresenceDeclined';
+  }
 }
 
 /**
@@ -669,6 +687,12 @@ const FROM_CALLS: {
     get: (name) => call('get', String(name)).then((v) => (typeof v === 'string' ? v : null)),
     set: async (name, secret) => void (await call('set', String(name), String(secret))),
     remove: async (name) => void (await call('remove', String(name))),
+    // The app answers `{ declined: true }` where the person did not say it was them (0578).
+    unlock: (name, reason) =>
+      call('unlock', String(name), String(reason)).then((v) => {
+        if ((v as { declined?: unknown } | null)?.declined === true) throw new PresenceDeclined();
+        return typeof v === 'string' ? v : null;
+      }),
   }),
   wake: (call) => ({
     registration: () =>

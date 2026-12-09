@@ -1478,13 +1478,16 @@ export class Peers {
     const me = (await this.node.person())?.id;
     const key = await id.signingKeyOf(device);
     if (!me || !key || (await id.personIdOf(device)) !== me || this.opts.person !== undefined) return false;
-    const { personFile, readPerson, revokeKey } = await import('./person.js');
+    const { identityAct, IdentityNotConfirmed, personFile, readPerson, revokeKey } = await import('./person.js');
     const file = this.opts.personFile ?? personFile();
     const p = await readPerson(file);
     if (!p || p.id !== me) return false;
     try {
-      await revokeKey(key, file);
-    } catch {
+      // Removed by its person, here: their presence asked where the key store keeps the identity (0578).
+      await identityAct('remove a device from yours', () => revokeKey(key, file));
+    } catch (e) {
+      // Declined: nothing is done, rather than the device dropped from this workspace alone.
+      if (e instanceof IdentityNotConfirmed) throw e;
       return false;
     }
     await this.node.signingKey();

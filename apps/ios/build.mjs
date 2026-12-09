@@ -268,6 +268,8 @@ const project = [
   '        UIFileSharingEnabled: true',
   '        LSSupportsOpeningDocumentsInPlace: true',
   '        NSLocalNetworkUsageDescription: Kuraa syncs with your other devices nearby.',
+  '        # Face ID before your identity\'s key is read (0578): only for something you do with your identity.',
+  '        NSFaceIDUsageDescription: Kuraa asks that it is you before it acts as your identity.',
   '        # Woken now and then in the background to sync (0327), and for longer while charging (0400): the tasks',
   '        # the plugin asks for, by their names (Host.swift).',
   `        UIBackgroundModes: [fetch, processing${wakeRelay ? ', remote-notification' : ''}]`,

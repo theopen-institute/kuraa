@@ -4,7 +4,11 @@
 // network: its key is its owner's).
 import { ApiError, type HostApi } from './api.js';
 import type { PersonShell } from './shell.js';
+import { notConfirmed } from './errors.js';
 import { S } from './strings.js';
+
+/** What failed, as the page says it: not confirmed (0578) in its own words, else as the host said. */
+const said = (e: unknown): string => (notConfirmed(e) ? S.errors.notConfirmed : (e as Error).message);
 
 export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
   try {
@@ -27,7 +31,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       await fn();
       return null;
     } catch (e) {
-      return (e as Error).message;
+      return said(e);
     }
   };
   return {
@@ -43,14 +47,14 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       try {
         return await api.addDevice(words);
       } catch (e) {
-        return (e as Error).message;
+        return said(e);
       }
     },
     move: async (words) => {
       try {
         return await api.moveIdentity(words);
       } catch (e) {
-        return (e as Error).message;
+        return said(e);
       }
     },
     answer: async (asking, yes) => {
@@ -58,7 +62,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         const r = await api.answerAsking(asking, yes);
         return 'declined' in r ? null : r;
       } catch (e) {
-        return (e as Error).message;
+        return said(e);
       }
     },
     keepHere: () => attempt(() => api.keepIdentityHere()),
@@ -74,7 +78,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       try {
         return await api.previewRecovery(line);
       } catch (e) {
-        return (e as Error).message;
+        return said(e);
       }
     },
     recover: (line, drop, undo) => attempt(() => api.recover(line, drop, undo)),
@@ -83,7 +87,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       try {
         return await api.askServer(address, code);
       } catch (e) {
-        return (e as Error).message;
+        return said(e);
       }
     },
     approveServer: (address, code, key, name) => attempt(() => api.approveServer(address, code, key, name)),
@@ -91,9 +95,10 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       try {
         return (await api.nameKey(key, name, seat)).said;
       } catch (e) {
-        return (e as Error).message;
+        return said(e);
       }
     },
+    sayName: () => attempt(() => api.sayName()),
   };
 }
 

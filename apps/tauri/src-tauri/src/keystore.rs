@@ -9,6 +9,10 @@
 // This device only (0454: the identity's key above all): on Windows each kept `Local`, on this machine, not
 // `Enterprise`, which a domain's roaming profile carries to the person's other machines. The Mac's login Keychain and
 // the Secret Service keep their items on the device.
+//
+// The identity's key (`identity/<public key>`, after a person's folder on a device several people use) is given only
+// with the person's presence (0578: `unlock`, presence.rs), for an act they started, never by `get`: no call of the
+// host's reads it without the system asking that it is them.
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
@@ -38,15 +42,51 @@ fn entry(name: &str) -> Result<keyring_core::Entry, String> {
     .map_err(|e| e.to_string())
 }
 
-/// The calls, each blocking (the store may ask the person): `get`, `set`, `remove`.
+/// Whether a name is an identity's key (0454): `identity/<public key>`, alone or after a person's folder.
+fn is_identity(name: &str) -> bool {
+    let mut parts = name.rsplit('/');
+    let key = parts.next().unwrap_or_default();
+    parts.next() == Some("identity") && (key.len() == 64 || key.len() == 66) && key.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Whether a name is the identity's recovery key, waiting to be saved (0577: `recovery/<public key>`, alone or after a
+/// person's folder): it can take the identity back from whoever holds it, so it is given as the identity's is, only by
+/// `unlock`.
+fn is_recovery(name: &str) -> bool {
+    let mut parts = name.rsplit('/');
+    let key = parts.next().unwrap_or_default();
+    parts.next() == Some("recovery") && key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// The secret kept by this name, or null.
+fn read(name: &str) -> Result<Value, String> {
+    match entry(name)?.get_password() {
+        Ok(secret) => Ok(json!(secret)),
+        Err(keyring::Error::NoEntry) => Ok(Value::Null),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The calls, each blocking (the store, or the presence check, may ask the person): `get`, `set`, `remove`, and `unlock`
+/// (0578: the secret once the person says it is them, `{ declined: true }` where they do not).
 fn answer(method: &str, args: &[Value]) -> Result<Value, String> {
+    answer_with(method, args, crate::presence::ask)
+}
+
+fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presence::Presence) -> Result<Value, String> {
     let name = args.first().and_then(Value::as_str).unwrap_or_default();
     match method {
-        "get" => match entry(name)?.get_password() {
-            Ok(secret) => Ok(json!(secret)),
-            Err(keyring::Error::NoEntry) => Ok(Value::Null),
-            Err(e) => Err(e.to_string()),
-        },
+        "get" if is_identity(name) => Err("Your identity’s key is given only once you confirm it is you (keyStore.unlock).".into()),
+        "get" if is_recovery(name) => Err("Your recovery key is given only once you confirm it is you (keyStore.unlock).".into()),
+        "get" => read(name),
+        "unlock" => {
+            entry(name)?;
+            let reason = args.get(1).and_then(Value::as_str).unwrap_or_default();
+            match ask(reason) {
+                crate::presence::Presence::Declined => Ok(json!({ "declined": true })),
+                crate::presence::Presence::Confirmed | crate::presence::Presence::Unavailable => read(name),
+            }
+        }
         "set" => {
             let secret = args.get(1).and_then(Value::as_str).ok_or("No secret was given.")?;
             entry(name)?.set_password(secret).map(|()| Value::Null).map_err(|e| e.to_string())
@@ -78,5 +118,45 @@ mod tests {
         assert!(answer("get", &[json!("x".repeat(1001))]).is_err());
         assert!(answer("forget", &[json!("voices/x")]).is_err());
         assert!(answer("set", &[json!("voices/x")]).is_err());
+    }
+
+    #[test]
+    fn an_identity_is_told_by_its_name() {
+        let key = "ab".repeat(32);
+        assert!(is_identity(&format!("identity/{key}")));
+        assert!(is_identity(&format!("people/ada/identity/{key}")));
+        assert!(is_identity(&format!("identity/02{key}")));
+        assert!(!is_identity("features.references-zotero/key"));
+        assert!(!is_identity(&format!("identity/{key}x")));
+        assert!(!is_identity(&format!("voices/{key}")));
+    }
+
+    #[test]
+    fn a_recovery_key_is_told_by_its_name_and_not_given_by_get() {
+        let key = "cd".repeat(32);
+        assert!(is_recovery(&format!("recovery/{key}")));
+        assert!(is_recovery(&format!("people/ada/recovery/{key}")));
+        assert!(!is_recovery(&format!("signing/{key}")));
+        assert!(!is_recovery(&format!("recovery/{key}x")));
+        assert!(answer("get", &[json!(format!("recovery/{key}"))]).is_err());
+    }
+
+    #[test]
+    fn an_identity_is_given_only_by_unlock_and_never_when_declined() {
+        let name = format!("identity/{}", "ab".repeat(32));
+        // Refused before the store is touched: no get reads it.
+        let refused = answer_with("get", &[json!(name)], |_| unreachable!()).unwrap_err();
+        assert!(refused.contains("confirm it is you"));
+        // Declined: nothing read, said so; the reason passed on as the host gave it.
+        let asked = std::cell::RefCell::new(String::new());
+        let declined = answer_with("unlock", &[json!(name), json!("add Ada’s iPhone to your devices")], |r| {
+            *asked.borrow_mut() = r.to_string();
+            crate::presence::Presence::Declined
+        });
+        // Where the store itself is not there (a test machine), the name is refused first: nothing asked.
+        if keyring::Entry::store_status().is_ok() {
+            assert_eq!(declined.unwrap(), json!({ "declined": true }));
+            assert_eq!(*asked.borrow(), "add Ada’s iPhone to your devices");
+        }
     }
 }

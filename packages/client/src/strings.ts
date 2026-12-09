@@ -1862,6 +1862,9 @@ export const S = {
     /** Where your settings follow you (0205); a setting can still be set differently on one device (0241). */
     youScopeKept: 'Applies to you, on every device of yours.',
     youHelpKept: 'Your name and colour show beside what you type; your email credits you as a co-author. Changes here reach your other devices; to set one differently on this device, point at it.',
+    /** Where your settings are only read, as the Kuraa app on that computer keeps them (0582: pnpm dev). */
+    youScopeRead: 'Applies to you. Read as the Kuraa app on this computer keeps it; changes here stay in this browser.',
+    youHelpRead: 'Your name and colour show beside what you type; your email credits you as a co-author. Your settings are read as the Kuraa app on this computer keeps them, and never changed from here: change one in the app for it to reach your other devices.',
     documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
     workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
     hostScope: 'Applies to this computer, whoever uses it, in every workspace on it.',

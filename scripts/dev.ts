@@ -25,7 +25,8 @@
 // set yourself), so it is not taken for the desktop app on the same computer.
 //
 // On a Mac its host reads your credentials from the Keychain where the desktop app keeps
-// them (decision 0575, scripts/dev-keychain.ts; KURAA_KEYCHAIN=off for files alone).
+// them (decision 0575, scripts/dev-keychain.ts; KURAA_KEYCHAIN=off for files alone), and
+// it reads your settings' store as the desktop app keeps it, never changing it (0582).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -137,8 +138,10 @@ const host = run('host', bin('tsx'), [
 ], {
   KURAA_TOKEN: token,
   // Your settings' workspace (0205) is the desktop app's to keep, with your real identity: not every dev server's,
-  // restarted at each change. KURAA_YOU=on pnpm dev keeps it here.
-  KURAA_YOU: process.env.KURAA_YOU ?? 'off',
+  // restarted at each change and running a branch's code. pnpm dev only reads it (0582), so your workspaces on your other
+  // computers are offered here and your settings shown, changed only on this device. KURAA_YOU=on pnpm dev keeps it
+  // here; KURAA_YOU=off leaves it alone.
+  KURAA_YOU: process.env.KURAA_YOU ?? 'read',
   // Called <computer>-dev to other devices, not by the computer's name as the desktop app on it is.
   // A device given a name (renamed in the Devices section, or kuraa-host name) keeps it.
   KURAA_DEVICE_NAME: process.env.KURAA_DEVICE_NAME || `${hostname().replace(/\.local$/, '')}-dev`,

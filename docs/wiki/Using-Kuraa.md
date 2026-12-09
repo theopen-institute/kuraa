@@ -295,6 +295,9 @@ at cursor** (⌥⇧⌘K) puts what follows the cursor in a new document after th
 it begins with, its footnotes, label, status and keywords with it; **Merge with next document** (a document's menu in the
 file tree, or **Join** at the seam between two documents in the Text view) adds the next one's text at the end and
 deletes it ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
+A document in another document shows, at its top left, the way back: the folders above it by name and the documents
+it is in by title, `Drafts › The Book › Part One`; clicking a document opens it, clicking a folder shows it, as a
+document in a set does ([0574](../decisions/0574-the-way-back-from-a-document-in-a-document.md)).
 
 ## Templates
 

@@ -256,18 +256,13 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
             _ => PermissionResponse::Default,
         });
     }
-    // A Mac's window (0514): its title bar drawn over the page's top, its buttons in the page's row, the title kept for
-    // the Window menu and Mission Control but not drawn. The buttons centred on the row's middle line (0568), 22px down,
-    // where the workspace's name, Back and Forward and the formatting bar are, as a Mac's own windows centre them in
-    // their toolbar: tao makes the title bar's box the buttons' height and the inset's y tall and AppKit centres them in
-    // it, so a y of 29 makes it the row's 44px. The page draws its row there, clear of
-    // them, and the window is dragged by it; a page that draws none is moved below a strip that is (bridge.ts).
+    // A Mac's window (0514): its title bar drawn over the page's top, its buttons on the page's top line, the title kept
+    // for the Window menu and Mission Control but not drawn. The buttons are placed by window_buttons.rs (0568), after
+    // the window is made and again whenever AppKit puts them back. The page draws its row there, clear of them, and the
+    // window is dragged by it; a page that draws none is moved below a strip that is (bridge.ts).
     #[cfg(target_os = "macos")]
     {
-        window = window
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(16.0, 29.0));
+        window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     }
     let frame = if cfg!(target_os = "macos") { "\"overlay\"" } else { "null" };
     let own = label.to_string();
@@ -295,8 +290,10 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         })
         // The client sets the window's title itself, from the workspace and file open; whose it is, where several
         // people are signed in (0479).
+        // A new title puts a Mac's window buttons back where AppKit keeps them: placed again (0568).
         .on_document_title_changed(|w, title| {
             let _ = w.set_title(&people::title(w.label(), &title));
+            crate::window_buttons::place(&w);
         })
         .on_page_load(move |w, payload| {
             let label = w.label().to_string();
@@ -313,6 +310,7 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         })
         .on_download(move |_, event| download(&downloads, event))
         .build()?;
+    crate::window_buttons::place(&window);
     // A file's row dragged out of the page, into the Finder or another app, copies the file there (0469).
     #[cfg(target_os = "macos")]
     let _ = window.with_webview(|w| crate::drag_out::install(w.inner()));
@@ -621,7 +619,23 @@ pub fn run() {
             }
         }
         // A Kuraa window in front: the Accounts menu ticks its person (0479).
-        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(true), .. } => people::fronted(app, &label),
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(true), .. } => {
+            people::fronted(app, &label);
+            if let Some(w) = app.get_webview_window(&label) {
+                crate::window_buttons::place(&w);
+            }
+        }
+        // A Mac's window resized, in or out of full screen, or its appearance changed: AppKit has put its buttons back
+        // where it keeps them; placed again on the top line (0568).
+        RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(false) | tauri::WindowEvent::ThemeChanged(_) | tauri::WindowEvent::ScaleFactorChanged { .. },
+            ..
+        } => {
+            if let Some(w) = app.get_webview_window(&label) {
+                crate::window_buttons::place(&w);
+            }
+        }
         // The Dock's icon clicked, or the app opened again from the Finder, its window hidden (0244): shown.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { has_visible_windows: false, .. } => {

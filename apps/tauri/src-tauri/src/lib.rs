@@ -53,6 +53,8 @@ mod trash;
 mod tray;
 #[cfg(desktop)]
 mod updates;
+#[cfg(desktop)]
+mod window_buttons;
 
 #[cfg(desktop)]
 pub use desktop::run;

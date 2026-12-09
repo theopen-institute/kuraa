@@ -185,6 +185,7 @@ fn retitle(app: &AppHandle) {
     for (l, page) in titles {
         if let Some(w) = app.get_webview_window(&l) {
             let _ = w.set_title(&title(&l, &page));
+            crate::window_buttons::place(&w);
         }
     }
 }

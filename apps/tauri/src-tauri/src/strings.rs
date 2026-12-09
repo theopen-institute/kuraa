@@ -32,13 +32,14 @@ pub mod tray {
     pub const LOGIN_FAILED: &str = "Could not change whether Kuraa opens at login";
 }
 
-/// Several people signed in at once (0479): the People menu.
+/// Several people signed in at once (0479): the Accounts menu (named People at first).
 pub mod people {
-    pub const MENU: &str = "People";
+    pub const MENU: &str = "Accounts";
     pub const NEW_WINDOW_AS: &str = "New Window As";
     /// Someone not kept here yet, made in their own window's welcome (step 5).
     pub const SOMEONE_NEW: &str = "Someone New…";
-    pub const SIGN_OUT: &str = "Sign Out…";
+    /// At once, for the window in front: nothing removed, so nothing asked (Settings › You's Sign out… asks).
+    pub const SIGN_OUT: &str = "Sign Out";
     /// Someone kept here with no name yet.
     pub const SOMEONE: &str = "Someone";
     pub const SIGN_IN_FAILED: &str = "Could not sign them in";

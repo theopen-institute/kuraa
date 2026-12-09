@@ -227,7 +227,7 @@ const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, r
 /**
  * Who is signed in (0479): the window's person, those beside them with their hubs' addresses and access codes (none
  * while theirs is closed, memory short), and those kept here who may sign in beside them (their keys here). For the
- * shell: a window for each, the People menu, the menu bar icon's list. None where the device keeps one person alone.
+ * shell: a window for each, the Accounts menu, the menu bar icon's list. None where the device keeps one person alone.
  */
 async function signedIn(): Promise<object | null> {
   if (!PEOPLE) return null;
@@ -338,20 +338,24 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   },
   // Who is signed in (0479), as the shell is told it as it changes.
   people: async () => signedIn(),
-  // Someone kept here signed in beside the others (0479: the People menu's New Window As): their hub's address and code.
+  // Someone kept here signed in beside the others (0479: the Accounts menu's New Window As): their hub's address and code.
   signInAlso: async (r) => {
     const folder = text(r.folder) ?? '';
     const h = await device.signInAlso(folder);
     return { folder, url: h.url, token: h.token };
   },
-  // Someone new signed in beside the others (step 5: the People menu's Someone New…): their hub, for its welcome.
+  // Someone new signed in beside the others (step 5: the Accounts menu's Someone New…): their hub, for its welcome.
   signInNew: async () => {
     const { folder, hub: h } = await device.signInNew();
     return { folder, url: h.url, token: h.token };
   },
-  // Someone new who never said who they are signed out (the People menu's Sign Out… in their window).
-  signOutNew: async (r) => {
-    await device.signOutNew(text(r.folder) ?? '');
+  // The Accounts menu's Sign Out: the person of the window in front signed out, their workspaces and keys kept (Settings ›
+  // You's Sign out… is where they are removed too). Someone beside the others (`folder`), their hub alone closed; else
+  // the window's person, the app's hub then started for whoever uses it next (the shell loads its page again).
+  signOut: async (r) => {
+    const folder = text(r.folder);
+    if (folder === undefined) await device.switchTo(null);
+    else await device.signOutAlso(folder);
     return null;
   },
   // Whose window is in front (0479): their hub kept while memory is short, and started again where it was closed.

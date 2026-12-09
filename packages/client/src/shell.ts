@@ -67,6 +67,12 @@ export interface Shell {
   /** Update Anyway (0293): the update held, downloaded now. */
   updateAnyway?(): void;
   /**
+   * Be told when the shell's own menus sign this window's person out (the desktop app's Accounts menu, 0554): true as
+   * it begins (saving and syncing every workspace first, a while), false where it failed. Done, the page is loaded
+   * again for whoever is next, or its window closes.
+   */
+  onSigningOut?(show: (on: boolean) => void): void;
+  /**
    * The window's frame (0514): 'overlay', its title bar drawn over the page's top, the window's buttons at the upper
    * left (a Mac's): the page's row is drawn there, clear of them, and the window dragged by it. Absent: the window's own
    * title bar is above the page, or there is none (a browser's tab).
@@ -273,6 +279,8 @@ export interface ShellBridge {
   onUpdateHeld?(show: (held: HeldUpdate) => void): void;
   /** Update Anyway (0293). */
   updateAnyway?(): void;
+  /** Called as the app's Accounts menu signs this window's person out (true), and where that failed (false). */
+  onSigningOut?(show: (on: boolean) => void): void;
   /** The window's frame (0514): 'overlay', its title bar over the page's top (a Mac's). */
   frame?: 'overlay';
 }

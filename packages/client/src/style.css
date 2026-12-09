@@ -478,6 +478,15 @@ dialog.modal-backdrop:focus { outline: none; }
 .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); padding: var(--sp-20) var(--sp-22); width: min(420px, 92vw); display: grid; gap: var(--sp-12); white-space: normal; font-size: var(--fs-14); text-align: left; }
 .modal h2 { margin: 0 0 4px; font-size: var(--fs-17); }
 .ask-message { font-size: var(--fs-14); color: var(--text); }
+/* Signing out from the app's Accounts menu (0554): as the closing page's (0412), a bar with a stretch running along it;
+   with less motion asked for, it pulses instead. */
+.modal.signing-out { width: min(340px, 92vw); }
+.modal.signing-out p { margin: 0; }
+.signing-out-bar { position: relative; height: 4px; border-radius: var(--r-2); background: var(--border); overflow: hidden; }
+.signing-out-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: var(--r-2); background: var(--accent); animation: signing-out-run 1.3s ease-in-out infinite; }
+@keyframes signing-out-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes signing-out-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .signing-out-bar::after { width: 100%; animation: signing-out-pulse 1.6s ease-in-out infinite; } }
 /* An update's release notes (0262): the notes scroll, the buttons stay in view; the release's page at the left. */
 .modal.release-notes { width: min(560px, 92vw); max-height: min(640px, 85vh); grid-template-rows: auto minmax(0, 1fr) auto; }
 .release-notes-body { overflow: auto; line-height: 1.5; user-select: text; padding-right: var(--sp-6); }

@@ -147,6 +147,8 @@ if (isAppPage || config) {
             void invoke<unknown>('update_held').then(said, () => undefined);
           },
           updateAnyway: () => void invoke('update_anyway'),
+          // The Accounts menu's Sign Out begun for this window's person (true), or failed (false).
+          onSigningOut: (show: (on: boolean) => void) => listen('signing-out', (on) => show(on === true)),
         }
       : {}),
     // The app's own menus' Settings (its menu bar icon's, 0244): the page does it. Kuraa's own items in its menu bar

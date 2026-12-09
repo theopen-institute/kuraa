@@ -70,7 +70,7 @@ menu bar icon's menu list everyone signed in, each bringing their window forward
 name in its title and, at the page's top right in the place of ⋯, their monogram in their colour, opening the
 document's menu ([0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)). The **Accounts** menu's **Sign Out** signs out the person of the
 window in front alone, at once, their workspaces and keys kept (Settings › You's **Sign out…** asks whether to remove
-them; [0554](../decisions/0554-the-accounts-menu.md)); someone new who has not said who they are yet is signed out at once, and asking for someone new again
+them; [0554](../decisions/0554-the-accounts-menu.md)), their window saying *Signing out…* while their workspaces are saved and synced; someone new who has not said who they are yet is signed out at once, and asking for someone new again
 while they are signed in brings back their window rather than making another. Where memory runs short, the workspaces
 of those whose window is not in front stop syncing for a while, and start again as their window comes forward.
 Anyone using the computer's login can open everyone's windows and folders: a password on a person is

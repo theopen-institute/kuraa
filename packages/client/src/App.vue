@@ -73,6 +73,7 @@ import { offerToDevice, openInWay } from './openIn.js';
 import NoticeToast from './NoticeToast.vue';
 import PermissionsDialog from './PermissionsDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
+import ModalDialog from './ModalDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
 import { usePeopleSignedIn } from './peopleSignedIn.js';
 import PresentSign from './PresentSign.vue';
@@ -285,6 +286,12 @@ const helpChanging = ref(false);
 // app's written into APP_KEYS, the components' commands claiming theirs (featureHost.ts), the editors' changed at the
 // page's edge (shortcuts.ts).
 const shortcuts = useShortcuts({ inBrowser: !!props.shell.unsent, changed: (c) => you.change({ shortcuts: c }) });
+/**
+ * The desktop app's Accounts menu signing this window's person out (0554): said over the page while every workspace is
+ * saved and synced, until the page is loaded again for whoever is next or the window closes; taken away where it failed.
+ */
+const signingOut = ref(false);
+props.shell.onSigningOut?.((on) => (signingOut.value = on));
 /** One of the app's commands without keys at first, as you gave it keys ('' for none). */
 const coreKeys = (id: string) => shortcuts.keysOf(id);
 /** Keys a component names, as they are now (0526): one of the app's, or an editor module's (its own commands' are the feature host's). */
@@ -2140,5 +2147,13 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" :sign-quietly="shell.signedIn.signPresentQuietly" />
     <!-- Your identity's line, asked for an act that needs its key where this device keeps it nowhere (0454). -->
     <IdentityLineAsk />
+    <!-- Signing out from the app's Accounts menu (0554): the page covered, saying so, while it takes. -->
+    <ModalDialog v-if="signingOut" labelledby="signing-out-title">
+      <div class="modal signing-out" role="status" data-testid="signing-out">
+        <h2 id="signing-out-title">{{ S.onDevice.signingOut }}</h2>
+        <p class="menu-facts">{{ S.onDevice.signingOutAbout }}</p>
+        <div class="signing-out-bar" aria-hidden="true" />
+      </div>
+    </ModalDialog>
   </div>
 </template>

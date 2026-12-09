@@ -63,7 +63,7 @@ describe('pacing requests to reMarkable’s cloud (0287)', () => {
     expect(r.reached).toEqual(['a', 'b', 'c', 'e']);
   });
 
-  it('doubles the pause with each 429 that follows one, to fifteen minutes, and starts again only after an hour with none (0580)', async () => {
+  it('doubles the pause with each 429 that follows one, to fifteen minutes, and starts again only after an hour with none (0581)', async () => {
     const r = rig();
     r.answers(tooMany());
     const pauses: number[] = [];
@@ -208,7 +208,7 @@ describe('one pause for every Kuraa on the computer holding the pairing', () => 
     expect(r.b.lines.some((l) => /asked Kuraa to slow down \(429\)/.test(l))).toBe(false);
   });
 
-  it('doubles the pause across them, and starts again only after an hour with no 429 to either (0580)', async () => {
+  it('doubles the pause across them, and starts again only after an hour with no 429 to either (0581)', async () => {
     const r = two();
     r.answers(tooMany());
     await r.a.ask('a1');

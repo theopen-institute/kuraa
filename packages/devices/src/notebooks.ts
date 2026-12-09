@@ -101,7 +101,7 @@ const credited = (by: { name: string; email: string } | undefined): Person | nul
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
 /**
  * `keeper`: whether this Kuraa keeps the workspace's linked notebooks and folders in step at this round, not another on
- * this computer with the same workspace (0580); and how it lets go as it closes. This one, unless said.
+ * this computer with the same workspace (0581); and how it lets go as it closes. This one, unless said.
  */
 export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnections | null, folders?: NotebookFolders, keeper?: { mine(): Promise<boolean>; release(): void }) {
   const linked = () => ctx.service(LINKED_DOCUMENTS_SERVICE);
@@ -407,7 +407,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   const rounds = new Set<() => void>();
   /** Whether the round coming was asked for by news of a change, not by the clock. */
   let news = false;
-  /** Whether another Kuraa on this computer kept them in step at the last round (0580): said once as it starts. */
+  /** Whether another Kuraa on this computer kept them in step at the last round (0581): said once as it starts. */
   let elsewhere = false;
   const round = ctx.every({
     ms: NOTEBOOK_SYNC_MS,
@@ -416,7 +416,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       const asked = news;
       news = false;
       if (!devices()) return;
-      // The same workspace kept in step by another Kuraa on this computer (0580): left to it, news or not (it hears
+      // The same workspace kept in step by another Kuraa on this computer (0581): left to it, news or not (it hears
       // the device's news too, and what is typed here reaches it as the workspace syncs).
       const mine = keeper ? await keeper.mine().catch(() => true) : true;
       if (!mine) {

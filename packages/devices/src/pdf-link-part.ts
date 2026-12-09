@@ -73,7 +73,7 @@ export function pdfLinksPart(ctx: PersonContext, devices: DeviceConnections): Pe
     if (!refs) throw new Error(NO_LIBRARIES);
     return refs;
   };
-  // Each link's document kept in step by one Kuraa on this computer at a time (0580).
+  // Each link's document kept in step by one Kuraa on this computer at a time (0581).
   const links = new PdfLinks(ctx.kept('pdf-links'), worldOf(ctx, devices, refsNow), ctx, computerKeepers(join(ctx.cacheDir(), 'keepers')));
   // Kept in step only where there is something to link: a device and a library's source here, once References has
   // started (told as every person part has).

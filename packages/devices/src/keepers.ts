@@ -1,4 +1,4 @@
-// One Kuraa on this computer keeps a thing in step with a device at a time (0580). The desktop app, a `pnpm dev`, a
+// One Kuraa on this computer keeps a thing in step with a device at a time (0581). The desktop app, a `pnpm dev`, a
 // server: each that holds the person's pairing and the same workspace (or the same link) would otherwise ask the
 // device's cloud the same things on its own clock, twice as often, and reMarkable's cloud refused them both (429).
 //

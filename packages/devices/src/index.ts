@@ -88,7 +88,7 @@ export const devicesFeature = defineHost({
     // The folders linked whole (0465), kept in step first in each of the notebooks' rounds; their notebooks then kept as
     // any linked notebook is.
     let folders: ReturnType<typeof folderLinks> | null = null;
-    // Which Kuraa on this computer keeps this workspace's linked notebooks and folders in step (0580): one at a time,
+    // Which Kuraa on this computer keeps this workspace's linked notebooks and folders in step (0581): one at a time,
     // the workspace known by its first commit, the same in every copy of it; one with none yet, by each.
     const keepers = computerKeepers(join(ctx.cacheDir(), 'keepers'));
     const keeper = {

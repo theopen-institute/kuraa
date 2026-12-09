@@ -356,7 +356,7 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
     expect(library.annotations.size).toBe(7);
   });
 
-  it('leaves a link to another Kuraa on this computer while it keeps its document, says so once, and keeps it again after (0580)', async () => {
+  it('leaves a link to another Kuraa on this computer while it keeps its document, says so once, and keeps it again after (0581)', async () => {
     const lines: string[] = [];
     let mine = true;
     let released = 0;

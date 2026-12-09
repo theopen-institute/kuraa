@@ -142,10 +142,10 @@ export class PdfLinks {
   /** How the clock's rounds rest after rounds where a link failed (0287). */
   private readonly rest = restAfterFailures(PDF_LINK_REST);
 
-  /** The links kept in step by another Kuraa on this computer at the last round (0580): said once as it starts. */
+  /** The links kept in step by another Kuraa on this computer at the last round (0581): said once as it starts. */
   private readonly elsewhere = new Set<string>();
 
-  /** `keepers`: which Kuraa on this computer keeps each link's document in step (0580); this one, unless said. */
+  /** `keepers`: which Kuraa on this computer keeps each link's document in step (0581); this one, unless said. */
   constructor(private readonly store: PdfLinkStore, private readonly world: PdfLinkWorld, private readonly pace: PdfLinkPace, private readonly keepers: Keepers = ALWAYS_KEEPER) {
     this.inTurn = pace.serial();
   }
@@ -334,7 +334,7 @@ export class PdfLinks {
       this.watching(links.length > 0);
       let failed = false;
       for (const l of links) {
-        // The same document kept in step with the same file by another Kuraa on this computer (0580): left to it.
+        // The same document kept in step with the same file by another Kuraa on this computer (0581): left to it.
         if (!this.keepers.mine(`pdf-link:${l.device}:${l.document}:${l.source}:${l.library}:${l.file}`)) {
           if (!this.elsewhere.has(l.id)) this.world.log(`${l.name}: kept in step by another Kuraa on this computer, so not from here while it runs.`);
           this.elsewhere.add(l.id);

@@ -1,4 +1,4 @@
-// One Kuraa on this computer keeps a thing in step with a device at a time (0580): a scope held by one process in a
+// One Kuraa on this computer keeps a thing in step with a device at a time (0581): a scope held by one process in a
 // file of Devices' cache folder, renewed at its rounds, taken over once its holder has gone, let go or lapsed.
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,7 +22,7 @@ function two() {
   return { dir, a: make(101), b: make(202), later: (ms: number) => void (t += ms), stops: (pid: number) => void running.delete(pid) };
 }
 
-describe('one Kuraa on this computer keeps a thing in step at a time (0580)', () => {
+describe('one Kuraa on this computer keeps a thing in step at a time (0581)', () => {
   it('gives a scope to the first to ask, and not to another while it holds it; other scopes to either', () => {
     const r = two();
     expect(r.a.mine('workspace:w1')).toBe(true);

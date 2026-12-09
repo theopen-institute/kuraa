@@ -1,7 +1,7 @@
 // Easing off when reMarkable's cloud asks (0287). A 429 ("Too Many Requests") pauses every request the component
 // makes, whichever connection or round asked: for as long as the cloud's Retry-After says, and at least a minute,
 // doubling with each 429 that follows a pause, to fifteen minutes, and starting again at a minute only once an hour
-// has passed with no 429 (0580: not at the first answer after a pause, which a lone request always got, so the pause
+// has passed with no 429 (0581: not at the first answer after a pause, which a lone request always got, so the pause
 // never grew while the burst after it was refused again). A request asked for during a pause is not made:
 // it is answered here, with a 429 of our own, so the library fails it at once and the caller says why. After a 429,
 // fewer requests go at once (the library's own limit is for a first listing, 0277's 96), until an hour passes with

@@ -26,6 +26,21 @@ describe('Kuraa’s own manifests', () => {
     expect(wrong).toEqual([]);
   });
 
+  it('each say what the feature they bring does for the writer (0585, step 4), but the example, listed under Other', () => {
+    const unsaid = kuraas.flatMap((pkg) => {
+      const m = manifestSchema.parse(pkg.kuraa);
+      return m.brings?.features?.length && m.category === undefined ? [m.id] : [];
+    });
+    expect(unsaid).toEqual(['marks']);
+  });
+
+  it('refuse a category not on the list, saying the list', () => {
+    const m = { id: 'acme.words', label: 'Words', page: './page.js', brings: { features: ['acme.words'] }, requires: { 'kuraa.page': '6.0' } };
+    expect(manifestProblem({ ...m, category: 'writing' }, null)).toBeNull();
+    expect(manifestProblem({ ...m, category: 'fun' }, null)).toMatch(/its "category" is what the feature it brings does for the writer: one of "writing", "organising"/);
+    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, category: 'writing' }, null)).toMatch(/"category"\) but brings none/);
+  });
+
   it('come with the features the app starts, one bringing each', () => {
     const brought = new Set(standardManifests.flatMap((m) => broughtBy(manifestSchema.parse(m)).filter(([kind]) => kind === 'features').map(([, id]) => id)));
     expect(standardFeatures.map((f) => f.id).filter((id) => !brought.has(id))).toEqual([]);

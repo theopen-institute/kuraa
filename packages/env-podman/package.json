@@ -8,6 +8,7 @@
     "label": "Podman",
     "description": "Runs documents’ code in a locked-down Podman container: the workspace read-only, no network unless allowed, nothing else of this computer in view.",
     "scope": "device",
+    "category": "code",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node"],

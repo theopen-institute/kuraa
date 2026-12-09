@@ -200,7 +200,9 @@ device, or not used on it) with its one switch where it is switched
 level: *This workspace decides*, *You decide*, *This device*; and, while any do, **Needs attention**: what keeps from
 working here (a feature waiting for one it needs, written for another version of Kuraa, refused, or whose code has
 nowhere to run), each saying why. Beside **Components** in Settings' list, and at the head of it, how many are on for
-you and how many need attention ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3).
+you and how many need attention ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3). The features are grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
+Bringing in and sending out, Devices and copies), the app's own (Editor, Sidebar, File tree, the device's menus) last
+and, under *All*, folded until opened (step 4).
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
 Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:

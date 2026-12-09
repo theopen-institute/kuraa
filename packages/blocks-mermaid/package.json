@@ -9,6 +9,7 @@
     "label": "Mermaid",
     "description": "Diagrams written as text in documents (flowcharts, sequences, timelines and more), drawn as you write. Mermaid is downloaded when you first ask for it.",
     "scope": "person",
+    "category": "code",
     "onByDefault": true,
     "page": "./src/index.ts",
     "host": "./src/host.ts",

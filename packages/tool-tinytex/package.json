@@ -8,6 +8,7 @@
     "label": "TinyTeX",
     "description": "TeX, for PDFs made with LaTeX. Downloaded when first needed.",
     "scope": "device",
+    "category": "code",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node"],

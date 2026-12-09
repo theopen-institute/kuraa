@@ -16,6 +16,7 @@
 // converted, a section at a time.
 import { message, messages } from '@kuraa-writer/language-kit';
 import { keyLabel } from './keys.js';
+import type { FeatureCategory } from '@kuraa-writer/feature-kit';
 
 const rules = new Intl.PluralRules('en');
 
@@ -1685,6 +1686,18 @@ export const S = {
     onHead: 'On',
     onHeadWho: 'where it is switched',
     onHeadAbout: 'Each component’s switch where it is switched: for the open workspace, for you, or for this device. Its page shows every level.',
+    /** The groups features are listed in (0585, step 4): their manifests' `category`, Other where one says none. */
+    groups: {
+      writing: 'Writing',
+      organising: 'Organising',
+      research: 'Research',
+      code: 'Code and rendering',
+      'reading-aloud': 'Reading aloud',
+      'in-and-out': 'Bringing in and sending out',
+      devices: 'Devices and copies',
+      other: 'Other',
+      system: 'The app itself',
+    } as Record<FeatureCategory | 'other', string>,
     /** What the host holds that no component here gives, at the foot of All. */
     strayTools: 'Other downloads',
     /**
@@ -1750,7 +1763,7 @@ export const S = {
     kindAbout: {
       formats: 'The kinds of document the app opens and edits. Turn formatting as you type off to edit the file’s text as written.',
       blocks: 'Fenced blocks (```mermaid) shown as the diagram or chart they describe.',
-      features: 'What workspaces, people and devices can do beyond writing. Each is switched for a workspace, for each person or for each device.',
+      features: 'What workspaces, people and devices can do beyond writing, grouped by what each does for you. Each is switched for a workspace, for each person or for each device.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',

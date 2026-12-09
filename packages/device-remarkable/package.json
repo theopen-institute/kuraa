@@ -8,6 +8,7 @@
     "label": "reMarkable",
     "description": "Send documents to your reMarkable tablet to read and mark up, and see its marks, notebooks and library in Devices.",
     "scope": "person",
+    "category": "devices",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

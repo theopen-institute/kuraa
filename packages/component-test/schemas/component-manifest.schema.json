@@ -31,6 +31,20 @@
         "device"
       ]
     },
+    "category": {
+      "description": "What the feature it brings does for the writer (0585, step 4), the group Settings › Components lists it under: \"writing\", \"organising\", \"research\" (references, annotations, coding), \"code\" (running code and rendering), \"reading-aloud\", \"in-and-out\" (bringing in and sending out), \"devices\" (other devices and copies kept), \"system\" (the app’s own parts, listed last). Absent, it is listed under Other.",
+      "type": "string",
+      "enum": [
+        "writing",
+        "organising",
+        "research",
+        "code",
+        "reading-aloud",
+        "in-and-out",
+        "devices",
+        "system"
+      ]
+    },
     "host": {
       "description": "Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.",
       "type": "string",

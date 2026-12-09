@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa-writer/run-kit';
-import { FEATURE_ID, SAVE_CHOICES, isDeviceSlot, slotChoicesOf, type SaveChoice } from '@kuraa-writer/feature-kit';
+import { FEATURE_ID, SAVE_CHOICES, isDeviceSlot, slotChoicesOf, type FeatureCategory, type SaveChoice } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
@@ -110,7 +110,7 @@ export interface SettingsView {
   /** The document types the app has. */
   formats: { id: string; label: string }[];
   /** The features the host has loaded (0082), and where each is switched on where not for a workspace (0417 §10). */
-  features: { id: string; label: string; description: string; scope?: 'person' | 'device' }[];
+  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory }[];
   /** New workspaces can be added here (not a server of one folder): where they go is a setting. */
   canAdd: boolean;
   /** Components from packages (0196, step 8), loaded or not, as each says it is. */

@@ -653,7 +653,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .component-about { font-size: var(--fs-12_5); color: var(--muted); overflow-wrap: anywhere; }
 .component-unavailable { color: var(--warn); }
 /* How a row stands for you (0585, step 3): under its name in All and Needs attention. */
-.component-state { font-size: var(--fs-12_5); color: var(--text); }
+.component-standing { font-size: var(--fs-12_5); color: var(--text); }
 .components-count { margin: 0 0 var(--sp-6); }
 .component-warn { font-weight: 400; color: var(--warn); }
 .components-note code { font-size: var(--fs-12); }
@@ -1145,6 +1145,13 @@ button.device-tag:disabled { cursor: progress; }
 .component-page .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .component-page .settings-part > h4 { margin: 0 0 var(--sp-6); }
 .component-table th:not(.component-col-name), .component-table .component-cell { width: 112px; }
+/* A group of features by what each does for the writer (0585, step 4); in All, folded or not. */
+.component-table .component-group > th { width: auto; padding: var(--sp-16) 0 var(--sp-4); text-align: left; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); }
+.component-group-toggle { display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.component-group-toggle:hover { color: var(--text); }
+.component-group-caret { display: inline-block; transition: transform 0.12s; }
+.component-group-toggle[aria-expanded='true'] .component-group-caret { transform: rotate(90deg); }
+.component-group-n { font-weight: 400; }
 .component-row > td { padding: var(--sp-7) var(--sp-4); border-top: 1px solid var(--border); vertical-align: top; }
 .component-row > td.component-text { padding-left: 0; min-width: 0; }
 .component-row > td.component-text > span { display: block; }
@@ -1288,8 +1295,6 @@ button.device-tag:disabled { cursor: progress; }
 .subpanel-group:first-child { border-top: 0; padding-top: 0; }
 .subpanel-group h4 { margin: 0 0 2px; font-size: var(--fs-13); color: var(--text); }
 .person-key .person-advanced { padding-top: var(--sp-10); border-top: 1px solid var(--border); }
-.component-state { flex: none; min-width: 28px; font-size: var(--fs-11); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding-top: var(--sp-2); }
-.component-state.on { color: #30a46c; }
 /* A person's role, as a menu for whoever may change it (DevicesSection): the size of the tag it replaces, not a form's field. */
 .preferences .person-line .role-menu, .preferences .member-facts .role-menu, .role-menu {
   width: auto; flex: none; box-sizing: border-box; font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--text);

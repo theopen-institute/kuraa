@@ -87,6 +87,21 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(all.getByTestId('component:feature:cover')).not.toHaveAttribute('data-part-of', /./);
     const order = await all.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
     expect(order.indexOf('component:feature:comments')).toBe(order.indexOf('component:feature:annotations') + 1);
+    // Grouped by what each does for the writer (0585, step 4), as its manifest's `category` says, a part with the feature
+    // it serves; the app's own (Editor, Sidebar, File tree…) last, folded in All until opened.
+    const groups = await all.locator('[data-testid^="component-group:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
+    expect(groups.slice(0, 2)).toEqual(['component-group:writing', 'component-group:organising']);
+    expect(groups.at(-1)).toBe('component-group:system');
+    await expect(all.getByTestId('component-group:research')).toContainText('Research');
+    await expect(all.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'false');
+    await expect(all.getByTestId('component:feature:sidebar')).toHaveCount(0);
+    await all.getByTestId('group-toggle:system').click();
+    await expect(all.getByTestId('component:feature:sidebar')).toBeVisible();
+    // Where the workspace decides, every feature it switches, none folded.
+    await page.getByTestId('show:workspace').click();
+    await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
+    await expect(page.getByTestId('group-toggle:system')).toHaveCount(0);
+    await page.getByTestId('show:all').click();
     // Each row says how it stands for you (0585, step 3): a device's feature, on or off for this device, its switch in
     // its row; a workspace's, on or off for it.
     await expect(page.getByTestId('status-env-podman')).toHaveText(/^(On|Off) for this device$/);

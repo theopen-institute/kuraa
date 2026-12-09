@@ -12,7 +12,7 @@ and how it builds, tests and is added to Kuraa is in its README. Why it is shape
 ## A feature is a manifest and up to two parts
 
 Its `package.json` has a `kuraa` manifest, read before any of its code runs: its id (your publisher's name first,
-`acme.wordcount`), its `label`, `description` and `onByDefault`, its `scope`, what it `requires` and `uses`, what it
+`acme.wordcount`), its `label`, `description` and `onByDefault`, its `scope` and `category`, what it `requires` and `uses`, what it
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
@@ -593,6 +593,27 @@ A feature's `scope` says who switches it on, and where it runs:
   (`acknowledges`).
 
 `onByDefault` is the default in each.
+
+## Its group: category
+
+A feature's `category` says what it does for the writer, and so the group Settings › Components lists it under
+([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4). It is one of a fixed list
+(`FEATURE_CATEGORIES` in `@kuraa-writer/feature-kit`), so that every component, Kuraa's own or yours, lands in a group
+people know:
+
+| `category` | Listed under | Kuraa's own, for example |
+| --- | --- | --- |
+| `"writing"` | Writing | Composition mode, Find and replace, Word counts, Templates |
+| `"organising"` | Organising | Corkboard and outline, Document sets, Links, Graph, Search |
+| `"research"` | Research | Reference libraries, the Library, Annotations, Coding |
+| `"code"` | Code and rendering | Running code, R, Podman, Pandoc, Preview, Mermaid |
+| `"reading-aloud"` | Reading aloud | Read aloud and its voices |
+| `"in-and-out"` | Bringing in and sending out | Import, Export, Publish |
+| `"devices"` | Devices and copies | Devices, reMarkable, Personal backup |
+| `"system"` | The app itself (last, folded under *All*) | Editor, Sidebar, File tree, the device's menus |
+
+A feature that says none is listed under *Other*, before the app's own. A part of another feature (a source, a voice,
+an import plan: one whose only required feature is another's) is listed with it, whatever its own says.
 
 ## Testing
 

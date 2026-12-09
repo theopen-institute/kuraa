@@ -9,6 +9,7 @@
     "label": "Haptics",
     "description": "A tap felt when a menu opens, something is dropped in place, or something is refused, where the device can.",
     "scope": "device",
+    "category": "system",
     "onByDefault": true,
     "page": "./src/client.ts",
     "brings": {

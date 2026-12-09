@@ -8,6 +8,7 @@
     "label": "Cloud voices",
     "description": "Voices from ElevenLabs or Speechify, with your own key. The text read is sent to them, from a workspace only once you say yes there.",
     "scope": "person",
+    "category": "reading-aloud",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

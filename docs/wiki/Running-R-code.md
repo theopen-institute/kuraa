@@ -145,7 +145,8 @@ A theme is a component with no code: a package whose manifest names only a `them
 colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own among them: `Kuraa Face Plex Mono`, `Kuraa
 Face Literata` and the others of 0274, offered in the theme editor; the interface's, a document's text, its title and
 headings, and its code), a document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274)
-and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`). It is checked to be
+and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
+of them is kept with the theme, not loaded, 0556). It is checked to be
 only that, and legible, before it is offered; everyone using the host chooses their own in Settings › You › Theme,
 where **New theme…** makes one of your own, named and drawn in the theme editor (0212), or opens one saved as a file
 (its JSON, or a .zip with its fonts); the editor saves it as such a file too, and removes it (**Remove this theme**). Where your settings follow you (the desktop app,

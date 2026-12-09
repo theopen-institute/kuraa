@@ -99,9 +99,9 @@ describe('font files (0212, theme 1.2)', () => {
     expect(fontType('fonts/a.woff2')).toBe('font/woff2');
   });
 
-  it('refuse one for the app’s own font, one no font names, or a name of the app’s own', () => {
+  it('refuse one for the app’s own font, or a name of the app’s own; take one no font names, kept unchosen (0556)', () => {
     expect(themeProblem({ label: 'X', fonts: { font: 'Literata, sans-serif', serif: 'Literata, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/may be a document's \(serif, title, mono\) but not the app's own \(font\)/);
-    expect(themeProblem({ label: 'X', fonts: { serif: 'Georgia, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toMatch(/brings "Literata" but its fonts do not name it/);
+    expect(themeProblem({ label: 'X', fonts: { serif: 'Georgia, serif' }, fontFiles: [{ family: 'Literata', file: 'l.woff2' }] })).toBeNull();
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa Literata, serif' } })).toMatch(/names a font beginning "Kuraa"/);
     expect(themeProblem({ label: 'X', fonts: { serif: 'Kuraa X, serif' }, fontFiles: [{ family: 'Kuraa X', file: 'l.woff2' }] })).toMatch(/beginning "Kuraa"/);
     // Kuraa's bundled faces (0274) a theme may name, as any font; a font it brings may not take one's name.

@@ -1,0 +1,287 @@
+# 0584 · Structures: what a kind of document must hold, said over what its parts mean
+
+Adds a layer between the formats and the components: **a structure**, data that says what a kind of document must
+hold (header fields of given types, parts in a given order, what each part may contain, fields in its body and parts
+no one may change, so a questionnaire as well as an outline), checked against any format
+that can say what its nodes mean. Builds on [0123](0123-what-a-document-is-its-type-says.md) (a type says what a
+document is), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) §3 (a type's semantics), [0182](0182-links-between-documents.md)
+(links by a document's id), [0142](0142-document-sets.md) (a set's columns and their types),
+[0375](0375-a-sets-fields-under-the-title.md) (the line under the title), [0211](0211-templates.md) (templates) and
+[0426](0426-every-component-sealed.md) (sealed components). Its first user is [0570](0570-kuraa-khaani.md), Kuraa Khaani.
+
+**Status: decided; nothing built. Four steps, below.**
+
+> Asked by the owner (2026-12-09), of Khaani's six kinds of writing: *"The six writing formats are all fundamentally
+> md documents. But, I would like to provide some mandatory structure to them. Field Memos, for example, have an
+> obligatory link to an Observation. Concept Maps, obligatorily, have three sections. The Observation section is made
+> up of links to observations/field memos/lit memos, possibly sorted into sections, with comments. How should I
+> implement this? Are they document formats built on top of the pandoc md format? Something else?"*
+>
+> Of the answer (not formats: a structure per kind, checked, shown and guarded): *"Doesn't prosemirror already allow
+> for something like this? I like the idea of "structures", sitting below "formats", but I want it to be robust and
+> flexible. I'd like this to be a generalizable system for creating structured documents, with virtually any syntax
+> arrangement desired."* And of the layers below: *"yes, write the decision record"*.
+
+## 1. Where structures sit
+
+| Layer | What it does | |
+|---|---|---|
+| **Format** | Text ⇄ tree: how Pandoc's Markdown (or R Markdown, later AsciiDoc or Typst) is read and written | as now |
+| **Semantics** | What the tree's nodes mean: a heading and its id, a link to a document, a list, a div and its classes | grows (§4) |
+| **Structure** | What a kind of document must hold, said over meaning, never over syntax | new |
+| **Components** | What is done with it: Khaani's dashboard and next steps, a set's columns | as now |
+
+The owner's *"below formats"* is this: a structure needs a format under it, and is not one. *Any syntax arrangement*
+comes from the formats: Pandoc's Markdown already writes headings with ids, lists and task lists, fenced divs with any
+classes (`::: {.observations}`), spans (`[…]{.claim}`), definition lists, tables and header fields, so a named
+container or a named inline part can be had in any shape. A syntax no format reads is a format's to add (as R Markdown
+adds chunks), with semantics for its nodes; structures can use it from then on. A structure cannot invent syntax.
+
+## 2. Not formats, and not a ProseMirror schema
+
+**Not a format per kind.** A file's type is chosen by its name (`match(path)`); a document's kind by its header
+(`khaani: field-memo`, or a Notion import's `type:` copied, 0570). Kinds as formats would need a name each
+(`.fieldmemo.md`), a change of kind a rename, and a type of its own each with its rooms, versions and merge, for files
+that are the same Pandoc Markdown as before. Pandoc, Quarto, Obsidian and git read them today; they still would.
+
+**Not a ProseMirror schema per kind.** ProseMirror's content expressions (`doc: "title section{3}"`) are the usual way
+to make a structured editor, and the editor will use ProseMirror to guard a structure (§7). They are not where a
+structure is said:
+
+- **A schema is a format's, not a document's.** Every Pandoc document shares one, and the rooms are built on it. It
+  cannot follow a header field that changes while the document is open.
+- **A schema repairs what does not fit, and repairing loses text.** A file changed in another editor, imported, or
+  merged by git that did not fit would have content dropped or moved as it opened. The file is the truth here: no
+  structure ever changes a document's text by itself.
+- **A content expression sees node types only.** It can say *a heading, then a list*, not *a heading reading
+  Observations*, *a link to a document that is an Observation*, or *a header field `from`*.
+
+**Not code from each component.** A structure is data. A component that wants one ships a file, not editor plugins: a
+sealed component (0426), or someone else's, never runs code in the editor for it, and one checker means every
+structure is checked the same way.
+
+**Not a JSON Schema over Pandoc's JSON.** Pandoc's tree is format-neutral, but JSON Schema is poor at sequences ("a
+heading, then any number of items, then…"), cannot say what another document is, and would mean converting the open
+document through Pandoc at each check, its positions lost for the editor.
+
+## 3. A structure
+
+A YAML file, checked by zod and published as a JSON Schema as other files authors write are
+([0344](0344-published-json-schemas.md)). Khaani's concept map:
+
+```yaml
+id: khaani.concept-map
+version: 1
+name: Concept map
+applies: { field: khaani, is: concept-map }
+fields:
+  code: { type: code, required: true, under: true }
+body: section(observations) section(arguments) section(next-steps) any*
+parts:
+  observations:
+    heading: { words: [Observations], id: observations }
+    content: location* category*
+  category:
+    heading: 3
+    content: location*
+  location:
+    item: { starts: doclink(khaani.observation | khaani.field-memo | khaani.literature-memo) }
+  arguments:
+    heading: { words: [Arguments], id: arguments }
+    content: list(claim+)
+  claim: { item: {} }
+  next-steps:
+    heading: { words: [Next steps, Next-steps], id: next-steps }
+    content: tasklist(item*)
+```
+
+and a field memo:
+
+```yaml
+id: khaani.field-memo
+version: 1
+name: Field memo
+applies: { field: khaani, is: field-memo }
+fields:
+  from: { type: doclinks(khaani.observation), min: 1, under: true }
+body: any*
+```
+
+- **`applies`** says which documents have it: a header field's value (as above), a folder, being in a set, a type. A
+  document may have several; each is checked.
+- **`fields`** are header fields and their types: a set's column types (`checkbox`, `text`, `number`, `date`,
+  `select`, `tags`, 0142) and three more, `doclink(…)` and `doclinks(…)` (links by id, 0182, to documents a structure
+  applies to: *an Observation* is *a document `khaani.observation` applies to*) and `code` (a code of the codebook).
+  `required`, `min`, `max`, and `under: true` to show it on the line under the title (§6). Sets and structures then
+  share one vocabulary of fields.
+- **`body`** and each part's **`content`** are content expressions: names of parts and of what semantics says
+  (§4), with `?`, `*`, `+`, `{n,m}`, `|` and brackets, as ProseMirror's are, matched over a part's blocks in order.
+  `any` is any block; `any*` says more may follow. A part matches as written: nothing extra between or after unless
+  the expression says so.
+- **`parts`** are named, so a part is said once and used in several places, and so what each matched can be read by
+  name (§5). A part is a `heading` (by its level, its `id` first, else its `words`, case and trailing `:` ignored, in
+  any of the languages given), a section (a heading and what follows it up to the next heading of its level or
+  higher), an `item` (and what it `starts` with), a `div` or `span` (by class or id), a `list`, a `tasklist`, a
+  `code` block (by language), a `quote`, a `table`, or a `doclink`.
+- **`extends`** names another structure, whose fields and parts it starts from: a project's concept map can be
+  Khaani's with one more section. DITA's specialization is the model: kinds of topics made by constraining one base.
+
+### Fields in the body, and fixed parts: a questionnaire
+
+> The owner, as this was written: *"With this framework, would it be possible to define a structure that is (for
+> example) a questionaire with "fields", with some parts editable, some parts not, some fields mandatory, some not,
+> some fields numbers, some text, some long, some just one character?"*
+
+Yes, with two more things a part can be, so that a structure can be a form as well as an outline:
+
+- **A field in the body**: a part that is an answer, typed as a header field is (`text`, `number`, `date`,
+  `checkbox`, `select`, `tags`, `doclink`, `code`), with `required`, and for text `lines: one | many` and
+  `length: { min, max }` (`max: 1`: one character), for a number `min`, `max` and `step`, for a select its `values`.
+  Written in the file as Pandoc writes a named part: a short answer a span, `[42]{#age .field}`; a long one a div,
+  `::: {#story .field}` … `:::`. Pandoc, Quarto and other Markdown show the answer as its words, the file still a
+  readable document.
+- **A fixed part**: `fixed: true`, its words the structure's (`text:`), written into the file when the document is
+  made, so it reads whole anywhere. The editor does not let it be changed (§7); the checker says where the file's
+  words differ from the structure's and offers them back.
+
+```yaml
+id: survey.visit
+version: 1
+name: Visit questionnaire
+applies: { folder: Visits }
+body: intro q-age q-sex q-story q-consent any*
+parts:
+  intro:     { fixed: true, text: "Answer every question marked *. Leave the others blank if they do not apply." }
+  q-age:     { fixed-label: "How old are you? *",       field: { id: age, type: number, min: 0, max: 120, required: true } }
+  q-sex:     { fixed-label: "Sex (one letter, or blank)", field: { id: sex, type: text, length: { max: 1 } } }
+  q-story:   { fixed-label: "Tell us about the visit *",  field: { id: story, type: text, lines: many, required: true } }
+  q-consent: { fixed-label: "I agree to be quoted",      field: { id: consent, type: checkbox } }
+```
+
+written as
+
+```markdown
+How old are you? \* [42]{#age .field}
+
+Sex (one letter, or blank) [F]{#sex .field}
+
+Tell us about the visit \*
+
+::: {#story .field}
+We arrived at dawn…
+:::
+
+I agree to be quoted [x]{#consent .field}
+```
+
+`fixed-label` is a fixed part with a field after it, the commonest shape in a form. A field's id is its name: what a
+document's answers are, by id, is a match like any other (§5), so a set could list a folder of questionnaires as rows,
+one column per answer.
+
+## 4. Semantics, grown
+
+The format contract's semantics (`DocumentSemantics`, `kuraa.format`) says what a heading, a link, a document link
+and a code block are. It gains what structures read: a **paragraph**; a **list** (ordered or not, a task list); an
+**item** (and, in a task list, whether it is done); a **quote**; a **table**; a **div** and a **span** (id, classes,
+attributes); a **section** is the checker's, made from headings. A minor version (`kuraa.format` 4.4); Pandoc's
+Markdown and R Markdown answer it. A format that answers less can still have structures that ask only what it
+answers; one whose answers a structure needs and lacks is said not to fit it, not failed.
+
+## 5. Checked: one checker, never changing text
+
+A pure checker in a shared module of the core (host, page and sealed components use the same one):
+`check(structure, tree, semantics, fields, lookup)`, `lookup` saying which structures another document has (for
+`doclink`). It gives:
+
+- **What each part matched**, by name: a concept map's categories and locations, its claims, its plans and whether
+  each is done. Components read documents through it: Khaani's `readConceptMap` becomes reading its structure's
+  matches.
+- **Findings**: a field missing or of the wrong type, a part missing, a block where none was expected, a link to a
+  document of another kind. Each with where it is, in words a writer reads (*Arguments is missing*, *This links to a
+  reading response; Observations takes observations, field memos and literature memos*), and a repair where one is
+  plain (*Add Arguments*, *Choose an Observation*).
+
+Matching aligns as a forgiving parser does, not stopping at the first misfit: what fits is matched, and the findings are
+the fewest that explain the rest, so one extra paragraph is one finding, not every part after it.
+
+It changes nothing: no file is rewritten for a structure, and a document that does not fit opens, edits, syncs and
+exports as any other. Checking runs in the page on the open document as it changes (after a pause), and in the host
+where documents are read (a dashboard's, a set's), kept per commit as other readings are.
+
+## 6. Shown
+
+- **The line under the title** (0375): a structure's fields with `under: true`, edited there with a picker for their
+  type (`doclinks(khaani.observation)`: the workspace's Observations, searched by title), a required one empty said
+  so; and a quiet count of findings, opening to the list, each with its repair. No new place: `underTitle` is there for
+  components.
+- **Where a component lists documents**: Khaani's next steps are its findings (and its own nudges); a set could show
+  a column of them.
+
+## 7. Guarded in the editor
+
+The core's editor reads the structures a document has and guards them with its own ProseMirror plugins, so no
+component's code runs there:
+
+- **An edit is refused only when it would break what holds**: a part matched before and not after (a required
+  heading deleted, a required field emptied), the person's own edits only. What arrives from others, from a merge, or
+  by Undo and Redo is let through, and a document that came in not fitting stays editable: only what holds is
+  guarded. A refusal says why, once, where it happened (*Arguments belongs to every concept map*).
+- **Cues and repairs in place**: a missing part shown as a faint line where it belongs, with its repair; a block a part
+  does not take, marked at its side.
+- **Pickers inside parts**: a new item in a part whose items start with a `doclink` opens the `[[` picker, its list
+  the documents of the kinds named.
+- **Fixed parts kept, fields drawn as inputs**: a fixed part's words cannot be changed or deleted (the cursor passes
+  over them), under any `guard` but `none`. A field in the body is drawn as what its type is: a box as wide as its
+  `length` (one character, one character wide), a number refusing what is not one, a box of its own for `lines:
+  many`, a checkbox, a select's list; marked where `required` and empty. What is typed is written into the field's
+  span or div, nothing else.
+- **A structure says how firmly**: `guard: parts` (the default: required headings and fields kept), `guard: content`
+  (also refuses blocks a part does not take, as a form would), or `guard: none` (checked and shown only). A source
+  view is never guarded; the checker still says what does not fit.
+
+This needs one thing the editor does not have: the open document's structures, given to the format's editor by the
+core (`kuraa.prosemirror`, a minor version), with the guard, cues and pickers as the editor's own plugins.
+
+## 8. Made
+
+A new document of a structure begins with what it requires, in order: its headings with their ids
+(`## Observations {#observations}`, so renaming or translating its words does not lose it), its required fields in its
+header, an empty task list where one is required, its fixed parts' words and its fields empty. Khaani's hand-written skeletons (`bodyFor`) go. A template (0211)
+may name the structure it is of, so New from template… still checks what it makes.
+
+## 9. Where structures come from
+
+- **Shipped by components**: a contribution point, `kuraa.structures` 1.0 (feature-kit), a component's manifest
+  listing the structure files it carries. Data only: a sealed component can ship them.
+- **Written in a workspace** (step 4): `.kuraa/structures/<id>.yml`, versioned and synced with the workspace, edited as
+  text, a page listing them and what each applies to. One `extends` a component's to change it for a project; a
+  workspace's with a component's `id` is refused, not silently preferred.
+
+**A structure's `version`** is said in each finding. A document written to an older one is checked against the
+current one; where they differ, repairs are offered, never applied unasked.
+
+## 10. Steps
+
+1. **The checker and the structure language.** Semantics grown (§4, `kuraa.format` 4.4, Pandoc's Markdown and R
+   Markdown answering); the YAML, its zod and JSON Schema; `check()` with its matches and findings, and its tests;
+   Khaani's six kinds written as structures and shipped by `kuraa.structures`; Khaani reading concept maps through
+   the checker, its findings among the dashboard's next steps.
+2. **Shown and made.** The line under the title: typed fields with their pickers, and the findings; new documents
+   made from their structure (Khaani's `bodyFor` gone; Field memo's `from` chosen as it is made).
+3. **Guarded.** The editor's guard, cues, repairs and pickers inside parts (§7); `guard:` in the structure; fixed
+   parts kept, and fields in the body drawn as inputs (a questionnaire).
+4. **Structures written in a workspace.** `.kuraa/structures/`, `extends`, the page of them.
+
+## Not decided
+
+- **How firmly Khaani's are guarded** (§7): proposed `guard: parts` for all six, so a concept map keeps its three
+  headings and a field memo its Observation, the content under them free. The owner may want `content`.
+- **Links to less than a document.** A concept map's location may name a heading in a document (0182 already links
+  to one, `doc:k7f3q2#the-harbour`) or, as a code's *locations* suggest, a coded passage, which has no address of
+  its own yet.
+- **Several structures disagreeing** on one document (two that each want the body their own way): checked each, both
+  findings shown, for now; whether one may say it excludes others is left until a second component ships structures.
+- **Fields in a table's cells** (a grid of questions, a rating scale): a table is a part (§3), its cells not yet;
+  left until a structure needs them.
+- **Formats other than Pandoc's.** Text, PDFs and images have no semantics to check; a structure applying to one is
+  said not to fit it.

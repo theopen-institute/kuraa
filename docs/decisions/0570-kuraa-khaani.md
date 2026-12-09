@@ -210,6 +210,11 @@ it; a recessive grid of three steps at round numbers; the accent's colour.
 5. **Observation data's own shape**: what an observational engagement records (when, where, who), as the owner's
    teaching settles it.
 
+**The six kinds' mandatory structure** (a field memo's Observation, a concept map's three sections and its
+Observations of links with comments) is to be said as structures, [0584](0584-structures.md): Khaani's six kinds are
+its first, and Khaani reads concept maps through its checker from its step 1. Observation data's shape (5) will be
+one too.
+
 ## Why
 
 The owner's method is a workflow, so the component's first view is one of what to do next, and its documents carry

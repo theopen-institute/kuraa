@@ -29,7 +29,8 @@
       "kuraa.workspace-index": "1.0"
     },
     "provides": {
-      "shapes.definitions": "1.1"
+      "shapes.definitions": "1.1",
+      "shapes.workspace": "1.0"
     },
     "may": ["workspace.edit", "workspace.header", "notify"]
   },

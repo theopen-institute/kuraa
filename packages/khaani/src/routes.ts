@@ -12,6 +12,7 @@ const ConceptMap = z.object({
   arguments: z.array(z.string()),
   nextSteps: z.array(z.object({ text: z.string(), done: z.boolean() })),
   missing: z.array(z.enum(SECTIONS)),
+  asked: z.array(z.enum(SECTIONS)).optional(),
 });
 
 /** Where kinds are copied from (method.ts, KindsFrom). */

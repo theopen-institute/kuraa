@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { khaaniFeature } from '@kuraa-writer/khaani';
+import { shapesFeature } from '@kuraa-writer/shapes';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
@@ -37,7 +38,7 @@ describe('Kuraa Khaani', () => {
     writeFileSync(join(dir, 'study/loose.md'), '---\ntitle: A loose note\n---\n\nWords.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [khaaniFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [khaaniFeature, shapesFeature] });
     expect((await api('/api/features/khaani', { method: 'PATCH', body: JSON.stringify({ on: true, by: ANA }) })).status).toBe(200);
   });
 
@@ -80,6 +81,31 @@ describe('Kuraa Khaani', () => {
     expect(p.unkinded).toEqual([]);
     expect(p.project.code).toBeNull();
     expect(p.steps.map((s: { label: string }) => s.label)).toEqual(expect.arrayContaining(['Fill in Arguments', 'Say what it reads', 'Write a literature memo']));
+  });
+
+  it('reads a concept map by the workspace’s shape in place of Khaani’s, and begins one from it (0586 step 4)', async () => {
+    await post('project', { folder: 'study' });
+    mkdirSync(join(dir, '.kuraa/shapes'), { recursive: true });
+    writeFileSync(join(dir, '.kuraa/shapes/concept-map.yml'), [
+      'id: concept-map',
+      'extends: khaani.concept-map',
+      'body: any* section(observations) any* section(gaps) any* section(next-steps) any*',
+      'parts:',
+      '  arguments: null',
+      '  claim: null',
+      '  gaps:',
+      '    heading: { words: [Gaps], id: gaps }',
+      '    content: any*',
+      '',
+    ].join('\n'));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'A project concept map');
+    const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust' });
+    expect(file(path)).toMatch(/## Observations \{#observations\}\n\n## Gaps \{#gaps\}\n\n## Next steps \{#next-steps\}\n/);
+    const p = await json('/api/features/khaani/project?folder=study');
+    const map = p.documents.find((d: { path: string }) => d.path === path);
+    expect(map.findings.map((f: { part: string | null }) => f.part)).not.toContain('arguments');
+    expect(p.steps.map((s: { label: string }) => s.label)).not.toContain('Fill in Arguments');
   });
 
   it('keeps a project’s code in its file, and a concept map’s code in its header', async () => {

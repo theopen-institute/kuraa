@@ -1869,6 +1869,9 @@ importers:
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
+      '@kuraa-writer/shapes':
+        specifier: workspace:*
+        version: link:../shapes
       '@kuraa-writer/subdocuments':
         specifier: workspace:*
         version: link:../subdocuments

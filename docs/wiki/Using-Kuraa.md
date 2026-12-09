@@ -475,7 +475,7 @@ it applies to, how many, how firmly it is kept, and anything wrong in it. **Chan
 Khaani's (a concept map, say) writes a shape of the workspace's that extends it and opens it to be edited as text
 (YAML, kept with the workspace in `.kuraa/shapes/` and synced with it): a section added to its `body` and `parts`, a field
 added, or one given as `null` taken away; whatever it does not say stays Khaani's. It then takes the place of Khaani's
-in the documents it applies to (a concept map is still a concept map, for a link wanting one). **New shape** begins one
+in the documents it applies to (a concept map is still a concept map, for a link wanting one). Khaani follows it too: its new concept maps begin with the workspace's sections, and its next steps ask only for those. **New shape** begins one
 of the workspace's own, applied to the documents whose header says `shape:` its id, or those in a folder. A shape written
 with a component's own id is refused and said so, not preferred.
 

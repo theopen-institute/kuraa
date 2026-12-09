@@ -15,10 +15,10 @@ import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
 import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
 import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
-import { checkShape } from '@kuraa-writer/format-kit/shapes';
+import { checkShape, type Shape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { readsBody, SHAPE_VALUES, shapeId, shapeName, SHAPES, starterBody } from './shapes.js';
-import { SHAPE_DEFINITIONS } from '@kuraa-writer/shapes/contract';
+import { basesOf, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
 
 export * from './method.js';
 
@@ -113,14 +113,22 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
     if (id) byId.set(id, r.path);
   }
   const known = new Set(all.map((r) => r.path));
-  const kindOf = new Map(all.map((r) => [r.path, r.fields[KIND_FIELD]]));
-  // A link's document, by its id or a path written by hand, and its kind's shape (0586): null where it is not in the project.
+  // Each document's kind's shape (0586): its own, or the workspace's in its place where Shapes says one is (a project's
+  // concept map extending Khaani's, step 4), with the ids it answers to for a link (its own and those it extends).
+  const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
+  const shapeOf = new Map<string, { shape: Shape; ids: string[] }>();
+  for (const r of all) {
+    const kind = r.fields[KIND_FIELD];
+    if (!isKind(kind)) continue;
+    const there = inEffect ? shapeInPlaceOf(inEffect, shapeId(kind), { path: r.path, fields: r.fields, type: r.type.id }) : null;
+    shapeOf.set(r.path, there && inEffect ? { shape: there, ids: [there.id, ...basesOf(inEffect, there.id)] } : { shape: SHAPES[kind], ids: [shapeId(kind)] });
+  }
+  // A link's document, by its id or a path written by hand, and its shapes: null where it is not in the project.
   const lookup = (target: string) => {
     const id = documentIdOf(target);
     const p = id ? byId.get(id) : known.has(target) ? target : undefined;
     if (!p) return null;
-    const k = kindOf.get(p);
-    return { shapes: isKind(k) ? [shapeId(k)] : [] };
+    return { shapes: shapeOf.get(p)?.ids ?? [] };
   };
   const documents: KhaaniDocument[] = [];
   const unkinded: { path: string; title: string; words: number; fields: Record<string, string[]> }[] = [];
@@ -140,14 +148,14 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       else if (!p) fromMissing++;
     }
     // Its kind's shape (0586): a concept map's sections read from what it matched, and what does not fit, said.
-    const shape = SHAPES[kind];
+    const shape = shapeOf.get(r.path)!.shape;
     const checked = checkShape(shape, {
       doc: readsBody(shape) ? r.type.parse(r.text).doc : r.type.schema.topNodeType.createAndFill()!,
       semantics: r.type.semantics ?? {},
       isHeader: (n) => r.type.header?.block?.is(n) ?? false,
       fields: r.fields,
       lookup,
-      shapeName,
+      shapeName: (id) => shapeName(id) ?? inEffect?.get(id)?.name,
     });
     documents.push({
       path: r.path,
@@ -160,7 +168,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       argument: kind === 'theory-memo' ? text(r.fields.argument) : null,
       source: kind === 'reading-response' ? text(r.fields.source) : null,
       code: kind === 'concept-map' ? text(r.fields.code) : null,
-      map: kind === 'concept-map' ? conceptMapFrom(checked) : null,
+      map: kind === 'concept-map' ? conceptMapFrom(checked, shape) : null,
       findings: checked.findings.map((f) => ({ code: f.code, says: f.says, part: f.part, ...(f.field ? { field: f.field } : {}) })),
       changed: null,
       dated: datedIn(r.fields),
@@ -280,7 +288,10 @@ export const khaaniFeature = defineHost({
           if (body.argument) fields.argument = body.argument.trim();
           if (body.code && kind === 'concept-map') fields.code = body.code;
           const head = type.header.write('', fields);
-          const initial = bodyFor(kind, { argument: body.argument }) + starterBody(type, kind);
+          // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4).
+          const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
+          const shape = (inEffect && shapeInPlaceOf(inEffect, shapeId(kind), { path, fields, type: type.id })) || SHAPES[kind];
+          const initial = bodyFor(kind, { argument: body.argument }) + starterBody(type, kind, shape);
           const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message: `Write ${KIND[kind].one.toLowerCase()} ${title}`, by: person });
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
           ctx.tell({ changed: true });

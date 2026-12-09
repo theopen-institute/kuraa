@@ -298,6 +298,12 @@ may name the shape it is of, so New from template… still checks what it makes.
   - **What a component may write** grew for it: `files` (host-kit) may name the files of a folder by a pattern,
     `*` any characters but `/` (`.kuraa/shapes/*.yml`), as `names` already did by name; the core's own `.kuraa` files
     stay refused whatever is declared.
+  - **A component reading its own kinds as changed** (built after step 4): the Shapes component's host part offers the
+    shapes in effect, `shapes.workspace` 1.0 (`SHAPES_SERVICE`; `shapeInPlaceOf`, the shape applying to a document that
+    is a component's or extends it). Khaani uses it where Shapes is on: each document of a kind is checked against the
+    shape in its kind's place (a link to it answering to that shape and those it extends), its concept maps read from
+    it (the sections its shape asks for, `ConceptMap.asked`: a section taken away is not asked for among the next
+    steps), and a new one begun from it; without Shapes, its own six.
 
 **A shape's `version`** is said in each finding. A document written to an older one is checked against the
 current one; where they differ, repairs are offered, never applied unasked. *Not built in step 4:* a document does not
@@ -365,9 +371,6 @@ fits is said with its repairs as any finding is (Not decided, below).
 - **A document's version of its shape.** Whether a document records the version of the shape it was written to (a
   header field, written as it is made), so that a finding can say a shape changed since; until then, the current shape
   is the only one, and its findings carry their repairs.
-- **Khaani's own reading of a changed shape.** Khaani reads its concept maps and next steps from its own six shapes
-  (step 1), not from a workspace's extension of them: a project's concept map with a section more is checked and kept by
-  the Shapes component as changed, while Khaani's dashboard still reads it as Khaani's.
 
 - **Links to less than a document.** For now a `doclink` names a whole document (the owner: *"For now, we can just
   link to whole docs. Passages may come later"*); a link to a heading in one (`doc:k7f3q2#the-harbour`, 0182) is read

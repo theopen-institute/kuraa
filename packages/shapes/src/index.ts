@@ -6,15 +6,15 @@
 //   its routes   GET shapes; POST id; POST make: ./routes.ts
 //   it writes    a document's id (`kuraa-document-id`, 0182), where a link to it is chosen and it has none; a new shape
 //                file of the workspace's, where one is asked for
-import { routeError } from '@kuraa-writer/feature-kit';
+import { offer, routeError } from '@kuraa-writer/feature-kit';
 import { defineHost, route, WORKSPACE_INDEX_SERVICE, type IndexedDocument, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentIdFields, documentIdIn, newDocumentId } from '@kuraa-writer/feature-kit/workspace';
 import { SHAPE_ID, type Shape } from '@kuraa-writer/format-kit/shapes';
 import { parse } from 'yaml';
-import { basesOf, readShapes, SHAPE_DEFINITIONS, shapesOf, WORKSPACE_SHAPES, type ShapeGiven, type ShapeProblem } from './contract.js';
+import { basesOf, readShapes, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapesOf, WORKSPACE_SHAPES, type ShapeGiven, type ShapeProblem } from './contract.js';
 import { DOCUMENT_ID, MAKE_SHAPE, SHAPES } from './routes.js';
 
-export { basesOf, extendShape, readShapes, SHAPE_DEFINITIONS, shapesOf, WORKSPACE_SHAPES, type ShapeDefinitions, type ShapeGiven, type ShapeProblem } from './contract.js';
+export { basesOf, extendShape, readShapes, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf, shapesOf, WORKSPACE_SHAPES, type ShapesService, type ShapeDefinitions, type ShapeGiven, type ShapeProblem } from './contract.js';
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
@@ -113,6 +113,8 @@ export const shapesFeature = defineHost({
     };
     const stops = [...(['save', 'rename', 'delete', 'merge', 'disk'] as const).map((e) => ctx.on(e, changed)), ctx.onContributions(changed)];
     return {
+      // The shapes in effect, for a component reading its own kinds as the workspace changed them (Khaani).
+      services: [offer(SHAPES_SERVICE, { shapes: async () => readShapes((await given()).given).shapes })],
       routes: [
         route(SHAPES, async () => {
           const { given: list, problems: unread } = await given();

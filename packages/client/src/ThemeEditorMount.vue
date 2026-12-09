@@ -4,12 +4,14 @@
 // as one of the person's own with its fonts (checked again here, as any theme is) and chosen. Left, or Settings
 // closed, the page shows the theme chosen. The editor saves as the theme changes (0405), as it is left too: a save
 // may come as it is disposed, and is kept still. A theme it made, forgotten when it is back where it started (0409).
-// Under it, Remove this theme, once it is one of the person's own: removed, the editor left, nothing saved after.
+// Under it, Remove this theme…, once it is one of the person's own: asked first (0560), then removed, the editor left,
+// nothing saved after, and You shown again.
 import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { Theme } from '@kuraa-writer/theme-kit';
+import { askConfirm } from './ask.js';
 import { S } from './strings.js';
-import { chooseTheme, chosenTheme, fontsOf, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
+import { chooseTheme, chosenTheme, fontsOf, ownThemes, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
 
 const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();
 const emit = defineEmits<{
@@ -84,10 +86,17 @@ onUnmounted(() => {
   }
 });
 
-/** Remove this theme: the editor let go first (a save as it goes is not kept), then the theme, and the chooser again. */
-function remove(): void {
+/**
+ * Remove this theme…: asked first, as it cannot be undone (0560); then the editor let go (a save as it goes is not
+ * kept), the theme removed, and You again.
+ */
+async function remove(): Promise<void> {
   const id = own.value;
   if (!id) return;
+  const label = ownThemes().find((t) => t.id === id)?.theme.label ?? props.start.theme.label;
+  if (!(await askConfirm(S.theme.removeAsk(label), S.theme.removeOk, true))) return;
+  // Gone meanwhile (removed elsewhere), or the editor already let go: nothing more to do here.
+  if (own.value !== id || removed) return;
   removed = true;
   try {
     dispose?.();
@@ -103,10 +112,11 @@ function remove(): void {
 <template>
   <div ref="el" class="theme-panel-mount" :data-testid="`theme-editor-${editor.id}`" />
   <div v-if="own" class="menu-actions theme-remove-row">
-    <button type="button" class="danger" data-testid="theme-remove" @click="remove">{{ S.theme.remove }}</button>
+    <button type="button" class="danger" data-testid="theme-remove" @click="void remove()">{{ S.theme.remove }}</button>
   </div>
 </template>
 
 <style scoped>
-.theme-remove-row { margin-top: var(--sp-8); padding-top: var(--sp-12); border-top: 1px solid var(--border); }
+/* Under the editor's cards and its own buttons, apart from them. */
+.theme-remove-row { margin-top: var(--sp-16); }
 </style>

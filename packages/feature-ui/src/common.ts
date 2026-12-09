@@ -29,6 +29,9 @@
  *   - Settings' parts: `pref-group`, a group with its `legend` (and `h4` headings); `pref-check`, a checkbox with its
  *     words, and a `pref-hint` (`warn`, `flag`) under them; `pref-note`, a note; `pref-row`, a field with its buttons
  *     beside it. (@since feature-ui 0.2.)
+ *   - `pref-card`: a settings part in a card of its own, as Settings draws its parts, so where one ends and the next
+ *     begins is plain; a `pref-group` first in it, or straight after its heading, draws no line above. (@since
+ *     feature-ui 0.6.)
  *
  * @since feature-ui 0.2
  */
@@ -57,6 +60,7 @@ export const COMMON_CLASSES: readonly string[] = Object.freeze([
   'flag',
   'pref-note',
   'pref-row',
+  'pref-card',
 ]);
 
 /**
@@ -123,4 +127,7 @@ button.primary.danger:hover:not(:disabled) { background: var(--warn); }
 .pref-group h4 { margin: 6px 0 0; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); }
 .pref-row { display: flex; gap: var(--sp-6); align-items: center; }
 .pref-row input { flex: 1; min-width: 0; }
+/* A settings part as a card (0560), as Settings' own are: its first group, or the one under its heading, without the line. */
+.pref-card { margin: 0; padding: var(--sp-16) var(--sp-18); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-10); display: grid; gap: var(--sp-10); min-width: 0; }
+.pref-card > .pref-group:first-child, .pref-card > :is(h2, h3, h4) + .pref-group { border-top: 0; padding-top: 0; }
 `;

@@ -179,6 +179,7 @@ before anything else's ([decision 0426](../decisions/0426-every-component-sealed
 | `modal-actions` | a dialog's buttons, at its foot |
 | `menu-actions` (`danger` on a button), `menu-facts` (`warn`) | a row of buttons in a menu or a settings part; a note in one |
 | `pref-group`, `pref-check`, `pref-hint` (`warn`, `flag`), `pref-note`, `pref-row` | a settings part's group, a checkbox with its words and a hint under them, a note, a field with its buttons |
+| `pref-card` (since 0.6) | a settings part in a card of its own, as Settings draws its parts; its first group draws no line above |
 | `dot`, `sr-only`, `file-icon` | a small round light; text only screen readers read; a file's icon |
 
 Any other class it draws is its own, and its `styles` style it. A class added to the list is feature-ui's next minor.

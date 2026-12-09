@@ -10,8 +10,9 @@ export const S = messages('theme-editor', {
   scheme: 'Colours for',
   light: 'Light',
   dark: 'Dark',
-  // The editor's three sections (0555), in this order: what a theme is set in, how large and how spaced, its colours.
-  sections: { fonts: 'Fonts', sizes: 'Sizes and spacing', colours: 'Colours' } as Record<'fonts' | 'sizes' | 'colours', string>,
+  // The editor's sections (0555, 0560), in this order: what a theme is set in, how large and how spaced, its colours, and
+  // whether a document's Markdown marks are shown.
+  sections: { fonts: 'Fonts', sizes: 'Sizes and spacing', colours: 'Colours', markdown: 'Markdown' } as Record<'fonts' | 'sizes' | 'colours' | 'markdown', string>,
   schemeAbout: 'Colours you leave as Kuraa’s follow Kuraa’s, so a theme can change one scheme only.',
   groups: {
     page: 'The page',
@@ -104,7 +105,6 @@ export const S = messages('theme-editor', {
   tooMuch: message('the theme’s fonts would be larger together than they may be ({mb, number} MB)', 'mb'),
   tooMany: message('a theme brings at most {n, number} font files', 'n'),
   fontsMissing: 'The theme’s fonts could not be loaded here: it is shown without them, and saved without them if you change it.',
-  marksLegend: 'Markdown',
   marks: 'Show Markdown’s marks',
   marksAbout: 'Shows the Markdown around **bold**, *italic*, `code`, [links](address) and # headings, dimmed, for show only.',
   // A theme's sizes in two groups: a document's, and the app's around it (the sidebar, menus, bars).

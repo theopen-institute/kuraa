@@ -1002,6 +1002,8 @@ button.device-tag:disabled { cursor: progress; }
 .settings-content .pref-group > details > div { margin-left: 5px; padding-left: var(--sp-14); border-left: 2px solid var(--border); }
 /* In a subpanel, its head (the way back, its title) over its card. */
 .settings-content .subpanel-head + .settings-part { margin-top: var(--sp-4); }
+/* The theme editor under its head, its parts its own cards (0560), the theme it brings below them. */
+.settings-theme-editor { margin-top: var(--sp-4); min-width: 0; }
 .settings-head-title { display: flex; align-items: center; gap: var(--sp-10); min-width: 0; }
 .settings-head h3 { margin: 0; font-size: var(--fs-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .settings-head-title button { flex: none; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-9); }

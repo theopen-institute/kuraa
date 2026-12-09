@@ -34,20 +34,31 @@ function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewher
 }
 
 describe('the workspaces menu', () => {
-  it('says how a copy here goes, in place of opening (0376, 0467)', () => {
+  it('greys one opening or copied here, its name alone, a turning sync icon saying how it goes (0561, 0534)', () => {
     const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined };
-    const copying = (copy?: JoinStatus) => workspaceMenuItems({
-      workspaces: [{ id: 'ipq', name: 'IPQ', peers: true, opening: true, ...(copy ? { copy } : {}) }],
+    const item = (copy?: JoinStatus, opening = true) => workspaceMenuItems({
+      workspaces: [{ id: 'ipq', name: 'IPQ', peers: true, opening, ...(copy ? { copy } : {}) }],
       current: null, name: '', canAdd: true, trouble: {},
-    }, act, NOW)[0]!.label;
-    expect(copying()).toBe('IPQ (opening…)');
-    expect(copying({ step: 'looking', slowNetwork: false })).toBe('IPQ (finding your other device…)');
-    expect(copying({ step: 'letting-in', slowNetwork: false })).toBe('IPQ (connecting…)');
-    expect(copying({ step: 'copying', slowNetwork: false, from: 'Laptop' })).toBe('IPQ (downloading…)');
-    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects:  45% (450/1000), 12.30 MiB | 1.20 MiB/s' })).toBe('IPQ (downloading 45%, 12.30 MiB…)');
-    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects: 7% (3.2 MiB)' })).toBe('IPQ (downloading 7%, 3.2 MiB…)');
-    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Resolving deltas:  80% (8/10)' })).toBe('IPQ (downloading resolving deltas 80%…)');
-    expect(copying({ step: 'opening', slowNetwork: false })).toBe('IPQ (opening…)');
+    }, act, NOW)[0]!;
+    const copying = (copy?: JoinStatus) => {
+      const i = item(copy);
+      expect(i.label).toBe('IPQ');
+      expect(i.pending).toBe(true);
+      expect(i.disabled).toBeFalsy();
+      expect(i.status).toMatchObject({ icon: 'syncing', testid: 'workspace-pending:ipq' });
+      return i.status!.label;
+    };
+    expect(copying()).toBe('Opening…');
+    expect(copying({ step: 'looking', slowNetwork: false })).toBe('Finding your other device…');
+    expect(copying({ step: 'letting-in', slowNetwork: false })).toBe('Connecting…');
+    expect(copying({ step: 'copying', slowNetwork: false, from: 'Laptop' })).toBe('Downloading…');
+    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects:  45% (450/1000), 12.30 MiB | 1.20 MiB/s' })).toBe('Downloading 45%, 12.30 MiB…');
+    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Receiving objects: 7% (3.2 MiB)' })).toBe('Downloading 7%, 3.2 MiB…');
+    expect(copying({ step: 'copying', slowNetwork: false, copied: 'Resolving deltas:  80% (8/10)' })).toBe('Downloading resolving deltas 80%…');
+    expect(copying({ step: 'opening', slowNetwork: false })).toBe('Opening…');
+    // Open: neither greyed nor marked.
+    expect(item(undefined, false)).not.toHaveProperty('pending');
+    expect(item(undefined, false)).not.toHaveProperty('status');
   });
 
   it('warns on the row of each workspace kept from syncing, and on no other (no sync icon: 0377)', () => {

@@ -53,7 +53,7 @@ describe('Kuraa Khaani', () => {
 
     let p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.map((d: { path: string; kind: string }) => [d.path, d.kind])).toEqual([['study/notes/dawn.md', 'observation']]);
-    expect(p.unkinded).toEqual([{ path: 'study/loose.md', title: 'A loose note' }]);
+    expect(p.unkinded).toEqual([{ path: 'study/loose.md', title: 'A loose note', fields: { title: ['A loose note'] } }]);
     const step = p.steps.find((s: { action: { make?: string } }) => s.action.make === 'field-memo');
     expect(step.action).toEqual({ make: 'field-memo', from: 'study/notes/dawn.md', title: 'Dawn at the market, retold' });
 
@@ -94,5 +94,29 @@ describe('Kuraa Khaani', () => {
     expect(file(path)).toContain('code: urn:uuid:credit');
     await post('project-code', { folder: 'study', code: null });
     expect(file('study/.kuraa-khaani.yml')).not.toContain('code:');
+  });
+
+  it('copies kinds from another field, an import’s, into the documents of no kind; and asks again for those it says later', async () => {
+    writeFileSync(join(dir, 'study/a.md'), '---\ntitle: At the gate\ntype: Observation\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/b.md'), '---\ntitle: The gate, retold\ntype: Field memo\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/c.md'), '---\ntitle: Errands\ntype: Errand\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/d.md'), '---\ntitle: Already one\nkhaani: concept-map\ntype: Observation\n---\n\nWords.\n');
+    await post('project', { folder: 'study' });
+    let p = await json('/api/features/khaani/project?folder=study');
+    expect(p.unkinded.find((u: { path: string }) => u.path === 'study/a.md').fields).toMatchObject({ title: ['At the gate'], type: ['Observation'] });
+
+    const r = await post('copy-kinds', { folder: 'study', from: { field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } } });
+    expect(r).toEqual({ copied: 2 });
+    expect(file('study/a.md')).toContain('khaani: observation');
+    expect(file('study/b.md')).toContain('khaani: field-memo');
+    expect(file('study/c.md')).not.toContain('khaani:');
+    expect(file('study/d.md')).toContain('khaani: concept-map');
+    expect(file('study/.kuraa-khaani.yml')).toContain(['kindsFrom:', '  field: type', '  values:', '    Observation: observation', '    Field memo: field-memo'].join('\n'));
+
+    // One brought in later, saying its kind as the others did: a next step, which copies it.
+    writeFileSync(join(dir, 'study/e.md'), '---\ntitle: At the gate again\ntype: Observation\n---\n\nWords.\n');
+    await expect.poll(async () => (await json('/api/features/khaani/project?folder=study')).steps.find((s: { id: string }) => s.id === 'copy:type')?.text, { timeout: 10_000 }).toBe('1 document says its kind in “type”');
+    p = await json('/api/features/khaani/project?folder=study');
+    expect(p.project.kindsFrom.field).toBe('type');
   });
 });

@@ -113,6 +113,27 @@ more next steps: a code with passages and no concept map (*Write a concept map*:
 `code:` the code's id), and a concept map naming none of the project's codes (*Choose its code*, a menu of them, as on
 its card).
 
+## Kinds copied from another field
+
+> The owner (2026-12-09): *"The document type may already be encoded in a header field, as is the case with my notion
+> import. There needs to be a way to copy khaani's type record from another field."*
+
+**Copied, not read through.** A document's kind stays its own `khaani:` field: under *Not of a kind yet*, **Copy their
+kinds from a field…** takes it from another field of theirs, written into each, all in one commit (credited, undone as
+one). Read through instead (the other field taken for the kind each time) was not done: the owner asked to copy, and a
+document then says its kind wherever it goes, whatever its other fields become.
+
+- **The field** is chosen from those the project's documents of no kind have (a Notion property's field, `type`, say: a
+  select's value as text, a multi-select's as a list), those whose values look like kinds first; Kuraa's own fields
+  (title, id, `from`, …) and fields with nearly as many values as documents (a date, a name) are not offered.
+- **Each of its values** is listed with how many documents have it, and given a kind: guessed from its words
+  (*Observation*, *Observation data*, *Field notes*, *Field memo*, *Lit memo*, *Concept map*, …), changed by hand, or
+  *No kind*. A list's first value that names a kind is the document's.
+- **Only documents of no kind** are written: a kind already said is never changed by it.
+- **The project remembers it** (`kindsFrom:` in its file: the field, and the kind each value names). Documents brought in
+  later whose field says a kind as it named it are a next step (*N documents say their kind in "type"*, **Copy their
+  kinds**), done at a click; the panel opens again with what it said.
+
 ## Steps to come
 
 2. *(Built above.)* Still to come of it: a map's Observations offered from the passages coded with its code, in its

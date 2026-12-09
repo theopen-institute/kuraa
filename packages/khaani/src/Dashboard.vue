@@ -4,12 +4,13 @@
 // document with what it was written from and what has been written from it; then the project's documents of no kind
 // yet, each given one here. A step that writes something makes the document (its `from` filled in) and opens it.
 // Step 2: the project's codes (those under its code in the workspace's codebook, Coding's `coding.codebook`) in the
-// Theory line, each with its passages and its concept map, and the next steps they leave.
+// Theory line, each with its passages and its concept map, and the next steps they leave. Kinds copied from another
+// field (an import's), each of its values given a kind, for the documents of no kind yet.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
-import { codeSteps, KIND, KINDS, LINES, mapCode, type KhaaniDocument, type Kind, type Step } from './method.js';
-import { MAP_CODE, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
+import { codeSteps, guessKind, KIND, KINDS, kindFields, kindFrom, LINES, mapCode, type KhaaniDocument, type Kind, type KindsFrom, type Step } from './method.js';
+import { COPY_KINDS, MAP_CODE, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
 import { makeProject, makeProjectCode, setProjectCode } from './store.js';
 import { S } from './strings.js';
 
@@ -96,7 +97,7 @@ const everyStep = computed(() => {
 });
 const steps = computed(() => (allSteps.value ? everyStep.value : everyStep.value.slice(0, FEW)));
 /** The kind a step's line is coloured by. */
-const stepKind = (s: Step) => byPath.value.get(s.about)?.kind ?? ('make' in s.action ? s.action.make : 'concept-map');
+const stepKind = (s: Step) => byPath.value.get(s.about)?.kind ?? ('make' in s.action ? s.action.make : 'copy' in s.action ? undefined : 'concept-map');
 
 function open(path: string, e?: MouseEvent) {
   nav.open(path, { in: e ? openIn(e) : 'here' });
@@ -114,6 +115,10 @@ async function make(kind: Kind, titleText: string, from?: string, argument?: str
 }
 async function run(step: Step, e: MouseEvent) {
   if ('open' in step.action) return open(step.action.open, e);
+  if ('copy' in step.action) {
+    const saved = data.value?.project?.kindsFrom;
+    return saved ? void copyKinds(saved) : undefined;
+  }
   if (!('make' in step.action)) return void (choosingCode.value = step.action.code);
   if (busy.value) return;
   busy.value = step.id;
@@ -193,6 +198,36 @@ async function setMapCode(path: string, code: string) {
   if (!code) return;
   try {
     await ctx.route(MAP_CODE, { body: { path, code } });
+    void load();
+  } catch (e) {
+    ctx.notify(ctx.explain(e).text, 'warn');
+  }
+}
+
+// Kinds copied from another field: the field chosen (the project's, where it said one, else the likeliest), each of its
+// values given the kind it seems to name, or the project's file said.
+const copying = ref(false);
+const copyField = ref('');
+const copyValues = ref<Record<string, Kind | ''>>({});
+const offered = computed(() => kindFields(data.value?.unkinded ?? []));
+function pickField(field: string) {
+  copyField.value = field;
+  const saved = data.value?.project?.kindsFrom;
+  const values = offered.value.find((o) => o.field === field)?.values ?? [];
+  copyValues.value = Object.fromEntries(values.map((v) => [v.value, (saved?.field === field ? saved.values[v.value] : undefined) ?? guessKind(v.value) ?? '']));
+}
+function startCopy() {
+  const saved = data.value?.project?.kindsFrom;
+  pickField(saved && offered.value.some((o) => o.field === saved.field) ? saved.field : (offered.value[0]?.field ?? ''));
+  copying.value = true;
+}
+const chosen = computed((): KindsFrom => ({ field: copyField.value, values: Object.fromEntries(Object.entries(copyValues.value).filter(([, k]) => k)) as Record<string, Kind> }));
+const copyCount = computed(() => (data.value?.unkinded ?? []).filter((u) => kindFrom(u.fields, chosen.value)).length);
+async function copyKinds(from: KindsFrom) {
+  try {
+    const r = await ctx.route(COPY_KINDS, { body: { folder, from } });
+    copying.value = false;
+    ctx.notify(S.copied(r.copied, from.field));
     void load();
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
@@ -345,6 +380,33 @@ const waiting = computed(() => {
       <section v-if="data.unkinded.length" class="khaani-unkinded" data-testid="khaani-unkinded">
         <h3>{{ S.unkinded }} <span class="khaani-count">{{ data.unkinded.length }}</span></h3>
         <p class="khaani-muted">{{ S.unkindedAbout }}</p>
+        <div v-if="copying" class="khaani-copy" data-testid="khaani-copy">
+          <label class="khaani-copy-field">
+            {{ S.copyField }}
+            <select class="khaani-kind-choice" :value="copyField" data-testid="khaani-copy-field" @change="pickField(($event.target as HTMLSelectElement).value)">
+              <option v-for="o in offered" :key="o.field" :value="o.field">{{ S.fieldOption(o.field, o.documents) }}</option>
+            </select>
+          </label>
+          <table class="khaani-copy-values">
+            <thead><tr><th>{{ S.valueHead }}</th><th>{{ S.kindHead }}</th></tr></thead>
+            <tbody>
+              <tr v-for="v in offered.find((o) => o.field === copyField)?.values ?? []" :key="v.value">
+                <td>{{ v.value }} <span class="khaani-count">{{ v.documents }}</span></td>
+                <td>
+                  <select v-model="copyValues[v.value]" class="khaani-kind-choice" :aria-label="S.kindOf(v.value)" :data-testid="`khaani-copy-value:${v.value}`">
+                    <option value="">{{ S.noKind }}</option>
+                    <option v-for="k in KINDS" :key="k" :value="k">{{ KIND[k].one }}</option>
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="khaani-copy-do">
+            <button type="button" class="khaani-step-do" :disabled="!copyCount" data-testid="khaani-copy-go" @click="copyKinds(chosen)">{{ S.copyInto(copyCount) }}</button>
+            <button type="button" class="khaani-link" @click="copying = false">{{ S.cancel }}</button>
+          </div>
+        </div>
+        <button v-else-if="offered.length" type="button" class="khaani-link" data-testid="khaani-copy-start" @click="startCopy">{{ S.copyFrom }}</button>
         <ul>
           <li v-for="u in data.unkinded" :key="u.path">
             <button type="button" class="khaani-link" @click="open(u.path, $event)">{{ u.title }}</button>

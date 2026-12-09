@@ -4,14 +4,14 @@
 // projects, reads a project's documents (their kinds, links and a concept map's sections: ./method.ts), makes a new
 // document of a kind (written from another, its `from` filled in), and gives a document a kind.
 //
-//   its routes   GET projects, project?folder=; POST project, new, kind, project-code, map-code; DELETE project?folder=: ./routes.ts
+//   its routes   GET projects, project?folder=; POST project, new, kind, project-code, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
 //   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
 //                `khaani` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle } from '@kuraa-writer/feature-kit/workspace';
-import { bodyFor, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, readConceptMap, readProject, withProjectCode, workflow, type KhaaniDocument, type Kind, type Project } from './method.js';
-import { MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { bodyFor, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, readConceptMap, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 
 export * from './method.js';
 
@@ -68,11 +68,11 @@ export async function projectOf(ctx: WorkspaceContext, project: Project) {
   }
   const known = new Set(all.map((r) => r.path));
   const documents: KhaaniDocument[] = [];
-  const unkinded: { path: string; title: string }[] = [];
+  const unkinded: { path: string; title: string; fields: Record<string, string[]> }[] = [];
   for (const r of all) {
     const kind = r.fields[KIND_FIELD];
     if (!isKind(kind)) {
-      unkinded.push({ path: r.path, title: r.title });
+      unkinded.push({ path: r.path, title: r.title, fields: Object.fromEntries(Object.entries(r.fields).map(([k, v]): [string, string[]] => [k, fieldValues(v)]).filter(([, v]) => v.length)) });
       continue;
     }
     // What it was written from: links by id, or a path written by hand.
@@ -98,7 +98,12 @@ export async function projectOf(ctx: WorkspaceContext, project: Project) {
       map: kind === 'concept-map' ? readConceptMap(r.body) : null,
     });
   }
-  return { ...workflow(documents), unkinded };
+  const done = workflow(documents);
+  // Documents of no kind whose field says one, as the project copies kinds from it: copied at a click.
+  const from = project.kindsFrom;
+  const said = from ? unkinded.filter((u) => kindFrom(u.fields, from)).length : 0;
+  const steps: Step[] = said && from ? [{ id: `copy:${from.field}`, text: `${said} ${said === 1 ? 'document says its' : 'documents say their'} kind in “${from.field}”`, about: project.folder, label: 'Copy their kinds', action: { copy: from.field } }, ...done.steps] : done.steps;
+  return { documents: done.documents, steps, unkinded };
 }
 
 export const khaaniFeature = defineHost({
@@ -215,6 +220,27 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { path: body.path };
         }),
+        route(COPY_KINDS, ({ body, person }) => one(async () => {
+          const folder = folderParam(body.folder);
+          const file = projectFileOf(folder);
+          const was = await ctx.read(file);
+          if (was === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
+          let text: string;
+          try {
+            text = withKindsFrom(was, body.from);
+          } catch (e) {
+            throw routeError('conflict', (e as Error).message);
+          }
+          if (text !== was) await ctx.write(file, text, { by: person });
+          const { unkinded } = await projectOf(ctx, readProject(folder, text));
+          const changes = unkinded.flatMap((u) => {
+            const kind = kindFrom(u.fields, body.from);
+            return kind ? [{ path: u.path, fields: { [KIND_FIELD]: kind } }] : [];
+          });
+          if (changes.length) await ctx.setHeaders(changes, { message: `Khaani kinds copied from “${body.from.field}” into ${changes.length} ${changes.length === 1 ? 'document' : 'documents'}`, by: person });
+          ctx.tell({ changed: true });
+          return { copied: changes.length };
+        })),
         route(SET_KIND, async ({ body, person }) => {
           const type = ctx.typeOf(body.path);
           if (!type?.header || !(await ctx.list()).includes(body.path)) throw routeError('not-found', `${body.path} is not a document with header fields`);

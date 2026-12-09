@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyFor, codeSteps, mapCode, readConceptMap, readProject, titleFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
+import { bodyFor, codeSteps, fieldValues, guessKind, kindFields, kindFrom, mapCode, readConceptMap, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
 
 const doc = (o: Partial<KhaaniDocument> & Pick<KhaaniDocument, 'path' | 'kind'>): KhaaniDocument => ({
@@ -155,5 +155,38 @@ describe('the project’s codes (step 2)', () => {
     ]);
     expect(steps[0]!.action).toEqual({ make: 'concept-map', code: 'credit', title: 'Credit' });
     expect(codeSteps([], mine, {})).toEqual([]);
+  });
+});
+
+describe('kinds copied from another field', () => {
+  it('guesses the kind a value names, as people write it', () => {
+    expect(['Observation', 'Observation data', 'Field notes', 'Field memo', 'Reading response', 'Lit memo', 'Literature Memo', 'Concept map', 'concept-map', 'Theory memo', 'Errand'].map(guessKind)).toEqual([
+      'observation', 'observation', 'observation', 'field-memo', 'reading-response', 'literature-memo', 'literature-memo', 'concept-map', 'concept-map', 'theory-memo', null,
+    ]);
+  });
+
+  it('offers the fields with few values, those that look like kinds first, leaving out Kuraa’s own', () => {
+    const docs = [
+      { fields: { type: ['Observation'], status: ['Draft'], date: ['2026-01-01'], title: ['A'] } },
+      { fields: { type: ['Field memo'], status: ['Draft'], date: ['2026-01-02'], title: ['B'] } },
+      { fields: { type: ['Observation'], status: ['Done'], date: ['2026-01-03'], title: ['C'] } },
+    ];
+    const offered = kindFields(docs);
+    expect(offered[0]).toEqual({ field: 'type', documents: 3, values: [{ value: 'Observation', documents: 2 }, { value: 'Field memo', documents: 1 }] });
+    expect(offered.map((o) => o.field)).not.toContain('title');
+  });
+
+  it('reads a document’s kind from the first of its values named, a list’s too', () => {
+    const from = { field: 'tags', values: { 'Field memo': 'field-memo' as const } };
+    expect(kindFrom({ tags: fieldValues(['urgent', 'Field memo']) }, from)).toBe('field-memo');
+    expect(kindFrom({ tags: ['urgent'] }, from)).toBeNull();
+    expect(kindFrom({}, from)).toBeNull();
+  });
+
+  it('keeps where kinds are copied from in the project’s file', () => {
+    const text = withKindsFrom('# mine\nfolders:\n  observation: Notes\n', { field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } });
+    expect(text).toContain('# mine');
+    expect(readProject('S', text).kindsFrom).toEqual({ field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } });
+    expect(readProject('S', 'kindsFrom:\n  field: type\n  values:\n    X: not-a-kind\n').kindsFrom).toEqual({ field: 'type', values: {} });
   });
 });

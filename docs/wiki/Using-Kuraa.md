@@ -399,7 +399,10 @@ under its Next steps not yet ticked), each with a button that does it; then its 
 *Reading* and *Theory*, a card for each document with what it was written from and what has been written from it. A
 step that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at
 a kind makes one by a title. Documents in the project with no kind are listed last, to be given one
-([0570](../decisions/0570-kuraa-khaani.md)).
+([0570](../decisions/0570-kuraa-khaani.md)). Where their kind is already said in another field (a Notion import's
+*Type*, say), **Copy their kinds from a field…** there: choose the field, give each of its values a kind (Kuraa guesses
+from the words), and **Copy into N documents** writes the kinds, leaving any document that has one alone. The project
+remembers it, so documents brought in later that say their kind the same way are a next step, copied with one click.
 
 With Coding on, a project keeps its codes under a code of its own in the workspace's codebook, made with the project and
 named as its folder (one made before is offered on the dashboard: make it, or use a code already at the codebook's top).

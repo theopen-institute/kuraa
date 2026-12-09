@@ -14,6 +14,9 @@ const ConceptMap = z.object({
   missing: z.array(z.enum(SECTIONS)),
 });
 
+/** Where kinds are copied from (method.ts, KindsFrom). */
+const KindsFrom = z.object({ field: z.string(), values: z.record(z.string(), Kind) });
+
 const KhaaniDocument = z.object({
   path: z.string(),
   title: z.string(),
@@ -37,6 +40,7 @@ const Step = z.object({
     z.object({ make: Kind, from: z.string().optional(), argument: z.string().optional(), code: z.string().optional(), title: z.string() }),
     z.object({ open: z.string() }),
     z.object({ code: z.string() }),
+    z.object({ copy: z.string() }),
   ]),
 });
 
@@ -53,10 +57,11 @@ export const PROJECT = defineRoute({
   path: 'project',
   query: z.object({ folder: z.string(FOLDER_SAID) }),
   reply: z.object({
-    project: z.object({ folder: z.string(), code: z.string().nullable(), folders: z.record(Kind, z.string()) }).nullable(),
+    project: z.object({ folder: z.string(), code: z.string().nullable(), kindsFrom: KindsFrom.nullable(), folders: z.record(Kind, z.string()) }).nullable(),
     documents: z.array(KhaaniDocument),
     steps: z.array(Step),
-    unkinded: z.array(z.object({ path: z.string(), title: z.string() })),
+    /** Its documents of no kind yet: each with its header's fields as text, to copy a kind from. */
+    unkinded: z.array(z.object({ path: z.string(), title: z.string(), fields: z.record(z.string(), z.array(z.string())) })),
   }),
 });
 
@@ -112,4 +117,15 @@ export const SET_KIND = defineRoute({
   path: 'kind',
   body: z.object({ path: z.string('path: a document of the workspace'), kind: Kind.nullable() }),
   reply: z.object({ path: z.string() }),
+});
+
+/**
+ * Kinds copied from another field (an import's): what it says kept in the project's file, and each of its documents of no
+ * kind yet whose field has a value named given that kind, all in one commit. How many were.
+ */
+export const COPY_KINDS = defineRoute({
+  method: 'POST',
+  path: 'copy-kinds',
+  body: z.object({ folder: z.string(FOLDER_SAID), from: KindsFrom }),
+  reply: z.object({ copied: z.number() }),
 });

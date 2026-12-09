@@ -39,6 +39,7 @@
 //   POST folder-link   { device, folder, path }: a device's folder ('' its whole library) linked whole to a folder of
 //                   the workspace, kept in step from the tablet from the next round: where
 //   POST folder-unlink { path }: a folder link undone, its documents copies from now
+import { join } from 'node:path';
 import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
 import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
 import { DEVICE_CONNECTIONS, type DeviceConnections, type PageEdit } from './contract.js';
@@ -48,6 +49,7 @@ import { SentMarks } from './marks.js';
 import { devicesPart } from './person-part.js';
 import { nameable, notebooks } from './notebooks.js';
 import { folderLinks } from './folder-links.js';
+import { computerKeepers } from './keepers.js';
 
 /** What is said where nobody's devices can be reached here. */
 const NOT_HERE = 'Devices are paired with your own account, on a computer of yours or in your seat on a server that allows it, not on a host open to the network.';
@@ -86,11 +88,21 @@ export const devicesFeature = defineHost({
     // The folders linked whole (0465), kept in step first in each of the notebooks' rounds; their notebooks then kept as
     // any linked notebook is.
     let folders: ReturnType<typeof folderLinks> | null = null;
+    // Which Kuraa on this computer keeps this workspace's linked notebooks and folders in step (0581): one at a time,
+    // the workspace known by its first commit, the same in every copy of it; one with none yet, by each.
+    const keepers = computerKeepers(join(ctx.cacheDir(), 'keepers'));
+    const keeper = {
+      mine: async () => {
+        const w = await ctx.service(RENDERED_SERVICE)?.workspace().catch(() => null);
+        return w ? keepers.mine(`workspace:${w}`) : true;
+      },
+      release: () => keepers.release(),
+    };
     const books = notebooks(ctx, devices, {
       nameOf: (device, folder) => folders?.nameOf(device, folder) ?? null,
       leave: async (device, folder, id) => folders?.leave(device, folder, id),
       round: async () => folders?.round(),
-    });
+    }, keeper);
     folders = folderLinks(ctx, devices, books);
     const linkedFolders = folders;
     // Each device listened to once it is first seen (the host has its devices only once its components are loaded,

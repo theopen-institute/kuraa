@@ -95,7 +95,7 @@ test('a document left with the cursor in it, for a folder’s view: no error fro
   expect(errors).toEqual([]);
 });
 
-test('the sidebar put away (0168, 0564): by its keys or the button at its header\'s right, gone; the core\'s button at the page\'s top left brings it back, as do its keys and Search\'s; kept on reload', async ({ page }) => {
+test('the sidebar put away (0168, 0565): by its keys or the button at its foot\'s right, gone; the core\'s button at the window\'s lower left brings it back, as do its keys and Search\'s; kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `hide-${id}.md`;
@@ -115,9 +115,9 @@ test('the sidebar put away (0168, 0564): by its keys or the button at its header
   await expect(page.getByTestId('sidebar-strip')).toHaveCount(0);
 
   // In a browser, with no window's buttons, no row over the page while it has one tab (0564): the sidebar runs to the
-  // window's top, its own button at its header's right, none at its foot; the page's Back and Forward in its top band,
-  // on the button's line. Put away, the sidebar gone, the page wider; the button that shows it again at the page's top
-  // left, before Back and Forward.
+  // window's top, its own button at its foot's right (0565), none in its header; the page's Back and Forward in its top
+  // band, on the line of the workspace's name. Put away, the sidebar gone, the page wider; the button that shows it again
+  // at the window's lower left (0190).
   await expect(page.getByTestId('window-row')).toHaveCount(0);
   await expect(page.getByTestId('hide-navigation')).toHaveCount(0);
   await expect(hide).toHaveAccessibleName('Hide the sidebar');
@@ -127,10 +127,11 @@ test('the sidebar put away (0168, 0564): by its keys or the button at its header
   const back = page.getByTestId('pane-back');
   await expect(back).toBeDisabled();
   const backAt = (await back.boundingBox())!;
-  expect(at.y).toBeLessThan(side.y + 44);
+  const nameAt = (await page.getByTestId('workspace-switcher').boundingBox())!;
+  expect(at.y + at.height).toBeGreaterThan(side.y + side.height - 44);
   expect(at.x + at.width).toBeLessThanOrEqual(side.x + side.width);
   expect(at.x + at.width).toBeGreaterThan(side.x + side.width - 40);
-  expect(Math.abs(at.y + at.height / 2 - (backAt.y + backAt.height / 2))).toBeLessThan(3);
+  expect(Math.abs(nameAt.y + nameAt.height / 2 - (backAt.y + backAt.height / 2))).toBeLessThan(3);
   await hide.click();
   await expect.poll(width).toBeLessThan(2);
   await expect(tree).toBeHidden();
@@ -138,11 +139,8 @@ test('the sidebar put away (0168, 0564): by its keys or the button at its header
   await expect(show).toHaveAccessibleName('Show navigation');
   expect(await centreWidth()).toBeGreaterThan(before + 200);
   const there = (await show.boundingBox())!;
-  const backThere = (await back.boundingBox())!;
-  expect(there.y).toBeLessThan(44);
   expect(there.x).toBeLessThan(40);
-  expect(backThere.x).toBeGreaterThanOrEqual(there.x + there.width);
-  expect(Math.abs(there.y + there.height / 2 - (backThere.y + backThere.height / 2))).toBeLessThan(3);
+  expect(there.y + there.height).toBeGreaterThan(side.y + side.height - 44);
   await show.click();
   await expect.poll(width).toBeGreaterThan(200);
   await expect(tree).toBeVisible();
@@ -190,14 +188,24 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   const name = page.getByTestId('workspace-name');
   const menu = page.getByTestId('context-menu');
   const light = page.getByTestId('connection-light');
-  // The files: above them, their name and the magnifier, at the bar's right.
+  // The files: above them (0565), the workspace's light and their name; at the bar's right the magnifier, then ＋ and
+  // its ▾, last; the header above, the workspace's name alone.
   await expect(tree).toBeVisible();
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
+  await expect(bar.getByTestId('connection-light')).toHaveCount(1);
+  await expect(bar.getByTestId('new-menu')).toBeVisible();
   await expect(magnifier).toHaveAccessibleName('Search');
   await expect(magnifier).toHaveAttribute('title', /^Search \(/);
   const barBox = (await bar.boundingBox())!;
   const magBox = (await magnifier.boundingBox())!;
-  expect(barBox.x + barBox.width - (magBox.x + magBox.width)).toBeLessThan(16);
+  const plusBox = (await bar.getByTestId('new-menu').boundingBox())!;
+  const moreBox = (await bar.getByTestId('new-menu-more').boundingBox())!;
+  const lightBox = (await bar.getByTestId('connection-light').boundingBox())!;
+  const titleBox = (await page.getByTestId('sidebar-bar-title').boundingBox())!;
+  expect(lightBox.x + lightBox.width).toBeLessThanOrEqual(titleBox.x);
+  expect(magBox.x + magBox.width).toBeLessThanOrEqual(plusBox.x);
+  expect(plusBox.x + plusBox.width).toBeLessThanOrEqual(moreBox.x + 1);
+  expect(barBox.x + barBox.width - (moreBox.x + moreBox.width)).toBeLessThan(16);
   await expect(back).toHaveCount(0);
   const workspace = ((await name.textContent()) ?? '').trim();
   const openWorkspace = menu.locator('[data-testid^="workspace:"]').filter({ hasText: workspace }).first();
@@ -253,7 +261,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('library-view')).toBeVisible();
   await expect(name).toHaveText('Library');
 
-  // Search from here, and ‹ back to the Library; the light in the header meanwhile.
+  // Search from here, and ‹ back to the Library; the light in the bar meanwhile (0565).
   await magnifier.click();
   await expect(page.getByTestId('search-input')).toBeFocused();
   await expect(back).toHaveAttribute('title', /^Back to Library$/);
@@ -293,7 +301,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
 });
 
-test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its header (0564)', async ({ page }) => {
+test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its foot (0565)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();

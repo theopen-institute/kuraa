@@ -31,9 +31,8 @@ export interface NavigationApp {
   navigationKeys(): string;
   /** Whether the window's row has navigation's button (0514). */
   navigationButton(): boolean;
-  /** Whose window this is, where several people are signed in (0479, 0564). */
-  person(): { name: string; color: string } | null;
-  showPerson(): void;
+  /** Room at navigation's top line for the window's own buttons, in px (0565). */
+  windowButtons(): number;
   search: NavigationRegion['search'];
   mountSearch: NavigationRegion['mountSearch'];
   onSearchAsked: NavigationRegion['onSearchAsked'];
@@ -127,8 +126,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     navigationHidden: () => app.navigationHidden(),
     navigationKeys: () => app.navigationKeys(),
     navigationButton: () => app.navigationButton(),
-    person: () => app.person(),
-    showPerson: () => app.showPerson(),
+    windowButtons: () => app.windowButtons(),
   };
 }
 

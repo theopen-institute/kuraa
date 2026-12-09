@@ -263,7 +263,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
   }
 });
 
-test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Literata the default (0556); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Literata the default (0557); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -277,7 +277,7 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Lit
         expect(loaded, `${family} ${s}`).toBeGreaterThan(0);
       }
     }
-    // A document's text in Literata (0556), its code in Plex Mono, with the system's after each for what it lacks.
+    // A document's text in Literata (0557), its code in Plex Mono, with the system's after each for what it lacks.
     expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Literata, Charter, Iowan Old Style, Palatino Linotype, Georgia, serif');
     expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Face Plex Mono, ui-monospace/);
 
@@ -357,7 +357,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await editor.getByTestId('theme-editor-name').fill('Reading');
     const serif = editor.getByTestId('theme-editor-face-serif');
     const offered = (f: string) => editor.getByTestId(`theme-editor-face-${f}`).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    // As it starts, the app's own: Literata (0556). Every face for a document's text; only the monospaced for its code, only
+    // As it starts, the app's own: Literata (0557). Every face for a document's text; only the monospaced for its code, only
     // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
     await expect(serif).toHaveValue('literata');
     expect(await offered('serif')).toHaveLength(12);
@@ -611,10 +611,13 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     await expect(editor.getByTestId('theme-editor-family-3')).toHaveCount(0);
     await expect(editor.getByTestId('theme-editor-font-note')).toHaveText(['Inter added, and chosen for a document’s text.', 'One static font was left out: the variable fonts cover their weights.']);
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:Inter');
-    // Another chosen in its place: Inter in no list, said so, and the theme not kept until it is chosen or removed.
+    // Another chosen in its place: Inter in no list, said so, and the theme kept still, Inter with it (0556).
     await editor.getByTestId('theme-editor-face-serif').selectOption('brought:KaTeX Fraktur');
     await expect(inter).toContainText('not chosen above');
-    await expect(editor.getByTestId('theme-editor-problem')).toContainText('it brings "Inter" but its fonts do not name it');
+    await expect(editor.getByTestId('theme-editor-problem')).toHaveCount(0);
+    const keptTheme = () => page.evaluate(() => (JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { fonts?: { serif?: string }; fontFiles?: { family: string }[] } }[]).find((t) => t.theme.fontFiles?.length)?.theme);
+    await expect.poll(async () => (await keptTheme())?.fonts?.serif).toMatch(/^'KaTeX Fraktur',/);
+    expect((await keptTheme())?.fontFiles?.some((f) => f.family === 'Inter')).toBe(true);
     await editor.getByTestId('theme-editor-face-title').selectOption('brought:Inter');
     await expect(inter).not.toContainText('not chosen above');
 

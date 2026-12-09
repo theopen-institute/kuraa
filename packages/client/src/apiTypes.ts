@@ -63,7 +63,7 @@ export interface YouSettings {
   identityHolder?: string;
   /** The workspaces as you arranged them (0463), the first first, the first nine ⌘1 to ⌘9 (0532): each a workspace's ref (workspaceKeys.ts). */
   workspaceOrder?: string[];
-  /** The theme you chose (0471, step 5): a host's, one of yours or one that comes with the app (0556), with the theme then; or the app's own. */
+  /** The theme you chose (0471, step 5): a host's, one of yours or one that comes with the app (0557), with the theme then; or the app's own. */
   theme?: { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
 }
 /** Which components the host has, which are on, and what it allows them: set by its operator, shown read-only. */

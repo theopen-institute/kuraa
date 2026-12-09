@@ -7,13 +7,13 @@
 // system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { S } from './strings.js';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
 
 /**
- * The theme chosen: where it is from (a host's, your own, or one that comes with the app, 0556), its id, and the theme
+ * The theme chosen: where it is from (a host's, your own, or one that comes with the app, 0557), its id, and the theme
  * as it was when chosen (shown at once as the page opens).
  */
 export interface ThemeChoice {
@@ -252,8 +252,8 @@ export function removeOwnTheme(id: string): void {
 }
 
 /**
- * The themes that come with Kuraa beside its own (0556), each a whole set of a document's face and sizes over the app's
- * colours: Kuraa Sans, in Inter; Kuraa Draft, in IBM Plex Mono, as Kuraa's own was until 0556. Chosen as any theme is,
+ * The themes that come with Kuraa beside its own (0557), each a whole set of a document's face and sizes over the app's
+ * colours: Kuraa Sans, in Inter; Kuraa Draft, in IBM Plex Mono, as Kuraa's own was until 0557. Chosen as any theme is,
  * and always as they are here now, whatever was kept when one was chosen.
  */
 export function kuraaThemes(): NamedTheme[] {
@@ -334,9 +334,15 @@ interface FontSlot {
 /** The theme's shown (or being edited). */
 const themeSlot: FontSlot = { faces: [], asked: 0 };
 
-/** The fonts of the theme shown (or being edited) loaded, those of the one before let go. */
-function loadFonts(theme: Theme | null, get: (n: number) => Promise<ArrayBuffer>): Promise<void> {
-  return loadInto(themeSlot, (theme?.fontFiles ?? []).map((file, n) => ({ file, n })), get);
+/**
+ * The fonts of the theme shown (or being edited) loaded, those of the one before let go. A family no document's list
+ * names (0556) is not loaded for a theme shown; while one is edited, every family is, to be drawn as soon as it is
+ * chosen (its fonts are loaded again only as its files change, not as its lists do).
+ */
+function loadFonts(theme: Theme | null, get: (n: number) => Promise<ArrayBuffer>, all = false): Promise<void> {
+  const named = new Set((['serif', 'title', 'mono'] as const).flatMap((f) => fontNames(theme?.fonts?.[f] ?? '').map((x) => x.toLowerCase())));
+  const files = (theme?.fontFiles ?? []).map((file, n) => ({ file, n })).filter(({ file }) => all || named.has(file.family.toLowerCase()));
+  return loadInto(themeSlot, files, get);
 }
 
 /** Font files loaded into a slot from their bytes, those it had let go. */
@@ -497,7 +503,7 @@ export function previewTheme(theme: Theme | null, scheme: 'light' | 'dark' = pag
   // Fonts loaded again only where they changed, not as each colour is picked.
   const now = previewing;
   if (now && before && before.fonts === now.fonts && JSON.stringify(before.theme.fontFiles) === JSON.stringify(now.theme.fontFiles)) return;
-  if (now) void loadFonts(now.theme, (n) => (now.fonts[n] ? Promise.resolve(now.fonts[n]!) : Promise.reject(new Error('not given'))));
+  if (now) void loadFonts(now.theme, (n) => (now.fonts[n] ? Promise.resolve(now.fonts[n]!) : Promise.reject(new Error('not given'))), true);
   else void loadFonts(shown?.theme ?? null, (n) => fontSource(shown!.from, shown!.id, n));
 }
 

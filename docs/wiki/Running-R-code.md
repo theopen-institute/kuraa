@@ -144,10 +144,13 @@ publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a fe
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
 colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own among them: `Kuraa Face Plex Mono`, `Kuraa
 Face Literata` and the others of 0274, offered in the theme editor; the interface's, a document's text, its title and
-headings, and its code), a document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274)
-and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`). It is checked to be
-only that, and legible, before it is offered; everyone using the host chooses their own in Settings › You › Theme,
-where **New theme…** makes one of your own, named and drawn in the theme editor (0212), or opens one saved as a file
+headings, and its code; a document's text is in Literata and its code in Plex Mono where a theme names none, 0557), a
+document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274; `doc-paragraph`, the space
+between its paragraphs, 0557) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
+of them is kept with the theme, not loaded, 0556). It is checked to be
+only that, and legible (its text at least 7:1 on the page, 0557), before it is offered; everyone using the host chooses
+their own in Settings › You › Theme, beside Kuraa's own and the two that come with it, **Kuraa Sans** (Inter) and
+**Kuraa Draft** (Plex Mono, a typewriter's page), where **New theme…** makes one of your own, named and drawn in the theme editor (0212), or opens one saved as a file
 (its JSON, or a .zip with its fonts); the editor saves it as such a file too, and removes it (**Remove this theme**). Where your settings follow you (the desktop app,
 a computer of yours), your own themes, with their fonts, and the theme you chose follow you to your other computers
 too ([0471](../decisions/0471-export-styles.md), step 5); light or dark stays each device's. Examples:

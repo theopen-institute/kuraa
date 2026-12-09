@@ -77,7 +77,7 @@ onMounted(async () => {
   }
 });
 
-/** The themes that come with Kuraa beside its own (0556). */
+/** The themes that come with Kuraa beside its own (0557). */
 const kuraa = kuraaThemes();
 /** The choice as the select shows it: '' for the app's own, else `kuraa:<id>`, `host:<id>` or `own:<id>`. */
 const value = computed(() => (chosen.value ? `${chosen.value.from}:${chosen.value.id}` : ''));

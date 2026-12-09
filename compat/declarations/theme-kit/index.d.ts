@@ -1,6 +1,6 @@
 /** theme-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.theme': "1.9";
+    readonly 'kuraa.theme': "1.10";
     readonly 'kuraa.style': "1.0";
     readonly 'kuraa.export-style': "1.0";
 }>;
@@ -30,8 +30,9 @@ declare const TRANSLATIONS: readonly {
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
  * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
- * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): `doc-paragraph`, the space
- * between a document's paragraphs, in em of its text; sizes within the narrower bounds a page of writing reads in.
+ * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
+ * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0557): `doc-paragraph`,
+ * the space between a document's paragraphs, in em of its text.
  */
 declare const THEME_API_VERSION: number;
 declare const THEME_API_MINOR: number;
@@ -81,7 +82,7 @@ interface BundledFace {
 /** What each kind falls back to: the system's own, for the letters a face lacks. */
 declare const FACE_FALLBACKS: Record<FaceKind, string>;
 /**
- * The faces Kuraa bundles (0274): Literata, a document's default (0556); IBM Plex Mono, its code's; faces for writing and reading
+ * The faces Kuraa bundles (0274): Literata, a document's default (0557); IBM Plex Mono, its code's; faces for writing and reading
  * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
@@ -91,7 +92,7 @@ declare const BUNDLED_FACES: readonly BundledFace[];
 /** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
 declare const BUNDLED_FONTS: readonly string[];
 /**
- * The app's own fonts (style.css): a document's text in Literata, a serif made for long reading on screens (0556); its
+ * The app's own fonts (style.css): a document's text in Literata, a serif made for long reading on screens (0557); its
  * code in IBM Plex Mono; its title and headings in the text's (`var(--serif)`, which no theme may write: a theme gives
  * a list of fonts or nothing).
  */
@@ -108,9 +109,9 @@ declare const DEFAULT_FONTS: Fonts;
  * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
  * the page's own scale of sizes (`--fs-…`, `--r-…`, `--sp-…`), within bounds where nothing is hidden or unreadable.
  *
- * And (0556; theme 1.9) the space between a document's paragraphs, in em of its text (`doc-paragraph`).
+ * And (0557; theme 1.10) the space between a document's paragraphs, in em of its text (`doc-paragraph`).
  *
- * `offered`: the narrower bounds a theme editor offers a document's sizes in (0556), where a page of writing still
+ * `offered`: the narrower bounds a theme editor offers a document's sizes in (0557), where a page of writing still
  * reads well, so that nothing chosen there makes a bad page. A theme may still give any value within `least` and
  * `most`, as before.
  */
@@ -169,8 +170,8 @@ declare const THEME_SIZES: {
 type ThemeSize = keyof typeof THEME_SIZES;
 type Sizes = Record<ThemeSize, number>;
 /**
- * The bounds a theme editor offers a size in (0556): its `offered`, where it has them, else all it may be.
- * @since kuraa.theme 1.9
+ * The bounds a theme editor offers a size in (0557): its `offered`, where it has them, else all it may be.
+ * @since kuraa.theme 1.10
  */
 declare function offeredRange(size: ThemeSize): readonly [number, number];
 /** The app's own sizes (style.css). */
@@ -199,7 +200,7 @@ interface Theme {
     light?: Partial<Colours>;
     dark?: Partial<Colours>;
     fonts?: Partial<Fonts>;
-    /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.9) */
+    /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.10) */
     sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
     /** @since kuraa.theme 1.2 */
     fontFiles?: FontFile[];

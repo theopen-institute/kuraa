@@ -52,14 +52,14 @@
   --bg-red: #fbdfdc;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* A document's text and its code, in the faces Kuraa bundles (0274): the text in Literata, a serif made for long
-     reading on screens (0556); its code in IBM Plex Mono; what each lacks drawn by the system's. */
+     reading on screens (0557); its code in IBM Plex Mono; what each lacks drawn by the system's. */
   --serif: 'Kuraa Face Literata', Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --mono: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* A document's title and headings (0274, step 8): the text's, unless a theme or a person names another. */
   --title: var(--serif);
   /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
-     average (0274); the space between its paragraphs, in em of its text (0556). Its size in rem, as so many px at the
-     browser's own text size, so a reader's larger text is larger. Larger than a reader's page: a writer sits back (0556). */
+     average (0274); the space between its paragraphs, in em of its text (0557). Its size in rem, as so many px at the
+     browser's own text size, so a reader's larger text is larger. Larger than a reader's page: a writer sits back (0557). */
   --doc-text: calc(18rem / 16);
   --doc-leading: 1.6;
   --doc-measure: 66;

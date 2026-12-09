@@ -1160,7 +1160,7 @@ button.device-tag:disabled { cursor: progress; }
 .document-menu-button { position: absolute; top: 8px; right: 12px; z-index: 15; border: 1px solid transparent; background: none; color: var(--muted); font-size: var(--fs-18); line-height: 1; padding: var(--sp-2) var(--sp-8) var(--sp-6); border-radius: var(--r-6); }
 .document-menu-button:hover, .document-menu-button[aria-expanded='true'] { color: var(--text); background: var(--selected); border-color: var(--border); }
 /* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
-.document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: baseline; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-2) var(--sp-6); margin-left: -6px; border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14); }
+.document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-2) var(--sp-6); margin-left: -6px; border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14); }
 /* Back and forward in the tab (0192), at its top left, opposite the ⋯: the only pane's always (0564), else while there is somewhere to go. */
 .pane-history { position: absolute; top: 8px; left: 10px; z-index: 16; display: flex; gap: var(--sp-2); }
 .pane-history button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); }
@@ -1191,7 +1191,8 @@ button.device-tag:disabled { cursor: progress; }
 .pane-group.under-row:not(.tabs-shown) > .pane-body > :is(.folder-view-pane, .shown-file-pane, .pane-empty) { margin-top: var(--row-h); }
 .app.page-alone .pane-history { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .pane-history:hover, .app.page-alone .pane-history:focus-within { opacity: 1; }
-.document-crumb { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
+/* A document named by its title (0574) may be long: cut short, whole in its tooltip. */
+.document-crumb { max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }
 .document-crumb:hover { color: var(--text); text-decoration: underline; }
 .app.page-alone .document-crumbs { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .document-crumbs:hover, .app.page-alone .document-crumbs:focus-within { opacity: 1; }

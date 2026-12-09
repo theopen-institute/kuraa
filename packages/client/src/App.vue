@@ -971,8 +971,8 @@ onBeforeUnmount(() => offShortcuts());
 
 
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
-// (0150), a component's page (0179); the way back from a document in a set (0167) (folderViews.ts).
-const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, shownFolderView, folderMountOf } = useFolderViews({
+// (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
+const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf } = useFolderViews({
   layout,
   tabOf,
   fh,
@@ -980,6 +980,10 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
   openFolderTab: (target, how) => openFolderTab(target, how),
   navApp,
   navEvents,
+  files: () => shownFiles.value,
+  nameOf: (p) => nameOf(p),
+  folderText: (folder, names) => fh.folderText(folder, names),
+  openFile: (p) => void openAtText(p),
 });
 
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
@@ -1725,6 +1729,7 @@ const paneApp: PaneGroupApp = {
   goTab,
   folderScrolled,
   showFolder: (folder) => showFolder(folder),
+  followCrumb,
   openDocMenu,
   showYou: () => openSettings('you'),
   showNotKept: (commit) => void showNotKept(commit),

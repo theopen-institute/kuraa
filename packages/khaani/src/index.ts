@@ -4,15 +4,17 @@
 // projects, reads a project's documents (their kinds, links and a concept map's sections: ./method.ts), makes a new
 // document of a kind (written from another, its `from` filled in), and gives a document a kind.
 //
-//   its routes   GET projects, project?folder=; POST project, new, kind, project-code, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
+//   its routes   GET projects, project?folder=, words?folder=; POST project, new, kind, project-code, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
+//   it keeps     what each commit wrote in a project's folder (./wordlog.ts), on this device
 //   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
 //                `khaani` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle } from '@kuraa-writer/feature-kit/workspace';
+import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
 import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, readConceptMap, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
-import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { ProjectWords } from './wordlog.js';
 
 export * from './method.js';
 
@@ -41,6 +43,8 @@ interface Read {
   title: string;
   fields: Record<string, unknown>;
   body: string;
+  /** Its words, as its type counts them (nought for a type without prose). */
+  words: number;
 }
 
 /** The documents in a project's folder (in folders inside it too) whose type has header fields, read as they are now. */
@@ -54,9 +58,24 @@ async function readAll(ctx: WorkspaceContext, folder: string): Promise<Read[]> {
     const t = (await ctx.live(p)) ?? (await ctx.read(p, { maxBytes: 4_000_000 }));
     if (t === null) continue;
     const fields = type.header.read(t) ?? {};
-    out.push({ path: p, title: text(fields.title) ?? stemOf(p), fields, body: type.header.body(t) });
+    out.push({ path: p, title: text(fields.title) ?? stemOf(p), fields, body: type.header.body(t), words: proseWords(type, t) ?? 0 });
   }
   return out;
+}
+
+/** What each commit changed, kept (a commit never changes): those not read yet read, then what each of them changed. */
+export function commitChanges(ctx: WorkspaceContext) {
+  const changed = new Map<string, FileChange[]>();
+  const reading = ctx.serial();
+  return async (ids: readonly string[]): Promise<(id: string) => FileChange[]> => {
+    await reading(async () => {
+      const todo = ids.filter((id) => !changed.has(id));
+      if (!todo.length) return;
+      const asked = await ctx.history.changes(todo);
+      for (const id of todo) changed.set(id, asked[id] ?? []);
+    });
+    return (id) => changed.get(id) ?? [];
+  };
 }
 
 /**
@@ -64,19 +83,12 @@ async function readAll(ctx: WorkspaceContext, folder: string): Promise<Read[]> {
  * *Modified* column reads them (Document sets' contract), or now for one changed and not committed yet. What each commit
  * changed is kept (a commit never changes), so only new commits are read again.
  */
-export function lastChanges(ctx: WorkspaceContext) {
-  const changed = new Map<string, FileChange[]>();
-  const reading = ctx.serial();
+export function lastChanges(ctx: WorkspaceContext, changesOf = commitChanges(ctx)) {
   return async (paths: readonly string[]): Promise<Map<string, string | null>> => {
     try {
       const log = await ctx.history.log({ merges: false });
-      await reading(async () => {
-        const todo = log.map((c) => c.id).filter((id) => !changed.has(id));
-        if (!todo.length) return;
-        const asked = await ctx.history.changes(todo);
-        for (const id of todo) changed.set(id, asked[id] ?? []);
-      });
-      const h = withEdited(historiesFrom(paths, log, (id) => changed.get(id) ?? []), await ctx.edited());
+      const changed = await changesOf(log.map((c) => c.id));
+      const h = withEdited(historiesFrom(paths, log, changed), await ctx.edited());
       return new Map(paths.map((p) => [p, h.get(p)?.modified?.date ?? null]));
     } catch {
       // No history (a folder that is no repository): the dashboard's order falls back on the documents' own dates.
@@ -95,11 +107,11 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
   }
   const known = new Set(all.map((r) => r.path));
   const documents: KhaaniDocument[] = [];
-  const unkinded: { path: string; title: string; fields: Record<string, string[]> }[] = [];
+  const unkinded: { path: string; title: string; words: number; fields: Record<string, string[]> }[] = [];
   for (const r of all) {
     const kind = r.fields[KIND_FIELD];
     if (!isKind(kind)) {
-      unkinded.push({ path: r.path, title: r.title, fields: Object.fromEntries(Object.entries(r.fields).map(([k, v]): [string, string[]] => [k, fieldValues(v)]).filter(([, v]) => v.length)) });
+      unkinded.push({ path: r.path, title: r.title, words: r.words, fields: Object.fromEntries(Object.entries(r.fields).map(([k, v]): [string, string[]] => [k, fieldValues(v)]).filter(([, v]) => v.length)) });
       continue;
     }
     // What it was written from: links by id, or a path written by hand.
@@ -125,6 +137,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       map: kind === 'concept-map' ? readConceptMap(r.body) : null,
       changed: null,
       dated: datedIn(r.fields),
+      words: r.words,
     });
   }
   if (changes) {
@@ -155,7 +168,9 @@ export const khaaniFeature = defineHost({
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     const one = ctx.serial();
-    const changes = lastChanges(ctx);
+    const changesOf = commitChanges(ctx);
+    const changes = lastChanges(ctx, changesOf);
+    const words = new ProjectWords(ctx, changesOf);
     const projectAt = async (folder: string): Promise<Project> => {
       const t = await ctx.read(projectFileOf(folder));
       if (t === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
@@ -178,6 +193,12 @@ export const khaaniFeature = defineHost({
           if (t === null) return { project: null, documents: [], steps: [], unkinded: [] };
           const project = readProject(folder, t);
           return { project, ...(await projectOf(ctx, project, changes)) };
+        }),
+        // The words in a project's documents, and those written in them each day (the dashboard's figures).
+        route(PROJECT_WORDS, async ({ query }) => {
+          const folder = folderParam(query.folder);
+          if ((await ctx.read(projectFileOf(folder))) === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
+          return words.of(folder);
         }),
         route(MAKE_PROJECT, ({ body, person }) => one(async () => {
           const folder = folderParam(body.folder);

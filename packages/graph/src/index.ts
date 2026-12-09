@@ -1,0 +1,56 @@
+// The graph (docs/decisions/0572-the-graph.md): the workspace's documents and the links between them, or its codes and
+// the documents coded with them, drawn as a graph in the main area. Its host half says what links to what, from the
+// workspace's index (0196, step 14: each document read once as it changes, for every component), and tells its view
+// when that may have changed. Nothing is kept, in the workspace or on the device.
+//
+//   its route   GET graph   every document with a title, every link between paths of the workspace, every file (./routes.ts)
+import { routeError } from '@kuraa-writer/feature-kit';
+import { defineHost, route, WORKSPACE_INDEX_SERVICE, type IndexedDocument, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { GRAPH } from './routes.js';
+
+/** The workspace as the graph draws it, from the index's documents: a `doc:` link to the document carrying its id (the first by path, where two do). */
+export function graphOf(documents: readonly IndexedDocument[], files: readonly string[]) {
+  const byId = new Map<string, string>();
+  for (const d of [...documents].sort((a, b) => (a.path < b.path ? -1 : 1))) if (d.id && !byId.has(d.id)) byId.set(d.id, d.path);
+  const links: { from: string; to: string }[] = [];
+  for (const d of documents) {
+    const seen = new Set<string>();
+    for (const l of d.links) {
+      const to = l.id !== null ? (byId.get(l.id) ?? null) : l.path;
+      if (to === null || to === d.path || seen.has(to)) continue;
+      seen.add(to);
+      links.push({ from: d.path, to });
+    }
+  }
+  return { documents: documents.map((d) => ({ path: d.path, title: d.title })), links, files: [...files] };
+}
+
+export const graphFeature = defineHost({
+  id: 'graph',
+  workspace(ctx: WorkspaceContext) {
+    // Told again, a moment after anything changes: a document saved (its links), files moved, brought in or gone.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changed = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => ctx.tell({ changed: true }), 400);
+    };
+    const stops = (['save', 'rename', 'delete', 'merge', 'commit', 'disk'] as const).map((e) => ctx.on(e, changed));
+    return {
+      routes: [
+        route(GRAPH, async () => {
+          const index = ctx.service(WORKSPACE_INDEX_SERVICE);
+          if (!index) throw routeError('conflict', 'This Kuraa has no index of the workspace to draw a graph from');
+          const files = (await ctx.list()).filter((p) => ctx.belongsTo(p) === null);
+          return graphOf(await index.documents(), files);
+        }),
+      ],
+      close: () => {
+        clearTimeout(timer);
+        stops.forEach((s) => s());
+      },
+    };
+  },
+});
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default graphFeature;

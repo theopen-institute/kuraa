@@ -31,6 +31,18 @@ export interface CodebookService {
   add(label: string, o?: { broader?: string }): Promise<string | null>;
   /** Everything coded with a code (and those under it) shown in the Retrieve panel. */
   retrieve(id: string): void;
+  /**
+   * Every document coded, with everyone's codings this device holds: each one's code (a merged code's as what replaces
+   * it; a deleted code's left out), where its passage is in the document's text (null: a point, or not found), and
+   * whether it codes the document as a whole. In the order of their paths. @since coding.codebook 1.1
+   */
+  coded(): Promise<CodedDocument[]>;
+}
+
+/** A document coded, as `CodebookService.coded` gives it. @since coding.codebook 1.1 */
+export interface CodedDocument {
+  path: string;
+  codings: { code: string; at: { from: number; to: number } | null; whole: boolean }[];
 }
 
 /** `coding.codebook` 1.x, a service point: the workspace's codebook, as a feature asks for it (`ctx.service(CODEBOOK_SERVICE)`). */

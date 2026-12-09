@@ -53,7 +53,7 @@ describe('Kuraa Khaani', () => {
 
     let p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.map((d: { path: string; kind: string }) => [d.path, d.kind])).toEqual([['study/notes/dawn.md', 'observation']]);
-    expect(p.unkinded).toEqual([{ path: 'study/loose.md', title: 'A loose note', fields: { title: ['A loose note'] } }]);
+    expect(p.unkinded).toEqual([{ path: 'study/loose.md', title: 'A loose note', words: 1, fields: { title: ['A loose note'] } }]);
     const step = p.steps.find((s: { action: { make?: string } }) => s.action.make === 'field-memo');
     expect(step.action).toEqual({ make: 'field-memo', from: 'study/notes/dawn.md', title: 'Dawn at the market, retold' });
 
@@ -118,5 +118,28 @@ describe('Kuraa Khaani', () => {
     await expect.poll(async () => (await json('/api/features/khaani/project?folder=study')).steps.find((s: { id: string }) => s.id === 'copy:type')?.text, { timeout: 10_000 }).toBe('1 document says its kind in “type”');
     p = await json('/api/features/khaani/project?folder=study');
     expect(p.project.kindsFrom.field).toBe('type');
+  });
+
+  it('counts a project’s words, and those written in it each day, from the history', async () => {
+    await post('project', { folder: 'study' });
+    const commitOn = (date: string, message: string) =>
+      execFileSync('git', ['commit', '-q', '-m', message], { cwd: dir, env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+    writeFileSync(join(dir, 'study/notes/noon.md'), '---\ntitle: Noon\nkhaani: observation\n---\n\nThe crowd thins out now.\n');
+    writeFileSync(join(dir, 'elsewhere.md'), '---\ntitle: Not the project’s\n---\n\nSeven words that are not the project’s.\n');
+    git(dir, 'add', '-A');
+    commitOn('2026-12-05T10:00:00+01:00', 'Noon');
+    // Rewritten: two words fewer, three written.
+    writeFileSync(join(dir, 'study/notes/noon.md'), '---\ntitle: Noon\nkhaani: observation\n---\n\nNobody stays long.\n');
+    git(dir, 'add', '-A');
+    commitOn('2026-12-07T09:00:00+01:00', 'Noon, again');
+
+    const w = await json('/api/features/khaani/words?folder=study');
+    // The stalls go up (4), Words (1), Nobody stays long (3).
+    expect(w.total).toBe(8);
+    expect(w.days).toEqual(expect.arrayContaining([{ date: '2026-12-05', net: 5, added: 5 }, { date: '2026-12-07', net: -2, added: 3 }]));
+    // The days add up to what the folder holds; the document outside it is not counted.
+    expect(w.days.reduce((n: number, d: { net: number }) => n + d.net, 0)).toBe(8);
+    const p = await json('/api/features/khaani/project?folder=study');
+    expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/noon.md').words).toBe(3);
   });
 });

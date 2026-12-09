@@ -11,6 +11,7 @@ import type { OpenDocument, OpenIn } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { FeatureHost } from './featureHost.js';
+import type { Crumb } from './folderViews.js';
 import { APP_KEYS, keyLabel } from './keys.js';
 import { initialOf, inkOn } from './monogram.js';
 import type * as L from './layout.js';
@@ -53,7 +54,7 @@ export interface PaneView {
   known: boolean;
   mismatch: boolean;
   hostVersion: number | undefined;
-  crumbs: { path: string; name: string }[];
+  crumbs: Crumb[];
   back: boolean;
   forward: boolean;
   folderMount: Mount | null;
@@ -102,6 +103,8 @@ export interface PaneGroupApp {
   goTab: (dir: -1 | 1, group?: string) => void;
   folderScrolled: (group: string, e: Event) => void;
   showFolder: (folder: string) => boolean;
+  /** A step of the way back from a document clicked (0167, 0574): the document it names opened, else its folder shown. */
+  followCrumb: (c: Crumb) => void;
   openDocMenu: (e: MouseEvent) => void;
   /** Settings › You opened (0565: whose window this is, pressed). */
   showYou: () => void;
@@ -270,11 +273,11 @@ onBeforeUnmount(() => gripDown?.());
         </details>
       </template>
       <div v-if="v.path && v.type && !v.mismatch && !app.editingSettings" class="centre-stack">
-        <!-- The way back to the set it is in (0167), at its top left. -->
+        <!-- The way back to the set (0167) or the documents (0574) it is in, at its top left. -->
         <nav v-if="!v.pane.viewing && v.crumbs.length" class="document-crumbs" :aria-label="S.app.documentCrumbs" data-testid="document-crumbs">
           <template v-for="(c, i) in v.crumbs" :key="c.path">
             <span v-if="i" class="document-crumb-sep" aria-hidden="true">›</span>
-            <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" @click="app.showFolder(c.path)">{{ c.name }}</button>
+            <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" :title="c.name" @click="app.followCrumb(c)">{{ c.name }}</button>
           </template>
         </nav>
         <!-- The document's ⋯ menu: what to do with it (DocumentMenu); in the window's row while that has the tabs (0564);

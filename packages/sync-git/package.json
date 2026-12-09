@@ -8,6 +8,7 @@
     "label": "Personal backup",
     "description": "Your own copy of each of your workspaces on GitHub, GitLab or any git server. Your computers stay in step through it.",
     "scope": "person",
+    "category": "devices",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",

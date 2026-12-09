@@ -9,6 +9,7 @@
     "label": "Publish",
     "description": "A document’s pages published for anyone with a link, served by the workspace’s servers.",
     "onByDefault": true,
+    "category": "in-and-out",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

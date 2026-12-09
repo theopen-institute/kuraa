@@ -8,6 +8,7 @@
     "label": "Links",
     "description": "Links between documents that never break: they follow a document wherever it moves and show its current title.",
     "onByDefault": true,
+    "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

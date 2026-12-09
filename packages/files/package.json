@@ -8,6 +8,7 @@
     "label": "File tree",
     "description": "The workspace’s folders and files, to open, drag into folders, and right-click.",
     "onByDefault": true,
+    "category": "system",
     "page": "./src/client.ts",
     "brings": {
       "features": ["files"]

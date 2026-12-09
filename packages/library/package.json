@@ -8,6 +8,7 @@
     "label": "Library",
     "description": "Your reference libraries (Zotero, a CSL JSON file), browsed in the sidebar, to cite from; and quoting a PDF with its citation.",
     "onByDefault": true,
+    "category": "research",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

@@ -9,6 +9,7 @@
     "label": "System notifications",
     "description": "Tells you what happened while Kuraa was not in front, in the system’s notifications: comments on your documents, long renders done, sync trouble that lasts, an update ready.",
     "scope": "device",
+    "category": "system",
     "onByDefault": true,
     "page": "./src/client.ts",
     "brings": {

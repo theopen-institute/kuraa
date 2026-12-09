@@ -8,6 +8,7 @@
     "label": "Word counts",
     "description": "The open document’s words as you type, against a target for it, and the words you have written today, against a target of your own.",
     "onByDefault": true,
+    "category": "writing",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": [

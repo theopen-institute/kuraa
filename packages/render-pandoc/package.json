@@ -8,6 +8,7 @@
     "label": "Pandoc",
     "description": "Renders documents to HTML, Word, PDF and EPUB, and imports files, with Pandoc and Typst. No code in the document is run.",
     "scope": "device",
+    "category": "code",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node", "bare"],

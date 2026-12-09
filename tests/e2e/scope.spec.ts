@@ -75,6 +75,8 @@ test('Settings › Host: its features this device runs, each with its settings h
     // step 3); not among what the workspace decides.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('show:all').click();
+    // Among the app's own (0585, step 4: its manifest's category), folded at the foot of All.
+    await page.getByTestId('group-toggle:system').click();
     await expect(page.getByTestId('status-notifications')).toHaveText('Off for this device');
     await page.getByTestId('show:device').click();
     await expect(page.getByTestId('feature-this-device-notifications')).not.toBeChecked();

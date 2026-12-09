@@ -522,7 +522,7 @@ const navApp: NavigationApp = {
   // The sidebar's ⚙ (0304): at You, as everywhere a section isn't asked for (0483).
   settings: () => openSettings(),
   syncTrouble: () => showTrouble(),
-  newMenu: (at) => fileActions.value?.newMenu(at),
+  newMenu: (at, first) => fileActions.value?.newMenu(at, first),
   newMenuOpen: () => !!fileActions.value?.newMenuOpen,
   newDocument: () => newDocument(),
   newDocumentKeys: () => APP_KEYS.newDocument,
@@ -1560,7 +1560,7 @@ const rowMenu = computed(() => {
   const v = rowPane.value;
   return v && v.path && v.type && !v.mismatch && !editingSettings.value && !v.pane.viewing ? { open: v.active && !!docMenu.value } : null;
 });
-/** Whose window this is, where several people are signed in (0479): at the page's top right, after ⋯ (0565). */
+/** Whose window this is, where several people are signed in (0479): at the page's top right, in ⋯'s place (0565, 0568). */
 const rowPerson = computed(() => (severalSignedIn.value && rowShown.value ? { name: settings.value.name || S.common.anonymous, color: settings.value.color } : null));
 /** What the row shows, wherever it is drawn. */
 const rowProps = computed(() => ({

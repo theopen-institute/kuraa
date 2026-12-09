@@ -197,16 +197,14 @@ pre { font-weight: var(--mono-weight); }
    window's top. */
 .window-row-short { position: absolute; top: 0; left: 0; z-index: 25; background: none; border-bottom: 0; }
 .window-row-short .window-row-start { padding-right: var(--sp-4); }
-/* Whose window this is (0479), at the page's top right after ⋯ (0565): their monogram, quiet until pointed at. */
+/* Whose window this is (0479), at the page's top right (0565) in ⋯'s place (0568): their monogram, quiet until pointed
+   at; its menu open, ringed as ⋯ is shaded. */
 .window-person { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; }
 .window-person .window-monogram { box-shadow: none; }
 @media (hover: hover) { .window-person:hover .window-monogram { box-shadow: 0 0 0 2px var(--selected); } }
+.window-person[aria-expanded='true'] .window-monogram { box-shadow: 0 0 0 2px var(--border); }
 .window-person:focus-visible .window-monogram { box-shadow: 0 0 0 2px var(--accent); }
 .pane-person { position: absolute; top: 8px; right: 12px; z-index: 16; }
-.pane-group.with-person .document-menu-button { right: 44px; }
-.pane-group.with-person .pane-close { right: 80px; }
-.pane-group.with-person .pane-grip { right: 108px; }
-.pane-group.with-person .format-bar-place { --format-bar-end: 80px; }
 /* At the window's lower right (0564): who else is here, overlapping a little; with no row over navigation, what waits. */
 .window-corner { position: absolute; right: var(--sp-16); bottom: var(--sp-12); z-index: 17; display: flex; align-items: center; gap: var(--sp-8); pointer-events: none; }
 .window-corner > * { pointer-events: auto; }
@@ -609,6 +607,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
   /* The document's menu as a phone's: its lines as the context menu's. */
   .document-menu .menu-item { font-size: var(--fs-15); }
   .document-menu-button { top: 2px; right: 4px; }
+  .pane-person { top: 8px; right: 8px; }
   .pane-grip { right: 94px; }
   .settings-nav .settings-tab { min-width: 44px; }
   /* A small round (?) drawn as it is, its target a finger's: the press reaches it from around. */

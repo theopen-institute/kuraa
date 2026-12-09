@@ -262,6 +262,8 @@ export const S = {
     hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
     /** Whose window this is, where several people are signed in on this computer (0479), in its row (0514). */
     whoseWindow: (name: string) => `${name}’s window: Settings › You`,
+    /** The same, in place of the document's ⋯ (0568), its menu. */
+    whoseWindowMenu: (name: string) => `${name}’s window: this document’s views, versions and settings`,
     /** The page alone (0120) left, on a touch screen, where there is no Escape key (0349). */
     leavePageAlone: 'Done',
     leavePageAloneLabel: 'Show everything again',

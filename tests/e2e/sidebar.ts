@@ -1,7 +1,7 @@
 // Showing a view of the sidebar in the browser tests (0190): Search by the
 // magnifier above any view; yours (the Library, Devices) from the header's menu of
 // places (0429); the workspace's (the files, the example's) from the menu of the
-// shown view's name in the bar (0232; peers, 0276), after going back to the open
+// shown view's name in the bar (0232; peers, 0276; with ＋'s, 0568), after going back to the open
 // workspace from the header's menu where one of yours is shown; back from Search
 // first. Settings from the foot of the header's menu (0429).
 import type { Page } from '@playwright/test';
@@ -30,11 +30,14 @@ export async function showView(page: Page, key: string): Promise<void> {
     await menu.locator('[data-testid^="workspace:"]').filter({ hasText: name }).first().click();
     await menu.waitFor({ state: 'detached' });
   }
-  // With the files alone there is no menu of the workspace's views, and the files are shown.
+  // With the files alone the view's name lists no views (a menu of what ＋ makes, or none: 0568), and the files are shown.
   const views = page.getByTestId('sidebar-views');
   if (!(await views.isVisible())) return;
   await views.click();
-  await menu.getByTestId(`sidebar-view:${key}`).click();
+  await menu.waitFor();
+  const item = menu.getByTestId(`sidebar-view:${key}`);
+  if (await item.count()) await item.click();
+  else await page.keyboard.press('Escape');
 }
 
 /** Settings, at You (0304), from the foot of the header's menu (0429; ⚙ at the sidebar's foot before). */

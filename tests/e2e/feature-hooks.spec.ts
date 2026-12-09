@@ -57,10 +57,12 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   // A navigation view, in the sidebar beside the file tree; its item in ＋, a command done anywhere.
   await showView(page, 'marks:marked');
   await expect(page.getByTestId(`example-view:${path}`)).toHaveText(`Hooks ${id}`);
-  // ＋ makes a document at once (0097); its menu, with what views add, is ▾ beside it (0156), as ＋ right-clicked below.
-  await expect(page.getByTestId('new-menu-more')).toHaveAttribute('aria-expanded', 'false');
-  await page.getByTestId('new-menu-more').click();
-  await expect(page.getByTestId('new-menu-more')).toHaveAttribute('aria-expanded', 'true');
+  // ＋ makes a document at once (0097); its menu, with what views add, is at the view's name (0568; ▾ beside ＋ before,
+  // 0156), after the views, as ＋ right-clicked below.
+  await expect(page.getByTestId('sidebar-views')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('sidebar-views').click();
+  await expect(page.getByTestId('sidebar-views')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('context-menu').getByTestId('sidebar-view:marks:marked')).toContainText('✓');
   await page.getByTestId('context:example-hello').click();
   await expect(page.getByTestId('notice')).toContainText('Hello from Marks (example).');
 

@@ -27,7 +27,7 @@ defineProps<{
   pane: PaneView | null;
   /** Its document's ⋯ (0564), where it shows one: whether its menu is open. */
   menu: { open: boolean } | null;
-  /** Whose window this is, where several people are signed in (0479), after ⋯ (0565). */
+  /** Whose window this is, where several people are signed in (0479), in ⋯'s place (0565, 0568). */
   person: { name: string; color: string } | null;
   app: PaneGroupApp;
 }>();
@@ -84,9 +84,10 @@ const emit = defineEmits<{ waiting: []; menu: [e: MouseEvent]; person: [] }>();
         />
       </template>
       <span class="window-row-gap" />
-      <!-- Its document's ⋯ menu (DocumentMenu), at the row's right while the tabs are here (0564). -->
+      <!-- Its document's ⋯ menu (DocumentMenu), at the row's right while the tabs are here (0564); the monogram of whose
+           window it is in its place where several are signed in (0568). -->
       <button
-        v-if="menu"
+        v-if="menu && !person"
         type="button"
         class="window-row-button window-row-menu"
         :title="S.docMenu.title"
@@ -96,15 +97,18 @@ const emit = defineEmits<{ waiting: []; menu: [e: MouseEvent]; person: [] }>();
         data-testid="document-menu-button"
         @click="(e) => emit('menu', e)"
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="3.5" cy="8" r="1.25" /><circle cx="8" cy="8" r="1.25" /><circle cx="12.5" cy="8" r="1.25" /></g></svg></button>
-      <!-- Whose window this is (0479), after ⋯ (0565): their monogram in their colour; pressed, Settings › You. -->
+      <!-- Whose window this is (0479), in ⋯'s place (0568): their monogram in their colour; pressed, the document's menu
+           as ⋯ is, Settings › You where there is none. -->
       <button
         v-if="person"
         type="button"
         class="window-person"
-        :title="S.app.whoseWindow(person.name)"
-        :aria-label="S.app.whoseWindow(person.name)"
+        :title="menu ? S.app.whoseWindowMenu(person.name) : S.app.whoseWindow(person.name)"
+        :aria-label="menu ? S.app.whoseWindowMenu(person.name) : S.app.whoseWindow(person.name)"
+        :aria-haspopup="menu ? 'menu' : undefined"
+        :aria-expanded="menu ? menu.open : undefined"
         data-testid="window-person"
-        @click="emit('person')"
+        @click="(e) => (menu ? emit('menu', e) : emit('person'))"
       ><span class="window-monogram" :style="{ background: person.color, color: inkOn(person.color) }" aria-hidden="true">{{ initialOf(person.name) }}</span></button>
     </div>
   </div>

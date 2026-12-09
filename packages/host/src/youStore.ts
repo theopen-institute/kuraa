@@ -23,6 +23,8 @@ import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
+import { boxMessage } from './settingsKeys.js';
+import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeWorkspaces, changeYou, mergeYouFile, readBackups, readKeys, readSealed, readServers, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
@@ -400,6 +402,38 @@ export class YouKeeper {
     if (!this.running) return null;
     const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
     return { credentials: Object.keys(readSealed(text).sealed), servers: Object.keys(readServers(text)) };
+  }
+
+  /**
+   * On a seat (0583): what its person's browsers may open of your settings' sealed part, by their present keys (`keys`):
+   * which settings key is sealed with now, what is sealed to each of them (sealed to its box key: the seat cannot open
+   * it), each one's box key said, and your workspaces as stored (sealed). Null where the store is not here.
+   */
+  async forBrowsers(keys: readonly string[]): Promise<{ current: string | null; sealedFor: Record<string, { id: string; sealed: string }>; boxes: Record<string, string>; workspaces: ReturnType<typeof readWorkspaces> } | null> {
+    if (!this.running || !this.o.seat) return null;
+    const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+    const k = readKeys(text);
+    const pick = <T>(r: Record<string, T>) => Object.fromEntries(keys.filter((key) => r[key]).map((key) => [key, r[key]!]));
+    return { current: k.current?.id ?? null, sealedFor: pick(k.sealedFor), boxes: Object.fromEntries(Object.entries(pick(k.boxes)).map(([key, b]) => [key, b.box])), workspaces: readWorkspaces(text) };
+  }
+
+  /**
+   * On a seat (0583): a browser's box key said in your settings, as its present key signed it (`proof`), for your
+   * computers to seal your settings key to it as to any of theirs. Checked here, and by each computer before it seals.
+   */
+  async sayBrowserBox(key: string, box: string, proof: string): Promise<void> {
+    const r = this.running;
+    if (!r || !this.o.seat) throw this.notKept();
+    if (!/^[0-9a-f]{64}$/.test(key) || !/^[0-9a-f]{64}$/.test(box) || !/^[0-9a-f]{128}$/.test(proof) || !crypto.verify(boxMessage(box), Buffer.from(proof, 'hex'), Buffer.from(key, 'hex'))) {
+      throw new HttpError(400, 'That is not your browser’s key’s word for its box');
+    }
+    await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      if (readKeys(before).boxes[key]?.box === box) return;
+      await writeAtomic(file, changeKeys(before, { boxes: { [key]: { box, proof } } }, Date.now()));
+      await r.host.commitPaths([YOU_FILE], 'Say where your computers seal your settings key to this browser');
+    });
   }
 
   /** The settings key's entries (0454): which is sealed with now, each computer's box key, the key sealed to each. */

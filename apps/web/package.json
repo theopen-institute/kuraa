@@ -21,7 +21,10 @@
     "@kuraa-writer/render-pandoc": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*",
     "@kuraa-writer/theme-kit": "workspace:*",
+    "@noble/ciphers": "^2.4.0",
+    "@noble/curves": "^2.4.0",
     "@noble/ed25519": "^3.2.0",
+    "@noble/hashes": "^2.4.0",
     "@serenity-kit/opaque": "^1.1.0",
     "@simplewebauthn/browser": "^14.0.0"
   },

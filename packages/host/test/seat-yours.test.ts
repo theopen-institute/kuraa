@@ -15,6 +15,10 @@ import { WaitingSigner, type PresentVouch } from '../src/peers/present.js';
 import { yoursAskMessage, yoursNonce, type YoursAsk } from '../src/peers/yoursAsk.js';
 import { forSeat, type YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub, type SeatServer, type SeatServers } from '../src/index.js';
+import { boxMessage } from '../src/settingsKeys.js';
+import { boxOf, openSealedTo } from '../../../apps/web/src/browserBox.js';
+import { openYours, settingsKey } from '../../client/src/openedYours.js';
+import type { SealedForBrowser } from '../../client/src/hubApi.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -151,6 +155,59 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       expect(s.confirmed[1]).toBe('Copy “Grant” here from your other devices');
       // Here now: offered no more.
       expect((await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.workspaces).toEqual([]);
+    } finally {
+      await s.stop();
+    }
+  });
+
+  it('lets your browser open the list itself once your laptop sealed your settings key to it, and copies one without asking (0583)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    expect((await laptop.call('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant' }) })).status).toBe(201);
+    await until(async () => Object.keys((await laptop.you.workspaces()) ?? {}).length === 1, 30_000, 'the laptop to list Grant in Ada’s settings');
+    const s = await seat(ada, (await laptop.you.source())!);
+    try {
+      await until(async () => {
+        const r = await s.call<{ computers: { online: boolean }[] }>('/hub/api/yours');
+        return r.status === 200 && r.body.computers.some((c) => c.online);
+      }, 60_000, 'the seat to be connected to the laptop through Ada’s settings');
+      // Her browser's box key, made from its present key as the page makes it, said in her settings: by that key alone.
+      const key = hex(s.browser);
+      const box = boxOf({ publicKey: key, secretKey: s.browser.secretKey.toString('hex') });
+      const boxHex = Buffer.from(box.publicKey).toString('hex');
+      const proof = crypto.sign(boxMessage(boxHex), s.browser.secretKey).toString('hex');
+      const say = (b: object) => s.call('/hub/api/you/box', { method: 'POST', body: JSON.stringify(b) });
+      const stranger = crypto.keyPair();
+      expect((await say({ key: hex(stranger), box: boxHex, proof: crypto.sign(boxMessage(boxHex), stranger.secretKey).toString('hex') })).status).toBe(403);
+      expect((await say({ key, box: boxHex, proof: crypto.sign(boxMessage('ab'.repeat(32)), s.browser.secretKey).toString('hex') })).status).toBe(400);
+      expect((await say({ key, box: boxHex, proof })).status).toBe(200);
+
+      // The laptop seals her settings key to it as it takes the change; the seat gives it, sealed, to her browser.
+      let sealed: SealedForBrowser | undefined;
+      await until(async () => {
+        const r = await s.call<SealedForBrowser>('/hub/api/you/sealed');
+        sealed = r.status === 200 ? r.body : undefined;
+        return !!sealed?.current && sealed.sealedFor[key]?.id === sealed.current;
+      }, 60_000, 'the laptop to seal Ada’s settings key to her browser');
+      expect(sealed!.boxes).toEqual({ [key]: boxHex });
+      // A box not hers opens nothing; hers opens the key, and with it the list, in the browser.
+      expect(openSealedTo(boxOf({ publicKey: key, secretKey: 'cd'.repeat(64) }), sealed!.sealedFor[key]!.sealed)).toBeNull();
+      const opened = openSealedTo(box, sealed!.sealedFor[key]!.sealed)!;
+      expect(opened).toHaveLength(32);
+      const list = await openYours(await settingsKey(Buffer.from(opened).toString('hex')), sealed!.workspaces, sealed!.held);
+      expect(list.map(({ name, on }) => ({ name, on }))).toEqual([{ name: 'Grant', on: [expect.any(String)] }]);
+
+      // The seat is given the names, and lists them as your computers' answer; copying gives it that one's entry.
+      const given = await s.call<{ workspaces: { id: string; name: string }[]; ask: string }>('/hub/api/yours/opened', { method: 'POST', body: JSON.stringify({ workspaces: list.map(({ id, name, on }) => ({ id, name, on })) }) });
+      expect(given.body).toMatchObject({ workspaces: [expect.objectContaining({ name: 'Grant' })], ask: 'asked' });
+      const id = list[0]!.id;
+      const wrong = { ...list[0]!.entry, src: { ...list[0]!.entry.src, workspace: { ...(list[0]!.entry.src.workspace as object), id: 'ef'.repeat(16) } } };
+      expect((await s.call(`/hub/api/yours/${id}`, { method: 'POST', body: JSON.stringify({ entry: wrong }) })).status).toBe(400);
+      const copied = await s.call<{ workspace: { name: string; peers: boolean } }>(`/hub/api/yours/${id}`, { method: 'POST', body: JSON.stringify({ entry: list[0]!.entry }) });
+      expect(copied.status).toBe(201);
+      expect(copied.body.workspace).toMatchObject({ name: 'Grant', peers: true });
+      // Nothing asked of her computers, so nothing for her to confirm.
+      expect(s.confirmed).toEqual([]);
     } finally {
       await s.stop();
     }

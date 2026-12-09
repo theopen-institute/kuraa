@@ -712,6 +712,11 @@ export class Hub {
     if (!this.o.you?.seat) this.mayOwn();
   }
 
+  /** What only a seat answers, to its person's pages (0583): nowhere else. */
+  private maySeat(): void {
+    if (!this.o.you?.seat) throw new HttpError(404, 'Only a browser signed in to a server opens your settings itself: here they are open already');
+  }
+
   /** People may add workspaces: not to a hub of one folder. */
   get canAdd(): boolean {
     return !this.o.folder;
@@ -2040,13 +2045,16 @@ export class Hub {
    * On a seat (0467): one of the workspaces your computers answered with, copied here from those that hold it, as any
    * device of yours copies one (0376); what it is copied by asked of them, confirmed in your browser first.
    */
-  private async seatOpenYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
+  private async seatOpenYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
     this.mayAdd();
     await this.opened();
     const offer = (await this.seatOffers()).find((w) => w.id === workspace);
     if (!offer) throw new HttpError(404, 'That workspace is not among those your other devices answered with, or is here already: ask them again');
-    const answers = await this.askYourComputers('entry', workspace, `Copy “${offer.name}” here from your other devices`);
-    const entry = answers.map((a) => readSeatEntry(a, workspace)).find((e): e is SeatEntry => !!e);
+    // Opened in your browser (0583), its entry given with the ask: else your computers asked for it, as you confirm.
+    const opened = given === undefined ? null : readSeatEntry(given, workspace);
+    if (given !== undefined && !opened) throw new HttpError(400, 'That is not what the workspace is copied by');
+    const answers = opened ? [] : await this.askYourComputers('entry', workspace, `Copy “${offer.name}” here from your other devices`);
+    const entry = opened ?? answers.map((a) => readSeatEntry(a, workspace)).find((e): e is SeatEntry => !!e);
     if (!entry) throw new HttpError(409, 'None of your other devices said how to copy that workspace: ask them again');
     return this.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: await this.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell) }));
   }
@@ -2086,8 +2094,8 @@ export class Hub {
    * them answers within a while (or none holds it), from its personal backup (0445). Where it came from: a backup's
    * address, or null (a computer of yours).
    */
-  async openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
-    if (this.o.you?.seat) return this.seatOpenYours(workspace);
+  async openYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
+    if (this.o.you?.seat) return this.seatOpenYours(workspace, given);
     this.mayAdd();
     await this.opened();
     const found = await this.yours?.source(workspace);
@@ -3001,10 +3009,37 @@ export class Hub {
       const now = await this.seatAskYours();
       return now ? send(res, 200, now) : send(res, 404, { error: 'Your settings are not kept by this host' });
     }
+    // A seat's browser opening your settings' sealed part itself (0583): what is sealed to it, read; its box key said;
+    // the names of your workspaces it opened, listed here as your computers' answer is.
+    if (route === 'GET /hub/api/you/sealed') {
+      this.maySeat();
+      const sealed = await this.you?.forBrowsers(this.o.peers?.present?.signer.keys ?? []);
+      if (!sealed) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      return send(res, 200, { ...sealed, held: [...(await this.heldWorkspaceIds())] });
+    }
+    if (route === 'POST /hub/api/you/box') {
+      this.maySeat();
+      const b = await readBody(req);
+      const key = String(b.key ?? '');
+      if (!this.o.peers?.present?.signer.keys.includes(key)) throw new HttpError(403, 'That is not a key of yours in this browser');
+      if (!this.you) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      await this.you.sayBrowserBox(key, String(b.box ?? ''), String(b.proof ?? ''));
+      return send(res, 200, { ok: true });
+    }
+    if (route === 'POST /hub/api/yours/opened') {
+      this.maySeat();
+      const b = await readBody(req);
+      const list = readSeatOffered(b.workspaces);
+      if (!list) throw new HttpError(400, 'Your workspaces, each its id, its name and where it is (workspaces)');
+      this.seatAnswered = [...list].sort((x, y) => x.name.localeCompare(y.name) || (x.id < y.id ? -1 : 1));
+      return send(res, 200, await this.yoursNow());
+    }
     const yours = /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/.exec(url.pathname);
     if (yours && req.method === 'POST') {
       this.mayYours();
-      const { added, backup } = await this.openYours(yours[1]!);
+      // On a seat, what it is copied by, where your browser opened it (0583): no computer of yours asked for it.
+      const given = this.o.you?.seat ? (await readBody(req)).entry : undefined;
+      const { added, backup } = await this.openYours(yours[1]!, given);
       return send(res, 201, { workspace: this.shown(added), ...(backup ? { backup } : {}) });
     }
     // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them; the owner's.

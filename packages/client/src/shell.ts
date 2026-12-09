@@ -113,6 +113,16 @@ export interface Shell {
     signPresent?(messages: Record<string, string>): Promise<{ key: string; signature: string }>;
     /** As `signPresent` where no passkey is needed for it (opened lately, or kept for the tab); null where it is. */
     signPresentQuietly?(messages: Record<string, string>): Promise<{ key: string; signature: string } | null>;
+    /**
+     * This browser's box key (0583), for your settings to say, so your computers seal your settings key to it: its
+     * present key, the box key and the present key's signature over it (hex). Opened by the passkey, as `signPresent`.
+     */
+    presentBox?(): Promise<{ key: string; box: string; proof: string }>;
+    /**
+     * Your settings key, as your computers sealed it to this browser's box (0583): what is sealed to each of your keys
+     * (by key); the key (hex), or null where none sealed opens here. Opened by the passkey, as `signPresent`.
+     */
+    openSettingsKey?(sealedFor: Record<string, string>): Promise<string | null>;
   };
 }
 

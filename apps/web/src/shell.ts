@@ -13,7 +13,7 @@ import { makePlatform, reportFor, type Platform } from '@kuraa-writer/platform-k
 import { leaveGuards } from './leave.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
-import { signPresent, signPresentQuietly } from './present.js';
+import { openSettingsKey, presentBox, signPresent, signPresentQuietly } from './present.js';
 
 export interface ResolvedShell {
   shell: Shell;
@@ -97,7 +97,8 @@ export function resolveShell(): ResolvedShell {
           account: () => location.assign('/auth/account'),
           signOut: out,
           // Their identity in this browser (0174, step 2): changes to the workspace signed here, opened by the passkey.
-          ...(who.keys ? { signPresent, signPresentQuietly } : {}),
+          // And your settings' sealed part opened here (0583), by a box key made from that key.
+          ...(who.keys ? { signPresent, signPresentQuietly, presentBox, openSettingsKey } : {}),
         },
       },
       overrides: { hostUrl: location.origin, token: 'signed-in' },

@@ -151,6 +151,8 @@ export interface FeatureApp {
   order(folder: string): string[] | null;
   place(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile(folder?: string): Promise<string | null>;
+  /** Files from outside added to a folder as they are, as a drop on the file list adds them (0297, 0571): their paths. */
+  addFiles(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
   deleteFile(path: string): Promise<void>;
   /** A file shown by its format's view inside a contribution (`shown.view`); none where the page has none. */
   shownView?(): ShownView | null;
@@ -530,6 +532,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       move: gated('workspace.move', 'moves a file', (from: string, to: string) => app.moveFile(from, to)),
       delete: gated('workspace.delete', 'deletes a file', (path: string) => app.deleteFile(path)),
       create: gated('workspace.create', 'makes a document', (folder?: string) => app.newFile(folder)),
+      add: gated('workspace.create', 'adds files', (folder: string, files: File[], paths?: string[], emptyFolders?: string[]) => app.addFiles(folder, files, paths, emptyFolders)),
       place: gated('workspace.edit', 'arranges a folder', (path: string, folder: string, names: string[]) => app.place(path, folder, names)),
       changed: () => app.filesChanged(),
       marksChanged: () => app.marksChanged(),

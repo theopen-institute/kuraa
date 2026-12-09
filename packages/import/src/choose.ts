@@ -8,6 +8,7 @@
 import { unzipSync } from 'fflate';
 import type { Contributed } from '@kuraa-writer/feature-kit';
 import type { PickedFile } from '@kuraa-writer/platform-kit';
+import type { DroppedItem } from '@kuraa-writer/page-kit';
 import type { ImportSource, Offered, SourceEntry } from './contract.js';
 
 export interface Chosen {
@@ -142,14 +143,15 @@ async function filesUnder(dir: Entry, prefix = ''): Promise<{ path: string; file
   return out;
 }
 
-/** What was dropped: a folder or a file. */
-export async function fromDrop(data: DataTransfer, sources: Sources = []): Promise<Choice> {
-  const item = [...data.items].find((i) => i.kind === 'file');
-  const entry = (item as DataTransferItem & { webkitGetAsEntry?: () => Entry | null } | undefined)?.webkitGetAsEntry?.();
+/**
+ * One item dropped, as it was taken while the drop went on (the kit's `droppedItems`): a folder (a Scrivener project,
+ * or what a source knows) or a file.
+ */
+export async function fromDropped(item: DroppedItem, sources: Sources = []): Promise<Choice> {
+  const entry = item.entry as unknown as Entry | null;
   if (entry?.isDirectory) {
     const files = await filesUnder(entry);
     return fromEntries(stem(entry.name), files.map((f) => ({ path: f.path, size: f.file.size, bytes: async () => new Uint8Array(await f.file.arrayBuffer()) })), sources);
   }
-  const file = data.files[0];
-  return file ? fromFile(file, sources) : null;
+  return item.file ? fromFile(item.file, sources) : null;
 }

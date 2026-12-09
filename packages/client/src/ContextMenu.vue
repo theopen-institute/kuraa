@@ -19,6 +19,10 @@ export interface ContextItem {
   testid?: string;
   /** A line before it: it starts a group of its own (an action after a list, say). */
   divided?: boolean;
+  /** A component's item that makes something (0571: `FeatureMenuItem.makes`): a folder's menu lists them together. */
+  makes?: boolean;
+  /** A component's item that adds files from the device (0571: Import…): a folder's menu then has no Add files…. */
+  addsFiles?: boolean;
   /** Actions on what the item is, as icons at the right of its row. */
   icons?: ContextIcon[];
   /**

@@ -217,9 +217,11 @@ a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compil
 
 ## Importing
 
-**Import…** on a folder's menu (or the top level's: ▾ at the view's name) makes a Word document (or
-OpenDocument, RTF, EPUB, HTML) or a Scrivener project (2 or 3, its folder or a .zip of it) a folder
-of documents, converted by the built-in pandoc. A Word document gets a document for each chapter (or
+**Import…** on a folder's menu (or the top level's: ▾ at the view's name) brings in files from your
+computer, chosen or dropped on it: a Word document (or OpenDocument, RTF, EPUB, HTML) or a Scrivener
+project (2 or 3, its folder or a .zip of it) is made a folder of documents, converted by the built-in
+pandoc, unless you choose **Add it as it is**; any other file (a PDF, a picture, a recording), or several
+files at once, is added to the folder as it is, as a drop on the file list adds it ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). A Word document gets a document for each chapter (or
 section), its comments as comments on the words they were on, its tracked changes accepted
 ([0199](../decisions/0199-word-comments-imported.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments as Word's own, each on its words
@@ -355,7 +357,7 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
-document set** (the top level's menu makes a new one, by name). Clicked, it shows as a **List**: a row
+document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). Clicked, it shows as a **List**: a row
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
@@ -389,7 +391,8 @@ named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all i
 R Markdown), *field memos* (an observation's second draft, telling a story), *reading responses* (notes taken while
 reading), *literature memos* (writing that discusses a reading response), *concept maps* (the explanation of a code, in
 three sections: **Observations**, **Arguments** and **Next steps**) and *theory memos* (writing that grows from one of a
-concept map's arguments). Turn it on in Settings › Components, then right-click a folder for **Make a Khaani project**.
+concept map's arguments). Turn it on in Settings › Components, then right-click a folder for **Make a Khaani project**, or choose **Create
+Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)).
 
 A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
@@ -467,7 +470,7 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
 its title above it; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or

@@ -1,6 +1,6 @@
 // Kuraa Khaani's page part (0570): a project's folder marked in the file tree and shown, when clicked, as its dashboard
 // (a folder view offered for projects, and the only one for them: no corkboard, outline or text); a folder made a project, or an
-// ordinary folder again, from its menu; a project's documents coded with its codes alone (step 2: `coding.scopes`, the
+// ordinary folder again, from its menu, or a new one made from the top level's (＋'s: Create Kuraa Khaani…, 0571); a project's documents coded with its codes alone (step 2: `coding.scopes`, the
 // codes under its code). Each a contribution to its point (0417 §3).
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
@@ -58,6 +58,18 @@ export const khaaniPage = definePage('khaani', (ctx) => {
       }),
       contribute(SHELL_MENUS_2, {
         fileMenu(path): FeatureMenuItem[] {
+          // The top level's (＋'s, 0571): a new project, made as a folder of its own, its name asked.
+          if (path === '/') {
+            return [{
+              label: S.create,
+              testid: 'context:create-khaani',
+              makes: true,
+              run: () => void (async () => {
+                const folder = (await ctx.window.ask(S.createAsk, '', S.createOk))?.trim().replace(/^\/+|\/+$/g, '');
+                if (folder) await makeProject(ctx, folder, true);
+              })(),
+            }];
+          }
           const folder = path.replace(/\/+$/, '');
           if (!path.endsWith('/') || !folder) return [];
           if (projects.value.has(folder)) {

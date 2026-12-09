@@ -746,6 +746,19 @@ export interface FeatureMenuItem {
   disabled?: boolean;
   /** What it says when pointed at. */
   title?: string;
+  /**
+   * It makes something new (0571: a folder of a kind, a document from a template): in a folder's menu and the top
+   * level's (＋'s), listed with the others that do, under a divider, before what brings files in or sends them out
+   * (Import…, Export…). Elsewhere, and in shells before it, nothing.
+   * @since shell.menus 2.1
+   */
+  makes?: boolean;
+  /**
+   * It adds files from the device to the folder, as they are among what it does (0571: Import…): the core's own Add
+   * files… is left out of that folder's menu then, so that there is one way to choose them. Elsewhere, nothing.
+   * @since shell.menus 2.1
+   */
+  addsFiles?: boolean;
 }
 
 /**

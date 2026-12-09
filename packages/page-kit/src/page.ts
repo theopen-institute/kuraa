@@ -110,6 +110,16 @@ export interface PageFiles {
    */
   create(folder?: string): Promise<string | null>;
   /**
+   * Files from outside the app added to a folder ('' the top) as files of their own, as a drop on the file list adds
+   * them (0209, 0297, 0301; Import's, 0571, for what it does not make documents of): images asked about as images
+   * pasted into a document are, any other file added as it is, large ones or many asked about first, the first opened.
+   * `paths`, a dropped folder's files' paths in it (its name first), one for each file; `emptyFolders`, its folders
+   * with nothing in them (`droppedTree`'s). Their paths once added (none: cancelled, or none could be).
+   * @may workspace.create
+   * @since kuraa.page.files 1.2
+   */
+  add(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
+  /**
    * A file or folder put in a folder ('' the top) at a place, as navigation does (0093): moved there if it is elsewhere,
    * the folder's order made `names`. Whether it was done.
    * @may workspace.edit

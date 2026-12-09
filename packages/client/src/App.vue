@@ -398,6 +398,7 @@ const fh = useFeatureHost({
   order: (folder) => navApp.order(folder),
   place: (p, folder, names) => navApp.place(p, folder, names),
   newFile: (folder) => navApp.newFile(folder),
+  addFiles: (folder, files, paths, emptyFolders) => navApp.addFiles(folder, files, paths, emptyFolders),
   deleteFile: async (p) => {
     await filesApi.value.deleteFile(p);
     await refreshTree();

@@ -124,7 +124,7 @@ export const S = messages('theme-editor', {
   kuraas: message('Kuraa’s: {value}', 'value'),
   reset: 'Kuraa’s',
   resetAbout: message('{colour}: back to Kuraa’s own', 'colour'),
-  /** A size's slider, for a screen reader and a pointer resting on it: a double click puts it back (0557). */
+  /** A size's slider, for a screen reader and a pointer resting on it: a double click puts it back (0558). */
   sizeAbout: message('{size}: double-click to put it back to Kuraa’s own', 'size'),
   notColour: 'A colour is written #rgb or #rrggbb',
   readable: 'Readable',

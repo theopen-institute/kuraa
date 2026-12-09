@@ -13,7 +13,7 @@ import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
 
 /**
- * The theme chosen: where it is from (a host's, your own, or one that comes with the app, 0557), its id, and the theme
+ * The theme chosen: where it is from (a host's, your own, or one that comes with the app, 0558), its id, and the theme
  * as it was when chosen (shown at once as the page opens).
  */
 export interface ThemeChoice {
@@ -252,8 +252,8 @@ export function removeOwnTheme(id: string): void {
 }
 
 /**
- * The themes that come with Kuraa beside its own (0557), each a whole set of a document's face and sizes over the app's
- * colours: Kuraa Sans, in Inter; Kuraa Draft, in IBM Plex Mono, as Kuraa's own was until 0557. Chosen as any theme is,
+ * The themes that come with Kuraa beside its own (0558), each a whole set of a document's face and sizes over the app's
+ * colours: Kuraa Sans, in Inter; Kuraa Draft, in IBM Plex Mono, as Kuraa's own was until 0558. Chosen as any theme is,
  * and always as they are here now, whatever was kept when one was chosen.
  */
 export function kuraaThemes(): NamedTheme[] {

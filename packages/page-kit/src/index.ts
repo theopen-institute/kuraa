@@ -831,6 +831,13 @@ export interface ThemeEditorContext {
    * `save` after it makes one anew.
    */
   forget(): Promise<void>;
+  /**
+   * Whether it has changes it cannot keep, and why, in words (a check `save` would refuse, or one it refused); null
+   * once it has none. Told as that changes. Settings' Done does not leave while there are such changes: it says why,
+   * beside a way to leave without them (0557). Optional: an older core has none.
+   * @since shell.theme-editor 1.1
+   */
+  unsaved?(why: string | null): void;
   /** Leave the editor: the page shown in the theme chosen, the chooser again. */
   done(): void;
 }

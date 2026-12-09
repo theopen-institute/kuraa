@@ -1,5 +1,5 @@
 // Typography for writing (docs/decisions/0274-typography-for-writing.md), step 2: a document's column holds about 66
-// (0557) characters of the face it is drawn in, in each face the theme editor offers, at a theme's smallest and largest text;
+// (0558) characters of the face it is drawn in, in each face the theme editor offers, at a theme's smallest and largest text;
 // its headings are in the face of its text. On a real document of some 7,400 words (fixtures/long-document.md: decisions
 // 0269 and 0254 as they were written, with their lists, quotes, links and code), never filler text.
 import { expect, test, type Page } from '@playwright/test';
@@ -62,7 +62,7 @@ const stackOf = (id: string) => BUNDLED_FACES.find((f) => f.id === id)!.stack;
 /** The system's serif, which a theme may name too. */
 const SYSTEM_SERIF = "'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
 
-test('a document’s column (0274): about 66 characters in each face (0557), at the smallest and largest text; headings in the text’s face', async ({ page }) => {
+test('a document’s column (0274): about 66 characters in each face (0558), at the smallest and largest text; headings in the text’s face', async ({ page }) => {
   const path = `runs/typography-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',
@@ -75,7 +75,7 @@ test('a document’s column (0274): about 66 characters in each face (0557), at 
   await expect(page.getByTestId('status')).toContainText('Connected');
   await expect(page.locator('.editor-prose > p').nth(20)).toBeVisible();
 
-  // Headings in the face of the text, a step above it (0557: a second level 1.25 times it, a third its size).
+  // Headings in the face of the text, a step above it (0558: a second level 1.25 times it, a third its size).
   const fonts = await page.evaluate(() => {
     const family = (sel: string) => getComputedStyle(document.querySelector(sel)!).fontFamily;
     const size = (sel: string) => parseFloat(getComputedStyle(document.querySelector(sel)!).fontSize);

@@ -153,7 +153,7 @@ const shortcuts = (v: unknown): Record<string, string> | undefined =>
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
-/** The theme you chose: a host's, one of your own or one that comes with the app (0557), with the theme then; or the app's own. */
+/** The theme you chose: a host's, one of your own or one that comes with the app (0558), with the theme then; or the app's own. */
 export type ThemeSetting = { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
 const themeSetting = (v: unknown): ThemeSetting | undefined => {
   if (!isObject(v)) return undefined;

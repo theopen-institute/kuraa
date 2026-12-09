@@ -1,4 +1,4 @@
-// Where the line being written sits on the screen (decision 0557).
+// Where the line being written sits on the screen (decision 0558).
 //
 // - While one types, it is never let into the bottom quarter of what the page shows: the page scrolls it up to there,
 //   where ProseMirror's own scrolling would leave it at the window's foot. A click never scrolls (ProseMirror scrolls

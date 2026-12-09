@@ -595,7 +595,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
-    // Where the line being written sits on the screen (caretPlace.ts, 0557): out of the bottom quarter, and kept where it is as the text is laid out anew.
+    // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
     const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;

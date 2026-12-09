@@ -1,4 +1,4 @@
-# 0557 · A page for writing: Literata, sizes from the text, the caret's line kept
+# 0558 · A page for writing: Literata, sizes from the text, the caret's line kept
 
 > Revises [0274](0274-typography-for-writing.md) (the default face, sizes and headings) and
 > [0302](0302-light-or-dark-chosen-fonts-the-themes.md) (the themes Kuraa offers); adds to

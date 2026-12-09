@@ -152,7 +152,7 @@ describe('legibility (0212)', () => {
     expect(themeProblem(theme)).toMatch(/"muted" \(#d0d0d0\) is too close to "bg"/);
   });
 
-  it('asks more of the text on the page than on a tint (0557): 7:1 on the page, 4.5:1 on code', () => {
+  it('asks more of the text on the page than on a tint (0558): 7:1 on the page, 4.5:1 on code', () => {
     const checks = legibility({ label: 'X', light: { text: '#6a6a6a' } }, 'light');
     const pair = (back: string) => checks.find((x) => x.fore === 'text' && x.back === back)!;
     expect(pair('bg')).toMatchObject({ least: 7, ok: false });

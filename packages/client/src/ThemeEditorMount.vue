@@ -12,7 +12,11 @@ import { S } from './strings.js';
 import { chooseTheme, chosenTheme, fontsOf, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
 
 const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();
-const emit = defineEmits<{ done: [] }>();
+const emit = defineEmits<{
+  done: [];
+  /** Changes the editor cannot keep, and why; null once none (0557): Settings' Done says so rather than leaving. */
+  unsaved: [why: string | null];
+}>();
 
 const el = useTemplateRef<HTMLElement>('el');
 let dispose: (() => void) | null = null;
@@ -61,6 +65,7 @@ onMounted(() => {
       chooseTheme(before);
       return Promise.resolve();
     },
+    unsaved: (why) => emit('unsaved', why),
     done: () => emit('done'),
   };
   try {

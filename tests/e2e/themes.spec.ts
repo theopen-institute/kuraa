@@ -263,7 +263,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
   }
 });
 
-test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Literata the default (0557); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Literata the default (0558); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -277,7 +277,7 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Lit
         expect(loaded, `${family} ${s}`).toBeGreaterThan(0);
       }
     }
-    // A document's text in Literata (0557), its code in Plex Mono, with the system's after each for what it lacks.
+    // A document's text in Literata (0558), its code in Plex Mono, with the system's after each for what it lacks.
     expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Literata, Charter, Iowan Old Style, Palatino Linotype, Georgia, serif');
     expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Face Plex Mono, ui-monospace/);
 
@@ -288,6 +288,51 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Lit
     await expect(page.getByTestId('settings-face')).toHaveCount(0);
     await page.getByTestId('theme-choice').selectOption({ label: 'Sepia' });
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
+  } finally {
+    await hub.close();
+  }
+});
+
+test('Done with changes the theme editor cannot keep (0557): stays, says why by Done; fixed, said no more; discarded, the version saved last kept', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
+    const editor = page.getByTestId('theme-editor');
+    await editor.getByTestId('theme-editor-name').fill('Plum');
+    await editor.getByTestId('theme-editor-hex-accent').fill('#7a1f5c');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+
+    // Too hard to read: not saved; Done stays, at You, saying why beside a way out.
+    await editor.getByTestId('theme-editor-scheme-dark').click();
+    await editor.getByTestId('theme-editor-hex-muted').fill('#333333');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet');
+    await page.getByTestId('settings-close').click();
+    const unsaved = page.getByTestId('settings-theme-unsaved');
+    await expect(unsaved).toContainText('Your latest changes to the theme are not saved: its dark "muted" (#333333) is too close to "bg"');
+    await expect(editor).toBeVisible();
+    await expect(page.getByTestId('settings-discard')).toBeVisible();
+    // Made readable: kept, and said no more.
+    await editor.getByTestId('theme-editor-hex-muted').fill('#a0a09a');
+    await expect(unsaved).toHaveCount(0);
+    const keptMuted = () => page.evaluate(() => (JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { dark?: Record<string, string> } }[])[0]?.theme.dark?.muted);
+    await expect.poll(keptMuted).toBe('#a0a09a');
+
+    // Unreadable again, and discarded: Settings closed, the version saved last kept.
+    await editor.getByTestId('theme-editor-hex-muted').fill('#333333');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet');
+    await page.getByTestId('settings-close').click();
+    await expect(unsaved).toBeVisible();
+    await page.getByTestId('settings-discard').click();
+    await expect(editor).toBeHidden();
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { label: string; light?: Record<string, string>; dark?: Record<string, string> } }[]);
+    expect(kept.map((t) => t.theme.label)).toEqual(['Plum']);
+    expect(kept[0]!.theme.light?.accent).toBe('#7a1f5c');
+    expect(kept[0]!.theme.dark?.muted).toBe('#a0a09a');
   } finally {
     await hub.close();
   }
@@ -357,7 +402,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await editor.getByTestId('theme-editor-name').fill('Reading');
     const serif = editor.getByTestId('theme-editor-face-serif');
     const offered = (f: string) => editor.getByTestId(`theme-editor-face-${f}`).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    // As it starts, the app's own: Literata (0557). Every face for a document's text; only the monospaced for its code, only
+    // As it starts, the app's own: Literata (0558). Every face for a document's text; only the monospaced for its code, only
     // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
     await expect(serif).toHaveValue('literata');
     expect(await offered('serif')).toHaveLength(12);

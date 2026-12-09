@@ -354,6 +354,13 @@ function stepsChanged() {
   const first = steps.first;
   canRevert.value = !!first && (first.draft !== JSON.stringify(draft) || !sameFonts(first.fonts, fontBytes.value));
 }
+/**
+ * Changes it cannot keep, and why: what "Not saved yet" says below. The core told as it changes, so that Settings' Done
+ * says so rather than leaving without them (0557); none once the editor is gone.
+ */
+const unsavedWhy = computed(() => saveProblem.value ?? (problem.value && canRevert.value ? problem.value : null));
+watch(unsavedWhy, (why) => props.ctx.unsaved?.(why), { immediate: true });
+onBeforeUnmount(() => props.ctx.unsaved?.(null));
 /** A state shown again: the draft and its fonts as they were, what was half typed forgotten. */
 function show(s: State) {
   const d = JSON.parse(s.draft) as Draft;
@@ -641,7 +648,7 @@ function saveToFile() {
     </section>
 
     <!-- What it starts from is not said to be wrong (a new theme gives nothing yet): only once something is changed. -->
-    <p v-if="(problem && canRevert) || saveProblem" class="theme-editor-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(saveProblem ?? problem!, saved || !!ctx.start.own) }}</p>
+    <p v-if="unsavedWhy" class="theme-editor-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(unsavedWhy, saved || !!ctx.start.own) }}</p>
     <p v-else class="menu-facts theme-editor-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : saved ? S.saved : S.asYouGo }}</p>
     <div class="menu-actions">
       <button type="button" :disabled="!canUndo" :title="S.undoAbout" data-testid="theme-editor-undo" @click="undo">{{ S.undo }}</button>

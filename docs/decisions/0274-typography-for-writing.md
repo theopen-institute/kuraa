@@ -3,7 +3,7 @@
 Adds to [0212](0212-theming.md) (a theme's fonts and a document's sizes), [0120](0120-composition-mode.md)
 (composition mode) and [0080](0080-tester-fixes.md) (no ligatures while writing).
 
-**Status: going ahead; steps 1 to 8 built; the default face, sizes and headings revised by [0557](0557-a-page-for-writing.md)** (Literata the default, Plex Mono its code's and Kuraa Draft's) (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document’s language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view’s markup; the rich view’s marks, a theme’s choice; eight more faces for writing and reading, in Settings › You and the theme editor; one's own fonts as TTF or OTF, and as a document's font; a title font for titles and headings).
+**Status: going ahead; steps 1 to 8 built; the default face, sizes and headings revised by [0558](0558-a-page-for-writing.md)** (Literata the default, Plex Mono its code's and Kuraa Draft's) (the faces, IBM Plex Mono the default; the column in characters, sizes and headings; a document’s language and direction; smart punctuation; old-style figures and hanging punctuation; the Source view’s markup; the rich view’s marks, a theme’s choice; eight more faces for writing and reading, in Settings › You and the theme editor; one's own fonts as TTF or OTF, and as a document's font; a title font for titles and headings).
 
 The owner: *"I want to devote significant resources into building worldclass typography for the editor."* With it, a
 brief written for any writing app: iA Writer's fonts (Duo the default, Quattro, Mono), a column of about 64

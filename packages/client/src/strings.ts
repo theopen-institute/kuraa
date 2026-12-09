@@ -1893,7 +1893,7 @@ export const S = {
     about: 'The app’s colours and fonts, in this browser, for you only. A theme cannot run anything, so any theme is safe to add.',
     label: 'Theme',
     own: 'Kuraa’s own',
-    /** The themes that come with Kuraa beside its own (0557): its document's face and sizes, the app's colours. */
+    /** The themes that come with Kuraa beside its own (0558): its document's face and sizes, the app's colours. */
     kuraaSans: 'Kuraa Sans',
     kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',
     kuraaDraft: 'Kuraa Draft',
@@ -2049,6 +2049,8 @@ export const S = {
     applying: 'Applying…',
     /** Closing was refused (a value not valid): closes, keeping nothing not saved yet. */
     discard: 'Discard changes',
+    /** Closing was refused: the theme editor has changes it cannot keep (0557), and why. */
+    themeUnsaved: (why: string) => `Your latest changes to the theme are not saved: ${why}. Change that, or discard them.`,
     fromFlag: (flag: string) => `Set by ${flag} on the command line.`,
     whereNew: 'Where new workspaces go',
     whereData: 'Where packages and tools are kept',

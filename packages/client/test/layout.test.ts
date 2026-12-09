@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192, 0489): a tree of splits and groups of tabs, each tab with its way back; panes
 // split either way or along an edge of the whole area, moved whole, swapped, and each kept room enough.
 import { describe, expect, it } from 'vitest';
-import { activate, beside, canGo, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, isSplit, join, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, swap, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, swap, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -625,6 +625,8 @@ describe('peeks over the panes (0490)', () => {
     const l = peek(l0, file('b.md'), 'side');
     expect(l.peek).toEqual({ group: l.active, how: 'side', from });
     expect(groupOrder(l)).toEqual([from]);
+    // Shown all the same: who may change its file is asked as a pane's is (else a shared workspace's peek stayed read-only).
+    expect(groupsShown(l)).toEqual([from, l.active]);
     expect(Object.keys(place(l).groups)).toEqual([from]);
     expect(shownPath(l)).toBe('b.md');
     expect(shownPath(l, from)).toBe('a.md');
@@ -633,6 +635,7 @@ describe('peeks over the panes (0490)', () => {
     expect(closed.peek).toBeUndefined();
     expect(closed.active).toBe(from);
     expect(Object.keys(closed.groups)).toEqual([from]);
+    expect(groupsShown(closed)).toEqual([from]);
   });
 
   it('opens what is peeked again in the same peek, its way back kept, shown as said', () => {

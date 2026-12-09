@@ -237,6 +237,8 @@ test('a plain click in a link puts the cursor there and shows where it goes besi
 test('Settings › Components saves the Pandoc filter for rendering outside Kuraa', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
   await openComponents(page);
+  // On Links' page (0585): its settings for the workspace.
+  await page.getByTestId('open-component-links').click();
   const download = page.waitForEvent('download');
   await page.getByTestId('links-save-filter').click();
   const file = await download;

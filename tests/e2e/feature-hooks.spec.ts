@@ -272,6 +272,8 @@ test('Running code: the session in the document’s menu, and Packages over Sett
   await page.keyboard.press('Escape');
 
   await openComponents(page);
+  // On Running code's page (0585): its settings for the workspace.
+  await page.getByTestId('open-component-code').click();
   await page.getByTestId('settings-packages').click();
   const dialog = page.getByTestId('packages');
   // Its title (a section below it is headed too once the workspace has packages).

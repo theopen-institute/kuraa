@@ -1617,6 +1617,26 @@ export const S = {
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
     featureSettingsYouKept: 'For you alone, on every device of yours.',
+    /** A component's page (0585, step 2): everything about it, each level it is switched at with who decides. */
+    page: {
+      open: (label: string) => `${label}: where it is on, and its settings`,
+      partOf: 'Part of',
+      withIt: 'With it',
+      whereOn: 'Where it is on',
+      settings: 'Settings',
+      keys: 'Your keys',
+      thisComputer: 'On this computer',
+      noLevel: 'Nothing switches it: it is on wherever this host has it.',
+      everyWorkspace: 'in every workspace',
+      thisDevice: 'This device',
+      thisDeviceWho: 'here only',
+      setByWorkspace: (workspace: string) => `Set by whoever may change “${workspace}”’s settings.`,
+      shownOnceOn: (workspace: string) => `Shown or hidden for you once it is on for “${workspace}”.`,
+      notInUse: 'Any settings it has show here once it is on.',
+      deviceSettings: 'Its settings for this device are in Settings › Host.',
+      toHost: 'Host ›',
+      hostDecides: 'Which components this host has is decided by whoever runs it.',
+    },
     /** The tabs (0201, step 1b): who decides. */
     tiersLabel: 'Who decides',
     tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
@@ -1648,8 +1668,6 @@ export const S = {
     onForYou: (label: string) => `${label} · on for you`,
     /** Where a feature is switched (0417 §10), said in the Host tab beside one not switched for a workspace. */
     scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › Host.' } as Record<'person' | 'device', string>,
-    /** The host's features by where each is switched (0427), a heading over each. */
-    scopes: { workspace: 'For a workspace', person: 'For each person', device: 'For each device' } as Record<'workspace' | 'person' | 'device', string>,
     /** What a feature contributes to running code (0427 §6), said in its row where the host lists it. */
     gives: {
       engine: (label: string, on: boolean) => `Runs ${label} code${on ? '' : ' (not on this host)'}.`,
@@ -1701,8 +1719,6 @@ export const S = {
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
-    /** A feature's credential (0417's credentials step), opened from its row in You: 'Your access key'. */
-    featureKey: (label: string) => `Your ${lowered(label)}`,
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     /** Shown to whoever may not change the host's settings. */
     setBy: 'Whoever runs the host decides which components it has, and what it lets code do.',
@@ -1713,6 +1729,8 @@ export const S = {
     noEnvironment: 'No environment is loaded, so no code runs here.',
     files: (ext: string) => `${ext} files`,
     blockLanguages: (languages: string[]) => `${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks`,
+    /** A feature's block renderers, said in its row (0585). */
+    draws: (languages: string[]) => `Draws ${languages.map((l) => `\`\`\`${l}`).join(', ')} blocks.`,
     toolsOff: 'Downloading tools is off in this host’s settings.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,

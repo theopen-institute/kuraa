@@ -17,7 +17,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
 import type { EditorView } from 'prosemirror-view';
-import { SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
+import { POINTS as EDITOR_POINTS, SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
 import { shallowRef, watch } from 'vue';
 
 /**
@@ -392,6 +392,35 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     const needed = platformNeeds(s.points);
     const lacks = part ? platformLacks(needed, platform).map((name) => (platformServiceOf(`platform.${name}`) && platform.has(name as PlatformServiceName) ? `${platformServiceLabel(name)} ${needed[`platform.${name}`]}` : platformServiceLabel(name))) : [];
     out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
+  }
+  return out;
+}
+
+/** The editor's feature (0423): the owner of the editor's points, as a point's id begins with its owner's. */
+const EDITOR_FEATURE = Object.keys(EDITOR_POINTS)[0]!.split('.')[0]!;
+
+/**
+ * Which feature each part serves (0585, step 1): a feature is a part of another when that is the one feature here it is
+ * nothing without (`requires`, 0146), the editor left out as the shell is: drawing in the editor is where a feature
+ * shows, not what it belongs to. Zotero is Reference libraries' (`references.sources`), Kokoro Read aloud's, Comments
+ * Annotations'. A part of a part is given the first that is not one; a loop folds nothing.
+ */
+export function partsOf(status: readonly FeatureStatus[]): Map<string, string> {
+  const here = new Set(status.map((s) => s.id));
+  const direct = new Map<string, string>();
+  for (const s of status) {
+    const served = [...new Set((s.requires ?? []).filter((r) => r && r !== s.id && r !== EDITOR_FEATURE && here.has(r)))];
+    if (served.length === 1) direct.set(s.id, served[0]!);
+  }
+  const out = new Map<string, string>();
+  for (const id of direct.keys()) {
+    const seen = new Set([id]);
+    let top = direct.get(id)!;
+    while (direct.has(top) && !seen.has(top)) {
+      seen.add(top);
+      top = direct.get(top)!;
+    }
+    if (!seen.has(top)) out.set(id, top);
   }
   return out;
 }

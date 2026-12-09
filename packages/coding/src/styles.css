@@ -43,3 +43,11 @@
 .coding-shown-begin { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
 .coding-shown-begin:hover, .coding-shown-begin:focus-visible { color: inherit; border-color: var(--muted, #888); }
 .coding-shown-row .coding-top-code { box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+/* A tag in the text (0584): marked where it is, a code to be made from it when clicked; the code box's row of where. */
+.coding-hashtag { color: var(--muted, #666); background: color-mix(in srgb, var(--muted, #888) 10%, transparent); border-radius: 4px; padding: 0 2px; cursor: pointer; }
+.coding-hashtag:hover { color: var(--text, inherit); background: color-mix(in srgb, var(--accent, #c08a00) 16%, transparent); }
+.coding-codebox-places { display: flex; align-items: center; gap: 4px; padding: 2px 6px 4px; }
+.coding-codebox-places-label { color: var(--muted, #666); font-size: 12px; margin-right: 2px; }
+.coding-codebox-place { cursor: pointer; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border, #ddd); background: none; color: var(--muted, #666); font: 12px/1.6 var(--font, system-ui); }
+.coding-codebox-place.coding-selected { border-color: var(--accent, #c08a00); color: inherit; background: color-mix(in srgb, var(--accent, #c08a00) 12%, transparent); }
+.coding-codebox-place:disabled { opacity: 0.45; cursor: default; }

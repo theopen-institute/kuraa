@@ -188,7 +188,7 @@ test('header art’s Unsplash key is entered in Settings, where the picker sends
     await page.getByTestId('cover-change').click();
     await page.getByTestId('cover-tab-unsplash').click();
     await page.getByTestId('unsplash-enter-key').click();
-    const panel = page.getByTestId('subpanel-feature-key:features.cover/unsplash');
+    const panel = page.getByTestId('credential:features.cover/unsplash');
     await expect(panel).toBeVisible();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Header art');
     // Checked as it is entered, by Header art's declaration, before Unsplash is asked.

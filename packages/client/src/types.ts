@@ -38,9 +38,10 @@ export interface AppProps {
   manifests?: readonly { readonly id: string }[];
   /**
    * Block renderers the shell has (0196, step 12; 0242): a fenced block whose language one claims is drawn by it.
-   * Each is taken as a component's is, before any component's (the first to claim a language keeps it).
+   * Each is taken as a component's is, before any component's (the first to claim a language keeps it). One the shell
+   * carries for a component (Mermaid's, DAGitty's) names it, so Settings › Components says it with that component (0585).
    */
-  blocks?: BlockRenderer[];
+  blocks?: (BlockRenderer | { renderer: BlockRenderer; component: string })[];
 }
 
 export interface Notice {

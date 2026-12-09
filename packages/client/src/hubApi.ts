@@ -110,6 +110,25 @@ export interface YourWorkspace {
   backups?: string[];
 }
 
+/** What a browser signed in to a server may open of your settings' sealed part (0583), as the seat gives it. */
+export interface SealedForBrowser {
+  /** The settings key sealed with now, by its id; null where none is said yet. */
+  current: string | null;
+  /** The settings key sealed to each of this browser's keys (to its box key), by key, with the id of the key sealed. */
+  sealedFor: Record<string, { id: string; sealed: string }>;
+  /** Each of this browser's keys' box key, as your settings say it. */
+  boxes: Record<string, string>;
+  /** Your workspaces as stored: each one's entry sealed (null: out of it), and each holder's, sealed, with when. */
+  workspaces: Record<string, { sealed: string | null; holders: { key: string; sealed: string | null; at: number }[] }>;
+  /** The workspaces the seat holds, by their own ids. */
+  held: string[];
+  /**
+   * The workspaces the seat holds that you are in, as your computers say theirs in your settings (0583): each one's
+   * entry (what it is copied by, and its name), the seat's device key and name in it, and its signing key.
+   */
+  holding: { workspace: { id: string }; name: string; key: string; device: string; signer?: string }[];
+}
+
 /** Your workspaces offered here, with how far this device has heard from your others (0461). */
 export interface YoursNow {
   workspaces: YourWorkspace[];
@@ -438,10 +457,32 @@ export class HubApi extends HostApi {
   async askYours(): Promise<YoursNow> {
     return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours/ask', { method: 'POST' }));
   }
-  /** One of them copied to this computer (0376), from a computer of yours that holds it: answers once it is here. */
-  /** One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445). */
-  async openYours(id: string): Promise<HubWorkspace & { backup?: string }> {
-    const r = await this.json<{ workspace: HubWorkspace; backup?: string }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST' });
+  /**
+   * In a browser signed in to a server (0583): what this browser may open of your settings' sealed part, as the seat
+   * keeps it (it cannot open it): the settings key sealed with now, what is sealed to this browser's keys, their box
+   * keys said, your workspaces as stored, and the workspaces the seat holds.
+   */
+  youSealed(): Promise<SealedForBrowser> {
+    return this.json<SealedForBrowser>('/hub/api/you/sealed');
+  }
+  /** This browser's box key said in your settings (0583), signed by its present key, for your computers to seal to. */
+  async sayBox(said: { key: string; box: string; proof: string }): Promise<void> {
+    await this.json('/hub/api/you/box', { method: 'POST', body: JSON.stringify(said) });
+  }
+  /** What this browser sealed of the workspaces its seat holds (0583), for the seat to say in your settings, as a computer of yours says its own. */
+  async noteHeld(change: { workspaces: Record<string, string>; holders: { id: string; key: string; sealed: string }[] }): Promise<void> {
+    await this.json('/hub/api/yours/noted', { method: 'POST', body: JSON.stringify(change) });
+  }
+  /** Your workspaces as this browser opened them (0583), by name and where: listed by the seat, as your computers' answer is. */
+  async giveOpened(workspaces: YourWorkspace[]): Promise<YoursNow> {
+    return yoursNowOf(await this.json<Partial<YoursNow> & { workspaces: YourWorkspace[] }>('/hub/api/yours/opened', { method: 'POST', body: JSON.stringify({ workspaces: workspaces.map(({ id, name, on }) => ({ id, name, on })) }) }));
+  }
+  /**
+   * One of your workspaces copied here (0376); `backup`: the backup it was copied from, where it was (0445). `entry`:
+   * what it is copied by, where this browser opened it (0583), so the seat need not ask your computers for it.
+   */
+  async openYours(id: string, entry?: unknown): Promise<HubWorkspace & { backup?: string }> {
+    const r = await this.json<{ workspace: HubWorkspace; backup?: string }>(`/hub/api/yours/${encodeURIComponent(id)}`, { method: 'POST', ...(entry ? { body: JSON.stringify({ entry }) } : {}) });
     return r.backup ? { ...r.workspace, backup: r.backup } : r.workspace;
   }
 

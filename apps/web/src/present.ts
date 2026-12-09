@@ -5,8 +5,9 @@
 // alone. Opened keys are kept in this page's memory for a few minutes, so several changes in a row ask once; never
 // in the browser's storage beyond this tab.
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { unhex } from './bytes.js';
+import { hex, unhex } from './bytes.js';
 import { isUnsealed, keyFromSecret, sealingKey, sign, unlock, unseal, type KeyHex, type Sealed, type Unsealed } from './identity.js';
+import { boxOf, boxSaid, openSealedTo } from './browserBox.js';
 
 /** How long opened keys are kept in the page's memory. */
 const KEPT_MS = 5 * 60_000;
@@ -76,4 +77,22 @@ export async function signPresentQuietly(messages: Record<string, string>): Prom
   const message = key && messages[key.publicKey];
   if (!key || !message) return null;
   return { key: key.publicKey, signature: await sign(unhex(message), key) };
+}
+
+/**
+ * This browser's box key (0583), made from its present key, as your settings are to say it: opened by the passkey;
+ * `quiet`, only where no passkey is needed for it (null where it is).
+ */
+export async function presentBox(quiet = false): Promise<{ key: string; box: string; proof: string } | null> {
+  const key = await presentKey(quiet);
+  return key && boxSaid(key);
+}
+
+/** Your settings key as your computers sealed it to this browser's box (0583), hex; null where none sealed opens here (or, `quiet`, a passkey is needed). */
+export async function openSettingsKey(sealedFor: Record<string, string>, quiet = false): Promise<string | null> {
+  const key = await presentKey(quiet);
+  if (!key) return null;
+  const sealed = sealedFor[key.publicKey];
+  const opened = sealed ? openSealedTo(boxOf(key), sealed) : null;
+  return opened?.length === 32 ? hex(opened) : null;
 }

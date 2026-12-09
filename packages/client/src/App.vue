@@ -50,6 +50,7 @@ import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
+import { useYoursOpener } from './openedYours.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
@@ -111,7 +112,10 @@ const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, for
 // What the device offers, for what the app draws (0369: `usePlatform()`).
 provide(PLATFORM_KEY, () => props.shell.platform ?? NO_PLATFORM);
 // The shell's block renderers (0242), taken as a component's are, before any component's.
-for (const r of props.blocks ?? []) addBlockRenderer(r, null);
+for (const b of props.blocks ?? []) {
+  if ('renderer' in b) addBlockRenderer(b.renderer, b.component);
+  else addBlockRenderer(b, null);
+}
 
 
 // Class instances (the registry, the API, the runner, document types) are held
@@ -908,6 +912,11 @@ const you = useYou({
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
 // here sent as a setting of yours; your themes kept in your settings' store, this browser keeping a copy.
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
+// In a browser signed in to a server, your settings' sealed part opened here (0583), by its present key's box.
+{
+  const signed = props.shell.signedIn;
+  useYoursOpener(signed?.presentBox && signed.openSettingsKey ? { presentBox: signed.presentBox, openSettingsKey: signed.openSettingsKey } : null);
+}
 // Only read there (0582): your themes stay this browser's, as where your settings are not kept.
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
   void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts, draft, base) => api.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);

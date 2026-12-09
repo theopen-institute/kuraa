@@ -42,12 +42,12 @@ export interface ContextItem {
   adds?: boolean;
   /**
    * How what it is stands, as a small icon right after its words, saying what when pointed at (0480: the devices a
-   * workspace is copied from, offline; 0561: `syncing`, turning, a workspace opening or copied here, and how far). Not
+   * workspace is copied from, offline; 0562: `syncing`, turning, a workspace opening or copied here, and how far). Not
    * to be pressed: the item is.
    */
   status?: { icon: 'offline' | 'syncing'; label: string; testid?: string };
   /**
-   * Not ready yet (0561: a workspace opening or being copied here): greyed as one not to be chosen is, yet it can be,
+   * Not ready yet (0562: a workspace opening or being copied here): greyed as one not to be chosen is, yet it can be,
    * and is done once ready.
    */
   pending?: boolean;
@@ -92,7 +92,7 @@ const giveBack = () => {
 /**
  * Drawn another way where a feature in use draws the page's menus (0369, step 4: the System pop-up menus, the
  * system's own): told which was chosen, it is done as here. Not one with icons on its rows, nor one with an icon turning
- * (0561), which only the page draws; the page's own where the other way fails.
+ * (0562), which only the page draws; the page's own where the other way fails.
  */
 const drawn = props.items.some((i) => i.icons?.length || i.status?.icon === 'syncing')
   ? null

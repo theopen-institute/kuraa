@@ -10,7 +10,7 @@
 // (workspaceSync.ts), its own items (`more`: the person's views, 0429) below these,
 // apart, and Settings… at their foot, with them (0429, in place of the sidebar's ⚙).
 // A host of one folder shows just that one. A workspace still opening, or being copied here, is greyed with a turning
-// sync icon after its name (0561), which says when pointed at how it goes (finding your other device, connecting, how
+// sync icon after its name (0562), which says when pointed at how it goes (finding your other device, connecting, how
 // far: 0534), the menu keeping its width; chosen, it opens once ready (0103). One whose folder a cloud storage service
 // keeps says which (0103).
 // Below the workspaces, in the same group (0500: no divider between them, through Add a workspace…), those you are in
@@ -91,7 +91,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     ...s.workspaces.map((w) => {
       const icons = w.error ? [] : warning(w);
       const keys = s.keyOf?.(w);
-      // Not ready yet (0561): greyed, its step said by a turning sync icon when pointed at.
+      // Not ready yet (0562): greyed, its step said by a turning sync icon when pointed at.
       const pending = !w.error && (w.copy || w.opening)
         ? w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : S.workspaceSwitcher.opening
         : null;

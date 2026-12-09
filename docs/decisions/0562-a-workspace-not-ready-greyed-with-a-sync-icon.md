@@ -1,4 +1,4 @@
-# 0561 · A workspace not ready, greyed with a sync icon
+# 0562 · A workspace not ready, greyed with a sync icon
 
 > Revises [0534](0534-adding-a-workspace-says-how-it-goes.md) (a copy's step said in the workspaces' menu) and
 > [0103](0103-workspaces-out-of-cloud-folders.md)'s *(opening…)*.

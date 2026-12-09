@@ -53,7 +53,7 @@ While one is being copied here, or is still opening, the menu shows it greyed, w
 name; pointed at, the icon says how it goes: *Finding your other device…*, *Connecting…*, *Downloading 45%, 12.3 MiB…*,
 then *Opening…*. Chosen, it opens once ready. The notice at the foot of the window says the same
 ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md),
-[0561](../decisions/0561-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
+[0562](../decisions/0562-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
 copy stops only once nothing has come for five minutes.
 
 In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),

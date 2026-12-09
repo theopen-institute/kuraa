@@ -686,7 +686,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-count { font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
 /* A colour an item stands for (0417: a pen's), as a dot before its words. */
 .context-menu .context-status { display: inline-flex; margin-left: var(--sp-6); color: var(--muted); vertical-align: -2px; }
-/* Not ready yet (0561: a workspace opening or copied here): greyed as a disabled item is, its sync icon turning. */
+/* Not ready yet (0562: a workspace opening or copied here): greyed as a disabled item is, its sync icon turning. */
 .context-menu button.pending { opacity: 0.45; }
 .context-menu .context-status.spinning svg { animation: spin 1.2s linear infinite; }
 .context-menu .context-swatch { display: inline-block; width: 12px; height: 12px; margin-right: var(--sp-6); border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 1px var(--border); }

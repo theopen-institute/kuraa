@@ -34,7 +34,7 @@ function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewher
 }
 
 describe('the workspaces menu', () => {
-  it('greys one opening or copied here, its name alone, a turning sync icon saying how it goes (0561, 0534)', () => {
+  it('greys one opening or copied here, its name alone, a turning sync icon saying how it goes (0562, 0534)', () => {
     const act: WorkspaceMenuActions = { switch: () => undefined, add: () => undefined, trouble: () => undefined, openHere: () => undefined };
     const item = (copy?: JoinStatus, opening = true) => workspaceMenuItems({
       workspaces: [{ id: 'ipq', name: 'IPQ', peers: true, opening, ...(copy ? { copy } : {}) }],

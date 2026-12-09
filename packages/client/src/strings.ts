@@ -2077,7 +2077,7 @@ export const S = {
     cannotOpen: ' (cannot open)',
     /**
      * Still opening (0103), or being copied here (0376, 0467) by its step: what its turning sync icon says when pointed
-     * at (0561, in place of words after its name, 0534), so a copy that takes a while is seen to go on, or to wait for
+     * at (0562, in place of words after its name, 0534), so a copy that takes a while is seen to go on, or to wait for
      * your other device.
      */
     opening: 'Opening…',

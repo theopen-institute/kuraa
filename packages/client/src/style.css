@@ -178,7 +178,8 @@ pre { font-weight: var(--mono-weight); }
 @media (pointer: coarse) { .app { --row-h: 52px; } }
 .window-row { flex: none; display: flex; height: var(--row-h); background: var(--surface); border-bottom: 1px solid var(--border); user-select: none; -webkit-user-select: none; }
 .window-row-start { display: flex; align-items: center; gap: var(--sp-6); flex: none; box-sizing: border-box; min-width: 0; padding: 0 var(--sp-8); }
-.window-row-buttons { flex: none; width: 62px; }
+/* The window's buttons' room (0514, 0568): 16px in, 60px wide on macOS 27, after the start's 8px. */
+.window-row-buttons { flex: none; width: 70px; }
 /* What waits for the person (an update): quiet, only while there is something. */
 .window-row-sign { display: inline-flex; align-items: center; gap: var(--sp-6); max-width: 100%; height: 24px; padding: 0 var(--sp-10); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--surface); color: var(--text); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .window-row-sign svg { flex: none; color: var(--muted); }

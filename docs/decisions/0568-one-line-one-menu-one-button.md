@@ -10,14 +10,16 @@ buttons; changes [0156](0156-the-sidebars-header.md)'s ▾ and [0232](0232-the-v
 > one. When there's only a single user active, show ...; when multiple are active, show the monogram. Both open the
 > same menu."*
 
-**Status: built.** The window buttons' new place is worked out from the owner's screenshot and tao's code, not yet
-seen in the built app.
+**Status: built.** The window's buttons first by a y of 29, which the owner's next screenshot showed had moved nothing;
+then placed by the app itself (below).
 
 ## Where it stood
 
-On a Mac the window's three buttons were placed by `traffic_light_position(16, 15)`, meant to centre them on the 44px
-top line. tao makes the title bar's box the buttons' height plus that y and AppKit centres the buttons in it, so their
-middle came out about 15px down, while the workspace's name, the pane's ‹ › and the formatting bar have theirs at 22px.
+On a Mac the window's three buttons were to be placed by the window builder's `traffic_light_position(16, 15)`, meant
+to centre them on the 44px top line. Their middle came out 16px down, where AppKit keeps them, while the workspace's
+name, the pane's ‹ › and the formatting bar have theirs at 22px. That position is wry's: it is applied when the window
+is made and again only when a view behind the page redraws, which it all but never does, while AppKit puts the buttons
+back each time the window's title changes, and the page sets it on each document opened.
 Under the sidebar's top line ＋ had a ▾ beside it, its menu (a file of another kind, a folder, what the views add); the
 view's name, 12px and quiet, was a menu of the views only where the workspace had several. Where several people were
 signed in, the page's top right had ⋯ and, after it, the monogram of whose window it is, opening Settings › You.
@@ -26,8 +28,13 @@ signed in, the page's top right had ⋯ and, after it, the monogram of whose win
 
 ### The window's buttons on the top line's middle
 
-A Mac's buttons are centred on the line the rest of the top is centred on, 22px down: y 29, which makes the title
-bar's box the row's 44px. This is how a Mac's own windows with a toolbar place them (Finder, Notes, Mail: the buttons
+A Mac's buttons are centred on the line the rest of the top is centred on, 22px down, 16px in. The app places them
+itself (`window_buttons.rs`): when the window is made, after each title it is given, and as it is resized, goes in and
+out of full screen, comes forward or goes back, or changes its appearance. AppKit keeps the buttons' distance from the
+foot of the title bar's box, so that box is made as tall as puts their middle 22pt below the window's top (measured on
+macOS 27: 38pt), and `traffic_light_position` is no longer given. On macOS 27 the three buttons are 23pt apart, not 20, so they
+end 76pt in; the room left for them on the top line is 88px (76px before, under 0565), the workspace's name 12px clear
+of them, as the owner asked, and the row's room for them 70px after its 8px. This is how a Mac's own windows with a toolbar place them (Finder, Notes, Mail: the buttons
 in the middle of the toolbar's height), so it is the platform's look, not a departure from it. The strip a page with no
 row of its own is moved below (bridge.ts) is 44px for the same reason (28px before), so the buttons stay inside it.
 
@@ -57,7 +64,7 @@ the formatting bar moved left) is gone.
 
 ## Consequences
 
-- `desktop.rs`: `traffic_light_position(16, 29)`; `bridge.ts`'s strip 44px.
+- `window_buttons.rs`, called from `desktop.rs` and `people.rs`; no `traffic_light_position`; `bridge.ts`'s strip 44px.
 - `SidebarLayout.vue`: the view's name a menu wherever there are views to choose or something to make
   (`sidebar-views`); no `new-menu-more`. `page-kit`'s `shell.surfaces` 2.3.
 - `PaneGroup.vue`, `WindowRow.vue`: ⋯ or the monogram (`window-person`), not both.

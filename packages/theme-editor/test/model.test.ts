@@ -20,6 +20,10 @@ describe('the theme editor', () => {
     expect(draftOf(sepia).marks).toBe(false);
     // A title font (0274, step 8), kept as the theme says.
     expect(themeOf(draftOf({ ...sepia, fonts: { ...sepia.fonts, title: 'Inter, sans-serif' } })).fonts).toMatchObject({ title: 'Inter, sans-serif' });
+    // A face's axes (0561), kept as the theme says; a font's left out where it sets none, and those it may not give.
+    const casual: Theme = { ...sepia, axes: { serif: { CASL: 1, wght: 380 }, mono: { MONO: 1 } } };
+    expect(themeOf(draftOf(casual))).toEqual(casual);
+    expect(themeOf({ ...draftOf(sepia), axes: { serif: {}, mono: { slnt: -10 } } })).not.toHaveProperty('axes');
   });
 
   it('writes only what it gives: a scheme left as Kuraa’s, an empty description, a blank font are left out', () => {

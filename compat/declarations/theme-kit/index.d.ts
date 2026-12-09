@@ -1,6 +1,6 @@
 /** theme-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.theme': "1.10";
+    readonly 'kuraa.theme': "1.11";
     readonly 'kuraa.style': "1.0";
     readonly 'kuraa.export-style': "1.0";
 }>;
@@ -32,7 +32,8 @@ declare const TRANSLATIONS: readonly {
  * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
  * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
  * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0558): `doc-paragraph`,
- * the space between a document's paragraphs, in em of its text.
+ * the space between a document's paragraphs, in em of its text. 1.11 (0561): `axes`, the settings of a variable face's
+ * axes for each font (a weight, Recursive's casual, cursive and monospace).
  */
 declare const THEME_API_VERSION: number;
 declare const THEME_API_MINOR: number;
@@ -67,6 +68,22 @@ declare const DEFAULT_COLOURS: {
 };
 /** The kinds of face Kuraa bundles: monospaced, for writing and code; serif and sans serif, for reading. */
 type FaceKind = 'mono' | 'serif' | 'sans';
+/**
+ * An axis of a variable face Kuraa bundles (0561) that a theme may set: its weight (`wght`), or one of the face's own,
+ * whose tags are capitals (`CASL`). Not its slant or italic, which are a document's italics, nor its optical size or
+ * width, which the page sets as it draws.
+ * @since kuraa.theme 1.11
+ */
+interface FaceAxis {
+    /** Its tag in the font: `wght`, `CASL`. */
+    tag: string;
+    /** The values it takes. */
+    least: number;
+    most: number;
+    /** Its value where a theme says nothing. */
+    default: number;
+    step: number;
+}
 /** A face Kuraa bundles (0274): its name for people, the family the page loads it as, and its list of fonts. */
 interface BundledFace {
     /** Its id among the theme editor's choices. */
@@ -78,18 +95,25 @@ interface BundledFace {
     kind: FaceKind;
     /** The page's font list for it: the face, then the system's of its kind for what it lacks. */
     stack: string;
+    /** The axes a theme may set where it is chosen, a variable face's (0561). @since kuraa.theme 1.11 */
+    axes?: readonly FaceAxis[];
+    /**
+     * What its axes are set to where it is chosen under this name (0561): Recursive Mono is Recursive with `MONO` at 1, one
+     * family offered twice, among the monospaced faces and the sans serifs. @since kuraa.theme 1.11
+     */
+    preset?: Readonly<Record<string, number>>;
 }
 /** What each kind falls back to: the system's own, for the letters a face lacks. */
 declare const FACE_FALLBACKS: Record<FaceKind, string>;
 /**
  * The faces Kuraa bundles (0274): Literata, a document's default (0558); IBM Plex Mono, its code's; faces for writing and reading
- * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
+ * known for their clarity, chosen by the owner (step 8); Drafting Mono and Recursive, its axes set by a theme (0561). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
  * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
  */
 declare const BUNDLED_FACES: readonly BundledFace[];
-/** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
+/** The families of the faces Kuraa bundles, each once: a font a theme brings may not be loaded under one of them. */
 declare const BUNDLED_FONTS: readonly string[];
 /**
  * The app's own fonts (style.css): a document's text in Literata, a serif made for long reading on screens (0558); its
@@ -170,6 +194,35 @@ declare const THEME_SIZES: {
 type ThemeSize = keyof typeof THEME_SIZES;
 type Sizes = Record<ThemeSize, number>;
 /**
+ * A font's axes a theme may set (0561; theme 1.11), each by its tag: a face's own, whose tags are four capitals or
+ * digits beginning with a capital (`CASL`, `MONO`), set as the page draws the font (`font-variation-settings`) and
+ * ignored by a font without them; and its weight (`wght`), set as the text's weight, so that bold stays bolder: a
+ * document's text's (`serif`), its headings' (`title`) and its code blocks' (`mono`); not the interface's, whose
+ * weights are its own. Not slant or italic, which are a document's italics; not width or optical size, which the page
+ * sets. A face takes what it has of them.
+ * @since kuraa.theme 1.11
+ */
+declare const THEME_AXES: {
+    readonly own: {
+        readonly tag: RegExp;
+        readonly least: -1000;
+        readonly most: 1000;
+    };
+    readonly wght: {
+        readonly least: 1;
+        readonly most: 1000;
+    };
+    /** At most so many axes for each font. */
+    readonly most: 8;
+};
+/**
+ * A font's weight where a theme sets none: a document's text and code regular, its headings bold (0558).
+ * @since kuraa.theme 1.11
+ */
+declare const DEFAULT_WEIGHTS: Readonly<Record<Exclude<ThemeFont, 'font'>, number>>;
+/** The axes set for each of the page's fonts, by tag. @since kuraa.theme 1.11 */
+type Axes = Partial<Record<ThemeFont, Record<string, number>>>;
+/**
  * The bounds a theme editor offers a size in (0558): its `offered`, where it has them, else all it may be.
  * @since kuraa.theme 1.10
  */
@@ -206,6 +259,11 @@ interface Theme {
     fontFiles?: FontFile[];
     /** @since kuraa.theme 1.5 */
     marks?: ThemeMarks;
+    /**
+     * The settings of a variable face's axes, for each of its fonts (0561): `{ "serif": { "CASL": 1, "wght": 380 } }`.
+     * @since kuraa.theme 1.11
+     */
+    axes?: Axes;
 }
 /**
  * A font a theme brings as a file (0212, step 3), for a document's fonts alone (`serif`, `mono`), which name its
@@ -311,7 +369,23 @@ declare function holdUnreadable(theme: Theme, kept: Theme | null): {
 } | null;
 /** What is wrong with a theme, in words for the person adding it, or null. */
 declare function themeProblem(v: unknown): string | null;
-/** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts and its sizes. */
+/**
+ * A font's axes as the page sets them (0561): its own as `font-variation-settings` (`"CASL" 1, "MONO" 0`, or `normal`),
+ * and its weight, where set.
+ * @since kuraa.theme 1.11
+ */
+declare function axesValue(set: Record<string, number> | undefined): {
+    settings: string;
+    weight: number | null;
+};
+/**
+ * The page's tokens for a theme's axes (0561): `--serif-axes`, `--serif-weight`… for those it sets. A title it names a
+ * face for and sets no axes for is drawn as that face is: `--title-axes` follows the text's only where the title
+ * follows the text's face (style.css).
+ * @since kuraa.theme 1.11
+ */
+declare function axesTokens(theme: Theme): Record<string, string>;
+/** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts, its sizes and its axes. */
 declare function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string>;
 /** A document's list of fonts, those a theme brings as files named as the page loads them (`"Kuraa Literata"`), the rest as written. */
 declare function withFontFiles(list: string, files: FontFile[] | undefined): string;
@@ -327,5 +401,5 @@ interface NamedStyle {
     description?: string;
 }
 
-export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, holdUnreadable, isFontFile, isWoff2, legibility, offeredRange, sizeValue, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles };
-export type { BundledFace, Colours, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeDraft, ThemeFont, ThemeMarks, ThemeSize };
+export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, DEFAULT_WEIGHTS, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_AXES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, axesTokens, axesValue, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, holdUnreadable, isFontFile, isWoff2, legibility, offeredRange, sizeValue, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles };
+export type { Axes, BundledFace, Colours, FaceAxis, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeDraft, ThemeFont, ThemeMarks, ThemeSize };

@@ -146,7 +146,9 @@ colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own among
 Face Literata` and the others of 0274, offered in the theme editor; the interface's, a document's text, its title and
 headings, and its code; a document's text is in Literata and its code in Plex Mono where a theme names none, 0558), a
 document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274; `doc-paragraph`, the space
-between its paragraphs, 0558) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
+between its paragraphs, 0558), the settings of a variable face's axes for each font (`axes`: a face's own, such as
+Recursive's `CASL`, `CRSV` and `MONO`, and a document's weights, `wght`; Kuraa's faces include Recursive, Recursive
+Mono and Drafting Mono, whose axes the theme editor offers as sliders, [0561](../decisions/0561-recursive-drafting-mono-and-a-faces-axes.md)) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
 of them is kept with the theme, not loaded, 0556). It is checked to be
 only that, and legible (its text at least 7:1 on the page, 0558), before it is offered; everyone using the host chooses
 their own in Settings › You › Theme, beside Kuraa's own and the two that come with it, **Kuraa Sans** (Inter) and
@@ -161,6 +163,11 @@ too ([0471](../decisions/0471-export-styles.md), step 5); light or dark stays ea
 
 ```json
 { "label": "Sepia", "light": { "bg": "#f4ecd8", "text": "#3b2f1e" }, "fonts": { "serif": "Literata, Georgia, serif" } }
+```
+
+```json
+{ "label": "Casual", "fonts": { "serif": "'Kuraa Face Recursive', sans-serif", "mono": "'Kuraa Face Recursive', monospace" },
+  "axes": { "serif": { "CASL": 1, "MONO": 0, "wght": 380 }, "mono": { "MONO": 1 } } }
 ```
 
 A style is CSS of the host's owner's: a package whose manifest names a `style` (a CSS file) and a `label`. It is

@@ -12,7 +12,7 @@
 .preview-status { padding: var(--sp-7) var(--sp-12); font-size: var(--fs-13); border-bottom: 1px solid var(--border); }
 .preview-status.preview-failed { background: var(--warn-soft); color: var(--warn); }
 .preview-log summary { cursor: pointer; margin-top: 4px; color: var(--muted); }
-.preview-log pre { max-height: 260px; overflow: auto; font: 11px/1.4 var(--mono); white-space: pre-wrap; color: var(--text); background: var(--surface); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4); }
+.preview-log pre { max-height: 260px; overflow: auto; font: 11px/1.4 var(--mono); font-variation-settings: var(--mono-axes); white-space: pre-wrap; color: var(--text); background: var(--surface); padding: var(--sp-6); border: 1px solid var(--border); border-radius: var(--r-4); }
 .preview-frame { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
 /* Export styles (0471, step 3): the document's style, chosen under the formats; its editor, a grid of settings. */
 .preview-style { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6); padding: var(--sp-6) var(--sp-12); border-bottom: 1px solid var(--border); }

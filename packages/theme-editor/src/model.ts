@@ -1,5 +1,5 @@
 // The theme editor's model (0212): a theme as it is being made (a draft), and the theme it makes. Plain data, no DOM.
-import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, themeProblem, type Axes, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa-writer/theme-kit';
 
 /** The page's colours as people think of them, each in one group. A test keeps every colour in exactly one. */
 export const GROUPS: { id: 'page' | 'text' | 'accent' | 'warnings' | 'code' | 'marked'; colours: ThemeColour[] }[] = [
@@ -32,6 +32,8 @@ export interface Draft {
   fontFiles: FontFile[];
   /** A document's Markdown marks shown in the rich view (0274, step 7; theme 1.5). */
   marks: boolean;
+  /** The settings of a variable face's axes, for each font (0561; theme 1.11). */
+  axes: Axes;
 }
 
 const COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -47,8 +49,20 @@ export function draftOf(theme: Theme): Draft {
   const colours = (c: Partial<Colours> | undefined) => Object.fromEntries(Object.entries(c ?? {}).filter(([k]) => (THEME_COLOURS as readonly string[]).includes(k))) as Partial<Colours>;
   const fonts = Object.fromEntries(Object.entries(theme.fonts ?? {}).filter(([k]) => (THEME_FONTS as readonly string[]).includes(k))) as Partial<Fonts>;
   const sizes = Object.fromEntries(Object.entries(theme.sizes ?? {}).filter(([k, n]) => isSize(k, n))) as Partial<Sizes>;
-  return { label: theme.label, description: theme.description ?? '', light: colours(theme.light), dark: colours(theme.dark), fonts, sizes, fontFiles: (theme.fontFiles ?? []).map((f) => ({ ...f })), marks: theme.marks === 'shown' };
+  return { label: theme.label, description: theme.description ?? '', light: colours(theme.light), dark: colours(theme.dark), fonts, sizes, fontFiles: (theme.fontFiles ?? []).map((f) => ({ ...f })), marks: theme.marks === 'shown', axes: axesOf(theme.axes) };
 }
+
+/** A font's axes that a theme may give (0561): each font's alone, as the check takes them. */
+function axesOf(axes: Axes | undefined): Axes {
+  const out: Axes = {};
+  for (const f of THEME_FONTS) {
+    const set = axes?.[f];
+    if (set && isAxes(f, set)) out[f] = { ...set };
+  }
+  return out;
+}
+/** Whether a font's axes are ones a theme may give. */
+const isAxes = (f: (typeof THEME_FONTS)[number], set: Record<string, number>): boolean => themeProblem({ label: 'x', axes: { [f]: set } }) === null;
 
 /**
  * The theme a draft makes: its name trimmed, a description only if it has one, a scheme or the fonts only where it
@@ -69,6 +83,8 @@ export function themeOf(draft: Draft): Theme {
   if (sizes.length) theme.sizes = Object.fromEntries(sizes);
   if (draft.fontFiles.length) theme.fontFiles = draft.fontFiles.map((f) => ({ ...f }));
   if (draft.marks) theme.marks = 'shown';
+  const axes = axesOf(Object.fromEntries(Object.entries(draft.axes).filter(([, set]) => set && Object.keys(set).length)));
+  if (Object.keys(axes).length) theme.axes = axes;
   return theme;
 }
 

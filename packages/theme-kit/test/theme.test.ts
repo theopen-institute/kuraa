@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, fontFormat, fontNames, fontType, holdUnreadable, isWoff2, legibility, sizeValue, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles, type ThemeSize } from '../src/index.js';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, DEFAULT_WEIGHTS, THEME_COLOURS, THEME_FONTS, contrast, fontFormat, fontNames, fontType, holdUnreadable, isWoff2, legibility, sizeValue, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles, type Theme, type ThemeSize } from '../src/index.js';
 
 describe('themes', () => {
   it('know the page’s own colours and fonts, as style.css has them', () => {
@@ -17,8 +17,11 @@ describe('themes', () => {
     expect({ font: light.font, serif: light.serif, title: light.title, mono: light.mono }).toEqual(DEFAULT_FONTS);
     // Its sizes (0212): written with their units.
     expect(Object.fromEntries(Object.keys(DEFAULT_SIZES).map((k) => [k, light[k]]))).toEqual(Object.fromEntries(Object.entries(DEFAULT_SIZES).map(([k, n]) => [k, sizeValue(k as ThemeSize, n)])));
+    // Its fonts' axes and weights (0561): none set, the weights the kit's own; the title's axes the text's.
+    const axes = Object.fromEntries(THEME_FONTS.flatMap((f) => [[`${f}-axes`, f === 'title' ? 'var(--serif-axes)' : 'normal'], ...(f === 'font' ? [] : [[`${f}-weight`, String(DEFAULT_WEIGHTS[f])]])]));
+    expect(Object.fromEntries(Object.keys(axes).map((k) => [k, light[k]]))).toEqual(axes);
     // Every colour the page has in its :root is one a theme may give.
-    expect(Object.keys(light).filter((k) => !(k in DEFAULT_FONTS) && !(k in DEFAULT_SIZES)).sort()).toEqual([...THEME_COLOURS].sort());
+    expect(Object.keys(light).filter((k) => !(k in DEFAULT_FONTS) && !(k in DEFAULT_SIZES) && !(k in axes)).sort()).toEqual([...THEME_COLOURS].sort());
   });
 
   it('take the app’s own as legible, and one that changes some colours or fonts', () => {
@@ -235,5 +238,33 @@ describe('drafts (0559)', () => {
     expect(themeDraftProblem({ dark: { bg: '#101010' }, fonts: {} })).toMatch(/a light, a dark, or both/);
     expect(themeDraftProblem({ dark: { nope: '#101010' } })).toMatch(/no colour "nope"/);
     expect(themeDraftProblem({ light: { bg: 'white' } })).toMatch(/is a colour/);
+  });
+});
+
+describe('axes (0561, theme 1.11)', () => {
+  it('takes a face’s own axes and a document’s weights, the page drawing each font with them', () => {
+    const casual: Theme = { label: 'Casual', fonts: { serif: "'Kuraa Face Recursive', sans-serif", mono: "'Kuraa Face Recursive', monospace" }, axes: { serif: { CASL: 1, MONO: 0, wght: 380 }, mono: { MONO: 1 } } };
+    expect(themeProblem(casual)).toBeNull();
+    expect(themeTokens(casual, 'light')).toMatchObject({ '--serif-axes': '"CASL" 1, "MONO" 0', '--serif-weight': '380', '--mono-axes': '"MONO" 1' });
+    expect(themeTokens(casual, 'light')).not.toHaveProperty('--mono-weight');
+    // Axes alone are something a theme gives.
+    expect(themeProblem({ label: 'Heavier', axes: { serif: { wght: 450 } } })).toBeNull();
+  });
+
+  it('draws a title in a face of its own as that face is, unless it sets axes for it; as the text where it follows the text', () => {
+    expect(themeTokens({ label: 'X', fonts: { title: 'Georgia, serif' }, axes: { serif: { CASL: 1 } } }, 'light')['--title-axes']).toBe('normal');
+    expect(themeTokens({ label: 'X', axes: { serif: { CASL: 1 } } }, 'light')).not.toHaveProperty('--title-axes');
+    expect(themeTokens({ label: 'X', fonts: { title: 'Georgia, serif' }, axes: { title: { wght: 600 } } }, 'light')).toMatchObject({ '--title-axes': 'normal', '--title-weight': '600' });
+  });
+
+  it('refuses slant, italic, width and optical size, the interface’s weight, odd tags and values out of bounds', () => {
+    for (const tag of ['slnt', 'ital', 'wdth', 'opsz']) expect(themeProblem({ label: 'X', axes: { serif: { [tag]: 1 } } }), tag).toMatch(/not an axis a theme may set/);
+    expect(themeProblem({ label: 'X', axes: { font: { wght: 500 } } })).toMatch(/takes no weight/);
+    expect(themeProblem({ label: 'X', axes: { font: { CASL: 0.5 } } })).toBeNull();
+    expect(themeProblem({ label: 'X', axes: { serif: { 'CA"L': 1 } } })).toMatch(/not an axis/);
+    expect(themeProblem({ label: 'X', axes: { serif: { wght: 1200 } } })).toMatch(/from 1 to 1000/);
+    expect(themeProblem({ label: 'X', axes: { serif: { CASL: Number.NaN } } })).toMatch(/is a number/);
+    expect(themeProblem({ label: 'X', axes: { body: { CASL: 1 } } })).toMatch(/not one of the page's fonts/);
+    expect(themeProblem({ label: 'X', axes: { serif: Object.fromEntries('ABCDEFGHI'.split('').map((c) => [`${c}AAA`, 0])) } })).toMatch(/at most 8/);
   });
 });

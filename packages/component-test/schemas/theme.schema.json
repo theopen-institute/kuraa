@@ -429,6 +429,90 @@
         "shown"
       ],
       "description": "Whether a document’s Markdown marks are shown around what they make."
+    },
+    "axes": {
+      "type": "object",
+      "description": "The settings of a variable face’s axes, for each of its fonts: { \"serif\": { \"CASL\": 1, \"wght\": 380 } }.",
+      "properties": {
+        "font": {
+          "type": "object",
+          "maxProperties": 8,
+          "properties": {},
+          "patternProperties": {
+            "^[A-Z][A-Z0-9]{3}$": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000,
+              "description": "One of the face’s own axes, by its tag (CASL); ignored by a font without it."
+            }
+          },
+          "additionalProperties": false
+        },
+        "serif": {
+          "type": "object",
+          "maxProperties": 8,
+          "properties": {
+            "wght": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Its weight, bold staying bolder; not the interface’s, whose weights are its own."
+            }
+          },
+          "patternProperties": {
+            "^[A-Z][A-Z0-9]{3}$": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000,
+              "description": "One of the face’s own axes, by its tag (CASL); ignored by a font without it."
+            }
+          },
+          "additionalProperties": false
+        },
+        "title": {
+          "type": "object",
+          "maxProperties": 8,
+          "properties": {
+            "wght": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Its weight, bold staying bolder; not the interface’s, whose weights are its own."
+            }
+          },
+          "patternProperties": {
+            "^[A-Z][A-Z0-9]{3}$": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000,
+              "description": "One of the face’s own axes, by its tag (CASL); ignored by a font without it."
+            }
+          },
+          "additionalProperties": false
+        },
+        "mono": {
+          "type": "object",
+          "maxProperties": 8,
+          "properties": {
+            "wght": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Its weight, bold staying bolder; not the interface’s, whose weights are its own."
+            }
+          },
+          "patternProperties": {
+            "^[A-Z][A-Z0-9]{3}$": {
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000,
+              "description": "One of the face’s own axes, by its tag (CASL); ignored by a font without it."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [
@@ -459,6 +543,11 @@
     {
       "required": [
         "marks"
+      ]
+    },
+    {
+      "required": [
+        "axes"
       ]
     }
   ],

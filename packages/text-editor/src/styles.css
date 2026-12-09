@@ -40,7 +40,7 @@
    in a line, sized and placed by it, in the same accent as the caret above. */
 .editor-drop-cursor { background: var(--accent); border-radius: 1px; }
 /* What features put beside the text (0082): marks in the margin at their lines, and actions beside a selection. */
-.editor-mark { position: absolute; width: 22px; height: 20px; padding: 0; border: 0; background: none; font: 12px/20px var(--font); cursor: pointer; text-align: center; border-radius: var(--r-4); }
+.editor-mark { position: absolute; width: 22px; height: 20px; padding: 0; border: 0; background: none; font: 12px/20px var(--font); font-variation-settings: var(--font-axes); cursor: pointer; text-align: center; border-radius: var(--r-4); }
 .editor-mark:hover, .editor-mark:focus-visible { background: var(--accent-soft); }
 /* A mark drawn as line art (0129: a comment's bubble): larger than a character, thin strokes in its colour, filled faintly while open. */
 .editor-mark.editor-mark-icon { width: 26px; height: 22px; margin-top: -1px; color: var(--muted); }
@@ -48,7 +48,7 @@
 .editor-mark.editor-mark-icon.editor-mark-active svg { fill: color-mix(in srgb, currentColor 18%, transparent); }
 /* A tag (a code, say): its name beside the line, in its colour, as wide as it needs; tinted while it, or what it is about, is pointed at. */
 .editor-mark.editor-mark-tag {
-  width: auto; height: 18px; margin-top: 1px; padding: 0 var(--sp-7) 0 var(--sp-6); font: 12px/18px var(--font); text-align: left;
+  width: auto; height: 18px; margin-top: 1px; padding: 0 var(--sp-7) 0 var(--sp-6); font: 12px/18px var(--font); font-variation-settings: var(--font-axes); text-align: left;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text);
   border-left: 3px solid var(--mark-color); border-radius: var(--r-3); background: color-mix(in srgb, var(--mark-color) 8%, transparent);
 }
@@ -56,7 +56,7 @@
 /* Room for tags beside the text: the text moves left of the middle, as far as there is room to. */
 .editor-scroll.editor-margin-tags .editor-mount:not(.editor-mount-lines) { margin-left: max(0px, calc((100% - var(--doc-width, var(--doc-column)) - 2 * var(--sp-32)) / 2 - 7rem)); margin-right: auto; }
 .editor-selection-actions { position: absolute; z-index: 5; display: flex; gap: var(--sp-2); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; }
-.editor-selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); cursor: pointer; }
+.editor-selection-actions button { border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: 13px var(--font); font-variation-settings: var(--font-axes); cursor: pointer; }
 .editor-selection-actions button:hover, .editor-selection-actions button:focus-visible { background: var(--accent-soft); }
 /* The formatting bar (0315): on a touch screen, at the editor's foot (the keyboard's top, 0314) while the text is edited.
    Its buttons a finger's size, in a row that scrolls sideways where they do not fit; the keyboard put away at its end. */
@@ -64,7 +64,7 @@
 html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-format-bar-items { flex: 1; min-width: 0; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 0 var(--sp-2); }
 .editor-format-bar-items::-webkit-scrollbar { display: none; }
-.editor-format-bar-button { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: 18px var(--font); cursor: pointer; }
+.editor-format-bar-button { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: 18px var(--font); font-variation-settings: var(--font-axes); cursor: pointer; }
 .editor-format-bar-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
 /* Lucide's icons (24 by 24) drawn as heavy as the 16 by 16 ones. */
 .editor-format-bar-button svg.editor-format-bar-lucide { stroke-width: 1.875; }
@@ -73,11 +73,11 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-format-bar-bold { font-weight: 700; }
 .editor-format-bar-italic { font-style: italic; font-family: Georgia, serif; }
 .editor-format-bar-strike { text-decoration: line-through; }
-.editor-format-bar-mono { font: 14px var(--mono); }
+.editor-format-bar-mono { font: 14px var(--mono); font-variation-settings: var(--mono-axes); }
 .editor-format-bar-divider { flex: none; width: 1px; height: 24px; margin: 0 var(--sp-2); background: var(--border); }
 .editor-format-bar-done { border-left: 1px solid var(--border); border-radius: 0; padding: 0 var(--sp-6); }
 /* What features offer with the selection (0343: Comment, Code), by name, first. */
-.editor-format-bar-action { font: 15px var(--font); color: var(--accent); padding: 0 var(--sp-10); }
+.editor-format-bar-action { font: 15px var(--font); font-variation-settings: var(--font-axes); color: var(--accent); padding: 0 var(--sp-10); }
 
 /* Over the text, on a computer (0396): in the pane's top band (its frame's `top()`), between Back and Forward (left) and
    ⋯ (right), its buttons centred over the column; the document's crumbs there, it goes below them. Smaller than a
@@ -98,7 +98,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* The text's style (0396), as quiet as the buttons beside it (0525): no box, the muted colour, a chevron of its own.
    As wide as its longest choice, not the one shown, so the bar does not shift as a choice is made. */
 .editor-format-bar-choice { flex: none; position: relative; display: flex; align-items: center; color: var(--muted); }
-.editor-format-bar-choices { flex: none; height: 30px; max-width: 11rem; padding: 0 calc(var(--sp-6) + 16px) 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: inherit; font: 13px var(--font); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.editor-format-bar-choices { flex: none; height: 30px; max-width: 11rem; padding: 0 calc(var(--sp-6) + 16px) 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: inherit; font: 13px var(--font); font-variation-settings: var(--font-axes); cursor: pointer; -webkit-appearance: none; appearance: none; }
 .editor-format-bar-choices:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .editor-format-bar-choice svg { position: absolute; right: var(--sp-6); width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.875; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .editor-format-bar-choice:hover { color: var(--text); }
@@ -108,7 +108,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-scroll.editor-under-bar > .editor-mount:not(.editor-mount-lines) { padding-top: clamp(var(--sp-32), 12vh, 140px); }
 
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
-.editor-at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
+.editor-at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); font-variation-settings: var(--font-axes); }
 .editor-at-cursor.editor-at-cursor-above { transform: translateY(-100%); }
 .editor-at-cursor-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--sp-4); color: var(--muted); }
 .editor-at-cursor button { flex: none; border: 0; background: none; padding: var(--sp-3) var(--sp-8); border-radius: var(--r-4); font: inherit; color: var(--accent); cursor: pointer; }
@@ -129,7 +129,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters.
    Contextual alternates are not turned off here (0274): Kuraa's faces have none (cut out by scripts/fonts.mjs), and the
    system's fonts for Arabic or Indic scripts may need theirs to join letters rightly. */
-.editor-prose { font: var(--doc-size)/var(--doc-leading) var(--serif); outline: none; font-variant-ligatures: no-common-ligatures; }
+.editor-prose { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variation-settings: var(--serif-axes); font-weight: var(--serif-weight); outline: none; font-variant-ligatures: no-common-ligatures; }
 /* A document's language (0274, step 3), the editor's lang: a space's width between Chinese or Japanese and Latin
    letters or digits; Japanese broken between phrases. No hyphenation on screen (0450): a word broken by it while one
    typed sent its first part back up to the line before; a soft hyphen typed in a word is still a place it may break,
@@ -184,6 +184,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 :root[data-doc-marks="shown"] .editor-prose :is(h1:not(.editor-title), h2, h3, h4, h5, h6, blockquote > p)::before {
   color: var(--muted);
   font-family: var(--serif);
+  font-variation-settings: var(--serif-axes);
   font-style: normal;
   font-weight: 400;
   font-variant-numeric: normal;
@@ -192,7 +193,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 }
 :root[data-doc-marks="shown"] .editor-prose strong::before, :root[data-doc-marks="shown"] .editor-prose strong::after { content: var(--mark-strong); }
 :root[data-doc-marks="shown"] .editor-prose em::before, :root[data-doc-marks="shown"] .editor-prose em::after { content: var(--mark-em); }
-:root[data-doc-marks="shown"] .editor-prose :not(pre) > code::before, :root[data-doc-marks="shown"] .editor-prose :not(pre) > code::after { content: var(--mark-code); font-family: var(--mono); }
+:root[data-doc-marks="shown"] .editor-prose :not(pre) > code::before, :root[data-doc-marks="shown"] .editor-prose :not(pre) > code::after { content: var(--mark-code); font-family: var(--mono); font-variation-settings: var(--mono-axes); }
 :root[data-doc-marks="shown"] .editor-prose s::before, :root[data-doc-marks="shown"] .editor-prose s::after { content: var(--mark-strike); }
 :root[data-doc-marks="shown"] .editor-prose sub::before, :root[data-doc-marks="shown"] .editor-prose sub::after { content: var(--mark-sub); }
 :root[data-doc-marks="shown"] .editor-prose sup::before, :root[data-doc-marks="shown"] .editor-prose sup::after { content: var(--mark-sup); }
@@ -238,8 +239,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 }
 /* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size,
    so the lines keep their rhythm (0558). The largest 1.5 times the text; levels 4 to 6 its size, in italic. */
-.editor-prose h1, .editor-prose h2, .editor-prose h3, .editor-prose h4, .editor-prose h5, .editor-prose h6 { font-family: var(--title); }
-.editor-prose h1, .editor-prose h2, .editor-prose h3 { font-weight: 700; }
+.editor-prose h1, .editor-prose h2, .editor-prose h3, .editor-prose h4, .editor-prose h5, .editor-prose h6 { font-family: var(--title); font-variation-settings: var(--title-axes); }
+/* Bold, or the weight a theme gives its headings (0561). */
+.editor-prose h1, .editor-prose h2, .editor-prose h3 { font-weight: var(--title-weight); }
 .editor-prose h4, .editor-prose h5, .editor-prose h6 { font-weight: 400; font-style: italic; font-size: 1em; }
 /* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13);
    its space in em of the text's size (0558), so divided by its own: more above than below, so a heading binds to the
@@ -284,11 +286,11 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-code-node { margin: 0 0 1em; border: 1px solid var(--border); border-radius: var(--r-6); overflow: hidden; background: var(--code-bg); font-size: 0.85em; }
 /* A block's code in the text's scale, a little smaller than it, its lines a little closer (0558). */
 .editor-code-node .cm-scroller { line-height: 1.5; }
-.editor-code-node-header { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-8); font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border); }
+.editor-code-node-header { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-8); font: 12px var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); border-bottom: 1px solid var(--border); }
 .editor-code-node-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
 .editor-code-node-attr { font: inherit; color: var(--text); background: transparent; border: 0; outline: none; flex: 0 1 auto; min-width: 4ch; field-sizing: content; max-width: 70%; }
 /* A plain block's cue to its kind (0510): a quiet note beside its language, and its change. */
-.editor-code-node-cue { display: flex; align-items: center; gap: var(--sp-2); font: var(--fs-12) var(--font); color: var(--muted); }
+.editor-code-node-cue { display: flex; align-items: center; gap: var(--sp-2); font: var(--fs-12) var(--font); font-variation-settings: var(--font-axes); color: var(--muted); }
 .editor-code-node-cue .editor-code-node-cue-action { color: var(--accent); }
 .editor-code-node .cm-editor { background: transparent; }
 /* The whole block selected, its header clicked: Delete takes it away, typing replaces it. */
@@ -320,9 +322,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* The Source view's markup (0274, step 6): the document's face, size, spacing and column, as the rich view has them,
    its line numbers aside. Markdown's own characters, web addresses, code and the markers hung in the margin are the
    format's marks, in its look (format-pandoc's styles.css, 0426 H5). */
-.editor-source .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
+.editor-source .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variation-settings: var(--serif-axes); font-weight: var(--serif-weight); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
 .editor-source .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-24) 50vh calc(var(--sp-24) + 1.5em); }
-.editor-source .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
+.editor-source .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variation-settings: var(--font-axes); font-variant-numeric: tabular-nums; }
 .editor-source .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
 .editor-source .editor-tok-heading { font-variant-numeric: lining-nums; }
 
@@ -339,7 +341,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-mount > .editor-presence { position: absolute; top: 0; left: 0; width: 0; height: 0; }
 .editor-mount > .editor-presence > .editor-presence-avatar {
   position: absolute; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--bg); color: #fff; font: 600 10px/1 var(--font); opacity: 0.85;
+  box-shadow: 0 0 0 1.5px var(--bg); color: #fff; font: 600 10px/1 var(--font); font-variation-settings: var(--font-axes); opacity: 0.85;
   user-select: none; cursor: default; transition: top 0.12s ease-out, left 0.12s ease-out;
 }
 .editor-mount-lines > .editor-presence > .editor-presence-avatar { width: 14px; height: 14px; font-size: 8px; }
@@ -369,7 +371,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 
 /* Source files: one ProseMirror node per line, numbered with a CSS counter. */
 .editor-mount-lines { max-width: none; padding: var(--sp-14) 0 30vh; }
-.editor-lines { font: 13px/1.6 var(--mono); outline: none; counter-reset: line; tab-size: 4; }
+.editor-lines { font: 13px/1.6 var(--mono); font-variation-settings: var(--mono-axes); outline: none; counter-reset: line; tab-size: 4; }
 .editor-lines .line { position: relative; counter-increment: line; padding: 0 var(--sp-24) 0 4.75em; min-height: 1.6em; overflow-wrap: anywhere; }
 .editor-lines .line::before {
   content: counter(line); position: absolute; left: 0; width: 3.4em; text-align: right;
@@ -377,7 +379,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 }
 
 /* An inline atom shown as a chip (a citation, inline math, raw markup: nodeviews.ts' AtomView), double-clicked to edit. */
-.editor-atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
+.editor-atom { font: 0.85em var(--mono); font-variation-settings: var(--mono-axes); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
 /* Math typeset (0495): a formula in the line, in the text's colour, the chip only where it cannot be typeset (in the
    deleted colour, why in its tooltip); a block's formula where its drawing would be, its TeX above it while edited. */
 .editor-atom.editor-atom-typeset { font: inherit; background: none; padding: 0 0.05em; border-radius: var(--r-4); }
@@ -387,10 +389,10 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-typeset .katex-display { margin: 0; }
 span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 .editor-code-node.editor-typeset-math > .editor-code-drawing { cursor: text; padding: var(--sp-6) var(--sp-8); }
-.editor-typeset-defines { font: var(--fs-13)/1.4 var(--mono); color: var(--muted); text-align: left; }
+.editor-typeset-defines { font: var(--fs-13)/1.4 var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); text-align: left; }
 
 /* A block's Copy, and an error where its drawing failed; a chunk's run controls and output are the code component's (0322). */
-.editor-chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
+.editor-chunk-button { font: 12px var(--font); font-variation-settings: var(--font-axes); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
 .editor-chunk-button:hover { color: var(--text); background: var(--selected); }
 .editor-drawing-error { color: var(--tok-deleted); }
 
@@ -399,13 +401,13 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 .editor-title-block { cursor: default; }
 /* The line under the title (0375): features' parts (a set's fields), in the app's own type, not the document's;
    hidden while none draws anything. */
-.editor-title-block > .editor-under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--serif); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }
+.editor-title-block > .editor-under-title { display: grid; gap: var(--sp-4); margin: -0.2em 0 1.4em; font: var(--fs-13)/1.4 var(--serif); font-variation-settings: var(--serif-axes); white-space: normal; hyphens: manual; -webkit-hyphens: manual; text-wrap: wrap; }
 .editor-title-block > .editor-under-title:not(:has(.editor-under-title-part > *)) { display: none; }
 .editor-under-title > .editor-under-title-part { min-width: 0; }
 /* The row above the title (0413): the document's icon, large, then (while the pointer is over the title's area, or
    the row has the focus) Add icon and what features offer there. Pulled up into the page's top margin, so a document
    without an icon is laid out as before. */
-.editor-title-block > .editor-over-title { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin: calc(-1 * var(--sp-30)) 0 var(--sp-4); font: var(--fs-13)/1.4 var(--font); white-space: normal; }
+.editor-title-block > .editor-over-title { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin: calc(-1 * var(--sp-30)) 0 var(--sp-4); font: var(--fs-13)/1.4 var(--font); font-variation-settings: var(--font-axes); white-space: normal; }
 .editor-over-title-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-height: 26px; opacity: 0; transition: opacity 0.12s; }
 .editor-title-block:hover .editor-over-title-actions, .editor-over-title:focus-within .editor-over-title-actions { opacity: 1; }
 @media (hover: none) { .editor-over-title-actions { opacity: 0.75; } }
@@ -413,7 +415,7 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 .editor-over-title-actions button:hover, .editor-over-title-actions button:focus-visible { color: var(--text); background: var(--selected); }
 .editor-over-title-icon > button, .editor-over-title-icon > span { display: inline-flex; padding: var(--sp-4); border: 0; background: none; border-radius: var(--r-8); line-height: 1; }
 .editor-over-title-icon > button:hover { background: var(--selected); }
-.editor-over-title-icon .doc-icon-text { font-size: var(--fs-56); line-height: 1.05; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', var(--font); }
+.editor-over-title-icon .doc-icon-text { font-size: var(--fs-56); line-height: 1.05; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', var(--font); font-variation-settings: var(--font-axes); }
 .editor-over-title-icon .doc-icon-named { width: 56px; height: 56px; margin: 0; color: var(--text); --doc-icon-stroke: 1.25; }
 /* With an icon, the row keeps the page's top margin but a little: the icon clear of what is over the page. */
 .editor-title-block > .editor-over-title:has(.editor-over-title-icon) { margin-top: calc(-1 * var(--sp-12)); }
@@ -439,7 +441,7 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 /* The emoji picker (emoji-picker-element) in the app's colours, whatever the system's. */
 .editor-icon-picker-emoji { width: 100%; height: 360px; --background: var(--surface); --border-color: var(--border); --input-font-color: var(--text); --input-border-color: var(--border); --button-hover-background: var(--selected); --button-active-background: var(--selected); --indicator-color: var(--accent); --outline-color: var(--accent); --category-font-color: var(--muted); }
 .editor-icon-picker-icons { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--sp-8); min-height: 0; }
-.editor-icon-picker-search { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
+.editor-icon-picker-search { font: 14px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
 .editor-icon-picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: var(--sp-2); overflow: auto; min-height: 0; }
 .editor-icon-picker-grid button { width: 100%; aspect-ratio: 1; display: grid; place-items: center; border: 0; background: none; border-radius: var(--r-6); }
 .editor-icon-picker-grid button:hover, .editor-icon-picker-grid button:focus-visible { background: var(--selected); }
@@ -456,8 +458,8 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 .editor-past-details { font-size: var(--fs-12); position: relative; }
 .editor-past-details summary { cursor: pointer; color: var(--muted); }
 .editor-past-details-body { position: absolute; z-index: 5; top: 1.6em; left: 0; min-width: 280px; padding: var(--sp-8) var(--sp-10); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); display: grid; gap: var(--sp-4); }
-.editor-compare { max-width: 46em; margin: 0 auto; padding: var(--sp-16) var(--sp-24) var(--sp-48); font: 14px/1.55 var(--mono); }
-.editor-compare-summary { font-family: var(--font); }
+.editor-compare { max-width: 46em; margin: 0 auto; padding: var(--sp-16) var(--sp-24) var(--sp-48); font: 14px/1.55 var(--mono); font-variation-settings: var(--mono-axes); }
+.editor-compare-summary { font-family: var(--font); font-variation-settings: var(--font-axes); }
 .editor-compare-key { margin-left: 10px; }
 .editor-compare-block { white-space: pre-wrap; padding: var(--sp-6) var(--sp-10); margin: 0 0 8px; border-radius: var(--r-5); border-left: 3px solid transparent; }
 .editor-compare-same { color: var(--muted); }
@@ -466,7 +468,7 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 .editor-compare-changed { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); border-left-color: var(--accent); }
 .editor-compare ins, .editor-compare-key ins { background: color-mix(in srgb, var(--tok-inserted) 22%, transparent); text-decoration: none; border-radius: var(--r-2); }
 .editor-compare del, .editor-compare-key del { background: color-mix(in srgb, var(--tok-deleted) 18%, transparent); border-radius: var(--r-2); }
-.editor-compare-folded { font-family: var(--font); font-size: var(--fs-12); color: var(--muted); text-align: center; margin: 0 0 8px; }
+.editor-compare-folded { font-family: var(--font); font-variation-settings: var(--font-axes); font-size: var(--fs-12); color: var(--muted); text-align: center; margin: 0 0 8px; }
 
 /* An empty document: how to start (placeholder.ts). */
 .editor-prose .editor-placeholder::before {

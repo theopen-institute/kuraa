@@ -5,7 +5,7 @@
 //
 //   node scripts/fonts.mjs
 //
-// Three kinds of package:
+// Four kinds of source:
 // - IBM's (`@ibm/plex-*`): IBM's own parts by writing system (Latin1, Latin2, Latin3, Greek, Cyrillic, Pi), four
 //   styles each. Plex's licence (SIL Open Font License 1.1) reserves the name "Plex": its files are used as IBM made
 //   them, never changed (a version changed could not be called Plex).
@@ -13,8 +13,10 @@
 //   reserves the name "Source".
 // - Fontsource's (`@fontsource/*`, `@fontsource-variable/*`): the faces Google Fonts serves, in its parts by writing
 //   system (Latin, Latin Extended, Cyrillic, Greek, Vietnamese…), four styles each, or variable with optical sizes where
-//   the face has them. Google's parts are cut from the designers' files, so only a face whose licence reserves no name
-//   is taken from here: the script refuses one that does.
+//   the face has them, or with every axis it has (Recursive, 0561). Google's parts are cut from the designers' files,
+//   so only a face whose licence reserves no name is taken from here: the script refuses one that does.
+// - A maker's own (`maker`), from its repository at a commit, for a face no package carries (Drafting Mono, 0561): its
+//   variable WOFF2 files and its licence, each checked against its checksum, as its makers built them.
 //
 // Each loaded as a name of Kuraa's own (`Kuraa Face Plex Mono`…, feature-kit's BUNDLED_FACES, the same families), so
 // a font of that name installed on the computer, perhaps another version, is never mixed with these, and a theme's own
@@ -39,6 +41,16 @@ const FACES = [
   { family: 'Kuraa Face Plex Mono', from: 'ibm', pkg: 'plex-mono', version: '2.5.0', sha256: '55b5ffcfcd5e9db36ef2070b2b07a573434ca02c6f3be2b921c0b88fff29acad', file: 'IBMPlexMono', licence: 'Plex' },
   { family: 'Kuraa Face Atkinson Mono', from: 'fontsource', pkg: 'atkinson-hyperlegible-mono', version: '5.3.0', sha256: '96a31c81ed8e8b264c7f2127be1fd0a1e38555ace2ac85d9c69147f7f45bfda9', css: STATIC, licence: 'AtkinsonHyperlegibleMono' },
   { family: 'Kuraa Face Courier Prime', from: 'fontsource', pkg: 'courier-prime', version: '5.3.0', sha256: 'fd204a077d81426e1425baed6d471ad78a8eccca931091e661637bb10b5f2724', css: STATIC, licence: 'CourierPrime' },
+  // Drafting Mono (0561), Indestructible Type's: on no package, so its makers' variable files, upright and italic, every
+  // weight, from its repository at a commit (each named here without the brackets of `[wght]`, its bytes as they are).
+  {
+    family: 'Kuraa Face Drafting Mono', from: 'maker', repo: 'indestructible-type/Drafting', commit: '22d99c5c92c0a48ccb5b001b6aabb1b67d44083b', licence: 'DraftingMono',
+    licenceFile: { path: 'OFL.txt', sha256: '557f336ca11d738cea76ce7f9147b463f042e50b3d319cbd68fc6f1752fd3e9d' },
+    files: [
+      { path: 'fonts/woff2/DraftingMono[wght].woff2', name: 'DraftingMono-Variable.woff2', sha256: 'f17aad36d062b03d79e29e20572d3ff9a9273a54bad2f05930394c0a535ac847', style: 'normal', weight: '100 700' },
+      { path: 'fonts/woff2/DraftingMono-Italic[wght].woff2', name: 'DraftingMono-Italic-Variable.woff2', sha256: 'a07ac8e6deaf10c851bc10cb8a57a8f66342d1a9bd55a16b989423c70f1a2083', style: 'italic', weight: '100 700' },
+    ],
+  },
   { family: 'Kuraa Face Plex Serif', from: 'ibm', pkg: 'plex-serif', version: '2.0.0', sha256: '91725e9b2d2928fa26cced4b64b06791c11b089846d021fb925345ebd461f2a7', file: 'IBMPlexSerif', licence: 'Plex' },
   { family: 'Kuraa Face Literata', from: 'fontsource', variable: true, pkg: 'literata', version: '5.3.0', sha256: '6511fb89c1b68ad10a422204580984dd3e27a129edc4cd015ee342f06a8fe4ac', css: OPTICAL, licence: 'Literata' },
   { family: 'Kuraa Face Source Serif', from: 'adobe', pkg: 'source-serif', version: '4.5.1', sha256: '19a448df98f4aa777de3452b0a1e29aa7ffe29252fe552c8a2d2531702d80746', licence: 'SourceSerif' },
@@ -47,6 +59,9 @@ const FACES = [
   { family: 'Kuraa Face Plex Sans', from: 'ibm', pkg: 'plex-sans', version: '2.0.0', sha256: '2d3fe0bd0261a1941562bf9b793436ca66d97e334759ca316178d1b84cd2cf59', file: 'IBMPlexSans', licence: 'Plex' },
   { family: 'Kuraa Face Atkinson Next', from: 'fontsource', pkg: 'atkinson-hyperlegible-next', version: '5.3.0', sha256: '33dcb7d0d4e2ea98a96985ca7448f738c3b5b370cfc5230b1e40e4f728920cc2', css: STATIC, licence: 'AtkinsonHyperlegibleNext' },
   { family: 'Kuraa Face Inter', from: 'fontsource', variable: true, pkg: 'inter', version: '5.3.0', sha256: 'd26710dd38e7217484a1d47ee76c024977ec550548876f26d06ed1844af09a14', css: OPTICAL, licence: 'Inter' },
+  // Recursive (0561): every axis (weight, slant, casual, cursive, monospace) in one file per writing system, Fontsource's
+  // `full.css`; its slant an oblique range, which italics take.
+  { family: 'Kuraa Face Recursive', from: 'fontsource', variable: true, pkg: 'recursive', version: '5.3.1', sha256: 'e4227149b5d08a03d5af804bac069f361ba3252ec1c0b90aab8605a30609511f', css: ['full.css'], licence: 'Recursive' },
 ];
 
 const IBM_STYLES = ['Regular', 'Italic', 'Bold', 'BoldItalic'];
@@ -164,6 +179,25 @@ function take(face, tgz) {
   return { rules, licence };
 }
 
+/** A face from its makers' repository at a commit: each file, and its licence, fetched once and checked. */
+async function fromMaker(face, cache) {
+  const raw = (path) => `https://raw.githubusercontent.com/${face.repo}/${face.commit}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const keep = (name) => join(cache, `${face.repo.replace('/', '-')}-${face.commit.slice(0, 12)}-${name}`);
+  const licence = readFileSync(await cached(raw(face.licenceFile.path), face.licenceFile.sha256, keep('LICENCE.txt')));
+  if (/with Reserved Font Names?/i.test(licence.toString('utf8'))) throw new Error(`${face.repo}: its licence reserves a name; check that the files are as its makers built them`);
+  const rules = [];
+  let total = 0;
+  for (const f of face.files) {
+    if (existsSync(join(OUT, f.name))) throw new Error(`${f.name} is written twice`);
+    const bytes = readFileSync(await cached(raw(f.path), f.sha256, keep(f.name)));
+    writeFileSync(join(OUT, f.name), bytes);
+    total += bytes.length;
+    rules.push(rule(face.family, f, f.name));
+  }
+  stdout.write(`${face.family}: ${rules.length} files, ${Math.round(total / 1024)} KB\n`);
+  return { rules, licence };
+}
+
 async function main() {
   const cache = cacheDir();
   mkdirSync(cache, { recursive: true });
@@ -174,6 +208,12 @@ async function main() {
   const rules = [];
   const licences = new Map();
   for (const face of FACES) {
+    if (face.from === 'maker') {
+      const taken = await fromMaker(face, cache);
+      rules.push(`/* ${face.family}: ${face.repo} at ${face.commit.slice(0, 12)} */`, ...taken.rules);
+      licences.set(face.licence, taken.licence);
+      continue;
+    }
     const { url, name } = tarball(face);
     const tgz = await cached(url, face.sha256, join(cache, name));
     const taken = take(face, tgz);

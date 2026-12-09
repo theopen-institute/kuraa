@@ -7,7 +7,7 @@
 // system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, holdUnreadable, isFontFile, sizeValue, THEME_SIZES, themeDraftProblem, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeDraft, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { axesTokens, BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, holdUnreadable, isFontFile, sizeValue, THEME_SIZES, themeDraftProblem, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeDraft, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { S } from './strings.js';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
@@ -422,7 +422,8 @@ function allTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, strin
   for (const [k, value] of Object.entries(coloursOf(theme, scheme))) out[`--${k}`] = value;
   for (const [k, value] of Object.entries({ ...DEFAULT_FONTS, ...theme.fonts })) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
   for (const [k, n] of Object.entries({ ...DEFAULT_SIZES, ...theme.sizes })) out[`--${k}`] = sizeValue(k as ThemeSize, n);
-  return out;
+  // Its axes (0561), where it sets them; the page's own (style.css) for the rest.
+  return { ...out, ...axesTokens(theme) };
 }
 
 /**
@@ -503,6 +504,9 @@ function previewable(theme: Theme): Theme {
   const out: Theme = { label: theme.label, light: pick(theme.light, COLOUR), dark: pick(theme.dark, COLOUR), fonts: pick(theme.fonts, FONT), sizes };
   if (theme.marks === 'shown') out.marks = 'shown';
   if (theme.fontFiles?.length && themeProblem({ label: 'x', fonts: out.fonts, fontFiles: theme.fontFiles }) === null) out.fontFiles = theme.fontFiles;
+  // Its axes (0561), each font's where they are ones a theme may give.
+  const axes = Object.fromEntries(Object.entries(theme.axes ?? {}).filter(([f, set]) => themeProblem({ label: 'x', axes: { [f]: set } }) === null));
+  if (Object.keys(axes).length) out.axes = axes;
   return out;
 }
 

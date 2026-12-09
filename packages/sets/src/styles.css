@@ -186,7 +186,7 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-fields-innate { color: var(--muted); font-size: var(--fs-12); }
 .sets-fields .field-input > input:not([type='checkbox']), .sets-fields .field-input > select { padding: var(--sp-3) var(--sp-6); }
 /* Under the title: small, in the document's face (0553), as a theme or a person sets it; one line until unfolded. */
-.sets-page { display: flex; align-items: center; gap: var(--sp-4) var(--sp-16); flex-wrap: nowrap; overflow: hidden; font: var(--fs-13)/1.4 var(--serif); color: var(--text); }
+.sets-page { display: flex; align-items: center; gap: var(--sp-4) var(--sp-16); flex-wrap: nowrap; overflow: hidden; font: var(--fs-13)/1.4 var(--serif); font-variation-settings: var(--serif-axes); color: var(--text); }
 .sets-page.sets-page-open { flex-wrap: wrap; }
 .sets-page-field { display: inline-flex; align-items: center; gap: var(--sp-6); flex: none; max-width: 100%; }
 .sets-page-name { color: var(--muted); white-space: nowrap; }

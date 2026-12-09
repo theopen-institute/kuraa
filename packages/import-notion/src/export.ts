@@ -42,11 +42,21 @@ export function stripId(name: string): string {
   return stem.replace(/[\s-]*[0-9a-f]{32}$/, '').trim() || stem;
 }
 
-/** Paths without the `Export-<uuid>/` folder an export may be in, where everything is in it. */
+/**
+ * Paths without the folders an export may be in, where everything is in them: `Export-<uuid>/`, and the
+ * section of Notion's sidebar a newer export puts its pages in (`Private & Shared/`, a teamspace's name),
+ * a folder named without an id, so no page's. A Mac's leavings beside them are no matter.
+ */
 export function withoutExportRoot(paths: string[]): (p: string) => string {
-  const top = paths[0]?.split('/')[0] ?? '';
-  if (!EXPORT_ROOT.test(top) || !paths.every((p) => p.startsWith(`${top}/`))) return (p) => p;
-  return (p) => p.slice(top.length + 1);
+  let prefix = '';
+  for (;;) {
+    const inside = paths.filter((p) => p.startsWith(prefix) && !isLeftover(p.slice(prefix.length))).map((p) => p.slice(prefix.length));
+    const top = inside[0]?.split('/')[0] ?? '';
+    if (!top || !inside.every((p) => p.startsWith(`${top}/`))) break;
+    if (!EXPORT_ROOT.test(top) && notionId(top) !== null) break;
+    prefix += `${top}/`;
+  }
+  return (p) => (prefix && p.startsWith(prefix) ? p.slice(prefix.length) : p);
 }
 
 /** Whether a path is something an export holds that is no one's: the workspace's list of pages, a Mac's leavings. */

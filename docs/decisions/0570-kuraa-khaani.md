@@ -1,0 +1,100 @@
+# 0570 · Kuraa Khaani: a research method's six kinds of writing, and its dashboard
+
+Adds a component, `@kuraa-writer/khaani` (**Kuraa Khaani**, off unless a workspace turns it on, as Coding is: a method
+a project chooses). Builds on [0142](0142-document-sets.md) (a folder seen as one, kept in a file in it),
+[0096](0096-corkboard-and-outline.md) (a folder's view in the main area), [0182](0182-links-between-documents.md)
+(links by a document's id) and [0082](0082-annotations.md) (the codebook).
+
+**Status: step 1 built; steps 2–5 to come, in the owner's order.**
+
+> Asked for by the owner (2026-12-09): *"I'd like to make a new component now, called Kuraa Khaani. This component will
+> facilitate a social science research methodology that we teach at my organization."* It comprises six kinds of
+> writing, and *"The focus in the KuraaKhaani system is workflow. The app should always be highlighting next steps
+> available. For starters, I would like to create a set of interlinked document formats for these six types [and] a
+> 'dashboard' type view, analogous to the Document Set view but specialized to this purpose. This will be an iterative
+> process, so for now I just want to get started. Down the line, this may also require a specialized sidebar format,
+> but for now let's focus on the dashboard view."* And: *"Keep this information somewhere for future reference"*: this
+> record is that place, the method as the owner gave it first.
+
+## The method, as the owner gave it
+
+Six kinds of writing, in three lines of work: from the field, from reading, and towards theory.
+
+| Kind | Key | What it is (the owner's words, shortened) | Written from |
+|---|---|---|---|
+| Observation data | `observation` | Generated from original observational engagements; free-form prose or R Markdown documents. | — |
+| Field memo | `field-memo` | A "second draft" of observation data, rewritten to curate a story; otherwise similar in structure. | observations |
+| Reading response | `reading-response` | Notes taken while reading, often Zotero notes linked into the slipbox. Matched to a PDF or other document, keeping links to Zotero where there are any. | a reading (its `source`) |
+| Literature memo | `literature-memo` | Free-form writing in engagement with a reading response, discussing the piece; connected to reading summaries or bibliographic entries. | reading responses |
+| Concept map | `concept-map` | The most distinct: the explanation of a **code**, always in three sections: **Observations** (the code's locations, in categories, with commentary), **Arguments** (a list of claims) and **Next steps** (plans for further research). | a code |
+| Theory memo | `theory-memo` | Free-form writing that emerges from an argument in a concept map. | a concept map, and one of its arguments |
+
+The point of the component is the **workflow**: at every moment it shows what can be done next.
+
+## Step 1 (built): the kinds, their links, a project, and its dashboard
+
+**A kind is a header field, not a file format.** A document of any type with header fields (Markdown, R Markdown,
+0123) is of a kind when its header says so: `khaani: field-memo`. Observation data in R Markdown is then an observation
+as a Markdown one is, nothing else to convert, and a document becomes one of the kinds, or stops being one, by one field.
+New formats were weighed (an `.observation.md` type each) and not taken: six types would each need the editor's,
+Preview's, Compile's and search's support, for what one field says.
+
+**What a document was written from, by id.** `from:` lists the documents it was written from, as links by id
+(`doc:k7f3q2`, 0182), so nothing breaks when one is renamed or moved: a field memo's observations, a literature
+memo's reading responses, a theory memo's concept map. The same field for all three makes the method's lines one graph.
+A theory memo also says which argument it takes up (`argument:`, the claim's words as the map had them). A reading
+response says what it reads in `source:` (a workspace file's path, a URL, a Zotero link or a citation key, as written);
+a concept map, which code it explains (`code:`, the code's name). A document named in `from` that has no id yet is given
+one as the link is made (`setHeader`), as Links gives a copy its own.
+
+```yaml
+title: The market at dawn, retold
+khaani: field-memo
+from: [doc:k7f3q2, doc:p0x9ab]
+```
+
+**A concept map's three sections are its headings.** A new concept map begins with `## Observations`, `## Arguments`
+and `## Next steps`. What the dashboard reads of one: under Observations, each `###` heading a category and the list
+items under it its locations; under Arguments, each list item a claim; under Next steps, each list item a plan, a task
+list's `[x]` one done. A section missing or empty is a next step itself.
+
+**A project is a folder with a file in it,** `.kuraa-khaani.yml`, as a set is (0142): made from the folder's menu
+(**Make a Khaani project**), undone there (**No longer a Khaani project**, documents untouched). Its documents are those
+anywhere in the folder, in folders inside it too, whose header names a kind. The file says where new documents of each
+kind are put, folders inside the project's (`folders:`; unsaid, *Observations*, *Field memos*, *Reading responses*,
+*Literature memos*, *Concept maps*, *Theory memos*); what else it says is kept as written.
+
+**The dashboard is the project's folder view** (`khaani:dashboard`), shown first for a project's folder, the corkboard
+and the others still offered beside it:
+
+- **Next steps**, at the top, each with what does it: an observation no field memo is written from (*Write a field
+  memo*), a reading response no literature memo is (*Write a literature memo*) or that says nothing of its `source`
+  (*Say what it reads*), a concept map's argument no theory memo takes up (*Write a theory memo*), a concept map's
+  section missing or empty (*Fill in Arguments*), and each plan under a map's Next steps not yet done. A step that
+  writes something makes the document, its `from` (and `argument`) filled in, its title from what it is written from,
+  and opens it.
+- **Three lines of work**, side by side: *Field* (observations → field memos), *Reading* (reading responses →
+  literature memos) and *Theory* (concept maps → theory memos). Each document is a card: its title, what it was written
+  from and what has been written from it, and, for a concept map, its sections counted. ＋ at each kind makes one by a
+  title typed there.
+- **Not of a kind yet:** the project's documents with header fields and no kind, each given one from a menu.
+
+## Steps to come
+
+2. **Concept maps and the codebook.** `code:` the code's id in the workspace's codebook (Coding, 0082); a map's
+   Observations offered from the passages coded with its code (Coding's retrieval), in its categories; a code with
+   passages and no concept map a next step (*Write a concept map*).
+3. **Reading responses from Zotero and PDFs.** A reading response made from a Zotero item or its notes (References'
+   Zotero library, 0251), the item kept linked; one from a PDF in the workspace, the PDF kept linked as it moves; a
+   literature memo's bibliographic entries (citation keys) shown with it.
+4. **A sidebar of the method's own** (the owner: *"may also require a specialized sidebar format"*): the six kinds and
+   their next steps beside the page, for a document open as for the project.
+5. **Observation data's own shape**: what an observational engagement records (when, where, who), as the owner's
+   teaching settles it.
+
+## Why
+
+The owner's method is a workflow, so the component's first view is one of what to do next, and its documents carry
+what each was written from: without those links, "what comes next" cannot be known. Building on what Kuraa has (a
+header field, a link by id, a folder made one by a file, a folder's view) keeps every document an ordinary document,
+readable, exportable and editable everywhere else in the app.

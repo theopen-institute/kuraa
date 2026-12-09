@@ -4,6 +4,7 @@ import type { Page } from '@kuraa-writer/page-kit';
 import { annotationsPage } from '@kuraa-writer/annotations/client';
 import { commentsPage } from '@kuraa-writer/comments/client';
 import { codingPage } from '@kuraa-writer/coding/client';
+import { khaaniPage } from '@kuraa-writer/khaani/client';
 import { codeClient } from '@kuraa-writer/code/client';
 import { filesClient } from '@kuraa-writer/files/client';
 import { compilePage } from '@kuraa-writer/compile/client';
@@ -73,6 +74,7 @@ export const standardFeatureClients: Record<string, Page> = {
   annotations: annotationsPage,
   comments: commentsPage,
   coding: codingPage,
+  khaani: khaaniPage,
   code: codeClient,
   references: referencesPage,
   library: libraryClient,

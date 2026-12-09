@@ -1,0 +1,264 @@
+// Kuraa Khaani's method (docs/decisions/0570-kuraa-khaani.md): its six kinds of writing, a project's file, what a
+// concept map's three sections say, and the next steps a project's documents leave. Pure: what the host part reads it
+// gives here, and what this gives back it serves (./index.ts); the page shows it (./Dashboard.vue).
+//
+//   a project       a folder with `.kuraa-khaani.yml` in it, plain YAML:
+//                     # Kuraa Khaani project
+//                     folders:                  where new documents of each kind are put, in the project's folder
+//                       observation: Observations
+//   its documents   those anywhere in the folder whose header names a kind:
+//                     khaani: field-memo
+//                     from: [doc:k7f3q2]        what it was written from, by id (0182)
+//                     argument: …               a theory memo's: the concept map's claim it takes up
+//                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
+//                     code: …                   a concept map's: the code it explains
+import { isMap, parseDocument, stringify } from 'yaml';
+
+export const PROJECT_FILE = '.kuraa-khaani.yml';
+/** The header field naming a document's kind. */
+export const KIND_FIELD = 'khaani';
+
+export const KINDS = ['observation', 'field-memo', 'reading-response', 'literature-memo', 'concept-map', 'theory-memo'] as const;
+export type Kind = (typeof KINDS)[number];
+export const isKind = (v: unknown): v is Kind => typeof v === 'string' && (KINDS as readonly string[]).includes(v);
+
+/** Each kind: what it is called, where its documents go unless the project says, and what it is written from. */
+export const KIND: Record<Kind, { one: string; many: string; folder: string; from: Kind | null }> = {
+  observation: { one: 'Observation', many: 'Observations', folder: 'Observations', from: null },
+  'field-memo': { one: 'Field memo', many: 'Field memos', folder: 'Field memos', from: 'observation' },
+  'reading-response': { one: 'Reading response', many: 'Reading responses', folder: 'Reading responses', from: null },
+  'literature-memo': { one: 'Literature memo', many: 'Literature memos', folder: 'Literature memos', from: 'reading-response' },
+  'concept-map': { one: 'Concept map', many: 'Concept maps', folder: 'Concept maps', from: null },
+  'theory-memo': { one: 'Theory memo', many: 'Theory memos', folder: 'Theory memos', from: 'concept-map' },
+};
+
+/** The method's three lines of work, each a kind and what is written from it. */
+export const LINES: { id: 'field' | 'reading' | 'theory'; label: string; kinds: [Kind, Kind] }[] = [
+  { id: 'field', label: 'Field', kinds: ['observation', 'field-memo'] },
+  { id: 'reading', label: 'Reading', kinds: ['reading-response', 'literature-memo'] },
+  { id: 'theory', label: 'Theory', kinds: ['concept-map', 'theory-memo'] },
+];
+
+// ── The project's file ──────────────────────────────────────────────────────
+
+export interface Project {
+  folder: string;
+  /** Where new documents of each kind are put, a folder inside the project's ('' the project's own). */
+  folders: Record<Kind, string>;
+}
+
+const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+export const projectFileOf = (folder: string) => (folder ? `${folder}/${PROJECT_FILE}` : PROJECT_FILE);
+/** The project a file is the file of ('' the top level), or null for any other file. */
+export const projectFolder = (path: string): string | null => (path === PROJECT_FILE || path.endsWith(`/${PROJECT_FILE}`) ? folderOf(path) : null);
+
+/** A folder named inside a project: no `..`, no leading or trailing `/`; null for one that will not do. */
+function innerFolder(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const f = v.trim().replace(/^\/+|\/+$/g, '');
+  return f.split('/').some((s) => s === '..' || s === '.' || s.startsWith('.kuraa')) ? null : f;
+}
+
+/** What a project's file says, read as forgivingly as it can be: what will not do is passed over. */
+export function readProject(folder: string, text: string): Project {
+  const folders = Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) as Record<Kind, string>;
+  try {
+    const doc = parseDocument(text);
+    const said = doc.get('folders');
+    if (isMap(said)) {
+      for (const k of KINDS) {
+        const f = innerFolder(said.get(k));
+        if (f !== null) folders[k] = f;
+      }
+    }
+  } catch {
+    // A file that does not parse: the defaults.
+  }
+  return { folder, folders };
+}
+
+/** A new project's file. */
+export const newProjectFile = (): string => `# Kuraa Khaani project (docs/decisions/0570): where new documents of each kind are put.\n${stringify({ folders: Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) })}`;
+
+// ── A concept map ───────────────────────────────────────────────────────────
+
+export const SECTIONS = ['observations', 'arguments', 'next-steps'] as const;
+export type Section = (typeof SECTIONS)[number];
+export const SECTION_TITLE: Record<Section, string> = { observations: 'Observations', arguments: 'Arguments', 'next-steps': 'Next steps' };
+
+export interface ConceptMap {
+  /** Under Observations: each category (a `###` heading; null before any) and how many locations (list items) it has. */
+  observations: { category: string | null; count: number }[];
+  /** Under Arguments: each claim (a list item's words). */
+  arguments: string[];
+  /** Under Next steps: each plan, and whether it is done (a task list's `[x]`). */
+  nextSteps: { text: string; done: boolean }[];
+  /** The sections it has no heading for. */
+  missing: Section[];
+}
+
+const sectionOf = (heading: string): Section | null => {
+  const h = heading.trim().toLowerCase().replace(/[:.]+$/, '');
+  if (h === 'observations') return 'observations';
+  if (h === 'arguments') return 'arguments';
+  if (h === 'next steps' || h === 'next-steps') return 'next-steps';
+  return null;
+};
+
+/** A list item's words, its marks taken away (emphasis, code, links' addresses). */
+export function plain(s: string): string {
+  return s
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<doc:[^>]+>/g, '')
+    .replace(/[*_`~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** What a concept map's body (its text after its header, Markdown) says in its three sections. */
+export function readConceptMap(body: string): ConceptMap {
+  const map: ConceptMap = { observations: [], arguments: [], nextSteps: [], missing: [] };
+  const seen = new Set<Section>();
+  let section: Section | null = null;
+  let level = 0;
+  let category: { category: string | null; count: number } | null = null;
+  let fence: string | null = null;
+  for (const line of body.split(/\r?\n/)) {
+    const f = /^\s*(```+|~~~+)/.exec(line);
+    if (f) {
+      if (fence === null) fence = f[1]![0]!;
+      else if (f[1]![0] === fence) fence = null;
+      continue;
+    }
+    if (fence !== null) continue;
+    const h = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    if (h) {
+      const depth = h[1]!.length;
+      const s = sectionOf(h[2]!);
+      if (s) {
+        section = s;
+        level = depth;
+        seen.add(s);
+        category = null;
+      } else if (section && depth <= level) {
+        section = null;
+      } else if (section === 'observations') {
+        category = { category: plain(h[2]!), count: 0 };
+        map.observations.push(category);
+      }
+      continue;
+    }
+    // A list item at the start of a line (not one inside another: a location's own points are its commentary).
+    const item = /^(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
+    if (!item || !section) continue;
+    const words = plain(item[2]!);
+    if (!words) continue;
+    if (section === 'observations') {
+      if (!category) {
+        category = { category: null, count: 0 };
+        map.observations.push(category);
+      }
+      category.count++;
+    } else if (section === 'arguments') {
+      map.arguments.push(words);
+    } else {
+      map.nextSteps.push({ text: words, done: item[1] === 'x' || item[1] === 'X' });
+    }
+  }
+  map.missing = SECTIONS.filter((s) => !seen.has(s));
+  return map;
+}
+
+/** Two claims the same, whatever their spacing, case and marks. */
+export const sameClaim = (a: string, b: string) => plain(a).toLowerCase() === plain(b).toLowerCase();
+
+// ── A new document ──────────────────────────────────────────────────────────
+
+/** A new document's body, by its kind: a concept map's three sections; a theory memo's argument quoted. */
+export function bodyFor(kind: Kind, o: { argument?: string } = {}): string {
+  if (kind === 'concept-map') return SECTIONS.map((s) => `## ${SECTION_TITLE[s]}\n`).join('\n');
+  if (kind === 'theory-memo' && o.argument) return `> ${plain(o.argument)}\n\n`;
+  return '';
+}
+
+/** What a document written from another is called at first, its title from what it was written from. */
+export function titleFrom(kind: Kind, from: string | null, argument?: string): string {
+  const short = (s: string) => (s.length > 60 ? `${s.slice(0, 57).trimEnd()}…` : s);
+  if (kind === 'theory-memo' && argument) return short(plain(argument));
+  if (!from) return `New ${KIND[kind].one.toLowerCase()}`;
+  if (kind === 'field-memo') return `${from}, retold`;
+  if (kind === 'literature-memo') return `On ${from}`;
+  return `${KIND[kind].one}: ${from}`;
+}
+
+// ── A project's documents and next steps ────────────────────────────────────
+
+/** A document of a project, as the dashboard shows it. */
+export interface KhaaniDocument {
+  path: string;
+  title: string;
+  kind: Kind;
+  /** The id it carries (0182), or null. */
+  id: string | null;
+  /** What it was written from, by path (those found in the project). */
+  from: string[];
+  /** How many of what its `from` names are not found in the project. */
+  fromMissing: number;
+  /** What has been written from it, by path. */
+  written: string[];
+  /** A theory memo's argument. */
+  argument: string | null;
+  /** A reading response's source. */
+  source: string | null;
+  /** A concept map's code. */
+  code: string | null;
+  /** A concept map's sections. */
+  map: ConceptMap | null;
+}
+
+/** A next step: what it is, the document it is about, and what does it. */
+export interface Step {
+  id: string;
+  /** What it is, for people. */
+  text: string;
+  /** The document it is about. */
+  about: string;
+  /** What does it: a document of a kind made from this one (an argument taken up), or the document opened. */
+  action: { make: Kind; from: string; argument?: string; title: string } | { open: string };
+  /** What the button says. */
+  label: string;
+}
+
+/** The documents' links resolved (`from` by id, `written` the other way), and the next steps they leave. */
+export function workflow(documents: KhaaniDocument[]): { documents: KhaaniDocument[]; steps: Step[] } {
+  const byPath = new Map(documents.map((d) => [d.path, d]));
+  for (const d of documents) d.written = [];
+  for (const d of documents) for (const f of d.from) byPath.get(f)?.written.push(d.path);
+  const steps: Step[] = [];
+  const writtenOf = (d: KhaaniDocument, kind: Kind) => d.written.map((p) => byPath.get(p)!).filter((w) => w.kind === kind);
+  const make = (d: KhaaniDocument, kind: Kind, label: string, text: string, argument?: string) =>
+    steps.push({ id: `${kind}:${d.path}${argument ? `:${argument}` : ''}`, text, about: d.path, label, action: { make: kind, from: d.path, title: titleFrom(kind, d.title, argument), ...(argument ? { argument } : {}) } });
+  const open = (d: KhaaniDocument, id: string, label: string, text: string) => steps.push({ id: `${id}:${d.path}`, text, about: d.path, label, action: { open: d.path } });
+  // In the method's order: the field's steps, then reading's, then theory's; by title within a kind.
+  const ordered = [...documents].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.title.localeCompare(b.title));
+  for (const d of ordered) {
+    if (d.kind === 'observation' &&!writtenOf(d, 'field-memo').length) make(d, 'field-memo', 'Write a field memo', `No field memo is written from ${d.title} yet`);
+    if (d.kind === 'reading-response') {
+      if (!d.source) open(d, 'source', 'Say what it reads', `${d.title} does not say what it reads (source)`);
+      if (!writtenOf(d, 'literature-memo').length) make(d, 'literature-memo', 'Write a literature memo', `No literature memo discusses ${d.title} yet`);
+    }
+    if (d.kind === 'concept-map' && d.map) {
+      const m = d.map;
+      for (const s of SECTIONS) {
+        const empty = m.missing.includes(s) || (s === 'observations' ? !m.observations.some((o) => o.count) : s === 'arguments' ? !m.arguments.length : !m.nextSteps.length);
+        if (empty) open(d, `section-${s}`, `Fill in ${SECTION_TITLE[s]}`, `${d.title}: ${SECTION_TITLE[s]} ${m.missing.includes(s) ? 'is missing' : 'is empty'}`);
+      }
+      const memos = writtenOf(d, 'theory-memo');
+      for (const a of m.arguments) {
+        if (!memos.some((t) => t.argument && sameClaim(t.argument, a))) make(d, 'theory-memo', 'Write a theory memo', `${d.title}: “${a}” is not taken up in a theory memo yet`, a);
+      }
+      for (const n of m.nextSteps) if (!n.done) open(d, `plan-${n.text}`, 'Open the map', `${d.title}: ${n.text}`);
+    }
+  }
+  return { documents, steps };
+}

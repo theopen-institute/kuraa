@@ -1,0 +1,83 @@
+// Kuraa Khaani (docs/decisions/0570-kuraa-khaani.md) on a host: a folder made a project, a document of a kind made in
+// its kind's folder, one written from another (given an id for the link, and linked by it), the project's documents,
+// links and next steps, and a document given a kind.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { standardManifests } from '@kuraa-writer/features';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { khaaniFeature } from '@kuraa-writer/khaani';
+import { startHost, type RunningHost } from '../src/index.js';
+
+const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
+const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+
+describe('Kuraa Khaani', () => {
+  let dir: string;
+  let running: RunningHost;
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
+  const json = async (path: string, init?: RequestInit) => {
+    const r = await api(path, init);
+    expect(r.status, await r.clone().text()).toBe(200);
+    return r.json();
+  };
+  const post = (path: string, body: object) => json(`/api/features/khaani/${path}`, { method: 'POST', body: JSON.stringify({ ...body, by: ANA }) });
+  const file = (p: string) => readFileSync(join(dir, p), 'utf8');
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-khaani-'));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Test Host');
+    git(dir, 'config', 'user.email', 'host@example.org');
+    mkdirSync(join(dir, 'study/notes'), { recursive: true });
+    writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn at the market\nkhaani: observation\n---\n\nThe stalls go up.\n');
+    writeFileSync(join(dir, 'study/loose.md'), '---\ntitle: A loose note\n---\n\nWords.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [khaaniFeature] });
+    expect((await api('/api/features/khaani', { method: 'PATCH', body: JSON.stringify({ on: true, by: ANA }) })).status).toBe(200);
+  });
+
+  afterEach(async () => {
+    await running.close().catch(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('makes a project, and writes a field memo from an observation, linked by its id', async () => {
+    expect(await json('/api/features/khaani/project?folder=study')).toMatchObject({ project: null });
+    await post('project', { folder: 'study' });
+    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'] });
+
+    let p = await json('/api/features/khaani/project?folder=study');
+    expect(p.documents.map((d: { path: string; kind: string }) => [d.path, d.kind])).toEqual([['study/notes/dawn.md', 'observation']]);
+    expect(p.unkinded).toEqual([{ path: 'study/loose.md', title: 'A loose note' }]);
+    const step = p.steps.find((s: { action: { make?: string } }) => s.action.make === 'field-memo');
+    expect(step.action).toEqual({ make: 'field-memo', from: 'study/notes/dawn.md', title: 'Dawn at the market, retold' });
+
+    const { path } = await post('new', { folder: 'study', kind: 'field-memo', title: step.action.title, from: step.action.from });
+    expect(path).toBe('study/Field memos/dawn-at-the-market-retold.md');
+    const id = /kuraa-document-id: (\S+)/.exec(file('study/notes/dawn.md'))?.[1];
+    expect(id).toBeTruthy();
+    expect(file(path)).toContain(`from:\n  - doc:${id}`);
+    expect(file(path)).toContain('khaani: field-memo');
+
+    p = await json('/api/features/khaani/project?folder=study');
+    const dawn = p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md');
+    expect(dawn.written).toEqual([path]);
+    expect(p.steps.some((s: { about: string }) => s.about === 'study/notes/dawn.md')).toBe(false);
+  });
+
+  it('makes a concept map with its three sections, and gives a document a kind', async () => {
+    await post('project', { folder: 'study' });
+    const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust' });
+    expect(file(path)).toMatch(/## Observations\n\n## Arguments\n\n## Next steps\n/);
+    await post('kind', { path: 'study/loose.md', kind: 'reading-response' });
+    expect(file('study/loose.md')).toContain('khaani: reading-response');
+    const p = await json('/api/features/khaani/project?folder=study');
+    expect(p.unkinded).toEqual([]);
+    expect(p.steps.map((s: { label: string }) => s.label)).toEqual(expect.arrayContaining(['Fill in Arguments', 'Say what it reads', 'Write a literature memo']));
+  });
+});

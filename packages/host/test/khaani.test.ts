@@ -73,7 +73,7 @@ describe('Kuraa Khaani', () => {
   it('makes a concept map with its three sections, and gives a document a kind', async () => {
     await post('project', { folder: 'study' });
     const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust' });
-    expect(file(path)).toMatch(/## Observations\n\n## Arguments\n\n## Next steps\n/);
+    expect(file(path)).toMatch(/## Observations \{#observations\}\n\n## Arguments \{#arguments\}\n\n## Next steps \{#next-steps\}\n/);
     await post('kind', { path: 'study/loose.md', kind: 'reading-response' });
     expect(file('study/loose.md')).toContain('khaani: reading-response');
     const p = await json('/api/features/khaani/project?folder=study');

@@ -184,9 +184,11 @@ export const sameClaim = (a: string, b: string) => plain(a).toLowerCase() === pl
 
 // ── A new document ──────────────────────────────────────────────────────────
 
-/** A new document's body, by its kind: a concept map's three sections; a theory memo's argument quoted. */
+/**
+ * What a new document's body begins with besides what its shape requires (0586 §8: a concept map's three sections are
+ * its shape's, ./shapes.ts `starterBody`): a theory memo's argument quoted.
+ */
 export function bodyFor(kind: Kind, o: { argument?: string } = {}): string {
-  if (kind === 'concept-map') return SECTIONS.map((s) => `## ${SECTION_TITLE[s]}\n`).join('\n');
   if (kind === 'theory-memo' && o.argument) return `> ${plain(o.argument)}\n\n`;
   return '';
 }

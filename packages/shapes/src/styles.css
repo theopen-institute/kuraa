@@ -1,0 +1,24 @@
+/* Shapes (0586): the line under a document's title, quiet, in the document's small type, as a set's (0375). */
+.shapes-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); font: var(--fs-13)/1.4 var(--serif); font-variation-settings: var(--serif-axes); color: var(--text); }
+.shapes-field { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-6); max-width: 100%; }
+.shapes-name { color: var(--muted); white-space: nowrap; }
+.shapes-wanting .shapes-name { color: var(--warn, var(--text)); }
+.shapes-wanting .shapes-name::after { content: ' *'; }
+.shapes-link { display: inline-flex; align-items: center; border-radius: var(--r-5); background: var(--accent-soft); }
+.shapes-link-open { border: 0; background: none; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-6); color: var(--text); font: inherit; cursor: pointer; }
+.shapes-link-open:hover:not(:disabled) { text-decoration: underline; }
+.shapes-link-missing .shapes-link-open { color: var(--muted); text-decoration: line-through; cursor: default; }
+.shapes-link-remove { border: 0; background: none; padding: var(--sp-1) var(--sp-6) var(--sp-1) var(--sp-2); color: var(--muted); font: inherit; cursor: pointer; }
+.shapes-link-remove:hover, .shapes-link-remove:focus-visible { color: var(--text); }
+.shapes-choose, .shapes-count, .shapes-repair { border: 0; background: none; padding: var(--sp-1) var(--sp-6); border-radius: var(--r-5); color: var(--accent); font: inherit; cursor: pointer; }
+.shapes-choose:hover, .shapes-choose:focus-visible, .shapes-count:hover, .shapes-count:focus-visible, .shapes-repair:hover, .shapes-repair:focus-visible { background: var(--accent-soft); }
+.shapes-count { color: var(--muted); }
+.shapes-empty { color: var(--muted); font-style: italic; }
+.shapes-line .field-input > input:not([type='checkbox']), .shapes-line .field-input > select {
+  field-sizing: content; min-width: 3em; max-width: 20em; box-sizing: border-box;
+  border: 1px solid transparent; background: none; padding: var(--sp-1) var(--sp-4); color: var(--text); font: inherit;
+}
+.shapes-line .field-input > input:not([type='checkbox']):is(:hover, :focus), .shapes-line .field-input > select:is(:hover, :focus) { border-color: var(--border); background: var(--surface, var(--panel)); }
+.shapes-line .field-input > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+.shapes-findings { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-2); }
+.shapes-finding { display: flex; align-items: baseline; gap: var(--sp-8); color: var(--muted); }

@@ -154,6 +154,7 @@ component that names it.
 | `@kuraa-writer/references/contract` | `references.sources` (a provider contract: a source of reference libraries, contributed from a provider's person part) and the service point `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
+| `@kuraa-writer/shapes/contract` | The point a component gives its shapes to (`SHAPE_DEFINITIONS`, `shapes.definitions` 1.0: what a kind of document must hold, 0586), and the shapes read from what was given (`readShapes`, `shapesOf`) | page and host |
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
 `@kuraa-writer/feature-kit/workspace` (`DOCUMENT_ID_FIELD`, `documentIdIn`, `newDocumentId`, `documentHref`), with

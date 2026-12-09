@@ -8,6 +8,7 @@ import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/c
 import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type Step } from './method.js';
 import { MAP_CODE, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
 import { makeProjectCode, setProjectCode } from './store.js';
+import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
@@ -199,8 +200,22 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     return S.map(m.observations.filter((o) => o.category !== null).length, m.observations.reduce((x, o) => x + o.count, 0), m.arguments.length, m.nextSteps.filter((s) => s.done).length, m.nextSteps.length);
   }
 
+  /**
+   * What a new document of a kind is written from, where its shape requires it (0586: a field memo's observation):
+   * chosen among the project's documents of that kind, by `at`. Null where its shape requires none or the project has
+   * none to choose (the document then lacks it, and says so under its title); false where the choice was put away.
+   */
+  async function chooseFrom(kind: Kind, at: HTMLElement | null): Promise<string | null | false> {
+    const source = KIND[kind].from;
+    if (!source || !SHAPES[kind].fields.some((f) => f.id === 'from' && f.required)) return null;
+    const docs = ofKind(source);
+    if (!docs.length) return null;
+    const chosen = await ctx.window.choose(docs.map((d) => ({ label: d.title, value: d.path, title: d.path })), at ? { at } : undefined);
+    return chosen ?? false;
+  }
+
   return {
-    ctx, folder, name, data, load, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
+    ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
     everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, choosingCode, chooseCode, run, setKind, setMapCode,
     codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine,
   };

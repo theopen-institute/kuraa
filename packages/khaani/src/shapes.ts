@@ -3,7 +3,8 @@
 // for the six types specifically"); what else does not fit is said, never refused. Links name whole documents for now.
 // Written as the YAML of the files they will be when components ship shapes (0586 §9, step 2).
 import { parse } from 'yaml';
-import { readShape, type Shape } from '@kuraa-writer/format-kit/shapes';
+import type { DocumentType } from '@kuraa-writer/format-kit';
+import { readShape, starterBlocks, type Shape } from '@kuraa-writer/format-kit/shapes';
 import { KIND, KINDS, type Kind } from './method.js';
 
 /** A kind's shape's id. */
@@ -82,10 +83,13 @@ body: any*
 `,
 };
 
+/** Khaani's shapes as written, each a YAML file's value: what it contributes to Shapes (`shapes.definitions`, 0586 §9). */
+export const SHAPE_VALUES: readonly unknown[] = KINDS.map((k) => parse(SOURCES[k]));
+
 /** Khaani's shapes, by kind: read once, each said wrong at once where it does not read (a test reads them all). */
 export const SHAPES: Record<Kind, Shape> = Object.fromEntries(
-  KINDS.map((k) => {
-    const { shape, problems } = readShape(parse(SOURCES[k]));
+  KINDS.map((k, i) => {
+    const { shape, problems } = readShape(SHAPE_VALUES[i]);
     if (!shape || problems.length) throw new Error(`Khaani's ${KIND[k].one} shape: ${problems.join('; ')}`);
     return [k, shape];
   }),
@@ -96,3 +100,15 @@ export const shapeName = (id: string): string | undefined => KINDS.find((k) => s
 
 /** Whether a shape asks anything of a document's body (else its header alone is checked, and the body need not be read). */
 export const readsBody = (shape: Shape) => !(shape.body.t === 'rep' && shape.body.min === 0 && shape.body.max === Infinity && shape.body.e.t === 'el' && shape.body.e.el.t === 'any');
+
+/**
+ * What a new document of a kind begins with that its shape requires (0586 §8), as its type writes it: a concept map's
+ * three sections, each heading with its id. Nothing for a kind whose shape requires nothing of its body, or a type
+ * that cannot make the blocks.
+ */
+export function starterBody(type: Pick<DocumentType, 'schema' | 'serialize' | 'semantics'>, kind: Kind): string {
+  const make = type.semantics?.make;
+  const blocks = make ? starterBlocks(SHAPES[kind], make) : [];
+  if (!blocks.length) return '';
+  return `${type.serialize(type.schema.topNodeType.create(null, blocks)).trim()}\n`;
+}

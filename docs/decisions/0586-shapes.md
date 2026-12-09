@@ -9,7 +9,7 @@ document is), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) §3 (a
 [0375](0375-a-sets-fields-under-the-title.md) (the line under the title), [0211](0211-templates.md) (templates) and
 [0426](0426-every-component-sealed.md) (sealed components). Its first user is [0570](0570-kuraa-khaani.md), Kuraa Khaani.
 
-**Status: decided; step 1 built (the checker, and Khaani's six kinds as shapes); steps 2–4 to come.**
+**Status: decided; steps 1 and 2 built (the checker, Khaani's six kinds as shapes; the line under the title, the Shapes component and its point, documents made from their shape); steps 3–4 to come.**
 
 > Asked by the owner (2026-12-09), of Khaani's six kinds of writing: *"The six writing formats are all fundamentally
 > md documents. But, I would like to provide some mandatory structure to them. Field Memos, for example, have an
@@ -272,8 +272,10 @@ may name the shape it is of, so New from template… still checks what it makes.
 
 ## 9. Where shapes come from
 
-- **Shipped by components** (step 2): a contribution point, `kuraa.shapes` 1.0 (feature-kit), a component's manifest
-  listing the shape files it carries. Data only: a sealed component can ship them.
+- **Shipped by components** (step 2): a contribution point, `shapes.definitions` 1.0, provided by the Shapes
+  component (`@kuraa-writer/shapes/contract`, `SHAPE_DEFINITIONS`), which a component gives its shapes to as data
+  (`contribute(SHAPE_DEFINITIONS, { shapes })`, its manifest using `shapes.definitions`). Data only: a sealed component
+  can ship them. Two components giving one `id`: the first is kept, the other passed over and said so.
 - **Written in a workspace** (step 4): `.kuraa/shapes/<id>.yml`, versioned and synced with the workspace, edited as
   text, a page listing them and what each applies to. One `extends` a component's to change it for a project; a
   workspace's with a component's `id` is refused, not silently preferred.
@@ -295,10 +297,20 @@ current one; where they differ, repairs are offered, never applied unasked.
    document's findings, those its own steps do not already say (a section missing, a map's code, a reading
    response's source) among its next steps: a field memo with no Observation, a location that links to no
    observation or memo, a link to a document of another kind.
-2. **Shown and made.** The line under the title: typed fields with their pickers, and the findings; new documents
-   made from their shape (Khaani's `bodyFor` gone; Field memo's `from` chosen as it is made). With it the
-   contribution point `kuraa.shapes` (§9), moved here from step 1: the line under the title is the first part of the
-   core to ask a document's shapes, and until then Khaani, their one user, reads its own.
+2. **Shown and made.** *Built.* A component of its own, **Shapes** (`packages/shapes`, on by default, host and
+   page), not the core's: it provides `shapes.definitions` (§9; feature-kit's `kuraa.shapes` as first planned would
+   have put a point in the core that only it reads), lists on the host the shapes given and the workspace's documents
+   that have one or an id (the workspace index, told again on each save, rename and merge), and gives the line under
+   the title (0375, `editor.underTitle`) where a document has a shape: its `under` fields, a `doclink` shown as the
+   document's title, opened by a click, removed by ×, chosen from the documents of the kinds it names (one with no id
+   given one as it is chosen), other types edited as their type says; and the count of its findings, opening to the
+   list, each with its repair (a section added with its id where it belongs, fixed words put back, a field's picker
+   opened). The page checks the open document as it is edited, so a repair has the place it applies to. Khaani gives
+   its six to the point. A new document begins with what its shape requires (`starterBlocks` in
+   `@kuraa-writer/format-kit/shapes`, written by its format: semantics' `make.heading` gains an `id`), so Khaani's
+   hand-written skeletons go (`bodyFor` keeps only a theory memo's argument, which is what was typed, not the shape);
+   Khaani's ＋ for a field memo asks for its Observation first. Left to step 3: fields in the body and empty lists in a
+   new document, as nothing draws them yet.
 3. **Guarded.** The editor's guard, cues, repairs and pickers inside parts (§7); `guard:` in the shape; fixed
    parts kept, and fields in the body drawn as inputs (a questionnaire).
 4. **Shapes written in a workspace.** `.kuraa/shapes/`, `extends`, the page of them.

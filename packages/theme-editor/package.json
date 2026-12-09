@@ -17,7 +17,7 @@
       "kuraa.drag": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
-      "shell.theme-editor": "1.0"
+      "shell.theme-editor": "1.3"
     },
     "uses": {
       "platform.save": "1.0",

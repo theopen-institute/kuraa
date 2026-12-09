@@ -3,7 +3,7 @@
 import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
-import type { Theme, ThemeDraft } from '@kuraa-writer/theme-kit';
+import type { Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/theme-kit';
 import type { OwnTheme } from './theme.js';
 import { ApiError, HostApi } from './hostApi.js';
 
@@ -514,15 +514,15 @@ export class HubApi extends HostApi {
     return this.json<{ themes: OwnTheme[] }>('/hub/api/you/themes').then((r) => r.themes);
   }
 
-  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has) and the colours it waits on (0559); your themes now. */
-  saveYourTheme(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null = null): Promise<OwnTheme[]> {
+  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has), the colours it waits on (0559) and the theme it was based on (0565); your themes now. */
+  saveYourTheme(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null = null, base: ThemeBase | null = null): Promise<OwnTheme[]> {
     const base64 = (b: ArrayBuffer) => {
       const bytes = new Uint8Array(b);
       let s = '';
       for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       return btoa(s);
     };
-    return this.json<{ themes: OwnTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ theme, ...(fonts ? { fonts: fonts.map(base64) } : {}), ...(draft ? { draft } : {}) }) }).then((r) => r.themes);
+    return this.json<{ themes: OwnTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ theme, ...(fonts ? { fonts: fonts.map(base64) } : {}), ...(draft ? { draft } : {}), ...(base ? { base } : {}) }) }).then((r) => r.themes);
   }
 
   /** One of your themes taken away, with its fonts; your themes now. */

@@ -3,39 +3,45 @@
 // The host's owner's themes (components) and this person's own, added from a file and kept in this browser. Every
 // theme is checked before it is shown or kept (themeProblem): one that is not data, or that would hide text or
 // warnings, is refused, saying why.
-// New theme… asks how (NewThemeDialog): begun under a name in a component's theme editor (0212), or opened from a
-// file. Edit… for one of the person's own (Edit a copy… for a host's) opens the editor in the chooser's place
-// (SettingsYou), where one of the person's own is removed too (ThemeEditorMount).
+// Edit… opens a component's theme editor (0212) in the chooser's place (SettingsYou), where one of the person's own is
+// removed too (ThemeEditorMount): one of theirs, itself; any other (Kuraa's, a host's), which cannot be changed, a
+// theme of their own based on it (0565), made as they change it, the editor saying so. A theme saved as a file is
+// opened by a button of its own beside it (0565: New theme… and its dialog gone).
 // And light or dark, or as the system has it (0302), whatever the theme: each theme has both. A menu button beside
-// New theme… and Edit…, saying which, as a set's Sort is: radio buttons of their own cluttered the section.
+// Edit…, saying which, as a set's Sort is: radio buttons of their own cluttered the section.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import type { ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import type { NamedTheme } from '@kuraa-writer/theme-kit';
 import type { HostApi } from './api.js';
 import ContextMenu, { type ContextItem } from './ContextMenu.vue';
 import HelpTip from './HelpTip.vue';
-import NewThemeDialog from './NewThemeDialog.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
 import { themeProblem, withDraft } from '@kuraa-writer/theme-kit';
-import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, kuraaThemes, onThemesChanged, ownThemes, type EditStart, type OwnTheme, type SchemeChoice, type ThemeChoice } from './theme.js';
+import { addOwnThemeFile, baseOf, chooseScheme, chooseTheme, chosenScheme, chosenTheme, kuraaThemes, onThemesChanged, ownThemes, type EditStart, type OwnTheme, type SchemeChoice, type ThemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
 const emit = defineEmits<{ edit: [editor: Editor, start: EditStart] }>();
 
-/** Each editor's way into the chosen theme: edited (one of yours) or copied (a host's). Named by the editor where there are several. */
+/** Every theme listed, as a theme of one's own may be based on it (0565): Kuraa's others, a host's, one's own. */
+const bases = computed<ThemeChoice[]>(() => [
+  ...kuraa.map((t) => ({ from: 'kuraa' as const, id: t.id, theme: t.theme })),
+  ...hostThemes.value.map((t) => ({ from: 'host' as const, id: t.id, theme: t.theme })),
+  ...own.value.map((t) => ({ from: 'own' as const, id: t.id, theme: t.theme })),
+]);
+/**
+ * Each editor's way into the chosen theme, Edit… (0565): one of yours, itself; any other, which cannot be changed, a
+ * copy of it, based on it, made one of yours as it is changed. Named by the editor where there are several.
+ */
 const edits = computed(() => {
   const c = chosen.value;
-  if (!c) return [];
-  return (props.editors ?? []).map((editor) => {
-    const named = (text: string) => ((props.editors?.length ?? 0) > 1 ? `${text} (${editor.panel.label})` : text);
-    return {
-      editor,
-      // One of yours with a draft (0559): edited from its draft, as it was last changed.
-      ...(c.from === 'own' ? { label: named(S.theme.edit), testid: 'theme-edit', start: { theme: withDraft(c.theme, draftOf(c.id)), own: c.id, source: c } }
-        : { label: named(S.theme.editCopy), testid: 'theme-edit-copy', start: { theme: { ...c.theme, label: S.theme.copyOf(c.theme.label) }, own: null, source: c } }),
-    };
+  return (props.editors ?? []).map((editor): { editor: Editor; label: string; title?: string; testid: string; start: EditStart } => {
+    const label = (props.editors?.length ?? 0) > 1 ? `${S.theme.edit} (${editor.panel.label})` : S.theme.edit;
+    // One of yours with a draft (0559): edited from its draft, as it was last changed.
+    if (c?.from === 'own') return { editor, label, testid: 'theme-edit', start: { theme: withDraft(c.theme, draftOf(c.id)), own: c.id, source: c, base: own.value.find((t) => t.id === c.id)?.base ?? null, bases: bases.value } };
+    const name = c?.theme.label ?? S.theme.own;
+    return { editor, label, title: S.theme.editNotYours(name), testid: 'theme-edit-copy', start: { theme: { ...(c?.theme ?? {}), label: S.theme.copyOf(name) }, own: null, source: c, base: baseOf(c), bases: bases.value } };
   });
 });
 
@@ -47,13 +53,6 @@ const draftWhy = computed(() => {
   const draft = c?.from === 'own' ? draftOf(c.id) : null;
   return c && draft ? themeProblem(withDraft(c.theme, draft)) : null;
 });
-
-/** New theme…'s dialog open. */
-const asking = ref(false);
-function create(editor: Editor, name: string): void {
-  asking.value = false;
-  emit('edit', editor, { theme: { label: name }, own: null, source: null });
-}
 
 const hostThemes = shallowRef<NamedTheme[]>([]);
 const own = shallowRef<OwnTheme[]>(ownThemes());
@@ -107,7 +106,6 @@ function choose(v: string): void {
 const platform = usePlatform();
 /** A theme's file, chosen with the system's picker (0369). */
 async function add(): Promise<void> {
-  asking.value = false;
   problem.value = null;
   const [picked] = (await platform().get('pick')?.files({ accept: ['.json', '.zip', 'application/json', 'application/zip'] })) ?? [];
   if (!picked) return;
@@ -141,12 +139,11 @@ async function add(): Promise<void> {
     <p v-if="draftWhy" class="menu-facts" data-testid="theme-draft">{{ S.theme.draftNotInUse(draftWhy) }}</p>
     <p v-if="problem" class="theme-problem" role="alert" data-testid="theme-problem">{{ problem }}</p>
     <div class="menu-actions">
-      <button type="button" data-testid="theme-new" @click="asking = true">{{ S.theme.newTheme }}</button>
-      <button v-for="e in edits" :key="e.editor.id" type="button" :data-testid="e.testid" @click="emit('edit', e.editor, e.start)">{{ e.label }}</button>
+      <button v-for="e in edits" :key="e.editor.id" type="button" :title="e.title" :data-testid="e.testid" @click="emit('edit', e.editor, e.start)">{{ e.label }}</button>
+      <button type="button" data-testid="theme-from-file" @click="add">{{ S.theme.fromFile }}</button>
       <button ref="schemeButton" type="button" aria-haspopup="menu" :aria-expanded="!!schemeMenu" data-testid="theme-scheme" @click="showSchemes">{{ S.theme.schemeButton(S.theme.schemes[scheme]) }}</button>
     </div>
     <ContextMenu v-if="schemeMenu" :x="schemeMenu.x" :y="schemeMenu.y" :items="schemeMenu.items" @close="schemeMenu = null" />
-    <NewThemeDialog v-if="asking" :editors="editors ?? []" @create="create" @file="add" @cancel="asking = false" />
   </fieldset>
 </template>
 

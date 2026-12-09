@@ -152,7 +152,11 @@ Mono and Drafting Mono, whose axes the theme editor offers as sliders, [0561](..
 of them is kept with the theme, not loaded, 0556). It is checked to be
 only that, and legible (its text at least 7:1 on the page, 0558), before it is offered; everyone using the host chooses
 their own in Settings › You › Theme, beside **Kuraa Default** (Literata) and the two that come with it, **Kuraa Sans** (Inter) and
-**Kuraa Draft** (Plex Mono, a typewriter's page), where **New theme…** makes one of your own, named and drawn in the theme editor (0212), or opens one saved as a file
+**Kuraa Draft** (Plex Mono, a typewriter's page), where **Edit…** opens the theme editor (0212): on one of your own, that
+theme; on any other, which can't be changed, a theme of your own based on it, kept once you change something. The editor
+shows what the theme changes from the one it is based on, each value put back to that one's by **Reset** and all at once
+by **Reset all**; **Based on** takes another, your changes kept and the rest from it. The base is kept beside the theme,
+never in its file ([0565](../decisions/0565-a-theme-based-on-another.md)). **Open a theme file…** opens one saved as a file
 (its JSON, or a .zip with its fonts); the editor saves it as such a file too, and removes it (**Remove this theme**). It saves
 as each change is made; colours too hard to read are kept as a draft beside the theme, not in use until they can be read,
 the theme keeping the colours it could read meanwhile, and **Edit…** goes on from the draft ([0559](../decisions/0559-a-theme-too-hard-to-read-kept-as-a-draft.md)). Where your settings follow you (the desktop app,

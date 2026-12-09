@@ -7,7 +7,7 @@
 // system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { axesTokens, BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, holdUnreadable, isFontFile, sizeValue, THEME_SIZES, themeDraftProblem, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeDraft, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { axesTokens, BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, holdUnreadable, isFontFile, sizeValue, THEME_SIZES, themeBaseProblem, themeDraftProblem, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeBase, type ThemeDraft, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { S } from './strings.js';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
@@ -24,19 +24,25 @@ export interface ThemeChoice {
 
 /**
  * What a theme editor starts from (0212): a theme, the person's own one it changes (null: one made anew), and the
- * theme whose fonts it brings, wherever those are kept (null: none).
+ * theme whose fonts it brings, wherever those are kept (null: none); and the theme it is based on (0565: null, Kuraa's
+ * own), and every theme it could be based on, as the chooser has them.
  */
 export interface EditStart {
   theme: Theme;
   own: string | null;
   source: ThemeChoice | null;
+  base: ThemeBase | null;
+  bases: ThemeChoice[];
 }
 
 /** What went wrong, in words for the person, where a theme was not kept. */
 export type Refused = { problem: string };
 
-/** One of your own themes, and the colours it waits on (0559): those last changed, while they cannot be read. */
-export type OwnTheme = NamedTheme & { draft?: ThemeDraft };
+/**
+ * One of your own themes, the colours it waits on (0559: those last changed, while they cannot be read), and the theme
+ * it was based on (0565), kept beside it, never in it.
+ */
+export type OwnTheme = NamedTheme & { draft?: ThemeDraft; base?: ThemeBase };
 
 /**
  * Where your own themes are kept where the hub keeps your settings (0471, step 5; 0205's `themes/`): in your settings'
@@ -45,8 +51,8 @@ export type OwnTheme = NamedTheme & { draft?: ThemeDraft };
  */
 export interface ThemeKeeper {
   list(): Promise<OwnTheme[]>;
-  /** One kept, with its fonts in its `fontFiles`' order, or (null) those it has, and its draft (0559), or none; your themes now. */
-  save(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null): Promise<OwnTheme[]>;
+  /** One kept, with its fonts in its `fontFiles`' order, or (null) those it has, its draft (0559), or none, and its base (0565), or none; your themes now. */
+  save(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null, base: ThemeBase | null): Promise<OwnTheme[]>;
   remove(id: string): Promise<OwnTheme[]>;
   font(id: string, file: string): Promise<ArrayBuffer>;
 }
@@ -72,7 +78,7 @@ export async function useThemeKeeper(k: ThemeKeeper | null): Promise<void> {
         // Its fonts not kept here (a shared computer keeps none): it goes as it was shown here, without them.
         const { fontFiles: _files, ...bare } = t.theme;
         const id = same ? newId(there) : t.id;
-        there = await k.save(id, fonts ? t.theme : bare, fonts ?? [], t.draft ?? null);
+        there = await k.save(id, fonts ? t.theme : bare, fonts ?? [], t.draft ?? null, t.base ?? null);
         const chosen = chosenTheme();
         if (id !== t.id && chosen?.from === 'own' && chosen.id === t.id) setChosen({ ...chosen, id });
       }
@@ -132,14 +138,23 @@ const parse = (text: string | null): unknown => {
   }
 };
 
-/** The themes this person added in this browser, each checked again as it is read; a draft that is not one, left out (0559). */
+/** The themes this person added in this browser, each checked again as it is read; a draft (0559) or base (0565) that is not one, left out. */
 export function ownThemes(): OwnTheme[] {
   const v = parse(browserStorage().local.get(OWN_KEY));
   if (!Array.isArray(v)) return [];
   return v
     .filter((t): t is OwnTheme => !!t && typeof (t as OwnTheme).id === 'string' && themeProblem((t as OwnTheme).theme) === null)
-    .map(({ draft, ...t }) => (draft !== undefined && themeDraftProblem(draft) === null ? { ...t, draft } : t));
+    .map(({ draft, base, ...t }) => ({
+      ...t,
+      ...(draft !== undefined && themeDraftProblem(draft) === null ? { draft } : {}),
+      ...(base !== undefined && themeBaseProblem(base) === null ? { base } : {}),
+    }));
 }
+
+/** A theme as a base (0565): where it is from, its id and its name; null for Kuraa's own. */
+export const baseOf = (choice: ThemeChoice | null): ThemeBase | null => (choice ? { from: choice.from, id: choice.id, label: choice.theme.label } : null);
+/** A base's key, as the theme chooser's list has them: '' for Kuraa's own, else `<from>:<id>`. */
+export const baseKey = (base: Pick<ThemeBase, 'from' | 'id'> | null): string => (base ? `${base.from}:${base.id}` : '');
 
 /** The colours one of your themes waits on (0559), or null: for its editor to start from, and the chooser to say so. */
 export function ownDraft(id: string): ThemeDraft | null {
@@ -165,9 +180,10 @@ function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
  * is what they want to see. `fontsKept`: the fonts are those `replacing` has kept already, not written again (the theme
  * editor saves as it changes, 0405, mostly what is not its fonts). `hold` (the theme editor's, 0559): where only its
  * colours cannot be read, kept all the same, those of each such scheme held back as its draft and the version kept last's
- * (or the app's own) in use meanwhile; `held` says why. Else, as from a file, refused.
+ * (or the app's own) in use meanwhile; `held` says why. Else, as from a file, refused. `base` (0565): the theme it was
+ * based on, kept beside it (null: Kuraa's own, or none known, as for one from a file).
  */
-export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = [], fontsKept = false, hold = false): Promise<(OwnTheme & { held?: string }) | Refused> {
+export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = [], fontsKept = false, hold = false, base: ThemeBase | null = null): Promise<(OwnTheme & { held?: string }) | Refused> {
   const own = ownThemes();
   const kept = (replacing && own.find((t) => t.id === replacing)?.theme) || null;
   const held = hold ? holdUnreadable(theme, kept) : null;
@@ -185,19 +201,19 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
   }
   if (keeper) {
     try {
-      takeOwnList(await keeper.save(id, usable, fontsKept && id === replacing ? null : fonts, draft));
+      takeOwnList(await keeper.save(id, usable, fontsKept && id === replacing ? null : fonts, draft, base));
     } catch (e) {
       return { problem: `it could not be kept with your settings: ${(e as Error).message}` };
     }
     chooseTheme({ from: 'own', id, theme: usable });
-    return { id, theme: usable, ...(draft ? { draft } : {}), ...(why ? { held: why } : {}) };
+    return { id, theme: usable, ...(draft ? { draft } : {}), ...(base ? { base } : {}), ...(why ? { held: why } : {}) };
   }
   try {
     if (!(fontsKept && id === replacing) && !(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
   } catch (e) {
     return { problem: `the fonts it brings could not be kept: ${(e as Error).message}` };
   }
-  const saved: OwnTheme = { id, theme: usable, ...(draft ? { draft } : {}) };
+  const saved: OwnTheme = { id, theme: usable, ...(draft ? { draft } : {}), ...(base ? { base } : {}) };
   const now = ownThemes();
   browserStorage().local.set(OWN_KEY, JSON.stringify(now.some((t) => t.id === id) ? now.map((t) => (t.id === id ? saved : t)) : [...now, saved]));
   chooseTheme({ from: 'own', id, theme: usable });

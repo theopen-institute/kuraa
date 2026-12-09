@@ -2960,8 +2960,8 @@ export class Hub {
         return;
       }
       if (req.method === 'PUT' && !m[2]) {
-        const b = await readChecked(req, z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional(), draft: z.unknown().optional() }, { error: 'The theme (theme), the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has), and the colours it waits on (draft, 0559; none: none)' }));
-        await this.you.saveTheme(m[1]!, b.theme, b.fonts ? b.fonts.map((f) => new Uint8Array(Buffer.from(f, 'base64'))) : null, b.draft ?? null);
+        const b = await readChecked(req, z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional(), draft: z.unknown().optional(), base: z.unknown().optional() }, { error: 'The theme (theme), the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has), the colours it waits on (draft, 0559; none: none), and the theme it was based on (base, 0565; none: Kuraa’s own)' }));
+        await this.you.saveTheme(m[1]!, b.theme, b.fonts ? b.fonts.map((f) => new Uint8Array(Buffer.from(f, 'base64'))) : null, b.draft ?? null, b.base ?? null);
         return send(res, 200, { themes: await this.you.themes() });
       }
       if (req.method === 'DELETE' && !m[2]) {

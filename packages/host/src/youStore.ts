@@ -396,11 +396,11 @@ export class YouKeeper {
     return readThemeFont(this.o.dir, id, file);
   }
 
-  /** One of your themes kept (its fonts, or with none given those it has; the colours it waits on, 0559), committed at once; your pages told. */
-  async saveTheme(id: string, theme: unknown, fonts: Uint8Array[] | null, draft: unknown = null): Promise<void> {
+  /** One of your themes kept (its fonts, or with none given those it has; the colours it waits on, 0559; its base, 0565), committed at once; your pages told. */
+  async saveTheme(id: string, theme: unknown, fonts: Uint8Array[] | null, draft: unknown = null, base: unknown = null): Promise<void> {
     const r = this.running;
     if (!r) throw new HttpError(404, NOT_KEPT);
-    await saveTheme(r.host, id, theme, fonts, 'Change a theme of yours', draft);
+    await saveTheme(r.host, id, theme, fonts, 'Change a theme of yours', draft, base);
     this.o.changed?.();
   }
 

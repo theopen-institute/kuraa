@@ -357,6 +357,18 @@ interface ThemeDraft {
 }
 /** What is wrong with a draft, as a draft (only colours, each a colour; not whether they can be read), or null. */
 declare function themeDraftProblem(v: unknown): string | null;
+/**
+ * The theme one of one's own was based on (0565): Kuraa's, a host's or another of one's own, by where it is from and its
+ * id, and its name then (to say so where it is gone). Kept beside the theme, never in it: a theme saved as a file says
+ * nothing of it. The theme editor shows what the theme changes from it, and puts a value back to its. None: Kuraa's own.
+ */
+interface ThemeBase {
+    from: 'kuraa' | 'host' | 'own';
+    id: string;
+    label: string;
+}
+/** What is wrong with a base (0565), or null. */
+declare function themeBaseProblem(v: unknown): string | null;
 /** A theme with the colours of its draft (0559) in place of its own, as it was last changed: for its editor. */
 declare function withDraft(theme: Theme, draft: ThemeDraft | null | undefined): Theme;
 /**
@@ -402,5 +414,5 @@ interface NamedStyle {
     description?: string;
 }
 
-export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, DEFAULT_WEIGHTS, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_AXES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, axesTokens, axesValue, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, holdUnreadable, isFontFile, isWoff2, legibility, offeredRange, sizeValue, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles };
-export type { Axes, BundledFace, Colours, FaceAxis, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeDraft, ThemeFont, ThemeMarks, ThemeSize };
+export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, DEFAULT_WEIGHTS, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_AXES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, axesTokens, axesValue, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, holdUnreadable, isFontFile, isWoff2, legibility, offeredRange, sizeValue, themeBaseProblem, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles };
+export type { Axes, BundledFace, Colours, FaceAxis, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeBase, ThemeColour, ThemeDraft, ThemeFont, ThemeMarks, ThemeSize };

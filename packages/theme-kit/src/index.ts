@@ -424,6 +424,27 @@ export function themeDraftProblem(v: unknown): string | null {
   return null;
 }
 
+/**
+ * The theme one of one's own was based on (0565): Kuraa's, a host's or another of one's own, by where it is from and its
+ * id, and its name then (to say so where it is gone). Kept beside the theme, never in it: a theme saved as a file says
+ * nothing of it. The theme editor shows what the theme changes from it, and puts a value back to its. None: Kuraa's own.
+ */
+export interface ThemeBase {
+  from: 'kuraa' | 'host' | 'own';
+  id: string;
+  label: string;
+}
+
+/** What is wrong with a base (0565), or null. */
+export function themeBaseProblem(v: unknown): string | null {
+  if (!isObject(v)) return 'a base is a JSON object: { "from": "kuraa", "id": "sans", "label": "Kuraa Sans" }';
+  if (Object.keys(v).some((k) => !['from', 'id', 'label'].includes(k))) return 'a base has a from, an id and a label, and nothing else';
+  if (v.from !== 'kuraa' && v.from !== 'host' && v.from !== 'own') return 'a base is from "kuraa", "host" or "own"';
+  if (typeof v.id !== 'string' || !v.id || v.id.length > 200) return 'a base has an id';
+  if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 60) return 'a base has a label, up to 60 characters';
+  return null;
+}
+
 /** A theme with the colours of its draft (0559) in place of its own, as it was last changed: for its editor. */
 export function withDraft(theme: Theme, draft: ThemeDraft | null | undefined): Theme {
   if (!draft) return theme;

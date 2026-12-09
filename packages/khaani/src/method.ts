@@ -4,6 +4,10 @@
 //
 //   a project       a folder with `.kuraa-khaani.yml` in it, plain YAML:
 //                     # Kuraa Khaani project
+//                     code: urn:uuid:…          its code in the workspace's codebook (step 2): its codes are those under it
+//                     kindsFrom:                where a document's kind was said before (an import's field), copied from
+//                       field: type
+//                       values: { Observation: observation, Field memo: field-memo }
 //                     folders:                  where new documents of each kind are put, in the project's folder
 //                       observation: Observations
 //   its documents   those anywhere in the folder whose header names a kind:
@@ -11,7 +15,7 @@
 //                     from: [doc:k7f3q2]        what it was written from, by id (0182)
 //                     argument: …               a theory memo's: the concept map's claim it takes up
 //                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
-//                     code: …                   a concept map's: the code it explains
+//                     code: urn:uuid:…          a concept map's: the code it explains (its id; its name, as step 1 wrote it, read too)
 import { isMap, parseDocument, stringify } from 'yaml';
 
 export const PROJECT_FILE = '.kuraa-khaani.yml';
@@ -43,6 +47,10 @@ export const LINES: { id: 'field' | 'reading' | 'theory'; label: string; kinds: 
 
 export interface Project {
   folder: string;
+  /** Its code in the workspace's codebook: the codes under it are the project's (step 2); null for none yet. */
+  code: string | null;
+  /** Where a document's kind is copied from: a header field, and the kind each of its values says; null for none. */
+  kindsFrom: KindsFrom | null;
   /** Where new documents of each kind are put, a folder inside the project's ('' the project's own). */
   folders: Record<Kind, string>;
 }
@@ -62,8 +70,19 @@ function innerFolder(v: unknown): string | null {
 /** What a project's file says, read as forgivingly as it can be: what will not do is passed over. */
 export function readProject(folder: string, text: string): Project {
   const folders = Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) as Record<Kind, string>;
+  let code: string | null = null;
+  let kindsFrom: KindsFrom | null = null;
   try {
     const doc = parseDocument(text);
+    const c = doc.get('code');
+    if (typeof c === 'string' && c.trim()) code = c.trim();
+    const from = doc.toJS()?.kindsFrom as unknown;
+    if (from && typeof from === 'object' && typeof (from as { field?: unknown }).field === 'string') {
+      const values: Record<string, Kind> = {};
+      const said = (from as { values?: unknown }).values;
+      if (said && typeof said === 'object') for (const [v, k] of Object.entries(said)) if (isKind(k)) values[v] = k;
+      kindsFrom = { field: (from as { field: string }).field, values };
+    }
     const said = doc.get('folders');
     if (isMap(said)) {
       for (const k of KINDS) {
@@ -74,7 +93,24 @@ export function readProject(folder: string, text: string): Project {
   } catch {
     // A file that does not parse: the defaults.
   }
-  return { folder, folders };
+  return { folder, code, kindsFrom, folders };
+}
+
+/** A project's file with where kinds are copied from set, all else it says kept as written. */
+export function withKindsFrom(text: string, from: KindsFrom): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  doc.set('kindsFrom', doc.createNode({ field: from.field, values: from.values }));
+  return doc.toString();
+}
+
+/** A project's file with its code set (null: taken away), all else it says kept as written. */
+export function withProjectCode(text: string, code: string | null): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  if (code) doc.set('code', code);
+  else doc.delete('code');
+  return doc.toString();
 }
 
 /** A new project's file. */
@@ -224,7 +260,7 @@ export interface Step {
   /** The document it is about. */
   about: string;
   /** What does it: a document of a kind made from this one (an argument taken up), or the document opened. */
-  action: { make: Kind; from: string; argument?: string; title: string } | { open: string };
+  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string };
   /** What the button says. */
   label: string;
 }
@@ -261,4 +297,99 @@ export function workflow(documents: KhaaniDocument[]): { documents: KhaaniDocume
     }
   }
   return { documents, steps };
+}
+
+// ── The project's codes (step 2) ────────────────────────────────────────────
+
+/** A code, as the codebook service gives it (Coding's contract, `CodebookCode`). */
+export interface ProjectCode {
+  id: string;
+  label: string;
+  broader?: string;
+}
+
+/** The code a concept map explains, among the project's: by its id, else by its name (as step 1 wrote it); null for none of them. */
+export function mapCode<C extends ProjectCode>(map: Pick<KhaaniDocument, 'code'>, codes: readonly C[]): C | null {
+  if (!map.code) return null;
+  const said = map.code.trim();
+  return codes.find((c) => c.id === said) ?? codes.find((c) => c.label.toLowerCase() === said.toLowerCase()) ?? null;
+}
+
+/**
+ * The next steps the project's codes leave (step 2): a code with passages coded and no concept map explaining it
+ * (*Write a concept map*); a concept map that names none of the project's codes (*Say which code it explains*).
+ */
+export function codeSteps(documents: readonly KhaaniDocument[], codes: readonly ProjectCode[], counts: Readonly<Record<string, number>>): Step[] {
+  const maps = documents.filter((d) => d.kind === 'concept-map');
+  const steps: Step[] = [];
+  for (const c of codes) {
+    const n = counts[c.id] ?? 0;
+    if (n && !maps.some((m) => mapCode(m, codes)?.id === c.id)) {
+      steps.push({ id: `concept-map:${c.id}`, text: `“${c.label}” codes ${n} ${n === 1 ? 'passage' : 'passages'} and has no concept map yet`, about: c.id, label: 'Write a concept map', action: { make: 'concept-map', code: c.id, title: c.label } });
+    }
+  }
+  for (const m of maps) {
+    if (!mapCode(m, codes)) steps.push({ id: `map-code:${m.path}`, text: m.code ? `${m.title} explains “${m.code}”, which is not one of this project’s codes` : `${m.title} does not say which code it explains`, about: m.path, label: 'Choose its code', action: { code: m.path } });
+  }
+  return steps;
+}
+
+// ── Kinds copied from another field (an import's) ───────────────────────────
+
+/** Where kinds are copied from: a header field, and the kind each of its values says (values not named say none). */
+export interface KindsFrom {
+  field: string;
+  values: Record<string, Kind>;
+}
+
+/** Fields no kind is copied from: the document's own, and Kuraa's. */
+const NOT_KINDS = new Set(['title', KIND_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
+
+/** A header field's values as text: one value, or a list's (an import's multi-select); none for anything else. */
+export function fieldValues(v: unknown): string[] {
+  const one = (x: unknown) => (typeof x === 'string' ? x.trim() : typeof x === 'number' || typeof x === 'boolean' ? String(x) : '');
+  return (Array.isArray(v) ? v.map(one) : [one(v)]).filter((x) => x && x.length <= 80);
+}
+
+/** The fields documents could take their kind from: each with the values they have, and how many documents have each. */
+export function kindFields(documents: readonly { fields: Record<string, string[]> }[]): { field: string; documents: number; values: { value: string; documents: number }[] }[] {
+  const by = new Map<string, Map<string, number>>();
+  const docs = new Map<string, number>();
+  for (const d of documents) {
+    for (const [field, values] of Object.entries(d.fields)) {
+      if (NOT_KINDS.has(field) || field.startsWith('kuraa-') || !values.length) continue;
+      docs.set(field, (docs.get(field) ?? 0) + 1);
+      const m = by.get(field) ?? new Map<string, number>();
+      for (const v of new Set(values)) m.set(v, (m.get(v) ?? 0) + 1);
+      by.set(field, m);
+    }
+  }
+  return [...by]
+    // A field whose values are as many as its documents (a date, a name) says no kind: one with a few values may.
+    .filter(([field, m]) => m.size <= Math.max(12, Math.ceil((docs.get(field) ?? 0) / 2)))
+    .map(([field, m]) => ({ field, documents: docs.get(field) ?? 0, values: [...m].map(([value, documents]) => ({ value, documents })).sort((a, b) => b.documents - a.documents || a.value.localeCompare(b.value)) }))
+    // Those whose values look most like kinds first.
+    .sort((a, b) => b.values.filter((v) => guessKind(v.value)).length - a.values.filter((v) => guessKind(v.value)).length || b.documents - a.documents || a.field.localeCompare(b.field));
+}
+
+/** The kind a value names, as people write it ("Field memo", "Observation data", "Lit memo", "concept-map"); null for none. */
+export function guessKind(value: string): Kind | null {
+  const v = value.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  if (!v) return null;
+  if (/\bfield\b.*\bmemo/.test(v)) return 'field-memo';
+  if (/\b(lit|literature)\b.*\bmemo/.test(v)) return 'literature-memo';
+  if (/\btheory\b.*\bmemo|\btheor/.test(v)) return 'theory-memo';
+  if (/\bconcept/.test(v)) return 'concept-map';
+  if (/\breading\b|\bresponse/.test(v)) return 'reading-response';
+  if (/\bobserv|\bfield ?notes?\b|\bfieldnotes?\b/.test(v)) return 'observation';
+  return null;
+}
+
+/** The kind a document's field says, by the values named: the first of its values that names one; null for none. */
+export function kindFrom(fields: Record<string, string[]>, from: KindsFrom): Kind | null {
+  for (const v of fields[from.field] ?? []) {
+    const k = from.values[v];
+    if (k) return k;
+  }
+  return null;
 }

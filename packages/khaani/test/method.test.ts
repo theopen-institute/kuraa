@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bodyFor, readConceptMap, readProject, titleFrom, workflow, type KhaaniDocument } from '../src/method.js';
+import { bodyFor, codeSteps, fieldValues, guessKind, kindFields, kindFrom, mapCode, readConceptMap, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
+import { codesUnder } from '@kuraa-writer/coding/contract';
 
 const doc = (o: Partial<KhaaniDocument> & Pick<KhaaniDocument, 'path' | 'kind'>): KhaaniDocument => ({
   title: o.path.replace(/^.*\/|\.md$/g, ''),
@@ -110,5 +111,82 @@ describe('the next steps', () => {
     expect(titleFrom('field-memo', 'Dawn')).toBe('Dawn, retold');
     expect(titleFrom('literature-memo', 'Geertz 1973')).toBe('On Geertz 1973');
     expect(bodyFor('theory-memo', { argument: 'Trust is **made**' })).toBe('> Trust is made\n\n');
+  });
+});
+
+describe('the project’s codes (step 2)', () => {
+  const codes = [
+    { id: 'root', label: 'Market study' },
+    { id: 'trust', label: 'Trust', broader: 'root' },
+    { id: 'credit', label: 'Credit', broader: 'trust' },
+    { id: 'other', label: 'Eviction', broader: 'elsewhere' },
+    { id: 'elsewhere', label: 'Housing study' },
+  ];
+
+  it('are those under its code, all through, not it', () => {
+    expect(codesUnder(codes, 'root').map((c) => c.id)).toEqual(['trust', 'credit']);
+    expect(codesUnder(codes, 'nowhere')).toEqual([]);
+  });
+
+  it('keeps its code in its file, all else as written', () => {
+    const text = '# mine\nfolders:\n  observation: Notes\n';
+    const set = withProjectCode(text, 'urn:uuid:1');
+    expect(set).toContain('# mine');
+    expect(readProject('S', set)).toMatchObject({ code: 'urn:uuid:1', folders: { observation: 'Notes' } });
+    expect(readProject('S', withProjectCode(set, null)).code).toBeNull();
+  });
+
+  it('finds a concept map’s code by its id, or by its name as step 1 wrote it', () => {
+    const mine = codesUnder(codes, 'root');
+    expect(mapCode({ code: 'credit' }, mine)?.label).toBe('Credit');
+    expect(mapCode({ code: 'trust' }, mine)?.id).toBe('trust');
+    expect(mapCode({ code: 'TRUST' }, mine)?.id).toBe('trust');
+    expect(mapCode({ code: 'Eviction' }, mine)).toBeNull();
+  });
+
+  it('asks for a concept map of a code with passages, and for a map’s code where it names none of the project’s', () => {
+    const mine = codesUnder(codes, 'root');
+    const maps = [doc({ path: 'C/t.md', kind: 'concept-map', code: 'Trust' }), doc({ path: 'C/x.md', kind: 'concept-map', code: 'Eviction' }), doc({ path: 'C/y.md', kind: 'concept-map' })];
+    const steps = codeSteps(maps, mine, { trust: 4, credit: 2 });
+    expect(steps.map((s) => [s.about, s.label])).toEqual([
+      ['credit', 'Write a concept map'],
+      ['C/x.md', 'Choose its code'],
+      ['C/y.md', 'Choose its code'],
+    ]);
+    expect(steps[0]!.action).toEqual({ make: 'concept-map', code: 'credit', title: 'Credit' });
+    expect(codeSteps([], mine, {})).toEqual([]);
+  });
+});
+
+describe('kinds copied from another field', () => {
+  it('guesses the kind a value names, as people write it', () => {
+    expect(['Observation', 'Observation data', 'Field notes', 'Field memo', 'Reading response', 'Lit memo', 'Literature Memo', 'Concept map', 'concept-map', 'Theory memo', 'Errand'].map(guessKind)).toEqual([
+      'observation', 'observation', 'observation', 'field-memo', 'reading-response', 'literature-memo', 'literature-memo', 'concept-map', 'concept-map', 'theory-memo', null,
+    ]);
+  });
+
+  it('offers the fields with few values, those that look like kinds first, leaving out Kuraa’s own', () => {
+    const docs = [
+      { fields: { type: ['Observation'], status: ['Draft'], date: ['2026-01-01'], title: ['A'] } },
+      { fields: { type: ['Field memo'], status: ['Draft'], date: ['2026-01-02'], title: ['B'] } },
+      { fields: { type: ['Observation'], status: ['Done'], date: ['2026-01-03'], title: ['C'] } },
+    ];
+    const offered = kindFields(docs);
+    expect(offered[0]).toEqual({ field: 'type', documents: 3, values: [{ value: 'Observation', documents: 2 }, { value: 'Field memo', documents: 1 }] });
+    expect(offered.map((o) => o.field)).not.toContain('title');
+  });
+
+  it('reads a document’s kind from the first of its values named, a list’s too', () => {
+    const from = { field: 'tags', values: { 'Field memo': 'field-memo' as const } };
+    expect(kindFrom({ tags: fieldValues(['urgent', 'Field memo']) }, from)).toBe('field-memo');
+    expect(kindFrom({ tags: ['urgent'] }, from)).toBeNull();
+    expect(kindFrom({}, from)).toBeNull();
+  });
+
+  it('keeps where kinds are copied from in the project’s file', () => {
+    const text = withKindsFrom('# mine\nfolders:\n  observation: Notes\n', { field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } });
+    expect(text).toContain('# mine');
+    expect(readProject('S', text).kindsFrom).toEqual({ field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } });
+    expect(readProject('S', 'kindsFrom:\n  field: type\n  values:\n    X: not-a-kind\n').kindsFrom).toEqual({ field: 'type', values: {} });
   });
 });

@@ -2044,6 +2044,9 @@ importers:
 
   packages/khaani:
     dependencies:
+      '@kuraa-writer/coding':
+        specifier: workspace:*
+        version: link:../coding
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

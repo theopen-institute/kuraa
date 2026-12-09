@@ -14,6 +14,9 @@ const ConceptMap = z.object({
   missing: z.array(z.enum(SECTIONS)),
 });
 
+/** Where kinds are copied from (method.ts, KindsFrom). */
+const KindsFrom = z.object({ field: z.string(), values: z.record(z.string(), Kind) });
+
 const KhaaniDocument = z.object({
   path: z.string(),
   title: z.string(),
@@ -34,16 +37,18 @@ const Step = z.object({
   about: z.string(),
   label: z.string(),
   action: z.union([
-    z.object({ make: Kind, from: z.string(), argument: z.string().optional(), title: z.string() }),
+    z.object({ make: Kind, from: z.string().optional(), argument: z.string().optional(), code: z.string().optional(), title: z.string() }),
     z.object({ open: z.string() }),
+    z.object({ code: z.string() }),
+    z.object({ copy: z.string() }),
   ]),
 });
 
-/** The folders that are projects. */
+/** The folders that are projects, and each one's code (step 2: its codes are those under it), where it has one. */
 export const PROJECTS = defineRoute({
   method: 'GET',
   path: 'projects',
-  reply: z.object({ projects: z.array(z.string()) }),
+  reply: z.object({ projects: z.array(z.string()), codes: z.record(z.string(), z.string()) }),
 });
 
 /** A project: where its kinds go, its documents and their links, the next steps they leave, and its documents of no kind yet. Null for a folder that is not one. */
@@ -52,10 +57,11 @@ export const PROJECT = defineRoute({
   path: 'project',
   query: z.object({ folder: z.string(FOLDER_SAID) }),
   reply: z.object({
-    project: z.object({ folder: z.string(), folders: z.record(Kind, z.string()) }).nullable(),
+    project: z.object({ folder: z.string(), code: z.string().nullable(), kindsFrom: KindsFrom.nullable(), folders: z.record(Kind, z.string()) }).nullable(),
     documents: z.array(KhaaniDocument),
     steps: z.array(Step),
-    unkinded: z.array(z.object({ path: z.string(), title: z.string() })),
+    /** Its documents of no kind yet: each with its header's fields as text, to copy a kind from. */
+    unkinded: z.array(z.object({ path: z.string(), title: z.string(), fields: z.record(z.string(), z.array(z.string())) })),
   }),
 });
 
@@ -83,7 +89,25 @@ export const NEW_DOCUMENT = defineRoute({
     title: z.string('title: what the new document is called'),
     from: z.string().optional(),
     argument: z.string().optional(),
+    /** A concept map's code (its id in the codebook). */
+    code: z.string().optional(),
   }),
+  reply: z.object({ path: z.string() }),
+});
+
+/** A project's code set (step 2: its codes are those under it in the workspace's codebook), or taken away (null). */
+export const PROJECT_CODE = defineRoute({
+  method: 'POST',
+  path: 'project-code',
+  body: z.object({ folder: z.string(FOLDER_SAID), code: z.string().nullable() }),
+  reply: z.object({ folder: z.string() }),
+});
+
+/** The code a concept map explains set (its id in the codebook). */
+export const MAP_CODE = defineRoute({
+  method: 'POST',
+  path: 'map-code',
+  body: z.object({ path: z.string('path: a concept map of the workspace'), code: z.string('code: a code’s id') }),
   reply: z.object({ path: z.string() }),
 });
 
@@ -93,4 +117,15 @@ export const SET_KIND = defineRoute({
   path: 'kind',
   body: z.object({ path: z.string('path: a document of the workspace'), kind: Kind.nullable() }),
   reply: z.object({ path: z.string() }),
+});
+
+/**
+ * Kinds copied from another field (an import's): what it says kept in the project's file, and each of its documents of no
+ * kind yet whose field has a value named given that kind, all in one commit. How many were.
+ */
+export const COPY_KINDS = defineRoute({
+  method: 'POST',
+  path: 'copy-kinds',
+  body: z.object({ folder: z.string(FOLDER_SAID), from: KindsFrom }),
+  reply: z.object({ copied: z.number() }),
 });

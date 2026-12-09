@@ -55,3 +55,19 @@
 .khaani-unkinded ul { list-style: none; margin: var(--sp-6) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
 .khaani-unkinded li { display: flex; align-items: center; gap: var(--sp-10); }
 .khaani-kind-choice { font-size: var(--fs-12); }
+
+/* The project's codes (step 2): each with its colour, its passages and its concept map. */
+.khaani-code-choice { display: flex; flex-wrap: wrap; gap: var(--sp-6); align-items: center; }
+.khaani-code-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.khaani-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6); font-size: var(--fs-12); }
+.khaani-code-swatch { flex: none; width: 8px; height: 8px; border-radius: 2px; align-self: center; }
+.khaani-code-label { font-weight: 600; }
+.khaani-code-count { color: var(--muted); }
+
+/* Kinds copied from another field (an import's): a field, its values each given a kind. */
+.khaani-copy { display: flex; flex-direction: column; gap: var(--sp-8); margin: var(--sp-8) 0; padding: var(--sp-10) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); max-width: 560px; }
+.khaani-copy-field { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; font-size: var(--fs-12); }
+.khaani-copy-values { border-collapse: collapse; font-size: var(--fs-12); }
+.khaani-copy-values th { text-align: left; color: var(--muted); font-weight: 400; padding: 0 var(--sp-10) var(--sp-3) 0; }
+.khaani-copy-values td { padding: var(--sp-3) var(--sp-10) var(--sp-3) 0; }
+.khaani-copy-do { display: flex; align-items: center; gap: var(--sp-12); }

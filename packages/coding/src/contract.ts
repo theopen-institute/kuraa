@@ -1,0 +1,65 @@
+// Coding's contract (0146; 0570 step 2): what other components may rely on. Its page part offers the workspace's codebook
+// as a service in the page (`PagePart.services`): a feature that says it uses it (`uses: { "coding.codebook": "1.0" }`)
+// has it, while Coding is in use, from `ctx.service(CODEBOOK_SERVICE)`. And it gives a point, `coding.scopes`, where a
+// component says, for a document, under which code its codes are kept (a Khaani project's, 0570): the code box then
+// offers only the codes under it, and makes a new code there. No framework and no state of Coding's.
+import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
+
+/** A code, as the service gives it: one in use (not deleted, not merged into another). */
+export interface CodebookCode {
+  id: string;
+  label: string;
+  /** The code it is under, if any. */
+  broader?: string;
+  definition?: string;
+  color?: string;
+}
+
+/** `coding.codebook` 1.x: the workspace's codebook, as the page has it, kept up to date. @since coding.codebook 1.0 */
+export interface CodebookService {
+  /** Its codes in use, in the codebook's order; [] until it is read (`ready`). */
+  codes(): CodebookCode[];
+  /** Once it has been read. */
+  ready(): Promise<void>;
+  /** The code in use an id names now: itself, or the one it was merged into; null for none (deleted, never one). */
+  resolve(id: string): CodebookCode | null;
+  /** Be told when the codebook changes. Returns how to stop. */
+  onChange(fn: () => void): () => void;
+  /** How many passages (and points, and documents) are coded with each code, by its id, everyone's. */
+  counts(): Promise<Record<string, number>>;
+  /** A code made, by its name, under another (`broader`) if given: its id, or null where it was not made (said why). */
+  add(label: string, o?: { broader?: string }): Promise<string | null>;
+  /** Everything coded with a code (and those under it) shown in the Retrieve panel. */
+  retrieve(id: string): void;
+}
+
+/** `coding.codebook` 1.x, a service point: the workspace's codebook, as a feature asks for it (`ctx.service(CODEBOOK_SERVICE)`). */
+export const CODEBOOK_SERVICE = servicePoint<CodebookService>('coding.codebook', 1);
+
+/** `coding.scopes` 1.x: where a document's codes are kept. @since coding.scopes 1.0 */
+export interface CodeScope {
+  /**
+   * The code a document's codes are kept under (its path), or null to say nothing of it: the code box then offers the
+   * codes under that one alone (not it), and a code made there is made under it. The first component to name one is
+   * followed.
+   */
+  within(path: string): string | null;
+}
+
+/** `coding.scopes` 1.x, a contribution point: `contribute(CODE_SCOPES, { within })`. */
+export const CODE_SCOPES = contributionPoint<CodeScope>('coding.scopes', 1);
+
+/** The codes under a code, all through (not it), in the order given; [] where it is not among them. */
+export function codesUnder<C extends { id: string; broader?: string }>(codes: readonly C[], root: string): C[] {
+  const byId = new Map(codes.map((c) => [c.id, c]));
+  const under = (c: C): boolean => {
+    const seen = new Set<string>([c.id]);
+    for (let up = c.broader ? byId.get(c.broader) : undefined; up; up = up.broader ? byId.get(up.broader) : undefined) {
+      if (up.id === root) return true;
+      if (seen.has(up.id)) return false;
+      seen.add(up.id);
+    }
+    return false;
+  };
+  return codes.filter((c) => c.id !== root && under(c));
+}

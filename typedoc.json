@@ -18,6 +18,7 @@
     "packages/text-type/src/index.ts",
     "packages/editor/src/contract.ts",
     "packages/annotations/src/contract.ts",
+    "packages/coding/src/contract.ts",
     "packages/compile/src/contract.ts",
     "packages/details/src/contract.ts",
     "packages/devices/src/contract.ts",

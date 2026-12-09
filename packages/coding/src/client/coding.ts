@@ -10,7 +10,7 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
-import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { contribute, definePage, offer, SHELL_MENUS_2, SHELL_SURFACES_2, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';
@@ -18,6 +18,7 @@ import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../co
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 import { shownFile } from './shown.js';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
+import { CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService } from '../contract.js';
 
 const CODE_KEYS = 'Mod-Alt-u';
 
@@ -142,10 +143,10 @@ function openDocumentCoding(store: Doc, view: EditorView): boolean {
     at: { left: r.left, top: r.top, bottom: placed ? r.bottom : r.top },
     point: false,
     whole: true,
-    codes: () => suggestions(codes.book),
+    codes: () => suggestions(codes.book, ctx.path),
     choose: (choice) => {
       closed();
-      void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label)).then((id) => {
+      void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label, ctx.path)).then((id) => {
         const state = ctx.state;
         if (!id || !state || view.isDestroyed) return;
         const wanted = resolveCode(codes.book, id)?.id ?? id;
@@ -163,13 +164,31 @@ function openDocumentCoding(store: Doc, view: EditorView): boolean {
   return true;
 }
 
-/** The codes to suggest, in the codebook's order, each with its parents' names. */
-function suggestions(book: Codebook): Suggestion[] {
+/**
+ * The code a document's codes are kept under (0570 step 2: a Khaani project's), as the first component contributing to
+ * `coding.scopes` names it; null where none does.
+ */
+function scopeOf(path: string | undefined): string | null {
+  if (!path || !ownCtx) return null;
+  for (const { value } of ownCtx.contributions(CODE_SCOPES)) {
+    const root = value.within(path);
+    if (root) return root;
+  }
+  return null;
+}
+
+/**
+ * The codes to suggest for a document (its path), in the codebook's order, each with its parents' names: where its codes
+ * are kept under a code (`scopeOf`), only those under it, their parents named from below it.
+ */
+function suggestions(book: Codebook, path?: string): Suggestion[] {
   const byId = new Map(book.codes.map((c) => [c.id, c]));
-  return codeTree(book).map(({ code }) => {
+  const root = scopeOf(path);
+  const inScope = root && byId.has(root) ? new Set(codesUnder(book.codes, root).map((c) => c.id)) : null;
+  return codeTree(book).filter(({ code }) => !inScope || inScope.has(code.id)).map(({ code }) => {
     const parents: string[] = [];
     const seen = new Set([code.id]);
-    for (let up = code.broader ? byId.get(code.broader) : undefined; up && !seen.has(up.id); up = up.broader ? byId.get(up.broader) : undefined) {
+    for (let up = code.broader ? byId.get(code.broader) : undefined; up && !seen.has(up.id) && up.id !== root; up = up.broader ? byId.get(up.broader) : undefined) {
       seen.add(up.id);
       if (!up.deleted) parents.unshift(up.label);
     }
@@ -180,11 +199,15 @@ function suggestions(book: Codebook): Suggestion[] {
 /** Whether the selection is in code (a code block, inline code): there, # is only ever typed. */
 const inCode = (...at: ResolvedPos[]) => at.some(($p) => !!$p.parent.type.spec.code || $p.marks().some((m) => !!m.type.spec.code));
 
-/** Make a code, by its name: its id, or null (said why) where it could not be made. */
-async function newCode(given: CodebookContext, codes: Codes, label: string): Promise<string | null> {
+/**
+ * Make a code, by its name, for a document (its path: under the code its codes are kept under, `scopeOf`), or under
+ * `broader`: its id, or null (said why) where it could not be made.
+ */
+async function newCode(given: CodebookContext, codes: Codes, label: string, path?: string, broader?: string): Promise<string | null> {
   const ctx = own(given);
+  const under = broader ?? scopeOf(path);
   try {
-    const r = await ctx.route(CHANGE_CODEBOOK, { body: { op: 'add', label } });
+    const r = await ctx.route(CHANGE_CODEBOOK, { body: { op: 'add', label, ...(under && codes.book.codes.some((c) => c.id === under) ? { broader: under } : {}) } });
     codes.book = r.book;
     for (const fn of [...codes.listeners]) fn();
     return r.id;
@@ -246,10 +269,10 @@ function openCoding(store: Doc, view: EditorView, range?: { from: number; to: nu
   store.closeBox = openCodeBox({
     at: { left: end.left, top: view.coordsAtPos(from).top, bottom: end.bottom },
     point: empty,
-    codes: () => suggestions(codes.book),
+    codes: () => suggestions(codes.book, ctx.path),
     choose: (choice) => {
       closed();
-      void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label)).then((id) => {
+      void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label, ctx.path)).then((id) => {
         const state = ctx.state;
         if (!id || !state) return;
         const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
@@ -815,8 +838,8 @@ export const codingKind: ClientKind = {
   // it as a whole, coded. The codebook through coding's own context, as in a document.
   shown: (ctx) => shownFile(ctx, {
     codes: codesOf(ctx),
-    suggestions,
-    newCode: (label) => newCode(ctx, codesOf(ctx), label),
+    suggestions: (book) => suggestions(book, ctx.path),
+    newCode: (label) => newCode(ctx, codesOf(ctx), label, ctx.path),
     newCoding: (me, code, target) => newCoding(ctx, me, code, target),
     retrieve,
     openCodebook: () => ownCtx?.window.open(CODES_SURFACE),
@@ -824,12 +847,41 @@ export const codingKind: ClientKind = {
   }),
 };
 
+/** The codebook offered to other components (0570 step 2: `coding.codebook`), through its own context. */
+function codebookService(ctx: PageContext): CodebookService {
+  const codes = codesOf(ctx);
+  const live = (c: Code): CodebookCode => ({ id: c.id, label: c.label, ...(c.broader ? { broader: c.broader } : {}), ...(c.definition ? { definition: c.definition } : {}), ...(c.color ? { color: c.color } : {}) });
+  return {
+    codes: () => codeTree(codes.book).map(({ code }) => code).filter((c) => !c.deleted && !c.replacedBy).map(live),
+    ready: () => (codes.loaded ? Promise.resolve() : new Promise<void>((done) => {
+      const fn = () => {
+        if (!codes.loaded) return;
+        codes.listeners.delete(fn);
+        done();
+      };
+      codes.listeners.add(fn);
+    })),
+    resolve: (id) => {
+      const c = resolveCode(codes.book, id);
+      return c && !c.deleted ? live(c) : null;
+    },
+    onChange: (fn) => {
+      codes.listeners.add(fn);
+      return () => void codes.listeners.delete(fn);
+    },
+    counts: () => ctx.route(COUNTS),
+    add: (label, o) => newCode(ctx, codes, label, undefined, o?.broader),
+    retrieve: (id) => retrieve(id),
+  };
+}
+
 // Its page part (0417 §3): the workspace's codebook read as it comes into use, through its own context, kept while it
-// is in use.
+// is in use; offered to other components (`coding.codebook`).
 export const codingPage = definePage('coding', (ctx) => {
   ownCtx = ctx;
   const done = forWorkspace(ctx);
   return {
+    services: [offer(CODEBOOK_SERVICE, codebookService(ctx))],
     contributes: [
       // What it draws, it draws in the base's editor (its contribution, given each open document's annotations).
       contribute(KINDS, codingKind),

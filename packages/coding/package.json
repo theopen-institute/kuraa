@@ -34,6 +34,10 @@
     "uses": {
       "search.properties": "1.0"
     },
+    "provides": {
+      "coding.codebook": "1.0",
+      "coding.scopes": "1.0"
+    },
     "may": [
       "workspace.edit",
       "workspace.move",
@@ -44,7 +48,23 @@
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "import": "./dist/contract.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs coding"
   },
   "dependencies": {
     "@kuraa-writer/annotations": "workspace:*",

@@ -389,7 +389,10 @@ export const S = {
   account: {
     signedIn: (name: string, device: string | null) => (device ? `Signed in as ${name} on ${device}.` : `Signed in as ${name}.`),
     noIdentity: 'Set your name in Settings › You, and what you save here is marked as yours.',
-    recoveryHere: 'Your recovery key is on this device only.',
+    /** At the top of Settings › You while it is so (0577), and in the welcome. */
+    recoveryHere: 'Your recovery key is on this device only. If this device is lost, your recovery key is lost with it, and with it the way to get your identity back.',
+    /** Under Your identity, where the line above says the rest. */
+    recoveryHereShort: 'Your recovery key is on this device only.',
     recoverySaved: 'Your recovery key is saved elsewhere.',
     /** Where this device keeps your identity's key (0454). */
     identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes. Copy your identity now and keep it in a password manager: you paste it when something needs it.',
@@ -577,6 +580,8 @@ export const S = {
     welcome: 'Welcome to Kuraa',
     welcomeQuestion: 'What should we call you?',
     welcomeAbout: 'Your name and colour show beside what you type; your email credits you as a co-author.',
+    /** Your recovery key, made with your identity and on this device only (0577). */
+    welcomeRecovery: 'Kuraa made you a recovery key, kept on this device only. Save it somewhere else from Settings › You: if this device is lost, your recovery key is lost with it.',
     name: 'Your name',
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',

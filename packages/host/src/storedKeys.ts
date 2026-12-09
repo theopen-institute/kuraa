@@ -94,9 +94,9 @@ async function keyFileAt(file: string): Promise<Record<string, unknown> | null> 
   }
 }
 
-/** A key file whose secret the store has not (another device's file, restored from a backup): kept aside, for a new key. */
+/** A key file whose secret the store has not (another device's file, restored from a backup): kept aside (a signing or box key made anew). */
 async function lost(file: string, name: string): Promise<void> {
-  systemKeyStore(file)?.log(`${basename(file)}: the key store has no ${name} (a file from another device, or the item was deleted): kept aside, and a new key made`);
+  systemKeyStore(file)?.log(`${basename(file)}: the key store has no ${name} (a file from another device, or the item was deleted): kept aside`);
   await rename(file, `${file}.replaced-${Date.now()}`).catch(() => undefined);
 }
 
@@ -111,8 +111,11 @@ export interface StoredPair {
   damaged: 'refuse' | 'replace';
 }
 
-/** The pair kept in `file`, moved to the store where it goes there; null where there is none (or it is to be made anew). */
-async function readPair(file: string, k: StoredPair): Promise<KeyPair | null> {
+/**
+ * The pair kept in `file`, moved to the store where it goes there; null where there is none (or it is to be made anew).
+ * Thrown (KeyStoreUnavailable) where its file names the store and the store cannot give it now.
+ */
+export async function readPair(file: string, k: StoredPair): Promise<KeyPair | null> {
   const v = await keyFileAt(file);
   if (!v) return null;
   const damaged = (): null => {
@@ -157,6 +160,17 @@ export async function writePair(file: string, pair: KeyPair, k: StoredPair): Pro
   if (was && was !== stored) await outOfStore(was, file);
 }
 
+/**
+ * `pair` kept in `file` only where there is no such file yet (createOnly), its secret in the store where it goes there:
+ * false, and the store's copy taken out again, where there was one.
+ */
+export async function createPairOnly(file: string, pair: KeyPair, k: StoredPair): Promise<boolean> {
+  const { body, stored } = await pairBody(file, pair, k, false);
+  if (await createOnly(file, body)) return true;
+  if (stored) await outOfStore(stored, file);
+  return false;
+}
+
 /** Pairs being read or made, by file: whoever asks meanwhile gets the same one. */
 const reading = new Map<string, Promise<KeyPair>>();
 
@@ -178,10 +192,8 @@ export function storedPair(file: string, k: StoredPair, make: () => KeyPair): Pr
         await writePair(path, made, k);
         return made;
       }
-      const { body, stored } = await pairBody(path, made, k, false);
-      if (await createOnly(path, body)) return made;
+      if (await createPairOnly(path, made, k)) return made;
       // Another host made it first: theirs.
-      if (stored) await outOfStore(stored, path);
       const theirs = await readPair(path, k);
       if (!theirs) throw new Error(`The key in ${path} could not be read as it was made`);
       return theirs;

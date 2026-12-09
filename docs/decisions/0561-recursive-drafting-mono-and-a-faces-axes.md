@@ -4,7 +4,8 @@
 > theme gives, and the theme editor); theme contract 1.11.
 
 **Status: asked for by the owner (2026-12-09); built.** The owner: *"Can you include the font "Recursive", along with
-settings for its variable axes?"* And, while it was being built: *"Also add "Drafting Mono" as an option."*
+settings for its variable axes?"* And, while it was being built: *"Also add "Drafting Mono" as an option."* Once it
+was merged: *"How about DM mono. Can we add that font choice too?"* (below).
 
 ## What was there
 
@@ -43,6 +44,13 @@ could name a face but not set anything about it: a variable face was drawn at it
   `var(--font)` says the font's axes after it (`--serif-axes`, `--mono-axes`, `--font-axes`). The measure of a
   document's line (`--doc-char`, 0274) is taken with the text's axes and weight, as monospace and weight change how
   wide its letters are.
+
+## DM Mono, added after
+
+**DM Mono** (Colophon Foundry, for DeepMind), a monospaced face among the others, from Fontsource
+(`@fontsource/dm-mono`; OFL, no name reserved). Not variable, so no sliders. It has no bold: its medium (500) is its
+heaviest, so its rule takes in `500 700` and bold text is drawn in the medium its makers drew, never thickened by the
+browser (`bold` in `scripts/fonts.mjs`). Its light (300) is left out, as no font of a theme asks for it.
 
 ## Left as it is
 

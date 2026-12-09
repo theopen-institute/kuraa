@@ -420,8 +420,8 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     // As it starts, the app's own: Literata (0558). Every face for a document's text; only the monospaced for its code, only
     // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
     await expect(serif).toHaveValue('literata');
-    expect(await offered('serif')).toHaveLength(15);
-    expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', 'drafting-mono', 'recursive-mono', '']);
+    expect(await offered('serif')).toHaveLength(16);
+    expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', 'dm-mono', 'drafting-mono', 'recursive-mono', '']);
     expect(await offered('font')).toEqual(['system', 'sans', 'atkinson-next', 'inter', 'recursive', '']);
     await expect(editor.getByTestId('theme-editor-face-font')).toHaveValue('system');
     await expect(editor.getByTestId('theme-editor-font-serif')).toBeHidden();
@@ -440,7 +440,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     // A title and headings' font (0274, step 8): the text's until one is chosen; any face.
     const title = editor.getByTestId('theme-editor-face-title');
     await expect(title).toHaveValue('text');
-    expect(await offered('title')).toHaveLength(16);
+    expect(await offered('title')).toHaveLength(17);
     await title.selectOption('inter');
     await title.selectOption('');
     await expect(editor.getByTestId('theme-editor-font-title')).toHaveValue("'Kuraa Face Inter', system-ui, -apple-system, 'Segoe UI', sans-serif");

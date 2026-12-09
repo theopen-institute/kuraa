@@ -495,7 +495,7 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     if crate::tray::chose(app, id) {
         return;
     }
-    // The People menu's (0479).
+    // The Accounts menu's (0479).
     if crate::people::chose(app, id) {
         return;
     }

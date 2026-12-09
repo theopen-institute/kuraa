@@ -128,6 +128,12 @@ export function groupOrder(l: Layout): string[] {
   return out;
 }
 
+/**
+ * Every group showing something: the tree's, in reading order, and a peek's over them (0490), which is in no tree. What
+ * follows each pane's file (who may change it, its Source view) follows a peek's too.
+ */
+export const groupsShown = (l: Layout): string[] => [...groupOrder(l), ...(l.peek && l.groups[l.peek.group] ? [l.peek.group] : [])];
+
 const withGroup = (l: Layout, g: Group): Layout => ({ ...l, groups: { ...l.groups, [g.id]: g } });
 
 /**

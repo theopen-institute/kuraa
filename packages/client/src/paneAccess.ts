@@ -143,7 +143,7 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   /** Whether the open document is shown, not edited. */
   const readOnly = computed(() => readOnlyIn(layout.value.active));
   // Asked as each pane's file changes, and as the history moves.
-  watch(() => L.groupOrder(layout.value).map((g) => `${g}:${pathOf(g) ?? ''}`).join('\n'), (now, was) => {
+  watch(() => L.groupsShown(layout.value).map((g) => `${g}:${pathOf(g) ?? ''}`).join('\n'), (now, was) => {
     const before = new Set((was ?? '').split('\n'));
     for (const line of now.split('\n')) {
       if (before.has(line)) continue;

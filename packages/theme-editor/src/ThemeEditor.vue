@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// The theme editor (0212): a theme's name, its colours for light and for dark, grouped as people think of them, and
-// its fonts by name; the app shown in it as it is made (ctx.preview), in the scheme being edited; whether every pair
-// the legibility check compares is readable, as it goes. Kept as one of the person's own as it changes (0405:
+// The theme editor (0212): a theme's name, then in three sections (0555) its fonts, its sizes and spacing, and its
+// colours for light and for dark, grouped as people think of them; the app shown in it as it is made (ctx.preview),
+// in the scheme being edited; whether every pair the legibility check compares is readable, as it goes. Kept as one of the person's own as it changes (0405:
 // ctx.save, checked again by the core), with Undo, Redo and Revert, or saved as a file. A colour or a scheme left as
 // Kuraa's is not written into the theme.
 import { strToU8, zipSync } from 'fflate';
@@ -454,176 +454,189 @@ function saveToFile() {
       </label>
     </div>
 
-    <div class="theme-editor-scheme" role="radiogroup" :aria-label="S.scheme">
-      <span class="theme-editor-scheme-label">{{ S.scheme }}</span>
-      <button
-        v-for="s in (['light', 'dark'] as const)"
-        :key="s"
-        type="button"
-        role="radio"
-        :aria-checked="scheme === s"
-        :class="{ 'theme-editor-active': scheme === s }"
-        :data-testid="`theme-editor-scheme-${s}`"
-        @click="scheme = s"
-      >{{ S[s] }}</button>
-    </div>
-    <p class="menu-facts">{{ S.schemeAbout }}</p>
-
-    <fieldset v-for="g in GROUPS" :key="g.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-group-${g.id}`">
-      <legend>{{ S.groups[g.id] }}</legend>
-      <div v-for="c in g.colours" :key="c" class="theme-editor-colour" :data-testid="`theme-editor-colour-${c}`">
-        <span class="theme-editor-colour-name">{{ S.colours[c] }}</span>
-        <input
-          type="color"
-          :value="longHex(shownOf(c))"
-          :aria-label="S.colours[c]"
-          :data-testid="`theme-editor-pick-${c}`"
-          @input="pickColour(c, ($event.target as HTMLInputElement).value)"
-        />
-        <input
-          type="text"
-          class="theme-editor-hex"
-          :class="{ 'theme-editor-bad': badColour(c), 'theme-editor-given': !!valueOf(c) }"
-          :value="typed[key(c)] ?? valueOf(c) ?? ''"
-          :placeholder="DEFAULT_COLOURS[scheme][c]"
-          :title="badColour(c) ? S.notColour : valueOf(c) ? undefined : S.kuraas(DEFAULT_COLOURS[scheme][c])"
-          :aria-label="S.colours[c]"
-          :aria-invalid="badColour(c)"
-          spellcheck="false"
-          maxlength="7"
-          :data-testid="`theme-editor-hex-${c}`"
-          @input="typedColour(c, ($event.target as HTMLInputElement).value)"
-          @blur="leftColour(c)"
-        />
-        <button
-          type="button"
-          class="theme-editor-reset"
-          :disabled="!valueOf(c)"
-          :title="S.resetAbout(S.colours[c])"
-          :data-testid="`theme-editor-reset-${c}`"
-          @click="resetColour(c)"
-        >{{ S.reset }}</button>
-      </div>
-    </fieldset>
-
-    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-fonts">
-      <legend>{{ S.fontsLegend }}</legend>
-      <p class="menu-facts">{{ S.fontsAbout }}</p>
-      <div v-for="f in THEME_FONTS" :key="f" class="theme-editor-font">
-        <label :for="`te-font-${f}`" class="theme-editor-colour-name">{{ S.fonts[f] }}</label>
-        <div class="theme-editor-font-pick">
-          <select
-            :value="faceShown(f)"
-            :aria-label="S.faceOf(S.fonts[f])"
-            :data-testid="`theme-editor-face-${f}`"
-            @change="chooseFace(f, ($event.target as HTMLSelectElement).value)"
-          >
-            <option v-if="f === 'title'" value="text">{{ S.titleAsText }}</option>
-            <option v-if="f === 'font'" value="system">{{ S.systemFont }}</option>
-            <optgroup v-if="f !== 'font' && families.length" :label="S.broughtGroup">
-              <option v-for="x in families" :key="x.family" :value="BROUGHT + x.family">{{ x.family }}</option>
-            </optgroup>
-            <optgroup v-for="kind in KINDS[f]" :key="kind" :label="S.faceKinds[kind]">
-              <option v-for="x in facesOf(kind)" :key="x.id" :value="x.id">{{ x.label }}</option>
-            </optgroup>
-            <option value="">{{ S.faceOther }}</option>
-          </select>
-          <input
-            v-if="byName(f)"
-            :id="`te-font-${f}`"
-            type="text"
-            :value="draft.fonts[f] ?? ''"
-            :placeholder="f === 'title' ? S.titleAsText : DEFAULT_FONTS[f]"
-            spellcheck="false"
-            maxlength="200"
-            :aria-invalid="!!draft.fonts[f]?.trim() && !isFont(draft.fonts[f]!.trim())"
-            :data-testid="`theme-editor-font-${f}`"
-            @input="setFont(f, ($event.target as HTMLInputElement).value)"
-          />
+    <!-- In three sections (0555): the fonts, then sizes and spacing, then the colours, as a theme is made from its type out. -->
+    <section class="theme-editor-section" aria-labelledby="te-section-fonts" data-testid="theme-editor-section-fonts">
+      <h3 id="te-section-fonts" class="theme-editor-heading">{{ S.sections.fonts }}</h3>
+      <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-fonts">
+        <legend>{{ S.fontsUsed }}</legend>
+        <p class="menu-facts">{{ S.fontsAbout }}</p>
+        <div v-for="f in THEME_FONTS" :key="f" class="theme-editor-font">
+          <label :for="`te-font-${f}`" class="theme-editor-colour-name">{{ S.fonts[f] }}</label>
+          <div class="theme-editor-font-pick">
+            <select
+              :value="faceShown(f)"
+              :aria-label="S.faceOf(S.fonts[f])"
+              :data-testid="`theme-editor-face-${f}`"
+              @change="chooseFace(f, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-if="f === 'title'" value="text">{{ S.titleAsText }}</option>
+              <option v-if="f === 'font'" value="system">{{ S.systemFont }}</option>
+              <optgroup v-if="f !== 'font' && families.length" :label="S.broughtGroup">
+                <option v-for="x in families" :key="x.family" :value="BROUGHT + x.family">{{ x.family }}</option>
+              </optgroup>
+              <optgroup v-for="kind in KINDS[f]" :key="kind" :label="S.faceKinds[kind]">
+                <option v-for="x in facesOf(kind)" :key="x.id" :value="x.id">{{ x.label }}</option>
+              </optgroup>
+              <option value="">{{ S.faceOther }}</option>
+            </select>
+            <input
+              v-if="byName(f)"
+              :id="`te-font-${f}`"
+              type="text"
+              :value="draft.fonts[f] ?? ''"
+              :placeholder="f === 'title' ? S.titleAsText : DEFAULT_FONTS[f]"
+              spellcheck="false"
+              maxlength="200"
+              :aria-invalid="!!draft.fonts[f]?.trim() && !isFont(draft.fonts[f]!.trim())"
+              :data-testid="`theme-editor-font-${f}`"
+              @input="setFont(f, ($event.target as HTMLInputElement).value)"
+            />
+          </div>
+          <span class="theme-editor-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
         </div>
-        <span class="theme-editor-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
-      </div>
+      </fieldset>
+
       <!-- Fonts it brings (0212, step 3; 0407): by family, once, for any of a document's fonts; added from files, a
            folder, or dropped here. -->
-      <div
-        ref="brought"
-        class="theme-editor-brought"
-        :class="{ 'theme-editor-over': dropOver }"
-        data-testid="theme-editor-brought"
-      >
-        <div class="theme-editor-colour-name">{{ S.broughtLegend }}</div>
-        <div class="theme-editor-brought-list">
-          <ul v-if="families.length" class="theme-editor-families">
-            <li v-for="(x, i) in families" :key="x.family" class="theme-editor-family" :data-testid="`theme-editor-family-${i}`">
-              <span class="theme-editor-family-name" :style="{ fontFamily: `${withFontFiles(x.family.includes(' ') ? `'${x.family}'` : x.family, draft.fontFiles)}, var(--font)` }">{{ x.family }}</span>
-              <span class="theme-editor-family-styles">{{ stylesOf(x) }}<template v-if="x.files.length > x.styles.length"> · {{ S.filesOf(x.files.length) }}</template><span v-if="!used(x.family)" class="theme-editor-family-unused" :title="S.notUsedAbout"> · {{ S.notUsed }}</span></span>
-              <button type="button" class="theme-editor-reset" :title="S.removeFontAbout(x.family)" :data-testid="`theme-editor-remove-family-${i}`" @click="removeFamily(x.family)">{{ S.removeFont }}</button>
-            </li>
-          </ul>
-          <p v-else class="menu-facts">{{ S.broughtAbout }}</p>
-          <div class="theme-editor-brought-add">
-            <button type="button" class="theme-editor-reset" :title="S.addFontsAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-fonts" @click="askFonts">{{ S.addFonts }}</button>
-            <button v-if="pickFolder" type="button" class="theme-editor-reset" :title="S.addFontFolderAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-font-folder" @click="askFontFolder">{{ S.addFontFolder }}</button>
-            <span class="menu-facts">{{ S.dropFonts }}</span>
+      <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-fonts-brought">
+        <legend>{{ S.broughtLegend }}</legend>
+        <div
+          ref="brought"
+          class="theme-editor-brought"
+          :class="{ 'theme-editor-over': dropOver }"
+          data-testid="theme-editor-brought"
+        >
+          <div class="theme-editor-brought-list">
+            <ul v-if="families.length" class="theme-editor-families">
+              <li v-for="(x, i) in families" :key="x.family" class="theme-editor-family" :data-testid="`theme-editor-family-${i}`">
+                <span class="theme-editor-family-name" :style="{ fontFamily: `${withFontFiles(x.family.includes(' ') ? `'${x.family}'` : x.family, draft.fontFiles)}, var(--font)` }">{{ x.family }}</span>
+                <span class="theme-editor-family-styles">{{ stylesOf(x) }}<template v-if="x.files.length > x.styles.length"> · {{ S.filesOf(x.files.length) }}</template><span v-if="!used(x.family)" class="theme-editor-family-unused" :title="S.notUsedAbout"> · {{ S.notUsed }}</span></span>
+                <button type="button" class="theme-editor-reset" :title="S.removeFontAbout(x.family)" :data-testid="`theme-editor-remove-family-${i}`" @click="removeFamily(x.family)">{{ S.removeFont }}</button>
+              </li>
+            </ul>
+            <p v-else class="menu-facts">{{ S.broughtAbout }}</p>
+            <div class="theme-editor-brought-add">
+              <button type="button" class="theme-editor-reset" :title="S.addFontsAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-fonts" @click="askFonts">{{ S.addFonts }}</button>
+              <button v-if="pickFolder" type="button" class="theme-editor-reset" :title="S.addFontFolderAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-font-folder" @click="askFontFolder">{{ S.addFontFolder }}</button>
+              <span class="menu-facts">{{ S.dropFonts }}</span>
+            </div>
           </div>
         </div>
-      </div>
-      <p v-for="(note, i) in fontNotes" :key="`n${i}`" class="menu-facts" data-testid="theme-editor-font-note">{{ note }}</p>
-      <p v-for="(problem, i) in fontProblems" :key="`p${i}`" class="theme-editor-warn" role="alert" data-testid="theme-editor-font-problem">{{ problem }}</p>
-      <p v-if="fontsMissing" class="theme-editor-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
-    </fieldset>
+        <p v-for="(note, i) in fontNotes" :key="`n${i}`" class="menu-facts" data-testid="theme-editor-font-note">{{ note }}</p>
+        <p v-for="(problem, i) in fontProblems" :key="`p${i}`" class="theme-editor-warn" role="alert" data-testid="theme-editor-font-problem">{{ problem }}</p>
+        <p v-if="fontsMissing" class="theme-editor-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
+      </fieldset>
 
-    <!-- A document's sizes and the interface's apart, so that the app's (the sidebar's text) are not taken for a document's. -->
-    <fieldset v-for="group in SIZE_GROUPS" :key="group.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-sizes-${group.id}`">
-      <legend>{{ S.sizeGroups[group.id] }}</legend>
-      <p class="menu-facts">{{ S.sizeGroupsAbout[group.id] }}</p>
-      <div v-for="z in group.sizes" :key="z" class="theme-editor-size" :data-testid="`theme-editor-size-${z}`">
-        <label :for="`te-size-${z}`" class="theme-editor-colour-name">{{ S.sizes[z] }}</label>
-        <input
-          :id="`te-size-${z}`"
-          type="range"
-          :min="THEME_SIZES[z].least"
-          :max="THEME_SIZES[z].most"
-          :step="THEME_SIZES[z].step"
-          :value="sizeOf(z)"
-          :data-testid="`theme-editor-range-${z}`"
-          @input="setSize(z, Number(($event.target as HTMLInputElement).value))"
-        />
-        <output :for="`te-size-${z}`" :class="{ 'theme-editor-given': draft.sizes[z] !== undefined }">{{ S.sizeShown[z](sizeOf(z)) }}</output>
+      <!-- A document's Markdown marks shown (0274, step 7): drawn by the page's CSS where the theme says so. -->
+      <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-marks">
+        <legend>{{ S.marksLegend }}</legend>
+        <label class="theme-editor-check">
+          <input type="checkbox" :checked="draft.marks" data-testid="theme-editor-marks-shown" @change="showMarks(($event.target as HTMLInputElement).checked)" />
+          <span>{{ S.marks }}</span>
+        </label>
+        <p class="menu-facts">{{ S.marksAbout }}</p>
+      </fieldset>
+    </section>
+
+    <section class="theme-editor-section" aria-labelledby="te-section-sizes" data-testid="theme-editor-section-sizes">
+      <h3 id="te-section-sizes" class="theme-editor-heading">{{ S.sections.sizes }}</h3>
+      <!-- A document's sizes and the interface's apart, so that the app's (the sidebar's text) are not taken for a document's. -->
+      <fieldset v-for="group in SIZE_GROUPS" :key="group.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-sizes-${group.id}`">
+        <legend>{{ S.sizeGroups[group.id] }}</legend>
+        <p class="menu-facts">{{ S.sizeGroupsAbout[group.id] }}</p>
+        <div v-for="z in group.sizes" :key="z" class="theme-editor-size" :data-testid="`theme-editor-size-${z}`">
+          <label :for="`te-size-${z}`" class="theme-editor-colour-name">{{ S.sizes[z] }}</label>
+          <input
+            :id="`te-size-${z}`"
+            type="range"
+            :min="THEME_SIZES[z].least"
+            :max="THEME_SIZES[z].most"
+            :step="THEME_SIZES[z].step"
+            :value="sizeOf(z)"
+            :data-testid="`theme-editor-range-${z}`"
+            @input="setSize(z, Number(($event.target as HTMLInputElement).value))"
+          />
+          <output :for="`te-size-${z}`" :class="{ 'theme-editor-given': draft.sizes[z] !== undefined }">{{ S.sizeShown[z](sizeOf(z)) }}</output>
+          <button
+            type="button"
+            class="theme-editor-reset"
+            :disabled="draft.sizes[z] === undefined"
+            :title="S.resetAbout(S.sizes[z])"
+            :data-testid="`theme-editor-reset-${z}`"
+            @click="setSize(z, null)"
+          >{{ S.reset }}</button>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="theme-editor-section" aria-labelledby="te-section-colours" data-testid="theme-editor-section-colours">
+      <h3 id="te-section-colours" class="theme-editor-heading">{{ S.sections.colours }}</h3>
+      <div class="theme-editor-scheme" role="radiogroup" :aria-label="S.scheme">
+        <span class="theme-editor-scheme-label">{{ S.scheme }}</span>
         <button
+          v-for="s in (['light', 'dark'] as const)"
+          :key="s"
           type="button"
-          class="theme-editor-reset"
-          :disabled="draft.sizes[z] === undefined"
-          :title="S.resetAbout(S.sizes[z])"
-          :data-testid="`theme-editor-reset-${z}`"
-          @click="setSize(z, null)"
-        >{{ S.reset }}</button>
+          role="radio"
+          :aria-checked="scheme === s"
+          :class="{ 'theme-editor-active': scheme === s }"
+          :data-testid="`theme-editor-scheme-${s}`"
+          @click="scheme = s"
+        >{{ S[s] }}</button>
       </div>
-    </fieldset>
+      <p class="menu-facts">{{ S.schemeAbout }}</p>
 
-    <!-- A document's Markdown marks shown (0274, step 7): drawn by the page's CSS where the theme says so. -->
-    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-marks">
-      <legend>{{ S.marksLegend }}</legend>
-      <label class="theme-editor-check">
-        <input type="checkbox" :checked="draft.marks" data-testid="theme-editor-marks-shown" @change="showMarks(($event.target as HTMLInputElement).checked)" />
-        <span>{{ S.marks }}</span>
-      </label>
-      <p class="menu-facts">{{ S.marksAbout }}</p>
-    </fieldset>
+      <fieldset v-for="g in GROUPS" :key="g.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-group-${g.id}`">
+        <legend>{{ S.groups[g.id] }}</legend>
+        <div v-for="c in g.colours" :key="c" class="theme-editor-colour" :data-testid="`theme-editor-colour-${c}`">
+          <span class="theme-editor-colour-name">{{ S.colours[c] }}</span>
+          <input
+            type="color"
+            :value="longHex(shownOf(c))"
+            :aria-label="S.colours[c]"
+            :data-testid="`theme-editor-pick-${c}`"
+            @input="pickColour(c, ($event.target as HTMLInputElement).value)"
+          />
+          <input
+            type="text"
+            class="theme-editor-hex"
+            :class="{ 'theme-editor-bad': badColour(c), 'theme-editor-given': !!valueOf(c) }"
+            :value="typed[key(c)] ?? valueOf(c) ?? ''"
+            :placeholder="DEFAULT_COLOURS[scheme][c]"
+            :title="badColour(c) ? S.notColour : valueOf(c) ? undefined : S.kuraas(DEFAULT_COLOURS[scheme][c])"
+            :aria-label="S.colours[c]"
+            :aria-invalid="badColour(c)"
+            spellcheck="false"
+            maxlength="7"
+            :data-testid="`theme-editor-hex-${c}`"
+            @input="typedColour(c, ($event.target as HTMLInputElement).value)"
+            @blur="leftColour(c)"
+          />
+          <button
+            type="button"
+            class="theme-editor-reset"
+            :disabled="!valueOf(c)"
+            :title="S.resetAbout(S.colours[c])"
+            :data-testid="`theme-editor-reset-${c}`"
+            @click="resetColour(c)"
+          >{{ S.reset }}</button>
+        </div>
+      </fieldset>
 
-    <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-readable">
-      <legend>{{ S.readable }}</legend>
-      <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>
-      <template v-else>
-        <p class="theme-editor-warn">{{ S.readableNot(unreadable.length) }}</p>
-        <ul class="theme-editor-pairs" data-testid="theme-editor-unreadable">
-          <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
-            <span class="theme-editor-pair" :style="{ color: colours[x.fore], background: colours[x.back] }">Aa</span>
-            {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
-          </li>
-        </ul>
-      </template>
-    </fieldset>
+      <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-readable">
+        <legend>{{ S.readable }}</legend>
+        <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>
+        <template v-else>
+          <p class="theme-editor-warn">{{ S.readableNot(unreadable.length) }}</p>
+          <ul class="theme-editor-pairs" data-testid="theme-editor-unreadable">
+            <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
+              <span class="theme-editor-pair" :style="{ color: colours[x.fore], background: colours[x.back] }">Aa</span>
+              {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
+            </li>
+          </ul>
+        </template>
+      </fieldset>
+    </section>
 
     <!-- What it starts from is not said to be wrong (a new theme gives nothing yet): only once something is changed. -->
     <p v-if="(problem && canRevert) || saveProblem" class="theme-editor-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(saveProblem ?? problem!, saved || !!ctx.start.own) }}</p>

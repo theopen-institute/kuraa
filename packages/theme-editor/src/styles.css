@@ -2,6 +2,9 @@
    feature-ui's common ones (`pref-group`, `menu-facts`, `menu-actions`). */
 .theme-editor-panel { display: grid; gap: var(--sp-10); min-width: 0; }
 .theme-editor-names { display: grid; gap: var(--sp-8); }
+/* Its three sections (0555), each under a heading a size above its groups' legends, with room above it. */
+.theme-editor-section { display: grid; gap: var(--sp-10); min-width: 0; margin-top: var(--sp-12); }
+.theme-editor-heading { margin: 0; font-size: var(--fs-18); font-weight: 600; }
 .theme-editor-field { display: grid; gap: var(--sp-3); font-size: var(--fs-13); }
 .theme-editor-field input { width: 100%; }
 .theme-editor-scheme { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
@@ -21,11 +24,12 @@ button.theme-editor-active { background: var(--accent-soft); border-color: var(-
 .theme-editor-font-pick select { width: 100%; min-width: 0; }
 .theme-editor-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
 .theme-editor-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
-.theme-editor-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 9ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
+/* Its value's column as wide as the longest value ("80 characters"), in the value's own type, so none runs into Kuraa's. */
+.theme-editor-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .theme-editor-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
-.theme-editor-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.theme-editor-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; min-width: 13ch; }
 .theme-editor-size output.theme-editor-given { color: var(--text); }
-.theme-editor-brought { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: start; margin-top: var(--sp-4); padding: var(--sp-6) 0; font-size: var(--fs-13); border-radius: var(--r-5); }
+.theme-editor-brought { padding: var(--sp-6) 0; font-size: var(--fs-13); border-radius: var(--r-5); }
 .theme-editor-brought.theme-editor-over { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
 .theme-editor-brought-list { display: grid; gap: var(--sp-6); min-width: 0; }
 .theme-editor-families { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }

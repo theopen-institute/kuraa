@@ -66,6 +66,8 @@ workspace's. The core keeps the themes; the component only edits one:
 think of them (the page, text, the accent, warnings, code and its syntax), each with a colour picker,
 its value written out, and a way back to Kuraa's own; the three fonts by name, each shown in itself. A
 scheme left as Kuraa's is not written into the theme, so a theme made for light alone stays one.
+(Since [0555](0555-the-theme-editor-in-three-sections.md) in three sections under the name: fonts, then sizes and
+spacing, then colours.)
 
 **Shown as it is made.** The page is drawn in the theme while it is edited, in the scheme being
 edited (Light or Dark, whatever the system is in), and back in the chosen theme when the editor is

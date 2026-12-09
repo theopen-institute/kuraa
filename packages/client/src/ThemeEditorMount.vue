@@ -11,7 +11,7 @@ import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa-writer/page-ki
 import type { Theme } from '@kuraa-writer/theme-kit';
 import { askConfirm } from './ask.js';
 import { S } from './strings.js';
-import { chooseTheme, chosenTheme, fontsOf, ownThemes, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
+import { chooseTheme, chosenTheme, fontsOf, ownThemes, pageScheme, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
 
 const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();
 const emit = defineEmits<{
@@ -44,7 +44,7 @@ onMounted(() => {
     return bytes;
   };
   const ctx: ThemeEditorContext = {
-    start: { theme: copy(props.start.theme), own: props.start.own, fonts },
+    start: { theme: copy(props.start.theme), own: props.start.own, fonts, scheme: pageScheme() },
     preview: (theme, scheme, fonts) => previewTheme(theme, scheme, fonts),
     save: async (theme, fonts = []) => {
       if (removed) return { problem: S.theme.removed };

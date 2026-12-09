@@ -77,7 +77,7 @@ export const POINTS = Object.freeze({
   'shell.search': '1.0', // contribution point, passed on by the navigation frame (NavigationRegion.search())
   'shell.open-link': '1.0', // contribution point, passed on by kuraa.page.window (openLink()) and kuraa.page (provider('openLink'))
   'shell.folder-text': '1.0', // contribution point, passed on by kuraa.page.files (folderText())
-  'shell.theme-editor': '1.1', // contribution point
+  'shell.theme-editor': '1.2', // contribution point
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2). kuraa.renders 1.1: your name in the files
   // you export, shown and changed where you export (`nameInFiles`, 0484).

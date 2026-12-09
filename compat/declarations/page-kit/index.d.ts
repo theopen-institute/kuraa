@@ -1294,7 +1294,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.search': "1.0";
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
-    readonly 'shell.theme-editor': "1.1";
+    readonly 'shell.theme-editor': "1.2";
     readonly 'kuraa.documents': "1.0";
     readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
@@ -3391,6 +3391,12 @@ interface ThemeEditorContext {
         own: string | null;
         /** The fonts it brings as files (0212, step 3), their bytes in its `fontFiles`' order, from wherever it is kept. */
         fonts(): Promise<ArrayBuffer[]>;
+        /**
+         * The scheme the page is in as the editor opens (light or dark, as chosen in Settings, else the system's): the one
+         * to edit first, so the page stays as it was until the person picks the other (0563).
+         * @since shell.theme-editor 1.2
+         */
+        scheme?: 'light' | 'dark';
     };
     /**
      * The page shown in a theme while it is edited, in a scheme (light or dark, whatever the system is in), the fonts it

@@ -16,9 +16,12 @@ import { S } from './strings.js';
 const props = defineProps<{ ctx: ThemeEditorContext; drag: PageDrag; saveFile: (file: PlatformFile) => Promise<void>; pickFiles: (o: { accept?: string[]; multiple?: boolean }) => Promise<PickedFile[]>; pickFolder?: () => Promise<PickedFile[]> }>();
 
 const draft = reactive(draftOf(props.ctx.start.theme));
-/** The scheme being edited: the theme's only one, if it gives one alone; else the system's. */
+/**
+ * The scheme being edited: the one the page is in as it opens (0563), so it stays as it was until the other is picked;
+ * from a core that does not say (before shell.theme-editor 1.2), the system's.
+ */
 const systemDark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
-const scheme = ref<'light' | 'dark'>(Object.keys(draft.dark).length && !Object.keys(draft.light).length ? 'dark' : Object.keys(draft.light).length && !Object.keys(draft.dark).length ? 'light' : systemDark ? 'dark' : 'light');
+const scheme = ref<'light' | 'dark'>(props.ctx.start.scheme ?? (systemDark ? 'dark' : 'light'));
 
 const theme = computed(() => themeOf(draft));
 /** The bytes of the fonts it brings, in its fontFiles' order (0212, step 3): had from where its start is kept, or added here. */

@@ -1623,6 +1623,26 @@ export const S = {
     featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
     featureSettingsYou: 'For you alone, on this device.',
     featureSettingsYouKept: 'For you alone, on every device of yours.',
+    /** A component's page (0585, step 2): everything about it, each level it is switched at with who decides. */
+    page: {
+      open: (label: string) => `${label}: where it is on, and its settings`,
+      partOf: 'Part of',
+      withIt: 'With it',
+      whereOn: 'Where it is on',
+      settings: 'Settings',
+      keys: 'Your keys',
+      thisComputer: 'On this computer',
+      noLevel: 'Nothing switches it: it is on wherever this host has it.',
+      everyWorkspace: 'in every workspace',
+      thisDevice: 'This device',
+      thisDeviceWho: 'here only',
+      setByWorkspace: (workspace: string) => `Set by whoever may change “${workspace}”’s settings.`,
+      shownOnceOn: (workspace: string) => `Shown or hidden for you once it is on for “${workspace}”.`,
+      notInUse: 'Any settings it has show here once it is on.',
+      deviceSettings: 'Its settings for this device are in Settings › Host.',
+      toHost: 'Host ›',
+      hostDecides: 'Which components this host has is decided by whoever runs it.',
+    },
     /** The tabs (0201, step 1b): who decides. */
     tiersLabel: 'Who decides',
     tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
@@ -1705,8 +1725,6 @@ export const S = {
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
-    /** A feature's credential (0417's credentials step), opened from its row in You: 'Your access key'. */
-    featureKey: (label: string) => `Your ${lowered(label)}`,
     onOf: (on: number, all: number) => `${on} of ${all} on`,
     /** Shown to whoever may not change the host's settings. */
     setBy: 'Whoever runs the host decides which components it has, and what it lets code do.',

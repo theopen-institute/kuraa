@@ -1,0 +1,238 @@
+// Shapes (0586) read over Pandoc's Markdown: format-kit's checker (`@kuraa-writer/format-kit/shapes`) given Pandoc's
+// trees and semantics. A concept map's three sections and its locations; a field memo's Observation; a questionnaire's
+// fixed words and typed answers; and the alignment's one finding for one thing out of place.
+import { describe, expect, it } from 'vitest';
+import { appliesTo, checkShape, matchesOf, readExpr, readShape, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { pandocMarkdown as md } from '../src/index.js';
+
+const shapeOf = (value: unknown): Shape => {
+  const { shape, problems } = readShape(value);
+  expect(problems).toEqual([]);
+  return shape!;
+};
+
+const CONCEPT_MAP = shapeOf({
+  id: 'khaani.concept-map',
+  name: 'Concept map',
+  applies: { field: 'khaani', is: 'concept-map' },
+  guard: 'headings',
+  body: 'any* section(observations) any* section(arguments) any* section(next-steps) any*',
+  parts: {
+    observations: { heading: { words: ['Observations'], id: 'observations' }, content: '(list(location*) | category | any)*' },
+    category: { heading: {}, content: '(list(location*) | any)*' },
+    location: { item: { starts: 'doclink(khaani.observation | khaani.field-memo | khaani.literature-memo)' } },
+    arguments: { heading: { words: ['Arguments'], id: 'arguments' }, content: '(list(claim*) | any)*' },
+    claim: { item: {} },
+    'next-steps': { heading: { words: ['Next steps', 'Next-steps'], id: 'next-steps' }, content: '(list(plan*) | any)*' },
+    plan: { item: {} },
+  },
+});
+
+const FIELD_MEMO = shapeOf({
+  id: 'khaani.field-memo',
+  name: 'Field memo',
+  applies: { field: 'khaani', is: 'field-memo' },
+  fields: { from: { type: 'doclinks(khaani.observation)', min: 1, under: true, label: 'Observation' } },
+});
+
+const NAMES: Record<string, string> = { 'khaani.observation': 'Observation', 'khaani.field-memo': 'Field memo', 'khaani.literature-memo': 'Literature memo', 'khaani.reading-response': 'Reading response' };
+const KINDS: Record<string, string> = { 'doc:obs1': 'khaani.observation', 'doc:fm1': 'khaani.field-memo', 'doc:rr1': 'khaani.reading-response' };
+
+function check(shape: Shape, text: string): ShapeResult {
+  const parsed = md.parse(text);
+  return checkShape(shape, {
+    doc: parsed.doc,
+    semantics: md.semantics!,
+    isHeader: md.header?.block?.is,
+    fields: md.header!.read(text) ?? {},
+    lookup: (t) => (KINDS[t] ? { shapes: [KINDS[t]!] } : null),
+    shapeName: (id) => NAMES[id],
+  });
+}
+
+const says = (r: ShapeResult) => r.findings.map((f) => `${f.code}: ${f.says}`);
+
+const MAP = `---
+title: Bargaining
+khaani: concept-map
+---
+
+## Observations {#observations}
+
+- [doc:obs1](doc:obs1): prices named only after tea is offered
+
+### At dawn
+
+- [doc:fm1](doc:fm1): the same, retold
+  - and more comment
+
+## Arguments {#arguments}
+
+- Bargaining is a ritual of trust.
+- Prices follow the tea.
+
+## Next steps {#next-steps}
+
+- [ ] Ask the tea sellers who pays.
+- [x] Visit the afternoon stalls.
+`;
+
+describe('content expressions', () => {
+  it('reads parts, lists, repeats and choices', () => {
+    expect(readExpr('section(a) any*')).toEqual({ t: 'seq', items: [{ t: 'el', el: { t: 'part', name: 'a' } }, { t: 'rep', e: { t: 'el', el: { t: 'any' } }, min: 0, max: Infinity }] });
+    expect(readExpr('list(claim+)')).toEqual({ t: 'el', el: { t: 'list', task: false, items: { t: 'rep', e: { t: 'el', el: { t: 'part', name: 'claim' } }, min: 1, max: Infinity } } });
+    expect(readExpr('(a | b){2,3}')).toMatchObject({ t: 'rep', min: 2, max: 3, e: { t: 'alt' } });
+    expect(readExpr('code(R)')).toEqual({ t: 'el', el: { t: 'code', language: 'r' } });
+  });
+
+  it('says what it cannot read', () => {
+    expect(() => readExpr('section(a')).toThrow('“)” expected');
+    expect(() => readExpr('a |')).toThrow();
+    expect(() => readExpr('doclink(x)')).toThrow('doclink(…)');
+    expect(() => readExpr('a{3,1}')).toThrow('fewer');
+  });
+});
+
+describe('a shape, read', () => {
+  it('says what will not do, and still gives what it could read', () => {
+    const { shape, problems } = readShape({ id: 'x', colour: 'red', body: 'intro missing', parts: { intro: { fixed: true, text: 'Hello' }, spare: { heading: 'Spare' }, any: { heading: 'Any' } } });
+    expect(shape?.id).toBe('x');
+    expect(problems).toEqual([
+      '“colour” is not something a shape says',
+      'part “any” has the name of something Kuraa reads itself (any)',
+      '“missing” is used and is no part',
+      'Part “spare” is used nowhere',
+    ]);
+  });
+
+  it('needs an id, and knows the field types', () => {
+    expect(readShape({ name: 'No id' }).shape).toBeNull();
+    expect(readShape({ id: 'x', fields: { a: { type: 'colour' } } }).problems[0]).toContain('type “colour”');
+    expect(readShape({ id: 'x', fields: { a: { type: 'select' } } }).problems).toEqual(['field “a” is a select with no values']);
+  });
+
+  it('applies by a header field, a folder or a type', () => {
+    expect(appliesTo(CONCEPT_MAP, { path: 'p/a.md', fields: { khaani: 'concept-map' } })).toBe(true);
+    expect(appliesTo(CONCEPT_MAP, { path: 'p/a.md', fields: { khaani: 'field-memo' } })).toBe(false);
+    const visits = shapeOf({ id: 'v', applies: [{ folder: 'Visits' }, { type: 'r-markdown' }] });
+    expect(appliesTo(visits, { path: 'Visits/one.md', fields: {} })).toBe(true);
+    expect(appliesTo(visits, { path: 'Other/one.md', fields: {} })).toBe(false);
+    expect(appliesTo(visits, { path: 'one.Rmd', fields: {}, type: 'r-markdown' })).toBe(true);
+  });
+});
+
+describe('a concept map', () => {
+  it('fits, and says what each part matched', () => {
+    const r = check(CONCEPT_MAP, MAP);
+    expect(says(r)).toEqual([]);
+    expect(matchesOf(r.matches, 'location').map((m) => m.links)).toEqual([['doc:obs1'], ['doc:fm1']]);
+    expect(matchesOf(r.matches, 'category').map((c) => [c.words, matchesOf(c.children, 'location').length])).toEqual([['At dawn', 1]]);
+    expect(matchesOf(r.matches, 'claim').map((m) => m.words)).toEqual(['Bargaining is a ritual of trust.', 'Prices follow the tea.']);
+    expect(matchesOf(r.matches, 'plan').map((m) => [m.words, m.checked])).toEqual([['Ask the tea sellers who pays.', false], ['Visit the afternoon stalls.', true]]);
+  });
+
+  it('finds a section by its words without its id, whatever its case, and at any level', () => {
+    expect(says(check(CONCEPT_MAP, MAP.replace('## Arguments {#arguments}', '## arguments:')))).toEqual([]);
+    // Every section a level higher, its categories with it.
+    expect(says(check(CONCEPT_MAP, MAP.replace(/^## /gm, '# ').replace(/^### /gm, '## ')))).toEqual([]);
+  });
+
+  it('says a section missing once, where it goes, with its repair', () => {
+    const text = MAP.replace(/## Arguments[\s\S]*?(?=## Next steps)/, '');
+    const r = check(CONCEPT_MAP, text);
+    expect(says(r)).toEqual(['part-missing: Arguments is missing']);
+    const next = md.parse(text).doc.textContent.indexOf('Next steps');
+    expect(next).toBeGreaterThan(0);
+    expect(r.findings[0]!.repair).toMatchObject({ t: 'add-section', heading: 'Arguments', level: 2 });
+  });
+
+  it('says two sections swapped once, as one out of its place', () => {
+    // Arguments moved before Observations, or Observations after Arguments: as many findings either way.
+    const args = /## Arguments[\s\S]*?(?=## Next steps)/.exec(MAP)![0];
+    const r = check(CONCEPT_MAP, MAP.replace(args, '').replace('## Observations', `${args}## Observations`));
+    expect(r.findings.map((f) => f.code)).toEqual(['part-out-of-order']);
+    expect(r.findings[0]!.says).toMatch(/^(Arguments|Observations) is out of its place$/);
+    expect(matchesOf(r.matches, 'claim')).toHaveLength(2);
+    expect(matchesOf(r.matches, 'location')).toHaveLength(2);
+  });
+
+  it('says a location that links nowhere, or to a document of another kind', () => {
+    const r = check(CONCEPT_MAP, MAP.replace('[doc:obs1](doc:obs1): prices', 'prices').replace('[doc:fm1](doc:fm1)', '[doc:rr1](doc:rr1)'));
+    expect(says(r)).toEqual([
+      'item-start: This item does not start with a link to an Observation or a Field memo or a Literature memo',
+      'link-shape: This item links to a document that is not an Observation or a Field memo or a Literature memo',
+    ]);
+  });
+
+  it('says a second Observations, not expected', () => {
+    const r = check(CONCEPT_MAP, `${MAP}\n## Observations\n\n- more\n`);
+    expect(says(r)).toEqual(['part-unexpected: The section “Observations” is not expected in a Concept map here']);
+  });
+});
+
+describe('a field memo', () => {
+  const memo = (from: string) => `---\ntitle: Dawn, retold\nkhaani: field-memo\n${from}---\n\nIt was early.\n`;
+
+  it('fits with an Observation linked', () => {
+    expect(says(check(FIELD_MEMO, memo('from: [doc:obs1]\n')))).toEqual([]);
+    expect(says(check(FIELD_MEMO, memo('from: "[doc:obs1](doc:obs1)"\n')))).toEqual([]);
+  });
+
+  it('says its Observation missing, not found, or not an Observation', () => {
+    const r = check(FIELD_MEMO, memo(''));
+    expect(says(r)).toEqual(['field-missing: Observation is missing']);
+    expect(r.findings[0]!.repair).toEqual({ t: 'set-field', field: 'from' });
+    expect(says(check(FIELD_MEMO, memo('from: [doc:gone]\n')))).toEqual(['link-missing: Observation links to a document that is not found']);
+    expect(says(check(FIELD_MEMO, memo('from: [doc:rr1]\n')))).toEqual(['link-shape: Observation links to a document that is not an Observation']);
+  });
+});
+
+describe('a questionnaire', () => {
+  const VISIT = shapeOf({
+    id: 'survey.visit',
+    name: 'Visit questionnaire',
+    guard: 'content',
+    body: 'intro q-age q-sex q-story q-consent',
+    parts: {
+      intro: { fixed: true, text: 'Answer every question marked *.' },
+      'q-age': { 'fixed-label': 'How old are you? *', field: { id: 'age', type: 'number', min: 0, max: 120, required: true, label: 'Age' } },
+      'q-sex': { 'fixed-label': 'Sex (one letter, or blank)', field: { id: 'sex', type: 'text', length: { max: 1 }, label: 'Sex' } },
+      'q-story': { field: { id: 'story', type: 'text', lines: 'many', required: true, label: 'The visit' } },
+      'q-consent': { 'fixed-label': 'I agree to be quoted', field: { id: 'consent', type: 'checkbox', label: 'Consent' } },
+    },
+  });
+  const FORM = `Answer every question marked \\*.
+
+How old are you? \\* [42]{#age .field}
+
+Sex (one letter, or blank) [F]{#sex .field}
+
+::: {#story .field}
+We arrived at dawn.
+:::
+
+I agree to be quoted [x]{#consent .field}
+`;
+
+  it('fits, and reads its answers by their ids', () => {
+    const r = check(VISIT, FORM);
+    expect(says(r)).toEqual([]);
+    expect(r.values).toEqual({ age: '42', sex: 'F', story: 'We arrived at dawn.', consent: true });
+  });
+
+  it('says answers of the wrong kind, fixed words changed, and a required answer missing', () => {
+    const r = check(VISIT, FORM.replace('[42]', '[forty]').replace('[F]', '[FM]').replace('Answer every', 'Answer some').replace(/::: \{#story[\s\S]*?:::\n/, ''));
+    expect(says(r)).toEqual([
+      'part-changed: These words are not the shape’s: “Answer every question marked *.”',
+      'field-value: Age is not a number',
+      'field-value: Sex takes one character',
+      'field-missing: The visit is missing',
+    ]);
+    expect(r.findings[0]!.repair).toMatchObject({ t: 'restore-text', text: 'Answer every question marked *.' });
+  });
+
+  it('says one paragraph added, not every part after it', () => {
+    const r = check(VISIT, FORM.replace('Sex (one', 'Something else.\n\nSex (one'));
+    expect(says(r)).toEqual(['part-unexpected: This is not expected in a Visit questionnaire here']);
+  });
+});

@@ -86,7 +86,7 @@ sort them, and `@gls-mean-free-path` refers to one by its words
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
-marked. With your Zotero API key added in Zotero's row under Settings › Components › You, `@`
+marked. With your Zotero API key added on Zotero's page in Settings › Components, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from in **Reference libraries**, beside it,
 [decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)): taking an item copies its entry into the
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
@@ -103,8 +103,8 @@ a note, a new note made from the document open) and offers to update cited
 entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](../decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
-([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired in its row under
-Settings › Components › You (*reMarkable*: a one-time code from my.remarkable.com; the pairing stays on your
+([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired on its page in
+Settings › Components (*reMarkable*: a one-time code from my.remarkable.com; the pairing stays on your
 computer), a document's or a folder's Export offers **Send to reMarkable**: the document or book rendered as a PDF and added to
 `Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
 Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
@@ -207,8 +207,13 @@ Keys of yours that a feature uses are entered there too, in the You tab under th
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
 on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a new one, [0454](../decisions/0454-one-place-holds-your-identity.md)); a
 feature reaches only the sites its component names (0417, the credentials step).
-A component may offer **extension points** of its own for others to build on, and Settings › Components
-says under each what it needs, what it adds to and what adds to it; components use each other's code only
+A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
+is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
+its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
+it, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 2); a device's feature's
+settings for the device stay in Settings › Host, its page leading there.
+A component may offer **extension points** of its own for others to build on, and its page in Settings › Components
+says what it needs, what it adds to and what adds to it; components use each other's code only
 through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)). How to write one is
 [Making components](Making-components.md).
 
@@ -435,7 +440,9 @@ link to each document by its id), so a renamed or moved document keeps its links
 **Khaani** dashboard, and only as that (no corkboard, outline or text): first the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
-concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked), each
+concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked; and
+what a document lacks of its kind's shape: a field memo with no observation in its `from:`, an item under a map's
+Observations that does not start with a link to an observation or a memo, a link to a document of another kind), each
 with a button that does it; then **Words over time**, a line of the words the project held each day (30 days, a year or
 all; point at a day for its words and those written on it), beside **Words by kind**; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
 three documents as cards (what each was written from and what has been written from it) and *N more…* below. A step

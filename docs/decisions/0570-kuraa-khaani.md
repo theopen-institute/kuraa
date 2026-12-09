@@ -5,7 +5,7 @@ a project chooses). Builds on [0142](0142-document-sets.md) (a folder seen as on
 [0096](0096-corkboard-and-outline.md) (a folder's view in the main area), [0182](0182-links-between-documents.md)
 (links by a document's id) and [0082](0082-annotations.md) (the codebook).
 
-**Status: steps 1 and 2 built, with a page for each line and each kind; steps 3–5 to come, in the owner's order.**
+**Status: steps 1 and 2 built, with a page for each line and each kind and the project in figures on its dashboard; steps 3–5 to come, in the owner's order.**
 
 > Asked for by the owner (2026-12-09): *"I'd like to make a new component now, called Kuraa Khaani. This component will
 > facilitate a social science research methodology that we teach at my organization."* It comprises six kinds of
@@ -169,6 +169,34 @@ and a kind's line, a press away), what the method says it is (the table above, s
   its last commit (as a set's *Modified* column reads it, through Document sets' contract), or now where it is changed
   and not committed yet; documents changed together (an import, committed at once) by the latest day their headers name
   (a Notion page's `created`, an observation's `date`), then by title.
+
+## The project in figures
+
+> The owner (2026-12-09): *"add to the dashboard some widgets: number of codes, total words, words today, words this
+> week, a line graph showing words over time, etc"*
+
+At the dashboard's top, a row of tiles: the project's **words** (in its documents of prose, as their types count them,
+0123), the words **written today** and **this week** (from the first day of the week where the person's language puts it:
+Sunday or Monday), **days in a row** written (today counting once words are written in it; the run to yesterday stands
+until then), and, with Coding on, its **codes** (those under its code) and the passages coded with them. Below the next
+steps, **words over time**, one line, the words the project held at the end of each day, over the last 30 days, the
+last year or since its first words, each day's words and words written shown beside the point under the pointer (or
+chosen with ← →); and beside it **words by kind**, a bar each in its line's colour. A kind's page lists each document's
+words.
+
+*Written* is as Word counts has it (0094): each word counted as many more times as it appears now than before, so a
+rewrite counts though the length stays; the day's net change makes the line. Counted by Khaani's host part from the
+history as Word counts counts a workspace's (`./wordlog.ts`, `GET words?folder=`): each commit not a merge, for each
+document of prose it changed inside the project's folder, its words before and after there (one moved in gains its
+words, one moved out loses them, so the days add up to what the folder holds), on the commit's own day; what is typed
+and not committed yet counted for today. A commit never changes, so what each wrote in a folder is kept on the device
+(the feature's store, a file per project) and counted once; what each commit changed is read once and shared with the
+latest-three order. Not Word counts' own numbers: those are the workspace's, by person, and a sealed component reaches
+another only through a contract (0426); a project's are everyone's, by folder. The figures are asked for again as the
+project changes, no more than once in five seconds while someone types.
+
+The chart is drawn by hand (an SVG, no library in the page's shared modules): one series, so no legend, its title naming
+it; a recessive grid of three steps at round numbers; the accent's colour.
 
 ## Steps to come
 

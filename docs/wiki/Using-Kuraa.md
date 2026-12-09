@@ -357,6 +357,29 @@ and it goes into the document's header, open or not; drag a card or a row to arr
 press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
 ([0096](../decisions/0096-corkboard-and-outline.md)).
 
+## The graph
+
+**Show graph** (⌥⌘G, Ctrl+Alt+G), or **Graph** among a folder's views, draws the workspace (or the folder, or the files
+chosen) as a graph, as Obsidian does: each document a dot, sized by how much it links with, and a line for each link
+from one to another. The pointer on a dot lights it and what it links with; drag a dot, drag the background to move,
+scroll or pinch (or + and −) to zoom, ⛶ or 0 to see everything; names show as you zoom in. Click a dot to open it (⌘ in
+a tab, ⌥ beside), or right-click it. The cog at the top right opens **Graph settings**: **Filters** (a search, `path:`
+for a path; **Codes** to add each document's codes, **Attachments**, **Existing files only**, **Orphans**), **Groups**
+(a query and a colour: what it finds drawn in that colour), **Display** (arrows, when names fade in, the size of dots
+and lines) and **Forces** (how it is laid out). They are yours, for each workspace.
+
+With Coding on, **Code graph** (or **Show code graph**) draws the codes used there, each in its codebook colour, and
+the documents coded with them: a thicker line for more codings. **Code tree** links each code to the one it is under;
+**Unused codes** shows those used nowhere; with **Documents** off, codes are linked where they are **used together**,
+in one passage or in one document. Click a code to see everything coded with it.
+
+The inspector's **Local graph** (or **Show local graph**) draws the open document and what is linked with it, as
+Obsidian's local graph does: **Links**, what it links to and what links to it, or, with Coding on, **Codes**, its codes
+and the other documents coded with them. **Depth** says how many links away it reaches; **Incoming links** and
+**Outgoing links** which links it follows; **Neighbour links** draws the links between those too. Click a dot to open
+it, and the local graph follows; the button at its top right shows the whole graph
+([0572](../decisions/0572-the-graph.md)).
+
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
@@ -399,10 +422,12 @@ Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571
 
 A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
-**Khaani** dashboard, and only as that (no corkboard, outline or text): first five **Next steps**, a nudge rather than
+**Khaani** dashboard, and only as that (no corkboard, outline or text): first the project in figures (its words,
+those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
 concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked), each
-with a button that does it; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
+with a button that does it; then **Words over time**, a line of the words the project held each day (30 days, a year or
+all; point at a day for its words and those written on it), beside **Words by kind**; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
 three documents as cards (what each was written from and what has been written from it) and *N more…* below. A step
 that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at a
 kind makes one by a title.
@@ -412,7 +437,7 @@ more…* (⌘-click opens it in a tab; Back returns). A **line's page** sets eac
 from it (each reading response beside its literature memos; on *Concepts*, the project's codes, then each concept map's
 arguments beside the theory memos taking them up), with **＋ field memo** where there is none. A **kind's page** says
 what the method means by the kind and lists every document of it, latest first or by title, with what it was written
-from, what was written from it, and when it last changed. Both have their own next steps and filter by title. Documents in the project with no kind are listed last, to be given one
+from, what was written from it, its words, and when it last changed. Both have their own next steps and filter by title. Documents in the project with no kind are listed last, to be given one
 ([0570](../decisions/0570-kuraa-khaani.md)). Where their kind is already said in another field (a Notion import's
 *Type*, say), **Copy their kinds from a field…** there: choose the field, give each of its values a kind (Kuraa guesses
 from the words), and **Copy into N documents** writes the kinds, leaving any document that has one alone. The project

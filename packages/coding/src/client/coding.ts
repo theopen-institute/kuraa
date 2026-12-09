@@ -17,7 +17,7 @@ import STYLES from '../styles.css?inline';
 import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 import { shownFile } from './shown.js';
-import { CHANGE_CODEBOOK, CODEBOOK_NOW, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
+import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
 import { CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService } from '../contract.js';
 
 const CODE_KEYS = 'Mod-Alt-u';
@@ -870,6 +870,7 @@ function codebookService(ctx: PageContext): CodebookService {
       return () => void codes.listeners.delete(fn);
     },
     counts: () => ctx.route(COUNTS),
+    coded: () => ctx.route(CODED),
     add: (label, o) => newCode(ctx, codes, label, undefined, o?.broader),
     retrieve: (id) => retrieve(id),
   };

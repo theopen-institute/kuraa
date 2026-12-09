@@ -2,7 +2,7 @@
 // what a document's shapes are, read the same way on the host and the page. A shape is data, as its author wrote it
 // (a YAML file's value), read by format-kit's `readShape`: a component never runs code for it. A workspace writes
 // shapes of its own too (`.kuraa/shapes/<id>.yml`, step 4), read here with the components'.
-import { contributionPoint } from '@kuraa-writer/feature-kit';
+import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
 import { appliesTo, readShape, type Shape } from '@kuraa-writer/format-kit/shapes';
 
 /** What a component defines (`shapes.definitions` 1.x): its shapes, each as its author wrote it. @since shapes.definitions 1.0 */
@@ -127,4 +127,25 @@ export function shapesOf(shapes: ReadonlyMap<string, Shape>, doc: { path: string
   const applying = [...shapes.values()].filter((s) => appliesTo(s, doc));
   const replaced = new Set(applying.flatMap((s) => basesOf(shapes, s.id)));
   return applying.filter((s) => !replaced.has(s.id));
+}
+
+/**
+ * `shapes.workspace` 1.x, a service the Shapes component's host part offers: the shapes in effect in the workspace, the
+ * components' and its own, read and laid over what they extend (`readShapes`), so that a component reading its own
+ * kinds (Khaani's concept maps) reads them as the workspace changed them. @since shapes.workspace 1.0
+ */
+export interface ShapesService {
+  /** The shapes, by id, as they are now. */
+  shapes(): Promise<ReadonlyMap<string, Shape>>;
+}
+
+/** `shapes.workspace` 1.x, a service point: `ctx.service(SHAPES_SERVICE)`, on the host. @since shapes.workspace 1.0 */
+export const SHAPES_SERVICE = servicePoint<ShapesService>('shapes.workspace', 1);
+
+/**
+ * The shape a document has in a component's place: the one applying to it that is `id` or extends it (a workspace's
+ * concept map, for Khaani's), or null where none applies. @since shapes.workspace 1.0
+ */
+export function shapeInPlaceOf(shapes: ReadonlyMap<string, Shape>, id: string, doc: { path: string; fields: Record<string, unknown>; type?: string }): Shape | null {
+  return shapesOf(shapes, doc).find((s) => s.id === id || basesOf(shapes, s.id).includes(id)) ?? null;
 }

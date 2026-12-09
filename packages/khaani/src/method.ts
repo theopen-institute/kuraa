@@ -17,7 +17,7 @@
 //                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
 //                     code: urn:uuid:…          a concept map's: the code it explains (its id; its name, as step 1 wrote it, read too)
 import { isMap, parseDocument, stringify } from 'yaml';
-import { matchesOf, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 
 export const PROJECT_FILE = '.kuraa-khaani.yml';
 /** The header field naming a document's kind. */
@@ -137,6 +137,11 @@ export interface ConceptMap {
   nextSteps: { text: string; done: boolean }[];
   /** The sections it has no heading for. */
   missing: Section[];
+  /**
+   * The sections its shape asks for: all three, but where the workspace's shape in place of Khaani's leaves one out
+   * (0586 step 4). Absent: all three.
+   */
+  asked?: Section[];
 }
 
 /** A list item's words, its marks taken away (emphasis, code, links' addresses). */
@@ -163,7 +168,7 @@ export interface ShapeFindingSaid {
  * ./shapes.ts): each category and its locations, each claim, each plan and whether it is done, and the sections it has
  * no heading for. A location is an item of a list under Observations (in a category: under a heading inside it).
  */
-export function conceptMapFrom(result: Pick<ShapeResult, 'matches'>): ConceptMap {
+export function conceptMapFrom(result: Pick<ShapeResult, 'matches'>, shape?: Pick<Shape, 'parts'>): ConceptMap {
   const map: ConceptMap = { observations: [], arguments: [], nextSteps: [], missing: [] };
   const section = (s: Section) => result.matches.find((m) => m.part === s);
   const obs = section('observations');
@@ -175,7 +180,9 @@ export function conceptMapFrom(result: Pick<ShapeResult, 'matches'>): ConceptMap
   }
   map.arguments = matchesOf(section('arguments')?.children ?? [], 'claim').map((m) => plain(m.words)).filter(Boolean);
   map.nextSteps = matchesOf(section('next-steps')?.children ?? [], 'plan').filter((m) => plain(m.words)).map((m) => ({ text: plain(m.words), done: m.checked === true }));
-  map.missing = SECTIONS.filter((s) => !section(s));
+  const asked = SECTIONS.filter((s) => !shape || s in shape.parts);
+  map.missing = asked.filter((s) => !section(s));
+  if (asked.length < SECTIONS.length) map.asked = asked;
   return map;
 }
 
@@ -291,7 +298,7 @@ export function workflow(documents: KhaaniDocument[]): { documents: KhaaniDocume
     }
     if (d.kind === 'concept-map' && d.map) {
       const m = d.map;
-      for (const s of SECTIONS) {
+      for (const s of m.asked ?? SECTIONS) {
         const empty = m.missing.includes(s) || (s === 'observations' ? !m.observations.some((o) => o.count) : s === 'arguments' ? !m.arguments.length : !m.nextSteps.length);
         if (empty) open(d, `section-${s}`, `Fill in ${SECTION_TITLE[s]}`, `${d.title}: ${SECTION_TITLE[s]} ${m.missing.includes(s) ? 'is missing' : 'is empty'}`);
       }

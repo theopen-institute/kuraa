@@ -104,11 +104,11 @@ export const readsBody = (shape: Shape) => !(shape.body.t === 'rep' && shape.bod
 /**
  * What a new document of a kind begins with that its shape requires (0586 §8), as its type writes it: a concept map's
  * three sections, each heading with its id. Nothing for a kind whose shape requires nothing of its body, or a type
- * that cannot make the blocks.
+ * that cannot make the blocks. `shape`: the workspace's in its place, where one is (step 4).
  */
-export function starterBody(type: Pick<DocumentType, 'schema' | 'serialize' | 'semantics'>, kind: Kind): string {
+export function starterBody(type: Pick<DocumentType, 'schema' | 'serialize' | 'semantics'>, kind: Kind, shape: Shape = SHAPES[kind]): string {
   const make = type.semantics?.make;
-  const blocks = make ? starterBlocks(SHAPES[kind], make) : [];
+  const blocks = make ? starterBlocks(shape, make) : [];
   if (!blocks.length) return '';
   return `${type.serialize(type.schema.topNodeType.create(null, blocks)).trim()}\n`;
 }

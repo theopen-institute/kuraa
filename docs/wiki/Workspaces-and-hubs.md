@@ -49,9 +49,11 @@ devices are connected, or when one last was. In the menu, a workspace whose devi
 small offline icon after its name instead, saying which and when one was last connected
 ([0480](../decisions/0480-offline-said-by-an-icon.md)). A workspace made on one computer can take a few minutes to
 show on another; one opened from a folder and never shared shows once it syncs (someone invited to it).
-While one is being copied here, the menu says how it goes in place of *(opening…)*: *finding your other device*,
-*connecting*, *downloading 45%, 12.3 MiB*, then *opening*; the notice at the foot of the window says the same
-([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). A large workspace takes as long as it takes: its
+While one is being copied here, or is still opening, the menu shows it greyed, with a turning sync icon after its
+name; pointed at, the icon says how it goes: *Finding your other device…*, *Connecting…*, *Downloading 45%, 12.3 MiB…*,
+then *Opening…*. Chosen, it opens once ready. The notice at the foot of the window says the same
+([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md),
+[0562](../decisions/0562-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
 copy stops only once nothing has come for five minutes.
 
 In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),

@@ -9,8 +9,10 @@
 // from an invite link, or a folder opened. Where a layout opens it
 // (workspaceSync.ts), its own items (`more`: the person's views, 0429) below these,
 // apart, and Settings… at their foot, with them (0429, in place of the sidebar's ⚙).
-// A host of one folder shows just that one. A workspace still opening says so, one being copied here how its copy
-// goes (finding your other device, connecting, how far), and one whose folder a cloud storage service keeps says which (0103).
+// A host of one folder shows just that one. A workspace still opening, or being copied here, is greyed with a turning
+// sync icon after its name (0562), which says when pointed at how it goes (finding your other device, connecting, how
+// far: 0534), the menu keeping its width; chosen, it opens once ready (0103). One whose folder a cloud storage service
+// keeps says which (0103).
 // Below the workspaces, in the same group (0500: no divider between them, through Add a workspace…), those you are in
 // that another computer of yours holds and this one does not (0376),
 // each by its name alone in grey italics (0496), downloaded here when chosen, asked first. Nothing is copied unasked. One whose computers
@@ -89,13 +91,18 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     ...s.workspaces.map((w) => {
       const icons = w.error ? [] : warning(w);
       const keys = s.keyOf?.(w);
+      // Not ready yet (0562): greyed, its step said by a turning sync icon when pointed at.
+      const pending = !w.error && (w.copy || w.opening)
+        ? w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : S.workspaceSwitcher.opening
+        : null;
       return {
-        label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : w.opening ? S.workspaceSwitcher.opening : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
+        label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
         checked: !s.unchecked && w.id === s.current,
         run: () => act.switch(w.id),
         testid: `workspace:${w.id}`,
         ...(icons.length ? { icons } : {}),
         ...(keys ? { keys } : {}),
+        ...(pending ? { pending: true, status: { icon: 'syncing' as const, label: pending, testid: `workspace-pending:${w.id}` } } : {}),
       };
     }),
     // Yours, on your other computers (0376): only where workspaces may be added here; no divider above them (0500).

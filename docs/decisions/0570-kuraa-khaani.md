@@ -211,7 +211,7 @@ it; a recessive grid of three steps at round numbers; the accent's colour.
    teaching settles it.
 
 **The six kinds' mandatory structure** (a field memo's Observation, a concept map's three sections and its
-Observations of links with comments) is to be said as structures, [0584](0584-structures.md): Khaani's six kinds are
+Observations of links with comments) is to be said as shapes, [0584](0584-shapes.md): Khaani's six kinds are
 its first, and Khaani reads concept maps through its checker from its step 1. Observation data's shape (5) will be
 one too.
 

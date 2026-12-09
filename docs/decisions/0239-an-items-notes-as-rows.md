@@ -34,7 +34,8 @@ why, as the host already did (*Copy* is always there). Reading every note on sho
 the button out, would fetch every note's text for a choice seldom made.
 
 **Link the open document to it goes from the row.** The row would have had a fourth, long button. The
-same is in the document's ⋯ menu, *Link to a Zotero note…*, which finds the item and lists its notes.
+same was in the document's ⋯ menu, *Link to a Zotero note…*, which found the item and listed its notes (since
+[0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md), no longer).
 
 **New note: empty, then written in place.** As Zotero's own *New Note* makes one. It is made only
 where what is typed in it can go to the library: the key may write there, and editing that library's

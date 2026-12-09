@@ -534,26 +534,6 @@ test('a new note started from an item’s page (0239): empty in Zotero, opened i
   }
 });
 
-test('Link to a Zotero note… from a document’s ⋯ menu: an item found, a new note made from the document, the two linked (step 3)', async ({ page }) => {
-  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
-  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await page.getByTestId('file:memo.md').click();
-  await expect(page.getByTestId('editor')).toContainText('To be a note.');
-  await page.getByTestId('document-menu-button').click();
-  await page.getByTestId('document-menu').getByRole('menuitem', { name: 'Link to a Zotero note…' }).click();
-  const win = page.getByTestId('link-window');
-  await expect(win).toContainText('memo.md');
-  await win.getByTestId('link-find').fill('hal');
-  await win.getByTestId('link-item:http://refs.test/items/HALL').click();
-  const before = ADDED_NOTES.length;
-  await win.getByTestId('link-new-note').click();
-  await expect(win).toBeHidden();
-  await expect.poll(() => ADDED_NOTES.length).toBe(before + 1);
-  expect(ADDED_NOTES.at(-1)!.html).toContain('To be a note.');
-  await expect.poll(() => readFileSync(join(dir, 'memo.md'), 'utf8')).toContain('kuraa-reference-note: http://refs.test/items/NEW1');
-});
-
 test('an item, whole, in the main area: its details, abstract, notes and files, nothing fetched; its PDF in its place, or a tab of its own, how far it has come shown as it comes (0179, 0185, 0192)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });

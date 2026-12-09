@@ -611,10 +611,13 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     await expect(editor.getByTestId('theme-editor-family-3')).toHaveCount(0);
     await expect(editor.getByTestId('theme-editor-font-note')).toHaveText(['Inter added, and chosen for a document’s text.', 'One static font was left out: the variable fonts cover their weights.']);
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:Inter');
-    // Another chosen in its place: Inter in no list, said so, and the theme not kept until it is chosen or removed.
+    // Another chosen in its place: Inter in no list, said so, and the theme kept still, Inter with it (0556).
     await editor.getByTestId('theme-editor-face-serif').selectOption('brought:KaTeX Fraktur');
     await expect(inter).toContainText('not chosen above');
-    await expect(editor.getByTestId('theme-editor-problem')).toContainText('it brings "Inter" but its fonts do not name it');
+    await expect(editor.getByTestId('theme-editor-problem')).toHaveCount(0);
+    const keptTheme = () => page.evaluate(() => (JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { fonts?: { serif?: string }; fontFiles?: { family: string }[] } }[]).find((t) => t.theme.fontFiles?.length)?.theme);
+    await expect.poll(async () => (await keptTheme())?.fonts?.serif).toMatch(/^'KaTeX Fraktur',/);
+    expect((await keptTheme())?.fontFiles?.some((f) => f.family === 'Inter')).toBe(true);
     await editor.getByTestId('theme-editor-face-title').selectOption('brought:Inter');
     await expect(inter).not.toContainText('not chosen above');
 

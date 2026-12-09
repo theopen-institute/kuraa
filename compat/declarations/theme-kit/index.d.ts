@@ -1,6 +1,6 @@
 /** theme-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.theme': "1.8";
+    readonly 'kuraa.theme': "1.9";
     readonly 'kuraa.style': "1.0";
     readonly 'kuraa.export-style': "1.0";
 }>;
@@ -30,7 +30,8 @@ declare const TRANSLATIONS: readonly {
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
  * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
- * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`.
+ * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
+ * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded.
  */
 declare const THEME_API_VERSION: number;
 declare const THEME_API_MINOR: number;

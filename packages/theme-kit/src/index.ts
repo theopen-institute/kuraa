@@ -24,7 +24,8 @@ export { TRANSLATIONS } from './translate/index.js';
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
  * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
- * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`.
+ * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
+ * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded.
  */
 export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
 export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
@@ -353,8 +354,8 @@ export function themeProblem(v: unknown): string | null {
       if (f.style !== undefined && f.style !== 'normal' && f.style !== 'italic') return `the style of "${f.family}" is normal or italic, not ${JSON.stringify(f.style)}`;
       if (f.unicodeRange !== undefined && (typeof f.unicodeRange !== 'string' || !RANGE.test(f.unicodeRange))) return `the unicodeRange of "${f.family}" is characters as CSS has them, by commas (U+0000-00FF, U+0131), up to ${UNICODE_RANGES}`;
       const family = f.family.toLowerCase();
+      // A family no document's list names is kept, not loaded (0556): chosen again, it is there.
       if (named('font').includes(family)) return `"${f.family}" is a font it brings, which may be a document's (serif, title, mono) but not the app's own (font), in which its words and warnings are drawn`;
-      if (!named('serif').includes(family) && !named('title').includes(family) && !named('mono').includes(family)) return `it brings "${f.family}" but its fonts do not name it: put it in its serif, title or mono`;
     }
   }
   for (const scheme of ['light', 'dark'] as const) {

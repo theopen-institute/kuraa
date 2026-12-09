@@ -231,7 +231,7 @@ function removeFamily(family: string) {
   fontProblems.value = [];
   fontNotes.value = [];
 }
-/** Whether a family brought is in any of a document's lists: the theme check refuses one that is in none. */
+/** Whether a family brought is in any of a document's lists: one in none is kept, marked so, and not loaded (0556). */
 const used = (family: string) => (['serif', 'title', 'mono'] as const).some((f) => fontNames(draft.fonts[f] ?? '').some((n) => n.toLowerCase() === family.toLowerCase()));
 /** A family's styles, as people name them: "Regular, Italic, Bold", a variable font's weights "100–900". */
 const stylesOf = (family: BroughtFamily) => family.styles.map(({ weight, italic }) => {

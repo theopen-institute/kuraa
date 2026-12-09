@@ -157,6 +157,11 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/shapes/contract",
+      "host": true,
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/feature-ui",
       "page": true
     },

@@ -237,8 +237,16 @@ interface ShapeCheckInput {
  * same document and shape give the same result, in the host and in the page.
  */
 declare function checkShape(shape: Shape, input: ShapeCheckInput): ShapeResult;
+/**
+ * What a new document of a shape begins with (0586 §8): the blocks its body requires, in order, made in the type's
+ * schema by its semantics' makers: each required section's heading with its id (so renaming or translating its words
+ * does not lose it), at the level it says (else one below the section it is in, from 2), and what its own content
+ * requires; each fixed part's words. What is optional, and what has no maker (a field in the body, step 3), is left
+ * out. Of a choice, its first way.
+ */
+declare function starterBlocks(shape: Shape, make: NonNullable<DocumentSemantics['make']>): Node[];
 /** Every match of a part, however deep. */
 declare function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMatch[];
 
-export { SHAPE_GUARDS, SHAPE_ID, appliesTo, checkShape, matchesOf, readExpr, readShape };
+export { SHAPE_GUARDS, SHAPE_ID, appliesTo, checkShape, matchesOf, readExpr, readShape, starterBlocks };
 export type { Shape, ShapeApplies, ShapeCheckInput, ShapeElement, ShapeExpr, ShapeField, ShapeFieldType, ShapeFinding, ShapeFindingCode, ShapeGuard, ShapeHeading, ShapeMatch, ShapePart, ShapeRepair, ShapeResult };

@@ -17,7 +17,8 @@ import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE
 import { ProjectWords } from './wordlog.js';
 import { checkShape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
-import { readsBody, shapeId, shapeName, SHAPES } from './shapes.js';
+import { readsBody, SHAPE_VALUES, shapeId, shapeName, SHAPES, starterBody } from './shapes.js';
+import { SHAPE_DEFINITIONS } from '@kuraa-writer/shapes/contract';
 
 export * from './method.js';
 
@@ -188,7 +189,9 @@ export const khaaniFeature = defineHost({
     if (before === null) return `Make ${where} a Khaani project`;
     if (after === null) return `${where} no longer a Khaani project`;
     return `Khaani project ${where}`;
-  } })],
+  } }),
+  // Its six kinds' shapes (0586), for Shapes to show under each document's title: data, nothing run.
+  contribute(SHAPE_DEFINITIONS, { shapes: SHAPE_VALUES })],
   workspace(ctx) {
     // Told again: a document saved (its kind, its links, a map's sections), files moved, brought in or committed.
     const changed = () => ctx.tell({ changed: true });
@@ -277,7 +280,7 @@ export const khaaniFeature = defineHost({
           if (body.argument) fields.argument = body.argument.trim();
           if (body.code && kind === 'concept-map') fields.code = body.code;
           const head = type.header.write('', fields);
-          const initial = bodyFor(kind, { argument: body.argument });
+          const initial = bodyFor(kind, { argument: body.argument }) + starterBody(type, kind);
           const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message: `Write ${KIND[kind].one.toLowerCase()} ${title}`, by: person });
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
           ctx.tell({ changed: true });

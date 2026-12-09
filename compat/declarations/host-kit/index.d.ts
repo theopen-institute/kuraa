@@ -192,7 +192,8 @@ interface DocumentSemantics {
     span?(mark: Mark): NodeAttributes | null;
     /** Nodes made in the type's schema. */
     make?: {
-        heading?(level: number, text: string): Node | null;
+        /** A heading; with `id`, its own identifier (`## Observations {#observations}`; @since kuraa.format 4.4). */
+        heading?(level: number, text: string, id?: string): Node | null;
         paragraph?(text: string): Node | null;
         docLink?(id: string, heading?: string): Node | null;
         /** Words linked by a path or an address (`[text](href)`): the text with the type's link on it (0426 step 6, format 4.0). */

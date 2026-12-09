@@ -34,6 +34,7 @@
     "packages/references/src/contract.ts",
     "packages/search/src/contract.ts",
     "packages/sets/src/contract.ts",
+    "packages/shapes/src/contract.ts",
     "packages/format-pandoc/src/contract.ts",
     "packages/format-pandoc/src/editor-contract.ts",
     "packages/feature-ui/src",

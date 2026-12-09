@@ -64,9 +64,9 @@ export async function setProjectCode(ctx: PageContext, folder: string, code: str
 }
 
 /** A folder made a project, with a code of its own where Coding is in use: shown as its dashboard at once. */
-export async function makeProject(ctx: PageContext, folder: string): Promise<void> {
+export async function makeProject(ctx: PageContext, folder: string, fresh = false): Promise<void> {
   try {
-    await ctx.route(MAKE_PROJECT, { body: { folder } });
+    await ctx.route(MAKE_PROJECT, { body: { folder, ...(fresh ? { new: true } : {}) } });
     await makeProjectCode(ctx, folder);
     projectKnown(ctx, folder, true);
     ctx.files.changed();

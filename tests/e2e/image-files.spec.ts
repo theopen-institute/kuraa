@@ -2,7 +2,7 @@
 // list and is shown (whole, at its own size, zoomed), never edited; images
 // dropped on the file list from the computer are asked about (0108) and added to
 // the folder they were dropped on, the first opened, as are those chosen by a
-// folder's Add files…, other files added as they are (0297); a document's own
+// folder's Import… (0571; Add files… before it), other files added as they are (0297); a document's own
 // image opens from its bar; one dragged
 // from the file list onto a document's text with ⌥ held is shown there.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -182,7 +182,7 @@ test('a document’s own image opens from its bar in a tab, to be seen whole', a
   expect(errors).toEqual([]);
 });
 
-test('images chosen by a folder’s Add files… are asked about, added there and opened', async ({ page }) => {
+test('images chosen by a folder’s Import… are asked about, added there as they are and opened', async ({ page }) => {
   const tag = Date.now().toString(36);
   const folder = `chosen-${tag}`;
   write(`${folder}/index.txt`, 'Pictures go here\n');
@@ -190,15 +190,19 @@ test('images chosen by a folder’s Add files… are asked about, added there an
   const folderRow = page.getByTestId(`folder:${folder}`);
   await expect(folderRow).toBeVisible({ timeout: 15_000 });
 
+  // Import… adds what it makes no documents of as it is (0571): in place of the core's Add files….
   await folderRow.click({ button: 'right' });
-  await expect(page.getByTestId('context:add-files')).toHaveText(`Add files in ${folder}…`);
+  await expect(page.getByTestId('context:import')).toBeVisible();
+  await expect(page.getByTestId('context:add-files')).toHaveCount(0);
+  await page.getByTestId('context:import').click();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('context:add-files').click();
+  await page.getByTestId('import-choose-file').click();
   const picture = png(36, 24);
   await (await chooser).setFiles([{ name: 'Harbour wall.png', mimeType: 'image/png', buffer: picture }]);
   const dialog = page.getByTestId('add-images');
   await expect(dialog.getByTestId('add-image')).toHaveCount(1);
   await expect(dialog.getByTestId('add-image-alt')).toHaveCount(0);
+  await expect(page.getByTestId('import-dialog')).toHaveCount(0);
   await dialog.getByTestId('add-images-ok').click();
   await expect(dialog).toHaveCount(0);
 

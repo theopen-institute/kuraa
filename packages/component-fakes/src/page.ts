@@ -341,6 +341,12 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
         rec.opened.push({ path: at(n) });
         return at(n);
       }),
+      // Files added as they are (kuraa.page.files 1.2): each at its path in the folder, a folder dropped keeping its own.
+      add: gated('workspace.create', 'adds files', (folder: string, added: File[], paths: string[] = []) => {
+        const made = added.map((f, i) => `${folder ? `${folder}/` : ''}${paths[i] || f.name}`);
+        files = [...files, ...made.map((path) => ({ path, type: null, title: null }))];
+        return made;
+      }),
       place: gated('workspace.edit', 'arranges a folder', (path: string, folder: string, names: string[]) => {
         const name = path.replace(/\/$/, '').split('/').pop()!;
         const to = folder ? `${folder}/${name}` : name;

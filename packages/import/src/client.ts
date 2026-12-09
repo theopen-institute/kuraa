@@ -1,4 +1,4 @@
-// Import's page part (0116; 0417 §3): Import… on a folder's menu, and on the top level's (right-clicking the files'
+// Import's page part (0116; 0417 §3, 0571): Import… on a folder's menu, and on the top level's (right-clicking the files'
 // empty space, ＋'s menu) (`shell.menus`), opening its dialog for that folder (`shell.surfaces`, the dialog layer).
 //
 // Sealed (0426): it imports only what the page shares (the kit, Devices' contract, Vue) and its own files; its look is its
@@ -35,6 +35,8 @@ export const importClient = definePage('import', (ctx) => ({
         return [{
           label: S.menu,
           testid: 'context:import',
+          // Any file, as it is, as well as what it makes documents of (0571): the core's Add files… left out for it.
+          addsFiles: true,
           run: () => {
             into.value = path.replace(/\/+$/, '');
             ctx.window.open(SURFACE);

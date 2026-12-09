@@ -69,7 +69,8 @@ export const PROJECT = defineRoute({
 export const MAKE_PROJECT = defineRoute({
   method: 'POST',
   path: 'project',
-  body: z.object({ folder: z.string(FOLDER_SAID) }),
+  // `new` (0571): a new project asked for by name, never a folder that is there already.
+  body: z.object({ folder: z.string(FOLDER_SAID), new: z.boolean().optional() }),
   reply: z.object({ folder: z.string() }),
 });
 export const UNMAKE_PROJECT = defineRoute({

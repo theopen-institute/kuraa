@@ -59,7 +59,7 @@ The core's contribution points:
 | Contribution point | Its kit | What a contribution is |
 |---|---|---|
 | `shell.surfaces` | page-kit | A surface: something drawn in a region of the window (navigation, beside the document, the side, the foot) or its layer (over, a dialog), opened by its command, with its frame (`frame.document`, `hold`, `onShown`; in the navigation region, whether the window's row has its button, `navigationButton()`, 2.1: [0514](../decisions/0514-the-windows-row.md); the room it leaves at its top line for the window's own buttons, `windowButtons()`, 2.2: [0565](../decisions/0565-the-workspace-at-the-top.md); its own items before the core's in ＋'s menu, `newMenu(at, first)`, 2.3: [0568](../decisions/0568-one-line-one-menu-one-button.md)) (2.3, `SHELL_SURFACES_2`; 1.x still served) |
-| `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's (2.0, `SHELL_MENUS_2`; 1.0 still served) |
+| `shell.menus` | page-kit | Commands, with their keys; lines on the shortcuts sheet; entries in the document's ⋯ menu and a file's (2.0, `SHELL_MENUS_2`; 1.0 still served); 2.1: a folder's entry that makes something (`makes`, listed first under a divider) or adds files from the computer (`addsFiles`, in place of the core's Add files…) |
 | `shell.settings` | page-kit | A panel in Settings: for the workspace, for you, or for this device |
 | `shell.tabs` | page-kit | A folder's tab or a page of its own (2.0, `SHELL_TABS_2`; 1.0, which took a document's surface too, still served) |
 | `shell.document-surface` | page-kit | A document's surface: what draws a document in its tab, as Kuraa's editor does (`SHELL_DOCUMENT_SURFACE`; split out of `shell.tabs` 1) |
@@ -309,7 +309,8 @@ A component that brings a feature by its host part and block renderers by its pa
 ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md) §5).
 
 - `ctx.files` (`kuraa.page.files`): the workspace's files (list, open, create, move, delete, place, their marks), each
-  write gated by `may`; and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
+  write gated by `may`; files from the computer added to a folder as they are, as a drop on the file list adds them
+  (`add`, 1.2: Import's for what it makes no documents of, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)); and a file dragged within the page, made with the page's one copy of what drags (`dragFile(element, path)`,
   `dropTarget(element, { accepts, over, drop })`), so that the panes and the editor take it as they take the file
   tree's; and `of(path)`, the files as a document reaches them (its bibliography's text, its images shown, an image
   pasted into it kept beside it, who made a commit), until you `close()` it. What was dropped from the computer

@@ -24,8 +24,8 @@ export const POINTS = Object.freeze({
   // The workspace's files as a page part has them (0434 §5: `ctx.files`, its tree, files opened, moved, made, file drags
   // within the page, what was dropped from the computer), apart from `kuraa.page`. Its members are marked
   // `@since kuraa.page.files 1.n`, its .0 ones too; the page gives `ctx.files` only to a part whose manifest names it.
-  // kuraa.page.files 1.1: a dropped folder's empty folders (`droppedTree`).
-  'kuraa.page.files': '1.1', // service point
+  // kuraa.page.files 1.1: a dropped folder's empty folders (`droppedTree`). 1.2: files added as they are (`add`, 0571).
+  'kuraa.page.files': '1.2', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   'kuraa.page.window': '1.0', // service point
@@ -61,7 +61,9 @@ export const POINTS = Object.freeze({
   // offered), split from `shell.providers` 1 (retired: SERVED, below).
   // shell.menus 2.0 (0434 §5): without the ⋯ menu's editor view (`DocumentMenuContext.view()`), now
   // `kuraa.prosemirror`'s; 1.0 served (SERVED), a component naming it given it as before (src/translate/shell-menus-1.ts).
-  'shell.menus': '2.0', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
+  // shell.menus 2.1 (0571): an item that makes something (`FeatureMenuItem.makes`), listed apart in a folder's menu, and
+  // one that adds files (`addsFiles`), in place of the core's Add files….
+  'shell.menus': '2.1', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
   'shell.settings': '1.0', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts).

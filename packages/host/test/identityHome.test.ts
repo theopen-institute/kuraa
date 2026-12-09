@@ -14,6 +14,8 @@ function fakeStore() {
   return {
     kept,
     get: async (name: string) => kept.get(name) ?? null,
+    // The app's: what it gives once the person says it is them (0578), here at once.
+    unlock: async (name: string) => kept.get(name) ?? null,
     set: async (name: string, secret: string) => void kept.set(name, secret),
     remove: async (name: string) => void kept.delete(name),
   };
@@ -55,7 +57,8 @@ describe('the identity’s key, where it is kept (0454)', () => {
     const recovered = await recoverPerson((await recoveryLine())!, []);
     const after = onFile(file);
     expect(after.keyStore).toBe(`people/ada/identity/${recovered.publicKey.toString('hex')}`);
-    expect([...store.kept.keys()]).toEqual([after.keyStore]);
+    // (Beside it, this device's own keys and the next recovery key, 0576, 0577.)
+    expect([...store.kept.keys()].filter((n) => n.includes('/identity/'))).toEqual([after.keyStore]);
     // Signed out: the store's copy goes with the file.
     await deleteKeys();
     expect(store.kept.size).toBe(0);

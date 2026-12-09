@@ -9,8 +9,9 @@
 //
 // On a Mac only (the Keychain is what the app uses there, and Windows keeps its items another way, 0454), never where
 // KURAA_PERSON names an identity of its own (the tests', whose credentials must not reach the person's Keychain), and
-// not with KURAA_KEYCHAIN=off. The identity's own key stays in its file under pnpm dev (0454: identityUnderApp), and
-// its item in the Keychain is never read from here (0578: only the app reads it, once the person confirms it is them).
+// not with KURAA_KEYCHAIN=off. Keys the app moved into the Keychain (this device's signing key, box key and settings
+// keys, 0576; the recovery key, 0577) are read from it too; keys made here stay in their files (identityUnderApp: no app).
+// The identity's own item is never read from here (0578: only the app reads it, once the person confirms it is them).
 import { AsyncEntry } from '@napi-rs/keyring';
 import { useKeyStore } from '../packages/host/src/credentials.js';
 
@@ -28,11 +29,18 @@ export const devKeychainOn = (env: NodeJS.ProcessEnv = process.env, platform: No
  */
 export const isIdentityName = (name: string): boolean => /(^|\/)identity\/(0[23])?[0-9a-f]{64}$/.test(name);
 
+/** Whether a name is the recovery key waiting to be saved (0577: `recovery/<public key>`): never read here either (0578). */
+export const isRecoveryName = (name: string): boolean => /(^|\/)recovery\/[0-9a-f]{64}$/.test(name);
+
 if (devKeychainOn()) {
   const entry = (name: string) => new AsyncEntry(SERVICE, name);
   useKeyStore(
     {
-      get: async (name) => (isIdentityName(name) ? null : entry(name).getPassword()),
+      // The recovery key refused, not answered as none: none would put its file aside (0577), as one from another device.
+      get: async (name) => {
+        if (isRecoveryName(name)) throw new Error('only the Kuraa app gives your recovery key, once you confirm it is you');
+        return isIdentityName(name) ? null : entry(name).getPassword();
+      },
       set: (name, secret) => entry(name).setPassword(secret),
       remove: async (name) => void (await entry(name).deleteCredential()),
     },

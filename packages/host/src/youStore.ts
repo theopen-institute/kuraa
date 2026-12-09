@@ -4,9 +4,10 @@
 // kept in step among them as any workspace is. Its one file is you.ts's.
 //
 // One process on a computer holds it (a lock beside it): the desktop app and `pnpm host` both keep it, so whichever
-// starts first does, and the other keeps your settings in its pages, as before, until it can take it.
+// starts first does, and the other reads it as that one keeps it (0582), until it can take it. `pnpm dev` only ever
+// reads it (`readOnly`): its branch's code changes nothing your other computers take.
 import { readThemeFont, readThemes, removeTheme, saveTheme, type YourTheme } from './your-themes.js';
-import { existsSync } from 'node:fs';
+import { existsSync, unwatchFile, watchFile } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
@@ -68,6 +69,11 @@ export function forSeat(v: unknown): YouSource | null {
 
 /** Said where your settings are not kept by this host: the page keeps them, as before 0205. */
 const NOT_KEPT = 'Your settings are not kept by this host';
+/** Why a change is refused where your settings are only read (0582). */
+const READ_ONLY = 'Your settings are kept by another Kuraa on this computer, and only read here: change them there';
+const DEV_READ_ONLY = 'pnpm dev only reads your settings: change them in the Kuraa app';
+/** How often a file read here, as another process keeps it, is looked at for a change. */
+const READ_POLL_MS = 2_000;
 /** The git config naming whose store this is: an identity replaced by another's leaves it for the new one's. */
 const OWNER_KEY = 'kuraa.youperson';
 
@@ -91,6 +97,11 @@ export interface YouKeeperOptions {
    * for another), and never with the key what is shared among your computers is sealed with (0206).
    */
   seat?: { found: boolean; source: () => Promise<YouSource | null> };
+  /**
+   * Never kept here, only read as another process on this computer keeps it (0582): `pnpm dev`'s, whose branch's code
+   * must change nothing your other computers take, nor hold the lock the desktop app would wait for.
+   */
+  readOnly?: boolean;
 }
 
 export class YouKeeper {
@@ -106,6 +117,8 @@ export class YouKeeper {
   /** The file as last read, to tell a change; and what stops watching the store's refs. */
   private lastText = '';
   private unwatch: (() => void) | null = null;
+  /** Read here, as another process keeps it (0582): what stops watching its file. */
+  private reading: (() => void) | null = null;
 
   constructor(private readonly o: YouKeeperOptions) {}
 
@@ -128,6 +141,21 @@ export class YouKeeper {
   /** The store's host, while it is open here. */
   get host(): KeptHost | null {
     return this.running;
+  }
+
+  /** Whether your settings can be read here: kept here, or read as another process here keeps them (0582). */
+  get readable(): boolean {
+    return !!this.running || !!this.reading;
+  }
+
+  /** Read here, not kept (0582): every change refused, the keeper's to make. */
+  get readOnly(): boolean {
+    return !this.running && !!this.reading;
+  }
+
+  /** Why a change is refused here. */
+  private notKept(): HttpError {
+    return this.readOnly ? new HttpError(409, this.o.readOnly ? DEV_READ_ONLY : READ_ONLY) : new HttpError(404, NOT_KEPT);
   }
 
   /** Open it, if there is a person to keep it for and no other process here keeps it; again now and then until then. */
@@ -207,7 +235,9 @@ export class YouKeeper {
     if (this.o.seat && !joined && !found && !this.made) return;
     const person = await this.person();
     if (!person) return;
-    if (!(await this.lock())) return;
+    // Kept by another process here, or never by this one (pnpm dev): read as that one keeps it (0582).
+    if (this.o.readOnly || !(await this.lock())) return this.readNow(person);
+    this.stopReading();
     // A store of another identity (this computer's was replaced): put aside, its settings filled into the new one.
     let aside: string | null = null;
     if (existsSync(join(this.o.dir, '.git'))) {
@@ -230,6 +260,34 @@ export class YouKeeper {
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
     this.o.changed?.();
     if (aside) await this.fillFrom(aside);
+  }
+
+  /**
+   * Read the store as another process here keeps it (0582): its file watched, your pages told as it changes. Not where
+   * none is made yet, nor another identity's (this computer's was replaced: the keeper makes the new one's), nor on a seat.
+   */
+  private async readNow(person: { id: string }): Promise<void> {
+    const owner = this.made && !this.o.seat ? ((await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => null)) ?? '') : null;
+    if (owner === null || (owner && owner !== person.id)) {
+      if (this.reading) {
+        this.stopReading();
+        this.o.changed?.();
+      }
+      return;
+    }
+    if (this.reading) return;
+    const file = join(this.o.dir, YOU_FILE);
+    const look = () => void this.refsMoved().catch(() => undefined);
+    watchFile(file, { interval: READ_POLL_MS, persistent: false }, look);
+    this.reading = () => unwatchFile(file, look);
+    this.lastText = await this.fileText();
+    this.o.log(`your settings: ${this.o.readOnly ? 'read' : 'read as another Kuraa on this computer keeps them'}, never changed here`);
+    this.o.changed?.();
+  }
+
+  private stopReading(): void {
+    this.reading?.();
+    this.reading = null;
   }
 
   /**
@@ -266,14 +324,14 @@ export class YouKeeper {
 
   /** Your settings, or null where this host does not keep them. */
   async read(): Promise<YouSettings | null> {
-    if (!this.running) return null;
+    if (!this.readable) return null;
     return readYou(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
   }
 
   /** Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. */
   async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean } = {}): Promise<YouSettings> {
     const r = this.running;
-    if (!r) throw new HttpError(404, NOT_KEPT);
+    if (!r) throw this.notKept();
     return r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -296,7 +354,7 @@ export class YouKeeper {
   /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once. */
   async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat) throw new HttpError(404, NOT_KEPT);
+    if (!r || this.o.seat) throw this.notKept();
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -310,14 +368,14 @@ export class YouKeeper {
 
   /** The workspaces your store lists for your computers (0376), sealed; null where this host does not keep it. */
   async workspaces(): Promise<ReturnType<typeof readWorkspaces> | null> {
-    if (!this.running) return null;
+    if (!this.readable) return null;
     return readWorkspaces(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
   }
 
   /** Workspaces' entries and their holders written into your store (0376), committed at once. */
   async changeWorkspaces(change: Parameters<typeof changeWorkspaces>[1]): Promise<void> {
     const r = this.running;
-    if (!r) throw new HttpError(404, NOT_KEPT);
+    if (!r) throw this.notKept();
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -353,7 +411,7 @@ export class YouKeeper {
   /** The settings key's entries changed (0454), committed at once. */
   async changeKeys(change: KeysChange): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat) throw new HttpError(404, NOT_KEPT);
+    if (!r || this.o.seat) throw this.notKept();
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -367,7 +425,7 @@ export class YouKeeper {
   /** Servers sealed (added, or changed) or removed (null) in your store (0442), committed at once. */
   async changeServers(change: Record<string, string | null>): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat) throw new HttpError(404, NOT_KEPT);
+    if (!r || this.o.seat) throw this.notKept();
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -386,20 +444,20 @@ export class YouKeeper {
 
   /** Your own themes (0471, step 5), or null where this host does not keep your settings. */
   async themes(): Promise<YourTheme[] | null> {
-    if (!this.running) return null;
+    if (!this.readable) return null;
     return readThemes(this.o.dir);
   }
 
   /** A font one of your themes brings, by its file; null where there is none such, or your settings are not kept here. */
   async themeFont(id: string, file: string): Promise<Uint8Array | null> {
-    if (!this.running) return null;
+    if (!this.readable) return null;
     return readThemeFont(this.o.dir, id, file);
   }
 
   /** One of your themes kept (its fonts, or with none given those it has; the colours it waits on, 0559; its base, 0566), committed at once; your pages told. */
   async saveTheme(id: string, theme: unknown, fonts: Uint8Array[] | null, draft: unknown = null, base: unknown = null): Promise<void> {
     const r = this.running;
-    if (!r) throw new HttpError(404, NOT_KEPT);
+    if (!r) throw this.notKept();
     await saveTheme(r.host, id, theme, fonts, 'Change a theme of yours', draft, base);
     this.o.changed?.();
   }
@@ -407,19 +465,19 @@ export class YouKeeper {
   /** One of your themes taken away, with its fonts; your pages told. */
   async removeTheme(id: string): Promise<void> {
     const r = this.running;
-    if (!r) throw new HttpError(404, NOT_KEPT);
+    if (!r) throw this.notKept();
     if (await removeTheme(r.host, id)) this.o.changed?.();
   }
 
   async backups(): Promise<StoredBackup[] | null> {
-    if (!this.running) return null;
+    if (!this.readable) return null;
     return readBackups(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
   }
 
   /** Personal backups added, changed or removed (0422), committed at once; your other computers told as they take it. */
   async changeBackups(change: readonly BackupChange[], message = 'Change your backups'): Promise<void> {
     const r = this.running;
-    if (!r) throw new HttpError(404, NOT_KEPT);
+    if (!r) throw this.notKept();
     const changed = await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -477,6 +535,10 @@ export class YouKeeper {
     // Already this store: nothing to take.
     const here = this.running?.host.peers?.node;
     if (here && (await here.identity.workspace())?.id === src.workspace.id) return;
+    if (this.o.readOnly) {
+      this.o.log('your settings: only read here (pnpm dev), so not taken from your other computer: the Kuraa app takes them');
+      return;
+    }
     if (!(await this.lock())) {
       this.o.log('your settings: kept by another Kuraa on this computer, which takes them from your other computer when it can');
       return;
@@ -527,6 +589,7 @@ export class YouKeeper {
     await this.joining?.catch(() => undefined);
     await this.opening;
     await this.shut();
+    this.stopReading();
     await this.unlock();
   }
 }

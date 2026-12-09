@@ -49,6 +49,15 @@ fn is_identity(name: &str) -> bool {
     parts.next() == Some("identity") && (key.len() == 64 || key.len() == 66) && key.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// Whether a name is the identity's recovery key, waiting to be saved (0577: `recovery/<public key>`, alone or after a
+/// person's folder): it can take the identity back from whoever holds it, so it is given as the identity's is, only by
+/// `unlock`.
+fn is_recovery(name: &str) -> bool {
+    let mut parts = name.rsplit('/');
+    let key = parts.next().unwrap_or_default();
+    parts.next() == Some("recovery") && key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// The secret kept by this name, or null.
 fn read(name: &str) -> Result<Value, String> {
     match entry(name)?.get_password() {
@@ -68,6 +77,7 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
     let name = args.first().and_then(Value::as_str).unwrap_or_default();
     match method {
         "get" if is_identity(name) => Err("Your identity’s key is given only once you confirm it is you (keyStore.unlock).".into()),
+        "get" if is_recovery(name) => Err("Your recovery key is given only once you confirm it is you (keyStore.unlock).".into()),
         "get" => read(name),
         "unlock" => {
             entry(name)?;
@@ -119,6 +129,16 @@ mod tests {
         assert!(!is_identity("features.references-zotero/key"));
         assert!(!is_identity(&format!("identity/{key}x")));
         assert!(!is_identity(&format!("voices/{key}")));
+    }
+
+    #[test]
+    fn a_recovery_key_is_told_by_its_name_and_not_given_by_get() {
+        let key = "cd".repeat(32);
+        assert!(is_recovery(&format!("recovery/{key}")));
+        assert!(is_recovery(&format!("people/ada/recovery/{key}")));
+        assert!(!is_recovery(&format!("signing/{key}")));
+        assert!(!is_recovery(&format!("recovery/{key}x")));
+        assert!(answer("get", &[json!(format!("recovery/{key}"))]).is_err());
     }
 
     #[test]

@@ -74,6 +74,12 @@ then the app first asks that it is you, the system's own dialog saying what Kura
 - **The app gives it no other way**: its key store refuses `get` for an identity's key (`identity/<public key>`, after a
   person's folder) and gives it only by `unlock(name, reason)`, after the check; `{ declined: true }` where the person
   declined (platform-kit's `PresenceDeclined`).
+- **The recovery key too**, where it waits in the key store to be saved ([0577](0577-the-recovery-key-in-the-key-store.md),
+  `recovery/<public key>`): it can take your identity back from whoever holds its key, so it is given as that key is,
+  only by `unlock` (*use your recovery key*), for **Save it…** and recovering here, never held between them. Settings ›
+  You's line saying it is on this device reads its public half alone, so opening Settings never asks. `pnpm dev`'s store
+  has no `unlock` and refuses it (not "none", which would put its file aside): it is shown there as on this device, and
+  saved from the app.
 
 ### What runs without you never asks
 

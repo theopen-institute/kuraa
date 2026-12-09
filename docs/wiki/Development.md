@@ -64,12 +64,22 @@ desktop app keeps them, and keeps there what you add ([0575](../decisions/0575-p
 first time, macOS asks whether *node* may use what is stored in "Kuraa": **Always Allow** (it asks again after a Node
 update). `KURAA_KEYCHAIN=off pnpm dev` keeps them in files alone, as on Windows and Linux.
 
-`pnpm dev`'s host runs with no app, so your identity is as a host's with none: it reads `~/.kuraa/person.json`, as the desktop app does,
-but where the app has moved your identity's key into the key store ([0454](../decisions/0454-one-place-holds-your-identity.md)),
-an act needing it (approving a device, removing one) asks for your identity line, used for that request alone: Node
-never reads that item from the Keychain, so is never let into it, and only the app reads it, once you confirm it is you
-([0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)). Set
-`KURAA_PERSON` to a file of its own for an identity kept in that file, as the tests do: for development only.
+`pnpm dev` reads your settings as the desktop app keeps them, and never changes them
+([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)): the workspace menu offers your workspaces on your other
+computers (the desktop app among them), and Settings › You shows your name, colour and the rest, a change made there
+staying in that browser. `KURAA_YOU=on pnpm dev` keeps them instead (with the desktop app closed: one process keeps
+them at a time); `KURAA_YOU=off` leaves them alone.
+
+`pnpm dev`'s host runs with no app, so your identity is as a host's with none: it reads `~/.kuraa/person.json`, as the desktop app does.
+Where the app has moved this device's own keys (its signing key, its box key, your settings keys, your recovery key)
+into the key store ([0576](../decisions/0576-this-devices-keys-in-the-key-store.md), [0577](../decisions/0577-the-recovery-key-in-the-key-store.md)),
+on a Mac it reads them from the Keychain too, and keys it makes stay in files until the app moves them. With
+`KURAA_KEYCHAIN=off`, and on Windows and Linux, it cannot read them: signing refuses, saying the key is in the key store.
+Your identity's own key, where the app has moved it into the key store ([0454](../decisions/0454-one-place-holds-your-identity.md)),
+is never read from here: an act needing it (approving a device, removing one) asks for your identity line, used for that
+request alone. Node never reads that item from the Keychain, so is never let into it, and only the app reads it, once
+you confirm it is you ([0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)). Set
+`KURAA_PERSON` to a file of its own for an identity kept in that file, its keys beside it, as the tests do: for development only.
 
 Open <http://127.0.0.1:5173>. There is nothing to configure: the dev server puts the host behind
 its own address and gives the page the token. Client changes apply in place without a reload;

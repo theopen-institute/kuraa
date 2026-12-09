@@ -112,6 +112,14 @@ describe('several people’s hubs in one process (0479)', () => {
     expect(dirname(sealKeyFile(graceFile))).toBe(dirname(graceFile));
     const [ba, bg] = await Promise.all([boxKeys(adaFile), boxKeys(graceFile)]);
     expect(ba.publicKey.equals(bg.publicKey)).toBe(false);
+    // Each device key of theirs in the key store by their folder too (0576), none in their files.
+    expect(kept.get(`signing/${sa.signing}`)).toBe((await signingKey(signingFile(adaFile))).secretKey.toString('hex'));
+    expect(kept.get(`people/${GRACE}/signing/${sg.signing}`)).toBe((await signingKey(signingFile(graceFile))).secretKey.toString('hex'));
+    expect(kept.get(`box/${ba.publicKey.toString('hex')}`)).toBe(ba.secretKey.toString('hex'));
+    expect(kept.get(`people/${GRACE}/box/${bg.publicKey.toString('hex')}`)).toBe(bg.secretKey.toString('hex'));
+    expect(JSON.parse(kept.get('settings-key')!).current).toBe(ka.toString('hex'));
+    expect(JSON.parse(kept.get(`people/${GRACE}/settings-key`)!).current).toBe(kg.toString('hex'));
+    for (const f of [signingFile(adaFile), signingFile(graceFile), sealKeyFile(adaFile), sealKeyFile(graceFile)]) expect(readFileSync(f, 'utf8')).not.toMatch(/secretKey|current/);
 
     // A credential of each, in the key store by their folder.
     await plainAt(adaFile, 'online').keep('example.org', { credential: 'ada-token', account: { name: 'ada' } });

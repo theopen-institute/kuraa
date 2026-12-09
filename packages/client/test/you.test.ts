@@ -3,17 +3,27 @@ import { nextTick, ref } from 'vue';
 import { ApiError, type HubApi, type YouSettings } from '../src/api.js';
 import { fillable, useYou } from '../src/you.js';
 
-/** A hub keeping your settings as the host does (0205): `fill` only where none is set. */
-function fakeHub(kept: YouSettings | null) {
+/** A hub keeping your settings as the host does (0205): `fill` only where none is set; `readOnly`, only read (0582). */
+function fakeHub(kept: YouSettings | null, readOnly = false) {
   const calls: { change: YouSettings; fill: boolean }[] = [];
   const state = { kept };
   const hub = {
     you: async () => state.kept,
     changeYou: async (change: YouSettings, fill = false) => {
       if (!state.kept) throw new ApiError(404, 'Your settings are not kept by this host');
+      if (readOnly && !fill) throw new ApiError(409, 'pnpm dev only reads your settings');
       calls.push({ change, fill });
-      for (const [k, v] of Object.entries(change)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;
+      if (!readOnly) for (const [k, v] of Object.entries(change)) if (!fill || (state.kept as Record<string, unknown>)[k] === undefined) (state.kept as Record<string, unknown>)[k] = v;
       return { ...state.kept };
+    },
+    youAsKept: async (fill?: YouSettings) => {
+      try {
+        const settings = fill ? await hub.changeYou(fill, true) : await hub.you();
+        return settings ? { settings, readOnly } : null;
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
     },
   };
   return { hub: hub as unknown as HubApi, calls, state };
@@ -116,6 +126,7 @@ describe('your settings in the page (0205)', () => {
     const hub = {
       you: () => new Promise<YouSettings>((answer) => asked.push({ answer })),
       changeYou: (change: YouSettings) => new Promise<YouSettings>((answer) => asked.push({ change, answer })),
+      youAsKept: (fill?: YouSettings) => new Promise((answer) => asked.push({ ...(fill ? { change: fill } : {}), answer: (settings) => answer({ settings, readOnly: false }) })),
     } as unknown as HubApi;
     let page: YouSettings = {};
     const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: (s) => (page = s) });
@@ -151,6 +162,27 @@ describe('your settings in the page (0205)', () => {
     asked.shift()!.answer({ name: 'Ada L.', featuresHidden: ['a', 'b', 'c'] });
     await settle();
     expect(page).toEqual({ name: 'Ada L.', featuresHidden: ['a', 'b', 'c'] });
+  });
+
+  it('shows your settings where the hub only reads them, keeping changes made here in this browser (0582)', async () => {
+    const { hub, calls, state } = fakeHub({ name: 'Ada', color: '#30a46c', features: { words: { target: 500 } } }, true);
+    let page: YouSettings = {};
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({ name: 'Old' }), apply: (s) => (page = s) });
+    await settle();
+    expect(you.kept.value).toBe(true);
+    expect(you.readOnly.value).toBe(true);
+    expect(page).toEqual({ name: 'Ada', color: '#30a46c', features: { words: { target: 500 } } });
+    // Changed here: shown, never sent but the first fill (which the hub does not take).
+    you.change({ color: '#e5484d' });
+    you.setFeatureSettings('words', { target: 800 });
+    await settle();
+    expect(calls.every((c) => c.fill)).toBe(true);
+    expect(page.color).toBe('#e5484d');
+    expect(you.featureSettings('words')).toEqual({ target: 800 });
+    // Changed where they are kept (the app): taken, this browser's changes still over them.
+    state.kept = { name: 'Ada L.', color: '#0090ff', features: { words: { target: 500 }, other: { a: 1 } } };
+    await you.load();
+    expect(page).toEqual({ name: 'Ada L.', color: '#e5484d', features: { words: { target: 800 }, other: { a: 1 } } });
   });
 
   it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {

@@ -9,10 +9,12 @@ the workspace, a theme, a component) goes back with its **‹** link or a mouse'
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 your devices by name with **Remove…**, **Add a device…**
-(another computer or phone, or a browser on a server) and **Sign out of this device…** under them; then **Your identity**: whom you are
+(another computer or phone, or a browser on a server) and **Sign out of this device…** under them, and above them, while
+your recovery key is on this device only, a line saying so, with **Save it…** ([0577](../decisions/0577-the-recovery-key-in-the-key-store.md)); then **Your identity**: whom you are
 signed in as, your recovery key, and, folded, recovering your identity, signing in here from another device (only on a device with no
 identity yet) and the keys, [0484](../decisions/0484-your-name-chosen-where-you-export.md)); your identity's key is kept in the system's key store, the Keychain, Credential Manager
-or the Secret Service, on that device only, never in a file, and read only for something you do with it (adding,
+or the Secret Service, on that device only, never in a file (and with it the device's own keys, which sign your changes
+and open your settings, [0576](../decisions/0576-this-devices-keys-in-the-key-store.md)), and read only for something you do with it (adding,
 moving or removing a device, approving a browser, copying your identity), once your device has asked that it is you:
 Touch ID or your Mac's password, Face ID or the passcode, Windows Hello; nothing else Kuraa does asks
 ([0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)); where the app has no key store, it is kept until Kuraa closes,

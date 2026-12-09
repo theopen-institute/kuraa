@@ -161,7 +161,8 @@ Each a merge of its own, the smallest first, so that what each needs is there be
    the app that keeps it, as `pnpm dev` is), an act that needs it is answered 428 (`needIdentity`), and the page asks for
    the identity line and asks again with it (`x-kuraa-identity`), held for that request alone (`withIdentityLine`).
    Windows keeps each credential `Local`, not roaming with a domain profile. Not yet: signing and device keys in the
-   store, and Touch ID asked for when the identity signs (the keyring crate cannot; with the secure chip in step 5).
+   store (since [0576](0576-this-devices-keys-in-the-key-store.md): the signing key, the box key and the settings keys),
+   and Touch ID asked for when the identity signs (the keyring crate cannot; with the secure chip in step 5).
 5. **One holder**: devices vouched for, the new device showing the words, **Move…** in Settings › You, existing
    identities asked once which device holds them.
    - *Built*, the new device showing the words: a pairing code of an answered kind (`device`, `move` in

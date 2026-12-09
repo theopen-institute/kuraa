@@ -20,6 +20,7 @@ import type { ShownGlyphPage } from '@kuraa-writer/feature-kit';
 import type { BaseContext, Round, Serial } from '@kuraa-writer/host-kit';
 import type { DeviceConnection, DeviceHighlight, DeviceInk, SentItem } from './contract.js';
 import type { PdfMarkWrite, ReferenceLibrary } from '@kuraa-writer/references/contract';
+import { ALWAYS_KEEPER, type Keepers } from './keepers.js';
 import { restAfterFailures } from './rest.js';
 
 /** What the keeper reaches: the person's devices and libraries, a PDF's glyphs, and news of change. */
@@ -141,7 +142,11 @@ export class PdfLinks {
   /** How the clock's rounds rest after rounds where a link failed (0287). */
   private readonly rest = restAfterFailures(PDF_LINK_REST);
 
-  constructor(private readonly store: PdfLinkStore, private readonly world: PdfLinkWorld, private readonly pace: PdfLinkPace) {
+  /** The links kept in step by another Kuraa on this computer at the last round (0581): said once as it starts. */
+  private readonly elsewhere = new Set<string>();
+
+  /** `keepers`: which Kuraa on this computer keeps each link's document in step (0581); this one, unless said. */
+  constructor(private readonly store: PdfLinkStore, private readonly world: PdfLinkWorld, private readonly pace: PdfLinkPace, private readonly keepers: Keepers = ALWAYS_KEEPER) {
     this.inTurn = pace.serial();
   }
 
@@ -328,7 +333,16 @@ export class PdfLinks {
       const links = await this.load();
       this.watching(links.length > 0);
       let failed = false;
-      for (const l of links) if (!(await this.keep(l))) failed = true;
+      for (const l of links) {
+        // The same document kept in step with the same file by another Kuraa on this computer (0581): left to it.
+        if (!this.keepers.mine(`pdf-link:${l.device}:${l.document}:${l.source}:${l.library}:${l.file}`)) {
+          if (!this.elsewhere.has(l.id)) this.world.log(`${l.name}: kept in step by another Kuraa on this computer, so not from here while it runs.`);
+          this.elsewhere.add(l.id);
+          continue;
+        }
+        this.elsewhere.delete(l.id);
+        if (!(await this.keep(l))) failed = true;
+      }
       // The device or the library failing (reMarkable asking Kuraa to slow down, 0287): the clock's rounds rest a while.
       this.rest.after(failed);
     });
@@ -537,5 +551,7 @@ export class PdfLinks {
     this.stopWatch = null;
     this.clock?.stop();
     this.clock = null;
+    // Another Kuraa on this computer keeps them from its next round.
+    this.keepers.release();
   }
 }

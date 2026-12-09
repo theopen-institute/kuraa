@@ -63,7 +63,7 @@ describe('pacing requests to reMarkable’s cloud (0287)', () => {
     expect(r.reached).toEqual(['a', 'b', 'c', 'e']);
   });
 
-  it('doubles the pause with each 429 that follows one, to fifteen minutes, and starts again after an answer', async () => {
+  it('doubles the pause with each 429 that follows one, to fifteen minutes, and starts again only after an hour with none (0581)', async () => {
     const r = rig();
     r.answers(tooMany());
     const pauses: number[] = [];
@@ -73,9 +73,14 @@ describe('pacing requests to reMarkable’s cloud (0287)', () => {
       r.later(r.pace.until - r.now());
     }
     expect(pauses.map((p) => p / MIN)).toEqual([1, 2, 4, 8, 15, 15]);
+    // An answer after the pause, then the burst after it refused again: the pause does not start again at a minute.
     r.answers(() => new Response('ok'));
-    await r.ask();
+    expect((await r.ask()).status).toBe(200);
     r.answers(tooMany());
+    await r.ask();
+    expect(r.pace.until - r.now()).toBe(15 * MIN);
+    // An hour after the last 429 with none: a minute again.
+    r.later(r.pace.until - r.now() + 60 * MIN);
     await r.ask();
     expect(r.pace.until - r.now()).toBe(MIN);
   });
@@ -203,7 +208,7 @@ describe('one pause for every Kuraa on the computer holding the pairing', () => 
     expect(r.b.lines.some((l) => /asked Kuraa to slow down \(429\)/.test(l))).toBe(false);
   });
 
-  it('doubles the pause across them, and starts again after an answer to any', async () => {
+  it('doubles the pause across them, and starts again only after an hour with no 429 to either (0581)', async () => {
     const r = two();
     r.answers(tooMany());
     await r.a.ask('a1');
@@ -218,7 +223,10 @@ describe('one pause for every Kuraa on the computer holding the pairing', () => 
     await r.b.ask('b2');
     r.answers(tooMany());
     await r.a.ask('a3');
-    expect(r.a.pace.until - r.now()).toBe(MIN);
+    expect(r.a.pace.until - r.now()).toBe(8 * MIN);
+    r.later(8 * MIN + 60 * MIN);
+    await r.b.ask('b3');
+    expect(r.b.pace.until - r.now()).toBe(MIN);
   });
 
   it('eases off on its own where what is kept cannot be read', async () => {

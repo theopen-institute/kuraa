@@ -6,6 +6,10 @@ import { E2E } from './tests/e2e/env.js';
 
 // Never the keys of whoever runs the tests (packages/host/src/peers/person.ts): a folder of their own.
 process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-test-keys-')), 'person.json');
+// Nor their Keychain: git asked by a test to reach a host with its token in the address would keep the token in the
+// credential helper the system's git names (Homebrew's and Apple's: osxkeychain), one item per test host. Turned off for
+// every git the tests start (an empty helper empties the list); the app's own git names none (git.ts, gitProgram.ts).
+process.env.GIT_CONFIG_PARAMETERS = "'credential.helper='";
 
 // The web client's tests, run in each engine people browse with: Chromium (Chrome, Edge, and Windows' WebView2),
 // WebKit (Safari, and the webview a Tauri app gets on macOS and Linux) and Firefox.

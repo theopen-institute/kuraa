@@ -187,8 +187,10 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change: You shows that its **recovery key** is on this device only, with
-**Save it…**, until you say it is saved somewhere safe (then it is removed from the computer); where it
+stable ID whose key can change: You says first, above your devices, that its **recovery key** is on this device only
+and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
+somewhere safe (then it is removed from the computer, the key store's copy too: while it waits it is kept in the
+system's key store where the app has one, [0577](../decisions/0577-the-recovery-key-in-the-key-store.md)); where it
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
@@ -217,10 +219,13 @@ person [create | export | import | recovery [saved] | recover <recovery key> | r
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
 email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
-workspace is. Adding a device of yours takes them to it. The desktop app and `pnpm
-host` keep it, one process at a time; `pnpm dev` leaves it to them (`KURAA_YOU=on pnpm dev` keeps it,
-`KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep it keeps your settings in the
-browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
+workspace is. `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
+([0579](../decisions/0579-your-folder-opened-by-you-alone.md)). Adding a device of yours takes them to it. The desktop app and `pnpm
+host` keep it, one process at a time; another started meanwhile reads it as that one keeps it, changing nothing, until it
+can take it ([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)). `pnpm dev` only ever reads it, so your
+workspaces on your other computers are offered there and your settings shown, a change made there staying in that
+browser (`KURAA_YOU=on pnpm dev` keeps it, `KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep
+it keeps your settings in the browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
 where it is kept. Some can be kept on one device only, a change made there then staying there: in Settings ›
 Components › You, the menu beside **Document formats** (formatting as you type) and the one beside **Features**
 (which are shown) are each **Default**, the same on all your devices, or **This device**

@@ -1,7 +1,8 @@
 // What is sealed for your own computers alone (decision 0206: credentials, choice B; 0454: the settings key). A key of
 // 32 random bytes, the **settings key**, made with your settings' store (0205) the first time anything is sealed, and
 // kept on each computer of yours (`settings-key.json`, readable only by you) with the keys it replaced, so that what
-// was sealed before still opens until it is sealed again. It reaches another computer of yours sealed to that
+// was sealed before still opens until it is sealed again: in the system's key store where the app offers one, the file
+// naming it (0576, storedKeys.ts). It reaches another computer of yours sealed to that
 // computer's own box key (X25519, `box.json`; settingsKeys.ts), or in the `kuraa-id:` line while computers take your
 // identity whole. Never given to a seat or a server: a copy of your store anywhere else holds what is sealed and cannot
 // read it. Made anew when a device of yours is removed as lost or stolen, and in a recovery (0454; 0453, M2).
@@ -11,8 +12,10 @@ import { hashing, openWith, randomBytes, sealWith } from './crypto.js';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import sodium from 'sodium-universal';
-import { writePrivate } from './keys.js';
+import { writePrivate, type KeyPair } from './keys.js';
 import { personFile } from './peers/person.js';
+import { digestOf, goesInStore, keepInStore, outOfStore, secretInStore, storedPair, storeName, type StoredPair } from './storedKeys.js';
+import { systemKeyStore } from './credentials.js';
 
 // Each function takes the person whose keys these are, by their identity's file (`person`, person.ts's personFile): on a
 // device several people use, each hub's own (0479).
@@ -38,31 +41,85 @@ export const keyId = (key: Buffer): string => hashing('sha256').update('kuraa-se
 /** Each person's ring written in turn, by their file. */
 const ringWrites = new Map<string, Promise<unknown>>();
 
-async function readRing(person: string): Promise<Ring> {
-  const text = await readFile(sealKeyFile(person), 'utf8').catch(() => null);
+/** A ring as written, checked: keys of the form, none twice. */
+function ringOf(v: unknown): Ring {
+  const r = (v && typeof v === 'object' ? v : {}) as Partial<Ring>;
+  const current = typeof r.current === 'string' && KEY_TEXT.test(r.current) ? r.current : null;
+  const before = Array.isArray(r.before) ? r.before.filter((k): k is string => typeof k === 'string' && KEY_TEXT.test(k) && k !== current) : [];
+  return { current, before };
+}
+
+const NO_RING: Ring = { current: null, before: [] };
+
+/**
+ * The ring as kept, and where: in the key store, as `settings-key.json` names it (0576: `store`, by `name`); in that
+ * file (`file`); in `you-seal.key` from before 0454 (`old`). Thrown where the file names the store and it cannot give
+ * it now (storedKeys.ts): never taken as no keys, which would make a new one in their place.
+ */
+async function ringAt(person: string): Promise<{ ring: Ring; at: 'store' | 'file' | 'old' | 'none'; name: string | null }> {
+  const file = sealKeyFile(person);
+  const text = await readFile(file, 'utf8').catch(() => null);
   if (text !== null) {
+    let v: { keyStore?: unknown; digest?: unknown } & Partial<Ring>;
     try {
-      const v = JSON.parse(text) as Partial<Ring>;
-      const current = typeof v.current === 'string' && KEY_TEXT.test(v.current) ? v.current : null;
-      const before = Array.isArray(v.before) ? v.before.filter((k): k is string => typeof k === 'string' && KEY_TEXT.test(k) && k !== current) : [];
-      return { current, before };
+      v = JSON.parse(text) as typeof v;
     } catch {
-      return { current: null, before: [] };
+      return { ring: NO_RING, at: 'none', name: null };
+    }
+    if (typeof v.keyStore !== 'string') return { ring: ringOf(v), at: 'file', name: null };
+    const kept = await secretInStore(v.keyStore, file, typeof v.digest === 'string' ? { digest: v.digest } : {});
+    if (kept === null) {
+      // The store has it not (a file from another device): this device has no settings key until one is sealed to it.
+      systemKeyStore(file)?.log(`your settings' keys: the key store has no ${v.keyStore}; taken again from your other computers`);
+      return { ring: NO_RING, at: 'store', name: v.keyStore };
+    }
+    try {
+      return { ring: ringOf(JSON.parse(kept)), at: 'store', name: v.keyStore };
+    } catch {
+      return { ring: NO_RING, at: 'store', name: v.keyStore };
     }
   }
   // Before 0454: one key, in a file of its own; taken in as the settings key.
   const old = (await readFile(oldSealKeyFile(person), 'utf8').catch(() => '')).trim();
-  return { current: KEY_TEXT.test(old) ? old : null, before: [] };
+  return KEY_TEXT.test(old) ? { ring: { current: old, before: [] }, at: 'old', name: null } : { ring: NO_RING, at: 'none', name: null };
+}
+
+/** The ring kept here, moved into the key store where it goes there (0576) as it is first read. */
+async function readRing(person: string): Promise<Ring> {
+  const now = await ringAt(person);
+  if ((now.at === 'file' || now.at === 'old') && goesInStore(sealKeyFile(person), false)) {
+    return changeRing(person, (r) => r).catch((e: Error) => (systemKeyStore(sealKeyFile(person))?.log(`your settings' keys stay in their file: ${e.message}`), now.ring));
+  }
+  return now.ring;
+}
+
+/**
+ * The ring written: in the key store where it goes there (as `settings-key`, the file naming it and which version it is,
+ * so a copy held in memory is known to be the one), else in the file; what the file named before let go of.
+ */
+async function writeRing(person: string, ring: Ring, was: string | null): Promise<void> {
+  const file = sealKeyFile(person);
+  const text = JSON.stringify(ring);
+  if (goesInStore(file, !!was)) {
+    const name = storeName(file, 'settings-key');
+    if (await keepInStore(name, text, file)) {
+      await writePrivate(file, `${JSON.stringify({ keyStore: name, digest: digestOf(text) })}\n`);
+      if (was && was !== name) await outOfStore(was, file);
+      return;
+    }
+  }
+  await writePrivate(file, `${text}\n`);
+  if (was) await outOfStore(was, file);
 }
 
 /** The ring changed, in turn: written, and the file from before 0454 let go once it is. Null from `change`: as it is. */
 function changeRing(person: string, change: (r: Ring) => Ring | null): Promise<Ring> {
   const run = (ringWrites.get(person) ?? Promise.resolve()).then(async () => {
-    const now = await readRing(person);
-    const next = change(now);
-    if (!next) return now;
+    const now = await ringAt(person);
+    const next = change(now.ring);
+    if (!next) return now.ring;
     const kept: Ring = { current: next.current, before: [...new Set(next.before)].filter((k) => k !== next.current).slice(0, KEPT_BEFORE) };
-    await writePrivate(sealKeyFile(person), `${JSON.stringify(kept)}\n`);
+    await writeRing(person, kept, now.name);
     await rm(oldSealKeyFile(person), { force: true });
     return kept;
   });
@@ -115,35 +172,32 @@ export interface BoxKeys {
 /** Where it is kept, beside your identity's. */
 export const boxFile = (person = personFile()) => join(dirname(person), 'box.json');
 
-/** Each person's box key while it is read or made, by their file: asked again meanwhile, the same one. */
-const boxMaking = new Map<string, Promise<BoxKeys>>();
+/** A box key pair from its secret half (hex), its public half made from it; null where it is not one. */
+function boxFromSecret(secret: unknown): KeyPair | null {
+  if (typeof secret !== 'string' || !KEY_TEXT.test(secret)) return null;
+  const secretKey = Buffer.from(secret, 'hex');
+  const publicKey = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
+  sodium.crypto_scalarmult_base(publicKey, secretKey);
+  return { publicKey, secretKey };
+}
 
-/** This computer's box key, made the first time it is asked for. */
+/**
+ * A box key, kept as storedKeys.ts keeps a key pair (0576: its secret half in the key store as `box/<public key>`, where
+ * the app has one). Damaged, or not in the store its file names: a new one, which what is sealed to the old cannot
+ * reach; another computer of yours seals to the new.
+ */
+const BOX: StoredPair = { kind: 'box', pair: boxFromSecret, damaged: 'replace' };
+
+function makeBox(): KeyPair {
+  const publicKey = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
+  const secretKey = Buffer.alloc(sodium.crypto_box_SECRETKEYBYTES);
+  sodium.crypto_box_keypair(publicKey, secretKey);
+  return { publicKey, secretKey };
+}
+
+/** This computer's box key, made the first time it is asked for; asked again meanwhile, the same one. */
 export function boxKeys(person = personFile()): Promise<BoxKeys> {
-  const making = boxMaking.get(person);
-  if (making) return making;
-  const made = (async () => {
-    const text = await readFile(boxFile(person), 'utf8').catch(() => null);
-    if (text) {
-      try {
-        const v = JSON.parse(text) as { publicKey?: unknown; secretKey?: unknown };
-        if (typeof v.publicKey === 'string' && KEY_TEXT.test(v.publicKey) && typeof v.secretKey === 'string' && KEY_TEXT.test(v.secretKey)) {
-          return { publicKey: Buffer.from(v.publicKey, 'hex'), secretKey: Buffer.from(v.secretKey, 'hex') };
-        }
-      } catch {
-        // Damaged: a new one, which what is sealed to the old cannot reach; another computer of yours seals to the new.
-      }
-    }
-    const publicKey = Buffer.alloc(sodium.crypto_box_PUBLICKEYBYTES);
-    const secretKey = Buffer.alloc(sodium.crypto_box_SECRETKEYBYTES);
-    sodium.crypto_box_keypair(publicKey, secretKey);
-    await writePrivate(boxFile(person), `${JSON.stringify({ publicKey: publicKey.toString('hex'), secretKey: secretKey.toString('hex') })}\n`);
-    return { publicKey, secretKey };
-  })().finally(() => {
-    boxMaking.delete(person);
-  });
-  boxMaking.set(person, made);
-  return made;
+  return storedPair(boxFile(person), BOX, makeBox);
 }
 
 /** Sealed to a box key's public half (libsodium's sealed box): only its secret half opens it. Base64url. */

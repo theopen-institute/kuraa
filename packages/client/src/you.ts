@@ -7,6 +7,10 @@
 // **Set differently on this device** (0201, step 2; shown as 0239 has it): a setting of yours may be overridden here.
 // Its value is then kept in this browser alone (`kuraa:you-here`, through the feature kit's storage, so each person
 // signed in has their own: 0173), applied over yours, and never sent; given up again, yours applies.
+//
+// **Only read** (0582): where the hub reads your settings as another process on its computer keeps them (`pnpm dev`,
+// as the desktop app keeps them), they are shown, and a change made here is kept in this browser alone
+// (`kuraa:you-read-only`), laid over them, never sent.
 import { ref, shallowRef, watch } from 'vue';
 import type { FeatureSettings } from '@kuraa-writer/feature-kit';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
@@ -36,6 +40,8 @@ export interface DeviceOverrides {
 }
 
 const HERE_KEY = 'kuraa:you-here';
+/** Changes made here while the hub only reads your settings (0582): laid over them, in this browser alone. */
+const READ_ONLY_KEY = 'kuraa:you-read-only';
 /** A feature's settings for you, where the hub does not keep your settings: in this browser (0205, part 4). */
 const featureKey = (id: string) => `kuraa:you-feature:${id}`;
 
@@ -60,6 +66,9 @@ const without = (s: YouSettings, keys: string[]): YouSettings => Object.fromEntr
 export function useYou(o: YouOptions) {
   /** The hub keeps your settings: changes go to it. */
   const kept = ref(false);
+  /** The hub only reads them (0582): changes stay in this browser (`readHere`). */
+  const readOnly = ref(false);
+  let readHere: YouSettings = loadReadHere();
   /** This device's overrides (Only on this device). */
   const here = ref<YouSettings>(loadHere());
   /** Your settings as the hub keeps them, as last heard; `everywhere`, the same for the page to show. */
@@ -133,19 +142,24 @@ export function useYou(o: YouOptions) {
     asking = hub;
     const n = ++sent;
     try {
-      const s = fill ? await hub.changeYou(without(fillable(o.local()), Object.keys(here.value)), true) : await hub.you();
+      const r = await hub.youAsKept(fill ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
       if (asking !== hub) return;
-      if (!s) {
+      if (!r) {
         kept.value = false;
+        readOnly.value = false;
         return;
       }
       kept.value = true;
+      readOnly.value = r.readOnly;
       // Asked before a change made here: older than it, so not shown (it would undo the change until the next).
       if (n < newestChange) return;
-      take(withUnanswered(s));
+      take(r.readOnly ? withChange(r.settings, readHere) : withUnanswered(r.settings));
     } catch (e) {
       // Not kept there (an older host, or none for this hub): the page keeps them. Unreachable: as they are.
-      if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) kept.value = false;
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) {
+        kept.value = false;
+        readOnly.value = false;
+      }
     }
   }
 
@@ -160,6 +174,13 @@ export function useYou(o: YouOptions) {
     const send = without(c, mine);
     const hub = o.hub();
     if (!kept.value || !hub || !Object.keys(send).length) return;
+    if (readOnly.value) {
+      // Only read there (0582): kept in this browser, over your settings as they are read.
+      readHere = withChange(readHere, send);
+      browserStorage().local.set(READ_ONLY_KEY, JSON.stringify(readHere));
+      take(withChange(yours, send));
+      return;
+    }
     yours = withChange(yours, send);
     everywhere.value = yours;
     last = JSON.stringify({ ...yours, ...here.value });
@@ -219,5 +240,15 @@ export function useYou(o: YouOptions) {
 
   watch(() => [o.hub(), o.owner()] as const, () => void load(true), { immediate: true });
 
-  return { kept, here, everywhere, load, change, setHere, featureSettings, setFeatureSettings, onFeatureSettings };
+  return { kept, readOnly, here, everywhere, load, change, setHere, featureSettings, setFeatureSettings, onFeatureSettings };
+}
+
+/** Changes made in this browser while the hub only reads your settings (0582), as kept. */
+function loadReadHere(): YouSettings {
+  try {
+    const v = JSON.parse(browserStorage().local.get(READ_ONLY_KEY) ?? '{}') as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as YouSettings) : {};
+  } catch {
+    return {};
+  }
 }

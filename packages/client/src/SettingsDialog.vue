@@ -44,10 +44,13 @@ const others = shallowRef<(PersonHere & { name: string })[]>([]);
 /** The one chosen, while their hub starts in this one's place. */
 const switching = shallowRef<(PersonHere & { name: string }) | null>(null);
 const switchError = ref<string | null>(null);
+/** Your recovery key made here and on this device only (0577): said in the welcome too, where you start. */
+const recoveryOnlyHere = ref(false);
 onMounted(async () => {
   if (!welcome.value || part.value !== 'profile' || props.shell.signedIn || !props.api || !props.hub) return;
   const [p, here] = await Promise.all([personShellFor(props.api), props.hub.people().catch(() => null)]);
   person.value = p;
+  void p?.get().then((i) => (recoveryOnlyHere.value = i.identity?.recovery === 'here'), () => undefined);
   // Anyone but whoever is in this window: someone signed in beside them too (0479). In a window beside the others'
   // (someone new's, step 5), not those signed in already: they have windows of their own.
   others.value = (here?.people ?? []).filter((x): x is PersonHere & { name: string } => !!x.name && x.folder !== here?.signedIn && !(here?.alongside && x.signedIn));
@@ -121,6 +124,7 @@ function onEscape() {
         <template v-if="!signingIn">
           <p class="welcome-question">{{ S.settings.welcomeQuestion }}</p>
           <p class="muted">{{ S.settings.welcomeAbout }}</p>
+          <p v-if="recoveryOnlyHere" class="muted" data-testid="welcome-recovery">{{ S.settings.welcomeRecovery }}</p>
         </template>
       </template>
       <h2 v-else id="settings-title">{{ S.settings.title }}</h2>

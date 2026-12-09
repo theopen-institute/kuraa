@@ -93,6 +93,8 @@ enum PlatformServices {
           switch method {
           case "get" where KeyStore.isIdentity(name):
             done(nil, "Your identity’s key is given only once you confirm it is you (keyStore.unlock).")
+          case "get" where KeyStore.isRecovery(name):
+            done(nil, "Your recovery key is given only once you confirm it is you (keyStore.unlock).")
           case "get": done(try KeyStore.get(name) ?? NSNull(), nil)
           case "unlock":
             // 0578: asked that it is them first; declined, nothing read. Where the phone has no passcode, as before.
@@ -409,6 +411,14 @@ enum KeyStore {
     guard parts.count >= 2, parts[parts.count - 2] == "identity" else { return false }
     let key = parts[parts.count - 1]
     return (key.count == 64 || key.count == 66) && key.allSatisfy(\.isHexDigit)
+  }
+
+  /** Whether a name is the recovery key waiting to be saved (0577: `recovery/<public key>`): given only by `unlock`, as the identity's. */
+  static func isRecovery(_ name: String) -> Bool {
+    let parts = name.split(separator: "/", omittingEmptySubsequences: false)
+    guard parts.count >= 2, parts[parts.count - 2] == "recovery" else { return false }
+    let key = parts[parts.count - 1]
+    return key.count == 64 && key.allSatisfy(\.isHexDigit)
   }
 
   static func get(_ name: String) throws -> String? {

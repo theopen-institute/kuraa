@@ -120,6 +120,8 @@ export interface WorkspaceStore {
   changeWorkspaces(change: WorkspacesChange): Promise<void>;
   /** Your personal backups, by workspace (0422): what a workspace no computer of yours answers for is copied from (0445). */
   backups?(): Promise<StoredBackup[] | null>;
+  /** Only read here, as another process keeps it (0582): what this computer holds is noted by that one, not here. */
+  readonly readOnly?: boolean;
 }
 
 export interface WorkspacesChange {
@@ -339,8 +341,10 @@ export class YourWorkspaces {
   private async key(): Promise<Buffer[] | null> {
     const person = await this.o.person();
     if (!person) return null;
-    const now = await ensureSealKey(this.o.personFile);
-    return [now, ...(await sealKeys(this.o.personFile)).filter((k) => !k.equals(now)), ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
+    // Where your settings are only read (0582), none is made: the keys this computer has, as the keeper made them.
+    const now = this.o.store()?.readOnly ? null : await ensureSealKey(this.o.personFile);
+    const kept = (await sealKeys(this.o.personFile)).filter((k) => !now || !k.equals(now));
+    return [...(now ? [now] : []), ...kept, ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
   }
 
   /** The store made to say what this computer holds: once at a time, one more after if asked meanwhile. */
@@ -365,6 +369,7 @@ export class YourWorkspaces {
 
   private async noteNow(): Promise<void> {
     const store = this.o.store();
+    if (store?.readOnly) return;
     const key = await this.key();
     const stored = await store?.workspaces();
     if (!store || !key || !stored) return;

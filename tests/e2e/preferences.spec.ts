@@ -47,33 +47,37 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await expect(page.getByTestId('device-features')).toBeVisible();
     const prefs = page.getByTestId('preferences');
     await expect(prefs.getByTestId('pref-workspaces')).toHaveValue(/workspaces$/);
-    // Its components, a section of their own (0084, 0095): its owner's switches in the Host column, with the components they switch (0083);
-    // no format or feature is turned off for the host (0201).
+    // Its components, a section of their own (0084, 0095), listed by what they are (0585); no format or feature is
+    // turned off for the host (0201).
     const switches = page.getByTestId('preferences-components');
     await expect(switches).toBeHidden();
-    // Beneath it in the list, how many there are at the highest level its owner switches them at: the host (0095).
-    await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ available · This computer/);
+    // Beneath it in the list, how many are on, and how many need attention if any do (0585, step 3).
+    await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ on\b/);
     await page.getByTestId('settings-tab-components').click();
     // Behind its (?), shown on pointing (0152, 0160).
     await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('decided as it starts');
     await expect(switches.getByTestId('components-formats').getByTestId('component:format:rmarkdown')).toBeVisible();
-    await expect(switches.getByTestId('components-formats').getByTestId('column:host')).toHaveCount(0);
-    // One kind at a time, a tab each (0104); the arrow keys move between them.
-    // A tab for each tier (0201, step 1b), the owner's opened at Host; the arrow keys move between them.
-    await expect(page.getByTestId('tier:host')).toHaveAttribute('aria-selected', 'true');
-    await page.getByTestId('tier:host').press('ArrowRight');
-    await expect(page.getByTestId('tier:workspace')).toBeFocused();
-    await expect(page.getByTestId('tier:workspace')).toHaveAttribute('aria-selected', 'true');
-    // Its owner's columns for features (0201): Workspace and You, as anyone's; no Host column.
-    await expect(page.getByTestId('components-features').getByTestId('column:host')).toHaveCount(0);
+    // Said at the head of the list as beside its name.
+    await expect(switches.getByTestId('components-count')).toHaveText(/^\d+ on\b/);
+    // The filter (0585, step 3), opened at All; the arrow keys move between its choices.
+    const filter = page.getByTestId('component-filter');
+    await expect(page.getByTestId('show:all')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('show:all').press('ArrowRight');
+    await expect(filter.getByRole('tab').nth(1)).toBeFocused();
+    await expect(filter.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
+    // Each filter's column: in All, each feature's one switch where it is switched; the workspace's; yours.
+    await page.getByTestId('show:workspace').click();
     await expect(page.getByTestId('components-features').getByTestId('column:workspace')).toBeVisible();
-    await page.getByTestId('tier:you').click();
+    await page.getByTestId('show:you').click();
     await expect(page.getByTestId('components-features').getByTestId('column:you')).toBeVisible();
-    await page.getByTestId('tier:host').click();
-    // Whether code runs, and where: with the features (0427 §6), what gives a language among them.
-    await expect(switches.getByTestId('components-features').getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
-    await expect(switches.getByTestId('pref-environments')).not.toBeEmpty();
+    await page.getByTestId('show:all').click();
+    await expect(page.getByTestId('components-features').getByTestId('column:on')).toBeVisible();
+    // Whether code runs, and where: on Running code's page (0585, step 3), its owner's.
+    await page.getByTestId('open-component-code').click();
+    await expect(page.getByTestId('component-page:code').getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
+    await expect(page.getByTestId('pref-environments')).not.toBeEmpty();
+    await page.getByTestId('subpanel-back').click();
     await page.getByTestId('settings-tab-host').click();
 
     // No Save button: changes take effect on closing, as said by Done once something is changed.

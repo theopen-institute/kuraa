@@ -813,8 +813,9 @@ export class Hub {
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
           // Your name, changed here or on another computer of yours: your identity's too (0292).
           this.nameIdentity();
-          // Opened, or changed: it says again what this computer holds, where it does not (0376).
-          void this.yours?.note();
+          // Opened, or changed: it says again what this computer holds, where it does not (0376); a workspace made before
+          // then, open before your settings were, syncing first (0588).
+          void this.syncAllMadeBefore().then(() => this.yours?.note());
           // Your settings key (0454): taken where another computer of yours made it anew, sealed to any of yours lacking it.
           void this.settingsKeys?.sync();
         },
@@ -1465,8 +1466,8 @@ export class Hub {
       this.errors.delete(e.id);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
-      // Listed for your other computers (0376), as it opens here.
-      void this.yours?.note();
+      // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
+      void this.syncMadeBefore(e, h.host).then(() => this.yours?.note());
     } catch (err) {
       // Its host never took the joined node: let it go (the next start connects anew).
       await joined?.close();
@@ -1568,6 +1569,30 @@ export class Hub {
       return await this.createSaying(name, servers, backups, tell);
     } finally {
       if (progress) this.joins.delete(progress);
+    }
+  }
+
+  /**
+   * A workspace Kuraa made in its folder before 0376 and never shared (0588): no secret, so it did not sync, and your
+   * other computers were never told of it. Where your settings are kept here (not only read, 0582: nor on a server or a
+   * seat, which keep none of their own), syncing is turned on as it opens, as it is for a workspace made now, and for
+   * good, as a first invitation would. A folder opened from elsewhere (Open a folder…) is left as it is.
+   */
+  private async syncAllMadeBefore(): Promise<void> {
+    await Promise.all(this.entries.map((e) => {
+      const h = this.hosts.get(e.id)?.host;
+      return h ? this.syncMadeBefore(e, h) : undefined;
+    }));
+  }
+
+  private async syncMadeBefore(e: Entry, host: Host): Promise<void> {
+    if (host.peers || !this.yours || !this.you?.host || this.o.server || this.o.you?.seat) return;
+    if (dirname(resolve(e.dir)) !== resolve(this.root)) return;
+    try {
+      await host.peersForInvites();
+      this.log(`[${e.id}] made before your workspaces were listed for your other computers: syncing now, so they can copy it`);
+    } catch (err) {
+      this.log(`[${e.id}] could not turn syncing on for your other computers: ${(err as Error).message}`);
     }
   }
 
@@ -3017,7 +3042,8 @@ export class Hub {
     // the names of your workspaces it opened, listed here as your computers' answer is.
     if (route === 'GET /hub/api/you/sealed') {
       this.maySeat();
-      const sealed = await this.you?.forBrowsers(this.o.peers?.present?.signer.keys ?? []);
+      // A credential your computers share, by its name, for your browser to open and give this seat to keep (0587).
+      const sealed = await this.you?.forBrowsers(this.o.peers?.present?.signer.keys ?? [], url.searchParams.get('credential') ?? undefined);
       if (!sealed) return send(res, 404, { error: 'Your settings are not kept by this host' });
       // What it holds that you are in, for your browser to seal into your settings as a computer of yours does its own.
       const holding = (await this.heldHere()).filter((h) => h.inside).map(({ inside: _inside, ...h }) => h);

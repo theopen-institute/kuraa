@@ -474,8 +474,9 @@ Its manifest says `"scope": "device"` (what runs code is the computer's: each tu
 device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
-code runs at all, and which languages, stays the host's operator's (Settings › Components › Host, and the flags
-`--engine` and `--env`). Settings › Components › Host lists it, saying it is switched for each device and what it gives.
+code runs at all, and which languages, stays the host's operator's (on Running code's page in Settings › Components,
+and the flags `--engine` and `--env`). Settings › Components lists it, on or off for this device, and its page says what
+it gives.
 
 ## Slots: one at a time, chosen in Settings
 

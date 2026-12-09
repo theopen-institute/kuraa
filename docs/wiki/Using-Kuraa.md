@@ -47,7 +47,9 @@ numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved s
 
 **Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
 names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or
-moved ([decision 0182](../decisions/0182-links-between-documents.md)). Where your computer holds other workspaces,
+moved ([decision 0182](../decisions/0182-links-between-documents.md)). To see which documents link to the one open,
+choose **Linked from** in its ⋯ menu: a panel beside it lists them, each opened by a click, and keeps up as
+documents change. Where your computer holds other workspaces,
 Link to document… lets you choose one and link to a document of it: the document is **imported**, a copy of it
 as it was last committed there, kept in `.kuraa/imports/` and read by everyone in this workspace (an admin can
 narrow that with Permissions…), whether or not they can read the other workspace. The copy is read only here, says
@@ -126,7 +128,7 @@ document you make there becomes a notebook with your typed text; if the tablet c
 is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is
 no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
 only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). Changing the tablet from Kuraa (writing on its pages, making
-folders, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel under Settings › Components › You. In a browser signed in to a server, you pair it in
+folders, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
 your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
 off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
@@ -180,7 +182,7 @@ before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop 
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
 in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
-on by default that a workspace can turn off (Settings › Components, in the Workspace column): the core draws no
+on by default that a workspace can turn off (Settings › Components, under *This workspace decides*): the core draws no
 navigation, only what is done to files, and with no layout on, a menu at the upper left (the
 workspaces, **New file**, **Files…** and **Settings…**:
 [decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
@@ -191,8 +193,14 @@ Not every feature is a workspace's to switch. A few are about **the device**: th
 felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
 device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
 every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
-open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
-switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
+open, in Settings › Components under *You decide*. Settings › Components lists every component under **All**, each
+saying how it stands for you (on or off for the open workspace, hidden for you; on or off for you; on or off for this
+device, or not used on it) with its one switch where it is switched
+([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10). Its other choices show only those switched at one
+level: *This workspace decides*, *You decide*, *This device*; and, while any do, **Needs attention**: what keeps from
+working here (a feature waiting for one it needs, written for another version of Kuraa, refused, or whose code has
+nowhere to run), each saying why. Beside **Components** in Settings' list, and at the head of it, how many are on for
+you and how many need attention ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3).
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
 Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:
@@ -210,8 +218,9 @@ feature reaches only the sites its component names (0417, the credentials step).
 A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
 is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
 its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
-it, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 2); a device's feature's
-settings for the device stay in Settings › Host, its page leading there.
+it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
+steps 2 and 3); a device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
+code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
 A component may offer **extension points** of its own for others to build on, and its page in Settings › Components
 says what it needs, what it adds to and what adds to it; components use each other's code only
 through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)). How to write one is
@@ -267,12 +276,12 @@ player at the foot of the page steps a sentence back or forward and sets the spe
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
 Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
-in Kokoro's row in Settings › Components › Host), and once they are here they come first for English; in French, Spanish,
+on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
-fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added under Settings › Components ›
-You, in the Cloud voices row (*Your API key for ElevenLabs ›*); what is read is sent to the service, so the player asks
+fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your own key, added on Cloud voices' page in
+Settings › Components; what is read is sent to the service, so the player asks
 first, for each workspace, saying what the service says it does with it. Kokoro and Cloud voices are your features,
-switched under Settings › Components › You: read aloud gathers their voices
+switched for you in Settings › Components: read aloud gathers their voices
 ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 A PDF is read from a passage you select in it (**Read
 Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and

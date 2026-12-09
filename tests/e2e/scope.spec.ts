@@ -71,11 +71,14 @@ test('Settings › Host: its features this device runs, each with its settings h
     await page.getByTestId('settings-tab-host').click();
     await expect(page.getByTestId('device-feature-notifications')).not.toBeChecked();
 
-    // Not the workspace's to switch: listed in Components for the host, with where each is switched; not for the workspace.
+    // Not the workspace's to switch: in Components, how it stands said in All, switched under This device too (0585,
+    // step 3); not among what the workspace decides.
     await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('tier:host').click();
-    await expect(page.getByTestId('feature-scope-notifications')).toContainText('Settings › Host');
-    await page.getByTestId('tier:workspace').click();
+    await page.getByTestId('show:all').click();
+    await expect(page.getByTestId('status-notifications')).toHaveText('Off for this device');
+    await page.getByTestId('show:device').click();
+    await expect(page.getByTestId('feature-this-device-notifications')).not.toBeChecked();
+    await page.getByTestId('show:workspace').click();
     await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
     await expect(page.getByTestId('component:feature:notifications')).toHaveCount(0);
     await expect(page.getByTestId('component:feature:theme-editor')).toHaveCount(0);
@@ -136,9 +139,9 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await expect(page.getByTestId('theme-editor')).toHaveCount(0);
     await expect(page.getByTestId('settings-theme')).toBeVisible();
 
-    // Off for you, in Components › You: no longer offered.
+    // Off for you, in Components › You decide: no longer offered.
     await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('tier:you').click();
+    await page.getByTestId('show:you').click();
     const mine = page.getByTestId('feature-person-theme-editor');
     await expect(mine).toBeChecked();
     await mine.uncheck();

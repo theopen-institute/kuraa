@@ -280,11 +280,11 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(panel.getByTestId('save-pdf')).toBeVisible();
   await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
 
-  // Settings › Components › You: its pairing in its provider's row, in a subpanel, what pairing reaches said first.
+  // Settings › Components › You: its pairing on its provider's page (0585), what pairing reaches said first.
   await openComponents(page, 'features', 'you');
   await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Not added yet.');
-  await page.getByTestId(`open-feature-key-${PAIRING}`).click();
-  const sub = page.getByTestId(`subpanel-feature-key:${PAIRING}`);
+  await page.getByTestId('open-component-test-tablet').click();
+  const sub = page.getByTestId(`credential:${PAIRING}`);
   await expect(sub.getByTestId('credential-reach')).toContainText('read and change everything on your tablet');
   await sub.getByTestId('credential-secret').fill('zzzzzzzz');
   await sub.getByTestId('credential-keep').click();
@@ -611,7 +611,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
 
   // Switched on in Settings › Components › You, in Devices' own panel: the notebook open is read again, with the pen.
   await openComponents(page, 'features', 'you');
-  await page.getByTestId('open-feature-you-devices').click();
+  await page.getByTestId('open-component-devices').click();
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
   await expect(sub.getByTestId('devices-writes-about')).toContainText('Off, Kuraa only adds to its own folder');
@@ -690,7 +690,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
 
   // Switched off: no pen again.
   await openComponents(page, 'features', 'you');
-  await page.getByTestId('open-feature-you-devices').click();
+  await page.getByTestId('open-component-devices').click();
   await page.getByTestId('feature-you-devices').getByTestId('devices-writes').uncheck();
   await page.keyboard.press('Escape');
   await expect(doc.getByTestId('ink-bar')).toHaveCount(0);
@@ -822,7 +822,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
 
     // Switched on in Settings › Components › You, in Devices' panel, said there; the view takes it at once.
     await openComponents(page, 'features', 'you');
-    await page.getByTestId('open-feature-you-devices').click();
+    await page.getByTestId('open-component-devices').click();
     const sub = page.getByTestId('feature-you-devices');
     await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders and move things to its trash');
     await sub.getByTestId('devices-writes').check();

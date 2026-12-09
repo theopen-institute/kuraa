@@ -97,9 +97,9 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);
 
-  // Its settings for the workspace, drawn by it in a subpanel of Settings › Components, from its row.
+  // Its settings for the workspace, drawn by it on its page in Settings › Components (0585), opened from its name.
   await openComponents(page);
-  await page.getByTestId('open-feature-marks').click();
+  await page.getByTestId('open-component-marks').click();
   await page.getByTestId('example-marks-label').fill('✱');
   await page.getByTestId('example-marks-save').click();
   await page.getByTestId('settings-close').click();
@@ -126,16 +126,13 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
 test('Settings says which components build on which (0146)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await openComponents(page);
-  // Mark lengths contributes to a point of the marks example's own: each says so, behind its (?), whether or not either is on.
-  // Pointed at until it shows: these are far down the list, pointing scrolls them into view, and a scroll that comes
-  // after the pointer closes a (?)'s text (HelpTip.vue), as a person's own would.
-  const tip = (component: string, said: string, text: string) =>
-    expect(async () => {
-      await page.getByTestId(component).getByTestId('help-tip').hover();
-      await expect(page.getByTestId(said)).toHaveText(text, { timeout: 1000 });
-    }).toPass({ timeout: 15_000 });
-  await tip('component:feature:mark-lengths', 'feature-adds-to-mark-lengths', 'Adds to Marks (example).');
-  await tip('component:feature:marks', 'feature-built-on-marks', 'Mark lengths (example) adds to this.');
+  // Mark lengths contributes to a point of the marks example's own: each says so on its page (0585), whether or not
+  // either is on.
+  await page.getByTestId('open-component-marks').click();
+  await expect(page.getByTestId('feature-built-on-marks')).toHaveText('Mark lengths (example) adds to this.');
+  await page.getByTestId('subpanel-back').click();
+  await page.getByTestId('open-component-mark-lengths').click();
+  await expect(page.getByTestId('feature-adds-to-mark-lengths')).toHaveText('Adds to Marks (example).');
   // It requires nothing, and nothing it brings is passed over.
   await expect(page.getByTestId('feature-needs-mark-lengths')).toHaveCount(0);
   await expect(page.getByTestId('feature-passed-over-mark-lengths')).toHaveCount(0);

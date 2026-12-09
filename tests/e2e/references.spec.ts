@@ -211,12 +211,12 @@ test('a key added and its libraries switched under Components, and @ citing from
 
   // Settings › Components › You: References' panel says the source has no key yet, and leads to its provider's row.
   await openComponents(page, 'features', 'you');
-  await page.getByTestId('open-feature-you-references').click();
+  await page.getByTestId('open-component-references').click();
   let panel = page.getByTestId('feature-you-references');
   await expect(panel.getByTestId('references:refs')).toContainText('Add your Refs key');
   await panel.getByTestId('references-add-key:refs').click();
   // The key, the provider's own, in its row's subpanel (the broker never holds it).
-  const key = page.getByTestId(`subpanel-feature-key:${KEY_NAME}`);
+  const key = page.getByTestId(`credential:${KEY_NAME}`);
   await key.getByTestId('credential-secret').fill('wrong-key-0000');
   await key.getByTestId('credential-keep').click();
   await expect(key).toContainText('Refs did not accept this key.');
@@ -227,7 +227,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.getByTestId('subpanel-back').click();
 
   // In References' panel: every library it reaches on, its copy made on this computer.
-  await page.getByTestId('open-feature-you-references').click();
+  await page.getByTestId('open-component-references').click();
   panel = page.getByTestId('feature-you-references');
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
@@ -275,7 +275,7 @@ test('a key added and its libraries switched under Components, and @ citing from
 
   // The group switched off: no longer offered.
   await openComponents(page, 'features', 'you');
-  await page.getByTestId('open-feature-you-references').click();
+  await page.getByTestId('open-component-references').click();
   await page.getByTestId('references-on:lib/2').uncheck();
   await expect(page.getByTestId('references-on:lib/2')).not.toBeChecked();
   await page.getByTestId('subpanel-back').click();
@@ -662,12 +662,12 @@ test('the Library without a key, or with every library off, links to where that 
   await expect(page.getByTestId('settings-tab-components')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('subpanel-title')).toHaveText('Reference libraries');
   await panel.getByTestId('references-add-key:refs').click();
-  const key = page.getByTestId(`subpanel-feature-key:${KEY_NAME}`);
+  const key = page.getByTestId(`credential:${KEY_NAME}`);
   await key.getByTestId('credential-secret').fill(KEY);
   await key.getByTestId('credential-keep').click();
   await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
   await page.getByTestId('subpanel-back').click();
-  await page.getByTestId('open-feature-you-references').click();
+  await page.getByTestId('open-component-references').click();
 
   // Every library switched off there: the Library says so, its link going back to the same place.
   await panel.getByTestId('references-on:lib/1').uncheck();

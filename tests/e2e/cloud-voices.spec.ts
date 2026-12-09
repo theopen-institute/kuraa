@@ -112,8 +112,8 @@ test('a cloud voice: its key added under Components, then its text sent only onc
   // refused, then kept (the provider's own credential: read aloud never holds it).
   await openComponents(page, 'features', 'you');
   await expect(page.getByTestId(`feature-key-${KEY_NAME}`)).toContainText('Not added yet.');
-  await page.getByTestId(`open-feature-key-${KEY_NAME}`).click();
-  const sub = page.getByTestId(`subpanel-feature-key:${KEY_NAME}`);
+  await page.getByTestId('open-component-test-cloud-voices').click();
+  const sub = page.getByTestId(`credential:${KEY_NAME}`);
   await expect(sub.getByTestId('credential-reach')).toContainText('Acme Voices keeps what it is sent for thirty days.');
   await sub.getByTestId('credential-secret').fill('ak_bad');
   await sub.getByTestId('credential-keep').click();

@@ -474,7 +474,7 @@ device), `"brings": { "features": ["acme-julia"] }`, and requires each point it 
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
 code runs at all, and which languages, stays the host's operator's (Settings › Components › Host, and the flags
-`--engine` and `--env`). Settings › Components › Host lists it under *For each device*, saying what it gives.
+`--engine` and `--env`). Settings › Components › Host lists it, saying it is switched for each device and what it gives.
 
 ## Slots: one at a time, chosen in Settings
 
@@ -567,7 +567,7 @@ component needs, and says where its manifest falls short; also where its code us
 Node's network modules) without `network`, which the host cannot check in its process.
 
 A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
-label, check, hosts }]` on `defineHost`): entered in Settings › Components › You under the feature, kept with their
+label, check, hosts }]` on `defineHost`): entered on the feature's page in Settings › Components, kept with their
 other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. Its manifest
 names `kuraa.host.credentials` (`"requires": { "kuraa.host.credentials": "1.0" }`), or the host leaves the credential
 out. With `seat:

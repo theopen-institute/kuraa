@@ -25,6 +25,9 @@ function partsOf(error: unknown): { message: string; status: number | null; kind
   return { message: String(error ?? ''), status: null, kind: null };
 }
 
+/** Whether the host refused as the person did not say it was them when their device asked (0578). */
+export const notConfirmed = (error: unknown): boolean => partsOf(error).kind === 'not-confirmed';
+
 /** What the host says an error is (its `kind`: 0325, told where git runs, not read here from git's text), in plain words. */
 const BY_KIND: Record<string, string> = {
   'git-busy': S.errors.gitBusy,
@@ -40,6 +43,7 @@ const BY_KIND: Record<string, string> = {
   exists: S.errors.exists,
   'not-found': S.errors.notFound,
   timeout: S.errors.timeout,
+  'not-confirmed': S.errors.notConfirmed,
 };
 
 /** What the browser says where it could not reach the host at all. */

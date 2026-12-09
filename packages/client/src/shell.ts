@@ -143,6 +143,11 @@ export interface PersonInfo {
      * copied to several devices before: asked to be kept only here. Absent: an older host.
      */
     only?: boolean;
+    /**
+     * Renamed while its key is in the system's key store (0578): the new name is not yet said by it in your workspaces,
+     * until you confirm it is you (`sayName`), or do anything else with your identity here.
+     */
+    nameToSay?: boolean;
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
@@ -241,6 +246,8 @@ export interface PersonShell {
    * signed), and the seat it signs in through; in how many workspaces it was said, or an error message.
    */
   nameKey(key: string, name: string, seat: string | null): Promise<number | string>;
+  /** Your new name said by your identity in your workspaces (0578: `nameToSay`), asking that it is you; an error message, or null. */
+  sayName(): Promise<string | null>;
 }
 
 export const webShell: Shell = { managesHost: false };

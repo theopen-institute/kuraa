@@ -47,8 +47,10 @@ describe('the identity’s key, where it is kept (0454)', () => {
     expect(kept.keyStore).toBe(`people/ada/identity/${made.publicKey.toString('hex')}`);
     expect(readFileSync(file, 'utf8')).not.toContain(identityKeyOf(made).secretKey.toString('hex'));
     expect(store.kept.get(kept.keyStore as string)).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    // Read without its secret half (0578): only its name in the store, for an act the person starts to read it by.
     const read = (await readPerson())!;
-    expect(read.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+    expect(read.secretKey).toBeNull();
+    expect(read.inStore?.name).toBe(kept.keyStore);
     // Recovered: the key it was replaced by is taken out of the store, the recovery key (its key now) put in.
     const recovered = await recoverPerson((await recoveryLine())!, []);
     const after = onFile(file);

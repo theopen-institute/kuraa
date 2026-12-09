@@ -102,7 +102,8 @@ const load = async () => {
 const naming = new Set<string>();
 async function nameKnownBrowsers() {
   const m = me.value;
-  if (!person.value || !m?.identity?.keyHere) return;
+  // Not where the key store keeps it (0578): read only for something you do, never as this opens.
+  if (!person.value || !m?.identity?.keyHere || m.identity.keyHere === 'store') return;
   const unnamed = new Set(m.keys.filter((k) => !k.thisComputer && !k.held && !k.names?.length && keyNames.value[k.key]).map((k) => k.key));
   const asks: { key: string; name: string; seat: string | null }[] = [];
   for (const d of devices.value) {
@@ -275,6 +276,18 @@ async function keepOnlyHere() {
     await done(await person.value.keepHere(), S.account.keptOnly);
   } finally {
     keepingOnly.value = false;
+  }
+}
+
+/** Your new name said by your identity (0578), asking that it is you. */
+const sayingName = ref(false);
+async function sayName() {
+  if (!person.value || sayingName.value) return;
+  sayingName.value = true;
+  try {
+    await done(await person.value.sayName(), S.account.nameSaid);
+  } finally {
+    sayingName.value = false;
   }
 }
 
@@ -604,6 +617,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
             <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
+            <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
+            <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">
+              <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
+              <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="say-name" @click="sayName">{{ S.account.sayName }}</button></div>
+            </div>
             <!-- Copied to several devices before (0454): kept only here, once asked. -->
             <div v-if="me.identity.keyHere && me.identity.only === false" class="account-warning" data-testid="keep-only-ask">
               <p class="menu-facts">{{ S.account.onlyAsk }}</p>

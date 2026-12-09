@@ -61,9 +61,10 @@ pub fn platform_report() -> Value {
     if crate::spotlight::offered() {
         report.insert("searchIndex".into(), json!("1.0"));
     }
-    // The system's key store (0391, step 4), for the host's credentials.
+    // The system's key store (0391, step 4), for the host's credentials; 1.1: the identity's key given once the person
+    // says it is them (0578: `unlock`).
     if crate::keystore::offered() {
-        report.insert("keyStore".into(), json!("1.0"));
+        report.insert("keyStore".into(), json!("1.1"));
     }
     // The system's Trash (0545), for the host: a workspace's folder put there as it is deleted.
     if crate::trash::offered() {

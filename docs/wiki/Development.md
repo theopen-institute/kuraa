@@ -66,7 +66,9 @@ update). `KURAA_KEYCHAIN=off pnpm dev` keeps them in files alone, as on Windows 
 
 `pnpm dev`'s host runs with no app, so your identity is as a host's with none: it reads `~/.kuraa/person.json`, as the desktop app does,
 but where the app has moved your identity's key into the key store ([0454](../decisions/0454-one-place-holds-your-identity.md)),
-an act needing it (approving a device, removing one) asks for your identity line, used for that request alone. Set
+an act needing it (approving a device, removing one) asks for your identity line, used for that request alone: Node
+never reads that item from the Keychain, so is never let into it, and only the app reads it, once you confirm it is you
+([0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)). Set
 `KURAA_PERSON` to a file of its own for an identity kept in that file, as the tests do: for development only.
 
 Open <http://127.0.0.1:5173>. There is nothing to configure: the dev server puts the host behind

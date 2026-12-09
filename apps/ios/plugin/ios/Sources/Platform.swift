@@ -9,6 +9,7 @@
 // The app tells the page too (0389: the device's facts as they change): `window.kuraaPlatform.on(service, event, fn)`,
 // told by `window.__kuraaShell.emit('platform', …)`, as the desktop app tells its pages (PlatformTeller).
 import CoreSpotlight
+import LocalAuthentication
 import Network
 import UIKit
 import UserNotifications
@@ -33,8 +34,9 @@ enum PlatformServices {
     "links": "1.0",
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
     "searchIndex": "1.0",
-    // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side.
-    "keyStore": "1.0",
+    // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side; 1.1: the
+    // identity's key given once the person says it is them (0578: `unlock`, Face ID, Touch ID or the passcode).
+    "keyStore": "1.1",
     // Waking by push (0400): only in a build given a wake relay (Wake.relay), added in `reportWithWake` below.
     // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
     // KuraaPlugin's shareFile, not here.
@@ -89,7 +91,23 @@ enum PlatformServices {
         let done: (Any?, String?) -> Void = { v, e in DispatchQueue.main.async { reply(v, e) } }
         do {
           switch method {
+          case "get" where KeyStore.isIdentity(name):
+            done(nil, "Your identity’s key is given only once you confirm it is you (keyStore.unlock).")
           case "get": done(try KeyStore.get(name) ?? NSNull(), nil)
+          case "unlock":
+            // 0578: asked that it is them first; declined, nothing read. Where the phone has no passcode, as before.
+            Presence.ask(secret ?? "") { said in
+              DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                  switch said {
+                  case .declined: done(["declined": true], nil)
+                  case .confirmed, .unavailable: done(try KeyStore.get(name) ?? NSNull(), nil)
+                  }
+                } catch {
+                  done(nil, error.localizedDescription)
+                }
+              }
+            }
           case "set" where secret != nil: try KeyStore.set(name, secret!); done(nil, nil)
           case "remove": try KeyStore.remove(name); done(nil, nil)
           default: done(nil, "The app gives its host no keyStore.\(method).")
@@ -385,6 +403,14 @@ enum KeyStore {
     [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: name]
   }
 
+  /** Whether a name is an identity's key (0454: `identity/<public key>`, alone or after a person's folder): given only by `unlock`. */
+  static func isIdentity(_ name: String) -> Bool {
+    let parts = name.split(separator: "/", omittingEmptySubsequences: false)
+    guard parts.count >= 2, parts[parts.count - 2] == "identity" else { return false }
+    let key = parts[parts.count - 1]
+    return (key.count == 64 || key.count == 66) && key.allSatisfy(\.isHexDigit)
+  }
+
   static func get(_ name: String) throws -> String? {
     var q = query(name)
     q[kSecReturnData as String] = true
@@ -411,6 +437,29 @@ enum KeyStore {
   static func remove(_ name: String) throws {
     let status = SecItemDelete(query(name) as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else { throw Failed(status: status) }
+  }
+}
+
+/**
+ * The person's presence (0578): before the identity's key is given from the Keychain (`keyStore.unlock`), the phone asks
+ * that it is them (LocalAuthentication's device-owner check: Face ID, Touch ID, else the passcode), the dialog saying
+ * what Kuraa is trying to do. A check before the read, as the desktop app's (apps/tauri presence.rs): the item has no
+ * access control of its own, so items kept before need nothing done to them. Where the phone has no passcode, it cannot
+ * ask: the key is given as before.
+ */
+enum Presence {
+  enum Said { case confirmed, declined, unavailable }
+
+  static func ask(_ reason: String, done: @escaping (Said) -> Void) {
+    let context = LAContext()
+    var error: NSError?
+    guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { return done(.unavailable) }
+    let line = reason.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    let said = line.isEmpty ? "use your identity" : String(line.prefix(150))
+    // The context kept until it answers.
+    context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: said) { ok, _ in
+      withExtendedLifetime(context) { done(ok ? .confirmed : .declined) }
+    }
   }
 }
 

@@ -678,6 +678,17 @@ export class Identity {
   }
 
   /**
+   * A vouch for `key` by a person's identity's key `personKey`, as this workspace has it (not held by a server): its
+   * name and signature, the one with `name` first; null where none (0578: a device's own vouch found).
+   */
+  async vouchSaid(person: string, personKey: string, key: string, name: string): Promise<{ name: string; proof: string } | null> {
+    if (!(await this.workspace())) return null;
+    const vs = (await this.records()).filter((r) => r.kind === 'vouch' && r.person === person && r.personKey === personKey && r.subject === key && !r.held && typeof r.name === 'string' && typeof r.proof === 'string');
+    const v = vs.find((r) => r.name === name) ?? vs.at(-1);
+    return v ? { name: v.name!, proof: v.proof! } : null;
+  }
+
+  /**
    * Say, in this workspace, that a signing key is a person's whose identity is on
    * another computer, which signed it there (0170: person.ts, vouchFor); with the
    * key's own signature, and the identity's log first.

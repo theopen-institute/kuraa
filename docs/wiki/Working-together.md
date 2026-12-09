@@ -163,15 +163,19 @@ as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-remo
 lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
 ([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows three
 words (Sign in from another device, in its welcome or Settings › You) and you type them here, on the device holding
-your identity, which says what the device asking is called and, once you say **It’s mine**, vouches for the new one's
-key and hands it your settings (**Not mine** signs nothing, and its words still stand); your identity stays where it is
+your identity, which says what the device asking is called and, once you say **It’s mine** and confirm it is you
+(Touch ID or your password, Face ID, Windows Hello: [0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)),
+vouches for the new one's key and hands it your settings (**Not mine** signs nothing, and its words still stand); your identity stays where it is
 ([0454](../decisions/0454-one-place-holds-your-identity.md), [0473](../decisions/0473-the-second-identity-review.md)); for a browser on a server it takes the four words that server's sign-in page shows,
 and vouches for the key the server keeps for you and the browser's own, never giving it your identity. The server is then
 one row among your devices (*On field-server · browser on a server · Safari on macOS*), each browser signing in there
 within it, and several each with a **Remove…** of their own ([0533](../decisions/0533-a-server-and-its-browsers-one-row.md)).
 What a browser is called, and which server it signs in through, your identity signs with its vouch, so every device of
 yours lists it the same; a browser approved before that is named so by the device holding your identity when it next
-opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)). Removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
+opens Settings › You ([0550](../decisions/0550-a-browser-named-in-its-vouch.md)), unless its key is in the system's key
+store, which is read only for something you do (0578). Renamed in Settings › You, your workspaces show the new name
+once your identity signs it: **Confirm…** beside *Your workspaces still show your old name*, or the next thing you do
+with your identity. Removing the server's row signs out every browser there too. **Remove…** beside one of your devices asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your

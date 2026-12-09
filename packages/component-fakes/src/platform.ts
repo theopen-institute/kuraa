@@ -40,6 +40,8 @@ export function fakePlatform(o: { services?: Partial<PlatformServices>; lacks?: 
       get: rec('keyStore', 'get', async (name: string) => keys.get(name) ?? null),
       set: rec('keyStore', 'set', async (name: string, secret: string) => void keys.set(name, secret)),
       remove: rec('keyStore', 'remove', async (name: string) => void keys.delete(name)),
+      // A person who always says it is them (0578).
+      unlock: rec('keyStore', 'unlock', async (name: string, _reason: string) => keys.get(name) ?? null),
     },
     wake: { registration: rec('wake', 'registration', async () => null) },
     dragOut: { carry: rec('dragOut', 'carry', () => undefined), end: rec('dragOut', 'end', () => undefined) },

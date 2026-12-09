@@ -176,10 +176,8 @@ pre { font-weight: var(--mono-weight); }
 @media (pointer: coarse) { .app { --row-h: 52px; } }
 .window-row { flex: none; display: flex; height: var(--row-h); background: var(--surface); border-bottom: 1px solid var(--border); user-select: none; -webkit-user-select: none; }
 .window-row-start { display: flex; align-items: center; gap: var(--sp-6); flex: none; box-sizing: border-box; min-width: 0; padding: 0 var(--sp-8); }
-.window-row-nav .window-row-start { width: var(--row-nav); background: var(--panel); border-right: 1px solid var(--border); }
 .window-row-buttons { flex: none; width: 62px; }
-/* What waits for the person (an update): quiet, in the middle of what is left, only while there is something. */
-.window-row-waiting { display: flex; justify-content: center; flex: 1; min-width: 0; }
+/* What waits for the person (an update): quiet, only while there is something. */
 .window-row-sign { display: inline-flex; align-items: center; gap: var(--sp-6); max-width: 100%; height: 24px; padding: 0 var(--sp-10); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--surface); color: var(--text); font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .window-row-sign svg { flex: none; color: var(--muted); }
 .window-row-main { display: flex; align-items: center; gap: var(--sp-4); flex: 1; min-width: 0; padding: 0 var(--sp-12) 0 var(--sp-8); }
@@ -192,13 +190,21 @@ pre { font-weight: var(--mono-weight); }
 }
 .window-row-button:active:not(:disabled) { background: var(--selected); color: var(--text); }
 .window-row-menu[aria-expanded='true'] { background: var(--selected); color: var(--text); }
-/* The row short (0564), with nothing over the panes: its part over navigation alone, over the column's top (the column's
-   content moved down clear of it), or, navigation put away, over the panes' top left corner, with nothing behind it but
-   the page's band. No line under it: the page beside it runs to the window's top. */
+/* The row short (0565): navigation put away on a Mac's window, no tabs, the room for the window's buttons alone over the
+   panes' top left corner, with nothing behind it but the page's band. No line under it: the page beside it runs to the
+   window's top. */
 .window-row-short { position: absolute; top: 0; left: 0; z-index: 25; background: none; border-bottom: 0; }
-.window-row-short.window-row-nav .window-row-start { border-right: 0; }
-.window-row-short:not(.window-row-nav) .window-row-start { padding-right: var(--sp-4); }
-.panes.row-short > .layout-area > * { box-sizing: border-box; padding-top: var(--row-h); }
+.window-row-short .window-row-start { padding-right: var(--sp-4); }
+/* Whose window this is (0479), at the page's top right after ⋯ (0565): their monogram, quiet until pointed at. */
+.window-person { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.window-person .window-monogram { box-shadow: none; }
+@media (hover: hover) { .window-person:hover .window-monogram { box-shadow: 0 0 0 2px var(--selected); } }
+.window-person:focus-visible .window-monogram { box-shadow: 0 0 0 2px var(--accent); }
+.pane-person { position: absolute; top: 8px; right: 12px; z-index: 16; }
+.pane-group.with-person .document-menu-button { right: 44px; }
+.pane-group.with-person .pane-close { right: 80px; }
+.pane-group.with-person .pane-grip { right: 108px; }
+.pane-group.with-person .format-bar-place { --format-bar-end: 80px; }
 /* At the window's lower right (0564): who else is here, overlapping a little; with no row over navigation, what waits. */
 .window-corner { position: absolute; right: var(--sp-16); bottom: var(--sp-12); z-index: 17; display: flex; align-items: center; gap: var(--sp-8); pointer-events: none; }
 .window-corner > * { pointer-events: auto; }

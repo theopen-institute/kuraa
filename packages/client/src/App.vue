@@ -100,6 +100,7 @@ import NavDivider from './NavDivider.vue';
 import { type ShownTab } from './TabStrip.vue';
 import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
 import WindowRow from './WindowRow.vue';
+import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
 import { chosenTheme, onThemeChosen, refreshOwnThemes, startTheme, takeChosenTheme, useThemeKeeper } from './theme.js';
@@ -531,9 +532,8 @@ const navApp: NavigationApp = {
   showNavigation: () => setNavHidden(false),
   navigationHidden: () => navHidden.value,
   navigationKeys: () => APP_KEYS.navigation,
-  navigationButton: () => rowNavButton.value,
-  person: () => (severalSignedIn.value ? { name: settings.value.name || S.common.anonymous, color: settings.value.color } : null),
-  showPerson: () => openSettings('you'),
+  navigationButton: () => false,
+  windowButtons: () => navWindowButtons.value,
   search: () => {
     const s = fh.search.value?.spec;
     return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys, empty: s.empty } : null;
@@ -1517,31 +1517,28 @@ const fullScreen = ref(false);
   onBeforeUnmount(() => window.removeEventListener('resize', measure));
 }
 const rowShown = computed(() => !pageAlone.value && (!compact.value || overlay.value));
-/** The window's buttons in the row: its title bar over the page, not full screen. */
+/** The window's buttons over the page: its title bar drawn over it (a Mac's), not full screen. */
 const rowButtons = computed(() => overlay.value && !fullScreen.value);
-/**
- * The row beside navigation, over the panes alone, where the window's buttons are not in it (a browser, Windows and
- * Linux, a Mac's full screen): its part over navigation would hold its button alone, so navigation's column runs to the
- * window's top instead, and the row is drawn at the top of the centre column (WindowRow's `beside`).
- */
-const rowBeside = computed(() => rowShown.value && !compact.value && !rowButtons.value);
-/** The only pane, where its Back, Forward and tabs are the row's: while it has several tabs (0564). */
-const rowPane = computed(() => (rowShown.value && !compact.value && !oneAtATime.value && treeViews.value.length === 1 && treeViews.value[0]!.tabsShown ? treeViews.value[0]! : null));
 /** Navigation drawn, to be put away (not with no layout, nor gone away: 0466). */
 const navDrawable = computed(() => !!layoutMount.value && !navAway.value);
 /**
- * The row's part over the panes is drawn only while it holds something (0564): the only pane's tabs, with its Back,
- * Forward and ⋯. Else, where the window's buttons are over the page, the row is `short`, its part over navigation alone,
- * over the column's top, or over the panes' corner while navigation is put away; with no window's buttons, none at all,
- * but the button that shows navigation again over the corner while it is put away. A phone's width keeps it whole (0294).
+ * The row along the window's top, whole (0514): at a phone's width where the window's buttons are over the page (0294),
+ * and on a Mac's window with no navigation to leave room for them. Elsewhere navigation's column runs to the window's
+ * top (0565), its top line leaving room for the window's buttons where they are over the page (`windowButtons`).
  */
-const rowShort = computed(() => rowShown.value && !compact.value && !rowPane.value && navDrawable.value && (rowButtons.value || navHidden.value));
-/** The row along the window's top, or over the centre column (`beside`), whole. */
-const rowWhole = computed(() => rowShown.value && !rowShort.value && (!rowBeside.value || !!rowPane.value));
-/** The short row over the panes' corner, not over navigation's column (put away). */
-const rowOverPanes = computed(() => rowShort.value && navHidden.value);
-/** Navigation's button is the row's, over its column, where the row has a part over it (0514): none of its own. */
-const rowNavButton = computed(() => rowShown.value && !compact.value && navDrawable.value && !rowBeside.value);
+const rowTop = computed(() => rowShown.value && (compact.value || (rowButtons.value && !navDrawable.value)));
+/** The only pane, where its Back, Forward and tabs are the row's: while it has several tabs (0564). */
+const rowPane = computed(() => (rowShown.value && !compact.value && !oneAtATime.value && treeViews.value.length === 1 && treeViews.value[0]!.tabsShown ? treeViews.value[0]! : null));
+/** The row beside navigation, over the centre column (WindowRow's `beside`): only while the only pane has several tabs (0564). */
+const rowBeside = computed(() => rowShown.value && !rowTop.value && !!rowPane.value);
+/**
+ * Navigation put away on a Mac's window, no tabs (0565): the row short, the room for the window's buttons alone, over the
+ * panes' top left corner, the pane under it moving what is at its top clear of it.
+ */
+const rowShort = computed(() => rowShown.value && !rowTop.value && !rowPane.value && rowButtons.value && navHidden.value);
+/** Room at navigation's top line for the window's buttons (0565): desktop.rs puts them 16px in, three of them 54px wide. */
+const WINDOW_BUTTONS_ROOM = 76;
+const navWindowButtons = computed(() => (rowShown.value && !rowTop.value && rowButtons.value ? WINDOW_BUTTONS_ROOM : 0));
 /** Who else has the open document open, each once, with their colour. */
 const rowOthers = computed(() => {
   const seen = new Set<string>();
@@ -1563,32 +1560,21 @@ const rowMenu = computed(() => {
   const v = rowPane.value;
   return v && v.path && v.type && !v.mismatch && !editingSettings.value && !v.pane.viewing ? { open: v.active && !!docMenu.value } : null;
 });
+/** Whose window this is, where several people are signed in (0479): at the page's top right, after ⋯ (0565). */
+const rowPerson = computed(() => (severalSignedIn.value && rowShown.value ? { name: settings.value.name || S.common.anonymous, color: settings.value.color } : null));
 /** What the row shows, wherever it is drawn. */
 const rowProps = computed(() => ({
-  buttons: rowButtons.value,
-  nav: !rowBeside.value && !rowOverPanes.value && navDrawable.value && !navHidden.value && !navDrawer.value ? navDrawn.value : null,
-  // Where it has navigation's part, its button; beside navigation (0564), only the one that shows it again.
-  navButton: rowShown.value && !compact.value && navDrawable.value && (!rowBeside.value || navHidden.value) ? { hidden: navHidden.value } : null,
-  // Beside navigation, at the window's lower right instead (0564).
-  waiting: rowBeside.value ? null : rowWaiting.value,
+  // Room for the window's buttons at its left: along the window's top, or beside navigation put away.
+  buttons: rowButtons.value && (rowTop.value || navHidden.value || !navDrawable.value),
+  // Along the window's top alone (0514); else at the window's lower right (0564).
+  waiting: rowTop.value ? rowWaiting.value : null,
   pane: rowPane.value,
   menu: rowMenu.value,
+  person: rowBeside.value ? rowPerson.value : null,
   app: paneApp,
 }));
-/** A name's monogram: its first letter. */
-const initialOf = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?';
-/** Dark or light letters, whichever reads on a colour (a person's, as `#rrggbb`; else light). */
-function inkOn(color: string): string {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim());
-  if (!m) return '#fff';
-  const [r, g, b] = m.slice(1).map((h) => {
-    const c = parseInt(h, 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1d1c1a' : '#fff';
-}
-/** At the window's lower right (0564): who else has the open document open; and, with no row over navigation, what waits. */
-const cornerWaiting = computed(() => (rowBeside.value ? rowWaiting.value : null));
+/** At the window's lower right (0564): who else has the open document open; and what waits, but where the row is along the window's top. */
+const cornerWaiting = computed(() => (rowTop.value ? null : rowWaiting.value));
 const cornerShown = computed(() => !pageAlone.value && !compact.value && (rowOthers.value.length > 0 || !!cornerWaiting.value));
 /** How far the short row over the panes' corner reaches into them (px), for what is drawn at their top to clear it. */
 const rowOver = ref(0);
@@ -1598,9 +1584,9 @@ const shortRowEl = ref<{ $el: HTMLElement } | null>(null);
   const measure = () => {
     const el = shortRowEl.value?.$el;
     const area = panesArea.value;
-    rowOver.value = el && area && rowOverPanes.value ? Math.max(0, Math.ceil(el.getBoundingClientRect().right - area.getBoundingClientRect().left)) : 0;
+    rowOver.value = el && area && rowShort.value ? Math.max(0, Math.ceil(el.getBoundingClientRect().right - area.getBoundingClientRect().left)) : 0;
   };
-  watch([shortRowEl, rowOverPanes, navDrawn, panesArea], () => {
+  watch([shortRowEl, rowShort, navDrawn, panesArea], () => {
     seen?.disconnect();
     seen = null;
     void nextTick(measure);
@@ -1614,14 +1600,20 @@ const shortRowEl = ref<{ $el: HTMLElement } | null>(null);
 }
 /** The pane at the panes' top left, under the short row there (0564): its top band clear of it. */
 const cornerPane = computed(() => {
-  if (!rowOverPanes.value) return null;
+  if (!rowShort.value) return null;
   const at = Object.entries(placed.value.groups).find(([id, r]) => r.x === 0 && r.y === 0 && id !== layout.value.peek?.group);
   return at?.[0] ?? null;
 });
 /** The panes along the window's top with no row over them (0564), where it is dragged by what in their bands is not a control. */
 const topPanes = computed(() => {
-  if (!rowShort.value || !rowButtons.value) return new Set<string>();
+  if (!rowShown.value || !rowButtons.value || rowTop.value || rowPane.value) return new Set<string>();
   return new Set(Object.entries(placed.value.groups).filter(([, r]) => r.y === 0).map(([id]) => id));
+});
+/** The pane at the panes' top right, where whose window it is is drawn after its ⋯ (0565), but where the row has it. */
+const personPane = computed(() => {
+  if (!rowPerson.value || rowBeside.value) return null;
+  const at = Object.entries(placed.value.groups).find(([id, r]) => r.y === 0 && Math.abs(r.x + r.w - 1) < 1e-6 && id !== layout.value.peek?.group);
+  return at?.[0] ?? null;
 });
 // A page that draws its row says so to the app (bridge.ts): its title bar's stand-in, a strip to drag it by, goes.
 watchEffect(() => {
@@ -1723,6 +1715,7 @@ const paneApp: PaneGroupApp = {
   folderScrolled,
   showFolder: (folder) => showFolder(folder),
   openDocMenu,
+  showYou: () => openSettings('you'),
   showNotKept: (commit) => void showNotKept(commit),
   linkOf,
   linkAct,
@@ -1736,18 +1729,18 @@ const paneApp: PaneGroupApp = {
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, rowNavButton, severalSignedIn, () => settings.value.name, () => settings.value.color], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, navWindowButtons], () => navEvents.layout.tell());
 watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>
   <div :class="['app', { 'page-alone': pageAlone }]">
     <WindowRow
-      v-if="rowWhole && !rowBeside"
+      v-if="rowTop"
       v-bind="rowProps"
-      @navigation="setNavHidden"
       @waiting="sayWaiting"
       @menu="openDocMenu"
+      @person="openSettings('you')"
     />
     <!-- Whose window this is, where several people are signed in, each in a window of their own (0479): their colour (in the window's row instead where it is drawn, 0514). -->
     <div v-if="severalSignedIn && !rowShown" class="person-band" :style="{ background: settings.color }" :title="settings.name" data-testid="person-band" />
@@ -1768,7 +1761,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'row-short': rowShort && !rowOverPanes, 'side-open': !!sidePanel, 'edge-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
+      :class="['panes', { 'side-open': !!sidePanel, 'edge-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
       :style="[navStyle, { '--row-over': `${rowOver}px` }]"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
@@ -1788,18 +1781,16 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         @done="navWidthDone"
       />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
-      <!-- The window's row, short (0564): its part over navigation alone, over the column's top, or over the panes' top left
-           while navigation is put away; the page beside it running to the window's top. -->
+      <!-- The window's row, short (0565): on a Mac's window, navigation put away, the room for the window's buttons alone,
+           over the panes' top left; the page beside it running to the window's top. -->
       <WindowRow
         v-if="rowShort"
         ref="shortRowEl"
         v-bind="rowProps"
         short
-        @navigation="setNavHidden"
-        @waiting="sayWaiting"
       />
       <button
-        v-if="layoutMount && !navAway && navHidden && !(rowShown && !compact)"
+        v-if="layoutMount && !navAway && navHidden"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1819,12 +1810,12 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
 
       <main class="pane pane-centre">
         <WindowRow
-          v-if="rowWhole && rowBeside"
+          v-if="rowBeside"
           v-bind="rowProps"
           beside
-          @navigation="setNavHidden"
           @waiting="sayWaiting"
           @menu="openDocMenu"
+          @person="openSettings('you')"
         />
         <div v-if="hub && chosen === null && hubKnown" class="empty">
           <div class="no-workspace" data-testid="no-workspace">
@@ -1851,6 +1842,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
             :steady="rowShown && !compact && treeViews.length === 1"
             :corner="v.id === cornerPane"
             :window-top="topPanes.has(v.id)"
+            :person="v.id === personPane ? rowPerson : null"
           />
           <PaneDivider
             v-for="d in placed.dividers"

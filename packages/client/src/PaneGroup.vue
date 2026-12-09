@@ -12,6 +12,7 @@ import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { FeatureHost } from './featureHost.js';
 import { APP_KEYS, keyLabel } from './keys.js';
+import { initialOf, inkOn } from './monogram.js';
 import type * as L from './layout.js';
 import type { PaneDrops } from './paneDrops.js';
 import type { Pane } from './panes.js';
@@ -102,6 +103,8 @@ export interface PaneGroupApp {
   folderScrolled: (group: string, e: Event) => void;
   showFolder: (folder: string) => boolean;
   openDocMenu: (e: MouseEvent) => void;
+  /** Settings › You opened (0565: whose window this is, pressed). */
+  showYou: () => void;
   showNotKept: (commit: string) => void;
   linkOf: (p: string | null | undefined) => OutsideLinkView | null;
   linkAct: (p: string, what: 'take-over' | 'unlink' | 'update') => Promise<void>;
@@ -130,6 +133,8 @@ const props = defineProps<{
   corner?: boolean;
   /** At the window's top with no row over it (0564): dragged by what in its top band is not a control. */
   windowTop?: boolean;
+  /** Whose window this is, where several people are signed in (0479), at its top right after ⋯ (0565: the top right pane). */
+  person?: { name: string; color: string } | null;
 }>();
 
 /** Its grip made to drag the pane by (0489), while it is drawn. */
@@ -148,7 +153,7 @@ onBeforeUnmount(() => gripDown?.());
 
 <template>
   <section
-    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow, 'under-row': corner, 'window-top': windowTop }]"
+    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow, 'under-row': corner, 'window-top': windowTop, 'with-person': !!person }]"
     :style="app.paneStyle(v.id)"
     data-testid="pane"
     :data-group="v.id"
@@ -176,6 +181,16 @@ onBeforeUnmount(() => gripDown?.());
       @pick="app.pickTab(v.id)"
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">
+      <!-- Whose window this is (0479), at the page's top right, after ⋯ (0565): their monogram in their colour; pressed, Settings › You. -->
+      <button
+        v-if="person"
+        type="button"
+        class="window-person pane-person"
+        :title="S.app.whoseWindow(person.name)"
+        :aria-label="S.app.whoseWindow(person.name)"
+        data-testid="window-person"
+        @click="app.showYou()"
+      ><span class="window-monogram" :style="{ background: person.color, color: inkOn(person.color) }" aria-hidden="true">{{ initialOf(person.name) }}</span></button>
       <!--
         With several panes (0192, 0489): at its top right, as it is pointed at, its grip (dragged, the pane moved; pressed,
         its menu) and its × (this one closed).

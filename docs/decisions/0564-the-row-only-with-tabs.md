@@ -10,7 +10,7 @@ Revises [0514](0514-the-windows-row.md); adds to [0396](0396-a-formatting-bar-ov
 > the ... menu can go up there, but otherwise don't show it."* Then, of whose window it is: *"Put it in the bottom of the
 > sidebar (only when it's needed)."*
 
-**Status: built.**
+**Status: built.** Revised by [0565](0565-the-workspace-at-the-top.md): no row over the sidebar on a Mac either, the sidebar's button at its foot, whose window it is at the page's top right.
 
 ## Where it stood
 

@@ -2372,7 +2372,7 @@ interface NavigationRegion {
         id?: string;
     };
     connection(): ConnectionInfo;
-    /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden(), navigationButton() or person() change. Returns how to stop. */
+    /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden(), navigationButton() or windowButtons() change. Returns how to stop. */
     onChange(fn: () => void): () => void;
     /**
      * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
@@ -2477,22 +2477,18 @@ interface NavigationRegion {
     /**
      * Whether the core draws the button that puts navigation away and shows it again, in the window's row above it
      * (0514): navigation then draws none of its own. It changes with the window's width (`onChange` says so). Absent, a
-     * core that does not: navigation draws its own.
+     * core that does not: navigation draws its own. A core since 0565 answers false: navigation draws its own.
      * @since shell.surfaces 2.1
      */
     navigationButton?(): boolean;
     /**
-     * Whose window this is, where several people are signed in on this computer, each in a window of their own (0479):
-     * their name and colour, for navigation to show at its foot (0564); null where only one is. `onChange` says when it
-     * changes. Absent, a core that does not say.
+     * Room, in px, that navigation leaves at its top line's left for the window's own buttons, where the window's title
+     * bar is drawn over the page (a Mac's, 0514) and navigation's column runs to the window's top (0565); 0 where there
+     * are none. Navigation lets the window be dragged by what in that line is not a control. `onChange` says when it
+     * changes (full screen, the window's width). Absent, a core that draws a row over navigation for them.
      * @since shell.surfaces 2.2
      */
-    person?(): {
-        name: string;
-        color: string;
-    } | null;
-    /** Their settings opened (Settings › You), as the person shown is pressed. @since shell.surfaces 2.2 */
-    showPerson?(): void;
+    windowButtons?(): number;
 }
 /**
  * What a surface draws, into the element of its frame, and how to stop: told how it closed (`escape`, `away`: the

@@ -202,7 +202,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await api(`/api/files?path=${encodeURIComponent(other)}`, { method: 'DELETE' });
 });
 
-test('#tags written in the text made codes of the document as a whole, when asked (0584)', async ({ page }) => {
+test('a #tag written in the text made a code when clicked: of the document as a whole, or of the paragraph above (0584)', async ({ page }) => {
   const run = Date.now().toString(36);
   const path = `tagged-${run}.md`;
   // Tags of names this run alone has: one already a code, written otherwise (Self-Care-…, #self_care_…).
@@ -220,40 +220,66 @@ test('#tags written in the text made codes of the document as a whole, when aske
   await page.getByTestId('settings-close').click();
   await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
   expect((await api('/api/features/coding/codebook', { method: 'POST', body: JSON.stringify({ op: 'add', label: `Self-Care-${run}` }) })).status).toBe(200);
+  const read = () => readFileSync(join(E2E.dir, path), 'utf8');
 
-  // Recognised, and nothing changed: each tag marked in the text, the tags named over it with Make them codes.
-  await expect(editor.locator('.coding-hashtag')).toHaveText([`#longing_${run}`, `#self_care_${run}`, `#Rahar Presence ${run}`]);
-  const row = editor.getByTestId('document-tags');
-  await expect(row.getByTestId('document-tag')).toHaveText([`#longing ${run}`, `#self care ${run}`, `#Rahar Presence ${run}`]);
-  expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);
+  // Recognised, and nothing changed: each tag marked where it is, nothing said over the text.
+  const marks = editor.locator('.coding-hashtag');
+  await expect(marks).toHaveText([`#longing_${run}`, `#self_care_${run}`, `#Rahar Presence ${run}`]);
+  await expect(editor.getByTestId('document-annotations')).toBeHidden();
+  expect(read()).toBe(TEXT);
   expect(codings(path)).toHaveLength(0);
   const before = codebook().length;
 
-  // Asked: the document coded with each, the code already there given, the two others made; the tags out of the text.
-  await row.getByTestId('document-tags-make').click();
+  // A tag clicked: the code box, its name given, the document as a whole chosen; Enter makes it a code of the document,
+  // and the tag's line goes from the text.
+  const box = page.getByTestId('codebox');
+  await marks.first().click();
+  await expect(box).toBeVisible();
+  await expect(box.getByTestId('codebox-input')).toHaveValue(`longing ${run}`);
+  await expect(box.getByTestId('codebox-place:document')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
   const chips = editor.getByTestId('document-annotations').getByTestId('document-code');
-  await expect(chips).toHaveCount(3);
-  await expect(row).toHaveCount(0);
-  await expect(page.getByTestId('notice')).toContainText('The document is coded with 3 codes from its tags, and the tags are out of the text (Undo puts them back).');
-  await expect(editor.locator('.coding-hashtag')).toHaveCount(0);
-  await expect(editor.locator('p', { hasText: 'grandson' })).toBeVisible();
-  await expect.poll(() => codings(path).length).toBe(3);
-  expect(codings(path).every((c) => (c.target as unknown) === `../${path}`)).toBe(true);
-  expect(codebook().length).toBe(before + 2);
-  expect(codebook().map((c) => c.prefLabel)).toEqual(expect.arrayContaining([`Self-Care-${run}`, `longing ${run}`, `Rahar Presence ${run}`]));
-  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8')).not.toContain('#longing');
-  expect(readFileSync(join(E2E.dir, path), 'utf8')).not.toContain('Rahar');
-  expect(readFileSync(join(E2E.dir, path), 'utf8')).toContain('She spoke of her grandson.');
+  await expect(chips).toHaveText([`longing ${run}`]);
+  await expect(marks).toHaveCount(2);
+  await expect.poll(() => codings(path).length).toBe(1);
+  expect(codings(path)[0]!.target as unknown).toBe(`../${path}`);
+  await expect.poll(read).not.toContain('#longing');
+  expect(codebook().length).toBe(before + 1);
 
-  // Undo puts the tags back in the text; the codes stay given, and are not given twice when made codes again.
-  await editor.locator('p', { hasText: 'grandson' }).click();
+  // The next: the code already there, written otherwise, offered first; the paragraph above chosen, shown, and coded;
+  // the tag alone taken out of its line.
+  await marks.first().click();
+  await expect(box.getByTestId('codebox-input')).toHaveValue(`self care ${run}`);
+  await expect(box.getByTestId('codebox-code').first()).toContainText(`Self-Care-${run}`);
+  await box.getByTestId('codebox-place:passage').click();
+  await expect(box.getByTestId('codebox-place:passage')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.locator('.annotations-now', { hasText: 'She spoke of her grandson.' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect(page.getByTestId('feature-tag')).toHaveText([`Self-Care-${run}`]);
+  await expect(chips).toHaveCount(1);
+  await expect(marks).toHaveText([`#Rahar Presence ${run}`]);
+  await expect.poll(() => codings(path).length).toBe(2);
+  expect(codings(path).filter((c) => typeof c.target === 'object').map(quoteOf)).toEqual(['She spoke of her grandson.']);
+  expect(codebook().length).toBe(before + 1);
+  await expect.poll(read).toContain(`\n#Rahar Presence ${run}\n`);
+
+  // The last: the place last chosen offered again, changed with ⌥↑; Esc, and nothing is changed.
+  await marks.first().click();
+  await expect(box.getByTestId('codebox-place:passage')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(box.getByTestId('codebox-place:document')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(marks).toHaveCount(1);
+  expect(codings(path)).toHaveLength(2);
+
+  // Undo puts the last tag taken out back in its line; its code stays given.
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(editor.locator('.coding-hashtag')).toHaveCount(3);
-  await editor.getByTestId('document-tags-make').click();
-  await expect(editor.locator('.coding-hashtag')).toHaveCount(0);
-  await expect(chips).toHaveCount(3);
-  expect(codings(path)).toHaveLength(3);
-  expect(codebook().length).toBe(before + 2);
+  await expect(marks).toHaveText([`#self_care_${run}`, `#Rahar Presence ${run}`]);
+  expect(codings(path)).toHaveLength(2);
+
   await openComponents(page);
   await settingsSave(page, 'feature-coding', false, '/api/features/coding');
   await settingsSave(page, 'feature-annotations', false, '/api/features/annotations');

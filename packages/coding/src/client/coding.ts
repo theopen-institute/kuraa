@@ -6,8 +6,10 @@
 // yours, find every passage with the code). Codes on the document as a whole are chips under its title. The Codes panel
 // (the codebook as a tree, with counts: add, rename, define, colour, nest, merge, delete); the Retrieve panel (every
 // passage coded with a code, and those under it, across the workspace). A file shown as it is (./shown; 0511: a PDF):
-// its passages, and it as a whole, coded.
+// its passages, and it as a whole, coded. A #tag written in the text (0584: a line of them, as Notion and Obsidian code
+// a page): marked, and clicked, made a code of the document as a whole or of the paragraph above, the tag then taken out.
 import { TextSelection } from 'prosemirror-state';
+import { UNDO_STEP } from '@kuraa-writer/prosemirror-kit';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node, ResolvedPos } from 'prosemirror-model';
 import { contribute, definePage, offer, SHELL_MENUS_2, SHELL_SURFACES_2, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
@@ -19,7 +21,7 @@ import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 import { shownFile } from './shown.js';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
 import { CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService } from '../contract.js';
-import { codeForTag, distinctLabels, tagKey, tagsOfLine, type Tag } from '../tags.js';
+import { tagKey, tagsOfLine, type Tag } from '../tags.js';
 
 const CODE_KEYS = 'Mod-Alt-u';
 
@@ -42,8 +44,8 @@ interface Doc {
   /** Its section under the title: the document's codes as a whole (made with the band), and what it showed as last drawn. */
   section: HTMLElement | null;
   codesShown: string;
-  /** Its tags in the text being made codes (0584): asked once at a time. */
-  tagging: boolean;
+  /** A tag in the text being made a code, while its code box is open (0584): where it is, and the paragraph above, while chosen. */
+  tag: { from: number; to: number; passage: { from: number; to: number } | null } | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -150,15 +152,7 @@ function openDocumentCoding(store: Doc, view: EditorView): boolean {
     choose: (choice) => {
       closed();
       void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label, ctx.path)).then((id) => {
-        const state = ctx.state;
-        if (!id || !state || view.isDestroyed) return;
-        const wanted = resolveCode(codes.book, id)?.id ?? id;
-        const had = store.base.collect(view.state.doc).some((s) => s.mine && s.kind === 'coding' && s.about?.kind === 'document' && (codeFor(codes, s.item)?.id ?? codeOf(s.item)) === wanted);
-        if (had) return;
-        const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
-        const item = newCoding(ctx, state.me, id, `../${name}`);
-        state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
-        store.base.tell();
+        if (id) codeDocument(store, view, codes, id);
       });
     },
     cancel: () => closed(),
@@ -167,83 +161,168 @@ function openDocumentCoding(store: Doc, view: EditorView): boolean {
   return true;
 }
 
-/** A paragraph of nothing but #tags (0584): where it is in the document, its size, and its tags (in its text). */
+/** The document coded as a whole with a code, as yours: false where it cannot be (no room); one you gave it is not given again. */
+function codeDocument(store: Doc, view: EditorView, codes: Codes, id: string): boolean {
+  const { ctx } = store.base;
+  const state = ctx.state;
+  if (!state || view.isDestroyed) return false;
+  const wanted = resolveCode(codes.book, id)?.id ?? id;
+  const had = store.base.collect(view.state.doc).some((s) => s.mine && s.kind === 'coding' && s.about?.kind === 'document' && (codeFor(codes, s.item)?.id ?? codeOf(s.item)) === wanted);
+  if (had) return true;
+  const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
+  const item = newCoding(ctx, state.me, id, `../${name}`);
+  state.update({ set: { [String(item.id)]: { item } as unknown as Json } });
+  store.base.tell();
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Tags written in the text (0584): a line of #tags, as notes from Notion or Obsidian code a page. Each is marked where
+// it is; clicked, the code box opens with its name, and where the code goes is chosen there: the document as a whole,
+// or the paragraph above it. Nothing changes until a code is chosen; then the tag is taken out of the text (Undo puts
+// it back).
+
+/** A paragraph of nothing but #tags: where it is in the document, its size, and its tags (in its text). */
 interface TagLine {
   pos: number;
   size: number;
   tags: Tag[];
 }
 
-/**
- * The document's lines of #tags (0584), in order: its paragraphs at the top level (not in a list, a quote or code) of
- * text alone, whose text is tags and nothing else (`tagsOfLine`).
- */
+/** A paragraph at the top level (not in a list, a quote or code) of text alone. */
+function plainParagraph(node: Node): boolean {
+  if (node.type.name !== 'paragraph' || node.type.spec.code || !node.childCount) return false;
+  let text = true;
+  node.forEach((c) => {
+    if (!c.isText) text = false;
+  });
+  return text;
+}
+
+/** The document's lines of #tags, in order: its plain paragraphs whose text is tags and nothing else (`tagsOfLine`). */
 function tagLines(doc: Node): TagLine[] {
   const lines: TagLine[] = [];
   doc.forEach((node, pos) => {
-    if (node.type.name !== 'paragraph' || node.type.spec.code || !node.childCount) return;
-    let text = true;
-    node.forEach((c) => { if (!c.isText) text = false; });
-    const tags = text ? tagsOfLine(node.textContent) : null;
+    const tags = plainParagraph(node) ? tagsOfLine(node.textContent) : null;
     if (tags) lines.push({ pos, size: node.nodeSize, tags });
   });
   return lines;
 }
 
+/** Where a line's tag is in the document. */
+const tagRange = (l: TagLine, t: Tag) => ({ from: l.pos + 1 + t.from, to: l.pos + 1 + t.to });
+
 /**
- * Its #tags in the text made codes of the document as a whole (0584), as asked: each tag the code of its name among
- * those offered for it (`suggestions`: a Khaani project's alone), made where there is none (`newCode`), the document
- * coded with it as yours (once); then, where the document may be changed, the lines of tags whose codes were all given
- * taken out of the text, in one step (Undo puts them back). Lines written meanwhile are left as they are.
+ * The paragraph above a line of tags, the passage a tag written under it codes: the nearest before it at the top level
+ * with text of its own (not tags, not only links, as Notion's lists of linked pages are); null where there is none.
  */
-async function tagsToCodes(store: Doc, view: EditorView): Promise<void> {
-  const { ctx } = store.base;
-  if (store.tagging || !ctx.state || view.isDestroyed) return;
-  const lines = tagLines(view.state.doc);
-  if (!lines.length) return;
-  store.tagging = true;
-  store.codesShown = '';
-  store.base.tell();
-  try {
-    const codes = codesOf(ctx);
-    if (!codes.loaded) await codes.reload();
-    const given = new Map<string, string>();
-    const failed: string[] = [];
-    for (const label of distinctLabels(lines.flatMap((l) => l.tags))) {
-      const id = codeForTag(suggestions(codes.book, ctx.path).map((s) => s.code), label)?.id ?? (await newCode(ctx, codes, label, ctx.path));
-      if (id) given.set(tagKey(label), resolveCode(codes.book, id)?.id ?? id);
-      else failed.push(label);
+function paragraphAbove(doc: Node, before: number): { from: number; to: number } | null {
+  let found: { from: number; to: number } | null = null;
+  doc.forEach((node, pos) => {
+    if (pos >= before || !node.isTextblock || node.type.spec.code || node.type.name === 'heading' || !node.textContent.trim()) return;
+    if (plainParagraph(node) && tagsOfLine(node.textContent)) return;
+    let own = false;
+    node.forEach((c) => {
+      if (c.isText && c.text?.trim() && !c.marks.some((m) => m.type.name === 'link')) own = true;
+    });
+    if (own) found = { from: pos + 1, to: pos + node.nodeSize - 1 };
+  });
+  return found;
+}
+
+/**
+ * A tag taken out of its line, and the line with it where it was its only one, in one step (Undo puts it back): the
+ * tag of its name nearest where it was, as the text is now. Nothing where the document may not be changed.
+ */
+function removeTag(view: EditorView, label: string, near: number) {
+  if (view.isDestroyed || !view.editable) return;
+  let best: { l: TagLine; i: number; d: number } | null = null;
+  for (const l of tagLines(view.state.doc)) {
+    for (const [i, t] of l.tags.entries()) {
+      const d = Math.abs(tagRange(l, t).from - near);
+      if (tagKey(t.label) === tagKey(label) && (!best || d < best.d)) best = { l, i, d };
     }
-    const state = ctx.state;
-    if (!state || view.isDestroyed) return;
-    const had = new Set(store.base.collect(view.state.doc).filter((s) => s.mine && s.kind === 'coding' && s.about?.kind === 'document').map((s) => codeFor(codes, s.item)?.id ?? codeOf(s.item)));
-    const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
-    const set: Record<string, Json> = {};
-    for (const id of new Set(given.values())) {
-      if (had.has(id)) continue;
-      const item = newCoding(ctx, state.me, id, `../${name}`);
-      set[String(item.id)] = { item } as unknown as Json;
-    }
-    if (Object.keys(set).length) state.update({ set });
-    // The lines whose every tag is now a code, as the text is now, taken out from the last up.
-    const done = view.editable ? tagLines(view.state.doc).filter((l) => l.tags.every((t) => given.has(tagKey(t.label)))) : [];
-    if (done.length) {
-      const tr = view.state.tr;
-      for (const l of [...done].reverse()) tr.delete(l.pos, l.pos + l.size);
-      view.dispatch(tr.scrollIntoView());
-    }
-    // Said through Coding's own context: the base's may not.
-    const say = own(ctx);
-    const n = new Set(given.values()).size;
-    const what = `The document is coded with ${n} code${n === 1 ? '' : 's'} from its tags`;
-    if (failed.length) say.notify(`${what}; ${failed.map((l) => `“${l}”`).join(', ')} could not be made a code, so ${done.length ? 'the lines with them stay' : 'the tags stay'} in the text.`, 'warn');
-    else if (done.length) say.notify(`${what}, and the tags are out of the text (Undo puts them back).`);
-    else say.notify(`${what}. The tags stay in the text, which you may not change here.`);
-  } finally {
-    store.tagging = false;
-    store.codesShown = '';
-    store.base.tell();
   }
+  if (!best) return;
+  const { l, i } = best;
+  const tr = view.state.tr;
+  if (l.tags.length === 1) tr.delete(l.pos, l.pos + l.size);
+  // With what is after it up to the next, or, the last, from the end of the one before: the others as they were.
+  else if (i < l.tags.length - 1) tr.delete(tagRange(l, l.tags[i]!).from, tagRange(l, l.tags[i + 1]!).from);
+  else tr.delete(tagRange(l, l.tags[i - 1]!).to, tagRange(l, l.tags[i]!).to);
+  // Its own undo step: given once the code is (made), it may land beside another edit (0537).
+  view.dispatch(tr.setMeta(UNDO_STEP, true));
+}
+
+/** Where a tag's code was last given (the document as a whole, or the paragraph above): offered first the next time. */
+let tagPlace: 'document' | 'passage' = 'document';
+
+/**
+ * The code box for a tag in the text (`tag`, of `line`), opened with its name: the code chosen or made is given where
+ * chosen (the document as a whole, or the paragraph above), as yours, and the tag then taken out of the text. False
+ * where it cannot be opened (no room).
+ */
+function openTagCoding(store: Doc, view: EditorView, line: TagLine, tag: Tag, element: HTMLElement): boolean {
+  const { ctx } = store.base;
+  const room = ctx.state;
+  if (!room || view.isDestroyed) return false;
+  store.base.closeOpen();
+  const codes = codesOf(ctx);
+  const at = tagRange(line, tag);
+  const above = paragraphAbove(view.state.doc, line.pos);
+  const anchors = above ? { from: room.anchorAt(above.from, 1), to: room.anchorAt(above.to, -1) } : null;
+  const quote = above ? view.state.doc.textBetween(above.from, above.to, ' ') : '';
+  let place: 'document' | 'passage' = above ? tagPlace : 'document';
+  const show = () => {
+    store.tag = { ...at, passage: place === 'passage' ? above : null };
+    store.base.redrawNow();
+  };
+  show();
+  const r = element.getBoundingClientRect();
+  const closed = () => {
+    store.closeBox = null;
+    store.tag = null;
+    store.base.redrawNow();
+    store.base.tell();
+    if (!view.isDestroyed) view.focus();
+  };
+  store.closeBox = openCodeBox({
+    at: { left: r.left, top: r.top, bottom: r.bottom },
+    point: false,
+    whole: true,
+    initial: tag.label,
+    places: {
+      choices: [
+        { id: 'document', label: 'The document', title: 'The document as a whole' },
+        { id: 'passage', label: 'The paragraph above', title: above ? `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”` : 'There is no paragraph above this tag', disabled: !above },
+      ],
+      chosen: place,
+      change: (id) => {
+        place = id === 'passage' ? 'passage' : 'document';
+        show();
+      },
+    },
+    codes: () => suggestions(codes.book, ctx.path),
+    choose: (choice) => {
+      const where = place;
+      if (above) tagPlace = where;
+      closed();
+      void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label, ctx.path)).then((id) => {
+        const state = ctx.state;
+        if (!id || !state || view.isDestroyed) return;
+        if (where === 'passage' && anchors) {
+          const name = ctx.path.slice(ctx.path.lastIndexOf('/') + 1);
+          const item = newCoding(ctx, state.me, id, { source: `../${name}`, selector: [{ type: 'TextQuoteSelector', exact: quote }] });
+          state.update({ set: { [String(item.id)]: { item, ...anchors } as unknown as Json } });
+          store.base.tell();
+        } else if (!codeDocument(store, view, codes, id)) return;
+        removeTag(view, tag.label, at.from);
+      });
+    },
+    cancel: () => closed(),
+  });
+  store.base.tell();
+  return true;
 }
 
 /**
@@ -431,7 +510,7 @@ const CODE_ICON = 'M6.5 2.5 5 13.5M11 2.5 9.5 13.5M2.5 6h11M2 10.5h11';
 
 function editor(base: Store): KindEditor {
   const { ctx } = base;
-  const store: Doc = { base, coding: null, codingDocument: false, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), section: null, codesShown: '', tagging: false };
+  const store: Doc = { base, coding: null, codingDocument: false, closeBox: null, closeMenu: null, typing: false, hoverTag: null, hoverText: new Set(), section: null, codesShown: '', tag: null };
   const codes = codesOf(ctx);
   /** The passages pointed at in the text: drawn again only where that changed. */
   const hoverText = (keys: Set<string>) => {
@@ -449,6 +528,27 @@ function editor(base: Store): KindEditor {
     if (view && !view.isDestroyed) fn(view);
   };
   const who = (g: Group) => [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
+  let mountedView: EditorView | null = null;
+  /** A tag in the text clicked (not a selection made over it, nor a click with a key held): its code box (0584). */
+  const tagClicked = (e: MouseEvent) => {
+    const view = mountedView;
+    const element = e.target instanceof Element ? e.target.closest('.coding-hashtag') : null;
+    if (!view || view.isDestroyed || !(element instanceof HTMLElement) || e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!view.state.selection.empty) return;
+    base.safely('make a tag a code', undefined, () => {
+      const pos = view.posAtDOM(element, 0);
+      for (const l of tagLines(view.state.doc)) {
+        const t = l.tags.find((x) => {
+          const r = tagRange(l, x);
+          return r.from <= pos && pos <= r.to;
+        });
+        if (t) {
+          openTagCoding(store, view, l, t, element);
+          return;
+        }
+      }
+    });
+  };
   return {
     decorations: (doc) => {
       const size = doc.content.size;
@@ -473,11 +573,18 @@ function editor(base: Store): KindEditor {
           else if (to === from) decos.push(Decoration.widget(from, () => pin('--kuraa-code: var(--accent, #c08a00)'), { side: -1, key: 'pin:now', ignoreSelection: true }));
         }
       }
-      // Its #tags in the text (0584), where they can be made codes: each marked as one, quietly.
+      // Tags in the text (0584), where a code can be made of them: each marked, to be clicked; the one being made a code
+      // and, while chosen, the paragraph above it, shown meanwhile.
       if (room) {
         for (const l of tagLines(doc)) {
-          for (const t of l.tags) decos.push(Decoration.inline(l.pos + 1 + t.from, l.pos + 1 + t.to, { class: 'coding-hashtag', title: `A tag in the text: Make them codes, over the title, codes the document with “${t.label}”` }));
+          for (const t of l.tags) {
+            const { from, to } = tagRange(l, t);
+            const now = store.tag?.from === from;
+            decos.push(Decoration.inline(from, to, { class: `coding-hashtag${now ? ' annotations-now' : ''}`, title: `Make “${t.label}” a code` }));
+          }
         }
+        const passage = store.tag?.passage;
+        if (passage && passage.to <= size) decos.push(Decoration.inline(passage.from, passage.to, { class: 'annotations-now' }));
       }
       return decos;
     },
@@ -511,20 +618,17 @@ function editor(base: Store): KindEditor {
       },
       wants: (doc) => {
         const groups = documentGroups(store, codes, doc);
-        const tags = ctx.state ? tagLines(doc).length > 0 : false;
-        return { has: groups.length > 0 || store.codingDocument || tags, canBegin: !!ctx.state };
+        return { has: groups.length > 0 || store.codingDocument, canBegin: !!ctx.state };
       },
-      draw: (view, doc) => {
+      draw: (_view, doc) => {
         const section = store.section!;
         const groups = documentGroups(store, codes, doc);
         const showCodes = groups.length > 0 || store.codingDocument;
-        const lines = ctx.state ? tagLines(doc) : [];
-        const shown = JSON.stringify([showCodes, !!ctx.state, namesOf(ctx).version, groups.map((g) => [g.key, g.code?.label, g.code?.color, who(g)]), lines.map((l) => [l.pos, l.tags.map((t) => t.label)]), store.tagging, view.editable]);
+        const shown = JSON.stringify([showCodes, !!ctx.state, namesOf(ctx).version, groups.map((g) => [g.key, g.code?.label, g.code?.color, who(g)])]);
         if (shown === store.codesShown) return;
         store.codesShown = shown;
-        section.hidden = !showCodes && !lines.length;
+        section.hidden = !showCodes;
         section.replaceChildren();
-        if (lines.length) section.append(tagsRow(store, view, lines));
         if (!showCodes) return;
         section.append(el('span', { cls: 'coding-top-label', text: 'Coded' }));
         for (const g of groups) {
@@ -575,47 +679,15 @@ function editor(base: Store): KindEditor {
     mounted: (view) => {
       byView.set(view, store);
       codes.listeners.add(redraw);
+      mountedView = view;
+      view.dom.addEventListener('click', tagClicked);
     },
-    unmounted: () => codes.listeners.delete(redraw),
+    unmounted: () => {
+      codes.listeners.delete(redraw);
+      mountedView?.dom.removeEventListener('click', tagClicked);
+      mountedView = null;
+    },
   };
-}
-
-/** How many of a document's tags its row names before saying how many more. */
-const TAGS_NAMED = 8;
-
-/**
- * The row of a document's #tags in the text (0584), at the head of its codes under the title: each tag (pressed: its
- * line, in view), and Make them codes, which asks nothing more, as it is undone as easily (Undo, a chip's Remove).
- */
-function tagsRow(store: Doc, view: EditorView, lines: TagLine[]): HTMLElement {
-  const row = el('div', { cls: 'coding-top-tags', testid: 'document-tags' });
-  const labels = distinctLabels(lines.flatMap((l) => l.tags));
-  row.append(el('span', { cls: 'coding-top-label', text: 'Tags in the text' }));
-  for (const label of labels.slice(0, TAGS_NAMED)) {
-    const line = lines.find((l) => l.tags.some((t) => tagKey(t.label) === tagKey(label)))!;
-    const tag = el('button', { cls: 'coding-top-tag', testid: 'document-tag', title: `“${label}”: where it is in the text` }, `#${label}`);
-    tag.type = 'button';
-    tag.onclick = () => {
-      if (view.isDestroyed) return;
-      const at = Math.min(line.pos + 1, view.state.doc.content.size);
-      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)).scrollIntoView());
-      view.focus();
-    };
-    row.append(tag);
-  }
-  if (labels.length > TAGS_NAMED) row.append(el('span', { cls: 'coding-top-count', text: `${labels.length - TAGS_NAMED} more` }));
-  const make = el('button', {
-    cls: 'coding-top-make',
-    testid: 'document-tags-make',
-    title: view.editable
-      ? 'Code the document as a whole with each of these (a code made where there is none of its name), and take the tags out of the text'
-      : 'Code the document as a whole with each of these (a code made where there is none of its name); the text, which you may not change here, keeps them',
-  }, store.tagging ? 'Making codes…' : 'Make them codes');
-  make.type = 'button';
-  make.disabled = store.tagging;
-  make.onclick = () => void tagsToCodes(store, view);
-  row.append(make);
-  return row;
 }
 
 /** A point coded, as it is shown while pointed at: a pin between two characters, in its code's colour. */

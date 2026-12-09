@@ -137,4 +137,12 @@ describe('the code box', () => {
     expect(findCodes(all, 'zzz')).toEqual([]);
     expect(findCodes(all, '').length).toBe(4);
   });
+
+  it('finds a code by a tag’s name (0584): written otherwise, first; near it, last', () => {
+    const all = ['Coping strategy', 'Self-Care', 'Public spaces'].map((label, i) => ({ code: { id: `c${i}`, label } as Code, parents: [] }));
+    expect(findCodes(all, 'self care').map((x) => x.code.label)).toEqual(['Self-Care']);
+    expect(findCodes(all, 'coping strategies').map((x) => x.code.label)).toEqual(['Coping strategy']);
+    expect(findCodes(all, 'public space').map((x) => x.code.label)).toEqual(['Public spaces']);
+    expect(findCodes(all, 'copper')).toEqual([]);
+  });
 });

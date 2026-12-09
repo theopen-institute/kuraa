@@ -10,6 +10,7 @@
 // Esc, a space or another # in an empty box type what was typed as text (`#`,
 // `# `, `##`), so # is still typed as it always was, a heading's say.
 import type { Code } from '../codebook.js';
+import { tagKey } from '../tags.js';
 import type { ScreenBox } from '@kuraa-writer/annotations/contract';
 import { placeBy, type Placed } from '@kuraa-writer/feature-ui';
 
@@ -29,10 +30,26 @@ export interface CodeBoxOptions {
   point: boolean;
   /** For the document as a whole, not a passage. */
   whole?: boolean;
+  /** A name it opens with, chosen (typing replaces it): a tag's (0584). */
+  initial?: string;
+  /**
+   * Where the code is to be given, where that is to be chosen (0584: a tag's, the document as a whole or the paragraph
+   * above it): the places, the one chosen, and what to do when another is (⌥↑↓, or clicked).
+   */
+  places?: { choices: Place[]; chosen: string; change(id: string): void };
   /** A code chosen: one there is, or a new one by its name. */
   choose(choice: { id: string } | { label: string }): void;
   /** Closed with no code: what to type in its place, if anything (at the caret: what was typed after #, as text). */
   cancel(typed: string): void;
+}
+
+/** A place a code may be given, in the box's row of them. */
+export interface Place {
+  id: string;
+  label: string;
+  title: string;
+  /** Not to be chosen now (said by its title). */
+  disabled?: boolean;
 }
 
 const MAX = 7;
@@ -44,15 +61,26 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 };
 
-/** The codes found by what is typed: its exact name first, then those starting with it, then those with it anywhere. */
+/** Whether two names are near (0584): one begun as the other, but for its last few letters (`coping strategies`, `coping strategy`). */
+function near(a: string, b: string): boolean {
+  let n = 0;
+  while (n < a.length && n < b.length && a[n] === b[n]) n++;
+  return n >= 5 && n >= 0.75 * Math.min(a.length, b.length);
+}
+
+/**
+ * The codes found by what is typed: its name first (case, and `_`, `-` or spaces between words, aside), then those
+ * starting with it, then those with it anywhere, then those near it.
+ */
 export function findCodes(all: Suggestion[], typed: string): Suggestion[] {
   const wanted = typed.trim().toLowerCase();
   if (!wanted) return all.slice(0, MAX);
+  const key = tagKey(wanted);
   const rank = (s: Suggestion) => {
     const l = s.code.label.toLowerCase();
-    return l === wanted ? 0 : l.startsWith(wanted) ? 1 : l.split(/[\s/-]+/).some((w) => w.startsWith(wanted)) ? 2 : l.includes(wanted) ? 3 : 4;
+    return tagKey(l) === key ? 0 : l.startsWith(wanted) ? 1 : l.split(/[\s/-]+/).some((w) => w.startsWith(wanted)) ? 2 : l.includes(wanted) ? 3 : near(tagKey(l), key) ? 4 : 5;
   };
-  return all.map((s, i) => ({ s, r: rank(s), i })).filter((x) => x.r < 4).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, MAX).map((x) => x.s);
+  return all.map((s, i) => ({ s, r: rank(s), i })).filter((x) => x.r < 5).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, MAX).map((x) => x.s);
 }
 
 /** Open the box. Returns how to close it (with nothing chosen, nothing typed). */
@@ -73,7 +101,37 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   const list = el('div', 'coding-codebox-list');
   list.setAttribute('role', 'listbox');
   const hint = el('div', 'coding-codebox-hint');
-  box.append(row, list, hint);
+  // Where it is given, where that is chosen: a row of the places, above the name (0584).
+  const places = o.places ? el('div', 'coding-codebox-places') : null;
+  let place = o.places?.chosen ?? '';
+  const choosable = () => o.places?.choices.filter((c) => !c.disabled) ?? [];
+  const setPlace = (id: string) => {
+    if (id === place || !choosable().some((c) => c.id === id)) return;
+    place = id;
+    o.places!.change(id);
+    drawPlaces();
+  };
+  function drawPlaces() {
+    if (!places || !o.places) return;
+    places.replaceChildren(el('span', 'coding-codebox-places-label', 'Code'));
+    for (const c of o.places.choices) {
+      const b = el('button', `coding-codebox-place${c.id === place ? ' coding-selected' : ''}`, c.label);
+      b.type = 'button';
+      b.tabIndex = -1;
+      b.title = c.title;
+      b.disabled = !!c.disabled;
+      b.dataset.testid = `codebox-place:${c.id}`;
+      b.setAttribute('aria-pressed', String(c.id === place));
+      // Chosen with the mouse, the focus kept in the name (which, lost, would close the box).
+      b.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        setPlace(c.id);
+      });
+      places.append(b);
+    }
+  }
+  drawPlaces();
+  box.append(...(places ? [places] : []), row, list, hint);
 
   let done = false;
   /** The row chosen with ↑↓ (or by default: the code named exactly, else a new one), by its index in `rows`. */
@@ -102,7 +160,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   function draw() {
     const typed = input.value.trim();
     const found = findCodes(o.codes(), typed);
-    const exact = found.findIndex((s) => s.code.label.toLowerCase() === typed.toLowerCase());
+    const exact = found.findIndex((s) => tagKey(s.code.label) === tagKey(typed));
     rows = found.map((s) => ({ kind: 'code' as const, s }));
     if (typed && exact < 0) rows.push({ kind: 'new', label: typed });
     if (!moved || selected >= rows.length) selected = exact >= 0 ? exact : typed ? rows.length - 1 : -1;
@@ -130,6 +188,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
     hint.textContent = [
       now ? (now.kind === 'new' ? '↵ new code' : `↵ apply “${now.s.code.label}”`) : '',
       rows.some((r) => r.kind === 'code') ? 'Tab completes · ↑↓' : '',
+      choosable().length > 1 ? '⌥↑↓ where' : '',
       o.point && !input.value ? 'Space or Esc types #' : 'Esc',
     ].filter(Boolean).join(' · ');
   }
@@ -143,6 +202,12 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
     if (e.key === 'Enter') {
       e.preventDefault();
       choose(rows[selected]);
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.altKey && o.places) {
+      e.preventDefault();
+      const all = choosable();
+      const i = all.findIndex((c) => c.id === place);
+      const next = all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length];
+      if (next) setPlace(next.id);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!rows.length) return;
@@ -178,9 +243,11 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   };
 
   document.body.append(box);
+  if (o.initial) input.value = o.initial;
   draw();
   placed = placeBy(box, o.at);
   input.focus();
+  if (o.initial) input.select();
   window.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', onScroll);
   return () => cancel('');

@@ -413,7 +413,7 @@ linked, and opens that document rather than offering a copy.
   the note's text then the document's). From then on this computer keeps it in step.
 - **Link to a Zotero note…** in a Markdown document's ⋯ menu: a window over the page, an item found by
   a few words, then one of its notes (the document takes its text, asked first) or **A new note, made
-  from this document**, which the document is then linked to.
+  from this document**, which the document is then linked to. (No longer: [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md).)
 - **Tests**: the conversion's images (read with their keys and sizes, written back the same, one added
   here not sent), an image fetched through the redirect without the key and only one the note names,
   notes on their own listed apart, the stream (subscribed with the key, a library's new version told, made
@@ -502,7 +502,7 @@ renders. Only Pandoc Markdown documents (`.md`) may be linked. An R Markdown doc
 place in a note.
 
 **Linking.** From a document's ⋯ menu, **Link to a Zotero note…**: an item is chosen, then one of its
-notes, or **A new note**, made from the document. From the browsing panel (step 2), an item's note →
+notes, or **A new note**, made from the document (no longer in the menu: [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md)). From the browsing panel (step 2), an item's note →
 **Open in the workspace** makes a document linked to it, in the folder chosen. What linking shows
 before it is done:
 

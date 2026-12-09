@@ -10,14 +10,13 @@
 // common ones). Its host half imports the kit (`/host`, `/workspace`), References' contract and its own files (zod
 // built in). packages/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { contribute, definePage, offer, SHELL_CITING, SHELL_MENUS_2, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
+import { contribute, definePage, offer, SHELL_CITING, SHELL_SURFACES_2, SHELL_TABS_2, SHELL_VIEWS } from '@kuraa-writer/page-kit';
 import { SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import LibraryView from './LibraryView.vue';
 import NoteEditor from './NoteEditor.vue';
-import LinkDialog from './LinkDialog.vue';
 import ItemPage from './ItemPage.vue';
 import FilePage from './FilePage.vue';
-import { LINK_WINDOW, linkAsked, NOTE_WINDOW } from './store.js';
+import { NOTE_WINDOW } from './store.js';
 import { S } from './strings.js';
 import { quoteIn } from './quote.js';
 import { REFERENCE_SERVICE } from './contract.js';
@@ -56,31 +55,10 @@ export const libraryClient = definePage('library', (ctx) => {
         place: { layer: 'dialog' },
         mount: (element, surface) => drawn(NoteEditor, { ctx, surface })(element),
       }),
-      // Link to a Zotero note… (0177, step 3): from a document's ⋯ menu, an item and one of its notes, or a new note.
-      contribute(SHELL_SURFACES_2, {
-        id: LINK_WINDOW,
-        label: S.linkWindow,
-        about: 'document',
-        place: { layer: 'dialog' },
-        mount: (element, surface) => drawn(LinkDialog, { ctx, surface })(element),
-      }),
       // An item, whole, in the main area (0179): its row clicked in the Library.
       contribute(SHELL_TABS_2, { shows: 'page', id: 'item', label: S.itemPage, mount: (element, tab) => drawn(ItemPage, { ctx, tab })(element) }),
       // One of its files, a PDF or an image, in a tab of its own (0185): opened from the item's page, fetched only then.
       contribute(SHELL_TABS_2, { shows: 'page', id: 'file', label: S.filePage, mount: (element, tab) => drawn(FilePage, { ctx, tab })(element) }),
-      // A Markdown document linked to a note in Zotero, from its own menu (only where keys are added here).
-      contribute(SHELL_MENUS_2, {
-        documentMenu: (document) => (/\.(md|markdown)$/i.test(document.path)
-          ? [{
-              label: S.linkMenu,
-              testid: 'menu-link-note',
-              run: () => {
-                linkAsked.value = document.path;
-                ctx.window.open(LINK_WINDOW);
-              },
-            }]
-          : []),
-      }),
     ],
   };
 }, { navigation: true });

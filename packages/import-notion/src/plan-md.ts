@@ -10,6 +10,10 @@
 //   a row's page            its text, without the lines of its properties, which the CSV holds
 //   a row with no page      a document of its values and title alone
 //
+// Notion's newer exports name the folders without their ids (`Tasks/` beside `Tasks 1a2b…7f.csv`, a page's
+// pictures in `Plans/` beside `Plans 1a2b…7f.md`): such a folder is taken as the one named with the id, where no
+// other in the same place has its name.
+//
 // A page's text needs no conversion (it is Markdown): its links and files are
 // made Kuraa's (./md.ts).
 import { DOCUMENT_ID_FIELD, documentHref, newDocumentId, slugify } from '@kuraa-writer/feature-kit/workspace';
@@ -24,6 +28,8 @@ const isMdPage = (p: string) => extName(p) === '.md' && notionId(p) !== null;
 /** A database's CSV, and the folder its rows' pages are in: `Tasks 1a2b….csv` or `Tasks 1a2b…_all.csv`, `Tasks 1a2b…`. */
 const csvFolder = (p: string) => p.replace(/(_all)?\.csv$/i, '');
 const isCsv = (p: string) => extName(p) === '.csv' && notionId(`${csvFolder(p)}.csv`) !== null;
+/** A title without the links in it, as the CSV (`Ba’s words (https://…)`) and the page (`@Ba’s words`) say them. */
+const plainTitle = (t: string) => t.replace(/\s*\(https?:\/\/[^)\s]*\)/g, '').replace(/(^|\s)@(?=\S)/g, '$1').replace(/\s+/g, ' ').trim();
 
 export async function planMarkdownExport(input: PlanInput, newId: () => string = newDocumentId): Promise<PlanResult> {
   const unrooted = withoutExportRoot([...input.files.keys()]);
@@ -38,10 +44,22 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
   const dirs = new Set<string>();
   for (const p of paths) for (let d = dirName(p); d && !dirs.has(d); d = dirName(d)) dirs.add(d);
 
+  /** Whether one name in a folder, without its id, is no other's there: `Tasks` beside `Tasks 1a2b….md` and no other `Tasks …`. */
+  const onlyOne = (dir: string, name: string, from: string[]) => from.filter((p) => dirName(p) === dir && stripId(p) === name).length === 1;
+  /** The folder named as `named` is, else (Notion's newer exports) named so without its id, where no other has that name. */
+  const idless = (named: string, from: string[]): string | null => {
+    if (dirs.has(named)) return named;
+    const dir = dirName(named);
+    const bare = `${dir ? `${dir}/` : ''}${stripId(named)}`;
+    return dirs.has(bare) && notionId(bare) === null && onlyOne(dir, stripId(named), from) ? bare : null;
+  };
+
   // Databases, by the folder their rows are in: every row's CSV where there is one.
+  const csvs = paths.filter(isCsv).sort();
+  const csvNames = [...new Set(csvs.map(csvFolder))];
   const csvOf = new Map<string, string>();
-  for (const p of paths.filter(isCsv).sort()) {
-    const f = csvFolder(p);
+  for (const p of csvs) {
+    const f = idless(csvFolder(p), csvNames) ?? csvFolder(p);
     if (!csvOf.has(f) || /_all\.csv$/i.test(p)) csvOf.set(f, p);
   }
   const tables = new Map([...csvOf].map(([f, p]) => [f, readCsv(read(p))]));
@@ -56,12 +74,14 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
   }));
   const docIds = new Map(pages.map((p) => [p, newId()]));
 
-  /** The folder of what is in a page: beside it, named as it is (else one in the same place with its id). */
+  /** The folder of what is in a page: beside it, named as it is (else one in the same place with its id, else one named so without its id that no database has). */
   const folderOf = (page: string): string | null => {
     const same = page.slice(0, -'.md'.length);
-    if (dirs.has(same)) return same;
     const id = notionId(page);
-    return [...dirs].find((d) => dirName(d) === dirName(page) && notionId(d) === id) ?? null;
+    const found = [...dirs].find((d) => dirName(d) === dirName(page) && notionId(d) === id);
+    if (dirs.has(same) || found) return dirs.has(same) ? same : found!;
+    const bare = idless(same, pages.map((p) => p.slice(0, -'.md'.length)));
+    return bare && !csvOf.has(bare) ? bare : null;
   };
   const ownerOf = new Map<string, string>();
   for (const p of pages) {
@@ -150,10 +170,16 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       }
       return out;
     };
-    // Each row its page: the first not yet taken titled as it is, else named as it is (Notion shortens long names).
+    // Each row its page: the first not yet taken titled as it is, else named as it is (Notion shortens long names),
+    // else titled so with a link in it said as each says it (`Ba’s words (https://…)` in the CSV, `@Ba’s words` in the page).
     const unmatched = pagesIn(folder);
     const take = (title: string): string | null => {
-      const i = [unmatched.findIndex((p) => parsed.get(p)!.title === title), unmatched.findIndex((p) => stripId(p) === title), unmatched.findIndex((p) => title.startsWith(stripId(p)))].find((n) => n >= 0);
+      const i = [
+        unmatched.findIndex((p) => parsed.get(p)!.title === title),
+        unmatched.findIndex((p) => stripId(p) === title),
+        unmatched.findIndex((p) => title.startsWith(stripId(p))),
+        unmatched.findIndex((p) => plainTitle(parsed.get(p)!.title) === plainTitle(title)),
+      ].find((n) => n >= 0);
       return i === undefined ? null : unmatched.splice(i, 1)[0]!;
     };
     let nested = 0;
@@ -163,7 +189,7 @@ export async function planMarkdownExport(input: PlanInput, newId: () => string =
       const page = take(rowTitle);
       const planned: Planned = page
         ? planPage(page, headerOf(row))
-        : { kind: 'document', title: rowTitle, header: { [DOCUMENT_ID_FIELD]: newId(), ...headerOf(row) }, body: '', media: [] };
+        : { kind: 'document', title: plainTitle(rowTitle) || 'Untitled', header: { [DOCUMENT_ID_FIELD]: newId(), ...headerOf(row) }, body: '', media: [] };
       if (planned.kind === 'folder') nested++;
       items.push(planned);
     }

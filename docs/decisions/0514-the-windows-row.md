@@ -7,7 +7,7 @@
 > the green status icon clashes with the three window controls"*), and *"I like having the sidebar close widget at the
 > top rather than the bottom"*. Then: *"That looks good. Build that."*
 
-**Status: built.**
+**Status: built.** Revised by [0564](0564-the-row-only-with-tabs.md): the row's part over the page only while there are tabs, the people at the window's lower right and the sidebar's foot.
 
 ## Where it stood
 

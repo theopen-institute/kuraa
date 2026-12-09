@@ -1,14 +1,16 @@
 <script setup lang="ts">
-// The window's row (0514), along its top, above navigation and the panes. Over navigation's column: room for the window's
-// buttons where its title bar is drawn over the page (a Mac's), then what waits for the person (an update), quiet and
-// only while there is something, then the button that puts navigation away and shows it again. Over the panes, while
-// there is one: its Back and Forward and its tabs (where it has several), which are otherwise each pane's own. At the
-// right, who else has the open document open, and whose window this is where several people are signed in (0479).
+// The window's row (0514), along its top, while it has something to hold (0564). Over navigation's column: room for the
+// window's buttons where its title bar is drawn over the page (a Mac's), then what waits for the person (an update), quiet
+// and only while there is something, then the button that puts navigation away and shows it again. Over the panes, only
+// while the only pane has several tabs: its Back and Forward, its tabs and its document's ⋯; with one tab they are the
+// pane's own, in its top band, and the row is drawn `short`: its part over navigation's column alone, over the column's
+// top (or, navigation put away, over the panes' top left corner), the page running to the window's top beside it.
+// Who else has the document open is at the window's lower right (0564), and whose window it is at navigation's foot.
 // The window is dragged by what in it is not a control, and double-clicked to zoom (Tauri's `data-tauri-drag-region`,
 // where the window has its title bar over the page; elsewhere the attribute does nothing).
 // Where the window's buttons are not in it (a browser, Windows and Linux, a Mac's full screen), the row is beside
-// navigation, over the panes alone (`beside`): navigation's column runs to the window's top, the row's button that puts
-// it away first, before Back and Forward, and what waits for the person at the right.
+// navigation, over the panes alone (`beside`): navigation's column runs to the window's top, with its own button that
+// puts it away (0564); the row's button only shows it again, first, before Back and Forward.
 import { computed } from 'vue';
 import { APP_KEYS, keyLabel } from './keys.js';
 import type { PaneGroupApp, PaneView } from './PaneGroup.vue';
@@ -20,6 +22,8 @@ const props = defineProps<{
   buttons: boolean;
   /** Beside navigation, over the panes alone: no part over navigation's column. */
   beside?: boolean;
+  /** Its part over navigation alone, over the column's top or the panes' corner (0564): nothing over the panes. */
+  short?: boolean;
   /** Navigation's column, as wide as this (px), beside the row's part over it; null: none drawn beside it. */
   nav: number | null;
   /** The button that puts navigation away and shows it again, where the row has it: whether navigation is put away. */
@@ -28,33 +32,18 @@ const props = defineProps<{
   waiting: { label: string; title: string } | null;
   /** The only pane, where its Back, Forward and tabs are the row's. */
   pane: PaneView | null;
+  /** Its document's ⋯ (0564), where it shows one: whether its menu is open. */
+  menu: { open: boolean } | null;
   app: PaneGroupApp;
-  /** Who else has the open document open. */
-  others: { name: string; color: string }[];
-  /** Whose window this is, where several people are signed in (0479). */
-  person: { name: string; color: string } | null;
 }>();
-const emit = defineEmits<{ navigation: [hidden: boolean]; waiting: []; person: [] }>();
+const emit = defineEmits<{ navigation: [hidden: boolean]; waiting: []; menu: [e: MouseEvent] }>();
 
-/** A name's monogram: its first letter. */
-const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?';
-/** Dark or light letters, whichever reads on a colour (a person's, as `#rrggbb`; else light). */
-function ink(color: string): string {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim());
-  if (!m) return '#fff';
-  const [r, g, b] = m.slice(1).map((h) => {
-    const c = parseInt(h, 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1d1c1a' : '#fff';
-}
-const shownOthers = computed(() => props.others.slice(0, 4));
 const navTip = computed(() => `${props.navButton?.hidden ? S.app.showNavigation : S.app.hideNavigation} (${keyLabel(APP_KEYS.navigation)})`);
 </script>
 
 <template>
   <div
-    :class="['window-row', { 'window-row-nav': nav !== null }]"
+    :class="['window-row', { 'window-row-nav': nav !== null, 'window-row-short': short }]"
     :style="nav !== null ? { '--row-nav': `${nav}px` } : undefined"
     data-tauri-drag-region="deep"
     data-testid="window-row"
@@ -86,7 +75,7 @@ const navTip = computed(() => `${props.navButton?.hidden ? S.app.showNavigation 
         @click="emit('navigation', !navButton.hidden)"
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
     </div>
-    <div class="window-row-main" data-tauri-drag-region="deep">
+    <div v-if="!short" class="window-row-main" data-tauri-drag-region="deep">
       <button
         v-if="beside && navButton"
         type="button"
@@ -130,27 +119,18 @@ const navTip = computed(() => `${props.navButton?.hidden ? S.app.showNavigation 
         />
       </template>
       <span class="window-row-gap" />
+      <!-- Its document's ⋯ menu (DocumentMenu), at the row's right while the tabs are here (0564). -->
       <button
-        v-if="beside && waiting"
+        v-if="menu"
         type="button"
-        class="window-row-sign"
-        :title="waiting.title"
-        data-testid="window-waiting"
-        @click="emit('waiting')"
-      >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 4.75v5M5.75 7.75 8 10l2.25-2.25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-        {{ waiting.label }}
-      </button>
-      <span v-if="shownOthers.length" class="window-row-others" role="img" :aria-label="S.app.hereNow(others.map((o) => o.name))" :title="S.app.hereNow(others.map((o) => o.name))" data-testid="window-others">
-        <span v-for="(o, i) in shownOthers" :key="i" class="window-row-monogram" :style="{ background: o.color, color: ink(o.color) }">{{ initial(o.name) }}</span>
-      </span>
-      <template v-if="person">
-        <span v-if="shownOthers.length" class="window-row-divider" aria-hidden="true" />
-        <button type="button" class="window-row-person" :title="S.app.whoseWindow(person.name)" data-testid="window-person" @click="emit('person')">
-          <span class="window-row-monogram" :style="{ background: person.color, color: ink(person.color) }" aria-hidden="true">{{ initial(person.name) }}</span>
-          <span class="window-row-name">{{ person.name }}</span>
-        </button>
-      </template>
+        class="window-row-button window-row-menu"
+        :title="S.docMenu.title"
+        :aria-label="S.docMenu.label"
+        aria-haspopup="menu"
+        :aria-expanded="menu.open"
+        data-testid="document-menu-button"
+        @click="(e) => emit('menu', e)"
+      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><g fill="currentColor"><circle cx="3.5" cy="8" r="1.25" /><circle cx="8" cy="8" r="1.25" /><circle cx="12.5" cy="8" r="1.25" /></g></svg></button>
     </div>
   </div>
 </template>

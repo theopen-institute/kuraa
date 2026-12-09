@@ -3,7 +3,7 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
@@ -532,6 +532,8 @@ const navApp: NavigationApp = {
   navigationHidden: () => navHidden.value,
   navigationKeys: () => APP_KEYS.navigation,
   navigationButton: () => rowNavButton.value,
+  person: () => (severalSignedIn.value ? { name: settings.value.name || S.common.anonymous, color: settings.value.color } : null),
+  showPerson: () => openSettings('you'),
   search: () => {
     const s = fh.search.value?.spec;
     return s ? { placeholder: s.placeholder, hint: s.hint, keys: fh.commands.value.find((c) => c.search)?.keys, empty: s.empty } : null;
@@ -1523,10 +1525,23 @@ const rowButtons = computed(() => overlay.value && !fullScreen.value);
  * window's top instead, and the row is drawn at the top of the centre column (WindowRow's `beside`).
  */
 const rowBeside = computed(() => rowShown.value && !compact.value && !rowButtons.value);
-/** Navigation's button is the row's, over its column, where the row is drawn whole (0514). */
-const rowNavButton = computed(() => rowShown.value && !compact.value && !!layoutMount.value && !navAway.value);
-/** The only pane, where its Back, Forward and tabs are the row's. */
-const rowPane = computed(() => (rowShown.value && !compact.value && !oneAtATime.value && treeViews.value.length === 1 ? treeViews.value[0]! : null));
+/** The only pane, where its Back, Forward and tabs are the row's: while it has several tabs (0564). */
+const rowPane = computed(() => (rowShown.value && !compact.value && !oneAtATime.value && treeViews.value.length === 1 && treeViews.value[0]!.tabsShown ? treeViews.value[0]! : null));
+/** Navigation drawn, to be put away (not with no layout, nor gone away: 0466). */
+const navDrawable = computed(() => !!layoutMount.value && !navAway.value);
+/**
+ * The row's part over the panes is drawn only while it holds something (0564): the only pane's tabs, with its Back,
+ * Forward and ⋯. Else, where the window's buttons are over the page, the row is `short`, its part over navigation alone,
+ * over the column's top, or over the panes' corner while navigation is put away; with no window's buttons, none at all,
+ * but the button that shows navigation again over the corner while it is put away. A phone's width keeps it whole (0294).
+ */
+const rowShort = computed(() => rowShown.value && !compact.value && !rowPane.value && navDrawable.value && (rowButtons.value || navHidden.value));
+/** The row along the window's top, or over the centre column (`beside`), whole. */
+const rowWhole = computed(() => rowShown.value && !rowShort.value && (!rowBeside.value || !!rowPane.value));
+/** The short row over the panes' corner, not over navigation's column (put away). */
+const rowOverPanes = computed(() => rowShort.value && navHidden.value);
+/** Navigation's button is the row's, over its column, where the row has a part over it (0514): none of its own. */
+const rowNavButton = computed(() => rowShown.value && !compact.value && navDrawable.value && !rowBeside.value);
 /** Who else has the open document open, each once, with their colour. */
 const rowOthers = computed(() => {
   const seen = new Set<string>();
@@ -1543,17 +1558,71 @@ const rowWaiting = computed(() => {
   if (!w) return null;
   return w.kind === 'ready' ? { label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
 });
+/** The only pane's document, where the row has its ⋯ (0564): whether its menu is open. */
+const rowMenu = computed(() => {
+  const v = rowPane.value;
+  return v && v.path && v.type && !v.mismatch && !editingSettings.value && !v.pane.viewing ? { open: v.active && !!docMenu.value } : null;
+});
 /** What the row shows, wherever it is drawn. */
 const rowProps = computed(() => ({
   buttons: rowButtons.value,
-  nav: !rowBeside.value && layoutMount.value && !navAway.value && !navHidden.value && !navDrawer.value ? navDrawn.value : null,
-  navButton: rowNavButton.value ? { hidden: navHidden.value } : null,
-  waiting: rowWaiting.value,
+  nav: !rowBeside.value && !rowOverPanes.value && navDrawable.value && !navHidden.value && !navDrawer.value ? navDrawn.value : null,
+  // Where it has navigation's part, its button; beside navigation (0564), only the one that shows it again.
+  navButton: rowShown.value && !compact.value && navDrawable.value && (!rowBeside.value || navHidden.value) ? { hidden: navHidden.value } : null,
+  // Beside navigation, at the window's lower right instead (0564).
+  waiting: rowBeside.value ? null : rowWaiting.value,
   pane: rowPane.value,
+  menu: rowMenu.value,
   app: paneApp,
-  others: rowOthers.value,
-  person: severalSignedIn.value ? { name: settings.value.name || S.common.anonymous, color: settings.value.color } : null,
 }));
+/** A name's monogram: its first letter. */
+const initialOf = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?';
+/** Dark or light letters, whichever reads on a colour (a person's, as `#rrggbb`; else light). */
+function inkOn(color: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim());
+  if (!m) return '#fff';
+  const [r, g, b] = m.slice(1).map((h) => {
+    const c = parseInt(h, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1d1c1a' : '#fff';
+}
+/** At the window's lower right (0564): who else has the open document open; and, with no row over navigation, what waits. */
+const cornerWaiting = computed(() => (rowBeside.value ? rowWaiting.value : null));
+const cornerShown = computed(() => !pageAlone.value && !compact.value && (rowOthers.value.length > 0 || !!cornerWaiting.value));
+/** How far the short row over the panes' corner reaches into them (px), for what is drawn at their top to clear it. */
+const rowOver = ref(0);
+const shortRowEl = ref<{ $el: HTMLElement } | null>(null);
+{
+  let seen: ResizeObserver | null = null;
+  const measure = () => {
+    const el = shortRowEl.value?.$el;
+    const area = panesArea.value;
+    rowOver.value = el && area && rowOverPanes.value ? Math.max(0, Math.ceil(el.getBoundingClientRect().right - area.getBoundingClientRect().left)) : 0;
+  };
+  watch([shortRowEl, rowOverPanes, navDrawn, panesArea], () => {
+    seen?.disconnect();
+    seen = null;
+    void nextTick(measure);
+    const el = shortRowEl.value?.$el;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      seen = new ResizeObserver(measure);
+      seen.observe(el);
+    }
+  });
+  onBeforeUnmount(() => seen?.disconnect());
+}
+/** The pane at the panes' top left, under the short row there (0564): its top band clear of it. */
+const cornerPane = computed(() => {
+  if (!rowOverPanes.value) return null;
+  const at = Object.entries(placed.value.groups).find(([id, r]) => r.x === 0 && r.y === 0 && id !== layout.value.peek?.group);
+  return at?.[0] ?? null;
+});
+/** The panes along the window's top with no row over them (0564), where it is dragged by what in their bands is not a control. */
+const topPanes = computed(() => {
+  if (!rowShort.value || !rowButtons.value) return new Set<string>();
+  return new Set(Object.entries(placed.value.groups).filter(([, r]) => r.y === 0).map(([id]) => id));
+});
 // A page that draws its row says so to the app (bridge.ts): its title bar's stand-in, a strip to drag it by, goes.
 watchEffect(() => {
   if (overlay.value) document.documentElement.toggleAttribute('data-window-row', rowShown.value);
@@ -1667,18 +1736,18 @@ const paneApp: PaneGroupApp = {
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open
 // one, and of the workspace (its name, its id: 0379).
-watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, rowNavButton], () => navEvents.layout.tell());
+watch([workspaceTitle, connection, views, fh.panelButtons, fh.search, () => fileActions.value?.newMenuOpen, ready, hub, chosen, navHidden, newDocumentFolder, mayMake.here, rowNavButton, severalSignedIn, () => settings.value.name, () => settings.value.color], () => navEvents.layout.tell());
 watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () => workspace.value?.name, () => navApp.workspace().id], () => navEvents.files.tell());
 </script>
 
 <template>
   <div :class="['app', { 'page-alone': pageAlone }]">
     <WindowRow
-      v-if="rowShown && !rowBeside"
+      v-if="rowWhole && !rowBeside"
       v-bind="rowProps"
       @navigation="setNavHidden"
       @waiting="sayWaiting"
-      @person="openSettings('you')"
+      @menu="openDocMenu"
     />
     <!-- Whose window this is, where several people are signed in, each in a window of their own (0479): their colour (in the window's row instead where it is drawn, 0514). -->
     <div v-if="severalSignedIn && !rowShown" class="person-band" :style="{ background: settings.color }" :title="settings.name" data-testid="person-band" />
@@ -1699,8 +1768,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
-      :class="['panes', { 'side-open': !!sidePanel, 'edge-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
-      :style="navStyle"
+      :class="['panes', { 'row-short': rowShort && !rowOverPanes, 'side-open': !!sidePanel, 'edge-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
+      :style="[navStyle, { '--row-over': `${rowOver}px` }]"
     >
       <!-- Navigation (0087): the layout in use draws it here; with none that gives it, the core's menu at the upper left. -->
       <!-- A click in it closes a peek over the page first (0490), so that what it opens is the page's; a drag from it does not. -->
@@ -1719,8 +1788,18 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         @done="navWidthDone"
       />
       <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
+      <!-- The window's row, short (0564): its part over navigation alone, over the column's top, or over the panes' top left
+           while navigation is put away; the page beside it running to the window's top. -->
+      <WindowRow
+        v-if="rowShort"
+        ref="shortRowEl"
+        v-bind="rowProps"
+        short
+        @navigation="setNavHidden"
+        @waiting="sayWaiting"
+      />
       <button
-        v-if="layoutMount && !navAway && navHidden && !rowNavButton"
+        v-if="layoutMount && !navAway && navHidden && !(rowShown && !compact)"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1740,12 +1819,12 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
 
       <main class="pane pane-centre">
         <WindowRow
-          v-if="rowBeside"
+          v-if="rowWhole && rowBeside"
           v-bind="rowProps"
           beside
           @navigation="setNavHidden"
           @waiting="sayWaiting"
-          @person="openSettings('you')"
+          @menu="openDocMenu"
         />
         <div v-if="hub && chosen === null && hubKnown" class="empty">
           <div class="no-workspace" data-testid="no-workspace">
@@ -1762,7 +1841,17 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         </div>
         <!-- The panes (0178): each where the layout places it, its tabs along its top; drawn in the order they were made, so one's moving in the tree never draws it again. -->
         <div v-else ref="panesArea" class="panes-area" data-testid="panes">
-          <PaneGroup v-for="v in treeViews" :key="v.id" :v="v" :count="treeViews.length" :app="paneApp" :in-row="v.id === rowPane?.id" />
+          <PaneGroup
+            v-for="v in treeViews"
+            :key="v.id"
+            :v="v"
+            :count="treeViews.length"
+            :app="paneApp"
+            :in-row="v.id === rowPane?.id"
+            :steady="rowShown && !compact && treeViews.length === 1"
+            :corner="v.id === cornerPane"
+            :window-top="topPanes.has(v.id)"
+          />
           <PaneDivider
             v-for="d in placed.dividers"
             :key="`${d.at.join('.')}:${d.index}`"
@@ -1819,6 +1908,32 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
               <PaneGroup :v="peekView" :count="1" :app="paneApp" />
             </div>
           </div>
+        </div>
+        <!-- At the window's lower right (0564; in the window's row before, 0514): who else has the open document open, by
+             their monograms in their colours, overlapping a little; and, where the row is not over navigation, what waits
+             for you (an update), pressed, said again. -->
+        <div v-if="cornerShown" class="window-corner">
+          <button
+            v-if="cornerWaiting"
+            type="button"
+            class="window-row-sign"
+            :title="cornerWaiting.title"
+            data-testid="window-waiting"
+            @click="sayWaiting"
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 4.75v5M5.75 7.75 8 10l2.25-2.25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            {{ cornerWaiting.label }}
+          </button>
+          <span
+            v-if="rowOthers.length"
+            class="window-others"
+            role="img"
+            :aria-label="S.app.hereNow(rowOthers.map((o) => o.name))"
+            :title="S.app.hereNow(rowOthers.map((o) => o.name))"
+            data-testid="window-others"
+          >
+            <span v-for="(o, i) in rowOthers.slice(0, 4)" :key="i" class="window-monogram" :style="{ background: o.color, color: inkOn(o.color) }">{{ initialOf(o.name) }}</span>
+          </span>
         </div>
       </main>
 

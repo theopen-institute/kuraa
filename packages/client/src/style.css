@@ -170,8 +170,11 @@ pre { font-weight: var(--mono-weight); }
 .person-band { flex: none; height: 3px; }
 /* The window's row (0514): along its top, its part over navigation's column in the column's colour, the rest in the
    page's. Where the window's title bar is over the page (a Mac's), its buttons sit at the row's left, in room left for
-   them (desktop.rs puts them 16px in, three of them 54px wide). Nothing in it is chosen as text. */
-.window-row { flex: none; display: flex; height: 44px; background: var(--surface); border-bottom: 1px solid var(--border); user-select: none; -webkit-user-select: none; }
+   them (desktop.rs puts them 16px in, three of them 54px wide). Nothing in it is chosen as text. --row-h: its height,
+   which the panes' top bands match, so that what is in them is on its line (0564). */
+.app { --row-h: 44px; }
+@media (pointer: coarse) { .app { --row-h: 52px; } }
+.window-row { flex: none; display: flex; height: var(--row-h); background: var(--surface); border-bottom: 1px solid var(--border); user-select: none; -webkit-user-select: none; }
 .window-row-start { display: flex; align-items: center; gap: var(--sp-6); flex: none; box-sizing: border-box; min-width: 0; padding: 0 var(--sp-8); }
 .window-row-nav .window-row-start { width: var(--row-nav); background: var(--panel); border-right: 1px solid var(--border); }
 .window-row-buttons { flex: none; width: 62px; }
@@ -185,16 +188,23 @@ pre { font-weight: var(--mono-weight); }
 .window-row-history { display: flex; gap: var(--sp-2); flex: none; }
 .window-row-gap { flex: 1; align-self: stretch; min-width: var(--sp-12); }
 @media (hover: hover) {
-  .window-row-button:hover:not(:disabled), .window-row-sign:hover, .window-row-person:hover { background: var(--selected); color: var(--text); }
+  .window-row-button:hover:not(:disabled), .window-row-sign:hover { background: var(--selected); color: var(--text); }
 }
-.window-row-button:active:not(:disabled), .window-row-person:active { background: var(--selected); color: var(--text); }
-/* Who else is here, overlapping a little; whose window this is, after a line. */
-.window-row-others { display: flex; flex: none; }
-.window-row-monogram { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-11); font-weight: 600; line-height: 1; box-shadow: 0 0 0 2px var(--surface); }
-.window-row-others .window-row-monogram + .window-row-monogram { margin-left: calc(-1 * var(--sp-6)); }
-.window-row-divider { flex: none; width: 1px; height: 20px; margin: 0 var(--sp-6); background: var(--border); }
-.window-row-person { display: flex; align-items: center; gap: var(--sp-6); flex: none; height: 30px; padding: 0 var(--sp-8) 0 var(--sp-3); border: 0; border-radius: var(--r-10); background: none; color: var(--text); font-size: var(--fs-13); font-weight: 500; }
-.window-row-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.window-row-button:active:not(:disabled) { background: var(--selected); color: var(--text); }
+.window-row-menu[aria-expanded='true'] { background: var(--selected); color: var(--text); }
+/* The row short (0564), with nothing over the panes: its part over navigation alone, over the column's top (the column's
+   content moved down clear of it), or, navigation put away, over the panes' top left corner, with nothing behind it but
+   the page's band. No line under it: the page beside it runs to the window's top. */
+.window-row-short { position: absolute; top: 0; left: 0; z-index: 25; background: none; border-bottom: 0; }
+.window-row-short.window-row-nav .window-row-start { border-right: 0; }
+.window-row-short:not(.window-row-nav) .window-row-start { padding-right: var(--sp-4); }
+.panes.row-short > .layout-area > * { box-sizing: border-box; padding-top: var(--row-h); }
+/* At the window's lower right (0564): who else is here, overlapping a little; with no row over navigation, what waits. */
+.window-corner { position: absolute; right: var(--sp-16); bottom: var(--sp-12); z-index: 17; display: flex; align-items: center; gap: var(--sp-8); pointer-events: none; }
+.window-corner > * { pointer-events: auto; }
+.window-others { display: flex; flex: none; }
+.window-monogram { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-11); font-weight: 600; line-height: 1; box-shadow: 0 0 0 2px var(--surface); }
+.window-others .window-monogram + .window-monogram { margin-left: calc(-1 * var(--sp-6)); }
 /* The only pane's tabs (0178), in the row: quiet, rounded, the one shown marked; no strip of their own under them. */
 .window-row .tab-strip { flex: 0 1 auto; align-items: center; min-width: 0; height: 100%; margin-left: var(--sp-4); background: none; border: 0; }
 .window-row .tab-strip-tabs { align-items: center; gap: var(--sp-4); }
@@ -308,7 +318,7 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 /* Dragging to move: the folder it would land in, and the thing being moved. */
 /* A row's buttons show on hover, and while it has the keyboard's focus (not every folder around it). */
 
-.pane-centre { display: flex; flex-direction: column; background: var(--surface); overflow: hidden; }
+.pane-centre { position: relative; display: flex; flex-direction: column; background: var(--surface); overflow: hidden; }
 /* The main area's panes (0178): each placed by the layout, as shares of the area; the dividers between, over their edges. */
 .panes-area { position: relative; flex: 1; min-height: 0; }
 .pane-group { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; box-sizing: border-box; container-type: inline-size; }
@@ -393,6 +403,8 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
    frame's `top()`); clear of Back and Forward (`--format-bar-start`, read by what is put there), below the document's
    crumbs, and faded while the page is alone, as they are. */
 .format-bar-place { flex: none; }
+/* The bar in the pane's top band as tall as the window's row, its buttons on the line of Back, Forward and ⋯ (0564). */
+.format-bar-place:has(> *) { display: flex; flex-direction: column; justify-content: center; min-height: var(--row-h); }
 .pane-history ~ .centre-stack > .format-bar-place { --format-bar-start: var(--sp-76); }
 .centre-stack:has(> .document-crumbs) > .format-bar-place:has(> *) { margin-top: 38px; border-top: 1px solid var(--border); }
 .app.page-alone .format-bar-place { opacity: 0; transition: opacity 0.2s; }
@@ -1132,9 +1144,10 @@ button.device-tag:disabled { cursor: progress; }
 .document-menu-button:hover, .document-menu-button[aria-expanded='true'] { color: var(--text); background: var(--selected); border-color: var(--border); }
 /* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
 .document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: baseline; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-2) var(--sp-6); margin-left: -6px; border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14); }
-/* Back and forward in the tab (0192), at its top left, opposite the ⋯; there only while there is somewhere to go. */
+/* Back and forward in the tab (0192), at its top left, opposite the ⋯: the only pane's always (0564), else while there is somewhere to go. */
 .pane-history { position: absolute; top: 8px; left: 10px; z-index: 16; display: flex; gap: var(--sp-2); }
-.pane-history button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-18); line-height: 1; }
+.pane-history button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); }
+.pane-history button svg { display: block; }
 .pane-history button:hover:not(:disabled), .pane-history button:focus-visible { color: var(--text); background: var(--selected); border-color: var(--border); }
 .pane-history button:disabled { opacity: 0.35; cursor: default; }
 /* A folder's view or a page under them: moved over, clear of them. */
@@ -1151,6 +1164,14 @@ button.device-tag:disabled { cursor: progress; }
   .pane-history ~ .centre-stack .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px); }
   .pane-history ~ .centre-stack > .format-bar-place { --format-bar-start: var(--clear-of-history); }
 }
+/* The pane at the panes' top left, under the short row there while navigation is put away (0564): what is at its top
+   clear of the row, by how far it reaches into the panes (--row-over, set on .panes); a view of a folder, a page or a
+   file below it. */
+.pane-group.under-row .pane-history { left: calc(var(--row-over, 0px) + 2px); }
+.pane-group.under-row > .tab-strip { padding-left: var(--row-over, 0px); }
+.pane-group.under-row .document-crumbs { left: calc(var(--row-over, 0px) + 76px); }
+.pane-group.under-row .centre-stack > .format-bar-place { --format-bar-start: calc(var(--row-over, 0px) + var(--sp-76)); }
+.pane-group.under-row:not(.tabs-shown) > .pane-body > :is(.folder-view-pane, .shown-file-pane, .pane-empty) { margin-top: var(--row-h); }
 .app.page-alone .pane-history { opacity: 0; transition: opacity 0.2s; }
 .app.page-alone .pane-history:hover, .app.page-alone .pane-history:focus-within { opacity: 1; }
 .document-crumb { border: 0; background: none; padding: 0; font: inherit; color: var(--muted); cursor: pointer; }

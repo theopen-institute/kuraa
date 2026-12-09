@@ -161,7 +161,7 @@ export interface NavigationRegion {
    */
   workspace(): { name: string; open: boolean; menu: boolean; id?: string };
   connection(): ConnectionInfo;
-  /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden() or navigationButton() change. Returns how to stop. */
+  /** Be told when the workspace, its connection, the views, the surfaces' buttons, navigationHidden(), navigationButton() or person() change. Returns how to stop. */
   onChange(fn: () => void): () => void;
   /**
    * The core's menu of workspaces (switch, add, sync, Settings), under an element; `more`, navigation's own items,
@@ -255,6 +255,15 @@ export interface NavigationRegion {
    * @since shell.surfaces 2.1
    */
   navigationButton?(): boolean;
+  /**
+   * Whose window this is, where several people are signed in on this computer, each in a window of their own (0479):
+   * their name and colour, for navigation to show at its foot (0564); null where only one is. `onChange` says when it
+   * changes. Absent, a core that does not say.
+   * @since shell.surfaces 2.2
+   */
+  person?(): { name: string; color: string } | null;
+  /** Their settings opened (Settings › You), as the person shown is pressed. @since shell.surfaces 2.2 */
+  showPerson?(): void;
 }
 
 /**

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One of the main area's panes (0178, App.vue's): where the layout places it, its tabs along its top (in the window's
-// row while it is the only one, with its Back and Forward: 0514), and what its tab shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.document-surface`, Kuraa's
+// row while it is the only one and has several, with its Back, Forward and ⋯: 0514, 0564), and what its tab shown shows (a document, drawn by the surface that opens it: 0423 §3, `shell.document-surface`, Kuraa's
 // editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
 // page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
@@ -122,8 +122,14 @@ const props = defineProps<{
   /** How many panes there are. */
   count: number;
   app: PaneGroupApp;
-  /** Its Back, Forward and tabs drawn in the window's row instead (0514: the only pane). */
+  /** Its Back, Forward, tabs and ⋯ drawn in the window's row instead (0514, 0564: the only pane, with several tabs). */
   inRow?: boolean;
+  /** Its Back and Forward always drawn, greyed where there is nowhere to go (0564: the only pane, in its top band). */
+  steady?: boolean;
+  /** At the panes' top left, under the window's row there (0564): its top band clear of it (`--row-over`). */
+  corner?: boolean;
+  /** At the window's top with no row over it (0564): dragged by what in its top band is not a control. */
+  windowTop?: boolean;
 }>();
 
 /** Its grip made to drag the pane by (0489), while it is drawn. */
@@ -142,7 +148,7 @@ onBeforeUnmount(() => gripDown?.());
 
 <template>
   <section
-    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow }]"
+    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow, 'under-row': corner, 'window-top': windowTop }]"
     :style="app.paneStyle(v.id)"
     data-testid="pane"
     :data-group="v.id"
@@ -154,6 +160,7 @@ onBeforeUnmount(() => gripDown?.());
     <TabStrip
       v-if="!inRow"
       v-show="v.tabsShown"
+      :data-tauri-drag-region="windowTop ? 'deep' : undefined"
       :group="v.id"
       :tabs="app.shownTabs(v.id)"
       :shown="v.tab?.id ?? null"
@@ -193,10 +200,16 @@ onBeforeUnmount(() => gripDown?.());
           @click="app.closePane(v.id)"
         >×</button>
       </template>
-      <!-- Back and forward in its tab (0192), at its top left, while there is somewhere to go (in the window's row instead, 0514). -->
-      <nav v-if="(v.back || v.forward) && !v.pane.viewing && !inRow" class="pane-history" :aria-label="S.panes.history" data-testid="pane-history">
-        <button type="button" :disabled="!v.back" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="app.goTab(-1, v.id)">‹</button>
-        <button type="button" :disabled="!v.forward" :title="`${S.panes.forward} (${keyLabel(APP_KEYS.forward)})`" :aria-label="S.panes.forward" data-testid="pane-forward" @click="app.goTab(1, v.id)">›</button>
+      <!-- Back and forward in its tab (0192), at its top left: the only pane's always (0564), greyed where there is nowhere
+           to go and while a past version is shown; with several panes, while there is somewhere to go (in the window's row
+           instead while it has the tabs, 0514). -->
+      <nav v-if="!inRow && (steady || ((v.back || v.forward) && !v.pane.viewing))" class="pane-history" :aria-label="S.panes.history" data-testid="pane-history">
+        <button type="button" :disabled="!v.back || !!v.pane.viewing" :title="`${S.panes.back} (${keyLabel(APP_KEYS.back)})`" :aria-label="S.panes.back" data-testid="pane-back" @click="app.goTab(-1, v.id)">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
+        <button type="button" :disabled="!v.forward || !!v.pane.viewing" :title="`${S.panes.forward} (${keyLabel(APP_KEYS.forward)})`" :aria-label="S.panes.forward" data-testid="pane-forward" @click="app.goTab(1, v.id)">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        </button>
       </nav>
       <!-- A folder, in a view of a component's (0096: a corkboard, an outline). -->
       <div v-if="v.tab?.kind === 'folder' && app.ready && v.folderMount" class="folder-view-pane" @scroll.capture="(e) => app.folderScrolled(v.id, e)">
@@ -243,9 +256,9 @@ onBeforeUnmount(() => gripDown?.());
             <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" @click="app.showFolder(c.path)">{{ c.name }}</button>
           </template>
         </nav>
-        <!-- The document's ⋯ menu: what to do with it (DocumentMenu). -->
+        <!-- The document's ⋯ menu: what to do with it (DocumentMenu); in the window's row while that has the tabs (0564). -->
         <button
-          v-if="!v.pane.viewing"
+          v-if="!v.pane.viewing && !inRow"
           type="button"
           class="document-menu-button"
           :title="S.docMenu.title"
@@ -256,7 +269,7 @@ onBeforeUnmount(() => gripDown?.());
           @click="app.openDocMenu"
         >⋯</button>
         <!-- The formatting bar's place (0396): the pane's top band, over the editor, which puts its bar here. -->
-        <div v-show="!v.pane.viewing" class="format-bar-place" />
+        <div v-show="!v.pane.viewing" class="format-bar-place" :data-tauri-drag-region="windowTop ? 'deep' : undefined" />
         <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
           <AccessBar v-if="v.access" :access="v.access" @show="app.showNotKept" />
           <LinkBar v-if="app.linkOf(v.path)" :link="app.linkOf(v.path)!" :act="(what) => app.linkAct(v.path!, what)" :show="(at, how) => app.showPage(at.feature, at.page, at.arg, { in: how })" />

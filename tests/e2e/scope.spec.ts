@@ -1,5 +1,5 @@
 // Scope (0417 §10, step 5a): a device's features switched in Settings › Host, kept by the hub where the page is
-// its owner's, else by the browser (one browser's choice not another's); a person's in Settings › Components › You, on
+// its owner's, else by the browser (one browser's choice not another's); a person's in Settings › Components, on
 // for you with no workspace open too; neither listed for a workspace to switch.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -75,6 +75,8 @@ test('Settings › Host: its features this device runs, each with its settings h
     // step 3); not among what the workspace decides.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('show:all').click();
+    // Among the app's own (0585, step 4: its manifest's category), folded at the foot of All.
+    await page.getByTestId('group-toggle:system').click();
     await expect(page.getByTestId('status-notifications')).toHaveText('Off for this device');
     await page.getByTestId('show:device').click();
     await expect(page.getByTestId('feature-this-device-notifications')).not.toBeChecked();
@@ -139,7 +141,7 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await expect(page.getByTestId('theme-editor')).toHaveCount(0);
     await expect(page.getByTestId('settings-theme')).toBeVisible();
 
-    // Off for you, in Components › You decide: no longer offered.
+    // Off for you, in Components, under For you: no longer offered.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('show:you').click();
     const mine = page.getByTestId('feature-person-theme-editor');

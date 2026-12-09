@@ -8,6 +8,7 @@
     "label": "Kokoro",
     "description": "Natural voices that read aloud on this computer: nothing is sent away. Downloaded when you first ask for them.",
     "scope": "person",
+    "category": "reading-aloud",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

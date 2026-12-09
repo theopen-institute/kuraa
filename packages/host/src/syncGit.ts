@@ -59,8 +59,8 @@ export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Log
     const r = await go(given ? { ...o, login: given } : o);
     if (r.ok || !site || !ASKS_SIGN_IN.test(r.said)) return r;
     const how = given
-      ? `${shownSite(site)} refused the token Kuraa has for it: give a new one (Settings › Components › You, Personal backup).`
-      : `${shownSite(site)} asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › You, Personal backup), or on the computer of yours that has one, leave its Use on all my computers on.`;
+      ? `${shownSite(site)} refused the token Kuraa has for it: give a new one (Settings › Components › Personal backup).`
+      : `${shownSite(site)} asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › Personal backup), or on the computer of yours that has one, leave its Use on all my computers on.`;
     return { ...r, said: `${r.said}\n${how}`, hint: how };
   }
   return {

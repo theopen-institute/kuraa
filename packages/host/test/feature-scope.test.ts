@@ -48,7 +48,7 @@ describe('scope in the manifest (0417 §10)', () => {
     expect(manifestProblem(pageOnly('acme.mine', { scope: 'person' }), null)).toBeNull();
     expect(manifestProblem(pageOnly('acme.words', { scope: 'workspace' }), null)).toBeNull();
     expect(manifestProblem(pageOnly('acme.taps', { scope: 'phone' }), null)).toMatch(/its "scope" is where the feature it brings is switched on: "workspace", "person", "device"/);
-    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, scope: 'device' }, null)).toMatch(/"scope"\) but brings none/);
+    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, scope: 'device' }, null)).toMatch(/"scope", "category"\) but brings none/);
   });
 
   it('refuses a device’s feature with a host part, and a person’s with a workspace’s part, saying why', () => {
@@ -102,7 +102,7 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     // A workspace's says nothing of scope.
     expect(features.find((f) => f.id === 'words')!.scope).toBeUndefined();
     expect(await json('/api/features/taps', { method: 'PATCH', body: JSON.stringify({ on: false }) })).toEqual({ status: 409, body: { error: 'taps is switched on for each device, in Settings › Host, not for a workspace' } });
-    expect((await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ on: false }) })).body.error).toBe('theme is switched on for each person, in Settings › Components › You, not for a workspace');
+    expect((await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ on: false }) })).body.error).toBe('theme is switched on for each person, in Settings › Components, under For you, not for a workspace');
   });
 
   it('stands with no workspace open as the features and manifests say: on, but where it requires a workspace’s', () => {

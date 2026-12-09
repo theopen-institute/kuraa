@@ -754,10 +754,19 @@ type FeatureSettings = {
 };
 /**
  * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
- * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components › You, kept with
+ * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components, kept with
  * their settings); for this device (Settings › Host, kept on it).
  */
 type FeatureScope = 'workspace' | 'person' | 'device';
+/**
+ * What a feature does for the writer, its manifest's `category` (0585, step 4): the group Settings › Components lists
+ * it under. One of a fixed list, so that every component, Kuraa's own or another's, lands in a group people know: what
+ * helps write; organise; research (references, annotations, coding); run code and render; read aloud; bring in and
+ * send out; reach other devices and keep copies; and the app's own parts (`system`: the editor, the sidebar, the file
+ * tree, the device's menus), listed last. A feature that says none is listed under Other.
+ */
+declare const FEATURE_CATEGORIES: readonly ["writing", "organising", "research", "code", "reading-aloud", "in-and-out", "devices", "system"];
+type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
 /** A feature as the host says it stands, for the open workspace (GET /api/features). */
 interface FeatureStatus {
     id: string;
@@ -778,6 +787,8 @@ interface FeatureStatus {
     workspace: boolean;
     /** Where it is switched on (0417 §10): absent, for a workspace. */
     scope?: FeatureScope;
+    /** What it does for the writer (0585, step 4): its manifest's `category`, absent where it says none. */
+    category?: FeatureCategory;
     /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
     onByDefault?: boolean;
     /** Its settings for the workspace. */
@@ -851,5 +862,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, WorkspaceSlot };

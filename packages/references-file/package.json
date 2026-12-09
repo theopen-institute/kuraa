@@ -9,6 +9,7 @@
     "label": "CSL JSON file",
     "description": "A CSL JSON file on this computer, exported by any reference manager (Zotero with Better BibTeX, EndNote, Mendeley), to cite from and browse: read only, read again when the library is brought up to date.",
     "scope": "person",
+    "category": "research",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

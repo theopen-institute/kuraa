@@ -9,6 +9,7 @@
     "label": "DAGitty",
     "description": "Causal diagrams (DAGs) written in DAGitty's language, drawn in documents and changed by dragging, joining and naming their variables. DAGitty's library is downloaded when you first ask for it.",
     "scope": "person",
+    "category": "code",
     "onByDefault": true,
     "page": "./src/index.ts",
     "host": "./src/host.ts",

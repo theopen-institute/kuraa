@@ -1,7 +1,7 @@
 // The Devices feature's part for the person (0298; the broker of devices since 0427 §4): the devices its providers
 // give (broker.ts), offered as its service (`devices.connections`) to its own workspace part, beside their PDF links
-// (pdf-link-part.ts). Each pairing is its provider's credential, entered in the provider's row in Settings › Components ›
-// You; whether a device may be changed from Kuraa (0252) is Devices' setting for the person. Its routes (./routes.ts),
+// (pdf-link-part.ts). Each pairing is its provider's credential, entered on the provider's page in Settings ›
+// Components; whether a device may be changed from Kuraa (0252) is Devices' setting for the person. Its routes (./routes.ts),
 // beside the links':
 //
 //   GET    paired          each device, whose account its pairing reaches (never the pairing), what it may be sent,

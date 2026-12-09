@@ -8,6 +8,7 @@
     "label": "Theme editor",
     "description": "Make or change a theme in Settings › You › Theme: colours, light and dark, fonts, and text size, line spacing and width, previewed as you go. Keep it for yourself or save it as a file to share.",
     "scope": "person",
+    "category": "system",
     "onByDefault": true,
     "page": "./src/client.ts",
     "brings": {

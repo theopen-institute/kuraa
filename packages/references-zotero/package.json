@@ -8,6 +8,7 @@
     "label": "Zotero",
     "description": "Your Zotero library, and the group libraries you share, to cite from and browse: reached with your own API key.",
     "scope": "person",
+    "category": "research",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

@@ -27,7 +27,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
   type Contribution, type Extending,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, serviceName, servicesByName, type ServicePoint, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, serviceName, servicesByName, type ServicePoint, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureCategory, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type OtherWorkspaces, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -278,11 +278,11 @@ const HOST_SPLIT_SAID: { readonly [member in keyof typeof HOST_SPLIT]: string } 
  * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
  * where its manifest's `scope` says (0417 §10), for a workspace where none says.
  */
-export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope };
+export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory };
 
 /**
  * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
- * (`label`, `description`, `onByDefault`, the manifest's where it says them), and each feature a manifest brings with a
+ * (`label`, `description`, `onByDefault`, `category`, the manifest's where it says them), and each feature a manifest brings with a
  * page half alone, known by its manifest. A host half given without a manifest (a test's) is named by its id, off by
  * default.
  */
@@ -296,6 +296,7 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     ...(m?.label !== undefined ? { label: m.label } : {}),
     ...(m?.description !== undefined ? { description: m.description } : {}),
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
+    ...(m?.category !== undefined ? { category: m.category } : {}),
     scope: m?.scope ?? 'workspace',
   });
   const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id)) }]));
@@ -1000,7 +1001,7 @@ export class HostFeatures {
     const f = this.loaded.get(id);
     if (!f) throw new HttpError(404, `No feature "${id}" here`);
     // A person's or a device's (0417 §10): not switched for a workspace, nor given its settings.
-    if (f.scope !== 'workspace') throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components › You' : 'for each device, in Settings › Host'}, not for a workspace`);
+    if (f.scope !== 'workspace') throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components, under For you' : 'for each device, in Settings › Host'}, not for a workspace`);
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} turns features on and off for this workspace`);
     await this.port.serial(async () => {
       await this.port.requireWritable();
@@ -1061,6 +1062,7 @@ export class HostFeatures {
       host: this.onForHost(f.id),
       workspace: this.onForWorkspace(f.id),
       ...(f.scope !== 'workspace' ? { scope: f.scope } : {}),
+      ...(f.category !== undefined ? { category: f.category } : {}),
       ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),
       // As the workspace keeps them: the page changes them as they are (its parts have what the schema makes of them).
       settings: this.keptSettings(f.id),

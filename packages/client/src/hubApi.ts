@@ -1,7 +1,7 @@
 // A hub's API (api.ts's): the host holding many workspaces (see the host's hub.ts), its list, adding and opening
 // them, its settings and yours, and each workspace's own API.
 import type { Acknowledgment } from '@kuraa-writer/kernel';
-import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
+import type { FeatureCategory, FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
 import type { Theme, ThemeBase, ThemeDraft } from '@kuraa-writer/theme-kit';
 import type { OwnTheme } from './theme.js';
@@ -229,7 +229,7 @@ export interface SettingsView {
   environments: { id: string; label: string; available: boolean; message: string }[];
   formats: { id: string; label: string }[];
   /** The features the host has loaded (0082). */
-  features: { id: string; label: string; description: string; scope?: 'person' | 'device' }[];
+  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory }[];
   /** New workspaces can be added (where they go is a setting). */
   canAdd: boolean;
   /** Components from packages (0196, step 8), loaded or not, as each says it is. */

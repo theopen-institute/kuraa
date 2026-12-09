@@ -203,7 +203,7 @@ export class PdfLinks {
   private async reachable(device: string): Promise<DeviceConnection & { send: NonNullable<DeviceConnection['send']>; marks: NonNullable<DeviceConnection['marks']> }> {
     const c = await this.world.device(device);
     const label = this.world.label('device', device);
-    if (!c) throw new Error(`Pair your ${label} first, in Settings › Components › You.`);
+    if (!c) throw new Error(`Pair your ${label} first, in Settings › Components › Devices.`);
     if (!c.send || !c.marks || !c.send.find) throw new Error(`Marks cannot be read from a ${label} here.`);
     return c as DeviceConnection & { send: NonNullable<DeviceConnection['send']>; marks: NonNullable<DeviceConnection['marks']> };
   }

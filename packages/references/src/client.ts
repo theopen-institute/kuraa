@@ -1,4 +1,4 @@
-// References' page part (0427 §3): its panel in Settings › Components › You, under its row. For each source a provider
+// References' page part (0427 §3): its panel on its page in Settings › Components. For each source a provider
 // contributes, the libraries its credential reaches, each switched on (searched when you type @) or off, and what may
 // be written back to them; a source with no credential yet, a link to its provider's row, where the core keeps its key
 // (the broker never holds it). What the person chooses is References' settings for them (`libraries`, so on every

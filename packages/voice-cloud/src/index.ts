@@ -1,7 +1,7 @@
 // Cloud voices (0254, step 4): services that read aloud with the person's own key, the text sent to them. A provider of
 // read aloud (0427 §4): a person's feature whose person part contributes each service as a voice source
-// (`read-aloud.voices`), each with its own credential (`elevenlabs`, `speechify`, entered in its row in Settings ›
-// Components › You), which read aloud never holds; the services reached with the part's `fetch`, at the hosts each
+// (`read-aloud.voices`), each with its own credential (`elevenlabs`, `speechify`, entered on its page in Settings ›
+// Components), which read aloud never holds; the services reached with the part's `fetch`, at the hosts each
 // credential declares. One generic voice source (cloud.ts) over any service a provider module describes (provider.ts):
 // a provider says only who it is, how a key is checked, its voices, and how a chunk is said; how its timing comes back
 // is one of the shapes timing.ts reads. To add a service: a file in providers/, and its line below.

@@ -107,10 +107,20 @@ export type FeatureSettings = { [key: string]: Json };
 
 /**
  * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
- * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components › You, kept with
+ * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components, kept with
  * their settings); for this device (Settings › Host, kept on it).
  */
 export type FeatureScope = 'workspace' | 'person' | 'device';
+
+/**
+ * What a feature does for the writer, its manifest's `category` (0585, step 4): the group Settings › Components lists
+ * it under. One of a fixed list, so that every component, Kuraa's own or another's, lands in a group people know: what
+ * helps write; organise; research (references, annotations, coding); run code and render; read aloud; bring in and
+ * send out; reach other devices and keep copies; and the app's own parts (`system`: the editor, the sidebar, the file
+ * tree, the device's menus), listed last. A feature that says none is listed under Other.
+ */
+export const FEATURE_CATEGORIES = ['writing', 'organising', 'research', 'code', 'reading-aloud', 'in-and-out', 'devices', 'system'] as const;
+export type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
 
 /** A feature as the host says it stands, for the open workspace (GET /api/features). */
 export interface FeatureStatus {
@@ -132,6 +142,8 @@ export interface FeatureStatus {
   workspace: boolean;
   /** Where it is switched on (0417 §10): absent, for a workspace. */
   scope?: FeatureScope;
+  /** What it does for the writer (0585, step 4): its manifest's `category`, absent where it says none. */
+  category?: FeatureCategory;
   /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
   onByDefault?: boolean;
   /** Its settings for the workspace. */

@@ -262,7 +262,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
 
     // Step 2: what was changed here sent to the device, where the person lets Kuraa change it.
     const writes = !!(lib.move && lib.rename && lib.makeFolder && lib.trash);
-    const notSent = `switch on Change it from Kuraa for your ${label} (Settings › Components › You) to have it changed there too`;
+    const notSent = `switch on Change it from Kuraa for your ${label} (Settings › Components › Devices) to have it changed there too`;
     /** The device's folder for a folder here in the link (with its slash): made, with those above it, where none is. */
     const folderFor = async (dir: string): Promise<string> => {
       for (const [id, d] of dirOf) if (d === dir) return id;
@@ -581,7 +581,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
       try {
         const there = await listing(l.device);
         if (!there) {
-          said(l.path, { state: 'problem', why: [`Pair your ${labelOf(l.device)} on this computer (Settings › Components › You) to keep it in step here.`] });
+          said(l.path, { state: 'problem', why: [`Pair your ${labelOf(l.device)} on this computer (Settings › Components › Devices) to keep it in step here.`] });
           continue;
         }
         const next = await keep(l, there.c, there.entries, there.docs, files, deadline, seen[keyOf(l)], moves);
@@ -609,7 +609,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     const svc = devices();
     const label = labelOf(device);
     const c = svc && (await svc.paired(device)) ? await svc.connection(device) : null;
-    if (!c?.library) throw new Error(`Pair your ${label} first, in Settings › Components › You.`);
+    if (!c?.library) throw new Error(`Pair your ${label} first, in Settings › Components › Devices.`);
     if (!c.library.formats) throw new Error(`A ${label}’s folders cannot be linked whole.`);
     const entries = (await c.library.list()).entries;
     const byId = new Map(entries.map((e) => [e.id, e]));

@@ -1,4 +1,4 @@
-// The personal backup's words, in its panel (Settings › Components › You).
+// The personal backup's words, in its panel (Settings › Components).
 export const S = {
   label: 'Personal backup',
   forThis: 'Backups of the workspace open now. Each of your computers copies to them when it opens the workspace.',

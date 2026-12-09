@@ -783,7 +783,7 @@ interface HostFeature<Settings = FeatureSettings> {
     /**
      * What it asks the person for to reach a service of theirs (0417's credentials step: Header art's Unsplash key), each
      * by a name of its own (CREDENTIAL_NAME), declared as a device declares one (0298): entered in Settings ›
-     * Components › You, checked by its `check`, kept by the core on this computer beside the person's keys (in the
+     * Components, checked by its `check`, kept by the core on this computer beside the person's keys (in the
      * system's key store where there is one), never in a workspace; on their other computers where they say so and it
      * `travels` (0206). Its parts have it from `credential(name)`, its page never. A credential's `hosts` are hosts its
      * parts may reach (`fetch`), beside its manifest's.

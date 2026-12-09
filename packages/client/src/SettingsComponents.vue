@@ -25,7 +25,7 @@ const RUN_FEATURE = 'code';
 <script setup lang="ts">
 // Settings › Components (decisions 0083, 0084, 0095, 0104, 0201; listed by what they are since 0585): one list of
 // every component, by kind (document formats, blocks, features), with a filter in place of the tiers' tabs (0585,
-// step 3): All; Needs attention (only while something does); This workspace decides; You decide; This device. What
+// step 3): All; Needs attention (only while something does); For this workspace; For you; For this device. What
 // each holds:
 //
 // - All: every component this host has (0201: none is off for the host), each row saying how it stands for this
@@ -36,11 +36,11 @@ const RUN_FEATURE = 'code';
 // - Needs attention: the features that keep from working here (waiting for a feature they need while wanted on,
 //   written for another version, refused by the shell, an environment of theirs not available), and those the
 //   workspace has on that this host lacks; as All shows them.
-// - This workspace decides: a workspace's features, on or off for everyone in it, saved in it at once (by whoever
+// - For this workspace: a workspace's features, on or off for everyone in it, saved in it at once (by whoever
 //   may change its settings); and those it has on that this host lacks.
-// - You decide: a format's formatting as you type, a workspace's feature shown or hidden for you, a person's feature
+// - For you: a format's formatting as you type, a workspace's feature shown or hidden for you, a person's feature
 //   on or off for you in every workspace (kept with your settings, 0417 §10); on this browser, or your devices (0205).
-// - This device: a device's features, on or off here (as Settings › Host's card, which keeps their settings).
+// - For this device: a device's features, on or off here (as Settings › Host's card, which keeps their settings).
 //
 // What only serves another component is listed with it (0585, step 1): a feature's block renderers in its row; a
 // part (a source, a voice, an import plan, a kind of annotation or of device: partsOf) straight after the feature it
@@ -59,7 +59,7 @@ import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } fr
 import ComponentTool from './ComponentTool.vue';
 import ComponentPage, { type PageLevel, type PageLine, type PagePanel } from './ComponentPage.vue';
 import { chosenOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
-import type { FeatureScope } from '@kuraa-writer/feature-kit';
+import { FEATURE_CATEGORIES, type FeatureCategory, type FeatureScope } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
@@ -240,15 +240,15 @@ function toggleEditor(id: string, on: boolean) {
 
 // ── Features: every one the host has (0201: none off for the host), on for the workspace, and shown for you; each
 // with its own settings, if it has them. And any the workspace has on that this host lacks, said so.
-type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: FeatureScope };
+type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: FeatureScope; category: FeatureCategory | null };
 const featureRows = computed<FeatureRow[]>(() => {
   const parts = new Map(props.featureParts.map((p) => [p.feature.id, p]));
-  const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace' });
+  const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null });
   const rows: FeatureRow[] = props.features.map(row);
   // The features for you and for this device, with no workspace open too (0417 §10).
   for (const x of props.scopedFeatures ?? []) if (!rows.some((r) => r.id === x.id)) rows.push(row(x));
   // With no workspace open, its owner still sees every feature the host has.
-  for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace' });
+  for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace', category: x.category ?? null });
   return rows;
 });
 /** Which feature each part serves (0585, step 1), among those the host lists. */
@@ -363,6 +363,29 @@ function rowsOf(t: ComponentsShow): FeatureRow[] {
 }
 /** A filter's features, each part after what it serves (0585, step 1). */
 const listedIn = (t: ComponentsShow) => withParts(rowsOf(t));
+/**
+ * The filter's features by what each does for the writer (0585, step 4): its manifest's `category`, a part under the
+ * group of the feature it is listed with; in the fixed list's order, those that say none (Other) before the app's own
+ * (`system`), which are last.
+ */
+type Group = FeatureCategory | 'other';
+const GROUP_ORDER: Group[] = [...FEATURE_CATEGORIES.filter((c) => c !== 'system'), 'other', 'system'];
+const groups = computed(() => {
+  const by = new Map<Group, ReturnType<typeof withParts>>();
+  for (const e of listedIn(show.value)) {
+    const g: Group = (e.serves ?? e.row).category ?? 'other';
+    by.set(g, [...(by.get(g) ?? []), e]);
+  }
+  return GROUP_ORDER.filter((g) => by.has(g)).map((g) => ({ id: g, entries: by.get(g)!, n: by.get(g)!.filter((e) => !e.serves).length }));
+});
+/** The groups folded in All: the app's own, at first (Editor, Sidebar, File tree…: what nobody need turn off). */
+const folded = ref(new Set<Group>(['system']));
+const isFolded = (g: Group) => show.value === 'all' && folded.value.has(g);
+function toggleGroup(g: Group) {
+  const next = new Set(folded.value);
+  if (!next.delete(g)) next.add(g);
+  folded.value = next;
+}
 /** Where those the workspace has on that this host lacks are said: wherever the workspace's features are. */
 const missingIn = (t: ComponentsShow) => t === 'all' || t === 'attention' || t === 'workspace';
 /** The kinds the filter shown lists, those the host has any of. */
@@ -643,7 +666,7 @@ watch(shownPage, (p) => {
                   <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
                     <td class="component-text">
                       <span class="component-name"><button type="button" class="component-open" :title="S.components.page.open(t.label)" :data-testid="`open-component-${t.id}`" @click="openPage('format', t.id)">{{ t.label }}</button><HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
-                      <span v-if="show === 'all'" class="component-state" :data-testid="`status-${t.id}`">{{ S.components.state.always }}</span>
+                      <span v-if="show === 'all'" class="component-standing" :data-testid="`status-${t.id}`">{{ S.components.state.always }}</span>
                       <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
                     </td>
                     <td v-if="show === 'you'" class="component-cell">
@@ -675,13 +698,23 @@ watch(shownPage, (p) => {
                 <!-- Features: each with how it stands and its switch where it is switched, or the filter's. -->
                 <tbody v-else-if="kind === 'features'">
                   <!-- Each part straight after the feature it serves, set in (0585, step 1). -->
-                  <template v-for="{ row: x, serves } in listedIn(show)" :key="x.id">
+                  <!-- Each group a heading (0585, step 4) where there is more than one; in All, the app's own folded at the foot. -->
+                  <template v-for="g in groups" :key="g.id">
+                  <tr v-if="groups.length > 1" class="component-group" :data-testid="`component-group:${g.id}`">
+                    <th :colspan="columnsFor(kind).length + 1" scope="rowgroup">
+                      <button v-if="show === 'all'" type="button" class="component-group-toggle" :aria-expanded="!isFolded(g.id)" :data-testid="`group-toggle:${g.id}`" @click="toggleGroup(g.id)">
+                        <span class="component-group-caret" aria-hidden="true">›</span>{{ S.components.groups[g.id] }}<span class="component-group-n">{{ g.n }}</span>
+                      </button>
+                      <template v-else>{{ S.components.groups[g.id] }}</template>
+                    </th>
+                  </tr>
+                  <template v-for="{ row: x, serves } in isFolded(g.id) ? [] : g.entries" :key="x.id">
                     <tr :class="['component-row', { 'component-part': serves }]" :data-part-of="serves?.id" :data-testid="`component:feature:${x.id}`">
                       <td class="component-text">
                         <!-- Its name opens its page (0585, step 2): where it is on, its settings, how it stands with others. -->
                         <span class="component-name"><button type="button" class="component-open" :title="S.components.page.open(x.label)" :data-testid="`open-component-${x.id}`" @click="openPage('feature', x.id)">{{ x.label }}</button><HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
                         <!-- How it stands for you (0585, step 3), where every level is listed. -->
-                        <span v-if="(show === 'all' || show === 'attention') && stateOf(x)" class="component-state" :data-testid="`status-${x.id}`">{{ stateOf(x) }}</span>
+                        <span v-if="(show === 'all' || show === 'attention') && stateOf(x)" class="component-standing" :data-testid="`status-${x.id}`">{{ stateOf(x) }}</span>
                         <!-- The blocks it draws (0585), in every filter. -->
                         <span v-for="b in blocksOf(x.id)" :key="`block:${b.id}`" class="component-about" :data-testid="`block:${b.id}`">{{ S.components.draws(b.languages) }}</span>
                         <!-- What keeps it from working, in its row (0146), wherever the workspace's features are. -->
@@ -767,6 +800,7 @@ watch(shownPage, (p) => {
                         </template>
                       </td>
                     </tr>
+                  </template>
                   </template>
                   <!-- What the workspace has on that this host lacks (0201): said wherever the workspace's features are. -->
                   <template v-if="missingIn(show)">

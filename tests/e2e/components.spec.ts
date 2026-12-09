@@ -70,7 +70,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('settings-scope')).toContainText('Whoever runs the host decides which components it has');
     await expect(page.getByTestId('settings-scope')).not.toContainText('--format');
     // The filter (0585, step 3), in place of the tiers' tabs: opened at All, for anyone.
-    await expect(page.getByTestId('component-filter')).toContainText('This workspace decides');
+    await expect(page.getByTestId('component-filter')).toContainText('For this workspace');
     await expect(page.getByTestId('show:all')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('component-show-about')).toContainText('Every component this host has');
     // In All, every kind a section (0083), formats listed with no column (0201: every one it has is on), each saying so.
@@ -87,6 +87,21 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(all.getByTestId('component:feature:cover')).not.toHaveAttribute('data-part-of', /./);
     const order = await all.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
     expect(order.indexOf('component:feature:comments')).toBe(order.indexOf('component:feature:annotations') + 1);
+    // Grouped by what each does for the writer (0585, step 4), as its manifest's `category` says, a part with the feature
+    // it serves; the app's own (Editor, Sidebar, File tree…) last, folded in All until opened.
+    const groups = await all.locator('[data-testid^="component-group:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
+    expect(groups.slice(0, 2)).toEqual(['component-group:writing', 'component-group:organising']);
+    expect(groups.at(-1)).toBe('component-group:system');
+    await expect(all.getByTestId('component-group:research')).toContainText('Research');
+    await expect(all.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'false');
+    await expect(all.getByTestId('component:feature:sidebar')).toHaveCount(0);
+    await all.getByTestId('group-toggle:system').click();
+    await expect(all.getByTestId('component:feature:sidebar')).toBeVisible();
+    // Where the workspace decides, every feature it switches, none folded.
+    await page.getByTestId('show:workspace').click();
+    await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
+    await expect(page.getByTestId('group-toggle:system')).toHaveCount(0);
+    await page.getByTestId('show:all').click();
     // Each row says how it stands for you (0585, step 3): a device's feature, on or off for this device, its switch in
     // its row; a workspace's, on or off for it.
     await expect(page.getByTestId('status-env-podman')).toHaveText(/^(On|Off) for this device$/);
@@ -118,7 +133,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('component:format:rmarkdown')).toHaveCount(0);
     await expect(page.getByTestId('component:format:pandoc-markdown')).toBeVisible();
     for (const name of ['R Markdown', 'Pandoc markdown', 'Text file']) await expect(box(page, name)).toHaveCount(0);
-    // Formatting as you type is yours, in You decide, a column of its own (0105).
+    // Formatting as you type is yours, in For you, a column of its own (0105).
     await page.getByTestId('show:you').click();
     await expect(page.getByTestId('components-formats').getByTestId('column:editing')).toHaveText(/Formatting\s*as you type/);
     // A personal backup is yours (0422), a person's feature whose panel is yours: kept by your own computers, so none
@@ -156,7 +171,7 @@ test('editing behaviour is yours alone (Components, under You), and kept', async
     await expect(editor).toContainText('Plain text here.');
 
     await openSettingsAt(page, 'components');
-    // Yours: in You decide (0585, step 3).
+    // Yours: in For you (0585, step 3).
     await page.getByTestId('show:you').click();
     await box(page, 'Markdown editing').uncheck();
     await page.keyboard.press('Escape');
@@ -206,7 +221,7 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   await expect(page.getByTestId('pref-run')).toHaveCount(0);
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId('component:format:rmarkdown')).toBeVisible();
-  // Features: in All, each with its one switch; shown or hidden for you in You decide.
+  // Features: in All, each with its one switch; shown or hidden for you in For you.
   await expect(page.getByTestId('components-features').getByTestId('column:you')).toHaveCount(0);
   await page.getByTestId('show:you').click();
   await expect(page.getByTestId('components-features').getByTestId('column:you')).toBeVisible();

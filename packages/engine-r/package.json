@@ -8,6 +8,7 @@
     "label": "R",
     "description": "Runs the R code in R Markdown documents, one R session per document.",
     "scope": "device",
+    "category": "code",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node"],

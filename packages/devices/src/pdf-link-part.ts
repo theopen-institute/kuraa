@@ -25,9 +25,9 @@ import { served } from './served.js';
 const GLYPHS_MS = 60_000;
 
 /** Where the person's libraries are switched (References' panel), as what is said names it. */
-const PLACE = 'Settings › Components › You › Reference libraries';
+const PLACE = 'Settings › Components › Reference libraries';
 /** What is said where References is not there (off, or not started yet). */
-const NO_LIBRARIES = `No reference library can be reached here: switch on Reference libraries in Settings › Components › You.`;
+const NO_LIBRARIES = `No reference library can be reached here: switch on Reference libraries in Settings › Components, under For you.`;
 
 /** What the keeper reaches: the person's devices, through Devices' own broker; their libraries, through References'; and the PDF format. */
 export function worldOf(ctx: PersonContext, devices: DeviceConnections, refsNow: () => ReferenceLibraries | null): PdfLinkWorld {
@@ -95,7 +95,7 @@ export function pdfLinksPart(ctx: PersonContext, devices: DeviceConnections): Pe
         const refs = need();
         const world = worldOf(ctx, devices, refsNow);
         const c = await world.device(device);
-        if (!c?.send?.find) throw new Error(`Pair your ${world.label('device', device)} first, in Settings › Components › You.`);
+        if (!c?.send?.find) throw new Error(`Pair your ${world.label('device', device)} first, in Settings › Components › Devices.`);
         const doc = await c.send.find(document);
         if (!doc) throw new Error(`That document is no longer on your ${world.label('device', device)}.`);
         const md5 = createHash('md5').update(await c.send.file(doc)).digest('hex');

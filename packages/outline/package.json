@@ -8,6 +8,7 @@
     "label": "Outline",
     "description": "The document’s headings, to go to one (⌥⌘O).",
     "onByDefault": true,
+    "category": "writing",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

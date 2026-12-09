@@ -16,6 +16,7 @@
 // converted, a section at a time.
 import { message, messages } from '@kuraa-writer/language-kit';
 import { keyLabel } from './keys.js';
+import type { FeatureCategory } from '@kuraa-writer/feature-kit';
 
 const rules = new Intl.PluralRules('en');
 
@@ -947,7 +948,7 @@ export const S = {
     /** Made, but a repository ticked was not (0466): said before the workspace opens. */
     backupsFailed: 'The workspace is made, but not its backup:',
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
-    backupsRetry: 'Add one later from Settings › Components › You › Personal backup.',
+    backupsRetry: 'Add one later from Settings › Components › Personal backup.',
     open: 'Open the workspace',
   },
 
@@ -1644,16 +1645,17 @@ export const S = {
       hostDecides: 'Which components this host has is decided by whoever runs it.',
     },
     /**
-     * The filter (0585, step 3), in place of the tabs (0201, step 1b): which rows the list shows. Needs attention only
-     * while something does.
+     * The filter (0585, step 3), in place of the tabs (0201, step 1b): which rows the list shows, in the words each row
+     * says how it stands in (*On for “Field notes”*, *On for you*, *On for this device*). Needs attention only while
+     * something does.
      */
     showLabel: 'Show',
     show: {
       all: 'All',
       attention: 'Needs attention',
-      workspace: 'This workspace decides',
-      you: 'You decide',
-      device: 'This device',
+      workspace: 'For this workspace',
+      you: 'For you',
+      device: 'For this device',
     } as Record<'all' | 'attention' | 'workspace' | 'you' | 'device', string>,
     showAbout: {
       all: 'Every component this host has, with how each stands for you.',
@@ -1685,6 +1687,18 @@ export const S = {
     onHead: 'On',
     onHeadWho: 'where it is switched',
     onHeadAbout: 'Each component’s switch where it is switched: for the open workspace, for you, or for this device. Its page shows every level.',
+    /** The groups features are listed in (0585, step 4): their manifests' `category`, Other where one says none. */
+    groups: {
+      writing: 'Writing',
+      organising: 'Organising',
+      research: 'Research',
+      code: 'Code and rendering',
+      'reading-aloud': 'Reading aloud',
+      'in-and-out': 'Bringing in and sending out',
+      devices: 'Devices and copies',
+      other: 'Other',
+      system: 'The app itself',
+    } as Record<FeatureCategory | 'other', string>,
     /** What the host holds that no component here gives, at the foot of All. */
     strayTools: 'Other downloads',
     /**
@@ -1750,7 +1764,7 @@ export const S = {
     kindAbout: {
       formats: 'The kinds of document the app opens and edits. Turn formatting as you type off to edit the file’s text as written.',
       blocks: 'Fenced blocks (```mermaid) shown as the diagram or chart they describe.',
-      features: 'What workspaces, people and devices can do beyond writing. Each is switched for a workspace, for each person or for each device.',
+      features: 'What workspaces, people and devices can do beyond writing, grouped by what each does for you. Each is switched for a workspace, for each person or for each device.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
@@ -2212,7 +2226,7 @@ export const S = {
     accessCode: 'The host did not accept your access code. Check it in Settings.',
     gitBusy: 'Another program is using this folder’s history just now. Try again in a moment.',
     gitOperation: 'Saving is paused while a git operation outside the app (a merge or rebase) is under way in this folder. Finish it there, then try again.',
-    remoteAuth: 'The backup did not let Kuraa in. Over https, give Kuraa a token for its site (Settings › Components › You, Personal backup); over SSH, check your key.',
+    remoteAuth: 'The backup did not let Kuraa in. Over https, give Kuraa a token for its site (Settings › Components › Personal backup); over SSH, check your key.',
     remoteUnreachable: 'Cannot reach the backup. Check its address and your connection.',
     remoteMissing: 'There is no repository at the backup’s address. Check the address, and that the repository exists.',
     remoteAhead: 'The backup has work this computer does not have yet. Sync again to bring it in first.',

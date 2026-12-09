@@ -9,6 +9,7 @@
     "label": "System menu bar",
     "description": "Kuraa’s commands in the app’s own menu bar, where the device has one: a computer’s.",
     "scope": "device",
+    "category": "system",
     "onByDefault": true,
     "page": "./src/client.ts",
     "brings": {

@@ -379,8 +379,8 @@ export interface PdfPage {
 /**
  * A kind of device (0427 §4: `devices.kinds` 1.0), as its provider's person part contributes it: who it is, whose
  * account its pairing reaches, and the device opened with that pairing. Its pairing is the provider's own credential
- * (`HostFeature.credentials`, `seat: true` where a seat may keep it), entered in its row in Settings › Components ›
- * You, read by the provider's own part; Devices never holds it.
+ * (`HostFeature.credentials`, `seat: true` where a seat may keep it), entered on its page in Settings ›
+ * Components, read by the provider's own part; Devices never holds it.
  */
 export interface DeviceKind {
   /** Its id, which the routes name it by: 'remarkable'. */
@@ -407,7 +407,7 @@ export const DEVICE_KINDS = contributionPoint<DeviceKind>('devices.kinds', 1);
 export interface DeviceListed {
   id: string;
   label: string;
-  /** The provider's feature, by its id: Settings › Components › You has its pairing under its row. */
+  /** The provider's feature, by its id: its page in Settings › Components has its pairing. */
   feature: string;
 }
 

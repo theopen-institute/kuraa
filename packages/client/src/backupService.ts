@@ -1,5 +1,5 @@
 // Your personal backups of the open workspace, as the page's service (0422: `kuraa.backups` 1.0), for the panel a
-// feature draws (sync-git's, in Settings › Components › You): the host's `/api/backups`, read every few seconds while a
+// feature draws (sync-git's, in Settings › Components): the host's `/api/backups`, read every few seconds while a
 // panel listens, and as each change returns it. The credential a backup signs in with is entered in the core's own row
 // (0298), drawn where the panel says, so what is typed there never passes through a component.
 //

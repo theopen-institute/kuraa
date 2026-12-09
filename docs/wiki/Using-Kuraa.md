@@ -182,7 +182,7 @@ before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop 
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
 in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
-on by default that a workspace can turn off (Settings › Components, under *This workspace decides*): the core draws no
+on by default that a workspace can turn off (Settings › Components, under *For this workspace*): the core draws no
 navigation, only what is done to files, and with no layout on, a menu at the upper left (the
 workspaces, **New file**, **Files…** and **Settings…**:
 [decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
@@ -193,14 +193,16 @@ Not every feature is a workspace's to switch. A few are about **the device**: th
 felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
 device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
 every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
-open, in Settings › Components under *You decide*. Settings › Components lists every component under **All**, each
+open, in Settings › Components under *For you*. Settings › Components lists every component under **All**, each
 saying how it stands for you (on or off for the open workspace, hidden for you; on or off for you; on or off for this
 device, or not used on it) with its one switch where it is switched
 ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10). Its other choices show only those switched at one
-level: *This workspace decides*, *You decide*, *This device*; and, while any do, **Needs attention**: what keeps from
+level: *For this workspace*, *For you*, *For this device*; and, while any do, **Needs attention**: what keeps from
 working here (a feature waiting for one it needs, written for another version of Kuraa, refused, or whose code has
 nowhere to run), each saying why. Beside **Components** in Settings' list, and at the head of it, how many are on for
-you and how many need attention ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3).
+you and how many need attention ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3). The features are grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
+Bringing in and sending out, Devices and copies), the app's own (Editor, Sidebar, File tree, the device's menus) last
+and, under *All*, folded until opened (step 4).
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
 Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:

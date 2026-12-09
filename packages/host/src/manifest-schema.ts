@@ -6,7 +6,7 @@
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
 import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel';
-import { FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { FEATURE_CATEGORIES, FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -75,6 +75,7 @@ const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is 
 /** Where a feature is switched on (0417 §10): a workspace (the default), a person, a device. */
 export const SCOPES = ['workspace', 'person', 'device'] as const satisfies readonly FeatureScope[];
 const SCOPE = `its "scope" is where the feature it brings is switched on: ${SCOPES.map((x) => `"${x}"`).join(', ')}`;
+const CATEGORY = `its "category" is what the feature it brings does for the writer: one of ${FEATURE_CATEGORIES.map((x) => `"${x}"`).join(', ')}`;
 const ID = `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
 const RUNTIMES_SAID = `its "runtimes" are where its host half runs: some of ${RUNTIMES.map((r) => `"${r}"`).join(', ')}`;
 const ids = (kind: string) => {
@@ -115,7 +116,11 @@ export const manifestSchema = z
       scope: z
         .enum(SCOPES, { error: SCOPE })
         .optional()
-        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components › You), "device" (for this device, in Settings › Host). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.'),
+        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components), "device" (for this device, in Settings › Components and Settings › Host). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.'),
+      category: z
+        .enum(FEATURE_CATEGORIES, { error: CATEGORY })
+        .optional()
+        .describe('What the feature it brings does for the writer (0585, step 4), the group Settings › Components lists it under: "writing", "organising", "research" (references, annotations, coding), "code" (running code and rendering), "reading-aloud", "in-and-out" (bringing in and sending out), "devices" (other devices and copies kept), "system" (the app’s own parts, listed last). Absent, it is listed under Other.'),
       host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
@@ -211,7 +216,7 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
     }
   }
   // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
-  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope") but brings none ("brings": { "features": [...] })';
+  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category") but brings none ("brings": { "features": [...] })';
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));
   for (const kind of new Set(brought.map(([k]) => k))) {

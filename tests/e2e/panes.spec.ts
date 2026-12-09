@@ -65,25 +65,33 @@ test('one page: a click in place of what it shows, Back and Forward; ⌘-click a
   await expect(page.getByTestId('pane')).toHaveCount(1);
   await expect(page.getByTestId('tab-strip')).toBeHidden();
 
-  // Back and Forward: the buttons (the only pane's, in the window's row: 0514), and the keys.
+  // Back and Forward: the buttons (the only pane's, with one tab in its own top band, no row over it: 0564), and the keys.
   const row = page.getByTestId('window-row');
-  await row.getByTestId('pane-back').click();
+  await expect(row).toHaveCount(0);
+  await pane(0).getByTestId('pane-back').click();
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
-  await expect(row.getByTestId('pane-forward')).toBeEnabled();
+  await expect(pane(0).getByTestId('pane-forward')).toBeEnabled();
   await page.keyboard.press(MAC ? 'Control+Meta+ArrowRight' : 'Alt+ArrowRight');
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Boats');
-  await expect(row.getByTestId('pane-forward')).toBeDisabled();
+  await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
   await page.keyboard.press(MAC ? 'Control+Meta+ArrowLeft' : 'Alt+ArrowLeft');
   await expect(pane(0).locator('h1.editor-title')).toHaveText('Arrival');
-  // Something else opened: forward forgotten.
+  // Something else opened: forward forgotten; the button still there, greyed (0564).
   await page.getByTestId(`file:${folder}/b.md`).click();
-  await expect(row.getByTestId('pane-forward')).toBeDisabled();
+  await expect(pane(0).getByTestId('pane-forward')).toBeDisabled();
+  await expect(pane(0).getByTestId('document-menu-button')).toBeVisible();
 
-  // ⌘-click (Ctrl elsewhere): a tab of its own, after the one shown; the strip drawn, in the window's row (0514).
+  // ⌘-click (Ctrl elsewhere): a tab of its own, after the one shown; the strip drawn, in the window's row (0514), with
+  // Back, Forward and the document's ⋯, none in the pane (0564).
   await page.getByTestId(`file:${folder}/c.md`).click({ modifiers: ['ControlOrMeta'] });
   await expect.poll(() => panesNow(page)).toEqual([{ active: true, tabs: ['Boats', 'Cliffs*'] }]);
   await expect(row.getByTestId('tab-strip')).toBeVisible();
   await expect(pane(0).getByTestId('tab-strip')).toHaveCount(0);
+  await expect(pane(0).getByTestId('pane-back')).toHaveCount(0);
+  await expect(pane(0).getByTestId('document-menu-button')).toHaveCount(0);
+  await row.getByTestId('document-menu-button').click();
+  await expect(page.getByTestId('document-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
   // Its own way back: none yet; the buttons there all the same, greyed (0514).
   await expect(row.getByTestId('pane-back')).toBeDisabled();
   await page.getByTestId(`tab:${folder}/b.md`).click();

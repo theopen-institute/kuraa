@@ -32,17 +32,23 @@
 .sidebar-into-word { flex: none; font-size: var(--fs-12); color: var(--muted); }
 .sidebar-into .sidebar-bar-views { margin-left: calc(-1 * var(--sp-4)); }
 .sidebar-into > .sidebar-bar-title { flex: 0 1 auto; }
-.sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
-.sidebar-bar .sidebar-bar-button:hover:not(:disabled), .sidebar-foot .sidebar-foot-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
+.sidebar-bar .sidebar-bar-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
+.sidebar-bar .sidebar-bar-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-bar .file-icon { width: 15px; height: 15px; margin: 0; color: inherit; }
 /* Its foot (0190): the sidebar put away at its left, where the core's button brings it back (bottom 6px, left 8px).
    Settings is in the header's menu (0429). */
-.sidebar-foot { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--sp-6) var(--sp-8); }
-.sidebar-foot .sidebar-foot-button { width: 28px; height: 28px; }
-.sidebar-foot .file-icon { width: 16px; height: 16px; margin: 0; color: inherit; }
+/* Its foot (0564): whose window this is, where several people are signed in; their monogram in their colour, their name. */
+.sidebar-foot { flex: none; display: flex; align-items: center; padding: var(--sp-6) var(--sp-8); border-top: 1px solid var(--border); }
+.sidebar-foot .sidebar-person { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; max-width: 100%; height: 32px; padding: 0 var(--sp-8) 0 var(--sp-4); border: 0; border-radius: var(--r-8); background: none; color: var(--text); font: inherit; font-size: var(--fs-13); font-weight: 500; cursor: pointer; }
+@media (hover: hover) { .sidebar-foot .sidebar-person:hover { background: var(--selected); } }
+.sidebar-foot .sidebar-person:active { background: var(--selected); }
+.sidebar-monogram { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-11); font-weight: 600; line-height: 1; }
+.sidebar-person-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The sidebar put away, at the header's right (0564). */
+.sidebar-header .sidebar-hide .file-icon { width: 16px; height: 16px; margin: 0; color: inherit; }
 /* The header (0156): the workspace's name as the sidebar's heading, the light before it and ＋ at the row's end, the one
    solid control in the sidebar, with ▾ for its menu. */
-.sidebar-header { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-10); padding: var(--sp-12) var(--sp-12) var(--sp-10); font-size: var(--fs-13); color: var(--text); background: var(--panel); border-bottom: 1px solid var(--border); }
+.sidebar-header { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-10); padding: var(--sp-8) var(--sp-12) var(--sp-10); font-size: var(--fs-13); color: var(--text); background: var(--panel); border-bottom: 1px solid var(--border); }
 /* A file dragged over it, to go to the top level. */
 .sidebar-header.sidebar-drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
 .sidebar-title { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; min-height: 28px; }
@@ -91,7 +97,7 @@
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* A touch screen (0318): the header's and foot's controls a finger's size, 44px, the search field as tall. */
 @media (pointer: coarse) {
-  .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button, .sidebar-header .sidebar-icon-button { width: 44px; height: 44px; }
+  .sidebar-bar .sidebar-bar-button, .sidebar-header .sidebar-icon-button { width: 44px; height: 44px; }
   .sidebar-bar .sidebar-bar-views { height: 44px; }
   .sidebar-new-split { height: 44px; }
   .sidebar-header .sidebar-new-split .sidebar-new-main { width: 44px; }

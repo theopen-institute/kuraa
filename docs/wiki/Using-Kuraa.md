@@ -315,10 +315,10 @@ or one less) and two or more show together as one text, a folder chosen with all
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
 place, with the cursor at the end of its text, ready to go on writing, or in its title where it has none
-([decision 0547](../decisions/0547-a-document-opens-where-it-is-written-on.md)); **‹** at its top left, in the window's
-row (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
+([decision 0547](../decisions/0547-a-document-opens-where-it-is-written-on.md)); **‹** at its top left
+(⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
-([0514](../decisions/0514-the-windows-row.md)); **⌥-click** (Alt-click),
+([0514](../decisions/0514-the-windows-row.md), [0564](../decisions/0564-the-row-only-with-tabs.md)); **⌥-click** (Alt-click),
 or **Open beside** on a document's menu, opens it in the **pane beside**, or a new one at the right. **⌘'** (Ctrl+') splits
 the pane you are in to the right, **⇧⌘'** below it (with one pane, ⌘' brings back the pane you last closed); so do **Split
 right** and **Split down** on a tab's menu, and, by name in Go to file, **Split the window right** and **down**, a pane
@@ -384,13 +384,16 @@ named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all i
 
 ## The sidebar and files
 
-Along the window's top is its **row** ([0514](../decisions/0514-the-windows-row.md)): over the sidebar, the button
-that puts it away (as ⌘\ does; put away, the same button at the row's left brings it back) and, while an update waits,
-**Update ready**, which says it again; over the page, while there is one pane, its ‹ and › and its tabs; at the right,
-who else has the open document open, and whose window it is where several people are signed in. In the desktop app on a
-Mac the row is the window's title bar: its three buttons are at its left, and it drags the window. Elsewhere (in a
-browser, on Windows and Linux, and on a Mac in full screen) the sidebar runs to the window's top and the row is beside
-it, over the page alone: the button that puts the sidebar away first, before ‹ and ›, and **Update ready** at the right.
+With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,
+on one line ([0564](../decisions/0564-the-row-only-with-tabs.md)). Open a second tab and the window's **row** comes
+back over the page ([0514](../decisions/0514-the-windows-row.md)): ‹ and ›, the tabs and **⋯**, the formatting bar
+below it. In the desktop app on a Mac the window's three buttons are at the top of the sidebar, with the button that puts
+it away (as ⌘\ does) at its right and, while an update waits, **Update ready**, which says it again; put away, they
+are at the page's top left, before ‹ and ›; the window is dragged by what at its top is not a button. Elsewhere (in a
+browser, on Windows and Linux, and on a Mac in full screen) the sidebar runs to the window's top, its button at the right
+of its header; put away, the button that brings it back is at the page's top left, and **Update ready** at the
+window's lower right. Who else has the open document open is at the window's lower right, by their monograms; whose
+window it is, where several people are signed in on the computer, at the sidebar's foot.
 
 The sidebar's header names the place shown, the open workspace or one of yours, and has, at its right, **＋**, with ▾
 beside it for a new file of another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md)).

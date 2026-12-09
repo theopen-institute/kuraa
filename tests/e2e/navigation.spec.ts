@@ -95,7 +95,7 @@ test('a document left with the cursor in it, for a folder’s view: no error fro
   expect(errors).toEqual([]);
 });
 
-test('the sidebar put away (0168, 0190): by its keys or the button at its foot, gone; the core\'s button where that one was brings it back, as do its keys and Search\'s; kept on reload', async ({ page }) => {
+test('the sidebar put away (0168, 0564): by its keys or the button at its header\'s right, gone; the core\'s button at the page\'s top left brings it back, as do its keys and Search\'s; kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `hide-${id}.md`;
@@ -106,7 +106,7 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await expect(page.getByTestId('editor')).toContainText('The light on the water.');
   const nav = page.getByTestId('sidebar');
   const tree = page.getByTestId(`file:${path}`);
-  const hide = page.getByTestId('hide-navigation');
+  const hide = page.getByTestId('sidebar-hide');
   const show = page.getByTestId('show-navigation');
   const width = () => nav.evaluate((el) => el.getBoundingClientRect().width);
   const centreWidth = () => page.locator('.pane-centre').evaluate((el) => el.getBoundingClientRect().width);
@@ -114,19 +114,23 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   // No strip of icons down its left any more.
   await expect(page.getByTestId('sidebar-strip')).toHaveCount(0);
 
-  // The button in the window's row (0514), none at the sidebar's foot. In a browser, with no window's buttons in the
-  // row, the row is beside the sidebar, which runs to the top: the button first in it, just right of the sidebar. Put
-  // away, the sidebar gone, the page wider; the button that shows it again in the same row, at its left.
-  await expect(page.getByTestId('sidebar-hide')).toHaveCount(0);
-  await expect(hide).toHaveAccessibleName('Hide navigation');
-  await expect(hide).toHaveAttribute('title', /^Hide navigation \(/);
+  // In a browser, with no window's buttons, no row over the page while it has one tab (0564): the sidebar runs to the
+  // window's top, its own button at its header's right, none at its foot; the page's Back and Forward in its top band,
+  // on the button's line. Put away, the sidebar gone, the page wider; the button that shows it again at the page's top
+  // left, before Back and Forward.
+  await expect(page.getByTestId('window-row')).toHaveCount(0);
+  await expect(page.getByTestId('hide-navigation')).toHaveCount(0);
+  await expect(hide).toHaveAccessibleName('Hide the sidebar');
+  await expect(hide).toHaveAttribute('title', /^Hide the sidebar \(/);
   const at = (await hide.boundingBox())!;
   const side = (await nav.boundingBox())!;
-  const row = (await page.getByTestId('window-row').boundingBox())!;
-  expect(side.y).toBeLessThan(row.y + 1);
-  expect(at.y).toBeLessThan(row.y + row.height);
-  expect(at.x).toBeGreaterThanOrEqual(side.x + side.width - 1);
-  expect(at.x).toBeLessThan(side.x + side.width + 24);
+  const back = page.getByTestId('pane-back');
+  await expect(back).toBeDisabled();
+  const backAt = (await back.boundingBox())!;
+  expect(at.y).toBeLessThan(side.y + 44);
+  expect(at.x + at.width).toBeLessThanOrEqual(side.x + side.width);
+  expect(at.x + at.width).toBeGreaterThan(side.x + side.width - 40);
+  expect(Math.abs(at.y + at.height / 2 - (backAt.y + backAt.height / 2))).toBeLessThan(3);
   await hide.click();
   await expect.poll(width).toBeLessThan(2);
   await expect(tree).toBeHidden();
@@ -134,8 +138,11 @@ test('the sidebar put away (0168, 0190): by its keys or the button at its foot, 
   await expect(show).toHaveAccessibleName('Show navigation');
   expect(await centreWidth()).toBeGreaterThan(before + 200);
   const there = (await show.boundingBox())!;
-  expect(Math.abs(there.y - at.y)).toBeLessThan(2);
-  expect(there.x).toBeLessThan(at.x);
+  const backThere = (await back.boundingBox())!;
+  expect(there.y).toBeLessThan(44);
+  expect(there.x).toBeLessThan(40);
+  expect(backThere.x).toBeGreaterThanOrEqual(there.x + there.width);
+  expect(Math.abs(there.y + there.height / 2 - (backThere.y + backThere.height / 2))).toBeLessThan(3);
   await show.click();
   await expect.poll(width).toBeGreaterThan(200);
   await expect(tree).toBeVisible();
@@ -286,11 +293,11 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
 });
 
-test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from the window\'s row (0514)', async ({ page }) => {
+test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its header (0564)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();
-  await expect(page.getByTestId('hide-navigation')).toBeVisible();
+  await expect(page.getByTestId('sidebar-hide')).toBeVisible();
   await expect(page.getByTestId('sidebar-settings')).toHaveCount(0);
 
   // ＋'s menu is for making: no Settings in it.

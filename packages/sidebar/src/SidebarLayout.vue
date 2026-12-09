@@ -37,10 +37,14 @@ const newIn = ref(nav.newDocumentIn());
 /** Whether a new document may be made there (0508: not by someone who only reads); a core before it does not say. */
 const mayMake = ref(nav.mayMakeHere?.() ?? true);
 const search = shallowRef(nav.search());
-/** The core draws the button that puts the sidebar away, in the window's row (0514): none at the foot. */
+/** The core draws the button that puts the sidebar away, in the window's row (0514): none of the sidebar's own. */
 const rowButton = ref(nav.navigationButton?.() ?? false);
+/** Whose window this is, where several people are signed in on this computer (0479), at the foot (0564). */
+const person = shallowRef(nav.person?.() ?? null);
 const stop = nav.onChange(() => {
   rowButton.value = nav.navigationButton?.() ?? false;
+  const who = nav.person?.() ?? null;
+  if (who?.name !== person.value?.name || who?.color !== person.value?.color) person.value = who;
   workspace.value = nav.workspace();
   connection.value = nav.connection();
   buttons.value = nav.panelButtons();
@@ -60,6 +64,18 @@ onBeforeUnmount(stop);
 const SEARCH = 'search';
 /** The button that puts the sidebar away: a window with its left column, as the core's that brings it back (0168). */
 const SIDEBAR_ICON: FileIconType = { paths: ['M3.75 2.75h8.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2z', 'M6 3v10'] };
+/** A name's monogram: its first letter. */
+const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?';
+/** Dark or light letters, whichever reads on a colour (a person's, as `#rrggbb`; else light). */
+function ink(color: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim());
+  if (!m) return '#fff';
+  const [r, g, b] = m.slice(1).map((h) => {
+    const c = parseInt(h, 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1d1c1a' : '#fff';
+}
 /** Search's icon above the files: a magnifier, as in its field. */
 const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z', 'M10.4 10.4 13.75 13.75'] };
 /** ‹ in the bar above Search: back to the view it was opened over. */
@@ -334,6 +350,18 @@ onBeforeUnmount(() => stopDrop());
             ><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
           </span>
         </template>
+        <!-- The sidebar put away (0564: at the top, at the header's right, as the window's row has it over the sidebar
+             where it is drawn, 0514), none where the core has it in that row. -->
+        <button
+          v-if="!rowButton"
+          type="button"
+          class="sidebar-icon-button sidebar-hide"
+          :title="hideTip"
+          :aria-label="S.hide"
+          :aria-keyshortcuts="ctx.keyLabel(nav.navigationKeys())"
+          data-testid="sidebar-hide"
+          @click="nav.hideNavigation()"
+        ><FileIcon :icon="SIDEBAR_ICON" /></button>
       </div>
     </div>
     <div class="sidebar-main">
@@ -414,19 +442,13 @@ onBeforeUnmount(() => stopDrop());
         <div v-else class="sidebar-view" />
       </div>
     </div>
-    <!-- Its foot (0190): at its left, the sidebar put away (the core's button that brings it back is drawn there), none
-         where the core has it in the window's row (0514). Settings is at the foot of the header's menu (0429), no longer
-         here (0186's ⚙). -->
-    <div v-if="!rowButton" class="sidebar-foot">
-      <button
-        type="button"
-        class="sidebar-foot-button"
-        :title="hideTip"
-        :aria-label="S.hide"
-        :aria-keyshortcuts="ctx.keyLabel(nav.navigationKeys())"
-        data-testid="sidebar-hide"
-        @click="nav.hideNavigation()"
-      ><FileIcon :icon="SIDEBAR_ICON" /></button>
+    <!-- Its foot: whose window this is, where several people are signed in on this computer (0479), each in a window of
+         their own (0564; in the window's row before, 0514); pressed, their settings. Nothing where only one is. -->
+    <div v-if="person" class="sidebar-foot">
+      <button type="button" class="sidebar-person" :title="S.whoseWindow(person.name)" data-testid="window-person" @click="nav.showPerson?.()">
+        <span class="sidebar-monogram" :style="{ background: person.color, color: ink(person.color) }" aria-hidden="true">{{ initial(person.name) }}</span>
+        <span class="sidebar-person-name">{{ person.name }}</span>
+      </button>
     </div>
   </div>
 </template>

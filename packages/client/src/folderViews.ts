@@ -4,6 +4,7 @@
 import { computed, type ShallowRef } from 'vue';
 import { browserStorage, type OpenIn } from '@kuraa-writer/page-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
+import type { TreeFile } from './api.js';
 import type { FeatureHost } from './featureHost.js';
 import * as L from './layout.js';
 import { cachedMount, keepMount } from './mountCache.js';
@@ -19,6 +20,21 @@ export interface FolderViewsContext {
   /** Navigation as components are given it, with its events, for a view's or a page's context. */
   navApp: NavigationApp;
   navEvents: NavigationEvents;
+  /** The workspace's files as shown, and what one is called (its title), for the way back from a document (0574). */
+  files: () => readonly TreeFile[];
+  nameOf: (p: string) => string;
+  /** The name of a folder's own text among what is directly in it, as the core says (0147); null for none. */
+  folderText: (folder: string, names: readonly string[]) => string | null;
+  /** A document opened, as one clicked in the file tree is. */
+  openFile: (p: string) => void;
+}
+
+/** A step of the way back from a document (0167, 0574): a folder, shown when clicked; or the document it is, opened. */
+export interface Crumb {
+  path: string;
+  name: string;
+  /** The folder's own text (0147: the document this one is in), opened when clicked; absent for a folder without. */
+  opens?: string;
 }
 
 /** The folder view last shown, in this browser: a folder clicked in the tree is shown in it again. */
@@ -27,7 +43,7 @@ const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 const LAST_SELECTION_VIEW = 'kuraa:selection-view';
 
 export function useFolderViews(ctx: FolderViewsContext) {
-  const { layout, tabOf, fh, openTarget, openFolderTab, navApp, navEvents } = ctx;
+  const { layout, tabOf, fh, openTarget, openFolderTab, navApp, navEvents, files, nameOf, folderText, openFile } = ctx;
 
   /**
    * What the main area shows instead of a document (0096): a folder, in one of
@@ -119,25 +135,58 @@ export function useFolderViews(ctx: FolderViewsContext) {
     const only = offered.filter((v) => asks(v, 'only', false));
     return only.length ? only : offered;
   }
+  /** Whether a folder view offered for a folder says it is first for it (0142: a set's list, for a set). */
+  const ownView = (folder: string) => offeredViews(folder).some((v) => {
+    try {
+      return v.view.first?.(folder) === true;
+    } catch {
+      return false;
+    }
+  });
   /**
-   * The way back from a document in a folder that is shown in a view of its own (0167: a document in a set, its list):
-   * the folders above the document, from the workspace down, the workspace itself left out (it is navigation's), each
-   * shown when clicked. None for a document in any other folder.
+   * The way back from a document (0167, 0574): the folders above it, from the workspace down, the workspace itself left
+   * out (it is navigation's). A folder with text of its own (0147: a document with documents in it) is named by its
+   * text's title and opens it; one without is shown in its view. Only for a document in a set (0167) or in another
+   * document (0574: a folder above it has text of its own); none for a document in any other folder. A folder's own
+   * text is that folder, as a document: its way back starts above it.
    */
-  function crumbsOf(p: string | null): { path: string; name: string }[] {
-    const at = p?.lastIndexOf('/') ?? -1;
-    if (at < 0) return [];
-    const folder = p!.slice(0, at);
-    const own = offeredViews(folder).some((v) => {
-      try {
-        return v.view.first?.(folder) === true;
-      } catch {
-        return false;
+  function crumbsOf(p: string | null): Crumb[] {
+    if (!p || p.lastIndexOf('/') < 0) return [];
+    const listed = files();
+    // What is directly in a folder, by name: its files and the folders in it, as the file tree asks (`buildTree`).
+    const namesIn = (folder: string) => {
+      const names = new Set<string>();
+      const prefix = `${folder}/`;
+      for (const f of listed) {
+        if (!f.path.startsWith(prefix)) continue;
+        const rest = f.path.slice(prefix.length);
+        const at = rest.indexOf('/');
+        names.add(at < 0 ? rest : rest.slice(0, at));
       }
-    });
-    if (!own) return [];
+      return [...names];
+    };
+    const textOf = (folder: string): string | null => {
+      const name = folderText(folder, namesIn(folder));
+      return name === null ? null : `${folder}/${name}`;
+    };
+    let folder = p.slice(0, p.lastIndexOf('/'));
+    if (textOf(folder) === p) {
+      const at = folder.lastIndexOf('/');
+      if (at < 0) return [];
+      folder = folder.slice(0, at);
+    }
     const parts = folder.split('/');
-    return parts.map((name, i) => ({ path: parts.slice(0, i + 1).join('/'), name }));
+    const crumbs = parts.map((name, i): Crumb => {
+      const path = parts.slice(0, i + 1).join('/');
+      const text = textOf(path);
+      return text ? { path, name: nameOf(text), opens: text } : { path, name };
+    });
+    return crumbs.some((c) => c.opens) || ownView(folder) ? crumbs : [];
+  }
+  /** A crumb clicked (0574): the document it names opened, else its folder shown. */
+  function followCrumb(c: Crumb): void {
+    if (c.opens) openFile(c.opens);
+    else showFolder(c.path);
   }
   /** The folder view shown in the active pane, while it is one of a feature in use. */
   const shownFolderView = computed(() => {
@@ -166,5 +215,5 @@ export function useFolderViews(ctx: FolderViewsContext) {
     return mount;
   }
 
-  return { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, shownFolderView, folderMountOf };
+  return { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf };
 }

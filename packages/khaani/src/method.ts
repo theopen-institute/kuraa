@@ -37,10 +37,10 @@ export const KIND: Record<Kind, { one: string; many: string; folder: string; fro
 };
 
 /** The method's three lines of work, each a kind and what is written from it. */
-export const LINES: { id: 'field' | 'reading' | 'theory'; label: string; kinds: [Kind, Kind] }[] = [
+export const LINES: { id: 'field' | 'reading' | 'concepts'; label: string; kinds: [Kind, Kind] }[] = [
   { id: 'field', label: 'Field', kinds: ['observation', 'field-memo'] },
   { id: 'reading', label: 'Reading', kinds: ['reading-response', 'literature-memo'] },
-  { id: 'theory', label: 'Theory', kinds: ['concept-map', 'theory-memo'] },
+  { id: 'concepts', label: 'Concepts', kinds: ['concept-map', 'theory-memo'] },
 ];
 
 // ── The project's file ──────────────────────────────────────────────────────
@@ -275,7 +275,7 @@ export function workflow(documents: KhaaniDocument[]): { documents: KhaaniDocume
   const make = (d: KhaaniDocument, kind: Kind, label: string, text: string, argument?: string) =>
     steps.push({ id: `${kind}:${d.path}${argument ? `:${argument}` : ''}`, text, about: d.path, label, action: { make: kind, from: d.path, title: titleFrom(kind, d.title, argument), ...(argument ? { argument } : {}) } });
   const open = (d: KhaaniDocument, id: string, label: string, text: string) => steps.push({ id: `${id}:${d.path}`, text, about: d.path, label, action: { open: d.path } });
-  // In the method's order: the field's steps, then reading's, then theory's; by title within a kind.
+  // In the method's order: the field's steps, then reading's, then concepts'; by title within a kind.
   const ordered = [...documents].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || a.title.localeCompare(b.title));
   for (const d of ordered) {
     if (d.kind === 'observation' &&!writtenOf(d, 'field-memo').length) make(d, 'field-memo', 'Write a field memo', `No field memo is written from ${d.title} yet`);

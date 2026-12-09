@@ -47,7 +47,9 @@ numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved s
 
 **Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
 names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or
-moved ([decision 0182](../decisions/0182-links-between-documents.md)). Where your computer holds other workspaces,
+moved ([decision 0182](../decisions/0182-links-between-documents.md)). To see which documents link to the one open,
+choose **Linked from** in its ⋯ menu: a panel beside it lists them, each opened by a click, and keeps up as
+documents change. Where your computer holds other workspaces,
 Link to document… lets you choose one and link to a document of it: the document is **imported**, a copy of it
 as it was last committed there, kept in `.kuraa/imports/` and read by everyone in this workspace (an admin can
 narrow that with Permissions…), whether or not they can read the other workspace. The copy is read only here, says

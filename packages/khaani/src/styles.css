@@ -1,5 +1,5 @@
 /* Kuraa Khaani's look (0570; sealed, 0426 §3): every class starting "khaani-". */
-.khaani-view { padding: var(--sp-14) var(--sp-20) var(--sp-30); display: flex; flex-direction: column; gap: var(--sp-20); }
+.khaani-view { container-type: inline-size; padding: var(--sp-14) var(--sp-20) var(--sp-30); display: flex; flex-direction: column; gap: var(--sp-20); }
 .khaani-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; }
 .khaani-head h2 { margin: 0; font-size: var(--fs-18); }
 .khaani-summary, .khaani-count { color: var(--muted); font-size: var(--fs-12); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -99,3 +99,38 @@
 .khaani-copy-values th { text-align: left; color: var(--muted); font-weight: 400; padding: 0 var(--sp-10) var(--sp-3) 0; }
 .khaani-copy-values td { padding: var(--sp-3) var(--sp-10) var(--sp-3) 0; }
 .khaani-copy-do { display: flex; align-items: center; gap: var(--sp-12); }
+
+/* The project in figures (the dashboard's top): tiles of its words and codes; its words over time and by kind. */
+.khaani-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.75rem, 1fr)); gap: var(--sp-10); }
+.khaani-tile { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-10) var(--sp-12); background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-6); }
+.khaani-tile-label { color: var(--muted); font-size: var(--fs-12); }
+.khaani-tile-value { font-size: var(--fs-24); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.khaani-tile-about { color: var(--muted); font-size: var(--fs-11_5); }
+.khaani-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: var(--sp-10); }
+@container (max-width: 700px) { .khaani-charts { grid-template-columns: minmax(0, 1fr); } }
+.khaani-chart-card { padding: var(--sp-10) var(--sp-12); background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-6); min-width: 0; }
+.khaani-chart-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-10); }
+.khaani-chart-head button { white-space: nowrap; }
+.khaani-chart-head h3, .khaani-chart-card > h3 { margin: 0 0 var(--sp-8); }
+.khaani-chart { position: relative; min-height: 168px; }
+.khaani-chart svg { display: block; outline: none; }
+.khaani-chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-4); }
+.khaani-chart-grid line { stroke: var(--border); stroke-width: 1; }
+.khaani-chart-grid text { fill: var(--muted); font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
+.khaani-chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.khaani-chart-area { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: none; }
+.khaani-chart-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.khaani-chart-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.khaani-chart-tip {
+  position: absolute; top: 0; pointer-events: none; display: flex; flex-direction: column; gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-8); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  font-size: var(--fs-12); white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.khaani-chart-tip-day { color: var(--muted); }
+.khaani-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-8); }
+.khaani-bars li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--sp-8); font-size: var(--fs-12); }
+.khaani-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.khaani-bar-track { height: 8px; }
+.khaani-bar { display: block; height: 8px; background: var(--khaani-hue, var(--accent)); border-radius: 0 var(--r-4) var(--r-4) 0; }
+.khaani-bar-value { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 3.5em; }
+.khaani-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

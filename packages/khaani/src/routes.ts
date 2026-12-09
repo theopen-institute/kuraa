@@ -31,6 +31,8 @@ const KhaaniDocument = z.object({
   map: ConceptMap.nullable(),
   changed: z.string().nullable().optional(),
   dated: z.string().nullable().optional(),
+  /** Its words, as its type counts them. */
+  words: z.number().optional(),
 });
 
 const Step = z.object({
@@ -63,8 +65,16 @@ export const PROJECT = defineRoute({
     documents: z.array(KhaaniDocument),
     steps: z.array(Step),
     /** Its documents of no kind yet: each with its header's fields as text, to copy a kind from. */
-    unkinded: z.array(z.object({ path: z.string(), title: z.string(), fields: z.record(z.string(), z.array(z.string())) })),
+    unkinded: z.array(z.object({ path: z.string(), title: z.string(), words: z.number().optional(), fields: z.record(z.string(), z.array(z.string())) })),
   }),
+});
+
+/** The words in a project's documents of prose now, and those written in them each day, oldest first (./wordlog.ts). */
+export const PROJECT_WORDS = defineRoute({
+  method: 'GET',
+  path: 'words',
+  query: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({ total: z.number(), days: z.array(z.object({ date: z.string(), net: z.number(), added: z.number() })) }),
 });
 
 /** A folder made a project (its file written), or (`DELETE`) no longer one: its documents as they are. */

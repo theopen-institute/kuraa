@@ -2,35 +2,35 @@
    common ones (`muted`, `primary`, `warn`, `modal-actions`, `pref-note`, `pref-row`). */
 
 /* ── A chunk's run controls and output (chunks.ts), on the elements the editor's code block gives it ─────────────── */
-.code-chunk-actions { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); font: 12px var(--font); }
-.code-chunk-button { font: 12px var(--font); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
+.code-chunk-actions { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); font: 12px var(--font); font-variation-settings: var(--font-axes); }
+.code-chunk-button { font: 12px var(--font); font-variation-settings: var(--font-axes); padding: var(--sp-1) var(--sp-7); border-color: transparent; background: none; color: var(--muted); }
 .code-chunk-button:hover { color: var(--text); background: var(--selected); }
 .code-chunk-button.code-chunk-run { color: var(--accent); font-weight: 600; }
 .code-chunk-button.code-chunk-stop { color: var(--warn); }
 .code-chunk-status { color: var(--muted); padding: 0 var(--sp-4); }
 .code-chunk-output { border-top: 1px solid var(--border); background: var(--surface); font-size: var(--fs-13); }
 .code-chunk-output.code-chunk-pending .code-chunk-outputs { opacity: 0.45; }
-.code-chunk-meta { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-3) var(--sp-8); font: 11px var(--font); color: var(--muted); }
+.code-chunk-meta { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-3) var(--sp-8); font: 11px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); }
 .code-chunk-meta .code-chunk-clear { margin-left: auto; padding: 0 var(--sp-5); }
 .code-chunk-stale { color: var(--warn); }
 .code-chunk-button.code-chunk-rebuild { color: var(--warn); }
 .code-chunk-output.code-chunk-out-of-date .code-chunk-outputs { opacity: 0.7; }
-.code-chunk-output > .code-out-error { margin: 0; padding: var(--sp-3) var(--sp-8) 0; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; color: var(--tok-deleted); }
+.code-chunk-output > .code-out-error { margin: 0; padding: var(--sp-3) var(--sp-8) 0; font: 12.5px/1.45 var(--mono); font-variation-settings: var(--mono-axes); white-space: pre-wrap; color: var(--tok-deleted); }
 .code-chunk-outputs { padding: var(--sp-2) var(--sp-10) var(--sp-8); display: grid; gap: var(--sp-6); overflow-x: auto; }
-.code-chunk-outputs pre { margin: 0; font: 12.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-chunk-outputs pre { margin: 0; font: 12.5px/1.45 var(--mono); font-variation-settings: var(--mono-axes); white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-chunk-outputs .code-out-message { color: var(--muted); }
 .code-chunk-outputs .code-out-warning { color: var(--warn); }
 .code-chunk-outputs .code-out-error { color: var(--tok-deleted); }
 .code-chunk-outputs .code-out-note, .code-chunk-outputs .code-out-none { color: var(--muted); font-style: italic; }
 .code-out-image { max-width: 100%; height: auto; display: block; background: #fff; border-radius: var(--r-3); }
 .code-out-table { overflow-x: auto; }
-.code-out-table table { border-collapse: collapse; font: 12px/1.4 var(--mono); }
+.code-out-table table { border-collapse: collapse; font: 12px/1.4 var(--mono); font-variation-settings: var(--mono-axes); }
 .code-out-table th, .code-out-table td { padding: var(--sp-2) var(--sp-10) var(--sp-2) 0; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
 .code-out-table thead th { font-weight: 600; vertical-align: bottom; }
 .code-out-table .code-out-rowname { text-align: left; color: var(--muted); font-weight: 400; }
 .code-out-type { display: block; font-weight: 400; font-size: var(--fs-10_5); color: var(--muted); }
 .code-out-table td.code-out-na { color: var(--muted); font-style: italic; }
-.code-out-table-foot { font: 11px var(--font); color: var(--muted); padding-top: var(--sp-3); }
+.code-out-table-foot { font: 11px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); padding-top: var(--sp-3); }
 
 /* ── The Packages dialog (PackagesPanel.vue): its own width, never taller than the window; the list scrolls ──────── */
 .code-packages {
@@ -41,11 +41,11 @@
 .code-packages > * { min-width: 0; }
 .code-packages h2 { margin: 0 0 4px; font-size: var(--fs-17); }
 .code-packages-install { display: flex; gap: var(--sp-8); min-width: 0; }
-.code-packages-install input { flex: 1; min-width: 0; font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
+.code-packages-install input { flex: 1; min-width: 0; font: 14px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
 .code-packages-result { font-size: var(--fs-13); overflow-wrap: anywhere; }
 .code-packages-result.warn { color: var(--warn); }
-.code-packages-result pre { font: 11px/1.4 var(--mono); max-height: 160px; overflow: auto; white-space: pre-wrap; }
-.code-packages-progress { font: 12px var(--mono); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-packages-result pre { font: 11px/1.4 var(--mono); font-variation-settings: var(--mono-axes); max-height: 160px; overflow: auto; white-space: pre-wrap; }
+.code-packages-progress { font: 12px var(--mono); font-variation-settings: var(--mono-axes); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .code-packages-list { min-height: 0; overflow: auto; border-top: 1px solid var(--border); padding-top: var(--sp-8); display: grid; gap: var(--sp-10); align-content: start; }
 .code-packages-list h3 { margin: 0 0 4px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .code-packages-list p { margin: 0; font-size: var(--fs-13); }
@@ -56,8 +56,8 @@
 .code-packages-list summary { cursor: pointer; font-size: var(--fs-13); color: var(--muted); }
 .code-packages-env-note { margin: 6px 0 !important; font-size: var(--fs-12) !important; }
 .code-pkg-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-12_5); }
-.code-pkg-name { font-family: var(--mono); }
-.code-pkg-version { font-family: var(--mono); color: var(--muted); }
+.code-pkg-name { font-family: var(--mono); font-variation-settings: var(--mono-axes); }
+.code-pkg-version { font-family: var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); }
 .code-packages-note { font-size: var(--fs-12); margin: 0; overflow-wrap: anywhere; }
 
 /* ── The session's line in the document's menu (client.ts), drawn by the shell's menu: coloured by its state ──────── */

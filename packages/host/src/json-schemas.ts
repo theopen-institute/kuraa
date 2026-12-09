@@ -10,7 +10,7 @@
 //   always is.
 // - A workspace's .kuraa/features.json: each feature's `on` and its settings, by its id, as the host reads it.
 import { FEATURE_ID, SLOTS_KEY, WORKSPACE_SLOTS } from '@kuraa-writer/feature-kit';
-import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa-writer/theme-kit';
+import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_AXES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa-writer/theme-kit';
 import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa-writer/language-kit';
 import { manifestJsonSchema } from './manifest-schema.js';
 
@@ -78,10 +78,22 @@ export function themeJsonSchema(): Record<string, unknown> {
         },
       },
       marks: { enum: [...THEME_MARKS], description: 'Whether a document’s Markdown marks are shown around what they make.' },
+      axes: {
+        type: 'object',
+        description: 'The settings of a variable face’s axes, for each of its fonts: { "serif": { "CASL": 1, "wght": 380 } }.',
+        properties: Object.fromEntries(THEME_FONTS.map((f) => [f, {
+          type: 'object',
+          maxProperties: THEME_AXES.most,
+          properties: f === 'font' ? {} : { wght: { type: 'number', minimum: THEME_AXES.wght.least, maximum: THEME_AXES.wght.most, description: 'Its weight, bold staying bolder; not the interface’s, whose weights are its own.' } },
+          patternProperties: { [THEME_AXES.own.tag.source]: { type: 'number', minimum: THEME_AXES.own.least, maximum: THEME_AXES.own.most, description: 'One of the face’s own axes, by its tag (CASL); ignored by a font without it.' } },
+          additionalProperties: false,
+        }])),
+        additionalProperties: false,
+      },
     },
     required: ['label'],
     additionalProperties: false,
-    anyOf: ['light', 'dark', 'fonts', 'sizes', 'marks'].map((k) => ({ required: [k] })),
+    anyOf: ['light', 'dark', 'fonts', 'sizes', 'marks', 'axes'].map((k) => ({ required: [k] })),
     $defs: { colour: { type: 'string', pattern: THEME_PATTERNS.colour.source, description: '#rgb or #rrggbb.' } },
   };
 }

@@ -78,6 +78,8 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: (Acknowledged | Co
       { id: 'newsreader', name: 'Newsreader', licence: 'OFL-1.1', url: 'https://github.com/productiontype/Newsreader' },
       { id: 'inter', name: 'Inter', licence: 'OFL-1.1', url: 'https://rsms.me/inter/' },
       { id: 'courierPrime', name: 'Courier Prime', licence: 'OFL-1.1', url: 'https://github.com/quoteunquoteapps/CourierPrime' },
+      { id: 'draftingMono', name: 'Drafting Mono', licence: 'OFL-1.1', url: 'https://github.com/indestructible-type/Drafting' },
+      { id: 'recursive', name: 'Recursive', licence: 'OFL-1.1', url: 'https://github.com/arrowtype/recursive' },
       { id: 'fontsource', name: 'Fontsource', licence: 'MIT', url: 'https://fontsource.org' },
     ],
   },

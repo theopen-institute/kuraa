@@ -9,7 +9,7 @@
 .publish-error { margin: 0; font-size: var(--fs-12_5); color: var(--warn); }
 .publish-page { display: grid; gap: var(--sp-6); }
 .publish-link { display: flex; gap: var(--sp-6); align-items: center; }
-.publish-link input { flex: 1; min-width: 0; align-self: stretch; font: 12.5px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); text-overflow: ellipsis; }
+.publish-link input { flex: 1; min-width: 0; align-self: stretch; font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); text-overflow: ellipsis; }
 .publish-behind { color: var(--text); }
 .publish-actions { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
 .publish-sure { display: grid; gap: var(--sp-8); }

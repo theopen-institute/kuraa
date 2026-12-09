@@ -165,7 +165,7 @@ function cancel() {
 .sign-out-recovery textarea {
   display: block;
   width: 100%;
-  font-family: var(--mono);
+  font-family: var(--mono); font-variation-settings: var(--mono-axes);
   font-size: 0.8em;
   margin: 0.25rem 0;
 }

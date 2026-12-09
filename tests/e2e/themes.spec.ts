@@ -420,9 +420,9 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     // As it starts, the app's own: Literata (0558). Every face for a document's text; only the monospaced for its code, only
     // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
     await expect(serif).toHaveValue('literata');
-    expect(await offered('serif')).toHaveLength(12);
-    expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', '']);
-    expect(await offered('font')).toEqual(['system', 'sans', 'atkinson-next', 'inter', '']);
+    expect(await offered('serif')).toHaveLength(15);
+    expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', 'drafting-mono', 'recursive-mono', '']);
+    expect(await offered('font')).toEqual(['system', 'sans', 'atkinson-next', 'inter', 'recursive', '']);
     await expect(editor.getByTestId('theme-editor-face-font')).toHaveValue('system');
     await expect(editor.getByTestId('theme-editor-font-serif')).toBeHidden();
 
@@ -440,7 +440,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     // A title and headings' font (0274, step 8): the text's until one is chosen; any face.
     const title = editor.getByTestId('theme-editor-face-title');
     await expect(title).toHaveValue('text');
-    expect(await offered('title')).toHaveLength(13);
+    expect(await offered('title')).toHaveLength(16);
     await title.selectOption('inter');
     await title.selectOption('');
     await expect(editor.getByTestId('theme-editor-font-title')).toHaveValue("'Kuraa Face Inter', system-ui, -apple-system, 'Segoe UI', sans-serif");
@@ -749,6 +749,50 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     await style.getByTestId('style-choice').selectOption({ label: 'None' });
     await expect.poll(() => corners(page)).toBe('6px');
     expect(await page.evaluate(() => document.getElementById('kuraa-host-style'))).toBeNull();
+  } finally {
+    await hub.close();
+  }
+});
+
+test('a variable face’s axes set in the theme editor (0561): Recursive casual and monospace, Drafting Mono’s weight', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
+    const editor = page.getByTestId('theme-editor');
+    await editor.getByTestId('theme-editor-name').fill('Casual');
+
+    // Recursive for the text: its four axes, as its own; Casual moved, the page drawn so, the weight as the text's.
+    await expect(editor.getByTestId('theme-editor-axes-serif').locator('label')).toHaveText(['Weight']);
+    await editor.getByTestId('theme-editor-face-serif').selectOption('recursive');
+    const axes = editor.getByTestId('theme-editor-axes-serif');
+    await expect(axes.locator('label')).toHaveText(['Weight', 'Casual', 'Cursive', 'Monospace']);
+    await expect(axes.getByTestId('theme-editor-axis-serif-CRSV').locator('output')).toHaveText('in italics');
+    await axes.getByTestId('theme-editor-axis-range-serif-CASL').fill('1');
+    await axes.getByTestId('theme-editor-axis-range-serif-wght').fill('350');
+    await expect.poll(() => token(page, '--serif-axes')).toBe("'MONO' 0, 'CASL' 1");
+    expect(await token(page, '--serif-weight')).toBe('350');
+    await expect(axes.getByTestId('theme-editor-axis-serif-CASL').locator('output')).toHaveText('100%');
+    // Put back: the face's own again.
+    await axes.getByTestId('theme-editor-axis-reset-serif-CASL').click();
+    await expect.poll(() => token(page, '--serif-axes')).toBe("'MONO' 0");
+
+    // Recursive Mono for code: the same family, monospaced; Drafting Mono, its weight alone.
+    await editor.getByTestId('theme-editor-face-mono').selectOption('recursive-mono');
+    await expect.poll(() => token(page, '--mono-axes')).toBe("'MONO' 1");
+    await expect(editor.getByTestId('theme-editor-face-mono')).toHaveValue('recursive-mono');
+    await editor.getByTestId('theme-editor-face-mono').selectOption('drafting-mono');
+    await expect(editor.getByTestId('theme-editor-axes-mono').locator('label')).toHaveText(['Weight']);
+    await expect.poll(() => token(page, '--mono-axes')).toBe('normal');
+    expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Face Drafting Mono,/);
+    // The app's own words in Recursive: its axes, not its weight.
+    await editor.getByTestId('theme-editor-face-font').selectOption('recursive');
+    await expect(editor.getByTestId('theme-editor-axes-font').locator('label')).toHaveText(['Casual', 'Cursive', 'Monospace']);
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
   } finally {
     await hub.close();
   }

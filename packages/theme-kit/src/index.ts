@@ -26,7 +26,8 @@ export { TRANSLATIONS } from './translate/index.js';
  * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
  * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
  * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0558): `doc-paragraph`,
- * the space between a document's paragraphs, in em of its text.
+ * the space between a document's paragraphs, in em of its text. 1.11 (0561): `axes`, the settings of a variable face's
+ * axes for each font (a weight, Recursive's casual, cursive and monospace).
  */
 export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
 export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
@@ -66,6 +67,23 @@ export const DEFAULT_COLOURS: { light: Colours; dark: Colours } = {
 /** The kinds of face Kuraa bundles: monospaced, for writing and code; serif and sans serif, for reading. */
 export type FaceKind = 'mono' | 'serif' | 'sans';
 
+/**
+ * An axis of a variable face Kuraa bundles (0561) that a theme may set: its weight (`wght`), or one of the face's own,
+ * whose tags are capitals (`CASL`). Not its slant or italic, which are a document's italics, nor its optical size or
+ * width, which the page sets as it draws.
+ * @since kuraa.theme 1.11
+ */
+export interface FaceAxis {
+  /** Its tag in the font: `wght`, `CASL`. */
+  tag: string;
+  /** The values it takes. */
+  least: number;
+  most: number;
+  /** Its value where a theme says nothing. */
+  default: number;
+  step: number;
+}
+
 /** A face Kuraa bundles (0274): its name for people, the family the page loads it as, and its list of fonts. */
 export interface BundledFace {
   /** Its id among the theme editor's choices. */
@@ -77,6 +95,13 @@ export interface BundledFace {
   kind: FaceKind;
   /** The page's font list for it: the face, then the system's of its kind for what it lacks. */
   stack: string;
+  /** The axes a theme may set where it is chosen, a variable face's (0561). @since kuraa.theme 1.11 */
+  axes?: readonly FaceAxis[];
+  /**
+   * What its axes are set to where it is chosen under this name (0561): Recursive Mono is Recursive with `MONO` at 1, one
+   * family offered twice, among the monospaced faces and the sans serifs. @since kuraa.theme 1.11
+   */
+  preset?: Readonly<Record<string, number>>;
 }
 
 /** What each kind falls back to: the system's own, for the letters a face lacks. */
@@ -86,12 +111,25 @@ export const FACE_FALLBACKS: Record<FaceKind, string> = {
   sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
 };
 
-const face = (id: string, label: string, name: string, kind: FaceKind): BundledFace =>
-  ({ id, label, family: `Kuraa Face ${name}`, kind, stack: `'Kuraa Face ${name}', ${FACE_FALLBACKS[kind]}` });
+const face = (id: string, label: string, name: string, kind: FaceKind, more: Pick<BundledFace, 'axes' | 'preset'> = {}): BundledFace =>
+  ({ id, label, family: `Kuraa Face ${name}`, kind, stack: `'Kuraa Face ${name}', ${FACE_FALLBACKS[kind]}`, ...more });
+/** A variable face's weight, from its lightest to its heaviest. */
+const weight = (least: number, most: number): FaceAxis => ({ tag: 'wght', least, most, default: 400, step: 10 });
+/**
+ * Recursive's axes (0561), as its makers, Arrow Type, give them: its weight; how casual its letters are (0 linear, 1
+ * casual); whether they take their cursive forms (0 never, 1 always, 0.5 in italics alone); and how monospaced (0
+ * proportional, 1 every letter one width).
+ */
+const RECURSIVE_AXES: readonly FaceAxis[] = [
+  weight(300, 1000),
+  { tag: 'CASL', least: 0, most: 1, default: 0, step: 0.01 },
+  { tag: 'CRSV', least: 0, most: 1, default: 0.5, step: 0.5 },
+  { tag: 'MONO', least: 0, most: 1, default: 0, step: 0.01 },
+];
 
 /**
  * The faces Kuraa bundles (0274): Literata, a document's default (0558); IBM Plex Mono, its code's; faces for writing and reading
- * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
+ * known for their clarity, chosen by the owner (step 8); Drafting Mono and Recursive, its axes set by a theme (0561). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
  * may name them, as any font. Written into the page by scripts/fonts.mjs, which has the same families.
@@ -100,18 +138,21 @@ export const BUNDLED_FACES: readonly BundledFace[] = [
   face('mono', 'IBM Plex Mono', 'Plex Mono', 'mono'),
   face('atkinson-mono', 'Atkinson Hyperlegible Mono', 'Atkinson Mono', 'mono'),
   face('courier-prime', 'Courier Prime', 'Courier Prime', 'mono'),
+  face('drafting-mono', 'Drafting Mono', 'Drafting Mono', 'mono', { axes: [weight(100, 700)] }),
+  face('recursive-mono', 'Recursive Mono', 'Recursive', 'mono', { axes: RECURSIVE_AXES, preset: { MONO: 1 } }),
   face('serif', 'IBM Plex Serif', 'Plex Serif', 'serif'),
-  face('literata', 'Literata', 'Literata', 'serif'),
-  face('source-serif', 'Source Serif 4', 'Source Serif', 'serif'),
+  face('literata', 'Literata', 'Literata', 'serif', { axes: [weight(200, 900)] }),
+  face('source-serif', 'Source Serif 4', 'Source Serif', 'serif', { axes: [weight(200, 900)] }),
   face('charis', 'Charis SIL', 'Charis', 'serif'),
-  face('newsreader', 'Newsreader', 'Newsreader', 'serif'),
+  face('newsreader', 'Newsreader', 'Newsreader', 'serif', { axes: [weight(200, 800)] }),
   face('sans', 'IBM Plex Sans', 'Plex Sans', 'sans'),
   face('atkinson-next', 'Atkinson Hyperlegible Next', 'Atkinson Next', 'sans'),
-  face('inter', 'Inter', 'Inter', 'sans'),
+  face('inter', 'Inter', 'Inter', 'sans', { axes: [weight(100, 900)] }),
+  face('recursive', 'Recursive', 'Recursive', 'sans', { axes: RECURSIVE_AXES, preset: { MONO: 0 } }),
 ];
 
-/** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
-export const BUNDLED_FONTS: readonly string[] = BUNDLED_FACES.map((f) => f.family);
+/** The families of the faces Kuraa bundles, each once: a font a theme brings may not be loaded under one of them. */
+export const BUNDLED_FONTS: readonly string[] = [...new Set(BUNDLED_FACES.map((f) => f.family))];
 
 const faceStack = (id: string): string => BUNDLED_FACES.find((f) => f.id === id)!.stack;
 
@@ -154,6 +195,29 @@ export type ThemeSize = keyof typeof THEME_SIZES;
 export type Sizes = Record<ThemeSize, number>;
 
 /**
+ * A font's axes a theme may set (0561; theme 1.11), each by its tag: a face's own, whose tags are four capitals or
+ * digits beginning with a capital (`CASL`, `MONO`), set as the page draws the font (`font-variation-settings`) and
+ * ignored by a font without them; and its weight (`wght`), set as the text's weight, so that bold stays bolder: a
+ * document's text's (`serif`), its headings' (`title`) and its code blocks' (`mono`); not the interface's, whose
+ * weights are its own. Not slant or italic, which are a document's italics; not width or optical size, which the page
+ * sets. A face takes what it has of them.
+ * @since kuraa.theme 1.11
+ */
+export const THEME_AXES = {
+  own: { tag: /^[A-Z][A-Z0-9]{3}$/, least: -1000, most: 1000 },
+  wght: { least: 1, most: 1000 },
+  /** At most so many axes for each font. */
+  most: 8,
+} as const;
+/**
+ * A font's weight where a theme sets none: a document's text and code regular, its headings bold (0558).
+ * @since kuraa.theme 1.11
+ */
+export const DEFAULT_WEIGHTS: Readonly<Record<Exclude<ThemeFont, 'font'>, number>> = { serif: 400, title: 700, mono: 400 };
+/** The axes set for each of the page's fonts, by tag. @since kuraa.theme 1.11 */
+export type Axes = Partial<Record<ThemeFont, Record<string, number>>>;
+
+/**
  * The bounds a theme editor offers a size in (0558): its `offered`, where it has them, else all it may be.
  * @since kuraa.theme 1.10
  */
@@ -188,6 +252,11 @@ export interface Theme {
   fontFiles?: FontFile[];
   /** @since kuraa.theme 1.5 */
   marks?: ThemeMarks;
+  /**
+   * The settings of a variable face's axes, for each of its fonts (0561): `{ "serif": { "CASL": 1, "wght": 380 } }`.
+   * @since kuraa.theme 1.11
+   */
+  axes?: Axes;
 }
 
 /**
@@ -381,11 +450,15 @@ export function holdUnreadable(theme: Theme, kept: Theme | null): { theme: Theme
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';
-  const extra = Object.keys(v).filter((k) => !['$schema', 'label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles', 'marks'].includes(k));
-  if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes, font files and marks; not ${extra.map((k) => `"${k}"`).join(', ')}`;
+  const extra = Object.keys(v).filter((k) => !['$schema', 'label', 'description', 'light', 'dark', 'fonts', 'sizes', 'fontFiles', 'marks', 'axes'].includes(k));
+  if (extra.length) return `a theme has only a label, a description, light, dark, fonts, sizes, font files, marks and axes; not ${extra.map((k) => `"${k}"`).join(', ')}`;
   if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > 60) return 'a theme needs a label (its name, up to 60 characters)';
   if (v.description !== undefined && (typeof v.description !== 'string' || v.description.length > 200)) return 'its description is a phrase, up to 200 characters';
-  if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined && v.marks === undefined) return 'it gives nothing: light colours, dark colours, fonts, sizes or marks';
+  if (v.light === undefined && v.dark === undefined && v.fonts === undefined && v.sizes === undefined && v.marks === undefined && v.axes === undefined) return 'it gives nothing: light colours, dark colours, fonts, sizes, marks or axes';
+  if (v.axes !== undefined) {
+    const why = axesProblem(v.axes);
+    if (why) return why;
+  }
   if (v.marks !== undefined && !(THEME_MARKS as readonly unknown[]).includes(v.marks)) return `its marks are "shown" or "hidden", not ${JSON.stringify(v.marks)}`;
   if (v.sizes !== undefined) {
     if (!isObject(v.sizes)) return 'its sizes are an object: { "doc-text": 18 }';
@@ -442,13 +515,61 @@ export function themeProblem(v: unknown): string | null {
   return null;
 }
 
-/** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts and its sizes. */
+/** Why a theme's axes are not ones it may give (0561), or null. */
+function axesProblem(axes: unknown): string | null {
+  if (!isObject(axes)) return 'its axes are an object, for each font: { "serif": { "CASL": 1, "wght": 380 } }';
+  for (const [f, set] of Object.entries(axes)) {
+    if (!(THEME_FONTS as readonly string[]).includes(f)) return `"${f}" is not one of the page's fonts (${THEME_FONTS.join(', ')})`;
+    if (!isObject(set)) return `its axes for "${f}" are an object, by tag: { "CASL": 1 }`;
+    const tags = Object.keys(set);
+    if (tags.length > THEME_AXES.most) return `it sets ${tags.length} axes for "${f}", where at most ${THEME_AXES.most} are taken`;
+    for (const [tag, n] of Object.entries(set)) {
+      const own = THEME_AXES.own.tag.test(tag);
+      if (!own && tag !== 'wght') return `"${tag}" is not an axis a theme may set: a face's own (four capitals or digits, CASL) or its weight (wght); slant, italic, width and optical size are the page's`;
+      if (tag === 'wght' && f === 'font') return 'the interface’s font takes no weight (wght): its weights are its own';
+      const { least, most } = own ? THEME_AXES.own : THEME_AXES.wght;
+      if (typeof n !== 'number' || !Number.isFinite(n) || n < least || n > most) return `its axis "${tag}" for "${f}" is a number from ${least} to ${most}, not ${JSON.stringify(n)}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * A font's axes as the page sets them (0561): its own as `font-variation-settings` (`"CASL" 1, "MONO" 0`, or `normal`),
+ * and its weight, where set.
+ * @since kuraa.theme 1.11
+ */
+export function axesValue(set: Record<string, number> | undefined): { settings: string; weight: number | null } {
+  const own = Object.entries(set ?? {}).filter(([tag]) => THEME_AXES.own.tag.test(tag));
+  return { settings: own.length ? own.map(([tag, n]) => `"${tag}" ${n}`).join(', ') : 'normal', weight: set?.wght ?? null };
+}
+
+/**
+ * The page's tokens for a theme's axes (0561): `--serif-axes`, `--serif-weight`… for those it sets. A title it names a
+ * face for and sets no axes for is drawn as that face is: `--title-axes` follows the text's only where the title
+ * follows the text's face (style.css).
+ * @since kuraa.theme 1.11
+ */
+export function axesTokens(theme: Theme): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of THEME_FONTS) {
+    const set = theme.axes?.[f];
+    if (!set) continue;
+    const { settings, weight } = axesValue(set);
+    out[`--${f}-axes`] = settings;
+    if (weight !== null && f !== 'font') out[`--${f}-weight`] = String(weight);
+  }
+  if (theme.fonts?.title?.trim() && !theme.axes?.title) out['--title-axes'] = 'normal';
+  return out;
+}
+
+/** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts, its sizes and its axes. */
 export function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, value] of Object.entries(theme[scheme] ?? {})) out[`--${k}`] = value;
   for (const [k, value] of Object.entries(theme.fonts ?? {})) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
   for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize | LegacySize, value);
-  return out;
+  return { ...out, ...axesTokens(theme) };
 }
 
 /** A document's list of fonts, those a theme brings as files named as the page loads them (`"Kuraa Literata"`), the rest as written. */

@@ -15,20 +15,23 @@ button.theme-editor-active { background: var(--accent-soft); border-color: var(-
 .theme-editor-colour { display: grid; grid-template-columns: minmax(0, 1fr) 34px 11ch auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .theme-editor-colour-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme-editor-colour input[type='color'] { width: 34px; height: 24px; padding: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-5); background: var(--surface); cursor: pointer; }
-.theme-editor-hex { font: 12.5px var(--mono); width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-5); }
+.theme-editor-hex { font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); width: 100%; min-width: 0; padding: var(--sp-2) var(--sp-5); }
 .theme-editor-hex:not(.theme-editor-given) { color: var(--muted); }
 .theme-editor-hex.theme-editor-bad { outline: 2px solid var(--warn); outline-offset: -1px; }
 .theme-editor-reset { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-7); }
 .theme-editor-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: center; font-size: var(--fs-13); }
 .theme-editor-font-pick { display: grid; gap: var(--sp-2); min-width: 0; }
 .theme-editor-font-pick select { width: 100%; min-width: 0; }
-.theme-editor-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); }
+.theme-editor-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); }
 .theme-editor-font input[aria-invalid='true'] { outline: 2px solid var(--warn); outline-offset: -1px; }
 /* Its value's column as wide as the longest value ("80 characters"), in the value's own type, so none runs into Kuraa's. */
 .theme-editor-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .theme-editor-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
-.theme-editor-size output { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; min-width: 13ch; }
+.theme-editor-size output { font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); white-space: nowrap; min-width: 13ch; }
 .theme-editor-size output.theme-editor-given { color: var(--text); }
+/* A face's axes (0561) under its sample, each a slider as a size is. */
+.theme-editor-axes { grid-column: 2; display: grid; gap: var(--sp-2); }
+.theme-editor-axes .theme-editor-size output { min-width: 9ch; }
 .theme-editor-brought { padding: var(--sp-6) 0; font-size: var(--fs-13); border-radius: var(--r-5); }
 .theme-editor-brought.theme-editor-over { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
 .theme-editor-brought-list { display: grid; gap: var(--sp-6); min-width: 0; }

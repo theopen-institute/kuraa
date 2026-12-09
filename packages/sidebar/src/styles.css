@@ -83,7 +83,7 @@
 .sidebar-bar .sidebar-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-13); -webkit-appearance: none; appearance: none; }
 .sidebar-search input::-webkit-search-cancel-button { display: none; }
 .sidebar-search input::placeholder { color: var(--muted); }
-.sidebar-search kbd { flex: none; font: 11px var(--font); color: var(--muted); }
+.sidebar-search kbd { flex: none; font: 11px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); }
 .sidebar-bar .sidebar-search-clear { display: grid; place-items: center; flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--selected); color: var(--muted); }
 .sidebar-bar .sidebar-search-clear:hover:not(:disabled) { background: var(--border); color: var(--text); }
 .sidebar-files, .sidebar-search-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }

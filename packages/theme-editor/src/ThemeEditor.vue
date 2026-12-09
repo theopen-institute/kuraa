@@ -7,7 +7,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { droppedFiles, type PageDrag, type PickedFile, type PlatformFile, type ThemeEditorContext } from '@kuraa-writer/page-kit';
-import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, offeredRange, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, DEFAULT_WEIGHTS, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, axesValue, coloursOf, offeredRange, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceAxis, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { GROUPS, SIZE_GROUPS, draftOf, familiesOf, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily, type Draft } from './model.js';
 import { readFont } from './read.js';
 import { Steps, historyKey } from './steps.js';
@@ -94,7 +94,9 @@ function faceShown(f: ThemeFont): string {
   const first = fontNames(fontShown(f))[0]?.toLowerCase();
   const family = f !== 'font' ? familyNames.value.find((x) => x.toLowerCase() === first) : undefined;
   if (family) return BROUGHT + family;
-  const face = BUNDLED_FACES.find((x) => x.family.toLowerCase() === first && KINDS[f].includes(x.kind));
+  // One family may be offered under two names (Recursive and Recursive Mono, 0561): the one whose settings it has.
+  const faces = BUNDLED_FACES.filter((x) => x.family.toLowerCase() === first && KINDS[f].includes(x.kind));
+  const face = faces.find((x) => x.preset && Object.entries(x.preset).every(([tag, n]) => axisOf(f, tag) === n)) ?? faces[0];
   return face?.id ?? '';
 }
 /** Fonts whose list is being written by hand: chosen so, or none of what the list offers. */
@@ -106,10 +108,40 @@ function chooseFace(f: ThemeFont, id: string) {
   steps.apart();
   if (id === '') return void naming.add(f);
   naming.delete(f);
+  // Another face, another face's axes: its own settings, or none (0561).
+  const face = BUNDLED_FACES.find((x) => x.id === id);
+  if (face?.preset) draft.axes[f] = { ...face.preset };
+  else delete draft.axes[f];
   if (id === 'text' || id === 'system') return setFont(f, '');
   if (id.startsWith(BROUGHT) && f !== 'font') return setFont(f, withBroughtFirst(listOf(f), id.slice(BROUGHT.length), familyNames.value));
-  const face = BUNDLED_FACES.find((x) => x.id === id);
   if (face) setFont(f, face.stack);
+}
+
+// ── A variable face's axes (0561): for one of Kuraa's faces chosen, its axes, each a slider as a size is; the weight
+// of a document's fonts alone, as the interface's weights are its own. Within the face's own bounds; the weight offered
+// where text still reads well and bold stays bolder (300 to 700; headings 400 and up).
+/** The face of Kuraa's chosen for a font, if any. */
+const faceFor = (f: ThemeFont) => BUNDLED_FACES.find((x) => x.id === faceShown(f));
+const axesFor = (f: ThemeFont): readonly FaceAxis[] => (faceFor(f)?.axes ?? []).filter((a) => a.tag !== 'wght' || f !== 'font');
+const axisDefault = (f: ThemeFont, tag: string): number => (tag === 'wght' && f !== 'font' ? DEFAULT_WEIGHTS[f] : BUNDLED_FACES.flatMap((x) => x.axes ?? []).find((a) => a.tag === tag)?.default ?? 0);
+/** An axis's value for a font: the theme's, else the face's own. */
+const axisOf = (f: ThemeFont, tag: string): number => draft.axes[f]?.[tag] ?? axisDefault(f, tag);
+function axisRange(f: ThemeFont, a: FaceAxis): [number, number] {
+  if (a.tag !== 'wght') return [a.least, a.most];
+  return f === 'title' ? [Math.max(a.least, 400), a.most] : [Math.max(a.least, 300), Math.min(a.most, 700)];
+}
+function setAxis(f: ThemeFont, tag: string, n: number | null) {
+  if (n === null) steps.apart();
+  const set = { ...draft.axes[f] };
+  if (n === null) delete set[tag];
+  else set[tag] = n;
+  if (Object.keys(set).length) draft.axes[f] = set;
+  else delete draft.axes[f];
+}
+/** A font's sample drawn with its axes, as the page will draw it. */
+function sampleStyle(f: ThemeFont): Record<string, string> {
+  const { settings, weight } = axesValue(draft.axes[f]);
+  return { fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles), fontVariationSettings: settings, fontWeight: String(f === 'font' ? 400 : weight ?? DEFAULT_WEIGHTS[f]) };
 }
 
 // ── Fonts it brings (0212, step 3; 0407): files, several at once, a folder's, or dropped; for a document's text,
@@ -522,7 +554,34 @@ function saveToFile() {
               @input="setFont(f, ($event.target as HTMLInputElement).value)"
             />
           </div>
-          <span class="theme-editor-sample" :style="{ fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles) }">{{ S.sample[f] }}</span>
+          <span class="theme-editor-sample" :style="sampleStyle(f)" :data-testid="`theme-editor-sample-${f}`">{{ S.sample[f] }}</span>
+          <!-- A variable face's axes (0561): its weight, and its own (Recursive's casual, cursive and monospace). -->
+          <div v-if="axesFor(f).length" class="theme-editor-axes" role="group" :aria-label="S.axes(S.fonts[f])" :data-testid="`theme-editor-axes-${f}`">
+            <div v-for="a in axesFor(f)" :key="a.tag" class="theme-editor-size" :data-testid="`theme-editor-axis-${f}-${a.tag}`">
+              <label :for="`te-axis-${f}-${a.tag}`" class="theme-editor-colour-name">{{ S.axisNames[a.tag] ?? a.tag }}</label>
+              <input
+                :id="`te-axis-${f}-${a.tag}`"
+                type="range"
+                :min="axisRange(f, a)[0]"
+                :max="axisRange(f, a)[1]"
+                :step="a.step"
+                :value="axisOf(f, a.tag)"
+                :title="S.axisAbout(S.axisNames[a.tag] ?? a.tag)"
+                :data-testid="`theme-editor-axis-range-${f}-${a.tag}`"
+                @input="setAxis(f, a.tag, Number(($event.target as HTMLInputElement).value))"
+                @dblclick="setAxis(f, a.tag, null)"
+              />
+              <output :for="`te-axis-${f}-${a.tag}`" :class="{ 'theme-editor-given': draft.axes[f]?.[a.tag] !== undefined }">{{ S.axisShown[a.tag]?.(axisOf(f, a.tag)) ?? axisOf(f, a.tag) }}</output>
+              <button
+                type="button"
+                class="theme-editor-reset"
+                :disabled="draft.axes[f]?.[a.tag] === undefined"
+                :title="S.axisReset(S.axisNames[a.tag] ?? a.tag)"
+                :data-testid="`theme-editor-axis-reset-${f}-${a.tag}`"
+                @click="setAxis(f, a.tag, null)"
+              >{{ S.reset }}</button>
+            </div>
+          </div>
         </div>
       </fieldset>
 

@@ -57,6 +57,16 @@
   --mono: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* A document's title and headings (0274, step 8): the text's, unless a theme or a person names another. */
   --title: var(--serif);
+  /* The settings of a variable face's own axes for each font (0561, a theme's `axes`: Recursive's casual, cursive and
+     monospace), and the weight of a document's text, headings and code blocks. The title's axes the text's while its
+     face is (a theme naming a title face and no axes for it sets them `normal`); the headings bold (0558). */
+  --font-axes: normal;
+  --serif-axes: normal;
+  --title-axes: var(--serif-axes);
+  --mono-axes: normal;
+  --serif-weight: 400;
+  --title-weight: 700;
+  --mono-weight: 400;
   /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
      average (0274); the space between its paragraphs, in em of its text (0558). Its size in rem, as so many px at the
      browser's own text size, so a reader's larger text is larger. Larger than a reader's page: a writer sits back (0558). */
@@ -141,7 +151,7 @@
 html, body, #root { height: 100%; margin: 0; }
 /* The page itself never scrolls, so it never bounces (macOS's elastic scroll moved the whole app). */
 html, body { overscroll-behavior: none; }
-body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); font-variation-settings: var(--font-axes); }
 button {
   font: inherit; color: inherit; background: transparent; border: 1px solid var(--border);
   border-radius: var(--r-6); padding: var(--sp-3) var(--sp-9); cursor: pointer;
@@ -151,7 +161,9 @@ button {
 @media (hover: none) { button:active:not(:disabled) { background: var(--selected); } }
 button:disabled { opacity: 0.45; cursor: default; }
 button.active { background: var(--accent-soft); border-color: var(--accent); }
-code { font-family: var(--mono); font-size: 0.92em; }
+code { font-family: var(--mono); font-variation-settings: var(--mono-axes); font-size: 0.92em; }
+/* A block of code in the weight a theme gives code (0561); code in a line in the weight of the text around it. */
+pre { font-weight: var(--mono-weight); }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 /* Whose window this is, where several people are signed in (0479): a thin band of their colour along its top. */
@@ -209,7 +221,7 @@ html.keyboard .panes.nav-drawer .nav-show { bottom: 10px; }
 /* The page's common classes (.muted, .banner, .field, button.primary, …) are feature-ui's (COMMON_STYLES, 0426 H1),
    put on the page before this stylesheet: what follows styles the client's own. */
 .banner-details { padding: var(--sp-4) var(--sp-12) var(--sp-8); font-size: var(--fs-12); color: var(--muted); border-bottom: 1px solid var(--border); }
-kbd { font: 11.5px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-4); padding: 0 var(--sp-4); background: var(--surface); color: var(--text); white-space: nowrap; }
+kbd { font: 11.5px var(--mono); font-variation-settings: var(--mono-axes); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--r-4); padding: 0 var(--sp-4); background: var(--surface); color: var(--text); white-space: nowrap; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* After a click, no ring on a button, a tab or a link (0462, focusRing.ts): WebKit shows one where focus was moved for
    the person (a dialog's first control) and keeps it there while they click about. A field being typed in keeps its. */
@@ -722,7 +734,7 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .add-image-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .add-image-body { display: grid; gap: var(--sp-8); min-width: 0; }
 .add-image-head { display: flex; align-items: baseline; gap: var(--sp-10); min-width: 0; }
-.add-image-name { flex: 1; min-width: 0; font: 13px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-image-name { flex: 1; min-width: 0; font: 13px var(--mono); font-variation-settings: var(--mono-axes); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .add-image-size { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .add-image-meta, .add-image-note, .add-image-removed { margin: 0; font-size: var(--fs-12_5); color: var(--muted); }
 .add-image-meta { margin-top: -6px; }
@@ -738,9 +750,9 @@ html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100%
 .add-images-large { color: var(--warn); font-size: var(--fs-12_5); }
 .naming-filename { display: grid; gap: var(--sp-3); font-size: var(--fs-12); color: var(--muted); }
 .naming-filename-row { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; }
-.naming-filename-row input { flex: 1; min-width: 0; font: 13px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); }
-.naming-folder { font: 13px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
-.naming-path { font: 13px var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.naming-filename-row input { flex: 1; min-width: 0; font: 13px var(--mono); font-variation-settings: var(--mono-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); }
+.naming-folder { font: 13px var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.naming-path { font: 13px var(--mono); font-variation-settings: var(--mono-axes); color: var(--text); overflow-wrap: anywhere; }
 .naming-link { border: 0; padding: 0 var(--sp-2); color: var(--accent); font-size: var(--fs-12); background: none; }
 .naming-error { margin: 0; font-size: var(--fs-12_5); color: var(--warn); }
 
@@ -761,7 +773,7 @@ button.device-tag:disabled { cursor: progress; }
 .device-tag { font-size: var(--fs-11); padding: 0 var(--sp-5); border-radius: var(--r-3); background: var(--selected); color: var(--muted); }
 .device-tag.warn { background: var(--warn-soft); color: var(--warn); }
 /* The start of an identity ID beside a name another person here has too (0292). */
-.device-tag.id-tag { font-family: var(--mono); }
+.device-tag.id-tag { font-family: var(--mono); font-variation-settings: var(--mono-axes); }
 .device-state { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }
 /* Whether it has this computer's latest work (0551), after how it is connected. */
 .device-synced { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
@@ -785,7 +797,7 @@ button.device-tag:disabled { cursor: progress; }
 .naming-hint { margin: 0; font-size: var(--fs-12_5); color: var(--muted); }
 .naming-hint p { margin: 0; }
 .naming-hint p + p { margin-top: 4px; }
-.add-workspace textarea { font: 12px var(--mono); resize: vertical; }
+.add-workspace textarea { font: 12px var(--mono); font-variation-settings: var(--mono-axes); resize: vertical; }
 .add-workspace .segmented { justify-self: start; }
 /* Your servers (0442): a box for each, under the name. */
 .add-workspace-servers { display: grid; gap: var(--sp-4); margin: 0; padding: 0; border: 0; }
@@ -805,7 +817,7 @@ button.device-tag:disabled { cursor: progress; }
 .yours-sync { font-size: var(--fs-12); }
 /* Inviting people. */
 .modal.invite { width: min(500px, 94vw); }
-.invite textarea { font: 12px var(--mono); resize: none; word-break: break-all; }
+.invite textarea { font: 12px var(--mono); font-variation-settings: var(--mono-axes); resize: none; word-break: break-all; }
 .invite .segmented { justify-self: start; }
 .invite .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
 /* A pairing code shown (PairingCode.vue, 0171): three words, read out or typed. */
@@ -852,7 +864,7 @@ button.device-tag:disabled { cursor: progress; }
 .person-keys { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
 .person-keys li { display: flex; gap: var(--sp-8); align-items: center; }
 .rule-form { display: grid; gap: var(--sp-6); }
-.person-row input, .person-row select { font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-4) var(--sp-8); min-width: 0; }
+.person-row input, .person-row select { font: 13px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-4) var(--sp-8); min-width: 0; }
 .person-row button { white-space: nowrap; }
 .readers .check { display: flex; gap: var(--sp-8); align-items: center; font-size: var(--fs-13); }
 .readers-who { display: grid; gap: var(--sp-4); margin: 0 0 0 22px; padding: 0; border: 0; }
@@ -862,7 +874,7 @@ button.device-tag:disabled { cursor: progress; }
 .rule-who { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); border: 0; padding: 0; margin: 0; font-size: var(--fs-13); }
 .rule-who legend { font-size: var(--fs-12); color: var(--muted); padding: 0; margin-bottom: 2px; }
 .rule-group { display: grid; gap: var(--sp-4); font-size: var(--fs-13); }
-.rule-new-group input, .rule-new-group select, .rule-group .person-row select { font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-4) var(--sp-8); }
+.rule-new-group input, .rule-new-group select, .rule-group .person-row select { font: 13px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-4) var(--sp-8); }
 .rule-new-group select, .rule-group .person-row select { flex: 0 1 12em; min-width: 0; }
 .rule-new-group input { flex: 1 1 12em; min-width: 0; }
 .access-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }
@@ -886,7 +898,7 @@ button.device-tag:disabled { cursor: progress; }
 .help-heading { flex: 1; min-width: 0; }
 .help-heading h2 { margin: 0 0 2px; }
 .help-heading p { margin: 0; font-size: var(--fs-13); }
-.help-filter { width: 200px; font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
+.help-filter { width: 200px; font: 14px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
 /* Two columns, each at least as wide as its table: a table wider than half (long keys, Ctrl+Alt+…) never runs under
    the other column, whose rows would then take its clicks (0526). */
 .help-body { overflow: auto; padding: var(--sp-6) var(--sp-22) var(--sp-22); display: grid; grid-template-columns: repeat(2, minmax(min-content, 1fr)); gap: 0 var(--sp-40); align-items: start; }
@@ -899,7 +911,7 @@ button.device-tag:disabled { cursor: progress; }
 .help-does { text-align: left; font-weight: 400; padding-right: var(--sp-16); }
 .help-note { display: block; color: var(--muted); font-size: var(--fs-12); line-height: 1.35; }
 .help-cue { white-space: nowrap; padding-right: var(--sp-16); }
-.help-cue code { font: 12.5px var(--mono); background: var(--code-bg); border-radius: var(--r-4); padding: var(--sp-1) var(--sp-5); white-space: pre; }
+.help-cue code { font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); background: var(--code-bg); border-radius: var(--r-4); padding: var(--sp-1) var(--sp-5); white-space: pre; }
 .help-then { color: var(--muted); font-size: var(--fs-12); margin: 0 4px; }
 .help-keys { text-align: right; }
 .help-keys kbd, .help-slot { white-space: nowrap; }
@@ -1173,7 +1185,7 @@ button.device-tag:disabled { cursor: progress; }
 .settings-done .theme-unsaved { flex: 1; margin: 0; color: var(--warn); }
 .pref-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
 .pref-timing { display: grid; grid-template-columns: 1fr 6em; gap: var(--sp-6) var(--sp-10); align-items: center; font-size: var(--fs-13); }
-.preferences input[type='text'], .preferences input[type='number'], .preferences textarea, .preferences select { font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); width: 100%; box-sizing: border-box; }
+.preferences input[type='text'], .preferences input[type='number'], .preferences textarea, .preferences select { font: 13px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); width: 100%; box-sizing: border-box; }
 /* A select in Settings as tall as the fields beside it, with room round its words (WebKit, the desktop app's engine,
    gives a styled select no room for its padding, nor a minimum height: a height). A touch screen's are 44px (0318). */
 @media not (pointer: coarse) { .preferences select { height: calc(34px * var(--density)); padding-inline: var(--sp-10); } }
@@ -1196,7 +1208,7 @@ button.device-tag:disabled { cursor: progress; }
 .help-tip { display: inline-flex; vertical-align: middle; margin-left: 5px; }
 .help-tip-button {
   width: 16px; height: 16px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface);
-  color: var(--muted); font: 600 10.5px/1 var(--font); cursor: help; display: inline-grid; place-items: center; flex: none;
+  color: var(--muted); font: 600 10.5px/1 var(--font); font-variation-settings: var(--font-axes); cursor: help; display: inline-grid; place-items: center; flex: none;
 }
 .help-tip-pop > span { display: block; }
 .help-tip-pop > span + span { margin-top: 4px; }
@@ -1204,7 +1216,7 @@ button.device-tag:disabled { cursor: progress; }
 .help-tip-pop {
   z-index: 30; max-width: 300px; padding: var(--sp-7) var(--sp-10); border: 1px solid var(--border); border-radius: var(--r-7);
   background: var(--surface); color: var(--text); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
-  font: 12.5px/1.45 var(--font); font-weight: 400; text-transform: none; letter-spacing: 0; white-space: normal; text-align: left;
+  font: 12.5px/1.45 var(--font); font-variation-settings: var(--font-axes); font-weight: 400; text-transform: none; letter-spacing: 0; white-space: normal; text-align: left;
 }
 .subpanel-link.inline { width: auto; padding: var(--sp-3) var(--sp-10); border-radius: var(--r-6); flex: none; }
 .subpanel-head { display: flex; align-items: center; gap: var(--sp-10); padding: var(--sp-4) 0 var(--sp-8); }
@@ -1220,7 +1232,7 @@ button.device-tag:disabled { cursor: progress; }
 .component-state.on { color: #30a46c; }
 /* A person's role, as a menu for whoever may change it (DevicesSection): the size of the tag it replaces, not a form's field. */
 .preferences .person-line .role-menu, .preferences .member-facts .role-menu, .role-menu {
-  width: auto; flex: none; box-sizing: border-box; font: 12px var(--font); color: var(--text);
+  width: auto; flex: none; box-sizing: border-box; font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--text);
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-1) var(--sp-4); cursor: pointer;
 }
 .role-menu:hover { border-color: var(--muted); }

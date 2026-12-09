@@ -121,6 +121,18 @@ export const S = messages('theme-editor', {
     'doc-headings': message('{n, number, ::percent}', 'n'), 'ui-text': message('{n, number, ::percent}', 'n'),
     radius: message('{n, plural, =0 {square} other {{n, number, ::percent}}}', 'n'), density: message('{n, number, ::percent}', 'n'),
   } as Record<ThemeSize, Template<readonly ['n']>>,
+  // A variable face's axes (0561), beside the font they are set for: its weight, and Recursive's own.
+  axes: message('{font}: its settings', 'font'),
+  axisNames: { wght: 'Weight', CASL: 'Casual', CRSV: 'Cursive', MONO: 'Monospace' } as Record<string, string>,
+  axisShown: {
+    wght: message('{n, number}', 'n'),
+    CASL: message('{n, number, ::percent}', 'n'),
+    CRSV: message('{n, plural, =0 {never} =1 {always} other {in italics}}', 'n'),
+    MONO: message('{n, number, ::percent}', 'n'),
+  } as Record<string, Template<readonly ['n']>>,
+  /** An axis's slider: a double click puts it back to the face's own (0561). */
+  axisAbout: message('{axis}: double-click to put it back to the font’s own', 'axis'),
+  axisReset: message('{axis}: back to the font’s own', 'axis'),
   kuraas: message('Kuraa’s: {value}', 'value'),
   reset: 'Kuraa’s',
   resetAbout: message('{colour}: back to Kuraa’s own', 'colour'),

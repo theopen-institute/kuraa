@@ -11,17 +11,17 @@
 .format-pandoc-doc .selectedCell { background: var(--accent-soft); }
 
 /* A chip in the text: a note's reference, an inline note, a citation (their node views', double-clicked to edit). */
-.format-pandoc-atom { font: 0.85em var(--mono); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
+.format-pandoc-atom { font: 0.85em var(--mono); font-variation-settings: var(--mono-axes); background: var(--accent-soft); border-radius: var(--r-4); padding: 0 0.3em; cursor: default; }
 
 /* Notes. References are superscript labels; inline notes are small chips with their text;
    note definitions sit in a block with their label in the margin. */
 .format-pandoc-footnote-ref { vertical-align: super; font-size: 0.66em; line-height: 0; padding: 0.05em 0.3em; cursor: pointer; }
-.format-pandoc-inline-note { font: 0.78em var(--font); color: var(--muted); background: var(--selected); vertical-align: 0.15em; cursor: pointer; white-space: nowrap; }
-.format-pandoc-inline-note .format-pandoc-note-number { font: 0.85em var(--mono); color: var(--accent); margin-right: 0.35em; }
+.format-pandoc-inline-note { font: 0.78em var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--selected); vertical-align: 0.15em; cursor: pointer; white-space: nowrap; }
+.format-pandoc-inline-note .format-pandoc-note-number { font: 0.85em var(--mono); font-variation-settings: var(--mono-axes); color: var(--accent); margin-right: 0.35em; }
 .format-pandoc-doc aside.format-pandoc-note { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 0 10px; font-size: 0.86em; margin: 0 0 0.5em; }
 .format-pandoc-doc > :not(aside.format-pandoc-note) + aside.format-pandoc-note { border-top: 1px solid var(--border); padding-top: 0.9em; margin-top: 1.8em; }
 .format-pandoc-note-label {
-  font: 0.82em var(--mono); color: var(--accent); background: none; border: 0; padding: 0.35em 0 0;
+  font: 0.82em var(--mono); font-variation-settings: var(--mono-axes); color: var(--accent); background: none; border: 0; padding: 0.35em 0 0;
   text-align: right; align-self: start; cursor: pointer; overflow: hidden; text-overflow: ellipsis;
 }
 .format-pandoc-note-label:hover { text-decoration: underline; }
@@ -38,25 +38,25 @@
    div, its last paragraph its caption. */
 .format-pandoc-doc .format-pandoc-citation.format-pandoc-crossref-ref { background: none; padding: 0; font-size: inherit; color: var(--accent); }
 .format-pandoc-doc .format-pandoc-citation.format-pandoc-crossref-ref.format-pandoc-citation-unknown { color: var(--warn); }
-.format-pandoc-doc .format-pandoc-crossref-caption { display: block; margin: var(--sp-4) 0 var(--sp-8); font: var(--fs-13)/1.45 var(--font); color: var(--muted); text-align: center; white-space: normal; user-select: none; -webkit-user-select: none; }
+.format-pandoc-doc .format-pandoc-crossref-caption { display: block; margin: var(--sp-4) 0 var(--sp-8); font: var(--fs-13)/1.45 var(--font); font-variation-settings: var(--font-axes); color: var(--muted); text-align: center; white-space: normal; user-select: none; -webkit-user-select: none; }
 .format-pandoc-doc table + .format-pandoc-crossref-caption, .format-pandoc-doc .tableWrapper + .format-pandoc-crossref-caption { margin-top: calc(-1 * var(--sp-8)); margin-bottom: 1em; }
 .format-pandoc-doc .format-pandoc-crossref-number { font-weight: 600; color: var(--text); }
 .format-pandoc-doc .format-pandoc-numbered { position: relative; }
 .format-pandoc-doc .format-pandoc-numbered::after {
   content: var(--format-pandoc-number); position: absolute; right: var(--sp-12); bottom: var(--sp-12);
-  font: var(--fs-13) var(--font); color: var(--muted); pointer-events: none;
+  font: var(--fs-13) var(--font); font-variation-settings: var(--font-axes); color: var(--muted); pointer-events: none;
 }
 .format-pandoc-doc .format-pandoc-div-caption { font-size: var(--fs-13); color: var(--muted); text-align: center; }
 .format-pandoc-doc .format-pandoc-div-caption::before { content: attr(data-crossref) " "; font-weight: 600; color: var(--text); }
 .format-pandoc-citation-picker {
   position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 260px; overflow: auto; padding: var(--sp-4);
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-8); box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
-  font: 13px var(--font);
+  font: 13px var(--font); font-variation-settings: var(--font-axes);
 }
 .format-pandoc-citation-option { display: flex; gap: var(--sp-10); justify-content: space-between; padding: var(--sp-5) var(--sp-8); border-radius: var(--r-5); cursor: pointer; }
 .format-pandoc-citation-option.format-pandoc-citation-active, .format-pandoc-citation-option:hover { background: var(--selected); }
 .format-pandoc-citation-option-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.format-pandoc-citation-option-key { color: var(--muted); font-family: var(--mono); font-size: var(--fs-12); flex: none; }
+.format-pandoc-citation-option-key { color: var(--muted); font-family: var(--mono); font-variation-settings: var(--mono-axes); font-size: var(--fs-12); flex: none; }
 
 /* A task: its box where the bullet was (editor/tasks.ts), whatever a list's items are marked with (the box is its mark). */
 .format-pandoc-doc li.format-pandoc-task { list-style: none; position: relative; }
@@ -110,19 +110,19 @@
 .format-pandoc-image-handle-left { left: -2px; }
 .format-pandoc-image-handle-right { right: -2px; }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-handle, .format-pandoc-image.format-pandoc-image-resizing .format-pandoc-image-handle { display: block; }
-.format-pandoc-image-bar { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3; align-items: center; gap: var(--sp-2); padding: var(--sp-3); white-space: nowrap; text-indent: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-7); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); font: 12px var(--font); line-height: 1; }
+.format-pandoc-image-bar { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3; align-items: center; gap: var(--sp-2); padding: var(--sp-3); white-space: nowrap; text-indent: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-7); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); font: 12px var(--font); font-variation-settings: var(--font-axes); line-height: 1; }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode:not(.format-pandoc-image-resizing) .format-pandoc-image-bar { display: flex; }
 .format-pandoc-image-bar-button { display: inline-flex; align-items: center; gap: var(--sp-4); height: 24px; padding: 0 var(--sp-7); border: 0; border-radius: var(--r-5); background: none; color: var(--text); font: inherit; cursor: pointer; }
 .format-pandoc-image-bar-button:hover { background: var(--panel); }
 .format-pandoc-image-bar-button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .format-pandoc-image-bar-button svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }
 .format-pandoc-image-bar-gap { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
-.format-pandoc-image-badge { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
-.format-pandoc-image.format-pandoc-image-missing::after { content: attr(data-missing); font: 12px var(--mono); color: var(--warn); background: var(--warn-soft); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
+.format-pandoc-image-badge { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); font-variation-settings: var(--font-axes); font-variant-numeric: tabular-nums; pointer-events: none; }
+.format-pandoc-image.format-pandoc-image-missing::after { content: attr(data-missing); font: 12px var(--mono); font-variation-settings: var(--mono-axes); color: var(--warn); background: var(--warn-soft); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 .format-pandoc-image.format-pandoc-image-missing .format-pandoc-image-frame { display: none; }
 .format-pandoc-image.format-pandoc-image-remote .format-pandoc-image-frame { display: none; }
-.format-pandoc-image .format-pandoc-image-load { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
-.format-pandoc-image-uploading { font: 12px var(--font); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
+.format-pandoc-image .format-pandoc-image-load { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
+.format-pandoc-image-uploading { font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--muted); background: var(--panel); border-radius: var(--r-4); padding: var(--sp-2) var(--sp-6); }
 
 /* Columns (0130): side by side, each its share of the line; the gap between two dragged to share it otherwise. */
 .format-pandoc-columns { display: flex; gap: var(--sp-28); align-items: flex-start; margin: 0 0 0.9em; }
@@ -133,20 +133,20 @@
 .format-pandoc-columns:hover > .format-pandoc-column > .format-pandoc-column-gutter::after { opacity: 1; }
 .format-pandoc-column-gutter:hover::after, .format-pandoc-columns-resizing .format-pandoc-column-gutter::after { opacity: 1; background: var(--accent); }
 .format-pandoc-column:first-child > .format-pandoc-column-gutter { display: none; }
-.format-pandoc-column-gutter[data-widths]::before { content: attr(data-widths); position: absolute; top: -22px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); white-space: nowrap; }
+.format-pandoc-column-gutter[data-widths]::before { content: attr(data-widths); position: absolute; top: -22px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); font-variation-settings: var(--font-axes); white-space: nowrap; }
 .format-pandoc-column-drop { position: fixed; width: 4px; border-radius: var(--r-2); background: var(--accent); pointer-events: none; z-index: 50; }
 @media (max-width: 600px) { .format-pandoc-columns { gap: var(--sp-16); } .format-pandoc-column-gutter { left: -14px; } .format-pandoc-column-gutter::after { left: 7px; } }
 
 /* Conflict blocks: two versions of a passage a merge kept, side by side in the flow. */
 .format-pandoc-conflict { margin: 12px 0; border: 1px solid var(--warn); border-radius: var(--r-6); background: var(--warn-soft); }
-.format-pandoc-conflict-bar, .format-pandoc-conflict-version-bar { display: flex; align-items: center; gap: var(--sp-8); font: 12px var(--font); color: var(--warn); user-select: none; }
+.format-pandoc-conflict-bar, .format-pandoc-conflict-version-bar { display: flex; align-items: center; gap: var(--sp-8); font: 12px var(--font); font-variation-settings: var(--font-axes); color: var(--warn); user-select: none; }
 .format-pandoc-conflict-bar { padding: var(--sp-4) var(--sp-10); }
 .format-pandoc-conflict-title { font-weight: 600; }
 .format-pandoc-conflict-versions { padding: 0 var(--sp-8) var(--sp-8); }
 .format-pandoc-conflict-version { margin-top: 6px; border-radius: var(--r-4); background: var(--surface); border: 1px solid var(--border); }
 .format-pandoc-conflict-version-bar { padding: var(--sp-3) var(--sp-8); border-bottom: 1px solid var(--border); color: var(--muted); }
 .format-pandoc-conflict-version-body { padding: var(--sp-2) var(--sp-10); }
-.format-pandoc-conflict-button { margin-left: auto; font: 12px var(--font); padding: var(--sp-1) var(--sp-8); border: 1px solid transparent; background: none; color: var(--accent); cursor: pointer; border-radius: var(--r-4); }
+.format-pandoc-conflict-button { margin-left: auto; font: 12px var(--font); font-variation-settings: var(--font-axes); padding: var(--sp-1) var(--sp-8); border: 1px solid transparent; background: none; color: var(--accent); cursor: pointer; border-radius: var(--r-4); }
 .format-pandoc-conflict-version-bar .format-pandoc-conflict-button { margin-left: auto; }
 .format-pandoc-conflict-button:hover { background: var(--accent-soft); }
 .format-pandoc-conflict-version-body > :first-child { margin-top: 6px; }
@@ -175,7 +175,7 @@
    face; the markers that begin a line (#, -, 1., >) hung in the margin, taken out of the line and moved left by their
    own width. In the editor's Source view (its `editor-source`), at the specificity its own tokens have there. */
 .editor-source .format-pandoc-tok-mark, .editor-source .format-pandoc-tok-url { color: var(--muted); font-weight: 400; font-style: normal; text-decoration: none; }
-.editor-source .format-pandoc-tok-code { font-family: var(--mono); font-size: 0.92em; font-variant-numeric: lining-nums; }
+.editor-source .format-pandoc-tok-code { font-family: var(--mono); font-variation-settings: var(--mono-axes); font-size: 0.92em; font-variant-numeric: lining-nums; }
 .editor-source .format-pandoc-hung { position: absolute; transform: translateX(-100%); white-space: pre; }
 
 /* The header's form (Document settings): its fields, its YAML, the fields to add; drawn in the dialog the core
@@ -203,13 +203,13 @@
 .format-pandoc-header-label code { font-size: var(--fs-11_5); color: var(--muted); overflow-wrap: anywhere; }
 .format-pandoc-header-value { display: grid; gap: var(--sp-4); min-width: 0; }
 .format-pandoc-header-value input:not([type='checkbox']), .format-pandoc-header-value textarea, .format-pandoc-header-search {
-  width: 100%; font: 14px var(--font); color: var(--text); background: var(--bg);
+  width: 100%; font: 14px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg);
   border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8);
 }
 .format-pandoc-header-value textarea { resize: vertical; line-height: 1.45; field-sizing: content; min-height: 3.6em; max-height: 16em; }
 .format-pandoc-header-value input:focus, .format-pandoc-header-value textarea:focus, .format-pandoc-header-search:focus, .format-pandoc-header-yaml-all:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -1px; border-color: var(--accent); }
 .format-pandoc-header-value .format-pandoc-header-number { width: 120px; }
-.format-pandoc-header-yaml { font: 13px/1.5 var(--mono) !important; tab-size: 2; }
+.format-pandoc-header-yaml { font: 13px/1.5 var(--mono) !important; font-variation-settings: var(--mono-axes); tab-size: 2; }
 .format-pandoc-header-inline { display: flex; gap: var(--sp-6); align-items: center; }
 .format-pandoc-header-inline input { flex: 1; min-width: 0; }
 .format-pandoc-header-switch { display: inline-flex; align-items: center; gap: var(--sp-8); padding-top: var(--sp-6); cursor: pointer; }
@@ -234,7 +234,7 @@
 /* Adding a field: a search box, and the fields in boxes of their own, plainly apart from the panel. */
 .format-pandoc-header-picker { display: grid; gap: var(--sp-8); align-content: start; padding-top: var(--sp-8); }
 .format-pandoc-header-search {
-  font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border);
+  font: 14px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border);
   border-radius: var(--r-6); padding: var(--sp-6) var(--sp-10); width: 100%; box-sizing: border-box;
 }
 .format-pandoc-header-search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -291,7 +291,7 @@
 .format-pandoc-looks-menu button { border: 0; border-radius: var(--r-5); background: none; color: var(--text); cursor: pointer; }
 .format-pandoc-looks-menu button:disabled { opacity: 0.4; cursor: default; }
 .format-pandoc-looks-menu button:focus-visible, .format-pandoc-looks-menu button:hover:not(:disabled) { background-color: var(--selected); outline: none; }
-.format-pandoc-swatch { width: 28px; height: 28px; display: grid; place-items: center; font-family: var(--serif); font-size: var(--fs-15); font-weight: 600; box-shadow: inset 0 0 0 1px transparent; }
+.format-pandoc-swatch { width: 28px; height: 28px; display: grid; place-items: center; font-family: var(--serif); font-variation-settings: var(--serif-axes); font-size: var(--fs-15); font-weight: 600; box-shadow: inset 0 0 0 1px transparent; }
 .format-pandoc-swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
 .format-pandoc-swatch-background::before { content: ''; width: 18px; height: 18px; border-radius: 3px; border: 1px solid var(--border); background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--muted) calc(50% - 0.75px), var(--muted) calc(50% + 0.75px), transparent calc(50% + 0.75px)); }
 .format-pandoc-swatch-text[data-colour="gray"] { color: var(--text-gray); }
@@ -333,13 +333,13 @@
 }
 .format-pandoc-doc .format-pandoc-box[data-kind="callout"] .format-pandoc-box-head {
   display: flex; align-items: center; gap: var(--sp-6); margin-bottom: var(--sp-4);
-  font: 600 var(--fs-13)/1.4 var(--font); color: var(--format-pandoc-box);
+  font: 600 var(--fs-13)/1.4 var(--font); font-variation-settings: var(--font-axes); color: var(--format-pandoc-box);
 }
 .format-pandoc-doc .format-pandoc-box-head svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* A theorem's number runs into its first line, as LaTeX sets it; its label, to refer to it by, at the right. */
 .format-pandoc-doc .format-pandoc-box[data-kind="theorem"] .format-pandoc-box-head { float: left; margin-right: 0.35em; font-weight: 700; font-style: normal; }
 .format-pandoc-doc .format-pandoc-box-label {
-  position: absolute; right: 0; top: -1.5em; font: var(--fs-12) var(--mono); color: var(--muted); cursor: pointer;
+  position: absolute; right: 0; top: -1.5em; font: var(--fs-12) var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); cursor: pointer;
   opacity: 0; transition: opacity 0.15s;
 }
 .format-pandoc-doc .format-pandoc-box:hover .format-pandoc-box-label, .format-pandoc-doc .format-pandoc-box:focus-within .format-pandoc-box-label { opacity: 1; }
@@ -356,7 +356,7 @@
 .format-pandoc-doc .format-pandoc-div[data-classes~="epigraph"] > :last-child:not(:first-child) { text-align: right; font-style: normal; font-size: var(--fs-13); }
 .format-pandoc-doc .format-pandoc-box[data-kind="callout"][data-headed] .format-pandoc-box-head { display: none; }
 .format-pandoc-doc .format-pandoc-box[data-kind="callout"][data-headed] .format-pandoc-box-body > :is(h1, h2, h3, h4, h5, h6):first-child {
-  margin: 0 0 var(--sp-4); font: 600 var(--fs-13)/1.4 var(--font); color: var(--format-pandoc-box);
+  margin: 0 0 var(--sp-4); font: 600 var(--fs-13)/1.4 var(--font); font-variation-settings: var(--font-axes); color: var(--format-pandoc-box);
 }
 
 /* What the document makes where it is written (0499, made.ts): its title (what the div holds; the one renders give it

@@ -59,7 +59,7 @@ export function usePanes(ctx: PanesContext) {
   const showSource = computed({ get: () => activePane.value.showSource, set: (v) => (activePane.value.showSource = v) });
 
   // A pane shows another tab: what it had of the one before (a past version, the Source view) goes.
-  watch(() => L.groupOrder(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?? ''}`).join('\n'), (now, was) => {
+  watch(() => L.groupsShown(layout.value).map((g) => `${g}:${placeKeyOf(tabOf(g)) ?? ''}`).join('\n'), (now, was) => {
     const before = new Set((was ?? '').split('\n'));
     for (const line of now.split('\n')) {
       if (before.has(line)) continue;

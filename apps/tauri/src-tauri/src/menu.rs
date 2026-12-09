@@ -91,7 +91,8 @@ pub fn set_kuraa(app: &AppHandle, said: &Value) -> tauri::Result<()> {
 }
 
 /// Whether one of Kuraa's items is in the menu bar now, by its id (`kuraa:<id>`): a test's choice of it is of an item
-/// that is there.
+/// that is there. Only the test control asks (testing.rs).
+#[cfg(feature = "test-control")]
 pub fn has_kuraa(id: &str) -> bool {
     let Some(id) = id.strip_prefix(PREFIX) else { return false };
     KURAA.lock().unwrap().iter().any(|m| m.items.iter().flatten().any(|i| i.id == id))

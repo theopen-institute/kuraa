@@ -380,6 +380,16 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
     await theme.getByTestId('theme-choice').selectOption({ label: 'Sepia' });
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
     expect(await token(page, '--bg')).toBe('#171716');
+    // Its editor opened (0563): dark still, the scheme the page is in, though the theme gives light alone; light once picked.
+    await theme.getByTestId('theme-edit-copy').click();
+    const editor = page.getByTestId('theme-editor');
+    await expect(editor.getByTestId('theme-editor-scheme-dark')).toHaveAttribute('aria-checked', 'true');
+    expect(await token(page, '--bg')).toBe('#171716');
+    expect(await scheme()).toBe('dark');
+    await editor.getByTestId('theme-editor-scheme-light').click();
+    await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
+    await page.getByTestId('subpanel-back').click();
+    await expect.poll(() => token(page, '--bg')).toBe('#171716');
 
     // Light, the system dark: the theme's light.
     await page.emulateMedia({ colorScheme: 'dark' });

@@ -411,7 +411,7 @@ export function chooseScheme(choice: SchemeChoice): void {
 }
 
 /** The scheme the page is in: the one chosen, else the system's now. */
-const pageScheme = (): 'light' | 'dark' => {
+export const pageScheme = (): 'light' | 'dark' => {
   const c = chosenScheme();
   return c === 'system' ? systemScheme() : c;
 };

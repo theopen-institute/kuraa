@@ -108,7 +108,8 @@ your computers that holds it must be on; a copy that reaches none says so after 
 A workspace on one computer alone has no secret and does not sync (0048), so your other computers could
 not copy it. **A workspace made where your settings are kept now syncs from the moment it is made** (as the
 first invitation would have started it), and is listed at once. One made before this, never shared, is
-listed once it syncs: once someone is invited to it.
+listed once it syncs: once someone is invited to it. *Since [0588](0588-workspaces-made-before-0376-sync-too.md):*
+one Kuraa made in its folder starts syncing as it opens, and is listed then.
 
 ### Not servers, and not in your identity
 
@@ -164,5 +165,5 @@ your store.
 - **Records in the entry**: signed, every member's to hold, and growing with the workspace's membership.
   If a workspace's grow large, the entry can carry only its genesis and let the first copy fetch the rest
   from the device it copies from, once `copyFromDevice` can.
-- **Workspaces made before this and never shared** are listed only once they sync. Turning syncing on for
-  them could be offered in Workspace settings, if one is missed.
+- ~~**Workspaces made before this and never shared** are listed only once they sync.~~ Settled by
+  [0588](0588-workspaces-made-before-0376-sync-too.md): those Kuraa made start syncing as they open.

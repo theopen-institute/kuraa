@@ -1352,15 +1352,26 @@ export class Host {
     }
   }
 
+  /** Syncing being started, for a second ask meanwhile to wait for (0588: a workspace made now is turned on twice at once). */
+  private peersStarting: Promise<Peers> | null = null;
+
   async startPeers(options: PeerOptions): Promise<Peers> {
     if (this.peers) return this.peers;
-    // Loaded only when on: it brings Hyperswarm and its native parts.
-    const { Peers } = await import('./peers/peers.js');
-    const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'));
-    await peers.start();
-    this.peers = peers;
-    this.peerOptions = options;
-    return peers;
+    if (this.peersStarting) return this.peersStarting;
+    this.peersStarting = (async () => {
+      // Loaded only when on: it brings Hyperswarm and its native parts.
+      const { Peers } = await import('./peers/peers.js');
+      const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'));
+      await peers.start();
+      this.peers = peers;
+      this.peerOptions = options;
+      return peers;
+    })();
+    try {
+      return await this.peersStarting;
+    } finally {
+      this.peersStarting = null;
+    }
   }
 
   /** What syncing was started with: to start it again (startAfresh). */

@@ -28,6 +28,7 @@
     "@kuraa-writer/import-notion": "workspace:*",
     "@kuraa-writer/import-obsidian": "workspace:*",
     "@kuraa-writer/inspector": "workspace:*",
+    "@kuraa-writer/khaani": "workspace:*",
     "@kuraa-writer/library": "workspace:*",
     "@kuraa-writer/links": "workspace:*",
     "@kuraa-writer/menu-bar": "workspace:*",

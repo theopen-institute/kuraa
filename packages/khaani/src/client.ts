@@ -1,0 +1,78 @@
+// Kuraa Khaani's page part (0570): a project's folder marked in the file tree and shown, when clicked, as its dashboard
+// (a folder view offered for projects, and first for them, the others still offered); a folder made a project, or an
+// ordinary folder again, from its menu. Each a contribution to its point (0417 §3).
+//
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Vue) and its own files (yaml
+// built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
+import { createApp } from 'vue';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
+import Dashboard from './Dashboard.vue';
+import { UNMAKE_PROJECT } from './routes.js';
+import { forget, load, makeProject, projectKnown, projects } from './store.js';
+import { S } from './strings.js';
+import STYLES from './styles.css?inline';
+
+/** Three nodes joined: the method's lines of work. */
+const ICON = { paths: ['M2 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M11 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M6.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0', 'M5 4.5h6', 'M4.3 5.8l2.9 4.9', 'M11.7 5.8l-2.9 4.9'] };
+
+const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+
+export const khaaniPage = definePage('khaani', (ctx) => {
+  forget();
+  void load(ctx);
+  ctx.onMessage(() => void load(ctx));
+  return {
+    contributes: [
+      // A project seen whole: its next steps, its three lines of work.
+      contribute(SHELL_TABS_2, {
+        shows: 'folder',
+        id: 'dashboard',
+        label: S.dashboard,
+        offers: (folder) => projects.value.has(folder),
+        first: (folder) => projects.value.has(folder),
+        mount(element, tab) {
+          const app = createApp(Dashboard, { ctx, tab });
+          app.mount(element);
+          return () => app.unmount();
+        },
+      }),
+      contribute(SHELL_MENUS_2, {
+        fileMenu(path): FeatureMenuItem[] {
+          const folder = path.replace(/\/+$/, '');
+          if (!path.endsWith('/') || !folder) return [];
+          if (projects.value.has(folder)) {
+            return [{
+              label: S.unmake,
+              testid: 'context:unmake-khaani',
+              run: () => void (async () => {
+                if (!(await ctx.window.confirm(S.unmakeAsk(nameOf(folder)), S.unmakeOk))) return;
+                try {
+                  await ctx.route(UNMAKE_PROJECT, { query: { folder } });
+                  projectKnown(ctx, folder, false);
+                  ctx.files.changed();
+                } catch (e) {
+                  ctx.notify(ctx.explain(e).text, 'warn');
+                }
+              })(),
+            }];
+          }
+          return [{ label: S.make, testid: 'context:make-khaani', run: () => void makeProject(ctx, folder) }];
+        },
+      }),
+      contribute(KURAA_FILE_MARKS, {
+        mark(path): FileMark | null {
+          if (!path.endsWith('/')) return null;
+          const folder = path.replace(/\/+$/, '');
+          return projects.value.has(folder) ? { label: S.mark, icon: ICON, whole: true, testid: `mark:khaani:${folder}` } : null;
+        },
+      }),
+    ],
+    styles: STYLES,
+    close() {
+      forget();
+    },
+  };
+});
+
+// Its manifest's page module (0333): the feature's page part.
+export default khaaniPage;

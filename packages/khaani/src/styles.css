@@ -1,0 +1,57 @@
+/* Kuraa Khaani's look (0570; sealed, 0426 §3): every class starting "khaani-". */
+.khaani-view { padding: var(--sp-14) var(--sp-20) var(--sp-30); display: flex; flex-direction: column; gap: var(--sp-20); }
+.khaani-head { display: flex; align-items: baseline; gap: var(--sp-12); flex-wrap: wrap; }
+.khaani-head h2 { margin: 0; font-size: var(--fs-18); }
+.khaani-summary, .khaani-count { color: var(--muted); font-size: var(--fs-12); font-weight: 400; font-variant-numeric: tabular-nums; }
+.khaani-views { margin-left: auto; display: inline-flex; gap: 0; }
+.khaani-views button { border-radius: 0; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
+.khaani-views button:first-child { border-radius: var(--r-6) 0 0 var(--r-6); }
+.khaani-views button:last-child { border-radius: 0 var(--r-6) var(--r-6) 0; }
+.khaani-views button[aria-pressed='true'] { background: var(--selected); font-weight: 600; }
+.khaani-muted { color: var(--muted); font-size: var(--fs-12); margin: 0; }
+.khaani-warn { color: var(--danger, #b45309); }
+.khaani-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; }
+.khaani-link:hover { text-decoration: underline; }
+.khaani-view h3 { margin: 0 0 var(--sp-8); font-size: var(--fs-15); }
+.khaani-view h4 { margin: 0; font-size: var(--fs-13, 13px); font-weight: 600; }
+
+/* Each kind's colour, by its line of work: field, reading, theory. */
+.khaani-view [data-kind='observation'], .khaani-view [data-kind='field-memo'], .khaani-view [data-line='field'] { --khaani-hue: #0f766e; }
+.khaani-view [data-kind='reading-response'], .khaani-view [data-kind='literature-memo'], .khaani-view [data-line='reading'] { --khaani-hue: #7c3aed; }
+.khaani-view [data-kind='concept-map'], .khaani-view [data-kind='theory-memo'], .khaani-view [data-line='theory'] { --khaani-hue: #c2410c; }
+
+/* Next steps: what can be done, each with what does it. */
+.khaani-next { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); border-radius: var(--r-6); padding: var(--sp-12) var(--sp-14); }
+.khaani-next ul { list-style: none; margin: 0 0 var(--sp-6); padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
+.khaani-step { display: flex; align-items: center; gap: var(--sp-10); padding-left: var(--sp-10); border-left: 3px solid var(--khaani-hue, var(--border)); }
+.khaani-step-text { flex: 1; min-width: 0; }
+.khaani-step-do { flex: none; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); white-space: nowrap; }
+
+/* The three lines of work, side by side where there is room. */
+.khaani-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--sp-14); align-items: start; }
+.khaani-line { display: flex; flex-direction: column; gap: var(--sp-12); padding-top: var(--sp-8); border-top: 4px solid var(--khaani-hue, var(--border)); }
+.khaani-line > h3 { color: var(--khaani-hue); margin: 0; }
+.khaani-kind { display: flex; flex-direction: column; gap: var(--sp-6); }
+.khaani-kind-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-6); }
+.khaani-add { border: 0; background: none; color: var(--muted); font-size: var(--fs-15); padding: 0 var(--sp-6); cursor: pointer; border-radius: var(--r-6); }
+.khaani-add:hover { color: var(--text); background: var(--hover, var(--selected)); }
+.khaani-new { width: 100%; box-sizing: border-box; font: inherit; }
+.khaani-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
+.khaani-card {
+  position: relative; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-8) var(--sp-10);
+  background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--khaani-hue, var(--border)); border-radius: var(--r-6);
+}
+.khaani-card-title { border: 0; background: none; padding: 0 var(--sp-20) 0 0; font: inherit; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; }
+.khaani-card-title:hover { text-decoration: underline; }
+.khaani-waiting {
+  position: absolute; top: var(--sp-8); right: var(--sp-8); min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; box-sizing: border-box;
+  background: color-mix(in srgb, var(--khaani-hue, var(--accent)) 15%, var(--panel)); color: var(--khaani-hue, var(--accent)); font-size: var(--fs-12); line-height: 18px; text-align: center;
+}
+.khaani-meta { margin: 0; color: var(--muted); font-size: var(--fs-12); overflow-wrap: anywhere; }
+.khaani-meta .khaani-link { font-size: inherit; }
+.khaani-written { color: var(--khaani-hue, var(--muted)); }
+
+/* Documents of no kind yet: each given one. */
+.khaani-unkinded ul { list-style: none; margin: var(--sp-6) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
+.khaani-unkinded li { display: flex; align-items: center; gap: var(--sp-10); }
+.khaani-kind-choice { font-size: var(--fs-12); }

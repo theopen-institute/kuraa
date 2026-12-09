@@ -383,6 +383,24 @@ named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all i
 `.kuraa-set.yml`, plain YAML for everyone in the workspace
 ([0142](../decisions/0142-document-sets.md)).
 
+## Kuraa Khaani
+
+**Kuraa Khaani** is a research method's six kinds of writing, kept linked: *observations* (from fieldwork; Markdown or
+R Markdown), *field memos* (an observation's second draft, telling a story), *reading responses* (notes taken while
+reading), *literature memos* (writing that discusses a reading response), *concept maps* (the explanation of a code, in
+three sections: **Observations**, **Arguments** and **Next steps**) and *theory memos* (writing that grows from one of a
+concept map's arguments). Turn it on in Settings › Components, then right-click a folder for **Make a Khaani project**.
+
+A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
+link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
+**Khaani** dashboard: first its **Next steps** (an observation with no field memo, a reading response with no
+literature memo or no `source:`, a concept map's argument with no theory memo, its sections left empty, and the plans
+under its Next steps not yet ticked), each with a button that does it; then its three lines of work, *Field*,
+*Reading* and *Theory*, a card for each document with what it was written from and what has been written from it. A
+step that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at
+a kind makes one by a title. Documents in the project with no kind are listed last, to be given one
+([0570](../decisions/0570-kuraa-khaani.md)).
+
 ## The sidebar and files
 
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,

@@ -75,6 +75,7 @@
     "@kuraa-writer/format-rmarkdown": "workspace:*",
     "@kuraa-writer/format-text": "workspace:*",
     "@kuraa-writer/import": "workspace:*",
+    "@kuraa-writer/khaani": "workspace:*",
     "@kuraa-writer/library": "workspace:*",
     "@kuraa-writer/links": "workspace:*",
     "@kuraa-writer/read-aloud": "workspace:*",

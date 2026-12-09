@@ -1,0 +1,201 @@
+// Kuraa Khaani (docs/decisions/0570-kuraa-khaani.md): a research method's six kinds of writing, each a document whose
+// header names its kind, linked by what each was written from, in a project (a folder with `.kuraa-khaani.yml` in it),
+// seen whole on the project's dashboard with the next steps its documents leave. Its host half says which folders are
+// projects, reads a project's documents (their kinds, links and a concept map's sections: ./method.ts), makes a new
+// document of a kind (written from another, its `from` filled in), and gives a document a kind.
+//
+//   its routes   GET projects, project?folder=; POST project, new, kind; DELETE project?folder=: ./routes.ts
+//   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
+//                `khaani` field, and an id where one written from it has none (`setHeader`)
+import { routeError } from '@kuraa-writer/feature-kit';
+import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle } from '@kuraa-writer/feature-kit/workspace';
+import { bodyFor, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, readConceptMap, readProject, workflow, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { MAKE_PROJECT, NEW_DOCUMENT, PROJECT, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+
+export * from './method.js';
+
+const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+const stemOf = (p: string) => nameOf(p).replace(/\.[^.]+$/, '');
+
+/** A folder named by a request ('' the top level): a folder of the workspace, never above it. */
+function folderParam(v: string): string {
+  const folder = v.replace(/^\/+|\/+$/g, '');
+  if (folder.split('/').some((s) => s === '..' || s === '.')) throw routeError('bad-request', 'folder: a folder of the workspace');
+  return folder;
+}
+
+/** The folders that are projects. */
+export async function projectFolders(ctx: WorkspaceContext): Promise<string[]> {
+  return (await ctx.list()).map(projectFolder).filter((f): f is string => f !== null).sort();
+}
+
+/** A field's values as a list of strings (one value, or a list). */
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]).filter((s): s is string | number => typeof s === 'string' || typeof s === 'number').map((s) => String(s).trim()).filter(Boolean);
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null);
+
+/** A document read: its header's fields and its body, where its type has a header. */
+interface Read {
+  path: string;
+  title: string;
+  fields: Record<string, unknown>;
+  body: string;
+}
+
+/** The documents in a project's folder (in folders inside it too) whose type has header fields, read as they are now. */
+async function readAll(ctx: WorkspaceContext, folder: string): Promise<Read[]> {
+  const prefix = folder ? `${folder}/` : '';
+  const paths = (await ctx.list()).filter((p) => p.startsWith(prefix) && ctx.belongsTo(p) === null && !!ctx.typeOf(p)?.header);
+  const out: Read[] = [];
+  for (const p of paths) {
+    const type = ctx.typeOf(p);
+    if (!type?.header) continue;
+    const t = (await ctx.live(p)) ?? (await ctx.read(p, { maxBytes: 4_000_000 }));
+    if (t === null) continue;
+    const fields = type.header.read(t) ?? {};
+    out.push({ path: p, title: text(fields.title) ?? stemOf(p), fields, body: type.header.body(t) });
+  }
+  return out;
+}
+
+/** A project's documents of a kind, their links resolved, the next steps they leave; and those of no kind. */
+export async function projectOf(ctx: WorkspaceContext, project: Project) {
+  const all = await readAll(ctx, project.folder);
+  const byId = new Map<string, string>();
+  for (const r of all) {
+    const id = documentIdIn(r.fields);
+    if (id) byId.set(id, r.path);
+  }
+  const known = new Set(all.map((r) => r.path));
+  const documents: KhaaniDocument[] = [];
+  const unkinded: { path: string; title: string }[] = [];
+  for (const r of all) {
+    const kind = r.fields[KIND_FIELD];
+    if (!isKind(kind)) {
+      unkinded.push({ path: r.path, title: r.title });
+      continue;
+    }
+    // What it was written from: links by id, or a path written by hand.
+    const from: string[] = [];
+    let fromMissing = 0;
+    for (const f of strings(r.fields.from)) {
+      const id = documentIdOf(f.replace(/^<|>$/g, ''));
+      const p = id ? byId.get(id) : known.has(f) ? f : undefined;
+      if (p && p !== r.path && !from.includes(p)) from.push(p);
+      else if (!p) fromMissing++;
+    }
+    documents.push({
+      path: r.path,
+      title: r.title,
+      kind,
+      id: documentIdIn(r.fields),
+      from,
+      fromMissing,
+      written: [],
+      argument: kind === 'theory-memo' ? text(r.fields.argument) : null,
+      source: kind === 'reading-response' ? text(r.fields.source) : null,
+      code: kind === 'concept-map' ? text(r.fields.code) : null,
+      map: kind === 'concept-map' ? readConceptMap(r.body) : null,
+    });
+  }
+  return { ...workflow(documents), unkinded };
+}
+
+export const khaaniFeature = defineHost({
+  id: 'khaani',
+  names: [PROJECT_FILE],
+  contributes: [contribute(COMMIT_LINE, { line: ({ path, before, after }) => {
+    const folder = projectFolder(path);
+    if (folder === null) return null;
+    const where = folder || 'the top level';
+    if (before === null) return `Make ${where} a Khaani project`;
+    if (after === null) return `${where} no longer a Khaani project`;
+    return `Khaani project ${where}`;
+  } })],
+  workspace(ctx) {
+    // Told again: a document saved (its kind, its links, a map's sections), files moved, brought in or committed.
+    const changed = () => ctx.tell({ changed: true });
+    const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
+    const one = ctx.serial();
+    const projectAt = async (folder: string): Promise<Project> => {
+      const t = await ctx.read(projectFileOf(folder));
+      if (t === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
+      return readProject(folder, t);
+    };
+    return {
+      routes: [
+        route(PROJECTS, async () => ({ projects: await projectFolders(ctx) })),
+        route(PROJECT, async ({ query }) => {
+          const folder = folderParam(query.folder);
+          const t = await ctx.read(projectFileOf(folder));
+          if (t === null) return { project: null, documents: [], steps: [], unkinded: [] };
+          const project = readProject(folder, t);
+          return { project, ...(await projectOf(ctx, project)) };
+        }),
+        route(MAKE_PROJECT, ({ body, person }) => one(async () => {
+          const folder = folderParam(body.folder);
+          if (!folder) throw routeError('bad-request', 'A Khaani project is a folder: make one from a folder’s menu');
+          if ((await ctx.read(projectFileOf(folder))) === null) {
+            await ctx.create([{ path: projectFileOf(folder), text: newProjectFile() }], { message: `Make ${folder} a Khaani project`, by: person });
+          }
+          ctx.tell({ changed: true });
+          return { folder };
+        })),
+        route(UNMAKE_PROJECT, ({ query, person }) => one(async () => {
+          const folder = folderParam(query.folder);
+          if ((await ctx.read(projectFileOf(folder))) === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
+          await ctx.write(projectFileOf(folder), null, { by: person });
+          ctx.tell({ changed: true });
+          return { folder };
+        })),
+        // A new document of a kind, in the kind's folder in the project: its header its title, its kind and what it
+        // was written from (by id: given one where it has none), its body what the kind begins with.
+        route(NEW_DOCUMENT, ({ body, person }) => one(async () => {
+          const project = await projectAt(folderParam(body.folder));
+          const kind: Kind = body.kind;
+          const title = body.title.trim().replace(/\s+/g, ' ');
+          if (!title) throw routeError('bad-request', 'title: what the new document is called');
+          const files = await ctx.list();
+          let from: string | null = null;
+          if (body.from) {
+            const source = body.from;
+            const type = ctx.typeOf(source);
+            if (!files.includes(source) || !type?.header) throw routeError('not-found', `${source} is not a document of the workspace`);
+            const t = (await ctx.live(source)) ?? (await ctx.read(source)) ?? '';
+            let id = documentIdIn(type.header.read(t));
+            if (!id) {
+              id = newDocumentId();
+              await ctx.setHeader(source, documentIdFields(id), { message: `Give ${nameOf(source)} an id, for what is written from it`, by: person });
+            }
+            from = documentHref(id);
+          }
+          const inner = project.folders[kind];
+          const where = [project.folder, inner].filter(Boolean).join('/');
+          const path = pathForTitle(title, '.md', where ? `${where}/` : '', files);
+          const type = ctx.typeOf(path);
+          if (!type?.header) throw routeError('bad-request', 'Markdown documents cannot be made here');
+          const fields: Record<string, unknown> = { title, [KIND_FIELD]: kind };
+          if (from) fields.from = [from];
+          if (body.argument) fields.argument = body.argument.trim();
+          const head = type.header.write('', fields);
+          const initial = bodyFor(kind, { argument: body.argument });
+          const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message: `Write ${KIND[kind].one.toLowerCase()} ${title}`, by: person });
+          if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
+          ctx.tell({ changed: true });
+          return { path };
+        })),
+        route(SET_KIND, async ({ body, person }) => {
+          const type = ctx.typeOf(body.path);
+          if (!type?.header || !(await ctx.list()).includes(body.path)) throw routeError('not-found', `${body.path} is not a document with header fields`);
+          await ctx.setHeader(body.path, { [KIND_FIELD]: body.kind }, { message: body.kind ? `${nameOf(body.path)}: a ${KIND[body.kind].one.toLowerCase()}` : `${nameOf(body.path)}: of no Khaani kind`, by: person });
+          ctx.tell({ changed: true });
+          return { path: body.path };
+        }),
+      ],
+      close: () => stops.forEach((s) => s()),
+    };
+  },
+});
+
+// Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
+export default khaaniFeature;

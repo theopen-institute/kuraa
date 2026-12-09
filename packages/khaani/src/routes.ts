@@ -1,0 +1,96 @@
+// Kuraa Khaani's routes (0570; 0417 §8), defined once: its host part serves them (./index.ts) and its page asks them
+// (./client.ts, ./store.ts, ./Dashboard.vue), each typed from the same object.
+import { defineRoute } from '@kuraa-writer/feature-kit';
+import { z } from 'zod';
+import { KINDS, SECTIONS } from './method.js';
+
+const FOLDER_SAID = 'folder: a folder of the workspace';
+const Kind = z.enum(KINDS);
+
+const ConceptMap = z.object({
+  observations: z.array(z.object({ category: z.string().nullable(), count: z.number() })),
+  arguments: z.array(z.string()),
+  nextSteps: z.array(z.object({ text: z.string(), done: z.boolean() })),
+  missing: z.array(z.enum(SECTIONS)),
+});
+
+const KhaaniDocument = z.object({
+  path: z.string(),
+  title: z.string(),
+  kind: Kind,
+  id: z.string().nullable(),
+  from: z.array(z.string()),
+  fromMissing: z.number(),
+  written: z.array(z.string()),
+  argument: z.string().nullable(),
+  source: z.string().nullable(),
+  code: z.string().nullable(),
+  map: ConceptMap.nullable(),
+});
+
+const Step = z.object({
+  id: z.string(),
+  text: z.string(),
+  about: z.string(),
+  label: z.string(),
+  action: z.union([
+    z.object({ make: Kind, from: z.string(), argument: z.string().optional(), title: z.string() }),
+    z.object({ open: z.string() }),
+  ]),
+});
+
+/** The folders that are projects. */
+export const PROJECTS = defineRoute({
+  method: 'GET',
+  path: 'projects',
+  reply: z.object({ projects: z.array(z.string()) }),
+});
+
+/** A project: where its kinds go, its documents and their links, the next steps they leave, and its documents of no kind yet. Null for a folder that is not one. */
+export const PROJECT = defineRoute({
+  method: 'GET',
+  path: 'project',
+  query: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({
+    project: z.object({ folder: z.string(), folders: z.record(Kind, z.string()) }).nullable(),
+    documents: z.array(KhaaniDocument),
+    steps: z.array(Step),
+    unkinded: z.array(z.object({ path: z.string(), title: z.string() })),
+  }),
+});
+
+/** A folder made a project (its file written), or (`DELETE`) no longer one: its documents as they are. */
+export const MAKE_PROJECT = defineRoute({
+  method: 'POST',
+  path: 'project',
+  body: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({ folder: z.string() }),
+});
+export const UNMAKE_PROJECT = defineRoute({
+  method: 'DELETE',
+  path: 'project',
+  query: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({ folder: z.string() }),
+});
+
+/** A new document of a kind in a project, by its title; written from another (`from`, a path), an argument of it taken up (`argument`). */
+export const NEW_DOCUMENT = defineRoute({
+  method: 'POST',
+  path: 'new',
+  body: z.object({
+    folder: z.string(FOLDER_SAID),
+    kind: Kind,
+    title: z.string('title: what the new document is called'),
+    from: z.string().optional(),
+    argument: z.string().optional(),
+  }),
+  reply: z.object({ path: z.string() }),
+});
+
+/** A document of a project given a kind (null: none). */
+export const SET_KIND = defineRoute({
+  method: 'POST',
+  path: 'kind',
+  body: z.object({ path: z.string('path: a document of the workspace'), kind: Kind.nullable() }),
+  reply: z.object({ path: z.string() }),
+});

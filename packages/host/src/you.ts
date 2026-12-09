@@ -153,12 +153,12 @@ const shortcuts = (v: unknown): Record<string, string> | undefined =>
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
-/** The theme you chose: a host's or one of your own, with the theme then; or the app's own. */
-export type ThemeSetting = { from: 'host' | 'own'; id: string; theme: Theme } | { from: 'app' };
+/** The theme you chose: a host's, one of your own or one that comes with the app (0556), with the theme then; or the app's own. */
+export type ThemeSetting = { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
 const themeSetting = (v: unknown): ThemeSetting | undefined => {
   if (!isObject(v)) return undefined;
   if (v.from === 'app') return { from: 'app' };
-  if ((v.from !== 'host' && v.from !== 'own') || typeof v.id !== 'string' || !v.id || v.id.length > 200) return undefined;
+  if ((v.from !== 'host' && v.from !== 'own' && v.from !== 'kuraa') || typeof v.id !== 'string' || !v.id || v.id.length > 200) return undefined;
   if (themeProblem(v.theme) !== null || JSON.stringify(v.theme).length > 200_000) return undefined;
   return { from: v.from, id: v.id, theme: v.theme as Theme };
 };

@@ -7,7 +7,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { droppedFiles, type PageDrag, type PickedFile, type PlatformFile, type ThemeEditorContext } from '@kuraa-writer/page-kit';
-import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, coloursOf, offeredRange, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { GROUPS, SIZE_GROUPS, draftOf, familiesOf, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily, type Draft } from './model.js';
 import { readFont } from './read.js';
 import { Steps, historyKey } from './steps.js';
@@ -549,12 +549,14 @@ function saveToFile() {
           <input
             :id="`te-size-${z}`"
             type="range"
-            :min="THEME_SIZES[z].least"
-            :max="THEME_SIZES[z].most"
+            :min="offeredRange(z)[0]"
+            :max="offeredRange(z)[1]"
             :step="THEME_SIZES[z].step"
             :value="sizeOf(z)"
+            :title="S.sizeAbout(S.sizes[z])"
             :data-testid="`theme-editor-range-${z}`"
             @input="setSize(z, Number(($event.target as HTMLInputElement).value))"
+            @dblclick="setSize(z, null)"
           />
           <output :for="`te-size-${z}`" :class="{ 'theme-editor-given': draft.sizes[z] !== undefined }">{{ S.sizeShown[z](sizeOf(z)) }}</output>
           <button

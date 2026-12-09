@@ -26,6 +26,7 @@ import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import { caretPlace } from './caretPlace.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
 import { SourceEditor } from './SourceEditor.js';
@@ -594,7 +595,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       : [...(fe?.plugins?.(ectx) ?? []), ...headerPlugins(type, ectx, rows), ...featurePlugins, historyKeys(history), gapCursor(), dropMarker(), keymap(baseKeymap), placeholderPlugin(S.placeholder, headerBlock ? (node) => headerBlock.is(node) : undefined)];
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken()] });
+    // Where the line being written sits on the screen (caretPlace.ts, 0556): out of the bottom quarter, and kept where it is as the text is laid out anew.
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;

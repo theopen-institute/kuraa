@@ -17,7 +17,7 @@ import HelpTip from './HelpTip.vue';
 import NewThemeDialog from './NewThemeDialog.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
-import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, onThemesChanged, ownThemes, type EditStart, type SchemeChoice } from './theme.js';
+import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, kuraaThemes, onThemesChanged, ownThemes, type EditStart, type SchemeChoice, type ThemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
@@ -77,16 +77,18 @@ onMounted(async () => {
   }
 });
 
-/** The choice as the select shows it: '' for the app's own, else `host:<id>` or `own:<id>`. */
+/** The themes that come with Kuraa beside its own (0556). */
+const kuraa = kuraaThemes();
+/** The choice as the select shows it: '' for the app's own, else `kuraa:<id>`, `host:<id>` or `own:<id>`. */
 const value = computed(() => (chosen.value ? `${chosen.value.from}:${chosen.value.id}` : ''));
-const description = computed(() => chosen.value?.theme.description ?? null);
+const description = computed(() => (chosen.value ? (chosen.value.theme.description ?? null) : S.theme.ownAbout));
 
 function choose(v: string): void {
   problem.value = null;
   const [from, ...rest] = v.split(':');
   const id = rest.join(':');
-  const found = from === 'host' ? hostThemes.value.find((t) => t.id === id) : from === 'own' ? own.value.find((t) => t.id === id) : undefined;
-  const choice = found ? { from: from as 'host' | 'own', id, theme: found.theme } : null;
+  const found = (from === 'host' ? hostThemes.value : from === 'own' ? own.value : from === 'kuraa' ? kuraa : []).find((t) => t.id === id);
+  const choice = found ? { from: from as ThemeChoice['from'], id, theme: found.theme } : null;
   chooseTheme(choice);
   chosen.value = choice;
 }
@@ -115,6 +117,7 @@ async function add(): Promise<void> {
       <span class="sr-only">{{ S.theme.label }}</span>
       <select :value="value" data-testid="theme-choice" @change="choose(($event.target as HTMLSelectElement).value)">
         <option value="">{{ S.theme.own }}</option>
+        <option v-for="t in kuraa" :key="t.id" :value="`kuraa:${t.id}`">{{ t.theme.label }}</option>
         <optgroup v-if="hostThemes.length" :label="S.theme.hostGroup">
           <option v-for="t in hostThemes" :key="t.id" :value="`host:${t.id}`">{{ t.theme.label }}</option>
         </optgroup>

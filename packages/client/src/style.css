@@ -51,17 +51,19 @@
   --bg-pink: #f8e0eb;
   --bg-red: #fbdfdc;
   --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* A document's text and its code, in the faces Kuraa bundles (0274): IBM Plex Mono for both, a writing app's
-     typewriter, as iA Writer's (whose Duo is made from it); what it lacks drawn by the system's. */
-  --serif: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* A document's text and its code, in the faces Kuraa bundles (0274): the text in Literata, a serif made for long
+     reading on screens (0556); its code in IBM Plex Mono; what each lacks drawn by the system's. */
+  --serif: 'Kuraa Face Literata', Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --mono: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* A document's title and headings (0274, step 8): the text's, unless a theme or a person names another. */
   --title: var(--serif);
   /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on
-     average (0274). Its size in rem, as so many px at the browser's own text size, so a reader's larger text is larger. */
-  --doc-text: calc(17rem / 16);
-  --doc-leading: 1.65;
-  --doc-measure: 64;
+     average (0274); the space between its paragraphs, in em of its text (0556). Its size in rem, as so many px at the
+     browser's own text size, so a reader's larger text is larger. Larger than a reader's page: a writer sits back (0556). */
+  --doc-text: calc(18rem / 16);
+  --doc-leading: 1.6;
+  --doc-measure: 66;
+  --doc-paragraph: 0.75em;
   /* A document's headings: how much larger than its text (0196, step 13): 0 the text's size, 1 the app's own. */
   --doc-headings: 1;
   /* The interface's text, corners and inner spacing, each a factor of the page's scale (0196, step 13; 0212 had held
@@ -74,11 +76,11 @@
 
 /* What a document's column is made from (0274), not a theme's to give. Its text's size, by kind of device: as a tablet
    is held further than a phone, and a large screen across a desk. The average width of its face's letters, as a share
-   of its size: measured as the page draws it (docMeasure.ts), IBM Plex Mono's until then (every letter 0.6). Its column, so many of them. */
+   of its size: measured as the page draws it (docMeasure.ts), about Literata's until then. Its column, so many of them. */
 :root {
   --doc-scale: 1;
   --doc-size: calc(var(--doc-text) * var(--doc-scale));
-  --doc-char: 0.6;
+  --doc-char: 0.47;
   --doc-column: calc(var(--doc-measure) * var(--doc-char) * var(--doc-size));
 }
 @media (pointer: coarse) and (min-width: 700px) { :root { --doc-scale: 1.06; } }

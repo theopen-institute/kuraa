@@ -1,5 +1,5 @@
-// Typography for writing (docs/decisions/0274-typography-for-writing.md), step 2: a document's column holds about 64
-// characters of the face it is drawn in, in each face the theme editor offers, at a theme's smallest and largest text;
+// Typography for writing (docs/decisions/0274-typography-for-writing.md), step 2: a document's column holds about 66
+// (0556) characters of the face it is drawn in, in each face the theme editor offers, at a theme's smallest and largest text;
 // its headings are in the face of its text. On a real document of some 7,400 words (fixtures/long-document.md: decisions
 // 0269 and 0254 as they were written, with their lists, quotes, links and code), never filler text.
 import { expect, test, type Page } from '@playwright/test';
@@ -62,7 +62,7 @@ const stackOf = (id: string) => BUNDLED_FACES.find((f) => f.id === id)!.stack;
 /** The system's serif, which a theme may name too. */
 const SYSTEM_SERIF = "'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
 
-test('a document’s column (0274): about 64 characters in each face, at the smallest and largest text; headings in the text’s face', async ({ page }) => {
+test('a document’s column (0274): about 66 characters in each face (0556), at the smallest and largest text; headings in the text’s face', async ({ page }) => {
   const path = `runs/typography-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',
@@ -75,15 +75,15 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
   await expect(page.getByTestId('status')).toContainText('Connected');
   await expect(page.locator('.editor-prose > p').nth(20)).toBeVisible();
 
-  // Headings in the face of the text, a step above it.
+  // Headings in the face of the text, a step above it (0556: a second level 1.25 times it, a third its size).
   const fonts = await page.evaluate(() => {
     const family = (sel: string) => getComputedStyle(document.querySelector(sel)!).fontFamily;
     const size = (sel: string) => parseFloat(getComputedStyle(document.querySelector(sel)!).fontSize);
-    return { text: family('.editor-prose > p'), heading: family('.editor-prose > h3'), ratio: size('.editor-prose > h3') / size('.editor-prose > p') };
+    return { text: family('.editor-prose > p'), heading: family('.editor-prose > h2'), ratio: size('.editor-prose > h2') / size('.editor-prose > p'), third: size('.editor-prose > h3') / size('.editor-prose > p') };
   });
   expect(fonts.heading).toBe(fonts.text);
-  expect(fonts.ratio).toBeGreaterThan(1);
-  expect(fonts.ratio).toBeLessThan(1.4);
+  expect(fonts.ratio).toBeCloseTo(1.25, 2);
+  expect(fonts.third).toBeCloseTo(1, 2);
 
   // Each face Kuraa bundles (step 8's too), and the system's serif.
   for (const face of [...BUNDLED_FACES.map((f) => f.id), 'system']) {
@@ -92,7 +92,7 @@ test('a document’s column (0274): about 64 characters in each face, at the sma
     for (const px of [13, 28]) {
       await page.evaluate((n) => document.documentElement.style.setProperty('--doc-text', `calc(${n}rem / 16)`), px);
       await page.evaluate(() => document.fonts.ready);
-      // The column holds about 64 characters: a full line, broken where a word would not fit, a few fewer. So its
+      // The column holds about 66 characters: a full line, broken where a word would not fit, a few fewer. So its
       // fuller lines (the 90th percentile) hold 58 to 70, and none more than 77: a fully proportional face fits more of a
       // text's narrow letters (the system's serif, 69 and 73 at 13px, its average measured on other prose); most hold
       // fewer, as lines break between
@@ -239,7 +239,7 @@ test('the Source view’s markup (0274, step 6): the rich view’s face and colu
 
   // The document's face, and its column within a few characters.
   const shown = await columnOf('.editor-source .cm-content');
-  expect(shown.font).toContain('Kuraa Face Plex Mono');
+  expect(shown.font).toContain('Kuraa Face Literata');
   expect(Math.abs(shown.width - rich.width)).toBeLessThan(40);
 
   // Markdown's own characters dimmed: the muted colour, not the text's.
@@ -339,14 +339,14 @@ test('a title font (0274, step 8): a document’s title and headings in a face o
   await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
   now = await fonts();
   expect(now.title).toBe(now.heading);
-  expect(now.text).toMatch(/^Kuraa Face Plex Mono, /);
+  expect(now.text).toMatch(/^Kuraa Face Literata, /);
 
   // The text's font changed: the headings stay in the title's; with none, they follow the text again.
-  await showFonts(page, path, { serif: stackOf('literata'), title: stackOf('inter') });
-  await expect.poll(async () => (await fonts()).text).toMatch(/^Kuraa Face Literata, /);
+  await showFonts(page, path, { serif: stackOf('newsreader'), title: stackOf('inter') });
+  await expect.poll(async () => (await fonts()).text).toMatch(/^Kuraa Face Newsreader, /);
   expect((await fonts()).heading).toMatch(/^Kuraa Face Inter, /);
-  await showFonts(page, path, { serif: stackOf('literata') });
-  await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Literata, /);
+  await showFonts(page, path, { serif: stackOf('newsreader') });
+  await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Newsreader, /);
 });
 
 // Smart punctuation, the editor's setting for you (0423 step 5): Settings › Components, yours, the editor's Typing.

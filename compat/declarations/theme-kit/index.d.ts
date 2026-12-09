@@ -1,6 +1,6 @@
 /** theme-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.theme': "1.8";
+    readonly 'kuraa.theme': "1.9";
     readonly 'kuraa.style': "1.0";
     readonly 'kuraa.export-style': "1.0";
 }>;
@@ -30,7 +30,8 @@ declare const TRANSLATIONS: readonly {
  them, not only WOFF2; and `fonts.title`, a document's title and headings, the text's (`serif`) where not given.
  * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
  * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
- * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`.
+ * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): `doc-paragraph`, the space
+ * between a document's paragraphs, in em of its text; sizes within the narrower bounds a page of writing reads in.
  */
 declare const THEME_API_VERSION: number;
 declare const THEME_API_MINOR: number;
@@ -80,7 +81,7 @@ interface BundledFace {
 /** What each kind falls back to: the system's own, for the letters a face lacks. */
 declare const FACE_FALLBACKS: Record<FaceKind, string>;
 /**
- * The faces Kuraa bundles (0274): IBM Plex Mono, a document's default, and its code's; faces for writing and reading
+ * The faces Kuraa bundles (0274): Literata, a document's default (0556); IBM Plex Mono, its code's; faces for writing and reading
  * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
@@ -90,8 +91,9 @@ declare const BUNDLED_FACES: readonly BundledFace[];
 /** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
 declare const BUNDLED_FONTS: readonly string[];
 /**
- * The app's own fonts (style.css): a document's text and its code in IBM Plex Mono; its title and headings in the
- * text's (`var(--serif)`, which no theme may write: a theme gives a list of fonts or nothing).
+ * The app's own fonts (style.css): a document's text in Literata, a serif made for long reading on screens (0556); its
+ * code in IBM Plex Mono; its title and headings in the text's (`var(--serif)`, which no theme may write: a theme gives
+ * a list of fonts or nothing).
  */
 declare const DEFAULT_FONTS: Fonts;
 /**
@@ -105,6 +107,12 @@ declare const DEFAULT_FONTS: Fonts;
  * And (0196, step 13; theme 1.3), each a factor, 1 the app's own: how much larger than its text a document's headings
  * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
  * the page's own scale of sizes (`--fs-…`, `--r-…`, `--sp-…`), within bounds where nothing is hidden or unreadable.
+ *
+ * And (0556; theme 1.9) the space between a document's paragraphs, in em of its text (`doc-paragraph`).
+ *
+ * `offered`: the narrower bounds a theme editor offers a document's sizes in (0556), where a page of writing still
+ * reads well, so that nothing chosen there makes a bad page. A theme may still give any value within `least` and
+ * `most`, as before.
  */
 declare const THEME_SIZES: {
     readonly 'doc-text': {
@@ -112,18 +120,26 @@ declare const THEME_SIZES: {
         readonly least: 13;
         readonly most: 28;
         readonly step: 0.5;
+        readonly offered: readonly [15, 24];
     };
     readonly 'doc-leading': {
         readonly unit: "";
         readonly least: 1.2;
         readonly most: 2.2;
         readonly step: 0.05;
+        readonly offered: readonly [1.4, 1.8];
     };
     readonly 'doc-measure': {
         readonly unit: "";
         readonly least: 50;
         readonly most: 80;
         readonly step: 1;
+    };
+    readonly 'doc-paragraph': {
+        readonly unit: "em";
+        readonly least: 0.5;
+        readonly most: 1;
+        readonly step: 0.05;
     };
     readonly 'doc-headings': {
         readonly unit: "";
@@ -152,6 +168,11 @@ declare const THEME_SIZES: {
 };
 type ThemeSize = keyof typeof THEME_SIZES;
 type Sizes = Record<ThemeSize, number>;
+/**
+ * The bounds a theme editor offers a size in (0556): its `offered`, where it has them, else all it may be.
+ * @since kuraa.theme 1.9
+ */
+declare function offeredRange(size: ThemeSize): readonly [number, number];
 /** The app's own sizes (style.css). */
 declare const DEFAULT_SIZES: Sizes;
 /**
@@ -178,7 +199,7 @@ interface Theme {
     light?: Partial<Colours>;
     dark?: Partial<Colours>;
     fonts?: Partial<Fonts>;
-    /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3) */
+    /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.9) */
     sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
     /** @since kuraa.theme 1.2 */
     fontFiles?: FontFile[];
@@ -284,5 +305,5 @@ interface NamedStyle {
     description?: string;
 }
 
-export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, isFontFile, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles };
+export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, isFontFile, isWoff2, legibility, offeredRange, sizeValue, themeProblem, themeTokens, withFontFiles };
 export type { BundledFace, Colours, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeFont, ThemeMarks, ThemeSize };

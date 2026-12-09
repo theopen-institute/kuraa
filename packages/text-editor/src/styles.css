@@ -31,7 +31,9 @@
 
 /* The scroll bar's room always kept (scrollbar-gutter), so a bar that takes room (a mouse attached, or macOS set to show
    them always) never narrows the text, and every line wrapped again, as the document grows past the pane while typing. */
-.editor-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; cursor: text; position: relative; }
+/* The browser's own scroll anchoring off: caretPlace.ts keeps the line being written in place as the text is laid out
+   anew (0556), where the browser kept an element of its choosing and let that line move. */
+.editor-scroll { flex: 1; overflow: auto; scrollbar-gutter: stable; cursor: text; position: relative; overflow-anchor: none; }
 /* Where files dragged beside or below the text would go (0447): a caret at that place in the text. */
 .editor-drop-caret { position: absolute; width: 2px; margin-left: -1px; background: var(--accent); border-radius: 1px; pointer-events: none; z-index: 2; }
 /* Where a drag over the text would land (dropMarker.ts, 0521): prosemirror-dropcursor's line between two blocks or caret
@@ -103,7 +105,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-format-bar-choice:hover .editor-format-bar-choices { background: var(--selected); }
 
 /* With the bar over it, the text's top need not clear what floats in that band. */
-.editor-scroll.editor-under-bar > .editor-mount:not(.editor-mount-lines) { padding-top: var(--sp-32); }
+.editor-scroll.editor-under-bar > .editor-mount:not(.editor-mount-lines) { padding-top: clamp(var(--sp-32), 12vh, 140px); }
 
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
 .editor-at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); }
@@ -119,7 +121,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* The page's top margin keeps the row above the title (pulled up into it by --sp-30) clear of what floats over the
    document's top (Back and Forward, the way back to a set, the ⋯: the core's `--page-top-clear`), which on a touch
    screen is a finger tall and covered that row. */
-.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: max(var(--sp-48), calc(var(--page-top-clear, 0px) + var(--sp-30))) var(--sp-32) 30vh; }
+/* About an eighth of the window above the text, and half of it below, so its last line can be brought up to the middle
+   (0556); at least 24 px beside it, where the pane is narrower than the column. */
+.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: max(clamp(var(--sp-48), 12vh, 140px), calc(var(--page-top-clear, 0px) + var(--sp-30))) var(--sp-24) 50vh; }
 .editor-past-version .editor-toolbar { background: var(--accent-soft); }
 
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters.
@@ -232,34 +236,54 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
   :root[data-doc-marks="shown"] .editor-prose h6::before { content: '###### ' / ''; }
   :root[data-doc-marks="shown"] .editor-prose blockquote > p::before { content: var(--mark-quote) / ''; }
 }
-/* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size. */
+/* Headings in the face of the text, a few modest steps above it (0274): set apart by weight and space more than by size,
+   so the lines keep their rhythm (0556). The largest 1.5 times the text; levels 4 to 6 its size, in italic. */
 .editor-prose h1, .editor-prose h2, .editor-prose h3, .editor-prose h4, .editor-prose h5, .editor-prose h6 { font-family: var(--title); }
-.editor-prose h1, .editor-prose h2, .editor-prose h3, .editor-prose h4 { font-weight: 700; line-height: 1.3; margin: 1.6em 0 0.5em; }
-/* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13). */
-.editor-prose h1 { font-size: calc(1em + 0.5em * var(--doc-headings)); }
-.editor-prose h2 { font-size: calc(1em + 0.3em * var(--doc-headings)); }
-.editor-prose h3 { font-size: calc(1em + 0.12em * var(--doc-headings)); }
-.editor-prose h4 { font-size: 1em; }
-.editor-prose p { margin: 0 0 0.9em; }
-.editor-prose li > p { margin: 0 0 0.2em; }
-.editor-prose blockquote { margin: 0 0 1em; padding-left: 1em; border-left: 3px solid var(--border); color: var(--muted); }
-.editor-prose code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
-.editor-prose pre { background: var(--code-bg); padding: 10px 12px; border-radius: 6px; overflow: auto; }
-.editor-prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.5em 0; }
-/* A table wider than the text scrolls sideways on its own (0343), as a block of code does: the page never does. */
-.editor-prose table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 1em; }
-.editor-prose td, .editor-prose th { border: 1px solid var(--border); padding: 4px 8px; }
+.editor-prose h1, .editor-prose h2, .editor-prose h3 { font-weight: 700; }
+.editor-prose h4, .editor-prose h5, .editor-prose h6 { font-weight: 400; font-style: italic; font-size: 1em; }
+/* Each heading's size as the browser's own, its excess over the text scaled by the theme's --doc-headings (0196, step 13);
+   its space in em of the text's size (0556), so divided by its own: more above than below, so a heading binds to the
+   text it introduces. */
+.editor-prose h1 { --h: calc(1 + 0.5 * var(--doc-headings)); font-size: calc(var(--h) * 1em); line-height: 1.25; margin: calc(2em / var(--h)) 0 calc(0.5em / var(--h)); }
+.editor-prose h2 { --h: calc(1 + 0.25 * var(--doc-headings)); font-size: calc(var(--h) * 1em); line-height: 1.3; margin: calc(1.75em / var(--h)) 0 calc(0.4em / var(--h)); }
+.editor-prose h3, .editor-prose h4, .editor-prose h5, .editor-prose h6 { line-height: inherit; margin: 1.5em 0 0.25em; }
+/* A heading straight after another: close to it, as one heading in two parts (0556). */
+.editor-prose :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) { margin-top: calc(0.5em / var(--h, 1)); }
+/* The space between paragraphs, the theme's (0556); no first line indented. */
+.editor-prose p { margin: 0 0 var(--doc-paragraph, 0.75em); }
+/* A list's items a little apart, its markers quiet; a list as far from what follows as a paragraph is (0556). */
+.editor-prose ul, .editor-prose ol { padding-left: 1.5em; margin: 0 0 var(--doc-paragraph, 0.75em); }
+.editor-prose li > p { margin: 0 0 0.25em; }
+.editor-prose li > :is(ul, ol) { margin-bottom: 0.25em; }
+.editor-prose li::marker { color: var(--muted); }
+/* A quotation set in from the text by a quiet rule, upright, in the text's size and colour (0556). */
+.editor-prose blockquote { margin: 0 0 var(--doc-paragraph, 0.75em); padding-left: calc(1.5em - 2px); border-left: 2px solid var(--muted); }
+.editor-prose code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; font-size: 0.9em; }
+.editor-prose pre { background: var(--code-bg); padding: 1em; border-radius: 6px; overflow: auto; font-size: 0.85em; line-height: 1.5; }
+.editor-prose pre code { font-size: 1em; padding: 0; background: none; }
+/* A rule across the page: short, centred and quiet, with room around it (0556). */
+.editor-prose hr { border: 0; border-top: 1px solid var(--muted); width: 4em; margin: 2em auto; }
+/* A table wider than the text scrolls sideways on its own (0343), as a block of code does: the page never does. Thin
+   rules between its rows only, a little smaller than the text (0556). */
+.editor-prose table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 1em; font-size: 0.9em; }
+.editor-prose td, .editor-prose th { border: 0; border-bottom: 1px solid var(--border); padding: 0.3em 0.6em; line-height: 1.45; vertical-align: top; }
+.editor-prose th { vertical-align: bottom; }
 .editor-prose img { max-width: 100%; }
-.editor-prose a { color: var(--accent); }
+/* A link in the text's colour, a thin underline in the accent saying it is one; never bold (0556). */
+.editor-prose a { color: inherit; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+/* The caret in the accent; what is chosen tinted with it (0556). */
+.editor-prose { caret-color: var(--accent); }
+.editor-prose ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 /* The cursor between two blocks it can't be in (two tables, two code blocks): a short line, blinking as the caret does,
    halfway down the space below the block before it (the 1em under a table or a code block). */
 .editor-prose .ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
 .editor-prose .ProseMirror-gapcursor::after { content: ''; display: block; position: absolute; top: -0.5em; width: 1.5em; border-top: 2px solid var(--text); animation: editor-gap-blink 1.1s steps(2, start) infinite; }
 .editor-prose.ProseMirror-focused .ProseMirror-gapcursor { display: block; }
 @keyframes editor-gap-blink { to { visibility: hidden; } }
-.editor-prose ul, .editor-prose ol { padding-left: 1.4em; }
 
-.editor-code-node { margin: 0 0 1em; border: 1px solid var(--border); border-radius: var(--r-6); overflow: hidden; background: var(--code-bg); font-size: var(--fs-13); }
+.editor-code-node { margin: 0 0 1em; border: 1px solid var(--border); border-radius: var(--r-6); overflow: hidden; background: var(--code-bg); font-size: 0.85em; }
+/* A block's code in the text's scale, a little smaller than it, its lines a little closer (0556). */
+.editor-code-node .cm-scroller { line-height: 1.5; }
 .editor-code-node-header { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--sp-8); font: 12px var(--mono); color: var(--muted); border-bottom: 1px solid var(--border); }
 .editor-code-node-tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
 .editor-code-node-attr { font: inherit; color: var(--text); background: transparent; border: 0; outline: none; flex: 0 1 auto; min-width: 4ch; field-sizing: content; max-width: 70%; }
@@ -297,7 +321,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
    its line numbers aside. Markdown's own characters, web addresses, code and the markers hung in the margin are the
    format's marks, in its look (format-pandoc's styles.css, 0426 H5). */
 .editor-source .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
-.editor-source .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-32) 30vh calc(var(--sp-32) + 1.5em); }
+.editor-source .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-24) 50vh calc(var(--sp-24) + 1.5em); }
 .editor-source .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variant-numeric: tabular-nums; }
 .editor-source .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
 .editor-source .editor-tok-heading { font-variant-numeric: lining-nums; }
@@ -424,7 +448,7 @@ span.editor-typeset .katex-display { display: inline-block; margin: 0 0.2em; }
 
 
 
-.editor-prose th { background: var(--panel); font-family: var(--font); font-weight: 600; text-align: left; }
+.editor-prose th { font-weight: 600; text-align: left; border-bottom-color: var(--muted); }
 .editor-prose td, .editor-prose th { min-width: 3em; }
 
 /* A past version: its details, and compared with the document now (PastVersion.vue). */

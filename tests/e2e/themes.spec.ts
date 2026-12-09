@@ -263,7 +263,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
   }
 });
 
-test('a document’s font (0274): Kuraa’s bundled faces served and loaded, IBM Plex Mono the default; the theme’s alone, none chosen over it (0302)', async ({ page }) => {
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Literata the default (0556); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -277,8 +277,8 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, IBM
         expect(loaded, `${family} ${s}`).toBeGreaterThan(0);
       }
     }
-    // A document's text and its code in Plex Mono, with the system's after it for what it lacks.
-    expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Plex Mono, ui-monospace, SF Mono, Menlo, Consolas, monospace');
+    // A document's text in Literata (0556), its code in Plex Mono, with the system's after each for what it lacks.
+    expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Literata, Charter, Iowan Old Style, Palatino Linotype, Georgia, serif');
     expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Face Plex Mono, ui-monospace/);
 
     // The theme's: no font of one's own chosen over it in Settings › You (0302).
@@ -357,9 +357,9 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await editor.getByTestId('theme-editor-name').fill('Reading');
     const serif = editor.getByTestId('theme-editor-face-serif');
     const offered = (f: string) => editor.getByTestId(`theme-editor-face-${f}`).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    // As it starts, the app's own: Plex Mono. Every face for a document's text; only the monospaced for its code, only
+    // As it starts, the app's own: Literata (0556). Every face for a document's text; only the monospaced for its code, only
     // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
-    await expect(serif).toHaveValue('mono');
+    await expect(serif).toHaveValue('literata');
     expect(await offered('serif')).toHaveLength(12);
     expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', '']);
     expect(await offered('font')).toEqual(['system', 'sans', 'atkinson-next', 'inter', '']);
@@ -367,11 +367,11 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await expect(editor.getByTestId('theme-editor-font-serif')).toBeHidden();
 
     // Chosen: the page shown in it at once.
-    await serif.selectOption('literata');
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Literata, Iowan Old Style/);
+    await serif.selectOption('newsreader');
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Newsreader, Charter, Iowan Old Style/);
     // By name: its list to write, as it is; another, none of Kuraa's.
     await serif.selectOption('');
-    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'Kuraa Face Literata', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
+    await expect(editor.getByTestId('theme-editor-font-serif')).toHaveValue("'Kuraa Face Newsreader', Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif");
     await editor.getByTestId('theme-editor-font-serif').fill('Georgia, serif');
     await expect(serif).toHaveValue('');
     await serif.selectOption('source-serif');
@@ -455,7 +455,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await expect(editor.getByTestId('theme-editor-family-0')).toContainText('Regular');
     await expect(editor.getByTestId('theme-editor-font-note')).toHaveText('KaTeX Fraktur added, and chosen for a document’s text.');
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:KaTeX Fraktur');
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, Kuraa Face Plex Mono, /);
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, Kuraa Face Literata, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Not for the app's own words.
     await editor.getByTestId('theme-editor-face-font').selectOption('');
@@ -544,7 +544,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
     await theme.getByTestId('theme-edit').click();
     await page.getByTestId('theme-remove').click();
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Plex Mono, /);
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Literata, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
   } finally {
     await hub.close();

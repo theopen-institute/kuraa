@@ -39,6 +39,10 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 //   backups, 0422). A device's feature is in Settings › Host, not here; and
 //   neither is listed where the workspace decides.
 //
+// What only serves another component is listed with it (0585, step 1): a feature's block renderers in its row; a
+// part (a source, a voice, an import plan, a kind of annotation or of device: partsOf) straight after the feature it
+// serves, set in, with its own switch. Blocks are left only those no feature brings.
+//
 // A level a kind is not switched at shows a dash. A feature's own settings, for
 // the workspace or for you, open in a subpanel from its row (or are drawn under
 // it, where the feature says so). Which components the host has is
@@ -54,7 +58,7 @@ import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { POINTS, type FeatureStatus } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
-import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
+import { chosenOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { FeatureScope } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
@@ -66,7 +70,7 @@ import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
 import CredentialRow from './CredentialRow.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
-import { blockRenderers, onBlockRenderers } from './blockDrawings.js';
+import { blockRendererFrom, blockRenderers, onBlockRenderers } from './blockDrawings.js';
 import { useForApi } from './forApi.js';
 
 const props = defineProps<{
@@ -218,9 +222,10 @@ const formatRows = computed(() => components.value?.formats
   ?? view.value?.formats.map((x) => ({ ...x, description: '', extensions: [] as string[] }))
   ?? []);
 // ── Blocks (0196, step 12): the block renderers the page has, as components' are added to it.
-const blockRows = ref(blockRenderers().map((r) => ({ id: r.id, label: r.label, languages: [...r.languages] })));
+const blockRowsNow = () => blockRenderers().map((r) => ({ id: r.id, label: r.label, languages: [...r.languages], from: blockRendererFrom(r.id) }));
+const blockRows = ref(blockRowsNow());
 const stopBlocks = onBlockRenderers(() => {
-  blockRows.value = blockRenderers().map((r) => ({ id: r.id, label: r.label, languages: [...r.languages] }));
+  blockRows.value = blockRowsNow();
 });
 onBeforeUnmount(stopBlocks);
 
@@ -243,16 +248,29 @@ const featureRows = computed<FeatureRow[]>(() => {
   for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace' });
   return rows;
 });
+/** Which feature each part serves (0585, step 1), among those the host lists. */
+const partOf = computed(() => partsOf(featureRows.value.flatMap((x) => (x.status ? [x.status] : []))));
+/** A feature's block renderers, said in its row (0585); and those no listed feature brings, left under Blocks. */
+const blocksOf = (id: string) => blockRows.value.filter((b) => b.from === id);
+const ownBlocks = computed(() => blockRows.value.filter((b) => !b.from || !featureRows.value.some((x) => x.id === b.from)));
+/** A feature's rows in the order listed: each not a part, then its parts, set in; a part whose feature is not among them stays where it is. */
+function withParts(rows: FeatureRow[]): { row: FeatureRow; serves: FeatureRow | null }[] {
+  const listed = new Map(rows.map((x) => [x.id, x]));
+  const servedHere = (x: FeatureRow) => listed.get(partOf.value.get(x.id) ?? '') ?? null;
+  return rows.filter((x) => !servedHere(x)).flatMap((x) => [{ row: x, serves: null }, ...rows.filter((p) => servedHere(p) === x).map((p) => ({ row: p, serves: x }))]);
+}
+/** What a feature adds to, but the feature it is listed under. */
+const addsToBesides = (x: FeatureRow, serves: FeatureRow | null) => (props.featureRelations.get(x.id)?.addsTo ?? []).filter((l) => l !== serves?.label);
+/** How many are listed, a part or a block counted with what it serves. */
+const unfolded = (rows: FeatureRow[]) => rows.filter((x) => !partOf.value.has(x.id) || !rows.some((y) => y.id === partOf.value.get(x.id))).length;
+
 /**
  * The features a tier lists (0417 §10): the host every one it has; the workspace those it turns on; you those you hide
  * or show and those for you. A device's is in Settings › Host.
  */
 const rowsOf = (t: ComponentsTier) => featureRows.value.filter((x) => t === 'host' || x.scope === 'workspace' || (t === 'you' && x.scope === 'person'));
-/** The host's features by where each is switched (0427): for a workspace, for each person, for each device; other tiers' in one. */
-const SCOPES: FeatureScope[] = ['workspace', 'person', 'device'];
-const groupsOf = (t: ComponentsTier): { scope: FeatureScope | null; rows: FeatureRow[] }[] => (t === 'host'
-  ? SCOPES.map((scope) => ({ scope, rows: rowsOf(t).filter((x) => x.scope === scope) })).filter((g) => g.rows.length)
-  : [{ scope: null, rows: rowsOf(t) }]);
+/** A tier's features, each part after what it serves (0585: no longer headed by where each is switched, 0427; each row says it). */
+const listedIn = (t: ComponentsTier) => withParts(rowsOf(t));
 const choices = computed(() => props.featureChoices ?? { person: {}, device: {} });
 const missingFeatures = shallowRef<string[]>([]);
 watch(() => [props.api, props.workspaceName] as const, ([api, name]) => {
@@ -291,8 +309,8 @@ const inlineMounts = computed(() => {
 const kinds = computed(() => {
   const all: [Kind, number][] = [
     ['formats', formatRows.value.length],
-    ['blocks', blockRows.value.length],
-    ['features', featureRows.value.length + missingFeatures.value.length],
+    ['blocks', ownBlocks.value.length],
+    ['features', unfolded(featureRows.value) + missingFeatures.value.length],
   ];
   return all.filter(([, n]) => n > 0).map(([id, n]) => ({ id, n, label: S.components.kinds[id] }));
 });
@@ -303,8 +321,9 @@ const available = computed<ComponentsAvailable | null>(() => {
   if (editable.value) return { n: kinds.value.reduce((sum, k) => sum + k.n, 0), level: 'host' };
   // Beneath the host: what it has on (every format); features as the workspace and you have them.
   const below = c.formats.length;
-  if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + props.features.length, level: 'workspace' };
-  return { n: below + props.features.filter((x) => x.on).length, level: 'you' };
+  const counted = (on: (x: FeatureStatus) => boolean) => unfolded(featureRows.value.filter((r) => r.status && props.features.includes(r.status) && on(r.status)));
+  if (props.workspaceName && props.features.some((x) => x.mayChange)) return { n: below + counted(() => true), level: 'workspace' };
+  return { n: below + counted((x) => x.on), level: 'you' };
 });
 watch(available, (a) => emit('available', a), { immediate: true });
 
@@ -528,9 +547,9 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                   </tr>
                 </tbody>
 
-                <!-- Blocks (0196, step 12): the block renderers this page has, Kuraa's own and components', listed. -->
+                <!-- Blocks (0196, step 12): the block renderers this page has that no feature listed brings (0585: a feature's are in its row). -->
                 <tbody v-else-if="kind === 'blocks'">
-                  <tr v-for="r in blockRows" :key="r.id" class="component-row" :data-testid="`component:block:${r.id}`">
+                  <tr v-for="r in ownBlocks" :key="r.id" class="component-row" :data-testid="`component:block:${r.id}`">
                     <td class="component-text">
                       <span class="component-name">{{ r.label }}</span>
                       <span class="component-about">{{ S.components.blockLanguages(r.languages) }}</span>
@@ -540,23 +559,21 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
 
                 <!-- Features: listed by the host; on for the workspace (and those it has on that this host lacks); shown for you. -->
                 <tbody v-else-if="kind === 'features'">
-                  <template v-for="g in groupsOf(tier)" :key="g.scope ?? 'all'">
-                  <!-- Where it is switched, a heading over each where the host lists every one (0427). -->
-                  <tr v-if="g.scope" class="component-group-row" :data-testid="`feature-group-${g.scope}`">
-                    <th scope="rowgroup" :colspan="columnsFor(kind).length + 1">{{ S.components.scopes[g.scope] }}</th>
-                  </tr>
-                  <template v-for="x in g.rows" :key="x.id">
-                    <tr class="component-row" :data-testid="`component:feature:${x.id}`">
+                  <!-- Each part straight after the feature it serves, set in (0585, step 1). -->
+                  <template v-for="{ row: x, serves } in listedIn(tier)" :key="x.id">
+                    <tr :class="['component-row', { 'component-part': serves }]" :data-part-of="serves?.id" :data-testid="`component:feature:${x.id}`">
                       <td class="component-text">
-                        <span class="component-name">{{ x.label }}<HelpTip v-if="x.description || featureRelations.get(x.id)?.needs.length || featureRelations.get(x.id)?.addsTo.length || featureRelations.get(x.id)?.builtOnBy.length" :about="x.label">
+                        <span class="component-name">{{ x.label }}<HelpTip v-if="x.description || featureRelations.get(x.id)?.needs.length || addsToBesides(x, serves).length || featureRelations.get(x.id)?.builtOnBy.length" :about="x.label">
                           <span v-if="x.description">{{ x.description }}</span>
                           <!-- How it stands with other components (0146); what it waits for is said in the row. -->
                           <template v-if="featureRelations.get(x.id)">
                             <span v-if="featureRelations.get(x.id)!.needs.length && !featureRelations.get(x.id)!.waitingFor.length" :data-testid="`feature-needs-${x.id}`">{{ S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
-                            <span v-if="featureRelations.get(x.id)!.addsTo.length" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>
+                            <span v-if="addsToBesides(x, serves).length" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(addsToBesides(x, serves)) }}</span>
                             <span v-if="featureRelations.get(x.id)!.builtOnBy.length" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
                           </template>
                         </HelpTip></span>
+                        <!-- The blocks it draws (0585), in every tier. -->
+                        <span v-for="b in blocksOf(x.id)" :key="`block:${b.id}`" class="component-about" :data-testid="`block:${b.id}`">{{ S.components.draws(b.languages) }}</span>
                         <!-- What keeps it from working, in the row (0146): where the workspace turns it on. -->
                         <template v-if="tier === 'workspace' && featureRelations.get(x.id)">
                           <span v-if="featureRelations.get(x.id)!.waitingFor.length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(featureRelations.get(x.id)!.waitingFor) }}</span>
@@ -579,7 +596,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                             <span v-if="e.on && !e.available" class="component-unavailable">{{ ' ' + S.components.unavailable(e.message) }}</span>
                           </span>
                           <span v-for="r in renderersOf(x.id)" :key="`renderer:${r.id}`" class="component-about" :data-testid="`renderer:${r.id}`">{{ S.components.gives.renderer(r.label) }}</span>
-                          <span v-if="featureRelations.get(x.id)?.addsTo.length" class="component-about" :data-testid="`feature-contributes-${x.id}`">{{ S.components.addsTo(featureRelations.get(x.id)!.addsTo) }}</span>
+                          <span v-if="addsToBesides(x, serves).length" class="component-about" :data-testid="`feature-contributes-${x.id}`">{{ S.components.addsTo(addsToBesides(x, serves)) }}</span>
                           <template v-if="tools">
                             <ComponentTool v-for="t in toolsOf(x.id)" :key="`tool:${t.id}`" :tool="t" :allow-installs="tools.allowInstalls" @action="(a) => toolAction(t, a)" />
                           </template>
@@ -650,7 +667,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                         <FeatureMount class="feature-inline" :mount="inlineMounts.get(x.id)!" :testid="`feature-inline-${x.id}`" />
                       </td>
                     </tr>
-                  </template>
                   </template>
                   <!-- Tools and downloads neither a feature nor a format here gives, listed by the host all the same. -->
                   <tr v-if="tier === 'host' && tools && strayTools.length" class="component-row">

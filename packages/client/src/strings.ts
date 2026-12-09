@@ -1645,16 +1645,17 @@ export const S = {
       hostDecides: 'Which components this host has is decided by whoever runs it.',
     },
     /**
-     * The filter (0585, step 3), in place of the tabs (0201, step 1b): which rows the list shows. Needs attention only
-     * while something does.
+     * The filter (0585, step 3), in place of the tabs (0201, step 1b): which rows the list shows, in the words each row
+     * says how it stands in (*On for “Field notes”*, *On for you*, *On for this device*). Needs attention only while
+     * something does.
      */
     showLabel: 'Show',
     show: {
       all: 'All',
       attention: 'Needs attention',
-      workspace: 'This workspace decides',
-      you: 'You decide',
-      device: 'This device',
+      workspace: 'For this workspace',
+      you: 'For you',
+      device: 'For this device',
     } as Record<'all' | 'attention' | 'workspace' | 'you' | 'device', string>,
     showAbout: {
       all: 'Every component this host has, with how each stands for you.',

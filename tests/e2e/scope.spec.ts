@@ -141,7 +141,7 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await expect(page.getByTestId('theme-editor')).toHaveCount(0);
     await expect(page.getByTestId('settings-theme')).toBeVisible();
 
-    // Off for you, in Components › You decide: no longer offered.
+    // Off for you, in Components, under For you: no longer offered.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('show:you').click();
     const mine = page.getByTestId('feature-person-theme-editor');

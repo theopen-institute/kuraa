@@ -219,14 +219,25 @@ component's name in the list opens it: a missing key or library, *Settings › C
 source's own, *› Zotero*); a cloud voice's key, *› Cloud voices*; Unsplash's, *› Header art*; a backup's token, *›
 Personal backup*; pairing a device, or changing it from Kuraa, *› Devices* (whose panel leads on to its provider's
 page, where it is paired). Where no one component is meant, Settings › Components with the filter: the host's refusal
-to switch a person's feature for a workspace says *in Settings › Components (You decide)*; read aloud's word for any
-voice source with no key says to add it on the page of the component its voices come with.
+to switch a person's feature for a workspace says *in Settings › Components, under For you* (the filter's words since,
+below); read aloud's word for any voice source with no key says to add it on the page of the component its voices come
+with.
+
+### Afterwards: what was left open, settled
+
+Asked to decide (*"do what you think is best for now"*):
+
+- **The filter's words** are the rows': *All · Needs attention · For this workspace · For you · For this device*. Each
+  row says how it stands in those words (*On for “Field notes”*, *On for you*, *On for this device*), so a filter
+  names what its rows are on for, where *This workspace decides* and *You decide* named who decides, the tiers'
+  question again. The levels on a component's page keep theirs (*“Field notes”*, *You*, *This device*, *Formatting*,
+  each with for whom beneath), which say the same.
+- **The device's features for running code are not folded under Running code.** Pandoc and TinyTeX serve Preview and
+  Export, not Running code; and none of the four requires it, so folding them would be a case beside the rule for parts
+  (step 1), for a grouping step 4's *Code and rendering* already gives.
+- **Annotations stays a feature**, its parts beneath it: it is switched (Comments and Coding are nothing without it),
+  so a heading in its place would hide a switch; set in beneath it, its parts already read as its group.
 
 ## Not decided
 
-- Whether the device's features for running code (R, Podman, Pandoc, TinyTeX), which require the core's points
-  (`kuraa.run.*`) and so no feature, should be folded under Running code as its parts; for now step 4's group (Code
-  and rendering) puts them together.
-- Whether Annotations, which a writer never meets but through Comments and Coding, should be shown as their group
-  rather than as a feature.
-- The words of the levels on a component's page, and of the filter.
+Nothing, for now.

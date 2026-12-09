@@ -624,7 +624,7 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     // Kept; a family removed with its files and from every list.
     await editor.getByTestId('theme-editor-remove-family-1').click();
     await expect(editor.getByTestId('theme-editor-family-2')).toHaveCount(0);
-    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('mono');
+    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('literata');
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await page.getByTestId('subpanel-back').click();
     await expect(editor).toBeHidden();
@@ -651,7 +651,7 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     // Not shown unasked.
     expect(await corners(page)).toBe('6px');
-    expect(await token(page, '--doc-leading')).toBe('1.65');
+    expect(await token(page, '--doc-leading')).toBe('1.6');
     await openSettings(page);
     await page.getByTestId('settings-tab-host').click();
     await expect(page.getByTestId('host-styles')).toContainText('can change anything on the page');
@@ -668,8 +668,8 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     // A theme's values win over a style's.
     await page.getByTestId('theme-new').click();
     await page.getByTestId('theme-new-create').click();
-    await page.getByTestId('theme-editor-range-doc-leading').fill('2');
-    await expect.poll(() => token(page, '--doc-leading')).toBe('2');
+    await page.getByTestId('theme-editor-range-doc-leading').fill('1.8');
+    await expect.poll(() => token(page, '--doc-leading')).toBe('1.8');
     // Reverted: the style's again, and the theme it made forgotten (0409).
     await page.getByTestId('theme-editor-revert').click();
     await page.getByTestId('subpanel-back').click();

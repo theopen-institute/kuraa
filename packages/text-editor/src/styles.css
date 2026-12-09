@@ -246,7 +246,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
    text it introduces. */
 .editor-prose h1 { --h: calc(1 + 0.5 * var(--doc-headings)); font-size: calc(var(--h) * 1em); line-height: 1.25; margin: calc(2em / var(--h)) 0 calc(0.5em / var(--h)); }
 .editor-prose h2 { --h: calc(1 + 0.25 * var(--doc-headings)); font-size: calc(var(--h) * 1em); line-height: 1.3; margin: calc(1.75em / var(--h)) 0 calc(0.4em / var(--h)); }
-.editor-prose h3, .editor-prose h4, .editor-prose h5, .editor-prose h6 { line-height: inherit; margin: 1.5em 0 0.25em; }
+.editor-prose h3, .editor-prose h4, .editor-prose h5, .editor-prose h6 { font-size: 1em; line-height: inherit; margin: 1.5em 0 0.25em; }
 /* A heading straight after another: close to it, as one heading in two parts (0557). */
 .editor-prose :is(h1, h2, h3, h4, h5, h6) + :is(h1, h2, h3, h4, h5, h6) { margin-top: calc(0.5em / var(--h, 1)); }
 /* The space between paragraphs, the theme's (0557); no first line indented. */

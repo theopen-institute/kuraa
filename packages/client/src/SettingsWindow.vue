@@ -197,6 +197,12 @@ const busy = computed(() => hostForm.busy.value);
 
 /** Closing was refused (a value not valid): a way out that keeps nothing not saved yet. */
 const stuck = ref(false);
+/**
+ * Closing was refused as the theme editor has changes it cannot keep (0557): why, said by Done, as long as it is so;
+ * Discard changes leaves without them.
+ */
+const themeStuck = ref(false);
+const themeWhy = computed(() => (themeStuck.value ? (you.value?.themeUnsaved ?? null) : null));
 
 /**
  * Close the window, keeping what was changed: the document's header (written),
@@ -207,6 +213,12 @@ async function close(then?: () => void): Promise<boolean> {
   if (busy.value) return false;
   if (documentPart.value && !(await documentPart.value.commit())) {
     section.value = 'document';
+    return false;
+  }
+  if (you.value?.themeUnsaved) {
+    section.value = 'you';
+    stuck.value = true;
+    themeStuck.value = true;
     return false;
   }
   const conn = you.value?.pending() ?? null;
@@ -402,6 +414,8 @@ function onEscape() {
       <div class="modal-actions settings-done">
         <!-- Changed: said once, here by Done, where it happens. -->
         <p v-if="hostChanged" class="pref-note pending" data-testid="pref-pending">{{ S.preferences.applyOnClose }}<HelpTip :text="S.preferences.applyOnCloseHelp" /></p>
+        <!-- The theme's last changes not kept (0557): why, beside the way to leave without them. -->
+        <p v-if="themeWhy" class="pref-note theme-unsaved" role="alert" data-testid="settings-theme-unsaved">{{ S.preferences.themeUnsaved(themeWhy) }}</p>
         <button v-if="stuck && !busy" type="button" data-testid="settings-discard" @click="emit('close')">{{ S.preferences.discard }}</button>
         <button type="button" class="primary" :disabled="busy" data-testid="settings-close" @click="close()">{{ busy ? S.preferences.applying : S.common.done }}</button>
       </div>

@@ -55,8 +55,11 @@ const chooserKey = ref(0);
 function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: EditStart) {
   editing.value = { editor, start };
 }
+/** Changes the theme editor cannot keep, and why (0557): Settings' Done says so, and offers to leave without them. */
+const themeUnsaved = ref<string | null>(null);
 function themeDone() {
   editing.value = null;
+  themeUnsaved.value = null;
   chooserKey.value++;
 }
 
@@ -75,7 +78,7 @@ const deviceName = ref<string | null>(null);
 const connection = useTemplateRef<InstanceType<typeof SettingsForm>>('connection');
 /** The host and access code changed here, to use as the window closes (SettingsForm.pending). */
 const pending = () => connection.value?.pending() ?? null;
-defineExpose({ pending });
+defineExpose({ pending, themeUnsaved });
 </script>
 
 <template>
@@ -87,7 +90,7 @@ defineExpose({ pending });
         <h4 data-testid="subpanel-title">{{ editing.editor.panel.label }}</h4>
       </div>
       <section class="settings-part">
-        <ThemeEditorMount :editor="editing.editor" :start="editing.start" @done="themeDone" />
+        <ThemeEditorMount :editor="editing.editor" :start="editing.start" @done="themeDone" @unsaved="(why) => (themeUnsaved = why)" />
       </section>
     </template>
     <div v-show="!editing" class="settings-you-rest">

@@ -1162,6 +1162,8 @@ button.device-tag:disabled { cursor: progress; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .context-menu .context-icon.spinning svg { animation: none; opacity: 0.5; } }
 .settings-done .pending { flex: 1; margin: 0; color: var(--text); }
+/* The theme's last changes not kept (0557): said by Done, in the warning's colour. */
+.settings-done .theme-unsaved { flex: 1; margin: 0; color: var(--warn); }
 .pref-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
 .pref-timing { display: grid; grid-template-columns: 1fr 6em; gap: var(--sp-6) var(--sp-10); align-items: center; font-size: var(--fs-13); }
 .preferences input[type='text'], .preferences input[type='number'], .preferences textarea, .preferences select { font: 13px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); width: 100%; box-sizing: border-box; }

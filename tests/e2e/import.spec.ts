@@ -1,5 +1,6 @@
-// Importing (docs/decisions/0116-importing.md): Import… on a folder's menu, a
-// Word document chosen and made into a folder of chapters, opened; a Scrivener
+// Importing (docs/decisions/0116-importing.md): Import… on a folder's menu; files it makes no documents of, several at
+// once, and a Word document asked to be kept, added as they are (0571); a Word document chosen and made into a folder of
+// chapters, opened; a Scrivener
 // project's folder chosen and made into a folder as its binder is.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -54,6 +55,48 @@ async function openThenImport(page: Page, target: Locator): Promise<void> {
   await page.getByTestId('context:import').click();
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
+
+test('Import… adds as they are what it makes no documents of, several files at once, and a Word document asked to be kept', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `kept-${id}`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: `${folder}/readme.md`, content: '# Kept\n' }) })).status).toBe(201);
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+
+  // A file of no kind Import makes documents of: added as it is at once, the dialog closed.
+  await openThenImport(page, page.getByTestId(`folder:${folder}`));
+  const dialog = page.getByTestId('import-dialog');
+  await expect(page.getByTestId('import-kinds')).toContainText('Any other file');
+  await chooseFiles(page.getByTestId('import-choose-file'), { name: 'Tide tables.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`file:${folder}/Tide tables.pdf`)).toBeVisible({ timeout: 15_000 });
+  expect(readFileSync(join(E2E.dir, folder, 'Tide tables.pdf')).equals(pdf)).toBe(true);
+
+  // Several at once, a Word document among them: each added as it is.
+  const docx = await word('# Notes\n\nKept as Word.\n');
+  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
+  await page.getByTestId('context:import').click();
+  await chooseFiles(page.getByTestId('import-choose-file'), [
+    { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('one\n') },
+    { name: 'notes.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx },
+  ]);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`file:${folder}/a.txt`)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId(`file:${folder}/notes.docx`)).toBeVisible();
+
+  // One Word document, asked to be kept as it is rather than made documents of.
+  await page.getByTestId(`folder:${folder}`).click({ button: 'right' });
+  await page.getByTestId('context:import').click();
+  await chooseFiles(page.getByTestId('import-choose-file'), { name: 'harbour.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: docx });
+  await expect(page.getByTestId('import-chosen')).toContainText('“harbour”, a document');
+  await expect(page.getByTestId('import-how-make')).toBeChecked();
+  await page.getByTestId('import-how-keep').check();
+  await expect(page.getByTestId('import-split')).toHaveCount(0);
+  await expect(page.getByTestId('import-run')).toHaveText('Add');
+  await page.getByTestId('import-run').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId(`file:${folder}/harbour.docx`)).toBeVisible({ timeout: 15_000 });
+  expect(readdirSync(join(E2E.dir, folder)).filter((n) => !n.startsWith('.')).sort()).toEqual(['Tide tables.pdf', 'a.txt', 'harbour.docx', 'notes.docx', 'readme.md']);
+});
 
 test('a Word document imported into a folder: a document for each chapter, in order, opened', async ({ page }) => {
   const id = Date.now().toString(36);

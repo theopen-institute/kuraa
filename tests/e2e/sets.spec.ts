@@ -1,5 +1,5 @@
-// Document sets (docs/decisions/0142-document-sets.md): a folder made a set from
-// its menu and shown at once as a list, its columns open to choose them; a
+// Document sets (docs/decisions/0142-document-sets.md): a new set made by name from ＋'s menu (0571); a folder made a
+// set from its menu and shown at once as a list, its columns open to choose them; a
 // checkbox column added, its default (unchecked) shown but not written; a box
 // checked, into the document's header alone; a document added by its title; a
 // column added from the fields the documents have;
@@ -39,6 +39,27 @@ const doc = (path: string, content: string) => api('/api/files', { method: 'POST
 /** The rows shown, top to bottom, by file name. */
 const rowsIn = (page: Page) => async () =>
   (await page.locator('[data-testid^="set-row:"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.path!))).map((p) => p.slice(p.lastIndexOf('/') + 1)).join(' ');
+
+test('Create document set… on ＋’s menu: a new folder by name, a set, shown as its list; a name taken refused', async ({ page }) => {
+  const folder = `reading-${Date.now().toString(36)}`;
+  expect((await doc(`taken-${folder}/a.md`, '# A\n')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const plus = page.getByRole('button', { name: 'New document', exact: true });
+  const create = async (name: string) => {
+    await plus.click({ button: 'right' });
+    await page.getByTestId('context:create-set').click();
+    await page.getByTestId('ask').locator('input').fill(name);
+    await page.getByTestId('ask').getByRole('button', { name: 'Create' }).click();
+  };
+  await create(folder);
+  await expect(page.getByTestId('set-title')).toHaveText(folder);
+  await expect(page.getByTestId(`mark:set:${folder}`)).toBeVisible();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).not.toBe('');
+  // Never a folder that is there already (0571): it stays as it was.
+  await create(`taken-${folder}`);
+  await expect(page.getByTestId('notice')).toContainText(`There is a folder called taken-${folder} already`);
+  expect(readIn(`taken-${folder}/.kuraa-set.yml`)).toBe('');
+});
 
 test('a folder as a document set: columns chosen, boxes checked, documents added, a filter and a sort', async ({ page }) => {
   const folder = `todo-${Date.now().toString(36)}`;

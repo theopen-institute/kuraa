@@ -25,6 +25,10 @@ export const S = {
   crumbs: 'The folders above it',
   // A folder's menu.
   makeSet: 'Make a document set',
+  // The top level's menu, ＋'s (0571): a new folder that is a set, its name asked.
+  create: 'Create document set…',
+  createAsk: 'Name of the new document set',
+  createOk: 'Create',
   unmake: 'Stop being a document set…',
   unmakeAsk: (name: string) => `Make ${name} an ordinary folder again? Its documents and their fields stay; the set’s columns, filters and sort are forgotten.`,
   unmakeOk: 'Stop',

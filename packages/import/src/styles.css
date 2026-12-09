@@ -7,7 +7,10 @@
 .import-drop > p { margin: 0; }
 .import-actions { display: flex; gap: var(--sp-8); flex-wrap: wrap; }
 .import-chosen { margin: 0; }
-.import-chosen .import-link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.import-warn .import-link, .import-chosen .import-link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }
+.import-how { display: grid; gap: var(--sp-4); margin: 0; padding: 0; border: 0; font-size: var(--fs-13); }
+.import-how legend { padding: 0; margin-bottom: var(--sp-3); color: var(--muted); font-size: var(--fs-12); }
+.import-how label { display: flex; gap: var(--sp-6); align-items: center; }
 .import-field { display: grid; gap: var(--sp-3); }
 .import-field > span { color: var(--muted); font-size: var(--fs-12); }
 .import-status { margin: 0; font-size: var(--fs-13); }

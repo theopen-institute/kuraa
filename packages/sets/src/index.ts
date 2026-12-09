@@ -205,7 +205,9 @@ export const setsFeature = defineHost({
           const was = text === null ? emptySet(folder) : readSet(folder, text);
           const next = setFromBody(folder, body, was);
           // A new set's file made as new files are (its folder too, where there is none yet: a new set by name).
-          if (text === null) await ctx.create([{ path: setFileOf(folder), text: writeSet(next) }], { message: `Make ${folder || 'the top level'} a document set`, by: person });
+          // A new folder kept by a .gitkeep, as New folder… makes one (0571): the file list shows no folder holding the app's own files alone.
+          const keep = body.new === true && folder ? [{ path: `${folder}/.gitkeep`, text: '' }] : [];
+          if (text === null) await ctx.create([{ path: setFileOf(folder), text: writeSet(next) }, ...keep], { message: `Make ${folder || 'the top level'} a document set`, by: person });
           else await save(next, person);
           ctx.tell({ changed: true });
           return { set: next };

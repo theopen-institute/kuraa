@@ -1,7 +1,7 @@
 // Document sets' page part (0142): a set's folder marked in the file tree and
 // shown, when clicked, as a list (a folder view offered only for sets, and
 // first for them); a folder made a set, or an ordinary folder again, from its
-// menu (no new set from the top level's, ＋'s: a set is made from a folder, 0156);
+// menu, or made new from the top level's, ＋'s (0571: Create document set…, which 0156 had left out);
 // the columns a set puts under each document's title, there (0375). Each a contribution to its point (0417 §3):
 // the inspector's section, the line under the title, the folder's tab, a folder's menu and its mark.
 //
@@ -35,9 +35,9 @@ const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')
 const inSet = (ctx: PageContext, path: string): boolean => sets.value.has(folderOf(path)) && nameOf(path) !== SET_FILE && !!ctx.files.typeOf(path)?.header;
 
 /** A folder made a set, with no columns yet: shown in its list at once, its columns to be chosen. */
-async function make(ctx: PageContext, folder: string): Promise<void> {
+async function make(ctx: PageContext, folder: string, fresh = false): Promise<void> {
   try {
-    await ctx.route(SAVE_SET, { body: { folder } });
+    await ctx.route(SAVE_SET, { body: { folder, ...(fresh ? { new: true } : {}) } });
     madeHere(folder);
     setKnown(ctx, folder, true);
     ctx.files.changed();
@@ -45,6 +45,12 @@ async function make(ctx: PageContext, folder: string): Promise<void> {
   } catch (e) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }
+}
+
+/** A new folder that is a set (0571: Create document set… on ＋'s menu), its name (or path from the top) asked. */
+async function create(ctx: PageContext): Promise<void> {
+  const folder = (await ctx.window.ask(S.createAsk, '', S.createOk))?.trim().replace(/^\/+|\/+$/g, '');
+  if (folder) await make(ctx, folder, true);
 }
 
 export const setsClient = definePage('sets', (ctx) => {
@@ -95,6 +101,8 @@ export const setsClient = definePage('sets', (ctx) => {
       }),
       contribute(SHELL_MENUS_2, {
         fileMenu(path): FeatureMenuItem[] {
+          // The top level's (＋'s, 0571): a new set, made as a folder of its own.
+          if (path === '/') return [{ label: S.create, testid: 'context:create-set', makes: true, run: () => void create(ctx) }];
           const folder = path.replace(/\/+$/, '');
           if (!path.endsWith('/') || !folder) return [];
           if (sets.value.has(folder)) {

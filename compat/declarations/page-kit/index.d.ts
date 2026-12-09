@@ -1276,7 +1276,7 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.0";
-    readonly 'kuraa.page.files': "1.1";
+    readonly 'kuraa.page.files': "1.2";
     readonly 'kuraa.page.window': "1.0";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.3";
@@ -1284,7 +1284,7 @@ declare const POINTS: Readonly<{
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.2";
     readonly 'kuraa.file-marks': "1.0";
-    readonly 'shell.menus': "2.0";
+    readonly 'shell.menus': "2.1";
     readonly 'shell.settings': "1.0";
     readonly 'shell.tabs': "2.0";
     readonly 'shell.document-surface': "1.0";
@@ -1730,6 +1730,16 @@ interface PageFiles {
      * @may workspace.create
      */
     create(folder?: string): Promise<string | null>;
+    /**
+     * Files from outside the app added to a folder ('' the top) as files of their own, as a drop on the file list adds
+     * them (0209, 0297, 0301; Import's, 0571, for what it does not make documents of): images asked about as images
+     * pasted into a document are, any other file added as it is, large ones or many asked about first, the first opened.
+     * `paths`, a dropped folder's files' paths in it (its name first), one for each file; `emptyFolders`, its folders
+     * with nothing in them (`droppedTree`'s). Their paths once added (none: cancelled, or none could be).
+     * @may workspace.create
+     * @since kuraa.page.files 1.2
+     */
+    add(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
     /**
      * A file or folder put in a folder ('' the top) at a place, as navigation does (0093): moved there if it is elsewhere,
      * the folder's order made `names`. Whether it was done.
@@ -3331,6 +3341,19 @@ interface FeatureMenuItem {
     disabled?: boolean;
     /** What it says when pointed at. */
     title?: string;
+    /**
+     * It makes something new (0571: a folder of a kind, a document from a template): in a folder's menu and the top
+     * level's (＋'s), listed with the others that do, under a divider, before what brings files in or sends them out
+     * (Import…, Export…). Elsewhere, and in shells before it, nothing.
+     * @since shell.menus 2.1
+     */
+    makes?: boolean;
+    /**
+     * It adds files from the device to the folder, as they are among what it does (0571: Import…): the core's own Add
+     * files… is left out of that folder's menu then, so that there is one way to choose them. Elsewhere, nothing.
+     * @since shell.menus 2.1
+     */
+    addsFiles?: boolean;
 }
 /**
  * A line of words in a menu, not to be chosen (0092): how something stands

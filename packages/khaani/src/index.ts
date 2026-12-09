@@ -148,8 +148,12 @@ export const khaaniFeature = defineHost({
         route(MAKE_PROJECT, ({ body, person }) => one(async () => {
           const folder = folderParam(body.folder);
           if (!folder) throw routeError('bad-request', 'A Khaani project is a folder: make one from a folder’s menu');
+          // A new project asked for by name (0571): never where a file or folder of that name is.
+          if (body.new === true && (await ctx.list()).some((p) => p === folder || p.startsWith(`${folder}/`))) throw routeError('conflict', `There is a folder called ${folder} already`);
           if ((await ctx.read(projectFileOf(folder))) === null) {
-            await ctx.create([{ path: projectFileOf(folder), text: newProjectFile() }], { message: `Make ${folder} a Khaani project`, by: person });
+            // A new folder kept by a .gitkeep, as New folder… makes one (0571): the file list shows no folder holding the app's own files alone.
+            const keep = body.new === true ? [{ path: `${folder}/.gitkeep`, text: '' }] : [];
+            await ctx.create([{ path: projectFileOf(folder), text: newProjectFile() }, ...keep], { message: `Make ${folder} a Khaani project`, by: person });
           }
           ctx.tell({ changed: true });
           return { folder };

@@ -139,6 +139,7 @@ export interface FeatureHostOptions {
   order?(folder: string): string[] | null;
   place?(path: string, folder: string, names: string[]): Promise<boolean>;
   newFile?(folder?: string): Promise<string | null>;
+  addFiles?(folder: string, files: File[], paths?: string[], emptyFolders?: string[]): Promise<string[]>;
   deleteFile?(path: string): Promise<void>;
   /** A file shown by its format's view inside a contribution (0417 §3: `shown.view`). */
   shownView?(): ShownView | null;
@@ -476,6 +477,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     order: (folder) => o.order?.(folder) ?? null,
     place: async (path, folder, names) => (await o.place?.(path, folder, names)) ?? false,
     newFile: async (folder) => (await o.newFile?.(folder)) ?? null,
+    addFiles: async (folder, files, paths, emptyFolders) => (await o.addFiles?.(folder, files, paths, emptyFolders)) ?? [],
     deleteFile: async (path) => {
       if (!o.deleteFile) throw new Error('Files cannot be deleted from here.');
       await o.deleteFile(path);
@@ -1061,7 +1063,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function fileMenu(path: string): ContextItem[] {
     return features.value.flatMap((f) => {
       try {
-        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS_2).flatMap((m) => m.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid }));
+        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS_2).flatMap((m) => m.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid, ...(i.makes ? { makes: true } : {}), ...(i.addsFiles ? { addsFiles: true } : {}) }));
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to a file's menu`, e);
         return [];

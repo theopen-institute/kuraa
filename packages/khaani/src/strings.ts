@@ -6,6 +6,10 @@ export const S = {
   dashboard: 'Khaani',
   mark: 'Khaani project',
   make: 'Make a Khaani project',
+  // The top level's menu, ＋'s (0571): a new folder that is a project, its name asked.
+  create: 'Create Kuraa Khaani…',
+  createAsk: 'Name of the new Kuraa Khaani project',
+  createOk: 'Create',
   unmake: 'No longer a Khaani project',
   unmakeAsk: (name: string) => `${name} will no longer be a Khaani project. Its documents, their kinds and their links stay as they are.`,
   unmakeOk: 'No longer a project',

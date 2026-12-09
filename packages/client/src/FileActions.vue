@@ -773,14 +773,18 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
   }
   const folder = path.replace(/\/+$/, '');
   const where = kind === 'folder' ? S.tree.inFolder(folder.slice(folder.lastIndexOf('/') + 1)) : '';
+  // What components add to this folder's menu (the top level's as the folder `/`), made once: a component's item that
+  // adds files from the device (0571: Import…) takes the place of the core's Add files….
+  const featured = props.featureItems?.(kind === 'folder' ? `${folder}/` : '/') ?? [];
+  const addsFiles = featured.some((i) => i.addsFiles);
   return [
     // Where you may make a file (0508): from a menu, its kind chosen first (the dialog: a title, or a file's name); ＋
     // itself and a folder's ＋ make a document at once (0097). Each asks again as it is chosen, the rules perhaps changed.
     ...(may ? [
       { label: S.tree.newFileMenu(where), run: () => void newFile(folder), testid: 'context:new-file' },
       { label: S.tree.newFolderMenu(where), run: () => void newFolder(folder), testid: 'context:new-folder' },
-      // Files of their own (0209, 0297), as a drop on the folder adds them.
-      { label: S.tree.addFilesMenu(where), run: () => emit('addFiles', folder), testid: 'context:add-files' },
+      // Files of their own (0209, 0297), as a drop on the folder adds them: where no component's item does it (0571).
+      ...(addsFiles ? [] : [{ label: S.tree.addFilesMenu(where), run: () => emit('addFiles', folder), testid: 'context:add-files' }]),
     ] : []),
     // Arranged by hand (0093): back to by name. Not in ＋, which is for making.
     ...(!plus && props.orders?.[folder] ? [{ label: S.tree.sortByName, run: () => void sortByName(folder), testid: 'context:sort-by-name' }] : []),
@@ -792,7 +796,7 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
         : { label: S.tree.moveTo, run: () => moveTo(folder), testid: 'context:move-folder-to' },
       { label: S.common.deleteEllipsis, run: () => void removeFolder(folder), danger: true, testid: 'context:delete-folder' },
       // What features add to a folder's menu (its path ending in /: 0088's Make a manuscript).
-      ...(props.featureItems?.(`${folder}/`) ?? []).map((item, i) => ({ ...item, divided: i === 0 })),
+      ...grouped(featured),
     ] : []),
   ];
 }
@@ -830,11 +834,20 @@ const menuList = computed((): ContextItem[] => {
   return [...menuItems(m.path, false, m.may), ...(m.path === '' ? topItems() : [])];
 });
 
+/**
+ * Components' items in a folder's menu, after the core's: those that make something first (0571: Create document set…,
+ * Create Kuraa Khaani…, New from template…), then the rest (Import…, Export…), each group under a divider.
+ */
+function grouped(items: readonly ContextItem[]): ContextItem[] {
+  const making = items.filter((i) => i.makes);
+  const rest = items.filter((i) => !i.makes);
+  return [making, rest].flatMap((g) => g.map((item, i) => ({ ...item, divided: i === 0 })));
+}
+
 /** What views add to ＋ and features add for the top level (as the folder `/`: Import…, Export…), after the core's. */
 function topItems(): ContextItem[] {
-  const views = (props.newItems?.() ?? []).map((i): ContextItem => ({ label: i.label, run: i.run, testid: i.testid }));
-  const features = (props.featureItems?.('/') ?? []).map((i) => ({ ...i }));
-  return [...views, ...features].map((i, n) => ({ ...i, divided: n === 0 }));
+  const views = (props.newItems?.() ?? []).map((i): ContextItem => ({ label: i.label, run: i.run, testid: i.testid, divided: false }));
+  return [...views.map((i, n) => ({ ...i, divided: n === 0 })), ...grouped(props.featureItems?.('/') ?? [])];
 }
 
 /** ＋'s menu (decision 0086; ▾ beside it, 0156): the top level's, a new file or folder, and what the views add, under the button. Settings is not in it (0186): the layout has its own button for it. */

@@ -6,7 +6,7 @@
 // may come as it is disposed, and is kept still. A theme it made, forgotten when it is back where it started (0409).
 // Under it, Remove this theme…, once it is one of the person's own: asked first (0560), then removed, the editor left,
 // nothing saved after, and You shown again.
-// The theme it is based on (0565): every theme the chooser lists offered as one (but the theme being edited), Kuraa's
+// The theme it is based on (0566): every theme the chooser lists offered as one (but the theme being edited), Kuraa's
 // own first; the one chosen kept beside the theme as it is saved, never in it.
 import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import type { ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel } from '@kuraa-writer/page-kit';
@@ -36,7 +36,7 @@ const copy = (theme: Theme): Theme => JSON.parse(JSON.stringify(theme)) as Theme
 let keptFonts: ArrayBuffer[] | null = null;
 const sameFonts = (a: readonly ArrayBuffer[], b: readonly ArrayBuffer[] | null) => !!b && a.length === b.length && a.every((x, n) => x === b[n]);
 
-/** The themes it may be based on, by key: those the chooser lists, but the one being edited (0565). */
+/** The themes it may be based on, by key: those the chooser lists, but the one being edited (0566). */
 const choices = (): ThemeChoice[] => props.start.bases.filter((c) => !(c.from === 'own' && c.id === own.value));
 const GROUPS: Record<ThemeChoice['from'], string | undefined> = { kuraa: undefined, host: S.theme.hostGroup, own: S.theme.yoursGroup };
 const bases = (): ThemeEditorBase[] => [{ key: '', label: S.theme.own }, ...choices().map((c) => ({ key: baseKey(c), label: c.theme.label, ...(GROUPS[c.from] ? { group: GROUPS[c.from] } : {}) }))];

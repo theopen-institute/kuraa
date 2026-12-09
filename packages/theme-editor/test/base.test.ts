@@ -1,4 +1,4 @@
-// A theme's base (0565): what a theme changes from the theme it was based on, a value put back to that one's, and the
+// A theme's base (0566): what a theme changes from the theme it was based on, a value put back to that one's, and the
 // theme moved to another base, what it changed kept.
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_COLOURS, type Theme } from '@kuraa-writer/theme-kit';

@@ -3377,7 +3377,7 @@ interface ThemeEditorPanel {
     label: string;
     mount(element: HTMLElement, ctx: ThemeEditorContext): () => void;
 }
-/** A theme a theme editor's theme may be based on (0565): its key, its name, and the group it is listed in. */
+/** A theme a theme editor's theme may be based on (0566): its key, its name, and the group it is listed in. */
 interface ThemeEditorBase {
     key: string;
     label: string;
@@ -3404,7 +3404,7 @@ interface ThemeEditorContext {
          */
         scheme?: 'light' | 'dark';
         /**
-         * The theme it is based on (0565), by its key in `bases` and its name: what the editor shows the theme's changes
+         * The theme it is based on (0566), by its key in `bases` and its name: what the editor shows the theme's changes
          * from, and puts a value back to. Where its key is not in `bases` (gone, or not on this computer), Kuraa's own is
          * shown in its place, saying so. Unsaid: Kuraa's own.
          * @since shell.theme-editor 1.3
@@ -3412,7 +3412,7 @@ interface ThemeEditorContext {
         base?: ThemeEditorBase;
     };
     /**
-     * The themes it may be based on (0565): Kuraa's own first (key ''), then Kuraa's others, a host's and the person's
+     * The themes it may be based on (0566): Kuraa's own first (key ''), then Kuraa's others, a host's and the person's
      * own (but the one being edited), each with the group the theme chooser lists it in. Unsaid: Kuraa's own alone.
      * @since shell.theme-editor 1.3
      */
@@ -3438,7 +3438,7 @@ interface ThemeEditorContext {
      * Where only its colours cannot be read (0559), it is kept all the same: those of each such scheme held back as its
      * draft, which `start.theme` gives again, the version kept last's (or the app's own) in use meanwhile; `held` says
      * why, as the theme check does (since shell.theme-editor 1.1). `base`: the key in `bases` of the theme it is based
-     * on now (0565), kept beside it, never in it (since shell.theme-editor 1.3; unsaid, as it was).
+     * on now (0566), kept beside it, never in it (since shell.theme-editor 1.3; unsaid, as it was).
      */
     save(theme: Theme, fonts?: ArrayBuffer[], base?: string): Promise<{
         id: string;

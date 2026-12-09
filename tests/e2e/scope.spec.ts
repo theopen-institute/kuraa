@@ -144,7 +144,7 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await mine.uncheck();
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('settings-theme')).toBeVisible();
-    // A theme is opened from a file alone (0565): no Edit….
+    // A theme is opened from a file alone (0566): no Edit….
     await expect(page.getByTestId('settings-theme').getByTestId('theme-from-file')).toBeVisible();
     await expect(page.getByTestId('settings-theme').getByTestId('theme-edit-copy')).toHaveCount(0);
   } finally {

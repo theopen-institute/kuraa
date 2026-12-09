@@ -4,7 +4,7 @@
 // in the scheme being edited; whether every pair the legibility check compares is readable, as it goes. Kept as one of the person's own as it changes (0405:
 // ctx.save, checked again by the core), with Undo, Redo and Revert, or saved as a file. A colour or a scheme left as
 // Kuraa's is not written into the theme.
-// Based on a theme (0565): what it changes from that one marked, each value put back to that one's (Reset), all at once
+// Based on a theme (0566): what it changes from that one marked, each value put back to that one's (Reset), all at once
 // (Reset all), and another chosen, what was changed kept and the rest taken from it. The theme never names it: the core
 // keeps it beside the theme (ctx.save's `base`).
 import { strToU8, zipSync } from 'fflate';
@@ -42,7 +42,7 @@ if (draft.fontFiles.length) {
 }
 watch([theme, scheme, fontBytes], () => props.ctx.preview(theme.value, scheme.value, fontBytes.value), { immediate: true });
 
-// ── The theme it is based on (0565): Kuraa's own where the core says none (or, before shell.theme-editor 1.3, nothing).
+// ── The theme it is based on (0566): Kuraa's own where the core says none (or, before shell.theme-editor 1.3, nothing).
 const bases = props.ctx.bases ?? [];
 const startBase = props.ctx.start.base ?? null;
 /** Its base, gone (not among those offered): Kuraa's own compared in its place, said so, and kept unless another is chosen. */
@@ -133,7 +133,7 @@ function pickColour(c: ThemeColour, v: string) {
   setColour(c, v);
   delete typed[key(c)];
 }
-/** A colour back to its base's (0565): a step of its own to undo. */
+/** A colour back to its base's (0566): a step of its own to undo. */
 function resetColour(c: ThemeColour) {
   steps.apart();
   resetTo(draft, baseDraft.value, key(c));
@@ -145,7 +145,7 @@ function leftColour(c: ThemeColour) {
 }
 
 // ── Fonts: by name, each shown in itself where it is a list of names.
-/** A title that follows the text's face (0566): the theme names one for its text and none for its title. */
+/** A title that follows the text's face (0567): the theme names one for its text and none for its title. */
 const titleAsText = () => !draft.fonts.title?.trim() && !!draft.fonts.serif?.trim();
 const fontShown = (f: ThemeFont): string => {
   const v = draft.fonts[f]?.trim();
@@ -169,9 +169,9 @@ const familyNames = computed(() => families.value.map((x) => x.family));
 const BROUGHT = 'brought:';
 /** The font a list is in now, by the first name in it: a family brought, one of Kuraa's faces, or '' for another. */
 function faceShown(f: ThemeFont): string {
-  // A title the theme does not give, where it gives the text's: the text's (0566; else Kuraa Default's, Literata).
+  // A title the theme does not give, where it gives the text's: the text's (0567; else Kuraa Default's, Literata).
   if (f === 'title' && titleAsText()) return 'text';
-  // The app's own words in the system's face, written out (0566: given none, they are in Kuraa Default's, Inter).
+  // The app's own words in the system's face, written out (0567: given none, they are in Kuraa Default's, Inter).
   if (f === 'font' && fontNames(draft.fonts.font ?? '')[0]?.toLowerCase() === 'system-ui') return 'system';
   const first = fontNames(fontShown(f))[0]?.toLowerCase();
   const family = f !== 'font' ? familyNames.value.find((x) => x.toLowerCase() === first) : undefined;
@@ -200,13 +200,13 @@ function chooseFace(f: ThemeFont, id: string) {
     if (DEFAULT_AXES.serif) draft.axes.title = Object.fromEntries(Object.entries(DEFAULT_AXES.serif).filter(([tag]) => tag !== 'wght'));
     return setFont(f, DEFAULT_FONTS.serif);
   }
-  // The system's face for the app's own words, written out (0566).
+  // The system's face for the app's own words, written out (0567).
   if (id === 'system') return setFont(f, FACE_FALLBACKS.sans);
   if (id.startsWith(BROUGHT) && f !== 'font') return setFont(f, withBroughtFirst(listOf(f), id.slice(BROUGHT.length), familyNames.value));
   if (face) setFont(f, face.stack);
 }
 
-/** A font, with its axes, back to its base's (0565): a step of its own. */
+/** A font, with its axes, back to its base's (0566): a step of its own. */
 function resetFont(f: ThemeFont) {
   steps.apart();
   naming.delete(f);
@@ -220,7 +220,7 @@ function resetFont(f: ThemeFont) {
 /** The face of Kuraa's chosen for a font, if any. */
 const faceFor = (f: ThemeFont) => BUNDLED_FACES.find((x) => x.id === faceShown(f));
 const axesFor = (f: ThemeFont): readonly FaceAxis[] => (faceFor(f)?.axes ?? []).filter((a) => a.tag !== 'wght' || f !== 'font');
-/** An axis where the theme sets none: Kuraa Default's own face's setting where the font is left as its (0566), else the face's own. */
+/** An axis where the theme sets none: Kuraa Default's own face's setting where the font is left as its (0567), else the face's own. */
 const axisDefault = (f: ThemeFont, tag: string): number => {
   const kuraas = !draft.fonts[f]?.trim() && !(f === 'title' && titleAsText()) ? DEFAULT_AXES[f]?.[tag] : undefined;
   if (kuraas !== undefined) return kuraas;
@@ -232,9 +232,9 @@ function axisRange(f: ThemeFont, a: FaceAxis): [number, number] {
   if (a.tag !== 'wght') return [a.least, a.most];
   return f === 'title' ? [Math.max(a.least, 400), a.most] : [Math.max(a.least, 300), Math.min(a.most, 700)];
 }
-/** An axis set otherwise than its base sets it (0565). */
+/** An axis set otherwise than its base sets it (0566). */
 const axisChanged = (f: ThemeFont, tag: string) => draft.axes[f]?.[tag] !== baseDraft.value.axes[f]?.[tag];
-/** An axis set (null: back to its base's, 0565, a step of its own). */
+/** An axis set (null: back to its base's, 0566, a step of its own). */
 function setAxis(f: ThemeFont, tag: string, n: number | null) {
   if (n === null) steps.apart();
   const set = { ...draft.axes[f] };
@@ -246,7 +246,7 @@ function setAxis(f: ThemeFont, tag: string, n: number | null) {
 }
 /** A font's sample drawn with its axes, as the page will draw it. */
 function sampleStyle(f: ThemeFont): Record<string, string> {
-  // Kuraa Default's own settings where the font is left as its (0566).
+  // Kuraa Default's own settings where the font is left as its (0567).
   const { settings, weight } = axesValue(draft.axes[f] ?? (!draft.fonts[f]?.trim() && !(f === 'title' && titleAsText()) ? DEFAULT_AXES[f] : undefined));
   return { fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles), fontVariationSettings: settings, fontWeight: String(f === 'font' ? 400 : weight ?? DEFAULT_WEIGHTS[f]) };
 }
@@ -381,7 +381,7 @@ const stylesOf = (family: BroughtFamily) => family.styles.map(({ weight, italic 
 // ── Sizes (0212, step 2): a document's text, the same in light and dark; Kuraa's own where none is given.
 const sizeOf = (z: ThemeSize) => draft.sizes[z] ?? DEFAULT_SIZES[z];
 function setSize(z: ThemeSize, n: number | null) {
-  // Back to its base's (0565): a step of its own; a slider's moves, one step while it moves.
+  // Back to its base's (0566): a step of its own; a slider's moves, one step while it moves.
   if (n === null) {
     steps.apart();
     resetTo(draft, baseDraft.value, `size:${z}`);
@@ -419,7 +419,7 @@ let left = false;
 /** What was last kept (at first, what it started from): its theme as written, and its fonts' bytes. */
 let keptText = '';
 let keptFonts: ArrayBuffer[] = [];
-/** The base kept with it last (at first, the one it started on, 0565). */
+/** The base kept with it last (at first, the one it started on, 0566). */
 let keptBase = baseKey.value;
 const sameFonts = (a: readonly ArrayBuffer[], b: readonly ArrayBuffer[]) => a.length === b.length && a.every((x, n) => x === b[n]);
 const differs = () => themeText(theme.value) !== keptText || !sameFonts(fontBytes.value, keptFonts) || baseKey.value !== keptBase;
@@ -626,7 +626,7 @@ function saveToFile() {
         <span>{{ S.about }}</span>
         <input v-model="draft.description" type="text" maxlength="200" data-testid="theme-editor-description" />
       </label>
-      <!-- Based on (0565): what it changes from, said, and put back all at once. -->
+      <!-- Based on (0566): what it changes from, said, and put back all at once. -->
       <div v-if="bases.length" class="theme-editor-field" data-testid="theme-editor-based">
         <label for="te-base">{{ S.basedOn }}</label>
         <select id="te-base" :value="baseKey" data-testid="theme-editor-base" @change="chooseBase(($event.target as HTMLSelectElement).value)">

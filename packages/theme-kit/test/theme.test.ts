@@ -17,7 +17,7 @@ describe('themes', () => {
     expect({ font: light.font, serif: light.serif, title: light.title, mono: light.mono }).toEqual(DEFAULT_FONTS);
     // Its sizes (0212): written with their units.
     expect(Object.fromEntries(Object.keys(DEFAULT_SIZES).map((k) => [k, light[k]]))).toEqual(Object.fromEntries(Object.entries(DEFAULT_SIZES).map(([k, n]) => [k, sizeValue(k as ThemeSize, n)])));
-    // Its fonts' axes and weights (0561): Kuraa Default's (0566, DEFAULT_AXES) where it has them, else none, at the kit's weights.
+    // Its fonts' axes and weights (0561): Kuraa Default's (0567, DEFAULT_AXES) where it has them, else none, at the kit's weights.
     const axes = Object.fromEntries(THEME_FONTS.flatMap((f) => [[`${f}-axes`, axesValue(DEFAULT_AXES[f]).settings], ...(f === 'font' ? [] : [[`${f}-weight`, String(DEFAULT_AXES[f]?.wght ?? DEFAULT_WEIGHTS[f])]])]));
     expect(Object.fromEntries(Object.keys(axes).map((k) => [k, light[k]]))).toEqual(axes);
     // Every colour the page has in its :root is one a theme may give.
@@ -30,7 +30,7 @@ describe('themes', () => {
     expect(themeProblem(sepia)).toBeNull();
     expect(themeTokens(sepia, 'light')).toMatchObject({ '--bg': '#f4ecd8', '--serif': "Literata, 'Iowan Old Style', serif" });
     // Its fonts in either scheme; colours only in the scheme that gives them.
-    // Its title as its text, and its text in Literata's own settings, not Kuraa Default's Recursive's (0566).
+    // Its title as its text, and its text in Literata's own settings, not Kuraa Default's Recursive's (0567).
     expect(themeTokens(sepia, 'dark')).toEqual({ '--serif': "Literata, 'Iowan Old Style', serif", '--title': 'var(--serif)', '--serif-axes': 'normal', '--serif-weight': '400', '--title-axes': 'var(--serif-axes)' });
     expect(contrast('#000', '#fff')).toBeCloseTo(21);
   });
@@ -187,7 +187,7 @@ describe('sizes as factors (0196, step 13; theme 1.3)', () => {
   it('give a document’s title and headings a font of their own (0274, step 8; theme 1.6), the text’s where not given; a font it brings may be theirs', () => {
     expect(themeProblem({ label: 'X', fonts: { title: "'Kuraa Face Inter', system-ui, sans-serif" } })).toBeNull();
     expect(themeTokens({ label: 'X', fonts: { title: 'Georgia, serif' } }, 'light')['--title']).toBe('Georgia, serif');
-    // Not given, where the text's is: the text's (0566), its axes too, though Kuraa Default's title is Literata.
+    // Not given, where the text's is: the text's (0567), its axes too, though Kuraa Default's title is Literata.
     expect(themeTokens({ label: 'X', fonts: { serif: 'Georgia, serif' } }, 'light')).toMatchObject({ '--title': 'var(--serif)', '--title-axes': 'var(--serif-axes)' });
     expect(themeFonts({ label: 'X', fonts: { serif: 'Georgia, serif' } }).title).toBe('var(--serif)');
     // Neither given: Kuraa Default's, no token.
@@ -258,7 +258,7 @@ describe('axes (0561, theme 1.11)', () => {
   it('draws a title in a face of its own as that face is, unless it sets axes for it; as the text where it follows the text', () => {
     expect(themeTokens({ label: 'X', fonts: { title: 'Georgia, serif' }, axes: { serif: { CASL: 1 } } }, 'light')['--title-axes']).toBe('normal');
     expect(themeTokens({ label: 'X', axes: { serif: { CASL: 1 } } }, 'light')).not.toHaveProperty('--title-axes');
-    // Another face for the text, with no settings: that face's own, at 400, not Kuraa Default's Recursive settings (0566).
+    // Another face for the text, with no settings: that face's own, at 400, not Kuraa Default's Recursive settings (0567).
     expect(themeTokens({ label: 'X', fonts: { serif: 'Georgia, serif' } }, 'light')).toMatchObject({ '--serif-axes': 'normal', '--serif-weight': '400' });
     expect(themeTokens({ label: 'X', fonts: { mono: 'Menlo, monospace' } }, 'light')).not.toHaveProperty('--mono-axes');
     expect(themeTokens({ label: 'X', fonts: { title: 'Georgia, serif' }, axes: { title: { wght: 600 } } }, 'light')).toMatchObject({ '--title-axes': 'normal', '--title-weight': '600' });

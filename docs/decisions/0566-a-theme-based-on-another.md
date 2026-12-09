@@ -1,4 +1,4 @@
-# 0565 · A theme based on another
+# 0566 · A theme based on another
 
 > Revises [0212](0212-theming.md)'s New theme… and Edit a copy…, and adds to [0405](0405-a-theme-saved-as-it-changes.md)
 > and [0409](0409-a-theme-made-and-reverted-forgotten.md): one Edit… for every theme. On a theme not one's own it makes

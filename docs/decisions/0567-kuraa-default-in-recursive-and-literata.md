@@ -1,4 +1,4 @@
-# 0566 · Kuraa Default in Recursive and Literata
+# 0567 · Kuraa Default in Recursive and Literata
 
 > Revises [0558](0558-a-page-for-writing.md)'s default faces and adds to [0274](0274-typography-for-writing.md) step 8 and
 > [0561](0561-recursive-drafting-mono-and-a-faces-axes.md): Kuraa Default's faces are those of the owner's theme "Demo".

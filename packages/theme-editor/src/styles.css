@@ -20,10 +20,10 @@ button.theme-editor-active { background: var(--accent-soft); border-color: var(-
 .theme-editor-hex.theme-editor-bad { outline: 2px solid var(--warn); outline-offset: -1px; }
 .theme-editor-reset { font-size: var(--fs-12); padding: var(--sp-1) var(--sp-7); }
 .theme-editor-font { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--sp-2) var(--sp-8); align-items: center; font-size: var(--fs-13); }
-/* The face chosen and its Reset (0565) on one line; a list written by hand under both. */
+/* The face chosen and its Reset (0566) on one line; a list written by hand under both. */
 .theme-editor-font-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2) var(--sp-4); align-items: center; min-width: 0; }
 .theme-editor-font-pick input { grid-column: 1 / -1; }
-/* What it changes from its base (0565), and Reset all beside it. */
+/* What it changes from its base (0566), and Reset all beside it. */
 .theme-editor-changes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); margin: 0; }
 .theme-editor-font-pick select { width: 100%; min-width: 0; }
 .theme-editor-font input { width: 100%; min-width: 0; font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); }

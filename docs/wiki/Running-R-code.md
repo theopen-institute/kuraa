@@ -145,7 +145,7 @@ A theme is a component with no code: a package whose manifest names only a `them
 colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own among them: `Kuraa Face Plex Mono`, `Kuraa
 Face Literata` and the others of 0274, offered in the theme editor; the interface's, a document's text, its title and
 headings, and its code; where a theme names none, the interface is in Inter, a document's text in Recursive (a quarter
-monospaced, at weight 360), its title and headings in Literata and its code in Plex Mono, 0566; a theme naming a face
+monospaced, at weight 360), its title and headings in Literata and its code in Plex Mono, 0567; a theme naming a face
 for the text and none for the title has its title in the text's), a
 document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274; `doc-paragraph`, the space
 between its paragraphs, 0558), the settings of a variable face's axes for each font (`axes`: a face's own, such as
@@ -158,7 +158,7 @@ their own in Settings › You › Theme, beside **Kuraa Default** (Recursive, it
 theme; on any other, which can't be changed, a theme of your own based on it, kept once you change something. The editor
 shows what the theme changes from the one it is based on, each value put back to that one's by **Reset** and all at once
 by **Reset all**; **Based on** takes another, your changes kept and the rest from it. The base is kept beside the theme,
-never in its file ([0565](../decisions/0565-a-theme-based-on-another.md)). **Open a theme file…** opens one saved as a file
+never in its file ([0566](../decisions/0566-a-theme-based-on-another.md)). **Open a theme file…** opens one saved as a file
 (its JSON, or a .zip with its fonts); the editor saves it as such a file too, and removes it (**Remove this theme**). It saves
 as each change is made; colours too hard to read are kept as a draft beside the theme, not in use until they can be read,
 the theme keeping the colours it could read meanwhile, and **Edit…** goes on from the draft ([0559](../decisions/0559-a-theme-too-hard-to-read-kept-as-a-draft.md)). Where your settings follow you (the desktop app,

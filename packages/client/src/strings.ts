@@ -1901,7 +1901,7 @@ export const S = {
     kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',
     kuraaDraft: 'Kuraa Draft',
     kuraaDraftAbout: 'A document in IBM Plex Mono, a typewriter’s face: it reads as a draft, and asks for writing, not polish.',
-    /** Kuraa Default's (0566): its faces. */
+    /** Kuraa Default's (0567): its faces. */
     ownAbout: 'A document in Recursive, a little monospaced, its titles in Literata; the app in Inter.',
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
@@ -1913,10 +1913,10 @@ export const S = {
     /** A save the theme editor makes after its theme is removed (as it is let go): not kept. */
     removed: 'it was removed',
     notAdded: message('That theme was not added: {problem}.', 'problem'),
-    /** Beside Edit… (0565): a theme saved as a file, opened and added as one of yours. */
+    /** Beside Edit… (0566): a theme saved as a file, opened and added as one of yours. */
     fromFile: 'Open a theme file…',
     edit: 'Edit…',
-    /** Edit…'s tooltip on a theme not one's own (0565): what it opens. */
+    /** Edit…'s tooltip on a theme not one's own (0566): what it opens. */
     editNotYours: message('{label} can’t be changed: edit a theme of your own, based on it', 'label'),
     /** One of yours with colours that cannot be read yet (0559): kept as a draft, not in use. */
     draftNotInUse: (why: string) => `Its latest colours are kept as a draft, not in use until they can be read: ${why}. Edit… to change them.`,

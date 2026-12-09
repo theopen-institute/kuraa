@@ -24,7 +24,7 @@ export interface ThemeChoice {
 
 /**
  * What a theme editor starts from (0212): a theme, the person's own one it changes (null: one made anew), and the
- * theme whose fonts it brings, wherever those are kept (null: none); and the theme it is based on (0565: null, Kuraa's
+ * theme whose fonts it brings, wherever those are kept (null: none); and the theme it is based on (0566: null, Kuraa's
  * own), and every theme it could be based on, as the chooser has them.
  */
 export interface EditStart {
@@ -40,7 +40,7 @@ export type Refused = { problem: string };
 
 /**
  * One of your own themes, the colours it waits on (0559: those last changed, while they cannot be read), and the theme
- * it was based on (0565), kept beside it, never in it.
+ * it was based on (0566), kept beside it, never in it.
  */
 export type OwnTheme = NamedTheme & { draft?: ThemeDraft; base?: ThemeBase };
 
@@ -51,7 +51,7 @@ export type OwnTheme = NamedTheme & { draft?: ThemeDraft; base?: ThemeBase };
  */
 export interface ThemeKeeper {
   list(): Promise<OwnTheme[]>;
-  /** One kept, with its fonts in its `fontFiles`' order, or (null) those it has, its draft (0559), or none, and its base (0565), or none; your themes now. */
+  /** One kept, with its fonts in its `fontFiles`' order, or (null) those it has, its draft (0559), or none, and its base (0566), or none; your themes now. */
   save(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null, base: ThemeBase | null): Promise<OwnTheme[]>;
   remove(id: string): Promise<OwnTheme[]>;
   font(id: string, file: string): Promise<ArrayBuffer>;
@@ -138,7 +138,7 @@ const parse = (text: string | null): unknown => {
   }
 };
 
-/** The themes this person added in this browser, each checked again as it is read; a draft (0559) or base (0565) that is not one, left out. */
+/** The themes this person added in this browser, each checked again as it is read; a draft (0559) or base (0566) that is not one, left out. */
 export function ownThemes(): OwnTheme[] {
   const v = parse(browserStorage().local.get(OWN_KEY));
   if (!Array.isArray(v)) return [];
@@ -151,7 +151,7 @@ export function ownThemes(): OwnTheme[] {
     }));
 }
 
-/** A theme as a base (0565): where it is from, its id and its name; null for Kuraa's own. */
+/** A theme as a base (0566): where it is from, its id and its name; null for Kuraa's own. */
 export const baseOf = (choice: ThemeChoice | null): ThemeBase | null => (choice ? { from: choice.from, id: choice.id, label: choice.theme.label } : null);
 /** A base's key, as the theme chooser's list has them: '' for Kuraa's own, else `<from>:<id>`. */
 export const baseKey = (base: Pick<ThemeBase, 'from' | 'id'> | null): string => (base ? `${base.from}:${base.id}` : '');
@@ -180,7 +180,7 @@ function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
  * is what they want to see. `fontsKept`: the fonts are those `replacing` has kept already, not written again (the theme
  * editor saves as it changes, 0405, mostly what is not its fonts). `hold` (the theme editor's, 0559): where only its
  * colours cannot be read, kept all the same, those of each such scheme held back as its draft and the version kept last's
- * (or the app's own) in use meanwhile; `held` says why. Else, as from a file, refused. `base` (0565): the theme it was
+ * (or the app's own) in use meanwhile; `held` says why. Else, as from a file, refused. `base` (0566): the theme it was
  * based on, kept beside it (null: Kuraa's own, or none known, as for one from a file).
  */
 export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = [], fontsKept = false, hold = false, base: ThemeBase | null = null): Promise<(OwnTheme & { held?: string }) | Refused> {
@@ -483,7 +483,7 @@ export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: strin
   const theme = previewing?.theme ?? shown?.theme ?? { label: '' };
   const scheme = previewing?.scheme ?? pageScheme();
   const fonts = { ...DEFAULT_FONTS, ...(theme.fonts ?? {}) };
-  // The title's: the text's where the theme names a face for it and none for the title (0566), else Kuraa Default's; a
+  // The title's: the text's where the theme names a face for it and none for the title (0567), else Kuraa Default's; a
   // list, never the page's var().
   fonts.title = theme.fonts?.title ?? (theme.fonts?.serif ? fonts.serif : DEFAULT_FONTS.title);
   return { scheme, tokens: { ...coloursOf(theme, scheme), ...fonts } };

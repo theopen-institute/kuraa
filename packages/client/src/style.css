@@ -50,7 +50,7 @@
   --bg-purple: #ebe2f4;
   --bg-pink: #f8e0eb;
   --bg-red: #fbdfdc;
-  /* Kuraa Default's faces (0566, the owner's "Demo"), of those Kuraa bundles (0274): the interface in Inter; a document's
+  /* Kuraa Default's faces (0567, the owner's "Demo"), of those Kuraa bundles (0274): the interface in Inter; a document's
      text in Recursive, a little monospaced; its title and headings in Literata, a serif made for long reading on screens
      (0558); its code in IBM Plex Mono; what each lacks drawn by the system's. A theme naming a face for the text and
      none for the title has its title in the text's (theme-kit's themeTokens sets the title to the text's var). */
@@ -60,7 +60,7 @@
   --title: 'Kuraa Face Literata', Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   /* The settings of a variable face's own axes for each font (0561, a theme's `axes`: Recursive's casual, cursive and
      monospace), and the weight of a document's text, headings and code blocks: Kuraa Default's text a quarter
-     monospaced, not casual, cursive in italics alone, at 360 (0566, theme-kit's DEFAULT_AXES; a theme naming another
+     monospaced, not casual, cursive in italics alone, at 360 (0567, theme-kit's DEFAULT_AXES; a theme naming another
      face and no axes for it sets them `normal`, at 400); the headings bold (0558). */
   --font-axes: normal;
   --serif-axes: "MONO" 0.25, "CASL" 0, "CRSV" 0.5;

@@ -59,7 +59,7 @@ describe('the bundled faces', () => {
   });
 
   it('are what the page draws a document and its code in, and what the theme editor offers', () => {
-    // Kuraa Default's (0566): the interface in Inter, a document's text in Recursive, its title in Literata, its code in Plex Mono.
+    // Kuraa Default's (0567): the interface in Inter, a document's text in Recursive, its title in Literata, its code in Plex Mono.
     expect(fontNames(DEFAULT_FONTS.font)[0]).toBe('Kuraa Face Inter');
     expect(fontNames(DEFAULT_FONTS.serif)[0]).toBe('Kuraa Face Recursive');
     expect(fontNames(DEFAULT_FONTS.title)[0]).toBe('Kuraa Face Literata');
@@ -73,7 +73,7 @@ describe('the bundled faces', () => {
       const w = f.axes?.find((a) => a.tag === 'wght');
       if (w) for (const n of [w.least, w.most]) expect(rules.some((r) => r.family === f.family && weighs(r.weight, n)), `${f.label} ${n}`).toBe(true);
     }
-    // The default faces' lists are the bundled faces' own (0558, 0566).
+    // The default faces' lists are the bundled faces' own (0558, 0567).
     expect(BUNDLED_FACES.find((f) => f.id === 'inter')!.stack).toBe(DEFAULT_FONTS.font);
     expect(BUNDLED_FACES.find((f) => f.id === 'recursive-mono')!.stack).toBe(DEFAULT_FONTS.serif);
     expect(BUNDLED_FACES.find((f) => f.id === 'literata')!.stack).toBe(DEFAULT_FONTS.title);

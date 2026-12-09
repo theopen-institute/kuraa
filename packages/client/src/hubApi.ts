@@ -514,7 +514,7 @@ export class HubApi extends HostApi {
     return this.json<{ themes: OwnTheme[] }>('/hub/api/you/themes').then((r) => r.themes);
   }
 
-  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has), the colours it waits on (0559) and the theme it was based on (0565); your themes now. */
+  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has), the colours it waits on (0559) and the theme it was based on (0566); your themes now. */
   saveYourTheme(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null = null, base: ThemeBase | null = null): Promise<OwnTheme[]> {
     const base64 = (b: ArrayBuffer) => {
       const bytes = new Uint8Array(b);

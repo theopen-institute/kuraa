@@ -62,7 +62,7 @@ const stackOf = (id: string) => BUNDLED_FACES.find((f) => f.id === id)!.stack;
 /** The system's serif, which a theme may name too. */
 const SYSTEM_SERIF = "'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
 
-test('a document’s column (0274): about 66 characters in each face (0558), at the smallest and largest text; headings in Kuraa Default’s title face (0566)', async ({ page }) => {
+test('a document’s column (0274): about 66 characters in each face (0558), at the smallest and largest text; headings in Kuraa Default’s title face (0567)', async ({ page }) => {
   const path = `runs/typography-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',
@@ -75,7 +75,7 @@ test('a document’s column (0274): about 66 characters in each face (0558), at 
   await expect(page.getByTestId('status')).toContainText('Connected');
   await expect(page.locator('.editor-prose > p').nth(20)).toBeVisible();
 
-  // Headings in Kuraa Default's title face, Literata, the text in Recursive (0566), a step above it (0558: a second
+  // Headings in Kuraa Default's title face, Literata, the text in Recursive (0567), a step above it (0558: a second
   // level 1.25 times it, a third its size).
   const fonts = await page.evaluate(() => {
     const family = (sel: string) => getComputedStyle(document.querySelector(sel)!).fontFamily;
@@ -322,7 +322,7 @@ test('Markdown’s marks shown (0274, step 7): a theme’s choice, drawn by the 
   await expect(prose.locator('p', { hasText: 'The tide came in' })).toHaveText('The tide came in slowly, one after another; see the almanac or run tide. More.');
 });
 
-test('a title font (0274, step 8): a document’s title and headings in a face of their own, the theme’s; Kuraa Default’s Literata, or the text’s where the theme names one for it and none for them (0566)', async ({ page }) => {
+test('a title font (0274, step 8): a document’s title and headings in a face of their own, the theme’s; Kuraa Default’s Literata, or the text’s where the theme names one for it and none for them (0567)', async ({ page }) => {
   const path = await openDocument(page, 'title-font', `---\ntitle: Tides\n---\n\n## The year 1888\n\n${ENGLISH}\n`);
   const prose = page.getByTestId('editor');
   await expect(prose.locator('h2')).toHaveText('The year 1888');
@@ -330,7 +330,7 @@ test('a title font (0274, step 8): a document’s title and headings in a face o
     const family = (sel: string) => getComputedStyle(e.querySelector(sel)!).fontFamily.replace(/["']/g, '');
     return { title: family('.editor-title'), heading: family('h2'), text: family('p:not(.editor-title)') };
   });
-  // As it starts, Kuraa Default's (0566): the title and headings in Literata, the text in Recursive.
+  // As it starts, Kuraa Default's (0567): the title and headings in Literata, the text in Recursive.
   let now = await fonts();
   expect(now.heading).toMatch(/^Kuraa Face Literata, /);
   expect(now.title).toBe(now.heading);

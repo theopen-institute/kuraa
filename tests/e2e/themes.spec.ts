@@ -101,7 +101,7 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
   }
 });
 
-test('a theme based on another (0565): Edit… on a host’s theme makes one of your own based on it, its changes shown and put back, another base taken with them kept, the base kept beside it', async ({ page }) => {
+test('a theme based on another (0566): Edit… on a host’s theme makes one of your own based on it, its changes shown and put back, another base taken with them kept, the base kept beside it', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -168,7 +168,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
 
-    // Edit… on Kuraa's own (0565): the editor in the chooser's place, under a way back, on a theme of one's own based on it.
+    // Edit… on Kuraa's own (0566): the editor in the chooser's place, under a way back, on a theme of one's own based on it.
     await theme.getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await expect(editor).toBeVisible();
@@ -280,7 +280,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(1);
 
-    // A host's theme is not yours to change: Edit… keeps a copy of your own, based on it, once something is changed (0565).
+    // A host's theme is not yours to change: Edit… keeps a copy of your own, based on it, once something is changed (0566).
     await choice.selectOption({ label: 'Sepia' });
     await theme.getByTestId('theme-edit-copy').click();
     await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Sepia (copy)');
@@ -324,7 +324,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
   }
 });
 
-test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Kuraa Default’s Inter, Recursive and Literata (0566); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Kuraa Default’s Inter, Recursive and Literata (0567); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -338,7 +338,7 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Kur
         expect(loaded, `${family} ${s}`).toBeGreaterThan(0);
       }
     }
-    // Kuraa Default's (0566): the interface in Inter, a document's text in Recursive at its settings, its title in
+    // Kuraa Default's (0567): the interface in Inter, a document's text in Recursive at its settings, its title in
     // Literata, its code in Plex Mono, with the system's after each for what it lacks.
     expect(unquoted(await token(page, '--font'))).toBe('Kuraa Face Inter, system-ui, -apple-system, Segoe UI, sans-serif');
     expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Recursive, ui-monospace, SF Mono, Menlo, Consolas, monospace');
@@ -485,7 +485,7 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await editor.getByTestId('theme-editor-name').fill('Reading');
     const serif = editor.getByTestId('theme-editor-face-serif');
     const offered = (f: string) => editor.getByTestId(`theme-editor-face-${f}`).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    // As it starts, Kuraa Default's: Recursive, a little monospaced, the interface in Inter (0566). Every face for a document's text; only the monospaced for its code, only
+    // As it starts, Kuraa Default's: Recursive, a little monospaced, the interface in Inter (0567). Every face for a document's text; only the monospaced for its code, only
     // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
     await expect(serif).toHaveValue('recursive-mono');
     expect(await offered('serif')).toHaveLength(16);
@@ -749,7 +749,7 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     // Kept; a family removed with its files and from every list.
     await editor.getByTestId('theme-editor-remove-family-1').click();
     await expect(editor.getByTestId('theme-editor-family-2')).toHaveCount(0);
-    // The list it was put first in left: Kuraa Default's Recursive (0566), written out, at its own settings.
+    // The list it was put first in left: Kuraa Default's Recursive (0567), written out, at its own settings.
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('recursive');
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await page.getByTestId('subpanel-back').click();
@@ -829,7 +829,7 @@ test('a variable face’s axes set in the theme editor (0561): Recursive casual 
     await editor.getByTestId('theme-editor-name').fill('Casual');
 
     // Recursive for the text: its four axes, as its own; Casual moved, the page drawn so, the weight as the text's.
-    // Kuraa Default's text is Recursive already (0566), its sliders shown from the start.
+    // Kuraa Default's text is Recursive already (0567), its sliders shown from the start.
     await expect(editor.getByTestId('theme-editor-axes-serif').locator('label')).toHaveText(['Weight', 'Casual', 'Cursive', 'Monospace']);
     await editor.getByTestId('theme-editor-face-serif').selectOption('recursive');
     const axes = editor.getByTestId('theme-editor-axes-serif');

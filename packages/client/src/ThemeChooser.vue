@@ -5,8 +5,8 @@
 // warnings, is refused, saying why.
 // Edit… opens a component's theme editor (0212) in the chooser's place (SettingsYou), where one of the person's own is
 // removed too (ThemeEditorMount): one of theirs, itself; any other (Kuraa's, a host's), which cannot be changed, a
-// theme of their own based on it (0565), made as they change it, the editor saying so. A theme saved as a file is
-// opened by a button of its own beside it (0565: New theme… and its dialog gone).
+// theme of their own based on it (0566), made as they change it, the editor saying so. A theme saved as a file is
+// opened by a button of its own beside it (0566: New theme… and its dialog gone).
 // And light or dark, or as the system has it (0302), whatever the theme: each theme has both. A menu button beside
 // Edit…, saying which, as a set's Sort is: radio buttons of their own cluttered the section.
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
@@ -24,14 +24,14 @@ type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
 const emit = defineEmits<{ edit: [editor: Editor, start: EditStart] }>();
 
-/** Every theme listed, as a theme of one's own may be based on it (0565): Kuraa's others, a host's, one's own. */
+/** Every theme listed, as a theme of one's own may be based on it (0566): Kuraa's others, a host's, one's own. */
 const bases = computed<ThemeChoice[]>(() => [
   ...kuraa.map((t) => ({ from: 'kuraa' as const, id: t.id, theme: t.theme })),
   ...hostThemes.value.map((t) => ({ from: 'host' as const, id: t.id, theme: t.theme })),
   ...own.value.map((t) => ({ from: 'own' as const, id: t.id, theme: t.theme })),
 ]);
 /**
- * Each editor's way into the chosen theme, Edit… (0565): one of yours, itself; any other, which cannot be changed, a
+ * Each editor's way into the chosen theme, Edit… (0566): one of yours, itself; any other, which cannot be changed, a
  * copy of it, based on it, made one of yours as it is changed. Named by the editor where there are several.
  */
 const edits = computed(() => {

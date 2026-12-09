@@ -117,7 +117,7 @@ declare const BUNDLED_FACES: readonly BundledFace[];
 /** The families of the faces Kuraa bundles, each once: a font a theme brings may not be loaded under one of them. */
 declare const BUNDLED_FONTS: readonly string[];
 /**
- * The app's own fonts (style.css), Kuraa Default's (0566, the owner's "Demo"): the interface in Inter; a document's text
+ * The app's own fonts (style.css), Kuraa Default's (0567, the owner's "Demo"): the interface in Inter; a document's text
  * in Recursive, a little monospaced (its settings DEFAULT_AXES'); its title and headings in Literata, a serif made for
  * long reading on screens (0558); its code in IBM Plex Mono. A theme that names a face for a document's text and none
  * for its title has its title in the text's (`var(--serif)`, which the page writes and no theme may: themeFonts).
@@ -225,7 +225,7 @@ declare const DEFAULT_WEIGHTS: Readonly<Record<Exclude<ThemeFont, 'font'>, numbe
 /** The axes set for each of the page's fonts, by tag. @since kuraa.theme 1.11 */
 type Axes = Partial<Record<ThemeFont, Record<string, number>>>;
 /**
- * Kuraa Default's settings of its faces' axes (0566, style.css): its text's Recursive at weight 360, a quarter
+ * Kuraa Default's settings of its faces' axes (0567, style.css): its text's Recursive at weight 360, a quarter
  * monospaced, not casual, cursive in italics alone. A theme that names another face for its text and sets none is drawn
  * in that face's own (axesTokens), at DEFAULT_WEIGHTS'.
  */
@@ -365,7 +365,7 @@ interface ThemeDraft {
 /** What is wrong with a draft, as a draft (only colours, each a colour; not whether they can be read), or null. */
 declare function themeDraftProblem(v: unknown): string | null;
 /**
- * The theme one of one's own was based on (0565): Kuraa's, a host's or another of one's own, by where it is from and its
+ * The theme one of one's own was based on (0566): Kuraa's, a host's or another of one's own, by where it is from and its
  * id, and its name then (to say so where it is gone). Kept beside the theme, never in it: a theme saved as a file says
  * nothing of it. The theme editor shows what the theme changes from it, and puts a value back to its. None: Kuraa's own.
  */
@@ -374,7 +374,7 @@ interface ThemeBase {
     id: string;
     label: string;
 }
-/** What is wrong with a base (0565), or null. */
+/** What is wrong with a base (0566), or null. */
 declare function themeBaseProblem(v: unknown): string | null;
 /** A theme with the colours of its draft (0559) in place of its own, as it was last changed: for its editor. */
 declare function withDraft(theme: Theme, draft: ThemeDraft | null | undefined): Theme;
@@ -400,14 +400,14 @@ declare function axesValue(set: Record<string, number> | undefined): {
 };
 /**
  * The page's tokens for a theme's axes (0561): `--serif-axes`, `--serif-weight`… for those it sets. A face it names and
- * sets no axes for is drawn as that face is, at DEFAULT_WEIGHTS': not in Kuraa Default's settings of its own face (0566,
+ * sets no axes for is drawn as that face is, at DEFAULT_WEIGHTS': not in Kuraa Default's settings of its own face (0567,
  * DEFAULT_AXES). A title it names a face for and sets no axes for is drawn as that face is; a title that follows the
  * text's face (it names one for the text and none for the title) takes the text's axes too.
  * @since kuraa.theme 1.11
  */
 declare function axesTokens(theme: Theme): Record<string, string>;
 /**
- * A theme's fonts as the page draws them (0566): each it names, Kuraa Default's for the rest; its title the text's
+ * A theme's fonts as the page draws them (0567): each it names, Kuraa Default's for the rest; its title the text's
  * (`var(--serif)`) where it names a face for its text and none for its title, as a theme's title followed its text's
  * before Kuraa Default's title had a face of its own.
  */

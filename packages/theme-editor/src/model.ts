@@ -281,7 +281,7 @@ export function splitFaces(files: readonly FontFile[]): number[] {
   return files.flatMap((f, n) => ((counts.get(key(f)) ?? 0) > 1 ? [n] : []));
 }
 
-// ── A theme's base (0565): the theme it was made from, which the theme itself never names. The editor shows what the
+// ── A theme's base (0566): the theme it was made from, which the theme itself never names. The editor shows what the
 // theme changes from it, puts a value back to its, and, where another is chosen, keeps what was changed and takes the
 // rest from that one. Each value by a key of its own: `light:bg`, `dark:bg`, `font:serif`, `size:doc-text`,
 // `axes:serif`, `marks`.

@@ -6,12 +6,14 @@
 // may come as it is disposed, and is kept still. A theme it made, forgotten when it is back where it started (0409).
 // Under it, Remove this theme…, once it is one of the person's own: asked first (0560), then removed, the editor left,
 // nothing saved after, and You shown again.
+// The theme it is based on (0566): every theme the chooser lists offered as one (but the theme being edited), Kuraa's
+// own first; the one chosen kept beside the theme as it is saved, never in it.
 import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
-import type { ThemeEditorContext, ThemeEditorPanel } from '@kuraa-writer/page-kit';
-import type { Theme } from '@kuraa-writer/theme-kit';
+import type { ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel } from '@kuraa-writer/page-kit';
+import type { Theme, ThemeBase } from '@kuraa-writer/theme-kit';
 import { askConfirm } from './ask.js';
 import { S } from './strings.js';
-import { chooseTheme, chosenTheme, fontsOf, ownThemes, pageScheme, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart } from './theme.js';
+import { baseKey, baseOf, chooseTheme, chosenTheme, fontsOf, ownThemes, pageScheme, previewTheme, removeOwnTheme, saveOwnTheme, type EditStart, type ThemeChoice } from './theme.js';
 
 const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();
 const emit = defineEmits<{
@@ -34,6 +36,17 @@ const copy = (theme: Theme): Theme => JSON.parse(JSON.stringify(theme)) as Theme
 let keptFonts: ArrayBuffer[] | null = null;
 const sameFonts = (a: readonly ArrayBuffer[], b: readonly ArrayBuffer[] | null) => !!b && a.length === b.length && a.every((x, n) => x === b[n]);
 
+/** The themes it may be based on, by key: those the chooser lists, but the one being edited (0566). */
+const choices = (): ThemeChoice[] => props.start.bases.filter((c) => !(c.from === 'own' && c.id === own.value));
+const GROUPS: Record<ThemeChoice['from'], string | undefined> = { kuraa: undefined, host: S.theme.hostGroup, own: S.theme.yoursGroup };
+const bases = (): ThemeEditorBase[] => [{ key: '', label: S.theme.own }, ...choices().map((c) => ({ key: baseKey(c), label: c.theme.label, ...(GROUPS[c.from] ? { group: GROUPS[c.from] } : {}) }))];
+/** The base kept with it: as it started, until the editor says another (a base gone, kept as it was until then). */
+let base: ThemeBase | null = props.start.base;
+function baseFor(key: string | undefined): ThemeBase | null {
+  if (key === undefined || key === baseKey(base)) return base;
+  return baseOf(choices().find((c) => baseKey(c) === key) ?? null);
+}
+
 onMounted(() => {
   const source = props.start.source ? { ...props.start.source, theme: copy(props.start.source.theme) } : null;
   const fonts = async () => {
@@ -44,12 +57,19 @@ onMounted(() => {
     return bytes;
   };
   const ctx: ThemeEditorContext = {
-    start: { theme: copy(props.start.theme), own: props.start.own, fonts, scheme: pageScheme() },
+    start: { theme: copy(props.start.theme), own: props.start.own, fonts, scheme: pageScheme(), ...(base ? { base: { key: baseKey(base), label: base.label } } : {}) },
+    bases: bases(),
+    base: (key) => {
+      if (key === '') return Promise.resolve({ theme: { label: S.theme.own }, fonts: () => Promise.resolve([]) });
+      const c = choices().find((x) => baseKey(x) === key);
+      return Promise.resolve(c ? { theme: copy(c.theme), fonts: () => fontsOf(c) } : null);
+    },
     preview: (theme, scheme, fonts) => previewTheme(theme, scheme, fonts),
-    save: async (theme, fonts = []) => {
+    save: async (theme, fonts = [], key) => {
       if (removed) return { problem: S.theme.removed };
+      const kept = baseFor(key);
       // Kept whatever its colours (0559): those that cannot be read held back as its draft, the theme in use without them.
-      const r = await saveOwnTheme(copy(theme), own.value, fonts, sameFonts(fonts, keptFonts), true);
+      const r = await saveOwnTheme(copy(theme), own.value, fonts, sameFonts(fonts, keptFonts), true, kept);
       if ('problem' in r) return r;
       if (removed) {
         removeOwnTheme(r.id);
@@ -57,6 +77,7 @@ onMounted(() => {
       }
       own.value = r.id;
       keptFonts = fonts;
+      base = kept;
       return r.held ? { id: r.id, held: r.held } : { id: r.id };
     },
     forget: () => {

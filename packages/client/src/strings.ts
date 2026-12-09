@@ -1901,32 +1901,29 @@ export const S = {
     kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',
     kuraaDraft: 'Kuraa Draft',
     kuraaDraftAbout: 'A document in IBM Plex Mono, a typewriter’s face: it reads as a draft, and asks for writing, not polish.',
-    ownAbout: 'A document in Literata, a serif made for long reading on screens.',
+    /** Kuraa Default's (0567): its faces. */
+    ownAbout: 'A document in Recursive, a little monospaced, its titles in Literata; the app in Inter.',
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',
     remove: 'Remove this theme…',
     /** Asked before a theme of yours is removed (0560), as it cannot be undone. */
-    removeAsk: message('Remove the theme “{label}”? This can’t be undone, though a copy saved as a file can be opened again with New theme….', 'label'),
+    removeAsk: message('Remove the theme “{label}”? This can’t be undone, though a copy saved as a file can be opened again with Open a theme file….', 'label'),
     removeOk: 'Remove theme',
     /** A save the theme editor makes after its theme is removed (as it is let go): not kept. */
     removed: 'it was removed',
     notAdded: message('That theme was not added: {problem}.', 'problem'),
-    newTheme: 'New theme…',
-    newLabel: 'My theme',
-    /** New theme…'s dialog: a name to begin one under, or a theme saved as a file. */
-    newTitle: 'New theme',
-    newName: 'Name',
-    orFile: 'Or open a theme saved as a file:',
-    fromFile: 'Choose a file…',
+    /** Beside Edit… (0566): a theme saved as a file, opened and added as one of yours. */
+    fromFile: 'Open a theme file…',
     edit: 'Edit…',
-    editCopy: 'Edit a copy…',
+    /** Edit…'s tooltip on a theme not one's own (0566): what it opens. */
+    editNotYours: message('{label} can’t be changed: edit a theme of your own, based on it', 'label'),
     /** One of yours with colours that cannot be read yet (0559): kept as a draft, not in use. */
     draftNotInUse: (why: string) => `Its latest colours are kept as a draft, not in use until they can be read: ${why}. Edit… to change them.`,
     copyOf: message('{label} (copy)', 'label'),
     /** Light or dark, whatever the theme (0302). */
     scheme: 'Appearance',
-    /** The button beside New theme… that drops the choice down (0302), saying which it is. */
+    /** The button beside Edit… that drops the choice down (0302), saying which it is. */
     schemeButton: message('Appearance · {choice}', 'choice'),
     schemes: { light: 'Light', dark: 'Dark', system: 'System' },
   }, 'theme'),

@@ -1,5 +1,5 @@
 // The theme editor's model (0212): a theme as it is being made (a draft), and the theme it makes. Plain data, no DOM.
-import { THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, themeProblem, type Axes, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, THEME_FONTS, THEME_SIZES, UNICODE_RANGES, fontNames, themeProblem, type Axes, type Colours, type FontFile, type Fonts, type Sizes, type Theme, type ThemeColour, type ThemeSize } from '@kuraa-writer/theme-kit';
 
 /** The page's colours as people think of them, each in one group. A test keeps every colour in exactly one. */
 export const GROUPS: { id: 'page' | 'text' | 'accent' | 'warnings' | 'code' | 'marked'; colours: ThemeColour[] }[] = [
@@ -279,4 +279,98 @@ export function splitFaces(files: readonly FontFile[]): number[] {
   const counts = new Map<string, number>();
   for (const f of files) counts.set(key(f), (counts.get(key(f)) ?? 0) + 1);
   return files.flatMap((f, n) => ((counts.get(key(f)) ?? 0) > 1 ? [n] : []));
+}
+
+// ── A theme's base (0566): the theme it was made from, which the theme itself never names. The editor shows what the
+// theme changes from it, puts a value back to its, and, where another is chosen, keeps what was changed and takes the
+// rest from that one. Each value by a key of its own: `light:bg`, `dark:bg`, `font:serif`, `size:doc-text`,
+// `axes:serif`, `marks`.
+
+/** Every value a theme may give, by its key. */
+export const VALUE_KEYS: readonly string[] = [
+  ...(['light', 'dark'] as const).flatMap((s) => THEME_COLOURS.map((c) => `${s}:${c}`)),
+  ...THEME_FONTS.map((f) => `font:${f}`),
+  ...Object.keys(THEME_SIZES).map((z) => `size:${z}`),
+  ...THEME_FONTS.map((f) => `axes:${f}`),
+  'marks',
+];
+
+const split = (key: string): readonly [string, string] => {
+  const at = key.indexOf(':');
+  return at < 0 ? [key, ''] : [key.slice(0, at), key.slice(at + 1)];
+};
+
+/** A value as the draft gives it (undefined: it gives none, and the app's own is shown). */
+function givenOf(d: Draft, key: string): unknown {
+  const [kind, name] = split(key);
+  if (kind === 'light' || kind === 'dark') return d[kind][name as ThemeColour];
+  if (kind === 'font') return d.fonts[name as keyof Fonts];
+  if (kind === 'size') return d.sizes[name as ThemeSize];
+  if (kind === 'axes') return d.axes[name as keyof Axes];
+  return d.marks;
+}
+
+/** A value given (undefined: none), a copy of it. */
+function give(d: Draft, key: string, v: unknown): void {
+  const [kind, name] = split(key);
+  const set = (o: Record<string, unknown>) => {
+    if (v === undefined) delete o[name];
+    else o[name] = typeof v === 'object' && v ? { ...v } : v;
+  };
+  if (kind === 'light' || kind === 'dark') set(d[kind]);
+  else if (kind === 'font') set(d.fonts);
+  else if (kind === 'size') set(d.sizes);
+  else if (kind === 'axes') set(d.axes as Record<string, unknown>);
+  else d.marks = !!v;
+}
+
+/** A value as it is shown, Kuraa's own where the draft gives none, written one way (colours long, axes in order). */
+export function shownValue(d: Draft, key: string): string {
+  const [kind, name] = split(key);
+  const v = givenOf(d, key);
+  if (kind === 'light' || kind === 'dark') return longHex((v as string | undefined) ?? DEFAULT_COLOURS[kind][name as ThemeColour]);
+  // The app's own words and a title the theme does not give: the system's, the text's; else Kuraa's faces.
+  if (kind === 'font') return (v as string | undefined)?.trim() || (name === 'serif' || name === 'mono' ? DEFAULT_FONTS[name] : '');
+  if (kind === 'size') return String((v as number | undefined) ?? DEFAULT_SIZES[name as ThemeSize]);
+  if (kind === 'axes') return JSON.stringify(Object.entries((v as Record<string, number> | undefined) ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+  return String(!!v);
+}
+
+/** The keys of the values a draft changes from its base. */
+export function changedFrom(d: Draft, base: Draft): Set<string> {
+  return new Set(VALUE_KEYS.filter((k) => shownValue(d, k) !== shownValue(base, k)));
+}
+
+/** One value put back to its base's: the base's own, or none where the base gives none. */
+export function resetTo(d: Draft, base: Draft, key: string): void {
+  give(d, key, givenOf(base, key));
+}
+
+/**
+ * A draft moved to another base: what it changes from `from` kept, every other value `to`'s; its name and description
+ * its own. Its fonts: `to`'s, and of its own those `from` did not bring (added by the person) or that a font list it
+ * keeps names; each with its bytes (any kind, in fontFiles' order); one `to` brings in the same family, weight and
+ * style left out, a file named as one of `to`'s renamed. With `from` the draft itself, every value and font `to`'s.
+ */
+export function rebase<T>(d: Draft, fonts: readonly T[], from: Draft, to: Draft, toFonts: readonly T[]): { draft: Draft; fonts: T[] } {
+  const changed = changedFrom(d, from);
+  const out = draftOf({ label: d.label });
+  out.description = d.description;
+  for (const k of VALUE_KEYS) give(out, k, givenOf(changed.has(k) ? d : to, k));
+  const fromFamilies = new Set(from.fontFiles.map((f) => f.family.toLowerCase()));
+  const named = new Set(THEME_FONTS.filter((f) => changed.has(`font:${f}`)).flatMap((f) => fontNames(d.fonts[f] ?? '').map((n) => n.toLowerCase())));
+  const face = (f: FontFile) => `${f.family.toLowerCase()}|${f.weight ?? '400'}|${f.style ?? 'normal'}`;
+  const toFaces = new Set(to.fontFiles.map(face));
+  out.fontFiles = to.fontFiles.map((f) => ({ ...f }));
+  const outFonts = [...toFonts];
+  d.fontFiles.forEach((f, n) => {
+    const family = f.family.toLowerCase();
+    if ((fromFamilies.has(family) && !named.has(family)) || toFaces.has(face(f)) || fonts[n] === undefined) return;
+    let file = f.file;
+    const taken = out.fontFiles.map((x) => x.file);
+    for (let i = 2; taken.includes(file); i++) file = f.file.replace(/(\.[^./]+)$/, `-${i}$1`);
+    out.fontFiles.push({ ...f, file });
+    outFonts.push(fonts[n]!);
+  });
+  return { draft: out, fonts: outFonts };
 }

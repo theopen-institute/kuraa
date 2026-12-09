@@ -74,11 +74,9 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const file = (name: string, theme: object) => ({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(theme)) });
-    await theme.getByTestId('theme-new').click();
-    await chooseFiles(page.getByTestId('theme-new-file'), file('faint.json', { label: 'Faint', light: { warn: '#f3f1ed' } }));
+    await chooseFiles(theme.getByTestId('theme-from-file'), file('faint.json', { label: 'Faint', light: { warn: '#f3f1ed' } }));
     await expect(theme.getByTestId('theme-problem')).toContainText('That theme was not added: its light "warn" (#f3f1ed) is too close to');
-    await theme.getByTestId('theme-new').click();
-    await chooseFiles(page.getByTestId('theme-new-file'), file('plum.json', { label: 'Plum', light: { accent: '#7a1f5c' } }));
+    await chooseFiles(theme.getByTestId('theme-from-file'), file('plum.json', { label: 'Plum', light: { accent: '#7a1f5c' } }));
     await expect(theme.getByTestId('theme-problem')).toBeHidden();
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
@@ -103,6 +101,64 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
   }
 });
 
+test('a theme based on another (0566): Edit… on a host’s theme makes one of your own based on it, its changes shown and put back, another base taken with them kept, the base kept beside it', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const theme = page.getByTestId('settings-theme');
+    const choice = theme.getByTestId('theme-choice');
+    await choice.selectOption({ label: 'Sepia' });
+    await expect(theme.getByTestId('theme-edit-copy')).toHaveAttribute('title', 'Sepia can’t be changed: edit a theme of your own, based on it');
+    await theme.getByTestId('theme-edit-copy').click();
+    const editor = page.getByTestId('theme-editor');
+    await expect(editor.getByTestId('theme-editor-not-yours')).toContainText('Sepia can’t be changed, so this is a theme of your own based on it.');
+    await expect(editor.getByTestId('theme-editor-base')).toHaveValue('host:acme.sepia');
+    await expect(editor.getByTestId('theme-editor-changes')).toHaveText('The same as Sepia.');
+    await expect(editor.getByTestId('theme-editor-reset-bg')).toBeDisabled();
+
+    // A change, marked and counted; put back to Sepia's by Reset.
+    await editor.getByTestId('theme-editor-hex-accent').fill('#8a4b12');
+    await expect(editor.getByTestId('theme-editor-changes')).toHaveText('One change from Sepia.');
+    await expect(editor.getByTestId('theme-editor-hex-accent')).toHaveClass(/theme-editor-given/);
+    await editor.getByTestId('theme-editor-hex-bg').fill('#fafafa');
+    await expect(editor.getByTestId('theme-editor-changes')).toHaveText('2 changes from Sepia.');
+    await editor.getByTestId('theme-editor-reset-bg').click();
+    await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
+    await expect(editor.getByTestId('theme-editor-not-yours')).toHaveCount(0);
+
+    // Based on Kuraa's own instead: the accent kept, Sepia's page gone.
+    await editor.getByTestId('theme-editor-base').selectOption({ label: 'Kuraa Default' });
+    await expect(editor.getByTestId('theme-editor-hex-accent')).toHaveValue('#8a4b12');
+    await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('');
+    await expect.poll(() => token(page, '--bg')).toBe('#fbfaf8');
+    await expect(editor.getByTestId('theme-editor-changes')).toHaveText('One change from Kuraa Default.');
+    // Undone: Sepia's again.
+    await editor.getByTestId('theme-editor-undo').click();
+    await expect(editor.getByTestId('theme-editor-base')).toHaveValue('host:acme.sepia');
+    await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
+
+    // Reset all: Sepia all over, its name its own.
+    await editor.getByTestId('theme-editor-reset-all').click();
+    await expect(editor.getByTestId('theme-editor-changes')).toHaveText('The same as Sepia.');
+    await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Sepia (copy)');
+    await editor.getByTestId('theme-editor-hex-accent').fill('#225588');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+    await page.getByTestId('subpanel-back').click();
+
+    // Edited again: its base kept beside it, though its file says nothing of it.
+    await expect(choice.locator('option:checked')).toHaveText('Sepia (copy) (yours)');
+    await theme.getByTestId('theme-edit').click();
+    await expect(editor.getByTestId('theme-editor-base')).toHaveValue('host:acme.sepia');
+    await expect(editor.getByTestId('theme-editor-changes')).toHaveText('One change from Sepia.');
+    await expect(editor.getByTestId('theme-editor-not-yours')).toHaveCount(0);
+  } finally {
+    await hub.close();
+  }
+});
+
 test('a theme made in the theme editor (0212, 0405): the app shown in it as it goes, saved as it changes, a draft while too hard to read (0559), undone, reverted, saved as a file', async ({ page }) => {
   const hub = await withTheme();
   try {
@@ -112,9 +168,8 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
 
-    // New theme…: the editor in the chooser's place, under a way back.
-    await theme.getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    // Edit… on Kuraa's own (0566): the editor in the chooser's place, under a way back, on a theme of one's own based on it.
+    await theme.getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await expect(editor).toBeVisible();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Theme editor');
@@ -206,7 +261,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
     await expect.poll(probe).toEqual({ text: '12px', corner: '6px', padding: '8px' });
 
-    // Saved as a file: what New theme…'s file takes.
+    // Saved as a file: what Open a theme file… takes.
     await theme.getByTestId('theme-edit').click();
     const download = page.waitForEvent('download');
     await editor.getByTestId('theme-editor-save-file').click();
@@ -225,7 +280,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(choice.locator('option:checked')).toHaveText('Plum (yours)');
     await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(1);
 
-    // A host's theme is not yours to change: Edit a copy… keeps a copy of your own, once something is changed.
+    // A host's theme is not yours to change: Edit… keeps a copy of your own, based on it, once something is changed (0566).
     await choice.selectOption({ label: 'Sepia' });
     await theme.getByTestId('theme-edit-copy').click();
     await expect(editor.getByTestId('theme-editor-name')).toHaveValue('Sepia (copy)');
@@ -249,9 +304,8 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await page.getByTestId('subpanel-back').click();
     await expect(choice.locator('option:checked')).toHaveText('Sepia');
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);
-    // New theme…, changed and undone back to where it started: forgotten too, even left at once.
-    await theme.getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    // A copy of Sepia, changed and undone back to where it started: forgotten too, even left at once.
+    await theme.getByTestId('theme-edit-copy').click();
     await editor.getByTestId('theme-editor-name').fill('Passing');
     await expect(editor.getByTestId('theme-editor-hex-accent')).toBeVisible();
     await editor.getByTestId('theme-editor-range-doc-text').fill('22');
@@ -270,7 +324,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
   }
 });
 
-test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Literata the default (0558); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
+test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Kuraa Default’s Inter, Recursive and Literata (0567); the theme’s alone, none chosen over it (0302)', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -284,8 +338,14 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Lit
         expect(loaded, `${family} ${s}`).toBeGreaterThan(0);
       }
     }
-    // A document's text in Literata (0558), its code in Plex Mono, with the system's after each for what it lacks.
-    expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Literata, Charter, Iowan Old Style, Palatino Linotype, Georgia, serif');
+    // Kuraa Default's (0567): the interface in Inter, a document's text in Recursive at its settings, its title in
+    // Literata, its code in Plex Mono, with the system's after each for what it lacks.
+    expect(unquoted(await token(page, '--font'))).toBe('Kuraa Face Inter, system-ui, -apple-system, Segoe UI, sans-serif');
+    expect(unquoted(await token(page, '--serif'))).toBe('Kuraa Face Recursive, ui-monospace, SF Mono, Menlo, Consolas, monospace');
+    // The engines write 0.25 back as .25.
+    expect(await token(page, '--serif-axes')).toMatch(/^'MONO' 0?\.25, 'CASL' 0, 'CRSV' 0?\.5$/);
+    expect(await token(page, '--serif-weight')).toBe('360');
+    expect(unquoted(await token(page, '--title'))).toBe('Kuraa Face Literata, Charter, Iowan Old Style, Palatino Linotype, Georgia, serif');
     expect(unquoted(await token(page, '--mono'))).toMatch(/^Kuraa Face Plex Mono, ui-monospace/);
 
     // The theme's: no font of one's own chosen over it in Settings › You (0302).
@@ -307,8 +367,7 @@ test('a theme too hard to read saved as a draft (0559): the readable colours kep
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Plum');
     await editor.getByTestId('theme-editor-hex-accent').fill('#7a1f5c');
@@ -362,7 +421,7 @@ test('light, dark or the system’s (0302): chosen in Settings › You whatever 
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
-    // Chosen from the menu under Appearance's button, beside New theme…, which says which it is.
+    // Chosen from the menu under Appearance's button, beside Edit…, which says which it is.
     const schemeChoice = async (c: 'light' | 'dark' | 'system') => {
       await theme.getByTestId('theme-scheme').click();
       await page.getByTestId(`theme-scheme-${c}`).click();
@@ -421,19 +480,18 @@ test('Kuraa’s faces in the theme editor (0274, step 8): offered beside each fo
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Reading');
     const serif = editor.getByTestId('theme-editor-face-serif');
     const offered = (f: string) => editor.getByTestId(`theme-editor-face-${f}`).locator('option:not([disabled])').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
-    // As it starts, the app's own: Literata (0558). Every face for a document's text; only the monospaced for its code, only
+    // As it starts, Kuraa Default's: Recursive, a little monospaced, the interface in Inter (0567). Every face for a document's text; only the monospaced for its code, only
     // the sans serifs for the app's own words; and another, by name (0407). The list itself shown only for that.
-    await expect(serif).toHaveValue('literata');
+    await expect(serif).toHaveValue('recursive-mono');
     expect(await offered('serif')).toHaveLength(16);
     expect(await offered('mono')).toEqual(['mono', 'atkinson-mono', 'courier-prime', 'dm-mono', 'drafting-mono', 'recursive-mono', '']);
     expect(await offered('font')).toEqual(['system', 'sans', 'atkinson-next', 'inter', 'recursive', '']);
-    await expect(editor.getByTestId('theme-editor-face-font')).toHaveValue('system');
+    await expect(editor.getByTestId('theme-editor-face-font')).toHaveValue('inter');
     await expect(editor.getByTestId('theme-editor-font-serif')).toBeHidden();
 
     // Chosen: the page shown in it at once.
@@ -483,7 +541,7 @@ test('a host’s theme that brings a font (0212, step 3): loaded from the host, 
     await page.getByTestId('theme-choice').selectOption({ label: 'Fraktur' });
     // A document's fonts name it by the app's own name for it; the interface's are the app's own.
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toBe('Kuraa Fraktur, Iowan Old Style, serif');
-    expect(unquoted(await token(page, '--font'))).toBe('system-ui, -apple-system, Segoe UI, sans-serif');
+    expect(unquoted(await token(page, '--font'))).toBe('Kuraa Face Inter, system-ui, -apple-system, Segoe UI, sans-serif');
     // Loaded from its bytes, which the host served.
     await expect.poll(() => fraktur(page)).toBe(1);
     // Again as the page opens, and gone with the theme.
@@ -511,8 +569,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await page.getByTestId('settings-tab-you').click();
     const theme = page.getByTestId('settings-theme');
     const choice = theme.getByTestId('theme-choice');
-    await theme.getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await theme.getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Blackletter');
 
@@ -525,7 +582,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await expect(editor.getByTestId('theme-editor-family-0')).toContainText('Regular');
     await expect(editor.getByTestId('theme-editor-font-note')).toHaveText('KaTeX Fraktur added, and chosen for a document’s text.');
     await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('brought:KaTeX Fraktur');
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, Kuraa Face Literata, /);
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa KaTeX Fraktur, Kuraa Face Recursive, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Not for the app's own words.
     await editor.getByTestId('theme-editor-face-font').selectOption('');
@@ -559,14 +616,12 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     await page.getByTestId('theme-remove').click();
     await page.getByTestId('ask').getByRole('button', { name: 'Remove theme' }).click();
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
-    await theme.getByTestId('theme-new').click();
-    await chooseFiles(page.getByTestId('theme-new-file'), zipPath);
+    await chooseFiles(theme.getByTestId('theme-from-file'), zipPath);
     await expect(choice.locator('option:checked')).toHaveText('Blackletter (yours)');
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(1);
     // Its JSON alone, without the font it names: refused, saying how to add it.
     const json = { label: 'Bare', fonts: { serif: 'Lit, serif' }, fontFiles: [{ family: 'Lit', file: 'fonts/Lit.woff2' }] };
-    await theme.getByTestId('theme-new').click();
-    await chooseFiles(page.getByTestId('theme-new-file'), { name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+    await chooseFiles(theme.getByTestId('theme-from-file'), { name: 'bare.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
     await expect(theme.getByTestId('theme-problem')).toContainText('it brings fonts: add it as a .zip with them beside its theme.json');
   } finally {
     await hub.close();
@@ -586,8 +641,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     const choice = theme.getByTestId('theme-choice');
 
     // A TrueType font added: kept as it is, the page drawn in it at once.
-    await theme.getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await theme.getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Gothic');
     await chooseFiles(editor.getByTestId('theme-editor-add-fonts'), TTF);
@@ -616,7 +670,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await theme.getByTestId('theme-edit').click();
     await page.getByTestId('theme-remove').click();
     await page.getByTestId('ask').getByRole('button', { name: 'Remove theme' }).click();
-    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Literata, /);
+    await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Recursive, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
   } finally {
     await hub.close();
@@ -635,8 +689,7 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Pieces');
 
@@ -696,7 +749,8 @@ test('fonts added several at once, dropped, or a folder’s (0407): by family, a
     // Kept; a family removed with its files and from every list.
     await editor.getByTestId('theme-editor-remove-family-1').click();
     await expect(editor.getByTestId('theme-editor-family-2')).toHaveCount(0);
-    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('literata');
+    // The list it was put first in left: Kuraa Default's Recursive (0567), written out, at its own settings.
+    await expect(editor.getByTestId('theme-editor-face-serif')).toHaveValue('recursive');
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await page.getByTestId('subpanel-back').click();
     await expect(editor).toBeHidden();
@@ -738,8 +792,7 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     await expect.poll(() => corners(page)).toBe('0px');
     expect(await token(page, '--doc-leading')).toBe('1.35');
     // A theme's values win over a style's.
-    await page.getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await page.getByTestId('theme-edit-copy').click();
     await page.getByTestId('theme-editor-range-doc-leading').fill('1.8');
     await expect.poll(() => token(page, '--doc-leading')).toBe('1.8');
     // Reverted: the style's again, and the theme it made forgotten (0409).
@@ -771,13 +824,13 @@ test('a variable face’s axes set in the theme editor (0561): Recursive casual 
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Casual');
 
     // Recursive for the text: its four axes, as its own; Casual moved, the page drawn so, the weight as the text's.
-    await expect(editor.getByTestId('theme-editor-axes-serif').locator('label')).toHaveText(['Weight']);
+    // Kuraa Default's text is Recursive already (0567), its sliders shown from the start.
+    await expect(editor.getByTestId('theme-editor-axes-serif').locator('label')).toHaveText(['Weight', 'Casual', 'Cursive', 'Monospace']);
     await editor.getByTestId('theme-editor-face-serif').selectOption('recursive');
     const axes = editor.getByTestId('theme-editor-axes-serif');
     await expect(axes.locator('label')).toHaveText(['Weight', 'Casual', 'Cursive', 'Monospace']);

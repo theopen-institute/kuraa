@@ -132,12 +132,24 @@ export const S = messages('theme-editor', {
   } as Record<string, Template<readonly ['n']>>,
   /** An axis's slider: a double click puts it back to the face's own (0561). */
   axisAbout: message('{axis}: double-click to put it back to the font’s own', 'axis'),
-  axisReset: message('{axis}: back to the font’s own', 'axis'),
   kuraas: message('Kuraa’s: {value}', 'value'),
-  reset: 'Kuraa’s',
-  resetAbout: message('{colour}: back to Kuraa’s own', 'colour'),
-  /** A size's slider, for a screen reader and a pointer resting on it: a double click puts it back (0558). */
-  sizeAbout: message('{size}: double-click to put it back to Kuraa’s own', 'size'),
+  /** A value back to its base's (0566): a colour, a font, a size or an axis. */
+  reset: 'Reset',
+  resetAbout: message('{what}: back to {base}', 'what', 'base'),
+  /** A size's slider, for a screen reader and a pointer resting on it: a double click puts it back (0558, 0566). */
+  sizeAbout: message('{size}: double-click to put it back to {base}', 'size', 'base'),
+  /** The theme it is based on (0566), which the theme itself never names. */
+  basedOn: 'Based on',
+  /** Kuraa's own, as a base, where the core names none. */
+  kuraasOwn: 'Kuraa’s own',
+  changes: message('{n, plural, =0 {The same as {base}.} one {One change from {base}.} other {# changes from {base}.}}', 'n', 'base'),
+  resetAll: 'Reset all',
+  resetAllAbout: message('Every font, size and colour back to {base}; its name kept', 'base'),
+  /** Opened on a theme not one's own (0566): what is being made. */
+  notYours: message('{base} can’t be changed, so this is a theme of your own based on it. It is kept once you change something.', 'base'),
+  /** Its base no longer to be had (removed, or not on this computer). */
+  baseGone: message('{base} (not here)', 'base'),
+  baseGoneAbout: message('{base}, which this theme is based on, is not here: what it changes is shown from Kuraa’s own.', 'base'),
   notColour: 'A colour is written #rgb or #rrggbb',
   readable: 'Readable',
   readableAll: message('All {n, number} pairs are easy enough to read.', 'n'),

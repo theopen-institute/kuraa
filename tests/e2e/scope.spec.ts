@@ -128,9 +128,8 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await expect(page.getByTestId('no-workspace')).toBeVisible();
     await openSettingsAnyhow(page);
     await page.getByTestId('settings-tab-you').click();
-    await expect(page.getByTestId('settings-theme').getByTestId('theme-new')).toBeVisible();
-    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
-    await page.getByTestId('theme-new-create').click();
+    await expect(page.getByTestId('settings-theme').getByTestId('theme-edit-copy')).toBeVisible();
+    await page.getByTestId('settings-theme').getByTestId('theme-edit-copy').click();
     await expect(page.getByTestId('theme-editor')).toBeVisible();
     // A mouse's back button goes back out of it, as its ‹ link does (Playwright's mouse has no back button).
     await page.getByTestId('theme-editor').dispatchEvent('mouseup', { button: 3 });
@@ -145,10 +144,9 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await mine.uncheck();
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('settings-theme')).toBeVisible();
-    // New theme… asks for a file alone.
-    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
-    await expect(page.getByTestId('theme-new-file')).toBeVisible();
-    await expect(page.getByTestId('theme-new-create')).toHaveCount(0);
+    // A theme is opened from a file alone (0566): no Edit….
+    await expect(page.getByTestId('settings-theme').getByTestId('theme-from-file')).toBeVisible();
+    await expect(page.getByTestId('settings-theme').getByTestId('theme-edit-copy')).toHaveCount(0);
   } finally {
     await hub.close();
   }

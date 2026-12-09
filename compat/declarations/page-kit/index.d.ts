@@ -1294,7 +1294,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.search': "1.0";
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
-    readonly 'shell.theme-editor': "1.2";
+    readonly 'shell.theme-editor': "1.3";
     readonly 'kuraa.documents': "1.0";
     readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
@@ -3373,6 +3373,12 @@ interface ThemeEditorPanel {
     label: string;
     mount(element: HTMLElement, ctx: ThemeEditorContext): () => void;
 }
+/** A theme a theme editor's theme may be based on (0566): its key, its name, and the group it is listed in. */
+interface ThemeEditorBase {
+    key: string;
+    label: string;
+    group?: string;
+}
 /**
  * What a theme editor is given (0212): the theme to start from and the core's ways of showing and keeping one. The
  * core keeps the themes, checks each before it is shown or kept (themeProblem), and chooses the one kept.
@@ -3393,7 +3399,29 @@ interface ThemeEditorContext {
          * @since shell.theme-editor 1.2
          */
         scheme?: 'light' | 'dark';
+        /**
+         * The theme it is based on (0566), by its key in `bases` and its name: what the editor shows the theme's changes
+         * from, and puts a value back to. Where its key is not in `bases` (gone, or not on this computer), Kuraa's own is
+         * shown in its place, saying so. Unsaid: Kuraa's own.
+         * @since shell.theme-editor 1.3
+         */
+        base?: ThemeEditorBase;
     };
+    /**
+     * The themes it may be based on (0566): Kuraa's own first (key ''), then Kuraa's others, a host's and the person's
+     * own (but the one being edited), each with the group the theme chooser lists it in. Unsaid: Kuraa's own alone.
+     * @since shell.theme-editor 1.3
+     */
+    bases?: ThemeEditorBase[];
+    /**
+     * One of `bases`, by its key: its theme and the fonts it brings (as `start.fonts`), for the editor to take what the
+     * person has not changed from it; null where it is gone.
+     * @since shell.theme-editor 1.3
+     */
+    base?(key: string): Promise<{
+        theme: Theme;
+        fonts(): Promise<ArrayBuffer[]>;
+    } | null>;
     /**
      * The page shown in a theme while it is edited, in a scheme (light or dark, whatever the system is in), the fonts it
      * brings from the bytes given (in its `fontFiles`' order); null: as chosen.
@@ -3405,9 +3433,10 @@ interface ThemeEditorContext {
      * fonts written again only when they are other bytes; and as the editor is left, from its dispose, still kept.
      * Where only its colours cannot be read (0559), it is kept all the same: those of each such scheme held back as its
      * draft, which `start.theme` gives again, the version kept last's (or the app's own) in use meanwhile; `held` says
-     * why, as the theme check does (since shell.theme-editor 1.1).
+     * why, as the theme check does (since shell.theme-editor 1.1). `base`: the key in `bases` of the theme it is based
+     * on now (0566), kept beside it, never in it (since shell.theme-editor 1.3; unsaid, as it was).
      */
-    save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{
+    save(theme: Theme, fonts?: ArrayBuffer[], base?: string): Promise<{
         id: string;
         held?: string;
     } | {
@@ -3479,4 +3508,4 @@ declare function droppedTree(items: readonly DroppedItem[]): Promise<{
 }>;
 
 export { CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

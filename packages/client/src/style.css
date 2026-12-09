@@ -50,21 +50,23 @@
   --bg-purple: #ebe2f4;
   --bg-pink: #f8e0eb;
   --bg-red: #fbdfdc;
-  --font: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* A document's text and its code, in the faces Kuraa bundles (0274): the text in Literata, a serif made for long
-     reading on screens (0558); its code in IBM Plex Mono; what each lacks drawn by the system's. */
-  --serif: 'Kuraa Face Literata', Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  /* Kuraa Default's faces (0567, the owner's "Demo"), of those Kuraa bundles (0274): the interface in Inter; a document's
+     text in Recursive, a little monospaced; its title and headings in Literata, a serif made for long reading on screens
+     (0558); its code in IBM Plex Mono; what each lacks drawn by the system's. A theme naming a face for the text and
+     none for the title has its title in the text's (theme-kit's themeTokens sets the title to the text's var). */
+  --font: 'Kuraa Face Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Kuraa Face Recursive', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --mono: 'Kuraa Face Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  /* A document's title and headings (0274, step 8): the text's, unless a theme or a person names another. */
-  --title: var(--serif);
+  --title: 'Kuraa Face Literata', Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   /* The settings of a variable face's own axes for each font (0561, a theme's `axes`: Recursive's casual, cursive and
-     monospace), and the weight of a document's text, headings and code blocks. The title's axes the text's while its
-     face is (a theme naming a title face and no axes for it sets them `normal`); the headings bold (0558). */
+     monospace), and the weight of a document's text, headings and code blocks: Kuraa Default's text a quarter
+     monospaced, not casual, cursive in italics alone, at 360 (0567, theme-kit's DEFAULT_AXES; a theme naming another
+     face and no axes for it sets them `normal`, at 400); the headings bold (0558). */
   --font-axes: normal;
-  --serif-axes: normal;
-  --title-axes: var(--serif-axes);
+  --serif-axes: "MONO" 0.25, "CASL" 0, "CRSV" 0.5;
+  --title-axes: normal;
   --mono-axes: normal;
-  --serif-weight: 400;
+  --serif-weight: 360;
   --title-weight: 700;
   --mono-weight: 400;
   /* A document's text: its size, line spacing (a theme's sizes, 0212) and line length, in characters of its face on

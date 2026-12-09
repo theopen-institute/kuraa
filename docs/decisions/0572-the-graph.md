@@ -1,0 +1,75 @@
+# 0572 · The graph: documents and their links, codes and their documents
+
+Adds to [0096](0096-corkboard-and-outline.md)'s views of a folder and [0182](0182-links-between-documents.md)'s links
+between documents. Builds on the workspace's index ([0196](0196-components-from-elsewhere.md), step 14) and
+Coding's contract ([0570](0570-kuraa-khaani.md) step 2: `coding.codebook`).
+
+**Status: built.**
+
+> Asked for by the owner (2026-12-09): *"I'd like to create a visualization similar to Obsidian's graph view that shows
+> links between documents. Additionally, I'd like a version that works with codes, showing what's linked to what via
+> codes. Obsidian's implementation is the guide here. It's beautiful."*
+
+## 1. Two views of a folder: Graph and Code graph
+
+A new component, **Graph** (`graph`, on by default), gives two views of a folder for the main area (`shell.tabs` 2.0),
+beside Corkboard, Outline and Text, on a folder's menu and in the views' switch at the view's top right; each, too, of
+files chosen together (0150):
+
+- **Graph**: the folder's documents (all through it; the whole workspace from the top level), each a node, and a line
+  for each link from one to another (`doc:` links by the id the document carries, relative links by path). Where asked,
+  the files documents link to that are not documents (pictures, PDFs: **Attachments**), a link to a path with nothing
+  there (a dim node, left out with **Existing files only**), and the **Codes** each document is coded with, as nodes in
+  their codebook colour (as Obsidian shows tags).
+- **Code graph** (offered where Coding is in use): the codes used in the folder's documents, each in its codebook
+  colour, and the documents coded with them, a line from a document to each of its codes, thicker for more codings of
+  it there. **Code tree** links each code to the one it is under (dashed), the codes above those used drawn too.
+  **Unused codes** shows the codebook's codes used nowhere here. With **Documents** off, codes alone, linked where they
+  are **used together**: in one passage (passages overlapping, or one of the document as a whole), or in one document;
+  thicker for more times. This is the code co-occurrence network of qualitative analysis tools, from the codings each
+  device holds, everyone's.
+
+**Show graph** (⌥⌘G, Ctrl+Alt+G) shows the workspace's graph; **Show code graph** its code graph (no keys).
+
+## 2. As Obsidian draws it
+
+Its look and handling follow Obsidian's graph view, the owner's guide:
+
+- Laid out by forces (d3-force: links pull their ends together, nodes push each other apart, all is drawn to the middle),
+  drawn on a canvas in the page's own colours (its theme's text, muted, accent and background, read again as the theme
+  changes). The first time, it flows out from the middle and the view follows it as it settles, until it is zoomed or
+  moved by hand. A node's size grows with what it links with (a code's, with its codings).
+- The pointer on a node lights it and its neighbours, the lines between them in the accent, and fades everything else;
+  its name shows whole over the others. Names fade in as the graph is zoomed in.
+- Drag a node (the others follow), drag the background to move, the wheel or a pinch (or + and −, the buttons at the
+  bottom right) to zoom, the arrow keys to move, 0 or ⛶ to see everything. A click opens a document or a file (⌘ in a
+  tab, ⌥ beside: 0192), a code shows everything coded with it (Retrieve); a right-click gives a menu of those.
+- **Graph settings** (the cog at the top right) has Obsidian's four sections, each opened and closed: **Filters** (a
+  search: words in a name or path, `path:` for a path alone; the toggles above; Orphans), **Groups** (a query and a
+  colour each: the nodes it finds drawn so, the first group that finds one winning), **Display** (Arrows, Text fade
+  threshold, Node size, Link thickness) and **Forces** (Center, Repel, Link force, Link distance), and **Restore default
+  settings**. Obsidian's Animate (a time-lapse by when files were made) is left out: when a document was made is not
+  known without its history.
+- The settings are yours (the feature's settings for you, 0205), kept for each workspace (by its id, 0379) and each of
+  the two graphs apart.
+
+## 3. Where it reads from
+
+Its host part reads every document from the workspace's index (`kuraa.workspace-index`, which reads each document once
+as it changes, for every component) and tells its views when anything is saved, moved, merged or changed on the disk;
+nothing is kept. Its page part asks Coding, through its contract, for every document's codings: **`coding.codebook`
+1.1** adds `coded()`, each document coded with its codings' codes (a merged code's as what replaces it), where their
+passages are and whether a coding is of the document as a whole (Coding's `GET coded`). The graph names Coding's point
+in `uses`, so it runs, without its Code graph, where Coding is off.
+
+## What was weighed
+
+- **A graph of its own component, not the Links feature's.** It reads links and codes alike, and a workspace may want
+  links without the graph (or a graph from a component of someone else's); a view of a folder is how a component adds a
+  way of seeing one (0096).
+- **A canvas, not SVG; d3's forces, zoom and drag, not code of its own.** A workspace of a few thousand documents draws
+  smoothly on a canvas where as many SVG elements would not; d3's modules (ISC, built into the component) are the
+  established way to lay out and handle such a graph, as the owner prefers libraries well tried to code of Kuraa's own.
+  Obsidian draws with WebGL (PixiJS); a canvas is enough for Kuraa's workspaces and keeps the component small.
+- **No local graph yet.** Obsidian's local graph (the open document's neighbours, to a depth) would be a panel beside a
+  document; a folder view shows a folder. Left for later, as is Animate.

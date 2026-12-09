@@ -7,7 +7,7 @@
 // system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { axesTokens, BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, holdUnreadable, isFontFile, sizeValue, THEME_SIZES, themeBaseProblem, themeDraftProblem, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeBase, type ThemeDraft, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { axesTokens, BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, holdUnreadable, isFontFile, sizeValue, THEME_SIZES, themeBaseProblem, themeFonts, themeDraftProblem, themeProblem, themeTokens, type FontFile, type NamedTheme, type Theme, type ThemeBase, type ThemeDraft, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { S } from './strings.js';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
@@ -436,7 +436,7 @@ export const pageScheme = (): 'light' | 'dark' => {
 function allTokens(theme: Theme, scheme: 'light' | 'dark'): Record<string, string> {
   const out: Record<string, string> = { 'color-scheme': scheme };
   for (const [k, value] of Object.entries(coloursOf(theme, scheme))) out[`--${k}`] = value;
-  for (const [k, value] of Object.entries({ ...DEFAULT_FONTS, ...theme.fonts })) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
+  for (const [k, value] of Object.entries(themeFonts(theme))) out[`--${k}`] = value;
   for (const [k, n] of Object.entries({ ...DEFAULT_SIZES, ...theme.sizes })) out[`--${k}`] = sizeValue(k as ThemeSize, n);
   // Its axes (0561), where it sets them; the page's own (style.css) for the rest.
   return { ...out, ...axesTokens(theme) };
@@ -483,8 +483,9 @@ export function shownTheme(): { scheme: 'light' | 'dark'; tokens: { [name: strin
   const theme = previewing?.theme ?? shown?.theme ?? { label: '' };
   const scheme = previewing?.scheme ?? pageScheme();
   const fonts = { ...DEFAULT_FONTS, ...(theme.fonts ?? {}) };
-  // The title's, the text's where the theme names none: a list, never the page's var().
-  fonts.title = theme.fonts?.title ?? fonts.serif;
+  // The title's: the text's where the theme names a face for it and none for the title (0566), else Kuraa Default's; a
+  // list, never the page's var().
+  fonts.title = theme.fonts?.title ?? (theme.fonts?.serif ? fonts.serif : DEFAULT_FONTS.title);
   return { scheme, tokens: { ...coloursOf(theme, scheme), ...fonts } };
 }
 

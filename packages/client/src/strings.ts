@@ -1901,7 +1901,8 @@ export const S = {
     kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',
     kuraaDraft: 'Kuraa Draft',
     kuraaDraftAbout: 'A document in IBM Plex Mono, a typewriter’s face: it reads as a draft, and asks for writing, not polish.',
-    ownAbout: 'A document in Literata, a serif made for long reading on screens.',
+    /** Kuraa Default's (0566): its faces. */
+    ownAbout: 'A document in Recursive, a little monospaced, its titles in Literata; the app in Inter.',
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',

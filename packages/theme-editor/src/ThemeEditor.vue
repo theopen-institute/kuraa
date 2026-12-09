@@ -10,7 +10,7 @@
 import { strToU8, zipSync } from 'fflate';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { droppedFiles, type PageDrag, type PickedFile, type PlatformFile, type ThemeEditorContext } from '@kuraa-writer/page-kit';
-import { BUNDLED_FACES, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, DEFAULT_WEIGHTS, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, axesValue, coloursOf, offeredRange, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceAxis, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { BUNDLED_FACES, DEFAULT_AXES, DEFAULT_COLOURS, DEFAULT_FONTS, FACE_FALLBACKS, DEFAULT_SIZES, DEFAULT_WEIGHTS, FONT_FILE_LIMITS, THEME_FONTS, THEME_SIZES, axesValue, coloursOf, offeredRange, fontNames, isFontFile, legibility, themeProblem, withFontFiles, type FaceAxis, type FaceKind, type ThemeColour, type ThemeFont, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { GROUPS, SIZE_GROUPS, changedFrom, draftOf, familiesOf, rebase, resetTo, fileName, fontFileFrom, fontsToAdd, isColour, isFont, isFontName, isSize, longHex, splitFaces, themeOf, themeText, unicodeRangeOf, withBroughtFirst, withoutFamily, type BroughtFamily, type Draft } from './model.js';
 import { readFont } from './read.js';
 import { Steps, historyKey } from './steps.js';
@@ -145,9 +145,12 @@ function leftColour(c: ThemeColour) {
 }
 
 // ── Fonts: by name, each shown in itself where it is a list of names.
-const fontShown = (f: ThemeFont) => {
+/** A title that follows the text's face (0566): the theme names one for its text and none for its title. */
+const titleAsText = () => !draft.fonts.title?.trim() && !!draft.fonts.serif?.trim();
+const fontShown = (f: ThemeFont): string => {
   const v = draft.fonts[f]?.trim();
-  return v && isFont(v) ? v : DEFAULT_FONTS[f];
+  if (v && isFont(v)) return v;
+  return f === 'title' && titleAsText() ? fontShown('serif') : DEFAULT_FONTS[f];
 };
 function setFont(f: ThemeFont, v: string) {
   if (v.trim()) draft.fonts[f] = v;
@@ -166,10 +169,10 @@ const familyNames = computed(() => families.value.map((x) => x.family));
 const BROUGHT = 'brought:';
 /** The font a list is in now, by the first name in it: a family brought, one of Kuraa's faces, or '' for another. */
 function faceShown(f: ThemeFont): string {
-  // A title the theme does not give: the text's.
-  if (f === 'title' && !draft.fonts.title?.trim()) return 'text';
-  // The app's own words the theme does not give: the system's (Kuraa's own, none of its faces).
-  if (f === 'font' && !draft.fonts.font?.trim()) return 'system';
+  // A title the theme does not give, where it gives the text's: the text's (0566; else Kuraa Default's, Literata).
+  if (f === 'title' && titleAsText()) return 'text';
+  // The app's own words in the system's face, written out (0566: given none, they are in Kuraa Default's, Inter).
+  if (f === 'font' && fontNames(draft.fonts.font ?? '')[0]?.toLowerCase() === 'system-ui') return 'system';
   const first = fontNames(fontShown(f))[0]?.toLowerCase();
   const family = f !== 'font' ? familyNames.value.find((x) => x.toLowerCase() === first) : undefined;
   if (family) return BROUGHT + family;
@@ -182,7 +185,7 @@ function faceShown(f: ThemeFont): string {
 const naming = reactive(new Set<ThemeFont>());
 const byName = (f: ThemeFont) => naming.has(f) || faceShown(f) === '';
 /** A list to put a brought font first in: the font's own, or (a title the theme does not give) the text's. */
-const listOf = (f: 'serif' | 'title' | 'mono') => draft.fonts[f] ?? (f === 'title' ? (draft.fonts.serif ?? DEFAULT_FONTS.serif) : DEFAULT_FONTS[f]);
+const listOf = (f: 'serif' | 'title' | 'mono') => draft.fonts[f] ?? (f === 'title' && titleAsText() ? draft.fonts.serif! : DEFAULT_FONTS[f]);
 function chooseFace(f: ThemeFont, id: string) {
   steps.apart();
   if (id === '') return void naming.add(f);
@@ -191,7 +194,14 @@ function chooseFace(f: ThemeFont, id: string) {
   const face = BUNDLED_FACES.find((x) => x.id === id);
   if (face?.preset) draft.axes[f] = { ...face.preset };
   else delete draft.axes[f];
-  if (id === 'text' || id === 'system') return setFont(f, '');
+  // The title as the text: none given, where the theme gives the text's; else the text's own written out, with its axes.
+  if (id === 'text') {
+    if (draft.fonts.serif?.trim()) return setFont(f, '');
+    if (DEFAULT_AXES.serif) draft.axes.title = Object.fromEntries(Object.entries(DEFAULT_AXES.serif).filter(([tag]) => tag !== 'wght'));
+    return setFont(f, DEFAULT_FONTS.serif);
+  }
+  // The system's face for the app's own words, written out (0566).
+  if (id === 'system') return setFont(f, FACE_FALLBACKS.sans);
   if (id.startsWith(BROUGHT) && f !== 'font') return setFont(f, withBroughtFirst(listOf(f), id.slice(BROUGHT.length), familyNames.value));
   if (face) setFont(f, face.stack);
 }
@@ -210,7 +220,12 @@ function resetFont(f: ThemeFont) {
 /** The face of Kuraa's chosen for a font, if any. */
 const faceFor = (f: ThemeFont) => BUNDLED_FACES.find((x) => x.id === faceShown(f));
 const axesFor = (f: ThemeFont): readonly FaceAxis[] => (faceFor(f)?.axes ?? []).filter((a) => a.tag !== 'wght' || f !== 'font');
-const axisDefault = (f: ThemeFont, tag: string): number => (tag === 'wght' && f !== 'font' ? DEFAULT_WEIGHTS[f] : BUNDLED_FACES.flatMap((x) => x.axes ?? []).find((a) => a.tag === tag)?.default ?? 0);
+/** An axis where the theme sets none: Kuraa Default's own face's setting where the font is left as its (0566), else the face's own. */
+const axisDefault = (f: ThemeFont, tag: string): number => {
+  const kuraas = !draft.fonts[f]?.trim() && !(f === 'title' && titleAsText()) ? DEFAULT_AXES[f]?.[tag] : undefined;
+  if (kuraas !== undefined) return kuraas;
+  return tag === 'wght' && f !== 'font' ? DEFAULT_WEIGHTS[f] : BUNDLED_FACES.flatMap((x) => x.axes ?? []).find((a) => a.tag === tag)?.default ?? 0;
+};
 /** An axis's value for a font: the theme's, else the face's own. */
 const axisOf = (f: ThemeFont, tag: string): number => draft.axes[f]?.[tag] ?? axisDefault(f, tag);
 function axisRange(f: ThemeFont, a: FaceAxis): [number, number] {
@@ -231,7 +246,8 @@ function setAxis(f: ThemeFont, tag: string, n: number | null) {
 }
 /** A font's sample drawn with its axes, as the page will draw it. */
 function sampleStyle(f: ThemeFont): Record<string, string> {
-  const { settings, weight } = axesValue(draft.axes[f]);
+  // Kuraa Default's own settings where the font is left as its (0566).
+  const { settings, weight } = axesValue(draft.axes[f] ?? (!draft.fonts[f]?.trim() && !(f === 'title' && titleAsText()) ? DEFAULT_AXES[f] : undefined));
   return { fontFamily: f === 'font' ? fontShown(f) : withFontFiles(fontShown(f), draft.fontFiles), fontVariationSettings: settings, fontWeight: String(f === 'font' ? 400 : weight ?? DEFAULT_WEIGHTS[f]) };
 }
 
@@ -670,7 +686,7 @@ function saveToFile() {
               :id="`te-font-${f}`"
               type="text"
               :value="draft.fonts[f] ?? ''"
-              :placeholder="f === 'title' ? S.titleAsText : DEFAULT_FONTS[f]"
+              :placeholder="f === 'title' && titleAsText() ? S.titleAsText : DEFAULT_FONTS[f]"
               spellcheck="false"
               maxlength="200"
               :aria-invalid="!!draft.fonts[f]?.trim() && !isFont(draft.fonts[f]!.trim())"

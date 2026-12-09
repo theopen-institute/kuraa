@@ -144,14 +144,16 @@ publisher's name (`acme.cloud`); Kuraa's own are single words. An example: [a fe
 A theme is a component with no code: a package whose manifest names only a `theme`, a JSON file of the app's
 colours (light and dark, `#rgb` or `#rrggbb`), fonts (by name, Kuraa's own among them: `Kuraa Face Plex Mono`, `Kuraa
 Face Literata` and the others of 0274, offered in the theme editor; the interface's, a document's text, its title and
-headings, and its code; a document's text is in Literata and its code in Plex Mono where a theme names none, 0558), a
+headings, and its code; where a theme names none, the interface is in Inter, a document's text in Recursive (a quarter
+monospaced, at weight 360), its title and headings in Literata and its code in Plex Mono, 0566; a theme naming a face
+for the text and none for the title has its title in the text's), a
 document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274; `doc-paragraph`, the space
 between its paragraphs, 0558), the settings of a variable face's axes for each font (`axes`: a face's own, such as
 Recursive's `CASL`, `CRSV` and `MONO`, and a document's weights, `wght`; Kuraa's faces include DM Mono, Recursive, Recursive
 Mono and Drafting Mono, whose axes the theme editor offers as sliders, [0561](../decisions/0561-recursive-drafting-mono-and-a-faces-axes.md)) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
 of them is kept with the theme, not loaded, 0556). It is checked to be
 only that, and legible (its text at least 7:1 on the page, 0558), before it is offered; everyone using the host chooses
-their own in Settings › You › Theme, beside **Kuraa Default** (Literata) and the two that come with it, **Kuraa Sans** (Inter) and
+their own in Settings › You › Theme, beside **Kuraa Default** (Recursive, its titles in Literata) and the two that come with it, **Kuraa Sans** (Inter) and
 **Kuraa Draft** (Plex Mono, a typewriter's page), where **Edit…** opens the theme editor (0212): on one of your own, that
 theme; on any other, which can't be changed, a theme of your own based on it, kept once you change something. The editor
 shows what the theme changes from the one it is based on, each value put back to that one's by **Reset** and all at once

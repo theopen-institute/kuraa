@@ -159,11 +159,12 @@ export const BUNDLED_FONTS: readonly string[] = [...new Set(BUNDLED_FACES.map((f
 const faceStack = (id: string): string => BUNDLED_FACES.find((f) => f.id === id)!.stack;
 
 /**
- * The app's own fonts (style.css): a document's text in Literata, a serif made for long reading on screens (0558); its
- * code in IBM Plex Mono; its title and headings in the text's (`var(--serif)`, which no theme may write: a theme gives
- * a list of fonts or nothing).
+ * The app's own fonts (style.css), Kuraa Default's (0566, the owner's "Demo"): the interface in Inter; a document's text
+ * in Recursive, a little monospaced (its settings DEFAULT_AXES'); its title and headings in Literata, a serif made for
+ * long reading on screens (0558); its code in IBM Plex Mono. A theme that names a face for a document's text and none
+ * for its title has its title in the text's (`var(--serif)`, which the page writes and no theme may: themeFonts).
  */
-export const DEFAULT_FONTS: Fonts = { font: FACE_FALLBACKS.sans, serif: faceStack('literata'), title: 'var(--serif)', mono: faceStack('mono') };
+export const DEFAULT_FONTS: Fonts = { font: faceStack('inter'), serif: faceStack('recursive-mono'), title: faceStack('literata'), mono: faceStack('mono') };
 
 /**
  * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px
@@ -218,6 +219,12 @@ export const THEME_AXES = {
 export const DEFAULT_WEIGHTS: Readonly<Record<Exclude<ThemeFont, 'font'>, number>> = { serif: 400, title: 700, mono: 400 };
 /** The axes set for each of the page's fonts, by tag. @since kuraa.theme 1.11 */
 export type Axes = Partial<Record<ThemeFont, Record<string, number>>>;
+/**
+ * Kuraa Default's settings of its faces' axes (0566, style.css): its text's Recursive at weight 360, a quarter
+ * monospaced, not casual, cursive in italics alone. A theme that names another face for its text and sets none is drawn
+ * in that face's own (axesTokens), at DEFAULT_WEIGHTS'.
+ */
+export const DEFAULT_AXES: Readonly<Axes> = { serif: { wght: 360, MONO: 0.25, CASL: 0, CRSV: 0.5 } };
 
 /**
  * The bounds a theme editor offers a size in (0558): its `offered`, where it has them, else all it may be.
@@ -568,22 +575,48 @@ export function axesValue(set: Record<string, number> | undefined): { settings: 
 }
 
 /**
- * The page's tokens for a theme's axes (0561): `--serif-axes`, `--serif-weight`… for those it sets. A title it names a
- * face for and sets no axes for is drawn as that face is: `--title-axes` follows the text's only where the title
- * follows the text's face (style.css).
+ * The page's tokens for a theme's axes (0561): `--serif-axes`, `--serif-weight`… for those it sets. A face it names and
+ * sets no axes for is drawn as that face is, at DEFAULT_WEIGHTS': not in Kuraa Default's settings of its own face (0566,
+ * DEFAULT_AXES). A title it names a face for and sets no axes for is drawn as that face is; a title that follows the
+ * text's face (it names one for the text and none for the title) takes the text's axes too.
  * @since kuraa.theme 1.11
  */
 export function axesTokens(theme: Theme): Record<string, string> {
   const out: Record<string, string> = {};
+  const named = (f: ThemeFont) => !!theme.fonts?.[f]?.trim();
   for (const f of THEME_FONTS) {
     const set = theme.axes?.[f];
-    if (!set) continue;
+    if (!set) {
+      if (named(f) && DEFAULT_AXES[f]) {
+        out[`--${f}-axes`] = 'normal';
+        if (f !== 'font') out[`--${f}-weight`] = String(DEFAULT_WEIGHTS[f]);
+      }
+      continue;
+    }
     const { settings, weight } = axesValue(set);
     out[`--${f}-axes`] = settings;
     if (weight !== null && f !== 'font') out[`--${f}-weight`] = String(weight);
   }
-  if (theme.fonts?.title?.trim() && !theme.axes?.title) out['--title-axes'] = 'normal';
+  if (!theme.axes?.title) {
+    if (named('title')) out['--title-axes'] = 'normal';
+    else if (named('serif')) out['--title-axes'] = 'var(--serif-axes)';
+  }
   return out;
+}
+
+/**
+ * A theme's fonts as the page draws them (0566): each it names, Kuraa Default's for the rest; its title the text's
+ * (`var(--serif)`) where it names a face for its text and none for its title, as a theme's title followed its text's
+ * before Kuraa Default's title had a face of its own.
+ */
+export function themeFonts(theme: Theme): Fonts {
+  const fonts: Fonts = { ...DEFAULT_FONTS };
+  for (const f of THEME_FONTS) {
+    const v = theme.fonts?.[f]?.trim();
+    if (v) fonts[f] = f === 'font' ? v : withFontFiles(v, theme.fontFiles);
+  }
+  if (theme.fonts?.serif?.trim() && !theme.fonts?.title?.trim()) fonts.title = 'var(--serif)';
+  return fonts;
 }
 
 /** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts, its sizes and its axes. */
@@ -591,6 +624,8 @@ export function themeTokens(theme: Theme, scheme: 'light' | 'dark'): Record<stri
   const out: Record<string, string> = {};
   for (const [k, value] of Object.entries(theme[scheme] ?? {})) out[`--${k}`] = value;
   for (const [k, value] of Object.entries(theme.fonts ?? {})) out[`--${k}`] = k === 'font' ? value : withFontFiles(value, theme.fontFiles);
+  // A title that follows the text's face (0566): the page's own title, Literata, is not the text's.
+  if (theme.fonts?.serif?.trim() && !theme.fonts?.title?.trim()) out['--title'] = 'var(--serif)';
   for (const [k, value] of Object.entries(theme.sizes ?? {})) out[`--${k}`] = sizeValue(k as ThemeSize | LegacySize, value);
   return { ...out, ...axesTokens(theme) };
 }

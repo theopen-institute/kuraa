@@ -62,7 +62,7 @@
       "theme.legend": "Theme",
       "theme.notAdded": "That theme was not added: {problem}.",
       "theme.own": "Kuraa Default",
-      "theme.ownAbout": "A document in Literata, a serif made for long reading on screens.",
+      "theme.ownAbout": "A document in Recursive, a little monospaced, its titles in Literata; the app in Inter.",
       "theme.remove": "Remove this theme…",
       "theme.removeAsk": "Remove the theme “{label}”? This can’t be undone, though a copy saved as a file can be opened again with Open a theme file….",
       "theme.removeOk": "Remove theme",

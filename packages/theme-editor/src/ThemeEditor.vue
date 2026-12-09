@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The theme editor (0212): a theme's name, then in three sections (0554) its fonts, its sizes and spacing, and its
+// The theme editor (0212): a theme's name, then in three sections (0555) its fonts, its sizes and spacing, and its
 // colours for light and for dark, grouped as people think of them; the app shown in it as it is made (ctx.preview),
 // in the scheme being edited; whether every pair the legibility check compares is readable, as it goes. Kept as one of the person's own as it changes (0405:
 // ctx.save, checked again by the core), with Undo, Redo and Revert, or saved as a file. A colour or a scheme left as
@@ -454,7 +454,7 @@ function saveToFile() {
       </label>
     </div>
 
-    <!-- In three sections (0554): the fonts, then sizes and spacing, then the colours, as a theme is made from its type out. -->
+    <!-- In three sections (0555): the fonts, then sizes and spacing, then the colours, as a theme is made from its type out. -->
     <section class="theme-editor-section" aria-labelledby="te-section-fonts" data-testid="theme-editor-section-fonts">
       <h3 id="te-section-fonts" class="theme-editor-heading">{{ S.sections.fonts }}</h3>
       <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-fonts">

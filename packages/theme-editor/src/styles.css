@@ -2,7 +2,7 @@
    feature-ui's common ones (`pref-group`, `menu-facts`, `menu-actions`). */
 .theme-editor-panel { display: grid; gap: var(--sp-10); min-width: 0; }
 .theme-editor-names { display: grid; gap: var(--sp-8); }
-/* Its three sections (0554), each under a heading a size above its groups' legends, with room above it. */
+/* Its three sections (0555), each under a heading a size above its groups' legends, with room above it. */
 .theme-editor-section { display: grid; gap: var(--sp-10); min-width: 0; margin-top: var(--sp-12); }
 .theme-editor-heading { margin: 0; font-size: var(--fs-18); font-weight: 600; }
 .theme-editor-field { display: grid; gap: var(--sp-3); font-size: var(--fs-13); }

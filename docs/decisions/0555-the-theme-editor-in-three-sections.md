@@ -1,4 +1,4 @@
-# 0554 · The theme editor in three sections
+# 0555 · The theme editor in three sections
 
 > Revises [0212](0212-theming.md)'s editor: its parts in three headed sections, fonts first and colours last.
 

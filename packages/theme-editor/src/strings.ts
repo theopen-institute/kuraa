@@ -10,7 +10,7 @@ export const S = messages('theme-editor', {
   scheme: 'Colours for',
   light: 'Light',
   dark: 'Dark',
-  // The editor's three sections (0554), in this order: what a theme is set in, how large and how spaced, its colours.
+  // The editor's three sections (0555), in this order: what a theme is set in, how large and how spaced, its colours.
   sections: { fonts: 'Fonts', sizes: 'Sizes and spacing', colours: 'Colours' } as Record<'fonts' | 'sizes' | 'colours', string>,
   schemeAbout: 'Colours you leave as Kuraa’s follow Kuraa’s, so a theme can change one scheme only.',
   groups: {

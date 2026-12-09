@@ -327,6 +327,57 @@ export function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCh
   }));
 }
 
+/**
+ * The colours a theme of one's own waits on (0559): a scheme's colours as last changed, kept beside the theme while
+ * they cannot be read, the last readable ones in use meanwhile. Each scheme given is its whole set, as the theme's.
+ */
+export interface ThemeDraft {
+  light?: Partial<Colours>;
+  dark?: Partial<Colours>;
+}
+
+/** What is wrong with a draft, as a draft (only colours, each a colour; not whether they can be read), or null. */
+export function themeDraftProblem(v: unknown): string | null {
+  if (!isObject(v)) return 'a draft is a JSON object: { "light": { … }, "dark": { … } }';
+  const extra = Object.keys(v).filter((k) => k !== 'light' && k !== 'dark');
+  if (extra.length || !Object.keys(v).length) return 'a draft has a light, a dark, or both, and nothing else';
+  for (const scheme of ['light', 'dark'] as const) {
+    const c = v[scheme];
+    if (c === undefined) continue;
+    if (!isObject(c)) return `a draft's ${scheme} is its colours: { "bg": "#ffffff", … }`;
+    for (const [k, value] of Object.entries(c)) {
+      if (!(THEME_COLOURS as readonly string[]).includes(k)) return `a draft's ${scheme} has no colour "${k}"`;
+      if (typeof value !== 'string' || !COLOUR.test(value)) return `a draft's ${scheme} "${k}" is a colour, #rgb or #rrggbb`;
+    }
+  }
+  return null;
+}
+
+/** A theme with the colours of its draft (0559) in place of its own, as it was last changed: for its editor. */
+export function withDraft(theme: Theme, draft: ThemeDraft | null | undefined): Theme {
+  if (!draft) return theme;
+  return { ...theme, ...(draft.light ? { light: draft.light } : {}), ...(draft.dark ? { dark: draft.dark } : {}) };
+}
+
+/**
+ * A theme as it is to be kept (0559): as it is, where the theme check takes it; else, where only its colours cannot be
+ * read, each such scheme's colours held back as a draft, the theme kept with those it had (`kept`, the version kept
+ * last; or the app's own), which can be. Null where more than its colours is wrong.
+ */
+export function holdUnreadable(theme: Theme, kept: Theme | null): { theme: Theme; draft: ThemeDraft | null } | null {
+  if (themeProblem(theme) === null) return { theme, draft: null };
+  const draft: ThemeDraft = {};
+  const usable: Theme = { ...theme };
+  for (const scheme of ['light', 'dark'] as const) {
+    if (!isObject(theme[scheme]) || legibility(theme, scheme).every((x) => x.ok)) continue;
+    draft[scheme] = theme[scheme];
+    if (kept?.[scheme] !== undefined && legibility(kept, scheme).every((x) => x.ok)) usable[scheme] = kept[scheme];
+    else delete usable[scheme];
+  }
+  if (!Object.keys(draft).length || themeDraftProblem(draft) !== null || themeProblem(usable) !== null) return null;
+  return { theme: usable, draft };
+}
+
 /** What is wrong with a theme, in words for the person adding it, or null. */
 export function themeProblem(v: unknown): string | null {
   if (!isObject(v)) return 'a theme is a JSON object: { "label": …, "light": { … }, "dark": { … }, "fonts": { … } }';

@@ -96,7 +96,7 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
   }
 });
 
-test('a theme made in the theme editor (0212, 0405): the app shown in it as it goes, saved as it changes once readable, undone, reverted, saved as a file', async ({ page }) => {
+test('a theme made in the theme editor (0212, 0405): the app shown in it as it goes, saved as it changes, a draft while too hard to read (0559), undone, reverted, saved as a file', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -132,10 +132,10 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     expect(await token(page, '--accent')).toBe('#7cc4ad');
     const muted = editor.getByTestId('theme-editor-hex-muted');
     await muted.fill('#333333');
-    // Too hard to read: said, pair by pair, and not saved until it is not; what was saved before, kept.
+    // Too hard to read: said, pair by pair; saved as a draft (0559), not in use until it can be read.
     await expect(editor.getByTestId('theme-editor-unreadable')).toContainText('Quieter text on Background');
-    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet: its dark "muted" (#333333) is too close to "bg"');
-    await expect(editor.getByTestId('theme-editor-problem')).toContainText('The version saved last is kept.');
+    await expect(editor.getByTestId('theme-editor-held')).toContainText('Saved as a draft, not in use until it can be read: its dark "muted" (#333333) is too close to "bg"');
+    await expect(editor.getByTestId('theme-editor-problem')).toHaveCount(0);
     await editor.getByTestId('theme-editor-reset-muted').click();
     await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
     await expect(muted).toHaveValue('');
@@ -293,7 +293,7 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, Lit
   }
 });
 
-test('Done with changes the theme editor cannot keep (0557): stays, says why by Done; fixed, said no more; discarded, the version saved last kept', async ({ page }) => {
+test('a theme too hard to read saved as a draft (0559): the readable colours kept in use, Done closes, Edit… resumes from the draft; made readable, the draft gone', async ({ page }) => {
   const hub = await withTheme();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -305,34 +305,42 @@ test('Done with changes the theme editor cannot keep (0557): stays, says why by 
     const editor = page.getByTestId('theme-editor');
     await editor.getByTestId('theme-editor-name').fill('Plum');
     await editor.getByTestId('theme-editor-hex-accent').fill('#7a1f5c');
-    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
-
-    // Too hard to read: not saved; Done stays, at You, saying why beside a way out.
     await editor.getByTestId('theme-editor-scheme-dark').click();
-    await editor.getByTestId('theme-editor-hex-muted').fill('#333333');
-    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet');
-    await page.getByTestId('settings-close').click();
-    const unsaved = page.getByTestId('settings-theme-unsaved');
-    await expect(unsaved).toContainText('Your latest changes to the theme are not saved: its dark "muted" (#333333) is too close to "bg"');
-    await expect(editor).toBeVisible();
-    await expect(page.getByTestId('settings-discard')).toBeVisible();
-    // Made readable: kept, and said no more.
-    await editor.getByTestId('theme-editor-hex-muted').fill('#a0a09a');
-    await expect(unsaved).toHaveCount(0);
-    const keptMuted = () => page.evaluate(() => (JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { dark?: Record<string, string> } }[])[0]?.theme.dark?.muted);
-    await expect.poll(keptMuted).toBe('#a0a09a');
+    const muted = editor.getByTestId('theme-editor-hex-muted');
+    await muted.fill('#a0a09a');
+    type Kept = { theme: { light?: Record<string, string>; dark?: Record<string, string> }; draft?: { dark?: Record<string, string> } };
+    const kept = () => page.evaluate(() => (JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as Kept[])[0]);
+    await expect.poll(async () => (await kept())?.theme.dark?.muted).toBe('#a0a09a');
 
-    // Unreadable again, and discarded: Settings closed, the version saved last kept.
-    await editor.getByTestId('theme-editor-hex-muted').fill('#333333');
-    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet');
+    // Too hard to read: saved as a draft; the theme in use keeps the colours it could read.
+    await muted.fill('#333333');
+    await expect(editor.getByTestId('theme-editor-held')).toContainText('Saved as a draft');
+    await expect.poll(async () => (await kept())?.draft?.dark?.muted).toBe('#333333');
+    expect((await kept())?.theme.dark?.muted).toBe('#a0a09a');
+    expect((await kept())?.theme.light?.accent).toBe('#7a1f5c');
+
+    // Done: Settings closes, nothing to warn of.
     await page.getByTestId('settings-close').click();
-    await expect(unsaved).toBeVisible();
-    await page.getByTestId('settings-discard').click();
     await expect(editor).toBeHidden();
-    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { label: string; light?: Record<string, string>; dark?: Record<string, string> } }[]);
-    expect(kept.map((t) => t.theme.label)).toEqual(['Plum']);
-    expect(kept[0]!.theme.light?.accent).toBe('#7a1f5c');
-    expect(kept[0]!.theme.dark?.muted).toBe('#a0a09a');
+    await expect(page.getByTestId('settings-theme-unsaved')).toHaveCount(0);
+
+    // The theme says it has a draft; Edit… resumes from it.
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    const theme = page.getByTestId('settings-theme');
+    await expect(theme.getByTestId('theme-draft')).toContainText('Its latest colours are kept as a draft, not in use until they can be read: its dark "muted" (#333333)');
+    await theme.getByTestId('theme-edit').click();
+    await editor.getByTestId('theme-editor-scheme-dark').click();
+    await expect(muted).toHaveValue('#333333');
+    await expect(editor.getByTestId('theme-editor-held')).toBeVisible();
+
+    // Made readable: in use, the draft gone.
+    await muted.fill('#b0b0aa');
+    await expect(editor.getByTestId('theme-editor-held')).toHaveCount(0);
+    await expect.poll(async () => (await kept())?.theme.dark?.muted).toBe('#b0b0aa');
+    expect((await kept())?.draft).toBeUndefined();
+    await page.getByTestId('subpanel-back').click();
+    await expect(theme.getByTestId('theme-draft')).toHaveCount(0);
   } finally {
     await hub.close();
   }

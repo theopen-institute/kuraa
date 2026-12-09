@@ -258,14 +258,23 @@ function showMarks(on: boolean) {
 const checks = computed(() => legibility(theme.value, scheme.value));
 const colours = computed(() => coloursOf(theme.value, scheme.value));
 const unreadable = computed(() => checks.value.filter((x) => !x.ok));
-/** Why it cannot be kept (the core's check, the same any theme passes): null where it can. */
+/**
+ * Why it cannot be in use (the core's check, the same any theme passes): null where it can. Kept all the same where
+ * only its colours cannot be read (0559): those held back as its draft, the app in the colours it could read meanwhile.
+ */
 const problem = computed(() => themeProblem(theme.value));
+/** Why the last save was refused, where it was (the theme's store not reached, say): tried again after a while. */
 const saveProblem = ref<string | null>(null);
 
-// ── Saved as it changes (0405): a moment after the last change, once it can be kept; at once as the editor is left
-// (Done, the way back, Settings closed) or the page goes. Nothing is kept until something is changed, so a theme not
-// of one's own becomes one only then. One save at a time, so a theme made anew is made once.
+// ── Saved as it changes (0405): a moment after the last change, whatever it is (0559: colours that cannot be read held
+// back by the core as a draft); at once as the editor is left (Done, the way back, Settings closed) or the page goes.
+// Nothing is kept until something is changed, so a theme not of one's own becomes one only then. One save at a time,
+// so a theme made anew is made once. A save refused but for the check is tried again after a while.
 const SETTLE_MS = 400;
+const RETRY_MS = 3000;
+let retry: ReturnType<typeof setTimeout> | null = null;
+/** The editor left: nothing tried again after. */
+let left = false;
 /** What was last kept (at first, what it started from): its theme as written, and its fonts' bytes. */
 let keptText = '';
 let keptFonts: ArrayBuffer[] = [];
@@ -288,7 +297,7 @@ let made = false;
 function wanted(): 'save' | 'forget' | null {
   if (!fontsReady.value) return null;
   if (!props.ctx.start.own && atStart()) return made ? 'forget' : null;
-  return problem.value || !differs() ? null : 'save';
+  return differs() ? 'save' : null;
 }
 
 async function keep(): Promise<void> {
@@ -310,6 +319,8 @@ async function keep(): Promise<void> {
     const r = await props.ctx.save(t, fonts);
     if ('problem' in r) {
       saveProblem.value = r.problem;
+      // Not the check's word (which a change answers): the store not reached, say. Tried again while open.
+      if (r.problem !== themeProblem(t) && !left) retry = setTimeout(() => ((retry = null), settle()), RETRY_MS);
       return;
     }
     keptText = themeText(t);
@@ -323,6 +334,8 @@ async function keep(): Promise<void> {
 function settle() {
   if (timer) clearTimeout(timer);
   timer = null;
+  if (retry) clearTimeout(retry);
+  retry = null;
   if (!wanted()) {
     pending.value = !!running;
     return;
@@ -333,11 +346,13 @@ function settle() {
     void keep().finally(() => (pending.value = !!timer || !!running));
   }, SETTLE_MS);
 }
-/** What waits, saved now. */
+/** What waits (or waits to be tried again), saved now. */
 function flush() {
-  if (!timer) return;
-  clearTimeout(timer);
+  if (!timer && !retry) return;
+  if (timer) clearTimeout(timer);
+  if (retry) clearTimeout(retry);
   timer = null;
+  retry = null;
   void keep();
 }
 
@@ -358,7 +373,13 @@ function stepsChanged() {
  * Changes it cannot keep, and why: what "Not saved yet" says below. The core told as it changes, so that Settings' Done
  * says so rather than leaving without them (0557); none once the editor is gone.
  */
-const unsavedWhy = computed(() => saveProblem.value ?? (problem.value && canRevert.value ? problem.value : null));
+const unsavedWhy = computed(() => saveProblem.value);
+/**
+ * Why what is shown is not in use (0559): a scheme too hard to read, kept as a draft as it changes, said so. Not for a
+ * theme refused for anything else, which is not saved at all (a new theme before its first colour, say).
+ */
+const hardToRead = computed(() => (['light', 'dark'] as const).some((s) => theme.value[s] !== undefined && legibility(theme.value, s).some((x) => !x.ok)));
+const heldWhy = computed(() => (saveProblem.value || !hardToRead.value ? null : problem.value));
 watch(unsavedWhy, (why) => props.ctx.unsaved?.(why), { immediate: true });
 onBeforeUnmount(() => props.ctx.unsaved?.(null));
 /** A state shown again: the draft and its fonts as they were, what was half typed forgotten. */
@@ -432,6 +453,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('pagehide', flush);
   flush();
+  left = true;
 });
 
 /**
@@ -647,8 +669,9 @@ function saveToFile() {
       </fieldset>
     </section>
 
-    <!-- What it starts from is not said to be wrong (a new theme gives nothing yet): only once something is changed. -->
+    <!-- A save refused, and why; else colours that cannot be read, kept as a draft (0559), as from a draft it starts from. -->
     <p v-if="unsavedWhy" class="theme-editor-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(unsavedWhy, saved || !!ctx.start.own) }}</p>
+    <p v-else-if="heldWhy" class="theme-editor-warn" role="status" data-testid="theme-editor-held">{{ S.held(heldWhy) }}</p>
     <p v-else class="menu-facts theme-editor-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : saved ? S.saved : S.asYouGo }}</p>
     <div class="menu-actions">
       <button type="button" :disabled="!canUndo" :title="S.undoAbout" data-testid="theme-editor-undo" @click="undo">{{ S.undo }}</button>

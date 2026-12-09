@@ -3,7 +3,8 @@
 import type { Acknowledgment } from '@kuraa-writer/kernel';
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import type { ImportStanding, YouSettings } from './apiTypes.js';
-import type { NamedTheme, Theme } from '@kuraa-writer/theme-kit';
+import type { Theme, ThemeDraft } from '@kuraa-writer/theme-kit';
+import type { OwnTheme } from './theme.js';
 import { ApiError, HostApi } from './hostApi.js';
 
 /** A workspace of a hub (a host holding many; see the host's hub.ts). */
@@ -509,24 +510,24 @@ export class HubApi extends HostApi {
     await this.json(`/hub/api/servers/${key}/add/${encodeURIComponent(workspace)}`, { method: 'POST' });
   }
   /** Your own themes, kept with your settings (0471, step 5). */
-  yourThemes(): Promise<NamedTheme[]> {
-    return this.json<{ themes: NamedTheme[] }>('/hub/api/you/themes').then((r) => r.themes);
+  yourThemes(): Promise<OwnTheme[]> {
+    return this.json<{ themes: OwnTheme[] }>('/hub/api/you/themes').then((r) => r.themes);
   }
 
-  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has); your themes now. */
-  saveYourTheme(id: string, theme: Theme, fonts: ArrayBuffer[] | null): Promise<NamedTheme[]> {
+  /** One of your themes kept, with its fonts in its `fontFiles`' order (null: those it has) and the colours it waits on (0559); your themes now. */
+  saveYourTheme(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null = null): Promise<OwnTheme[]> {
     const base64 = (b: ArrayBuffer) => {
       const bytes = new Uint8Array(b);
       let s = '';
       for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       return btoa(s);
     };
-    return this.json<{ themes: NamedTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ theme, ...(fonts ? { fonts: fonts.map(base64) } : {}) }) }).then((r) => r.themes);
+    return this.json<{ themes: OwnTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ theme, ...(fonts ? { fonts: fonts.map(base64) } : {}), ...(draft ? { draft } : {}) }) }).then((r) => r.themes);
   }
 
   /** One of your themes taken away, with its fonts; your themes now. */
-  removeYourTheme(id: string): Promise<NamedTheme[]> {
-    return this.json<{ themes: NamedTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => r.themes);
+  removeYourTheme(id: string): Promise<OwnTheme[]> {
+    return this.json<{ themes: OwnTheme[] }>(`/hub/api/you/themes/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => r.themes);
   }
 
   /** A font one of your themes brings, by its file. */

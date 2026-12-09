@@ -288,6 +288,27 @@ interface LegibilityCheck {
  * for an editor to show as it goes (0212). `themeProblem` refuses a theme where one is not ok.
  */
 declare function legibility(theme: Theme, scheme: 'light' | 'dark'): LegibilityCheck[];
+/**
+ * The colours a theme of one's own waits on (0559): a scheme's colours as last changed, kept beside the theme while
+ * they cannot be read, the last readable ones in use meanwhile. Each scheme given is its whole set, as the theme's.
+ */
+interface ThemeDraft {
+    light?: Partial<Colours>;
+    dark?: Partial<Colours>;
+}
+/** What is wrong with a draft, as a draft (only colours, each a colour; not whether they can be read), or null. */
+declare function themeDraftProblem(v: unknown): string | null;
+/** A theme with the colours of its draft (0559) in place of its own, as it was last changed: for its editor. */
+declare function withDraft(theme: Theme, draft: ThemeDraft | null | undefined): Theme;
+/**
+ * A theme as it is to be kept (0559): as it is, where the theme check takes it; else, where only its colours cannot be
+ * read, each such scheme's colours held back as a draft, the theme kept with those it had (`kept`, the version kept
+ * last; or the app's own), which can be. Null where more than its colours is wrong.
+ */
+declare function holdUnreadable(theme: Theme, kept: Theme | null): {
+    theme: Theme;
+    draft: ThemeDraft | null;
+} | null;
 /** What is wrong with a theme, in words for the person adding it, or null. */
 declare function themeProblem(v: unknown): string | null;
 /** The page's tokens a theme sets in a scheme, by their names in CSS (`--bg`): its colours there, its fonts and its sizes. */
@@ -306,5 +327,5 @@ interface NamedStyle {
     description?: string;
 }
 
-export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, isFontFile, isWoff2, legibility, offeredRange, sizeValue, themeProblem, themeTokens, withFontFiles };
-export type { BundledFace, Colours, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeFont, ThemeMarks, ThemeSize };
+export { BUNDLED_FACES, BUNDLED_FONTS, DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, FACE_FALLBACKS, FONT_FILE_LIMITS, LEGACY_SIZES, POINTS, SERVED, STYLE_API_MINOR, STYLE_API_VERSION, STYLE_LIMIT, TEXT_COLOURS, THEME_API_MINOR, THEME_API_VERSION, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES, TRANSLATIONS, UNICODE_RANGES, coloursOf, contrast, fontFileFamily, fontFormat, fontNames, fontType, holdUnreadable, isFontFile, isWoff2, legibility, offeredRange, sizeValue, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles };
+export type { BundledFace, Colours, FaceKind, FontFile, Fonts, LegacySize, LegibilityCheck, NamedStyle, NamedTheme, Sizes, Theme, ThemeColour, ThemeDraft, ThemeFont, ThemeMarks, ThemeSize };

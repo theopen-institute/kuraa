@@ -46,7 +46,8 @@ onMounted(() => {
     preview: (theme, scheme, fonts) => previewTheme(theme, scheme, fonts),
     save: async (theme, fonts = []) => {
       if (removed) return { problem: S.theme.removed };
-      const r = await saveOwnTheme(copy(theme), own.value, fonts, sameFonts(fonts, keptFonts));
+      // Kept whatever its colours (0559): those that cannot be read held back as its draft, the theme in use without them.
+      const r = await saveOwnTheme(copy(theme), own.value, fonts, sameFonts(fonts, keptFonts), true);
       if ('problem' in r) return r;
       if (removed) {
         removeOwnTheme(r.id);
@@ -54,7 +55,7 @@ onMounted(() => {
       }
       own.value = r.id;
       keptFonts = fonts;
-      return { id: r.id };
+      return r.held ? { id: r.id, held: r.held } : { id: r.id };
     },
     forget: () => {
       // Only a theme made here: one it started from stays, whatever it is changed back to.

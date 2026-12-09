@@ -149,7 +149,7 @@ export function plain(s: string): string {
     .trim();
 }
 
-/** A finding of a document's shape (0584), as the dashboard is given it: what it is, in words, and what it is about. */
+/** A finding of a document's shape (0586), as the dashboard is given it: what it is, in words, and what it is about. */
 export interface ShapeFindingSaid {
   code: string;
   says: string;
@@ -159,7 +159,7 @@ export interface ShapeFindingSaid {
 }
 
 /**
- * What a concept map says in its three sections, from what its shape matched (0584: Khaani's `khaani.concept-map`,
+ * What a concept map says in its three sections, from what its shape matched (0586: Khaani's `khaani.concept-map`,
  * ./shapes.ts): each category and its locations, each claim, each plan and whether it is done, and the sections it has
  * no heading for. A location is an item of a list under Observations (in a category: under a heading inside it).
  */
@@ -224,7 +224,7 @@ export interface KhaaniDocument {
   code: string | null;
   /** A concept map's sections. */
   map: ConceptMap | null;
-  /** What does not fit its kind's shape (0584: ./shapes.ts), in words for people. */
+  /** What does not fit its kind's shape (0586: ./shapes.ts), in words for people. */
   findings?: ShapeFindingSaid[];
   /** When it last changed (ISO 8601, UTC): its last commit, or now where it is changed and not committed yet; null where the history does not say. */
   changed?: string | null;
@@ -299,7 +299,7 @@ export function workflow(documents: KhaaniDocument[]): { documents: KhaaniDocume
       }
       for (const n of m.nextSteps) if (!n.done) open(d, `plan-${n.text}`, 'Open the map', `${d.title}: ${n.text}`);
     }
-    // What does not fit its kind's shape (0584), but what the steps above already say: a section missing, a map's code
+    // What does not fit its kind's shape (0586), but what the steps above already say: a section missing, a map's code
     // (the project's codes' steps), a reading response's source.
     for (const f of d.findings ?? []) {
       if (f.field === 'code' || f.field === 'source' || (f.code === 'part-missing' && (SECTIONS as readonly string[]).includes(f.part ?? ''))) continue;

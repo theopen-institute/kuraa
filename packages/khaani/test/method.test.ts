@@ -5,7 +5,7 @@ import { checkShape } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { SHAPES } from '../src/shapes.js';
 
-/** A concept map's body read as the host reads it: through its shape (0584), over Pandoc's tree. */
+/** A concept map's body read as the host reads it: through its shape (0586), over Pandoc's tree. */
 const readConceptMap = (body: string) => conceptMapFrom(checkShape(SHAPES['concept-map'], { doc: md.parse(body).doc, semantics: md.semantics!, fields: {} }));
 
 const doc = (o: Partial<KhaaniDocument> & Pick<KhaaniDocument, 'path' | 'kind'>): KhaaniDocument => ({

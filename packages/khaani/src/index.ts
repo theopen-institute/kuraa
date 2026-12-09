@@ -48,7 +48,7 @@ interface Read {
   body: string;
   /** Its words, as its type counts them (nought for a type without prose). */
   words: number;
-  /** Its text, and its type: read again by its kind's shape (0584). */
+  /** Its text, and its type: read again by its kind's shape (0586). */
   text: string;
   type: DocumentType;
 }
@@ -113,7 +113,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
   }
   const known = new Set(all.map((r) => r.path));
   const kindOf = new Map(all.map((r) => [r.path, r.fields[KIND_FIELD]]));
-  // A link's document, by its id or a path written by hand, and its kind's shape (0584): null where it is not in the project.
+  // A link's document, by its id or a path written by hand, and its kind's shape (0586): null where it is not in the project.
   const lookup = (target: string) => {
     const id = documentIdOf(target);
     const p = id ? byId.get(id) : known.has(target) ? target : undefined;
@@ -138,7 +138,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       if (p && p !== r.path && !from.includes(p)) from.push(p);
       else if (!p) fromMissing++;
     }
-    // Its kind's shape (0584): a concept map's sections read from what it matched, and what does not fit, said.
+    // Its kind's shape (0586): a concept map's sections read from what it matched, and what does not fit, said.
     const shape = SHAPES[kind];
     const checked = checkShape(shape, {
       doc: readsBody(shape) ? r.type.parse(r.text).doc : r.type.schema.topNodeType.createAndFill()!,

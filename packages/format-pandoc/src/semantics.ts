@@ -1,6 +1,6 @@
 // What a Pandoc document's nodes mean (0428 §3, format 3.4: `DocumentType.semantics`), for what reads documents of
 // any type without knowing Pandoc's node names: its headings, links, links to documents, images, footnotes, code and
-// line breaks, paragraphs, lists, quotes, tables, divs and spans (0584), and the nodes made in its schema (0428 §3: what the type's `outline`, `links` and 0002's hints said
+// line breaks, paragraphs, lists, quotes, tables, divs and spans (0586), and the nodes made in its schema (0428 §3: what the type's `outline`, `links` and 0002's hints said
 // before format 4.0, which took them away).
 import type { Mark, Node as PMNode, Schema } from 'prosemirror-model';
 import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/format-kit';
@@ -33,7 +33,7 @@ export function pandocLinks(node: PMNode): string[] {
   return out;
 }
 
-/** A div's or a span's attributes as written (`{#id .class key=value}`, or a div's bare word), as shapes read them (0584). */
+/** A div's or a span's attributes as written (`{#id .class key=value}`, or a div's bare word), as shapes read them (0586). */
 function attributesOf(raw: string): NodeAttributes {
   const a = parseAttrs(raw);
   return { id: a.id || null, classes: a.classes, attributes: Object.fromEntries(a.kv) };

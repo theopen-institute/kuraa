@@ -9,7 +9,7 @@
 //   would then carry (the second core review's §4). A file a schema passes may still be refused; one it refuses
 //   always is.
 // - A workspace's .kuraa/features.json: each feature's `on` and its settings, by its id, as the host reads it.
-// - A shape (0584): what a kind of document must hold, as format-kit's `readShape` takes it, checked there by hand.
+// - A shape (0586): what a kind of document must hold, as format-kit's `readShape` takes it, checked there by hand.
 import { FEATURE_ID, SLOTS_KEY, WORKSPACE_SLOTS } from '@kuraa-writer/feature-kit';
 import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_AXES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa-writer/theme-kit';
 import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa-writer/language-kit';
@@ -157,7 +157,7 @@ export function workspaceFeaturesJsonSchema(): Record<string, unknown> {
 }
 
 /**
- * A shape (0584): what a kind of document must hold, as `readShape` (format-kit's shapes) takes it. Its content
+ * A shape (0586): what a kind of document must hold, as `readShape` (format-kit's shapes) takes it. Its content
  * expressions are strings the checker reads; a schema can say only that they are strings.
  */
 export function shapeJsonSchema(): Record<string, unknown> {

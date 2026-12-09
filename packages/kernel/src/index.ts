@@ -88,7 +88,7 @@ export interface DocumentSemantics {
   code?(node: Node): { language: string | null; run?: { engine: string; label: string | null; options: string; raw: string } } | null;
   /** A line break within a paragraph. */
   lineBreak?(node: Node): boolean;
-  /** A paragraph (0584: what shapes read). @since kuraa.format 4.4 */
+  /** A paragraph (0586: what shapes read). @since kuraa.format 4.4 */
   paragraph?(node: Node): boolean;
   /** A list: numbered or not. Its items are its children that `item` says are items. @since kuraa.format 4.4 */
   list?(node: Node): { ordered: boolean } | null;

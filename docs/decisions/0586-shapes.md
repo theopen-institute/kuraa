@@ -1,4 +1,4 @@
-# 0584 · Shapes: what a kind of document must hold, said over what its parts mean
+# 0586 · Shapes: what a kind of document must hold, said over what its parts mean
 
 Adds a layer between the formats and the components: **a shape**, data that says what a kind of document must
 hold (header fields of given types, parts in a given order, what each part may contain, fields in its body and parts

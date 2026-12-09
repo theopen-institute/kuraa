@@ -1,4 +1,4 @@
-// Shapes (0584) read over Pandoc's Markdown: format-kit's checker (`@kuraa-writer/format-kit/shapes`) given Pandoc's
+// Shapes (0586) read over Pandoc's Markdown: format-kit's checker (`@kuraa-writer/format-kit/shapes`) given Pandoc's
 // trees and semantics. A concept map's three sections and its locations; a field memo's Observation; a questionnaire's
 // fixed words and typed answers; and the alignment's one finding for one thing out of place.
 import { describe, expect, it } from 'vitest';

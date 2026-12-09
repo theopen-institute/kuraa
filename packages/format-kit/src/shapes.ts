@@ -1,4 +1,4 @@
-// Shapes (docs/decisions/0584-shapes.md): what a kind of document must hold, said as data over what its parts mean
+// Shapes (docs/decisions/0586-shapes.md): what a kind of document must hold, said as data over what its parts mean
 // (`DocumentSemantics`), never over a format's syntax. A shape is read from what its author wrote (`readShape`: a YAML
 // file's value, checked here by hand as a theme is, its JSON Schema made beside the others, 0344), said to apply to a
 // document (`appliesTo`), and checked against a document's tree (`checkShape`): what each of its parts matched, and what
@@ -9,7 +9,7 @@
 //   version: 1                        said in every finding
 //   name: Concept map                 what people call a document of it
 //   applies: { field: khaani, is: concept-map }   or { folder: … }, { type: … }; or a list of them (any one)
-//   guard: headings                   how firmly the editor keeps it (0584 §7): none, headings, parts (default), content
+//   guard: headings                   how firmly the editor keeps it (0586 §7): none, headings, parts (default), content
 //   fields:                           its header's fields, by name
 //     code: { type: code, required: true }
 //   body: section(observations) any*  a content expression over the document's blocks (below)
@@ -97,7 +97,7 @@ export interface Shape {
   name: string;
   applies: ShapeApplies[];
   guard: ShapeGuard;
-  /** The shape it starts from (0584 §3), as written; read in step 4. */
+  /** The shape it starts from (0586 §3), as written; read in step 4. */
   extends: string | null;
   fields: ShapeField[];
   body: ShapeExpr;
@@ -469,7 +469,7 @@ export type ShapeFindingCode =
   | 'part-changed'
   | 'item-start';
 
-/** A repair the editor can offer for a finding (0584 §5, step 3). */
+/** A repair the editor can offer for a finding (0586 §5, step 3). */
 export type ShapeRepair =
   | { t: 'add-section'; part: string; heading: string; level: number; at: number }
   | { t: 'set-field'; field: string }

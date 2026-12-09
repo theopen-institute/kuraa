@@ -140,7 +140,7 @@ interface Shape {
     name: string;
     applies: ShapeApplies[];
     guard: ShapeGuard;
-    /** The shape it starts from (0584 §3), as written; read in step 4. */
+    /** The shape it starts from (0586 §3), as written; read in step 4. */
     extends: string | null;
     fields: ShapeField[];
     body: ShapeExpr;
@@ -180,7 +180,7 @@ interface ShapeMatch {
     children: ShapeMatch[];
 }
 type ShapeFindingCode = 'field-missing' | 'field-value' | 'link-missing' | 'link-shape' | 'part-missing' | 'part-unexpected' | 'part-out-of-order' | 'part-changed' | 'item-start';
-/** A repair the editor can offer for a finding (0584 §5, step 3). */
+/** A repair the editor can offer for a finding (0586 §5, step 3). */
 type ShapeRepair = {
     t: 'add-section';
     part: string;

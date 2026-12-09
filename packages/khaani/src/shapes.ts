@@ -1,7 +1,7 @@
-// Kuraa Khaani's six kinds of writing as shapes (docs/decisions/0584-shapes.md): what a document of each must hold,
+// Kuraa Khaani's six kinds of writing as shapes (docs/decisions/0586-shapes.md): what a document of each must hold,
 // checked by format-kit's checker. Each guards only its headings (the owner: "requiring just headings is fine for now,
 // for the six types specifically"); what else does not fit is said, never refused. Links name whole documents for now.
-// Written as the YAML of the files they will be when components ship shapes (0584 §9, step 2).
+// Written as the YAML of the files they will be when components ship shapes (0586 §9, step 2).
 import { parse } from 'yaml';
 import { readShape, type Shape } from '@kuraa-writer/format-kit/shapes';
 import { KIND, KINDS, type Kind } from './method.js';

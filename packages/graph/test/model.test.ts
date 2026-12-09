@@ -1,8 +1,8 @@
 // What the graph draws (0572): the graph of links and the graph of codes, as the filters and the folder shown make them.
 import { describe, expect, it } from 'vitest';
 import { graphOf } from '../src/index.js';
-import { codesGraph, groupColour, linksGraph, matches, type Coding, type Filters, type Workspace } from '../src/model.js';
-import { defaults, readView } from '../src/settings.js';
+import { codesGraph, groupColour, linksGraph, localGraph, matches, type Around, type Coding, type Filters, type GraphNode, type Workspace } from '../src/model.js';
+import { defaults, LOCAL, localWhich, readView, viewOf, withLocalWhich, withView } from '../src/settings.js';
 
 const LINKS: Filters = defaults('links').filters;
 const CODES: Filters = defaults('codes').filters;
@@ -116,8 +116,62 @@ describe('the graph of codes', () => {
     expect(ids(codesGraph(ws, coding, { ...CODES, tree: false, search: 'path:notes' }))).toEqual(['code:k1', 'code:k3', 'notes/c.md']);
   });
 
+  it('shows a document’s codes, and the other documents coded with them, around it', () => {
+    const g = localGraph(codesGraph(ws, coding, { ...CODES, tree: false }), { id: 'a.md', kind: 'document', label: 'Alpha', path: 'a.md', color: null, weight: 0 }, { depth: 2, incoming: false, outgoing: false, neighbours: false });
+    expect(ids(g)).toEqual(['a.md', 'code:k1', 'code:k2', 'code:k3', 'notes/c.md']);
+    expect(g.links.filter((l) => l.source === 'notes/c.md').map((l) => l.target).sort()).toEqual(['code:k1', 'code:k3']);
+  });
+
   it('shows a folder’s codings alone', () => {
     expect(ids(codesGraph(ws, coding, { ...CODES, tree: false }, { folder: 'notes', selection: null }))).toEqual(['code:k1', 'code:k3', 'notes/c.md']);
+  });
+});
+
+describe('the local graph', () => {
+  // w → x → y → z; x → v → y; alone links with nothing.
+  const chain: Workspace = {
+    documents: ['x', 'y', 'z', 'w', 'v', 'alone'].map((d) => ({ path: `${d}.md`, title: d.toUpperCase() })),
+    links: [
+      { from: 'x.md', to: 'y.md' },
+      { from: 'y.md', to: 'z.md' },
+      { from: 'w.md', to: 'x.md' },
+      { from: 'x.md', to: 'v.md' },
+      { from: 'v.md', to: 'y.md' },
+    ],
+    files: ['x.md', 'y.md', 'z.md', 'w.md', 'v.md', 'alone.md'],
+  };
+  const whole = linksGraph(chain, null, { ...LINKS, orphans: true });
+  const node = (path: string): GraphNode => ({ id: path, kind: 'document', label: path, path, color: null, weight: 0 });
+  const around = (o: Partial<Around> = {}): Around => ({ depth: 1, incoming: true, outgoing: true, neighbours: false, ...o });
+  const pairs = (g: { links: { source: string; target: string }[] }) => g.links.map((l) => `${l.source}>${l.target}`).sort();
+
+  it('shows a document and what it links with, by the links it was reached by', () => {
+    const g = localGraph(whole, node('x.md'), around());
+    expect(ids(g)).toEqual(['v.md', 'w.md', 'x.md', 'y.md']);
+    expect(pairs(g)).toEqual(['w.md>x.md', 'x.md>v.md', 'x.md>y.md']);
+    // Each keeps its size in the whole graph.
+    expect(weight(g, 'y.md')).toBe(3);
+  });
+
+  it('draws the links between its neighbours too, where asked', () => {
+    expect(pairs(localGraph(whole, node('x.md'), around({ neighbours: true })))).toEqual(['v.md>y.md', 'w.md>x.md', 'x.md>v.md', 'x.md>y.md']);
+  });
+
+  it('follows links out of it, or into it, as asked', () => {
+    expect(ids(localGraph(whole, node('x.md'), around({ incoming: false })))).toEqual(['v.md', 'x.md', 'y.md']);
+    expect(ids(localGraph(whole, node('x.md'), around({ outgoing: false })))).toEqual(['w.md', 'x.md']);
+  });
+
+  it('reaches further with depth, and keeps the document through a search', () => {
+    const g = localGraph(whole, node('x.md'), around({ depth: 2 }));
+    expect(ids(g)).toEqual(['v.md', 'w.md', 'x.md', 'y.md', 'z.md']);
+    expect(pairs(g)).toContain('y.md>z.md');
+    expect(ids(localGraph(whole, node('x.md'), around({ depth: 2 }), 'Z'))).toEqual(['x.md', 'z.md']);
+  });
+
+  it('shows a document alone where nothing links with it, or the graph has it not', () => {
+    expect(localGraph(whole, node('alone.md'), around())).toEqual({ nodes: [{ ...whole.nodes.find((n) => n.id === 'alone.md')! }], links: [] });
+    expect(localGraph(whole, node('elsewhere.md'), around())).toEqual({ nodes: [node('elsewhere.md')], links: [] });
   });
 });
 
@@ -151,5 +205,19 @@ describe('groups and settings', () => {
     expect(v.display.nodeSize).toBe(3);
     expect(v.groups).toEqual([{ query: 'x', color: '#8a7cf6' }]);
     expect(v.open).toEqual(['forces']);
+  });
+
+  it('keeps the local graph’s apart, with its own defaults, and which graph it shows', () => {
+    const local = readView(undefined, 'codes', true);
+    expect(local.around).toEqual({ depth: 2, incoming: true, outgoing: true, neighbours: false });
+    expect(local.filters.tree).toBe(false);
+    expect(readView({ around: { depth: 9 } }, 'links', true).around.depth).toBe(5);
+    expect(readView({ around: { depth: 2.6, incoming: 'no' } }, 'links', true).around).toMatchObject({ depth: 3, incoming: true });
+    let yours = withView({}, LOCAL, 'links', { ...defaults('links', true), around: { ...defaults('links', true).around, depth: 4 } });
+    yours = withLocalWhich(yours, 'codes');
+    expect(localWhich(yours)).toBe('codes');
+    expect(viewOf(yours, LOCAL, 'links').around.depth).toBe(4);
+    expect(viewOf(yours, LOCAL, 'codes').around.depth).toBe(2);
+    expect(localWhich({})).toBe('links');
   });
 });

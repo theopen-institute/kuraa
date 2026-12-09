@@ -25,7 +25,7 @@
 
 /* The settings: a box at the top right over the graph, its sections opened and closed by their heads. */
 .graph-settings {
-  position: absolute; z-index: 1; top: var(--sp-10); right: var(--sp-12); width: 252px; max-height: calc(100% - 20px); overflow: auto;
+  position: absolute; z-index: 2; top: var(--sp-10); right: var(--sp-12); width: 252px; max-height: calc(100% - 20px); overflow: auto;
   padding: var(--sp-4) var(--sp-4) var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-8);
   background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 28px color-mix(in srgb, var(--text) 12%, transparent); font-size: var(--fs-13);
@@ -61,3 +61,17 @@
 .graph-new-group:hover { filter: brightness(1.08); }
 
 .graph-zoom { position: absolute; z-index: 1; right: var(--sp-12); bottom: var(--sp-12); display: flex; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: var(--r-8); background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+/* The local graph (in the inspector): a head with its switch and the whole graph's button, then the graph in a frame
+   of its own, its settings over all of it where it is narrow. */
+.graph-local { display: flex; flex-direction: column; gap: var(--sp-6); }
+.graph-local-head { display: flex; align-items: center; gap: var(--sp-8); }
+.graph-local .graph-views { margin-left: 0; }
+.graph-whole { margin-left: auto; width: 24px; height: 24px; }
+.graph-local .graph-stage { flex: none; height: 300px; border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: var(--r-8); }
+.graph-local .graph-cog { top: var(--sp-4); right: var(--sp-4); }
+.graph-local .graph-settings { top: var(--sp-4); right: var(--sp-4); left: var(--sp-4); width: auto; max-height: calc(100% - 8px); }
+.graph-local .graph-zoom { right: var(--sp-6); bottom: var(--sp-6); }
+.graph-local .graph-hover { left: var(--sp-6); bottom: var(--sp-6); }
+.graph-local-note { position: absolute; left: 0; right: 0; bottom: var(--sp-10); margin: 0; padding: 0 var(--sp-12); text-align: center; color: var(--muted); font-size: var(--fs-12); pointer-events: none; }
+.graph-depth { float: right; font-weight: 600; font-variant-numeric: tabular-nums; }

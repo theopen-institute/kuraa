@@ -31,6 +31,26 @@ files chosen together (0150):
 
 **Show graph** (⌥⌘G, Ctrl+Alt+G) shows the workspace's graph; **Show code graph** its code graph (no keys).
 
+## 1a. The local graph, beside a document
+
+Asked for next by the owner (the same day: *"Add the local graph too"*). Obsidian's local graph, the open note and what
+is linked with it, is a section of the inspector (0210: **Local graph**, about the open document, after its words and
+bookmarks, before its history; `inspector.sections` 1.0), drawn anew for each document opened, so clicking a node there
+opens that document and the local graph follows it. It shows the document (ringed in the accent) and, out to a
+**Depth** (1 to 5 links away):
+
+- **Links**: what it links to (**Outgoing links**) and what links to it (**Incoming links**), and, from those, theirs;
+  with the graph's Filters (search, Codes, Attachments, Existing files only). Depth 1 at first.
+- **Codes** (where Coding is in use): its codes and the other documents coded with them (a document's codes, and a
+  code's documents, are reached either way); with Code tree where asked. Depth 2 at first, so the documents it shares
+  codes with show.
+
+**Neighbour links** draws the links between what it reaches too; off (Obsidian's default), only the links it was
+reached by. Its settings box is the graph's (Filters, Groups, Display, Forces), over the whole of its frame; its
+settings are yours, apart from the views' and the same in every workspace, as a section is not told which workspace
+it is in. A button at its top right shows the whole graph (or code graph) in the main area; **Show local graph** opens
+the inspector.
+
 ## 2. As Obsidian draws it
 
 Its look and handling follow Obsidian's graph view, the owner's guide:
@@ -71,5 +91,7 @@ in `uses`, so it runs, without its Code graph, where Coding is off.
   smoothly on a canvas where as many SVG elements would not; d3's modules (ISC, built into the component) are the
   established way to lay out and handle such a graph, as the owner prefers libraries well tried to code of Kuraa's own.
   Obsidian draws with WebGL (PixiJS); a canvas is enough for Kuraa's workspaces and keeps the component small.
-- **No local graph yet.** Obsidian's local graph (the open document's neighbours, to a depth) would be a panel beside a
-  document; a folder view shows a folder. Left for later, as is Animate.
+- **The local graph in the inspector, not a pane or a folder view of its own.** Obsidian keeps it in a sidebar beside
+  the note; the inspector is Kuraa's place for what is about the open document, follows it as documents are opened,
+  and is opened and closed by the person already. A view in the main area would show the document's graph in its place.
+- **Animate left out** (above).

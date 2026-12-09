@@ -6,7 +6,7 @@
   "kuraa": {
     "id": "graph",
     "label": "Graph",
-    "description": "The workspace as a graph: its documents and the links between them, or its codes and the documents coded with them. Drag, zoom, and click one to open it.",
+    "description": "The workspace as a graph: its documents and the links between them, or its codes and the documents coded with them; and beside each document, in the inspector, its local graph. Drag, zoom, and click one to open it.",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
@@ -17,12 +17,14 @@
     "requires": {
       "kuraa.host": "6.0",
       "kuraa.page": "6.0",
+      "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "shell.menus": "2.0",
       "shell.tabs": "2.0"
     },
     "uses": {
       "coding.codebook": "1.1",
+      "inspector.sections": "1.0",
       "kuraa.workspace-index": "1.0"
     },
     "may": ["notify"]
@@ -36,6 +38,7 @@
     "@kuraa-writer/coding": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/inspector": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
     "d3-drag": "^3.0.0",
     "d3-force": "^3.0.0",

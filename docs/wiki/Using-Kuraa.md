@@ -368,7 +368,13 @@ and lines) and **Forces** (how it is laid out). They are yours, for each workspa
 With Coding on, **Code graph** (or **Show code graph**) draws the codes used there, each in its codebook colour, and
 the documents coded with them: a thicker line for more codings. **Code tree** links each code to the one it is under;
 **Unused codes** shows those used nowhere; with **Documents** off, codes are linked where they are **used together**,
-in one passage or in one document. Click a code to see everything coded with it
+in one passage or in one document. Click a code to see everything coded with it.
+
+The inspector's **Local graph** (or **Show local graph**) draws the open document and what is linked with it, as
+Obsidian's local graph does: **Links**, what it links to and what links to it, or, with Coding on, **Codes**, its codes
+and the other documents coded with them. **Depth** says how many links away it reaches; **Incoming links** and
+**Outgoing links** which links it follows; **Neighbour links** draws the links between those too. Click a dot to open
+it, and the local graph follows; the button at its top right shows the whole graph
 ([0572](../decisions/0572-the-graph.md)).
 
 ## Document sets

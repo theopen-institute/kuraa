@@ -261,3 +261,57 @@ export function groupColour(groups: readonly ColourGroup[], node: Pick<GraphNode
   for (const g of groups) if (g.query.trim() && matches(node, g.query)) return g.color;
   return null;
 }
+
+/**
+ * How far around a document the local graph reaches (Obsidian's local graph): what is linked with it, out to a depth,
+ * by its links to others (outgoing) and theirs to it (incoming); and whether the links between what it reaches are drawn
+ * too (neighbours), or only those it was reached by. A document's codes, and a code's way up, are reached either way.
+ */
+export interface Around {
+  depth: number;
+  incoming: boolean;
+  outgoing: boolean;
+  neighbours: boolean;
+}
+
+/**
+ * The local graph: the part of a graph around one node (`centre`: alone where the graph has it not), to `around`'s
+ * depth, searched (the centre always kept). Each node keeps its size in the whole graph.
+ */
+export function localGraph(g: Graph, centre: GraphNode, around: Around, search = ''): Graph {
+  if (!g.nodes.some((n) => n.id === centre.id)) return { nodes: [centre], links: [] };
+  const on = new Map<string, GraphLink[]>();
+  for (const l of g.links) {
+    for (const end of [l.source, l.target]) {
+      if (!on.has(end)) on.set(end, []);
+      on.get(end)!.push(l);
+    }
+  }
+  // A link to another document is followed as it goes (out of a node, or into it); any other, either way.
+  const follows = (l: GraphLink, from: string) => (l.kind !== 'link' ? true : l.source === from ? around.outgoing : around.incoming);
+  const depth = new Map([[centre.id, 0]]);
+  let frontier = [centre.id];
+  for (let d = 1; d <= around.depth && frontier.length; d++) {
+    const next: string[] = [];
+    for (const id of frontier) {
+      for (const l of on.get(id) ?? []) {
+        const other = l.source === id ? l.target : l.source;
+        if (other === id || depth.has(other) || !follows(l, id)) continue;
+        depth.set(other, d);
+        next.push(other);
+      }
+    }
+    frontier = next;
+  }
+  const nodes = g.nodes.filter((n) => depth.has(n.id) && (n.id === centre.id || matches(n, search)));
+  const kept = new Set(nodes.map((n) => n.id));
+  const links = g.links.filter((l) => {
+    if (!kept.has(l.source) || !kept.has(l.target)) return false;
+    if (around.neighbours) return true;
+    // Only the links it was reached by: from a node a step nearer, the way they are followed.
+    const ds = depth.get(l.source)!;
+    const dt = depth.get(l.target)!;
+    return Math.abs(ds - dt) === 1 && follows(l, ds < dt ? l.source : l.target);
+  });
+  return { nodes, links };
+}

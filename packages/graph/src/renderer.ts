@@ -96,6 +96,8 @@ export class GraphRenderer {
   private current: string | null = null;
   /** Until zoomed or moved by hand, the view follows the graph as it settles. */
   private following = true;
+  /** Zoomed or moved by hand since Show everything: a graph changed is not followed then. */
+  private byHand = false;
   private frame = 0;
   private dirty = true;
   private dragging: SimNode | null = null;
@@ -159,7 +161,10 @@ export class GraphRenderer {
       .scaleExtent([0.04, 12])
       .on('zoom', (e: { transform: ZoomTransform; sourceEvent: Event | null }) => {
         this.t = e.transform;
-        if (e.sourceEvent) this.following = false;
+        if (e.sourceEvent) {
+          this.following = false;
+          this.byHand = true;
+        }
         if (!this.drawing) this.wake();
       });
     const sel = select(this.canvas);
@@ -248,7 +253,9 @@ export class GraphRenderer {
     this.applyForces();
     // The first time, everything flows out from the middle; after, only what came settles in.
     this.sim.alpha(first ? 1 : Math.max(this.sim.alpha(), 0.3)).restart();
-    if (first) this.following = true;
+    // Followed as it settles anew, unless the view was zoomed or moved by hand.
+    if (first) this.byHand = false;
+    if (!this.byHand) this.following = true;
     this.wake();
   }
 
@@ -284,12 +291,14 @@ export class GraphRenderer {
   /** Everything in view, eased there. */
   fit(): void {
     this.following = true;
+    this.byHand = false;
     this.wake();
   }
 
   /** Zoomed in or out about the middle (the + and − buttons). */
   zoomBy(k: number): void {
     this.following = false;
+    this.byHand = true;
     select(this.canvas).call(this.zoom.scaleBy, k);
   }
 
@@ -422,6 +431,7 @@ export class GraphRenderer {
     const step = e.shiftKey ? 160 : 40;
     const pan = (dx: number, dy: number) => {
       this.following = false;
+      this.byHand = true;
       select(this.canvas).call(this.zoom.translateBy, dx / this.t.k, dy / this.t.k);
     };
     if (e.key === '+' || e.key === '=') this.zoomBy(1.25);

@@ -1576,6 +1576,9 @@ importers:
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
+      '@kuraa-writer/inspector':
+        specifier: workspace:*
+        version: link:../inspector
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit

@@ -31,7 +31,7 @@
       "platform.spelling": "1.0"
     },
     "provides": {
-      "editor.plugins": "1.0",
+      "editor.plugins": "1.1",
       "editor.overTitle": "1.1",
       "editor.underTitle": "1.0",
       "editor.embed": "1.0"

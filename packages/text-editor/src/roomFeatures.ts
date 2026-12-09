@@ -8,7 +8,7 @@ import { sourceMapOf } from '@kuraa-writer/format-kit';
 import type { Contributed, FeatureState, Room } from '@kuraa-writer/page-kit';
 import type { EditorParts, EditorPlugins } from '@kuraa-writer/editor/contract';
 import type { FormatCommands } from '@kuraa-writer/prosemirror-kit';
-import type { Plugin } from 'prosemirror-state';
+import type { Plugin, Transaction } from 'prosemirror-state';
 import { guardPlugin } from './guardPlugin.js';
 
 export interface RoomFeaturesContext {
@@ -30,6 +30,8 @@ export interface RoomFeaturesContext {
   openLink: (href: string) => void;
   /** What the document's format offers by name. */
   format: FormatCommands;
+  /** Whether a transaction came from the room or from undo and redo (the room's ProseMirror binding's). */
+  isRemote: (tr: Transaction) => boolean;
 }
 
 /**
@@ -64,6 +66,7 @@ export function openRoomFeatures(ctx: RoomFeaturesContext) {
         redraw: () => ctx.redraw(),
         openLink: (href) => ctx.openLink(href),
         format: ctx.format,
+        isRemote: (tr) => ctx.isRemote(tr),
       });
       if (!editor) return [];
       if (r.followed) return [{ id: feature.id, editor, state }];

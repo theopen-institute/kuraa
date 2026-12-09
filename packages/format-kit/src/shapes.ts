@@ -392,6 +392,26 @@ export function readShape(value: unknown): { shape: Shape | null; problems: stri
   for (const p of Object.values(parts)) if ('content' in p && p.content) partsNamed(p.content, true, used);
   for (const n of used) if (!parts[n]) problem(`“${n}” is used and is no part`);
   for (const n of Object.keys(parts)) if (!used.has(n)) problem(`Part “${n}” is used nowhere`);
+  // A long answer's words before it (`fixed-label` on a field of `lines: many`, written in a div of its own) are a
+  // paragraph before the div: read as a fixed part of their own, `<name>:label`, just before it wherever it is named.
+  const labelled = new Set<string>();
+  for (const p of Object.values(parts)) {
+    if (p.kind !== 'field' || p.label === null || p.field.type.kind !== 'text' || p.field.type.lines !== 'many') continue;
+    labelled.add(p.name);
+    parts[`${p.name}:label`] = { name: `${p.name}:label`, kind: 'fixed', text: p.label };
+    parts[p.name] = { ...p, label: null };
+  }
+  if (labelled.size) {
+    const relabel = (e: ShapeExpr): ShapeExpr => {
+      if (e.t === 'rep') return { ...e, e: relabel(e.e) };
+      if (e.t !== 'el') return { ...e, items: e.items.map(relabel) };
+      if (e.el.t === 'list' && e.el.items) return { t: 'el', el: { ...e.el, items: relabel(e.el.items) } };
+      if (e.el.t === 'part' && labelled.has(e.el.name)) return { t: 'seq', items: [{ t: 'el', el: { t: 'part', name: `${e.el.name}:label` } }, e] };
+      return e;
+    };
+    body = relabel(body);
+    for (const [k, p] of Object.entries(parts)) if ('content' in p && p.content) parts[k] = { ...p, content: relabel(p.content) };
+  }
   return {
     shape: { id, version, name: str(value.name) ?? id, applies: readApplies(value.applies, problem), guard, extends: str(value.extends), fields, body, parts },
     problems,
@@ -577,14 +597,8 @@ class Checker {
     return this.input.shapeName?.(id) ?? id;
   }
 
-  /** A part's name for people: a section's heading, a field's label, else its name. */
   partSays(name: string): string {
-    const p = this.shape.parts[name];
-    if (!p) return name;
-    if (p.kind === 'section') return p.heading.words[0] ?? p.heading.id ?? name;
-    if (p.kind === 'field') return p.label ?? p.field.label;
-    if (p.kind === 'fixed') return `“${p.text.length > 40 ? `${p.text.slice(0, 37)}…` : p.text}”`;
-    return name;
+    return shapePartName(this.shape, name);
   }
 
   /** A link's target followed: not found, or of none of the shapes wanted, said so. */
@@ -662,6 +676,12 @@ class Checker {
     let from = -1;
     let to = -1;
     node.forEach((n, offset) => {
+      // An answer not given: the type's span with no words (`[]{#age .field}`).
+      if (this.sem.emptySpan?.(n)?.id === id) {
+        if (from < 0) from = base + offset;
+        to = base + offset + n.nodeSize;
+        return;
+      }
       const m = n.marks.find((mk: Mark) => this.sem.span?.(mk)?.id === id);
       if (!m) return;
       if (from < 0) from = base + offset;
@@ -772,7 +792,7 @@ class Checker {
         const value = p.field.type.kind === 'checkbox' ? /^(x|X|✓)$/.test(words.trim()) : words;
         this.values[p.field.id] = value;
         const where = { part: el.name, from: span?.from ?? item.from, to: span?.to ?? item.to };
-        if (p.label !== null && !normal(item.node.textContent).startsWith(normal(p.label))) {
+        if (p.label !== null && !this.sem.div?.(item.node) && !normal(item.node.textContent).startsWith(normal(p.label))) {
           this.say({ code: 'part-changed', part: el.name, from: item.from, to: item.to, says: `The words before ${p.field.label} are not the shape’s: “${p.label}”` });
         }
         if (!span && !this.sem.div?.(item.node)) this.say({ code: 'field-missing', ...where, says: `${p.field.label} has no place for its answer` });
@@ -983,8 +1003,9 @@ export function checkShape(shape: Shape, input: ShapeCheckInput): ShapeResult {
  * What a new document of a shape begins with (0586 §8): the blocks its body requires, in order, made in the type's
  * schema by its semantics' makers: each required section's heading with its id (so renaming or translating its words
  * does not lose it), at the level it says (else one below the section it is in, from 2), and what its own content
- * requires; each fixed part's words. What is optional, and what has no maker (a field in the body, step 3), is left
- * out. Of a choice, its first way.
+ * requires; each fixed part's words; each field in the body, empty, with the words before it (a short answer a span in
+ * a paragraph, `How old are you? []{#age .field}`; a long one a div, `::: {#story .field}`). What is optional, and what
+ * the type has no maker for, is left out. Of a choice, its first way.
  */
 export function starterBlocks(shape: Shape, make: NonNullable<DocumentSemantics['make']>): Node[] {
   const out: Node[] = [];
@@ -1011,12 +1032,63 @@ export function starterBlocks(shape: Shape, make: NonNullable<DocumentSemantics[
         } else if (p?.kind === 'fixed') {
           const para = make.paragraph?.(p.text);
           if (para) out.push(para);
+        } else if (p?.kind === 'field') {
+          const attributes = { id: p.field.id, classes: ['field'] };
+          if (p.field.type.kind === 'text' && p.field.type.lines === 'many') {
+            const div = make.div?.(attributes);
+            if (div) out.push(div);
+          } else {
+            const para = make.paragraph?.(p.label === null ? '' : `${p.label} `);
+            const span = make.span?.('', attributes);
+            if (para && span) out.push(para.copy(para.content.addToEnd(span)));
+          }
         }
       }
     }
   };
   walk(shape.body, 2, 0);
   return out;
+}
+
+/** A part's name for people: a section's heading, a field's label, a fixed part's words (cut short), else its name. */
+export function shapePartName(shape: Shape, name: string): string {
+  const p = shape.parts[name];
+  if (!p) return name;
+  if (p.kind === 'section') return p.heading.words[0] ?? p.heading.id ?? name;
+  if (p.kind === 'field') return p.label ?? p.field.label;
+  if (p.kind === 'fixed') return `“${p.text.length > 40 ? `${p.text.slice(0, 37)}…` : p.text}”`;
+  return name;
+}
+
+/** Whether a shape's guard keeps what a finding says is lost (0586 §7), from least to most. */
+function guarded(shape: Shape, f: ShapeFinding): boolean {
+  const section = f.part !== null && shape.parts[f.part]?.kind === 'section';
+  switch (shape.guard) {
+    case 'none': return false;
+    case 'headings': return section && (f.code === 'part-missing' || f.code === 'part-out-of-order');
+    case 'parts': return f.code === 'part-missing' || f.code === 'part-out-of-order' || f.code === 'part-changed' || f.code === 'field-missing';
+    case 'content': return f.code === 'part-missing' || f.code === 'part-out-of-order' || f.code === 'part-changed' || f.code === 'field-missing' || f.code === 'part-unexpected';
+  }
+}
+
+/**
+ * Whether an edit breaks what held (0586 §7): the first finding of the document after it that its shape's guard keeps
+ * and that the document before it did not have as many of (a required heading deleted, fixed words changed, a required
+ * answer emptied; under `content`, a block a part does not take); null where it breaks nothing. What did not fit before
+ * stays editable: only what held is kept.
+ */
+export function guardRefuses(shape: Shape, before: ShapeResult, after: ShapeResult): ShapeFinding | null {
+  if (shape.guard === 'none') return null;
+  const key = (f: ShapeFinding) => `${f.code} ${f.part ?? ''} ${f.field ?? ''}`;
+  const had = new Map<string, number>();
+  for (const f of before.findings) if (guarded(shape, f)) had.set(key(f), (had.get(key(f)) ?? 0) + 1);
+  for (const f of after.findings) {
+    if (!guarded(shape, f)) continue;
+    const n = had.get(key(f)) ?? 0;
+    if (n <= 0) return f;
+    had.set(key(f), n - 1);
+  }
+  return null;
 }
 
 /** Every match of a part, however deep. */

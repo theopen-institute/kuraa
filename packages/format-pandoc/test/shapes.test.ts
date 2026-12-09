@@ -2,7 +2,7 @@
 // trees and semantics. A concept map's three sections and its locations; a field memo's Observation; a questionnaire's
 // fixed words and typed answers; and the alignment's one finding for one thing out of place.
 import { describe, expect, it } from 'vitest';
-import { appliesTo, checkShape, matchesOf, readExpr, readShape, starterBlocks, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, starterBlocks, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '../src/index.js';
 
 const shapeOf = (value: unknown): Shape => {
@@ -248,5 +248,100 @@ describe('a new document of a shape', () => {
 
   it('fits its shape as made', () => {
     expect(says(check(CONCEPT_MAP, written(CONCEPT_MAP)))).toEqual([]);
+  });
+});
+
+describe('a form to fill in (step 3)', () => {
+  // The record's questionnaire (0586 §3): a long answer's words before it a paragraph of their own.
+  const FORM_SHAPE = shapeOf({
+    id: 'survey.visit',
+    name: 'Visit questionnaire',
+    guard: 'parts',
+    body: 'intro q-age q-sex q-story q-consent any*',
+    parts: {
+      intro: { fixed: true, text: 'Answer every question marked *.' },
+      'q-age': { 'fixed-label': 'How old are you? *', field: { id: 'age', type: 'number', min: 0, max: 120, required: true, label: 'Age' } },
+      'q-sex': { 'fixed-label': 'Sex (one letter, or blank)', field: { id: 'sex', type: 'text', length: { max: 1 }, label: 'Sex' } },
+      'q-story': { 'fixed-label': 'Tell us about the visit *', field: { id: 'story', type: 'text', lines: 'many', required: true, label: 'The visit' } },
+      'q-consent': { 'fixed-label': 'I agree to be quoted', field: { id: 'consent', type: 'checkbox', label: 'Consent' } },
+    },
+  });
+  const written = (shape: Shape) => md.serialize(md.schema.topNodeType.create(null, starterBlocks(shape, md.semantics!.make!)));
+  const FILLED = `Answer every question marked \\*.
+
+How old are you? \\* [42]{#age .field}
+
+Sex (one letter, or blank) [F]{#sex .field}
+
+Tell us about the visit \\*
+
+::: {#story .field}
+We arrived at dawn.
+:::
+
+I agree to be quoted [x]{#consent .field}
+`;
+
+  it('reads a long answer with its words before it, as the record writes it', () => {
+    const r = check(FORM_SHAPE, FILLED);
+    expect(says(r)).toEqual([]);
+    expect(r.values).toEqual({ age: '42', sex: 'F', story: 'We arrived at dawn.', consent: true });
+  });
+
+  it('begins empty, each answer in its place, and says only what is required and not yet given', () => {
+    const text = written(FORM_SHAPE);
+    expect(text).toBe(`Answer every question marked \\*.
+
+How old are you? \\* []{#age .field}
+
+Sex (one letter, or blank) []{#sex .field}
+
+Tell us about the visit \\*
+
+::: {#story .field}
+
+:::
+
+I agree to be quoted []{#consent .field}
+`);
+    const r = check(FORM_SHAPE, text);
+    expect(says(r)).toEqual(['field-missing: Age is missing', 'field-missing: The visit is missing']);
+    expect(r.values).toMatchObject({ age: '', sex: '', consent: false });
+    // An empty answer's place is the empty span itself.
+    const age = r.findings[0]!;
+    expect(md.parse(text).doc.textBetween(age.from, age.to, '', (n) => String(n.attrs.text ?? ''))).toBe('[]{#age .field}');
+  });
+
+  describe('guarded', () => {
+    const doc = (text: string) => md.parse(text);
+    const refuses = (shape: Shape, before: string, after: string) => {
+      const r = guardRefuses(shape, check(shape, before), check(shape, after));
+      return r ? `${r.code}: ${r.says}` : null;
+    };
+
+    it('under headings, keeps a concept map’s headings and nothing else', () => {
+      expect(refuses(CONCEPT_MAP, MAP, MAP.replace('## Arguments {#arguments}\n\n', ''))).toBe('part-missing: Arguments is missing');
+      expect(refuses(CONCEPT_MAP, MAP, MAP.replace('Prices follow the tea.', 'Prices follow.'))).toBeNull();
+      expect(refuses(CONCEPT_MAP, MAP, MAP.replace('- Prices follow the tea.\n', ''))).toBeNull();
+      expect(refuses(CONCEPT_MAP, MAP, MAP.replace('### At dawn\n\n', ''))).toBeNull();
+    });
+
+    it('lets a document that came in not fitting be edited, keeping only what holds', () => {
+      const lacking = MAP.replace('## Arguments {#arguments}\n\n', '');
+      expect(refuses(CONCEPT_MAP, lacking, lacking.replace('Prices follow the tea.', 'Prices follow.'))).toBeNull();
+      expect(refuses(CONCEPT_MAP, lacking, lacking.replace('## Next steps {#next-steps}\n\n', ''))).toBe('part-missing: Next steps is missing');
+    });
+
+    it('under parts, keeps fixed words and required answers; under content, refuses blocks no part takes', () => {
+      expect(refuses(FORM_SHAPE, FILLED, FILLED.replace('Answer every', 'Answer some'))).toMatch(/^part-changed/);
+      expect(refuses(FORM_SHAPE, FILLED, FILLED.replace('[42]', '[]'))).toBe('field-missing: Age is missing');
+      expect(refuses(FORM_SHAPE, FILLED, FILLED.replace('[42]', '[43]'))).toBeNull();
+      expect(refuses(FORM_SHAPE, FILLED, FILLED.replace('[F]', '[]'))).toBeNull();
+      expect(refuses(FORM_SHAPE, FILLED, `${FILLED}\nA note.\n`)).toBeNull();
+      const strict = { ...FORM_SHAPE, guard: 'content' as const };
+      expect(refuses(strict, FILLED, FILLED.replace('Sex (one', 'A note.\n\nSex (one'))).toMatch(/^part-unexpected/);
+      expect(refuses({ ...FORM_SHAPE, guard: 'none' }, FILLED, FILLED.replace('Answer every', 'Answer some'))).toBeNull();
+      expect(doc(FILLED).doc.childCount).toBeGreaterThan(0);
+    });
   });
 });

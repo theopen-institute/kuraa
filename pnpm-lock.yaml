@@ -2776,6 +2776,18 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: ^1.4.4
+        version: 1.4.4
+      prosemirror-transform:
+        specifier: ^1.12.5
+        version: 1.12.5
+      prosemirror-view:
+        specifier: ^1.42.9
+        version: 1.42.9
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -2783,6 +2795,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc

@@ -9,10 +9,10 @@ import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { documentIdOf } from '@kuraa-writer/format-kit';
-import { documentHref } from '@kuraa-writer/feature-kit/workspace';
-import { checkShape, type Shape, type ShapeField, type ShapeFinding, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
-import { shapesOf } from './contract.js';
-import { DOCUMENT_ID } from './routes.js';
+import type { Shape, ShapeField, ShapeFinding } from '@kuraa-writer/format-kit/shapes';
+import { checkDocument, type Checked } from './check.js';
+import { chooseDocument, shapeNames } from './choose.js';
+import { repairEdit } from './repairs.js';
 import { known, type ShapedDocument } from './store.js';
 import { S } from './strings.js';
 
@@ -22,34 +22,20 @@ const doc = props.document;
 const path = doc.path();
 const type = ctx.files.typeOf(path);
 
-const checked = shallowRef<{ shape: Shape; result: ShapeResult }[]>([]);
+const checked = shallowRef<Checked[]>([]);
 const fields = shallowRef<Record<string, unknown>>({});
 const readOnly = ref(doc.readOnly());
 
 /** The document checked against the shapes that apply to it, as it is now. */
 function check() {
   const view = doc.view();
-  const sem = type?.semantics;
-  const block = type?.header?.block;
-  if (!view || !sem) {
+  if (!view || !type) {
     checked.value = [];
     return;
   }
-  let f: Record<string, unknown> = {};
-  view.state.doc.forEach((n) => {
-    if (block?.is(n)) f = block.read(n) ?? {};
-  });
-  fields.value = f;
-  const k = known.value;
-  const lookup = (target: string) => {
-    const id = documentIdOf(target);
-    const d = id ? k.byId.get(id) : k.byPath.get(target);
-    return d ? { shapes: d.shapes } : null;
-  };
-  checked.value = shapesOf(k.shapes, { path, fields: f, type: type?.id }).map((shape) => ({
-    shape,
-    result: checkShape(shape, { doc: view.state.doc, semantics: sem, isHeader: block ? (n) => block.is(n) : undefined, fields: f, lookup, shapeName: (id) => k.shapes.get(id)?.name }),
-  }));
+  const r = checkDocument(type, view.state.doc, path);
+  fields.value = r.fields;
+  checked.value = r.checked;
 }
 
 // Checked again a moment after each edit, and when what is known of shapes changes.
@@ -111,27 +97,15 @@ function unlink(f: ShapeField, value: string) {
 }
 
 /** The names of the shapes a link field names, for people. */
-const namesOf = (f: ShapeField) => (f.type.kind === 'doclink' ? f.type.shapes.map((s) => known.value.shapes.get(s)?.name ?? s) : []);
+const namesOf = (f: ShapeField) => (f.type.kind === 'doclink' ? shapeNames(f.type.shapes) : []);
 
 /** A document chosen for a link field, from those of the shapes it names (given an id where it has none). */
 async function choose(f: ShapeField, at: HTMLElement) {
   if (f.type.kind !== 'doclink' || readOnly.value) return;
-  const wanted = f.type.shapes;
-  const had = new Set(linked(f).map((l) => l.doc?.path).filter(Boolean));
-  const candidates = known.value.documents.filter((d) => d.path !== path && !had.has(d.path) && (wanted.length ? d.shapes.some((s) => wanted.includes(s)) : true));
-  if (!candidates.length) {
-    ctx.notify(S.noneToLink(namesOf(f)));
-    return;
-  }
-  const chosen = await ctx.window.choose(candidates.map((d) => ({ label: d.title ?? d.path, value: d, title: d.path })), { at });
-  if (!chosen) return;
-  try {
-    const id = chosen.id ?? (await ctx.route(DOCUMENT_ID, { body: { path: chosen.path } })).id;
-    const href = documentHref(id);
-    setField(f, f.type.many ? [...valuesOf(fields.value[f.id]), href] : href);
-  } catch (e) {
-    ctx.notify(ctx.explain(e).text, 'warn');
-  }
+  const had = new Set(linked(f).map((l) => l.doc?.path).filter((p): p is string => !!p));
+  const chosen = await chooseDocument(ctx, { wanted: f.type.shapes, except: new Set([path, ...had]), at });
+  if (!chosen || f.type.kind !== 'doclink') return;
+  setField(f, f.type.many ? [...valuesOf(fields.value[f.id]), chosen.href] : chosen.href);
 }
 
 type InputKind = 'checkbox' | 'text' | 'number' | 'date' | 'select' | 'tags';
@@ -169,22 +143,14 @@ function repairLabel(shape: Shape, f: ShapeFinding): string | null {
 function repair(shape: Shape, f: ShapeFinding, at: HTMLElement) {
   const r = f.repair;
   const view = doc.view();
-  const make = type?.semantics?.make;
-  if (!r || !view || readOnly.value) return;
+  if (!r || !view || !type || readOnly.value) return;
   if (r.t === 'set-field') {
     const field = shape.fields.find((x) => x.id === r.field);
     if (field) void choose(field, at);
     return;
   }
-  const size = view.state.doc.content.size;
-  if (r.t === 'add-section') {
-    const part = shape.parts[r.part];
-    const node = make?.heading?.(r.level, r.heading, part?.kind === 'section' ? (part.heading.id ?? undefined) : undefined);
-    if (node) view.dispatch(view.state.tr.insert(Math.min(r.at, size), node).scrollIntoView());
-  } else if (r.t === 'restore-text') {
-    const node = make?.paragraph?.(r.text);
-    if (node) view.dispatch(view.state.tr.replaceWith(Math.min(r.from, size), Math.min(r.to, size), node).scrollIntoView());
-  }
+  const tr = repairEdit(view.state, type, shape, r);
+  if (tr) view.dispatch(tr);
 }
 </script>
 

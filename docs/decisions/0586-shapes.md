@@ -9,7 +9,7 @@ document is), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) §3 (a
 [0375](0375-a-sets-fields-under-the-title.md) (the line under the title), [0211](0211-templates.md) (templates) and
 [0426](0426-every-component-sealed.md) (sealed components). Its first user is [0570](0570-kuraa-khaani.md), Kuraa Khaani.
 
-**Status: decided; steps 1 and 2 built (the checker, Khaani's six kinds as shapes; the line under the title, the Shapes component and its point, documents made from their shape); steps 3–4 to come.**
+**Status: decided; steps 1 to 3 built (the checker, Khaani's six kinds as shapes; the line under the title, the Shapes component and its point, documents made from their shape; the guard, cues and answers drawn in the text); step 4 to come.**
 
 > Asked by the owner (2026-12-09), of Khaani's six kinds of writing: *"The six writing formats are all fundamentally
 > md documents. But, I would like to provide some mandatory structure to them. Field Memos, for example, have an
@@ -311,8 +311,32 @@ current one; where they differ, repairs are offered, never applied unasked.
    hand-written skeletons go (`bodyFor` keeps only a theory memo's argument, which is what was typed, not the shape);
    Khaani's ＋ for a field memo asks for its Observation first. Left to step 3: fields in the body and empty lists in a
    new document, as nothing draws them yet.
-3. **Guarded.** The editor's guard, cues, repairs and pickers inside parts (§7); `guard:` in the shape; fixed
-   parts kept, and fields in the body drawn as inputs (a questionnaire).
+3. **Guarded.** *Built*, as §7 says, with what building it showed:
+   - **The Shapes component's plugin, not the core's** (`packages/shapes/src/editor.ts`, an `editor.plugins`
+     contribution). §7 put the guard in the core's editor so that no component's code would run there; the point of
+     that was that a component ships shapes as data, which still holds: the code is Kuraa's own Shapes component, and
+     the shapes it keeps are anyone's. What it needed of the core is one thing: whether a transaction is the person's
+     own, `EditorDocument.isRemote` (`editor.plugins` 1.1, the room's own test, so another person's edit, a merge, the
+     disk and Undo and Redo all come through).
+   - **The guard** checks an edit before and after (`guardRefuses` in `@kuraa-writer/format-kit/shapes`: a finding the
+     guard keeps that the document before did not have as many of), so a document that came in not fitting stays
+     editable. Words typed or taken away inside a paragraph no part keeps are let through unchecked, so typing costs
+     nothing; anything else (Enter, a paste, a heading's words, a part's words, a field) is checked. A refusal is said
+     once, under where it happened (*Arguments belongs to every concept map*). A heading kept by its id keeps it with
+     no words; its words are the person's to change.
+   - **Cues**: a missing section a faint line where it belongs, with **Add …**; a block no part takes, an item that
+     does not start with the link its part asks for, or a link to the wrong kind, marked at its side.
+   - **Answers drawn as inputs**: a short answer's span is shown as an input of its type (a box as wide as its
+     `length`, a number with its `min`, `max` and `step`, a date, a checkbox, a select of its `values`), what is typed
+     written into the span at once (an answer emptied is Pandoc's empty span, `[]{#age .field}`, which semantics now
+     read, `emptySpan`, and make, `make.span`); a long answer is its div, edited as text, drawn as a box. A required
+     one empty is marked. A long answer's `fixed-label` is a paragraph before its div, read as a fixed part of its own
+     (`<name>:label`), as §3's example writes it. New documents now begin with their fields too (`make.div`).
+   - **Fixed words** shown quiet, and kept under every guard but `none`. The cursor still moves through them: they
+     are refused, not skipped.
+   - **The picker inside a part** is the shapes' own chooser, as under the title, not Links' `[[`: Enter in an item
+     of a part whose items start with a link (a concept map's location) offers the documents it may name in the new
+     item, and writes the link and `: ` there. Asked before Enter: an empty item is read more cheaply as `any`.
 4. **Shapes written in a workspace.** `.kuraa/shapes/`, `extends`, the page of them.
 
 ## Not decided

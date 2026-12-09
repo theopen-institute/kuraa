@@ -9,6 +9,7 @@ import type { Json } from '@kuraa-writer/feature-kit';
 import type { DocumentHeader, DocumentMenuContext, DocumentTabFrame, DocumentVersion, FeatureState, FileMark, NavigationFile, NavigationRegion, OpenDocument, Reveal, SurfaceDocument, SurfaceFrame, ViewNavigation } from '@kuraa-writer/page-kit';
 import type { EditorDocument, EditorParts, EditorPlugins, FooterDocument } from '@kuraa-writer/editor/contract';
 import { FAKE_ME, listeners } from './base.js';
+import { FAKE_REMOTE } from './rooms.js';
 
 type DocumentType = EditorDocument['type'];
 type SourceMap = ReturnType<EditorDocument['sourceMap']>;
@@ -312,6 +313,7 @@ export function fakeEditorDocument(o: FakeEditorDocumentOptions = {}): FakeEdito
     redraw: () => void (document as { redraws: number }).redraws++,
     openLink: (href) => void document.followed.push(href),
     format: {},
+    isRemote: (tr) => tr.getMeta(FAKE_REMOTE) === true,
     open(contribution) {
       const parts = contribution.open(document);
       const plugins = [...view.state.plugins, ...(parts.plugins?.() ?? [])];

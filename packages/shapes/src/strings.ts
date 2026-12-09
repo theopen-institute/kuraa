@@ -15,4 +15,11 @@ export const S = {
   findings: (n: number) => `${n} to put right`,
   addSection: (heading: string) => `Add ${heading}`,
   putBack: 'Put it back',
+  // In the text (0586 §7).
+  keepsPart: (part: string, kind: string) => `${part} belongs to every ${kind}`,
+  keepsWords: (kind: string) => `These words belong to every ${kind}`,
+  keepsAnswer: (part: string, kind: string) => `${part} must be answered in every ${kind}`,
+  keepsOut: (kind: string) => `${a(kind).replace(/^a/, 'A')} takes nothing more here`,
+  belongsHere: (heading: string) => `${heading} belongs here`,
+  fixed: 'These words are the shape’s',
 };

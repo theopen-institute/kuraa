@@ -241,12 +241,22 @@ declare function checkShape(shape: Shape, input: ShapeCheckInput): ShapeResult;
  * What a new document of a shape begins with (0586 §8): the blocks its body requires, in order, made in the type's
  * schema by its semantics' makers: each required section's heading with its id (so renaming or translating its words
  * does not lose it), at the level it says (else one below the section it is in, from 2), and what its own content
- * requires; each fixed part's words. What is optional, and what has no maker (a field in the body, step 3), is left
- * out. Of a choice, its first way.
+ * requires; each fixed part's words; each field in the body, empty, with the words before it (a short answer a span in
+ * a paragraph, `How old are you? []{#age .field}`; a long one a div, `::: {#story .field}`). What is optional, and what
+ * the type has no maker for, is left out. Of a choice, its first way.
  */
 declare function starterBlocks(shape: Shape, make: NonNullable<DocumentSemantics['make']>): Node[];
+/** A part's name for people: a section's heading, a field's label, a fixed part's words (cut short), else its name. */
+declare function shapePartName(shape: Shape, name: string): string;
+/**
+ * Whether an edit breaks what held (0586 §7): the first finding of the document after it that its shape's guard keeps
+ * and that the document before it did not have as many of (a required heading deleted, fixed words changed, a required
+ * answer emptied; under `content`, a block a part does not take); null where it breaks nothing. What did not fit before
+ * stays editable: only what held is kept.
+ */
+declare function guardRefuses(shape: Shape, before: ShapeResult, after: ShapeResult): ShapeFinding | null;
 /** Every match of a part, however deep. */
 declare function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMatch[];
 
-export { SHAPE_GUARDS, SHAPE_ID, appliesTo, checkShape, matchesOf, readExpr, readShape, starterBlocks };
+export { SHAPE_GUARDS, SHAPE_ID, appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, shapePartName, starterBlocks };
 export type { Shape, ShapeApplies, ShapeCheckInput, ShapeElement, ShapeExpr, ShapeField, ShapeFieldType, ShapeFinding, ShapeFindingCode, ShapeGuard, ShapeHeading, ShapeMatch, ShapePart, ShapeRepair, ShapeResult };

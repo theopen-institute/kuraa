@@ -1,5 +1,8 @@
 # 0233 · The Devices view is for browsing; copy or link from there; handwriting where it was written
 
+> Changed by [0569](0569-a-notebook-brought-in-from-devices-only.md): Import… no longer brings in the Kuraa folder's
+> notebooks; a notebook is copied or linked from the Devices view only, into a folder chosen there.
+
 **Status: built.** The Devices view is where a device's content is browsed, and the device stays its
 source. From there you can copy something into the workspace or link it. The view shows each paired
 device's name and account, then its filter by name, then its whole library, and nothing else. A

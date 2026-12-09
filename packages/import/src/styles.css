@@ -1,4 +1,4 @@
-/* Import (0116): its dialog, what is dropped or chosen, and what a device made, brought in. */
+/* Import (0116): its dialog, and what is dropped or chosen. */
 .import-dialog { display: grid; gap: var(--sp-10); padding: var(--sp-14) var(--sp-16); width: min(460px, 90vw); }
 .import-heading { margin: 0; font-size: var(--fs-15); }
 .import-note { margin: 0; color: var(--muted); font-size: var(--fs-12); }
@@ -15,11 +15,7 @@
 .import-left { margin: 0; padding-left: var(--sp-18); font-size: var(--fs-13); }
 .import-warn { margin: 0; color: var(--warn); font-size: var(--fs-13); }
 .import-kinds { display: grid; gap: var(--sp-6); }
-.import-kinds h4, .import-device h4 { margin: 0; font-size: var(--fs-13); }
+.import-kinds h4 { margin: 0; font-size: var(--fs-13); }
 .import-kinds dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-13); }
 .import-kinds dt { font-weight: 600; }
 .import-kinds dd { margin: 0; color: var(--muted); }
-.import-device { display: grid; gap: var(--sp-6); border-top: 1px solid var(--border); padding-top: var(--sp-10); }
-.import-captures { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-4); }
-.import-captures li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); font-size: var(--fs-13); }
-.import-made .import-link { margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; }

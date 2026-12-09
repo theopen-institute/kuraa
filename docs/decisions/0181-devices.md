@@ -1,5 +1,8 @@
 # 0181 · Devices: what a person carries, reached with their own pairing; reMarkable the first
 
+> Changed by [0569](0569-a-notebook-brought-in-from-devices-only.md): Import… no longer brings in the Kuraa folder's
+> notebooks; a notebook is copied or linked from the Devices view only, into a folder chosen there.
+
 > Changed by [0277](0277-rmapi-js-15-on-its-rust-core.md): rmapi-js 15, on its new Rust core, in place of 14.4.3
 > (the last of its old line); the three things worked around below, answered by the library itself.
 

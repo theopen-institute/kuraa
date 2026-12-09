@@ -2,6 +2,7 @@
 // Import's dialog (0116): what to import, dropped or chosen; for a Word
 // document, where to split it; then sent, a part at a time, and made into a
 // folder by the host half, which says what it made and what it could not bring.
+// A device's notebooks are not here (0569): copied or linked from the Devices view.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { PageContext, SurfaceFrame } from '@kuraa-writer/page-kit';
 import type { RouteReply } from '@kuraa-writer/feature-kit';
@@ -10,8 +11,6 @@ import { SOURCES } from './contract.js';
 import { CANCEL, RUN, UPLOAD } from './routes.js';
 import { into } from './store.js';
 import { S } from './strings.js';
-import type { CaptureView } from '@kuraa-writer/devices/contract';
-import { DEVICE_SERVICE, type DeviceService } from '@kuraa-writer/devices/contract';
 
 const props = defineProps<{ ctx: PageContext; surface: SurfaceFrame }>();
 const ctx = props.ctx;
@@ -117,40 +116,6 @@ function cancel() {
     props.surface.hold(false);
   } else props.surface.close();
 }
-// ── From a device (0181, step 5): notebooks in the Kuraa folder on a tablet paired here, each brought in as a document.
-const captures = shallowRef<CaptureView[] | null>(null);
-const devicesWith = ref<string[]>([]);
-const bringing = ref<string | null>(null);
-const brought = ref<string | null>(null);
-// The Devices feature's (0298), while it is in use: none, and nothing is brought in from a device.
-const devices: DeviceService | undefined = ctx.service(DEVICE_SERVICE) ?? undefined;
-void (async () => {
-  try {
-    const paired = (await devices?.list()) ?? [];
-    devicesWith.value = paired.map((d) => d.label);
-    if (paired.length && devices?.captures) captures.value = await devices.captures();
-  } catch {
-    captures.value = null;
-  }
-})();
-async function bringIn(c: CaptureView) {
-  if (!devices?.take) return;
-  bringing.value = `${c.device.id}:${c.id}`;
-  error.value = null;
-  try {
-    const r = await devices.take(c.device.id, c.id, into.value ?? '');
-    brought.value = r.path;
-  } catch (e) {
-    error.value = ctx.explain(e).text;
-  } finally {
-    bringing.value = null;
-  }
-}
-function openBrought() {
-  if (brought.value) ctx.files.open(brought.value);
-  props.surface.close();
-}
-
 function openIt() {
   if (result.value?.first) ctx.files.open(result.value.first);
   props.surface.close();
@@ -223,22 +188,6 @@ onBeforeUnmount(() => {
         </div>
       </template>
       <p v-if="error" class="import-warn" data-testid="import-error">{{ error }}</p>
-      <!-- From a device paired here (0181, step 5): its notebooks in the Kuraa folder. -->
-      <section v-if="!chosen && devicesWith.length" class="import-device" data-testid="import-device">
-        <h4>{{ S.fromDevice(devicesWith.join(' / ')) }}</h4>
-        <p class="import-note">{{ S.fromDeviceAbout(devicesWith.join(' / ')) }}</p>
-        <p v-if="captures && !captures.length" class="import-note" data-testid="import-device-none">{{ S.noneOnDevice(devicesWith.join(' / ')) }}</p>
-        <ul v-if="captures?.length" class="import-captures">
-          <li v-for="c in captures" :key="`${c.device.id}:${c.id}`" data-testid="import-capture">
-            <span>{{ [...c.folder, c.name].join(' / ') }}</span>
-            <button type="button" :disabled="!!bringing" data-testid="import-bring-in" @click="bringIn(c)">{{ bringing === `${c.device.id}:${c.id}` ? S.bringing : S.bringIn }}</button>
-          </li>
-        </ul>
-        <p v-if="brought" class="import-made" data-testid="import-brought">
-          {{ S.broughtIn(brought) }}
-          <button type="button" class="import-link" data-testid="import-open-brought" @click="openBrought">{{ S.open }}</button>
-        </p>
-      </section>
     </template>
   </div>
 </template>

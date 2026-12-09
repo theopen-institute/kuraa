@@ -23,7 +23,6 @@
       "shell.surfaces": "2.0"
     },
     "uses": {
-      "devices.devices": "1.0",
       "platform.pick": "1.0"
     },
     "provides": {
@@ -56,7 +55,6 @@
   "dependencies": {
     "@kuraa-writer/annotations": "workspace:*",
     "@kuraa-writer/compile": "workspace:*",
-    "@kuraa-writer/devices": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",

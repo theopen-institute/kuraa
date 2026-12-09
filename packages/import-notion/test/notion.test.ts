@@ -125,6 +125,21 @@ describe('recognising an export', () => {
     expect(r.files.some((f) => f.path === 'index.html' || f.path.startsWith('Export-'))).toBe(false);
   });
 
+  it('takes a newer export without the sidebar’s section it is in (`Private & Shared/`), a Mac’s leavings beside it no matter', async () => {
+    const t = new TextEncoder();
+    const files = new Map([
+      [`Private & Shared/Slipbox ${DB}.csv`, t.encode('Name\nKriya\n')],
+      [`Private & Shared/Slipbox/Kriya ${W}.md`, t.encode('# Kriya')],
+      ['__MACOSX/Private & Shared/._Slipbox', new Uint8Array()],
+    ]);
+    const r = await recognizeNotion({ name: 'abc_ExportBlock-4fcde706', from: 'zip', entries: entries(files) });
+    expect(r && 'files' in r && r.files.map((f) => f.path).sort()).toEqual([`Slipbox ${DB}.csv`, `Slipbox/Kriya ${W}.md`]);
+    // A folder named with an id is a page's: kept.
+    const page = new Map([[`Plans ${W}/Kriya ${CH}.md`, t.encode('# Kriya')]]);
+    const p = await recognizeNotion({ name: 'x', from: 'zip', entries: entries(page) });
+    expect(p && 'files' in p && p.files.map((f) => f.path)).toEqual([`Plans ${W}/Kriya ${CH}.md`]);
+  });
+
   it('unpacks a large export’s parts', async () => {
     const inner = zipSync(Object.fromEntries([...exportFiles()].map(([p, b]) => [p, b])));
     const r = await recognizeNotion({ name: 'big', from: 'zip', entries: [{ path: `${ROOT}-Part-1.zip`, size: inner.length, bytes: async () => inner }] });
@@ -324,8 +339,8 @@ describe('the Markdown & CSV export (0200)', () => {
     };
     const r = await planMarkdownExport({ files: new Map(Object.entries(files).map(([p, v]) => [p, typeof v === 'string' ? t.encode(v) : v])), name: 'Notion', convert }, ids());
     if (!r.ok) throw new Error(r.message);
-    // One set, not a folder of the pages beside a set of their values.
-    const set = r.folder.items.length === 1 ? r.folder.items[0]! : r.folder;
+    // One set, not a folder of the pages beside a set of their values; not in the sidebar's section (`Shared/`) either.
+    const set = r.folder;
     expect(set).toMatchObject({ kind: 'folder', title: 'Slipbox', own: [{ name: '.kuraa-set.yml' }] });
     const rows = (set as { items: { title?: string; body?: string; media?: unknown[]; header?: Record<string, unknown> }[] }).items;
     expect(rows.map((x) => [x.title, x.header?.status, x.body?.trim(), x.media?.length])).toEqual([

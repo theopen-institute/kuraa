@@ -2,7 +2,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
+import { chmod, lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -140,6 +140,19 @@ export async function writeAtomic(abs: string, text: string | Buffer, o: { execu
     await rm(tmp, { force: true });
     throw e;
   }
+}
+
+/**
+ * A folder its owner alone may open (0579): made so where it is not there, made so where others may read it (a folder
+ * made before, at the system's default, 0755). On a Mac and Linux only: Windows keeps a person's profile to them. A
+ * folder of another user's, or a link, is left as it is.
+ */
+export async function keepToOwner(abs: string): Promise<void> {
+  if (process.platform === 'win32') return;
+  await mkdir(abs, { recursive: true, mode: 0o700 });
+  const s = await lstat(abs);
+  if (!s.isDirectory() || (process.getuid && s.uid !== process.getuid())) return;
+  if ((s.mode & 0o077) !== 0) await chmod(abs, 0o700);
 }
 
 /**

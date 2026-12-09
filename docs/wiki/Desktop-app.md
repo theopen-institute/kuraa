@@ -63,13 +63,14 @@ where the desktop shows no tray, opening Kuraa again shows its window.
 
 **Several people signed in at once** on one computer, each in a window of their own
 ([0479](../decisions/0479-several-people-signed-in-at-once.md)): **Sign in to another account…** in Settings › You,
-beside Sign Out… (or the **People** menu's **New Window As**) signs in someone kept on this computer, or someone new, whose
+beside Sign Out… (or the **Accounts** menu's **New Window As**) signs in someone kept on this computer, or someone new, whose
 window then asks who they are, beside whoever is signed in; nobody is signed out. Each person's workspaces sync
-while the app runs, their window closed or not. The **People** menu in the menu bar, Settings › You and the
+while the app runs, their window closed or not. The **Accounts** menu in the menu bar, Settings › You and the
 menu bar icon's menu list everyone signed in, each bringing their window forward; each window has its person's
 name in its title and, at the right of the window's row, their monogram in their colour and their name
-([0514](../decisions/0514-the-windows-row.md)). **Sign Out…** signs out the person of the window in
-front alone; someone new who has not said who they are yet is signed out at once, and asking for someone new again
+([0514](../decisions/0514-the-windows-row.md)). The **Accounts** menu's **Sign Out** signs out the person of the
+window in front alone, at once, their workspaces and keys kept (Settings › You's **Sign out…** asks whether to remove
+them; [0554](../decisions/0554-the-accounts-menu.md)); someone new who has not said who they are yet is signed out at once, and asking for someone new again
 while they are signed in brings back their window rather than making another. Where memory runs short, the workspaces
 of those whose window is not in front stop syncing for a while, and start again as their window comes forward.
 Anyone using the computer's login can open everyone's windows and folders: a password on a person is

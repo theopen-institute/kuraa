@@ -617,7 +617,7 @@ pub fn run() {
                 }
             }
         }
-        // A Kuraa window in front: the People menu ticks its person (0479).
+        // A Kuraa window in front: the Accounts menu ticks its person (0479).
         RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(true), .. } => people::fronted(app, &label),
         // The Dock's icon clicked, or the app opened again from the Finder, its window hidden (0244): shown.
         #[cfg(target_os = "macos")]

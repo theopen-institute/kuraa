@@ -1,4 +1,4 @@
-// The personal backup's page part (0422, step 2): its panel in Settings › Components › You, under its row: the open
+// The personal backup's page part (0422, step 2): its panel on its page in Settings › Components: the open
 // workspace's backups of each kind it offers (one today, a git address), how each stands, an address to add, and the
 // core's row for the token each https address's site signs in with. All through the page's service
 // (`kuraa.backups`): the backups are your settings, copied to by the core; this part only draws them.

@@ -153,7 +153,7 @@ describe('the reader’s voices on a host', () => {
     });
     running = await startHost({ manifests: [...standardManifests, providerManifest('test-cloud')], dir, timings: FAST, managePerson: true, features: [readAloudFeature, cloud], run: { engines: [] } });
 
-    // Settings › Components › You, under its feature: no key yet; a key refused, in the service's words; then one kept
+    // Settings › Components, under its feature: no key yet; a key refused, in the service's words; then one kept
     // (0298: as every credential is, by its name).
     type Listed = { canConnect: boolean; credentials: { name: string; kind: string; account: { name: string } | null; credential: { label: string; placeholder: string | null }; sharing: { travels: boolean } | null }[] };
     const listed = async () => ((await (await api('/api/credentials')).json()) as Listed);

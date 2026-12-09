@@ -99,7 +99,7 @@ export function readAloudPart(ctx: PersonContext): PersonPart {
     },
     async say(workspace, id, voice, text, o) {
       const s = source(id);
-      if ((await accountOf(s)) === null) throw new Refused(`${s.label} needs your key: add it in Settings › Components › You.`, 409);
+      if ((await accountOf(s)) === null) throw new Refused(`${s.label} needs your key: add it in Settings › Components, on the page of the component its voices come with.`, 409);
       // Never sent away without the person's yes, for this workspace.
       if (s.sendsTo && !(await consented(workspace)).has(s.id)) throw new Refused(`Reading with ${s.label} sends this workspace's text to ${s.sendsTo}: say yes to that first.`, 403);
       if (!(await voicesOf(s)).some((v) => v.id === voice)) throw new Refused(`${s.label} has no such voice.`, 404);

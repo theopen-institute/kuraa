@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Your devices (decision 0181; the Devices' settings since 0298, the core's before): for each device its providers
-// give (0427 §4), whether it is paired, with a link to its provider's row in Settings › Components › You, where its
+// give (0427 §4), whether it is paired, with a link to its provider's page in Settings › Components, where its
 // pairing is entered; and for each paired one, whether it may be changed from Kuraa (0252). Yours: kept in your
 // settings (`writes`, so on every computer of yours) and on this computer.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
@@ -36,7 +36,7 @@ onBeforeUnmount(() => stop?.());
 
 const shown = computed(() => devices.value ?? []);
 
-/** Its provider's row in Settings › Components › You, where its pairing is entered. */
+/** Its provider's page in Settings › Components, where its pairing is entered. */
 function pair(d: Paired) {
   props.ctx.window.openSettings({ section: 'components', kind: 'features', id: d.feature });
 }

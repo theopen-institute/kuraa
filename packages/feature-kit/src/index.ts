@@ -107,7 +107,7 @@ export type FeatureSettings = { [key: string]: Json };
 
 /**
  * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
- * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components › You, kept with
+ * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components, kept with
  * their settings); for this device (Settings › Host, kept on it).
  */
 export type FeatureScope = 'workspace' | 'person' | 'device';

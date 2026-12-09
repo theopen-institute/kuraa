@@ -40,7 +40,7 @@ describe('what keeps a workspace from syncing', () => {
   });
 
   it('says it in plain words where the host leads with its own, or tells its kind', () => {
-    const hint = 'github.com asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › You, Personal backup).';
+    const hint = 'github.com asks for a sign-in, and this computer has no token for it: give one here (Settings › Components › Personal backup).';
     const [told] = syncTrouble(null, [target({ error: `${hint}\nfatal: could not read Username for 'https://github.com': terminal prompts disabled` })], NOW);
     expect(told).toBe(`Personal backup: the last sync did not go through. ${hint} It is tried again by itself.`);
     const [kind] = syncTrouble(null, [target({ error: "fatal: repository 'https://github.com/a/b/' not found", errorKind: 'remote-missing' })], NOW);

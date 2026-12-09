@@ -1084,7 +1084,7 @@ const backupRoutes: Route[] = [
     const backups = backupsOf(host);
     const { kind, target } = await readChecked(req, body({ target: given('target'), kind: z.string().optional() }));
     const k = kind ?? (await backups.kinds())[0]?.key;
-    if (!k) throw new HttpError(409, 'No kind of personal backup is on for you here (Settings › Components › You)');
+    if (!k) throw new HttpError(409, 'No kind of personal backup is on for you here (Settings › Components › Personal backup)');
     try {
       await backups.add(k, target);
     } catch (e) {

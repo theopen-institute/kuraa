@@ -1,7 +1,7 @@
 // reMarkable (decision 0181): a person's tablet, reached through reMarkable's cloud with a pairing they make once from
 // a one-time code, by rmapi-js (reMarkable publishes no API; the protocol is worked out by others). A provider of
 // Devices (0427 §4): a person's feature whose person part contributes the tablet as a kind of device (`devices.kinds`),
-// with its own credential (`pairing`, entered in its row in Settings › Components › You, kept in a seat too: `seat:
+// with its own credential (`pairing`, entered on its page in Settings › Components, kept in a seat too: `seat:
 // true`), which Devices never holds. Its requests go through the part's `fetch`, at the hosts its pairing declares, paced
 // as one (pace.ts, 0287: the pause shared with every Kuraa on this computer in its own cache folder).
 //

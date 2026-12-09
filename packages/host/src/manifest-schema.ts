@@ -116,7 +116,7 @@ export const manifestSchema = z
       scope: z
         .enum(SCOPES, { error: SCOPE })
         .optional()
-        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components › You), "device" (for this device, in Settings › Host). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.'),
+        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components), "device" (for this device, in Settings › Components and Settings › Host). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.'),
       category: z
         .enum(FEATURE_CATEGORIES, { error: CATEGORY })
         .optional()

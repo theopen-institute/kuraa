@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Header art chosen (0414), in a dialog: a picture uploaded (through the core's dialog for images, 0108: its details
 // removed, kept in images/ beside the document), one already in the workspace, or a photo found on Unsplash with the
-// person's own key (a credential, 0417: entered in Settings › Components › You, where this sends them the first time;
+// person's own key (a credential, 0417: entered in Settings › Components, where this sends them the first time;
 // kept on this computer, never in a workspace, never given to the page). A photo chosen is told to Unsplash, as its
 // guidelines require, and kept as a link, its photographer credited.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -104,7 +104,7 @@ async function showUnsplash() {
   if (hasKey.value !== null || notHere.value) return;
   await askKey();
 }
-/** The key is entered (and removed) where the person's keys are: Settings › Components › You, under Header art. */
+/** The key is entered (and removed) where the person's keys are: Settings › Components › Header art. */
 function enterKey() {
   props.ctx.window.openSettings({ section: 'components', kind: 'features', id: 'cover' });
 }

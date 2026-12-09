@@ -1,5 +1,5 @@
 // Devices (decision 0181), yours alone: a device paired in its provider's row under
-// Settings › Components › You (0427 §4: what pairing reaches said first; the pairing
+// Settings › Components (0427 §4: what pairing reaches said first; the pairing
 // the provider's credential, kept on this computer, never shown), and a document sent to it from the Export
 // panel: rendered as a PDF, named by its title and when, saying in the PDF where
 // it came from. A device of the test's own stands in for a reMarkable (writing
@@ -280,7 +280,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(panel.getByTestId('save-pdf')).toBeVisible();
   await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
 
-  // Settings › Components › You: its pairing on its provider's page (0585), what pairing reaches said first.
+  // Settings › Components: its pairing on its provider's page (0585), what pairing reaches said first.
   await openComponents(page, 'features', 'you');
   await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Not added yet.');
   await page.getByTestId('open-component-test-tablet').click();
@@ -609,7 +609,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(nb.getByTestId('ink-off')).toContainText('switch on Change it from Kuraa');
   await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
 
-  // Switched on in Settings › Components › You, in Devices' own panel: the notebook open is read again, with the pen.
+  // Switched on in Settings › Components, in Devices' own panel: the notebook open is read again, with the pen.
   await openComponents(page, 'features', 'you');
   await page.getByTestId('open-component-devices').click();
   const sub = page.getByTestId('feature-you-devices');
@@ -820,7 +820,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(tablet.getByTestId('devices-new-folder')).toHaveCount(0);
     await expect(library.getByTestId('devices-trash')).toHaveCount(0);
 
-    // Switched on in Settings › Components › You, in Devices' panel, said there; the view takes it at once.
+    // Switched on in Settings › Components, in Devices' panel, said there; the view takes it at once.
     await openComponents(page, 'features', 'you');
     await page.getByTestId('open-component-devices').click();
     const sub = page.getByTestId('feature-you-devices');

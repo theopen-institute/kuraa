@@ -1,7 +1,7 @@
 // Header art (0414): a picture across the top of a document's page, kept in its header (cover.ts). The host's half:
 //
 // - its credential (0417's credentials step): the person's Unsplash access key, entered in Settings › Components ›
-//   You, checked against Unsplash and kept by the core with their other keys, never in a workspace;
+//   Header art, checked against Unsplash and kept by the core with their other keys, never in a workspace;
 // - the person's part (HostFeature.person), on a host that manages its person: photos searched with that key; a photo
 //   chosen told to Unsplash;
 // - the workspace's part: an Unsplash cover's picture, fetched once and kept in this computer's cache (cache.ts),
@@ -36,7 +36,7 @@ async function asking<T>(p: Promise<T>): Promise<T> {
 /** The person's key, or the refusal that asks for one. */
 async function needKey(ctx: PersonContext): Promise<string> {
   const key = (await ctx.credential(UNSPLASH_KEY))?.secret;
-  if (!key) throw routeError('conflict', 'Searching Unsplash needs your access key: enter it in Settings › Components › You, under Header art.');
+  if (!key) throw routeError('conflict', 'Searching Unsplash needs your access key: enter it in Settings › Components › Header art.');
   return key;
 }
 
@@ -45,7 +45,7 @@ async function dropOldKey(ctx: PersonContext): Promise<void> {
   const old = ctx.kept(OLD_KEY_FILE);
   if ((await old.read().catch(() => null)) === null) return;
   await old.remove().catch(() => undefined);
-  ctx.log('the Unsplash key kept by Header art before is let go of: enter it again in Settings › Components › You, where your keys are kept now');
+  ctx.log('the Unsplash key kept by Header art before is let go of: enter it again in Settings › Components › Header art, where your keys are kept now');
 }
 
 export const coverFeature = defineHost({

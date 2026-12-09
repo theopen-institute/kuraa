@@ -233,6 +233,9 @@ test.beforeAll(async () => {
   git('config', 'user.name', 'Owner');
   git('config', 'user.email', 'owner@example.org');
   writeFileSync(join(dir, 'paper.md'), '---\ntitle: Field Note\n---\n\nAfter the “flood”, I never *trusted* the council.\n\nNobody came for us.\n');
+  // A folder, so a notebook's Copy and Link ask where it goes (0569).
+  mkdirSync(join(dir, 'notes'));
+  writeFileSync(join(dir, 'notes/readme.md'), '# Notes\n');
   git('add', '-A');
   git('commit', '-q', '-m', 'Initial');
   // The reMarkable component, against a cloud of the tests' own holding the owner's recorded documents.
@@ -408,34 +411,11 @@ test('the document sent again with its comments: rendered, the comments drawn in
   expect((await originOf(sent.file))?.path).toBe('paper.md');
 });
 
-/** Import… from a folder's menu, right-clicked: again until it has Import… (there once the page knows the components on). */
-async function importFrom(page: Page, target: Locator): Promise<void> {
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await target.click({ button: 'right' });
-    await expect(page.getByTestId('context:import')).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
-  await page.getByTestId('context:import').click();
+/** A notebook's Copy or Link pressed, and the folder it goes into chosen from its menu (0569): '' the top level. */
+async function into(page: Page, button: Locator, folder: string): Promise<void> {
+  await button.click();
+  await page.getByTestId(`device-into:${folder}`).click();
 }
-
-test('a notebook in the Kuraa folder brought in from Import…: a document in the folder, its handwriting beside it', async ({ page }) => {
-  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
-  const made = await fetch(`${host.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'notes/readme.md', content: '# Notes\n' }) });
-  expect(made.status).toBe(201);
-  await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
-  await importFrom(page, page.getByTestId('folder:notes'));
-  const section = page.getByTestId('import-device');
-  await expect(section).toContainText('From your Tablet');
-  await expect(section.getByTestId('import-capture')).toHaveText(/Field Notebook/);
-  await section.getByTestId('import-bring-in').click();
-  await expect(section.getByTestId('import-brought')).toContainText('Made field-notebook.md.');
-  await section.getByTestId('import-open-brought').click();
-  await expect(page.getByTestId('import-dialog')).toBeHidden();
-  await expect(page.getByTestId('editor')).toContainText('The bridge');
-  expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toContain('![Handwriting](<field-notebook.md.files/page-1-1.svg>)');
-  expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Field Notebook from Tablet');
-});
 
 test('the Devices view in the strip: the library browsed, filtered and opened, the filter first (0233)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
@@ -483,13 +463,18 @@ test('the Devices view in the strip: the library browsed, filtered and opened, t
   expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe(before);
   // Where a copy or a link goes, named (0429): the open workspace, as Into says above the view.
   const workspace = ((await page.getByTestId('sidebar-into-name').textContent()) ?? '').trim();
-  await expect(nb.getByTestId('device-bring-in')).toHaveText(`Copy into ${workspace}`);
-  await expect(nb.getByTestId('device-link')).toHaveText(`Link into ${workspace}`);
+  await expect(nb.getByTestId('device-bring-in')).toHaveText(`Copy into ${workspace}…`);
+  await expect(nb.getByTestId('device-link')).toHaveText(`Link into ${workspace}…`);
   await expect(nb).toContainText(`not in ${workspace}.`);
-  // Brought in from there, though it is in a folder of the person's own (0233): a copy at the top level.
+  // Copied from there, though it is in a folder of the person's own (0233), into a folder chosen from the menu (0569):
+  // the workspace's top level by its name, then its folders. The handwriting beside it.
   await nb.getByTestId('device-bring-in').click();
-  await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday\.md\./);
-  expect(readFileSync(join(dir, 'thursday.md'), 'utf8')).toContain('# At the bridge');
+  await expect(page.getByTestId('device-into:')).toHaveText(workspace);
+  await page.getByTestId('device-into:notes').click();
+  await expect(nb.getByTestId('device-brought')).toHaveText(/Made notes\/thursday\.md\./);
+  expect(readFileSync(join(dir, 'notes/thursday.md'), 'utf8')).toContain('# At the bridge');
+  expect(readFileSync(join(dir, 'notes/thursday.md'), 'utf8')).toContain('![Handwriting](<thursday.md.files/page-1-1.svg>)');
+  expect(readFileSync(join(dir, 'notes/thursday.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
   expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: dir, encoding: 'utf8' }).trim()).toBe('Copy Thursday from Tablet');
   const broughtIn = execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
   // A PDF of the person's own, drawn by pdf.js.
@@ -508,7 +493,7 @@ test('a notebook linked from its page in the library (0191, 0233): read only, sa
   await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
   await library.getByTestId('devices-entry:Thursday').locator('.devices-tree-row').click();
   const nb = page.getByTestId('device-notebook');
-  await nb.getByTestId('device-link').click();
+  await into(page, nb.getByTestId('device-link'), '');
   await expect(nb.getByTestId('device-brought')).toHaveText(/Made thursday.*\.md\./);
   // The page says it is linked, and Linked opens the document.
   await expect(nb.getByTestId('device-link')).toHaveCount(0);
@@ -788,7 +773,7 @@ test('a linked notebook both ways (0252, step 5): typed in here once its pages m
     await library.getByTestId('devices-entry:Books').locator('.devices-tree-row').click();
     await library.getByTestId('devices-entry:Notebook 3').locator('.devices-tree-row').click();
     const nb = page.getByTestId('device-notebook');
-    await nb.getByTestId('device-link').click();
+    await into(page, nb.getByTestId('device-link'), '');
     await expect(nb.getByTestId('device-brought')).toHaveText(/Made notebook-3.*\.md\./);
     await nb.getByTestId('device-linked').click();
 

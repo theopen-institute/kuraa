@@ -1907,9 +1907,6 @@ importers:
       '@kuraa-writer/compile':
         specifier: workspace:*
         version: link:../compile
-      '@kuraa-writer/devices':
-        specifier: workspace:*
-        version: link:../devices
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

@@ -4,8 +4,9 @@
 // workspace. A PDF drawn by the page's view of PDFs (the core's `shown.view`, as a
 // library item's is, 0185); a notebook's
 // pages, its typed text in its styles and its handwriting drawn, with Copy
-// (a copy) and Link (kept in step, 0191) above them: the device is the source,
-// the workspace gets a copy or a link from here (0233); an EPUB, which Kuraa
+// (a copy) and Link (kept in step, 0191) above them, each into a folder chosen
+// (0569): the device is the source, the workspace gets a copy or a link from
+// here (0233), and nowhere else (Import… no longer, 0569); an EPUB, which Kuraa
 // does not show, saved as a copy where asked. Its tab closed while it comes, the
 // reading is stopped. A PDF linked to a library's says so above it (0251), how it
 // stands; one that is the same file as a library's offers Link and Copy marks.
@@ -268,17 +269,39 @@ function saveCopy() {
   void props.ctx.platform('save')?.save({ name: `${d.name}.${d.format}`, data: d.blob });
 }
 
-/** A notebook brought in (a copy) or linked, at the workspace's top level: what was made, or why it could not be. */
+/** A notebook brought in (a copy) or linked, in a folder of the workspace chosen: what was made, or why it could not be. */
 const bringing = ref<'take' | 'link' | null>(null);
 const brought = ref<string | null>(null);
 const bringFailed = ref<string | null>(null);
 const linked = computed(() => (drawn.value ? drawn.value.linked : doc.value?.format === 'notebook' ? doc.value.linked ?? null : null));
-async function bringIn(link: boolean) {
+
+/** The workspace's folders, by path, as Move to… has them (its files' folders, not Kuraa's own `.kuraa`). */
+function folders(): string[] {
+  const all = new Set<string>();
+  const up = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+  for (const f of props.tab.navigation.files()) for (let p = up(f.path); p && !all.has(p); p = up(p)) all.add(p);
+  for (const f of props.tab.navigation.folders()) all.add(f.path);
+  return [...all].filter((p) => p && p !== '.kuraa' && !p.startsWith('.kuraa/')).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+}
+
+/**
+ * Where it goes (0569): a folder chosen from a menu by the button, the top level (the workspace's name) first, as
+ * Import… once took it into the folder it was opened on. A workspace with no folders asks nothing. Null: none chosen.
+ */
+async function where(at: HTMLElement): Promise<string | null> {
+  const all = folders();
+  if (!all.length) return '';
+  return props.ctx.window.choose([{ label: workspace, value: '', testid: 'device-into:' }, ...all.map((f, i) => ({ label: f, value: f, testid: `device-into:${f}`, divided: i === 0 }))], { at });
+}
+
+async function bringIn(link: boolean, e: Event) {
   if (!devices || !arg.device || !arg.id || bringing.value) return;
+  const folder = await where(e.currentTarget as HTMLElement);
+  if (folder === null) return;
   bringing.value = link ? 'link' : 'take';
   bringFailed.value = null;
   try {
-    const { path } = link ? await devices.link(arg.device, arg.id, '') : await devices.take(arg.device, arg.id, '');
+    const { path } = link ? await devices.link(arg.device, arg.id, folder) : await devices.take(arg.device, arg.id, folder);
     brought.value = path;
     if (link && doc.value?.format === 'notebook') doc.value = { ...doc.value, linked: path };
     if (link && drawn.value) drawn.value = { ...drawn.value, linked: path };
@@ -412,9 +435,9 @@ const imageOf = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURICo
         <span class="devices-document-title">{{ doc.name }}</span>
         <span class="muted devices-notebook-where">{{ S.notInWorkspace(label, workspace) }}</span>
         <span class="devices-notebook-actions">
-          <button type="button" :disabled="!!bringing" :title="S.bringInTitle(workspace)" data-testid="device-bring-in" @click="bringIn(false)">{{ bringing === 'take' ? S.bringing : S.bringIn(workspace) }}</button>
+          <button type="button" :disabled="!!bringing" :title="S.bringInTitle(workspace)" data-testid="device-bring-in" @click="bringIn(false, $event)">{{ bringing === 'take' ? S.bringing : S.bringIn(workspace) }}</button>
           <button v-if="linked" type="button" class="devices-linked" :title="S.linkedTitle(linked)" data-testid="device-linked" @click="tab.navigation.open(linked)">{{ S.linked }}</button>
-          <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label, workspace)" data-testid="device-link" @click="bringIn(true)">{{ bringing === 'link' ? S.linking : S.link(workspace) }}</button>
+          <button v-else type="button" :disabled="!!bringing" :title="S.linkTitle(label, workspace)" data-testid="device-link" @click="bringIn(true, $event)">{{ bringing === 'link' ? S.linking : S.link(workspace) }}</button>
         </span>
       </header>
       <InkBar

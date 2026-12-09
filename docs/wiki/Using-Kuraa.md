@@ -106,12 +106,13 @@ Kuraa adds only to that folder, and nothing of the tablet comes into the workspa
 there is shown to you alone, underlined in the document and listed in the Comments panel (*From your
 reMarkable*), and so is what you write by hand, its drawing beside the words it is on or next to;
 **Keep** makes one a highlight, or a comment with the drawing, of yours, which others see. The Comments
-panel's **Send to reMarkable with comments** sends the document with its comments drawn in, and
-**Import…** brings in a notebook you put in the Kuraa folder on the tablet, as a document. **Devices**, in
-the menu of the sidebar's header beside the Library, shows what was sent from the workspace with the marks not kept yet, the notebooks to
-bring in, and the tablet's whole library: a PDF or a notebook opened from it is read from the tablet, in a
-tab of its own, and never put in the workspace
-([decision 0181](../decisions/0181-devices.md)). **↔** beside the tablet's name links all of it to a folder of the
+panel's **Send to reMarkable with comments** sends the document with its comments drawn in. **Devices**, in
+the menu of the sidebar's header beside the Library, shows the tablet's whole library: a PDF or a notebook opened
+from it is read from the tablet, in a tab of its own, and never put in the workspace
+([decision 0181](../decisions/0181-devices.md), [0233](../decisions/0233-the-devices-view-is-for-browsing.md)). Above a
+notebook opened there, **Copy into …** (a copy, yours to edit) and **Link into …** (kept in step with the tablet)
+ask which folder of the workspace it goes into; that is where a notebook is brought in, not Import…
+([decision 0569](../decisions/0569-a-notebook-brought-in-from-devices-only.md)). **↔** beside the tablet's name links all of it to a folder of the
 workspace (*My reMarkable*), and **↔** on a folder's row links that folder: what is in it comes in, and is renamed,
 moved and taken away as it is on the tablet, notebooks as linked documents, PDFs and EPUBs as small documents naming
 them (open them from Devices). With *Change it from Kuraa* on (below), what you change in that folder goes to the

@@ -11,16 +11,16 @@ export const S = {
   refresh: 'Look again',
   refreshing: 'Looking…',
 
-  /** What is done here names the workspace it goes into (0429): the open one. */
-  bringIn: (workspace: string) => `Copy into ${workspace}`,
-  bringInTitle: (workspace: string) => `A copy in ${workspace}: yours to edit, never changed by the notebook again`,
+  /** What is done here names the workspace it goes into (0429): the open one; the folder there chosen next (0569). */
+  bringIn: (workspace: string) => `Copy into ${workspace}…`,
+  bringInTitle: (workspace: string) => `A copy in a folder of ${workspace}: yours to edit, never changed by the notebook again`,
   bringing: 'Copying…',
-  link: (workspace: string) => `Link into ${workspace}`,
-  linkTitle: (label: string, workspace: string) => `A document in ${workspace} kept in step with the notebook as it changes on your ${label}, read only here`,
+  link: (workspace: string) => `Link into ${workspace}…`,
+  linkTitle: (label: string, workspace: string) => `A document in a folder of ${workspace} kept in step with the notebook as it changes on your ${label}, read only here`,
   linking: 'Linking…',
   linked: 'Linked',
   linkedTitle: (path: string) => `Linked to ${path}: open it`,
-  broughtIn: (path: string) => `Made ${path.split('/').pop()}.`,
+  broughtIn: (path: string) => `Made ${path}.`,
   open: 'Open',
 
   library: 'Library',

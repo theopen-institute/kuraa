@@ -570,6 +570,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       redraw: () => void featureTick.value++,
       openLink: (href) => ctx.window.openLink(href, path),
       format: commands,
+      isRemote: pm.isRemote,
     });
     featureEditors = opened.editors;
     featuresHere.value = featureEditors.filter((f) => f.state).map((f) => f.id).join(' ');

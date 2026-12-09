@@ -102,6 +102,11 @@ export interface DocumentSemantics {
   div?(node: Node): NodeAttributes | null;
   /** Words with attributes, by the mark on them (Pandoc's bracketed span, `[words]{#id .class}`). @since kuraa.format 4.4 */
   span?(mark: Mark): NodeAttributes | null;
+  /**
+   * A span with no words, where the type keeps one as a node of its own (Pandoc's `[]{#age .field}`, as a mark cannot be
+   * on nothing): its attributes. An answer not yet given (0586 step 3). @since kuraa.format 4.4
+   */
+  emptySpan?(node: Node): NodeAttributes | null;
   /** Nodes made in the type's schema. */
   make?: {
     /** A heading; with `id`, its own identifier (`## Observations {#observations}`; @since kuraa.format 4.4). */
@@ -112,6 +117,13 @@ export interface DocumentSemantics {
     link?(href: string, text: string): Node | null;
     /** The type's link to an address, to put over words already there (0426 step 6, format 4.0). */
     linkMark?(href: string): Mark | null;
+    /**
+     * Words with attributes (`[42]{#age .field}`); with no words, the type's span with none (`emptySpan`). An inline
+     * node. @since kuraa.format 4.4
+     */
+    span?(text: string, attributes: { id?: string | null; classes?: string[]; attributes?: Record<string, string> }): Node | null;
+    /** A block holding blocks, with attributes (`::: {#story .field}`): an empty paragraph in it where given none. @since kuraa.format 4.4 */
+    div?(attributes: { id?: string | null; classes?: string[]; attributes?: Record<string, string> }, content?: Node[]): Node | null;
   };
 }
 

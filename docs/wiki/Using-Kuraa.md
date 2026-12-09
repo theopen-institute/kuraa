@@ -463,7 +463,9 @@ Open, a document of a kind shows what its kind asks of it under its title (the *
 [0586](../decisions/0586-shapes.md)): a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…**
 listing the workspace's observations to link another; and, where something is missing or out of place, how many things
 (*2 to put right*), opening to the list, each with what puts it right (**Add Arguments**, adding the heading where it
-belongs).
+belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
+keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
+in its Observations list offers the observations and memos to link the new item to.
 
 Each line and each kind has a page of its own: click a line's heading (*Field*), a kind's (*Observations*) or its *N
 more…* (⌘-click opens it in a tab; Back returns). A **line's page** sets each observation beside the field memos written

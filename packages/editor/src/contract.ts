@@ -33,7 +33,7 @@ import type { FilePlaces, FileSelection, PageLayer, WorkspaceFiles } from '@kura
 import type { FormatCommands } from '@kuraa-writer/prosemirror-kit';
 import type { DocumentType, SourceMap } from '@kuraa-writer/kernel';
 import type { Node, Schema } from 'prosemirror-model';
-import type { Plugin } from 'prosemirror-state';
+import type { Plugin, Transaction } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 
 /**
@@ -130,6 +130,12 @@ export interface EditorDocument {
   openLink?(href: string): void;
   /** What the document's format offers by name (⌘K's `editLink`, …), to be done in its editor: none for a past version. */
   format: FormatCommands;
+  /**
+   * Whether a transaction came from the room (someone else, the host, a merge, the disk) or from undo and redo, not
+   * from this person's own edit here: what a plugin that keeps something (0586 §7: a shape's guard) lets through. Absent
+   * for a past version, where nothing is edited. @since editor.plugins 1.1
+   */
+  isRemote?(tr: Transaction): boolean;
 }
 
 /** What a contribution does in one open document. @since editor.plugins 1.0 */

@@ -22,3 +22,21 @@
 .shapes-line .field-input > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
 .shapes-findings { flex-basis: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-2); }
 .shapes-finding { display: flex; align-items: baseline; gap: var(--sp-8); color: var(--muted); }
+
+/* In the text (0586 §7): fixed words quiet, an answer a box, a missing section a faint line, a block no part takes
+   marked at its side, a refusal said where it happened. */
+.ProseMirror .shapes-fixed { color: var(--muted); }
+.ProseMirror .shapes-hidden { display: none; }
+.shapes-answer-input { display: inline-block; vertical-align: baseline; margin: 0 var(--sp-2); }
+.shapes-answer-control { font: inherit; color: var(--text); background: var(--surface, var(--panel)); border: 1px solid var(--border); border-radius: var(--r-5); padding: 0 var(--sp-4); }
+.shapes-answer-control:not([type='checkbox']):not([style*='width']) { field-sizing: content; min-width: 6ch; max-width: 30ch; }
+select.shapes-answer-control { min-width: 8ch; min-height: 1.6em; }
+.shapes-answer-control:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.shapes-wanting > .shapes-answer-control { border-color: var(--warn, var(--accent)); }
+.ProseMirror .shapes-answer-long { border: 1px solid var(--border); border-radius: var(--r-5); padding: var(--sp-4) var(--sp-8); }
+.ProseMirror .shapes-answer-long.shapes-wanting { border-color: var(--warn, var(--accent)); }
+.shapes-cue { display: flex; align-items: baseline; gap: var(--sp-8); margin: var(--sp-8) 0; padding: var(--sp-2) 0; border-top: 1px dashed var(--border); color: var(--muted); font: var(--fs-13)/1.4 var(--serif); user-select: none; }
+.shapes-cue-add { border: 0; background: none; padding: var(--sp-1) var(--sp-6); border-radius: var(--r-5); color: var(--accent); font: inherit; cursor: pointer; }
+.shapes-cue-add:hover, .shapes-cue-add:focus-visible { background: var(--accent-soft); }
+.ProseMirror .shapes-unexpected { box-shadow: -3px 0 0 var(--warn, var(--accent)); }
+.shapes-refusal { position: fixed; z-index: 1000; max-width: 24em; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); background: var(--text); color: var(--bg, white); font: var(--fs-13)/1.4 var(--sans, sans-serif); pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }

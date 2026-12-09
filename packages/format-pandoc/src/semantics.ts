@@ -4,7 +4,7 @@
 // before format 4.0, which took them away).
 import type { Mark, Node as PMNode, Schema } from 'prosemirror-model';
 import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/format-kit';
-import { parseAttrs } from './attributes.js';
+import { formatAttrs, formatDivAttrs, parseAttrs } from './attributes.js';
 
 /**
  * A fenced block's language, as Pandoc reads its info string: its first word (```python, ```python title="x"), or the
@@ -76,12 +76,27 @@ export function pandocSemantics(schema: Schema, own?: DocumentSemantics): Docume
     table: (node) => node.type.name === 'table',
     div: (node) => (node.type.name === 'fenced_div' ? attributesOf(String(node.attrs.attrs ?? '')) : null),
     span: (mark) => (mark.type.name === 'span' ? attributesOf(String(mark.attrs.attrs ?? '')) : null),
+    emptySpan: (node) => {
+      if (node.type.name !== 'raw_inline') return null;
+      const m = /^\[\](\{[^{}]*\})$/.exec(String(node.attrs.text ?? ''));
+      return m ? attributesOf(m[1]!) : null;
+    },
     make: {
       heading: (level, text, id) => schema.nodes.heading?.create({ level: Math.min(6, Math.max(1, Math.round(level) || 1)), ...(id ? { attrs: `{#${id}}` } : {}) }, text ? schema.text(text) : null) ?? null,
       paragraph: (text) => schema.nodes.paragraph?.create(null, text ? schema.text(text) : null) ?? null,
       docLink: (id, heading) => schema.nodes.doc_link?.create({ id, anchor: heading ?? '' }) ?? null,
       link: (href, text) => (text && schema.marks.link ? schema.text(text, [schema.marks.link.create({ href })]) : null),
       linkMark: (href) => schema.marks.link?.create({ href }) ?? null,
+      span: (text, a) => {
+        const attrs = formatAttrs({ id: a.id ?? '', classes: a.classes ?? [], kv: Object.entries(a.attributes ?? {}) }) || '{}';
+        if (!text) return schema.nodes.raw_inline?.create({ text: `[]${attrs}` }) ?? null;
+        return schema.marks.span ? schema.text(text, [schema.marks.span.create({ attrs })]) : null;
+      },
+      div: (a, content) => {
+        const attrs = formatDivAttrs({ id: a.id ?? '', classes: a.classes ?? [], kv: Object.entries(a.attributes ?? {}) });
+        const inner = content?.length ? content : [schema.nodes.paragraph?.create()].filter((n) => !!n);
+        return schema.nodes.fenced_div?.create({ attrs, fence: 3 }, inner) ?? null;
+      },
     },
   };
   if (!own) return base;
@@ -112,6 +127,7 @@ export function pandocSemantics(schema: Schema, own?: DocumentSemantics): Docume
     table: first('table'),
     div: first('div'),
     span: first('span'),
+    emptySpan: first('emptySpan'),
     make: { ...base.make, ...own.make },
   };
 }

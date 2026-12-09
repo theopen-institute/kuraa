@@ -151,7 +151,7 @@ Recursive's `CASL`, `CRSV` and `MONO`, and a document's weights, `wght`; Kuraa's
 Mono and Drafting Mono, whose axes the theme editor offers as sliders, [0561](../decisions/0561-recursive-drafting-mono-and-a-faces-axes.md)) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
 of them is kept with the theme, not loaded, 0556). It is checked to be
 only that, and legible (its text at least 7:1 on the page, 0558), before it is offered; everyone using the host chooses
-their own in Settings › You › Theme, beside Kuraa's own and the two that come with it, **Kuraa Sans** (Inter) and
+their own in Settings › You › Theme, beside **Kuraa Default** (Literata) and the two that come with it, **Kuraa Sans** (Inter) and
 **Kuraa Draft** (Plex Mono, a typewriter's page), where **New theme…** makes one of your own, named and drawn in the theme editor (0212), or opens one saved as a file
 (its JSON, or a .zip with its fonts); the editor saves it as such a file too, and removes it (**Remove this theme**). It saves
 as each change is made; colours too hard to read are kept as a draft beside the theme, not in use until they can be read,

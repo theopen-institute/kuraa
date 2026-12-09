@@ -1895,7 +1895,7 @@ export const S = {
     legend: 'Theme',
     about: 'The app’s colours and fonts, in this browser, for you only. A theme cannot run anything, so any theme is safe to add.',
     label: 'Theme',
-    own: 'Kuraa’s own',
+    own: 'Kuraa Default',
     /** The themes that come with Kuraa beside its own (0558): its document's face and sizes, the app's colours. */
     kuraaSans: 'Kuraa Sans',
     kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',

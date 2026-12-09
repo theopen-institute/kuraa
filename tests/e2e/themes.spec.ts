@@ -492,7 +492,7 @@ test('a host’s theme that brings a font (0212, step 3): loaded from the host, 
     await expect.poll(() => fraktur(page)).toBe(1);
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    await page.getByTestId('theme-choice').selectOption({ label: 'Kuraa’s own' });
+    await page.getByTestId('theme-choice').selectOption({ label: 'Kuraa Default' });
     await expect.poll(() => fraktur(page)).toBe(0);
   } finally {
     await hub.close();

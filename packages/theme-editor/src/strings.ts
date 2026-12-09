@@ -10,6 +10,8 @@ export const S = messages('theme-editor', {
   scheme: 'Colours for',
   light: 'Light',
   dark: 'Dark',
+  // The editor's three sections (0554), in this order: what a theme is set in, how large and how spaced, its colours.
+  sections: { fonts: 'Fonts', sizes: 'Sizes and spacing', colours: 'Colours' } as Record<'fonts' | 'sizes' | 'colours', string>,
   schemeAbout: 'Colours you leave as Kuraa’s follow Kuraa’s, so a theme can change one scheme only.',
   groups: {
     page: 'The page',
@@ -65,7 +67,7 @@ export const S = messages('theme-editor', {
     'bg-pink': 'Pink background',
     'bg-red': 'Red background',
   } as Record<ThemeColour, string>,
-  fontsLegend: 'Fonts',
+  fontsUsed: 'Fonts used',
   fontsAbout: 'A font by name is a list separated by commas, ending in serif, sans-serif or monospace: the first this computer has is used.',
   fonts: { font: 'The app’s', serif: 'A document’s text', title: 'Its title and headings', mono: 'Code' } as Record<ThemeFont, string>,
   sample: { title: 'Chapter One: The Harbour at Night', font: 'Settings, menus and the file list', serif: 'The quick brown fox jumps over the lazy dog.', mono: 'const words = text.split(/\\s+/);' } as Record<ThemeFont, string>,

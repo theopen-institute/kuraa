@@ -17,7 +17,7 @@
 .sidebar-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* The bar (0190): quiet, the view's name small and muted, its buttons as quiet as the header's icons. */
 .sidebar-bar { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-height: 30px; padding: var(--sp-6) var(--sp-8) var(--sp-2) var(--sp-12); }
-.sidebar-bar:has(.sidebar-back) { padding-left: var(--sp-6); }
+.sidebar-bar:has(> .sidebar-back:first-child) { padding-left: var(--sp-6); }
 .sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
 /* The view's name as a menu of the views (0232): as quiet as the name alone, a small ▾ after it; only as wide as it is,
    so its menu opens under it. */
@@ -26,6 +26,10 @@
 .sidebar-bar-views .sidebar-bar-title { flex: 0 1 auto; color: inherit; }
 .sidebar-bar-views .sidebar-caret { flex: none; font-size: var(--fs-10_5); color: var(--muted); }
 .sidebar-bar-gap { flex: 1; }
+/* The workspace's light before the view's name (0565; in the header before). */
+.sidebar-bar-place { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
+.sidebar-bar-place > .sidebar-bar-title { flex: 0 1 auto; }
+.sidebar-bar-place .sidebar-bar-views { margin-left: calc(-1 * var(--sp-4)); }
 /* Above one of your views (0429): Into, the workspace's light and its name, a menu of the workspaces; as quiet as a view's
    name, the light as small as in the header. */
 .sidebar-into { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
@@ -35,20 +39,16 @@
 .sidebar-bar .sidebar-bar-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
 .sidebar-bar .sidebar-bar-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-bar .file-icon { width: 15px; height: 15px; margin: 0; color: inherit; }
-/* Its foot (0190): the sidebar put away at its left, where the core's button brings it back (bottom 6px, left 8px).
-   Settings is in the header's menu (0429). */
-/* Its foot (0564): whose window this is, where several people are signed in; their monogram in their colour, their name. */
-.sidebar-foot { flex: none; display: flex; align-items: center; padding: var(--sp-6) var(--sp-8); border-top: 1px solid var(--border); }
-.sidebar-foot .sidebar-person { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; max-width: 100%; height: 32px; padding: 0 var(--sp-8) 0 var(--sp-4); border: 0; border-radius: var(--r-8); background: none; color: var(--text); font: inherit; font-size: var(--fs-13); font-weight: 500; cursor: pointer; }
-@media (hover: hover) { .sidebar-foot .sidebar-person:hover { background: var(--selected); } }
-.sidebar-foot .sidebar-person:active { background: var(--selected); }
-.sidebar-monogram { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: var(--fs-11); font-weight: 600; line-height: 1; }
-.sidebar-person-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The sidebar put away, at the header's right (0564). */
-.sidebar-header .sidebar-hide .file-icon { width: 16px; height: 16px; margin: 0; color: inherit; }
-/* The header (0156): the workspace's name as the sidebar's heading, the light before it and ＋ at the row's end, the one
-   solid control in the sidebar, with ▾ for its menu. */
-.sidebar-header { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-10); padding: var(--sp-8) var(--sp-12) var(--sp-10); font-size: var(--fs-13); color: var(--text); background: var(--panel); border-bottom: 1px solid var(--border); }
+/* Its foot (0565): the sidebar put away at its right; the core's button that brings it back is at the window's lower
+   left (bottom 6px, left 8px). Settings is in the header's menu (0429). */
+.sidebar-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; padding: var(--sp-6) var(--sp-8); }
+.sidebar-foot .sidebar-foot-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
+@media (hover: hover) { .sidebar-foot .sidebar-foot-button:hover { background: var(--selected); color: var(--text); } }
+.sidebar-foot .sidebar-foot-button:active { background: var(--selected); color: var(--text); }
+.sidebar-foot .file-icon { width: 16px; height: 16px; margin: 0; color: inherit; }
+/* The top line (0565; the header, 0156): the workspace's name alone, the sidebar's heading, as tall as the window's row
+   (44px), its text on the line of the window's buttons and of the page's top band. ＋ and its ▾ are in the bar. */
+.sidebar-header { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-10); box-sizing: border-box; min-height: 45px; padding: var(--sp-8) var(--sp-12); font-size: var(--fs-13); color: var(--text); background: var(--panel); border-bottom: 1px solid var(--border); }
 /* A file dragged over it, to go to the top level. */
 .sidebar-header.sidebar-drop-target { background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel)); }
 .sidebar-title { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; min-height: 28px; }
@@ -68,19 +68,17 @@
 .sidebar-title > .sidebar-workspace-switcher { flex: 0 1 auto; margin-right: auto; }
 .sidebar-workspace-switcher .sidebar-workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-workspace-switcher .sidebar-caret { color: var(--muted); font-size: var(--fs-11); }
-.sidebar-header .sidebar-icon-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
-@media (hover: hover) { .sidebar-header .sidebar-icon-button:hover:not(:disabled) { background: var(--selected); color: var(--text); } }
-.sidebar-icon-button svg { display: block; }
-.sidebar-new-split { display: flex; flex: none; height: 28px; border-radius: var(--r-6); color: var(--muted); overflow: hidden; }
-.sidebar-header .sidebar-new-split button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: inherit; }
-.sidebar-header .sidebar-new-split button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
-@media (hover: hover) { .sidebar-header .sidebar-new-split button:hover:not(:disabled) { background: var(--selected); color: var(--text); } }
+.sidebar-bar .sidebar-new-split { margin-left: var(--sp-2); }
+.sidebar-new-split { display: flex; flex: none; height: 26px; border-radius: var(--r-6); color: var(--muted); overflow: hidden; }
+.sidebar-new-split button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: inherit; }
+.sidebar-new-split button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
+@media (hover: hover) { .sidebar-new-split button:hover:not(:disabled) { background: var(--selected); color: var(--text); } }
 @media (hover: none) {
-  .sidebar-header .sidebar-workspace-switcher:active:not(:disabled), .sidebar-header .sidebar-icon-button:active:not(:disabled),
-  .sidebar-header .sidebar-new-split button:active:not(:disabled), .sidebar-connection-light.sidebar-trouble:active { background: var(--selected); }
+  .sidebar-header .sidebar-workspace-switcher:active:not(:disabled),
+  .sidebar-new-split button:active:not(:disabled), .sidebar-connection-light.sidebar-trouble:active { background: var(--selected); }
 }
-.sidebar-header .sidebar-new-split .sidebar-new-main { width: 28px; }
-.sidebar-header .sidebar-new-split .sidebar-new-more { width: 16px; }
+.sidebar-new-split .sidebar-new-main { width: 26px; }
+.sidebar-new-split .sidebar-new-more { width: 16px; }
 .sidebar-new-split svg { display: block; }
 .sidebar-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-7); height: 28px; padding: 0 var(--sp-6) 0 var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-7); background: var(--surface); color: var(--muted); cursor: text; }
 .sidebar-search:hover { border-color: color-mix(in srgb, var(--muted) 45%, var(--border)); }
@@ -97,11 +95,11 @@
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* A touch screen (0318): the header's and foot's controls a finger's size, 44px, the search field as tall. */
 @media (pointer: coarse) {
-  .sidebar-bar .sidebar-bar-button, .sidebar-header .sidebar-icon-button { width: 44px; height: 44px; }
+  .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { width: 44px; height: 44px; }
   .sidebar-bar .sidebar-bar-views { height: 44px; }
   .sidebar-new-split { height: 44px; }
-  .sidebar-header .sidebar-new-split .sidebar-new-main { width: 44px; }
-  .sidebar-header .sidebar-new-split .sidebar-new-more { width: 32px; }
+  .sidebar-new-split .sidebar-new-main { width: 44px; }
+  .sidebar-new-split .sidebar-new-more { width: 32px; }
   .sidebar-search { height: 44px; }
   .sidebar-search input { min-height: 0; }
   .sidebar-title { min-height: 44px; }

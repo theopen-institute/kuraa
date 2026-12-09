@@ -37,14 +37,13 @@ const newIn = ref(nav.newDocumentIn());
 /** Whether a new document may be made there (0508: not by someone who only reads); a core before it does not say. */
 const mayMake = ref(nav.mayMakeHere?.() ?? true);
 const search = shallowRef(nav.search());
-/** The core draws the button that puts the sidebar away, in the window's row (0514): none of the sidebar's own. */
+/** The core draws the button that puts the sidebar away, in the window's row (0514; a core before 0565): none of its own. */
 const rowButton = ref(nav.navigationButton?.() ?? false);
-/** Whose window this is, where several people are signed in on this computer (0479), at the foot (0564). */
-const person = shallowRef(nav.person?.() ?? null);
+/** Room at the top line's left for the window's own buttons (0565: a Mac's, drawn over the page), in px; 0 where none. */
+const windowButtons = ref(nav.windowButtons?.() ?? 0);
 const stop = nav.onChange(() => {
   rowButton.value = nav.navigationButton?.() ?? false;
-  const who = nav.person?.() ?? null;
-  if (who?.name !== person.value?.name || who?.color !== person.value?.color) person.value = who;
+  windowButtons.value = nav.windowButtons?.() ?? 0;
   workspace.value = nav.workspace();
   connection.value = nav.connection();
   buttons.value = nav.panelButtons();
@@ -64,18 +63,6 @@ onBeforeUnmount(stop);
 const SEARCH = 'search';
 /** The button that puts the sidebar away: a window with its left column, as the core's that brings it back (0168). */
 const SIDEBAR_ICON: FileIconType = { paths: ['M3.75 2.75h8.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2z', 'M6 3v10'] };
-/** A name's monogram: its first letter. */
-const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?';
-/** Dark or light letters, whichever reads on a colour (a person's, as `#rrggbb`; else light). */
-function ink(color: string): string {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim());
-  if (!m) return '#fff';
-  const [r, g, b] = m.slice(1).map((h) => {
-    const c = parseInt(h, 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1d1c1a' : '#fff';
-}
 /** Search's icon above the files: a magnifier, as in its field. */
 const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z', 'M10.4 10.4 13.75 13.75'] };
 /** ‹ in the bar above Search: back to the view it was opened over. */
@@ -306,70 +293,30 @@ onBeforeUnmount(() => stopDrop());
 
 <template>
   <div class="sidebar-surface" data-testid="sidebar">
-    <div ref="header" :class="['sidebar-header', { 'sidebar-drop-target': over }]">
-      <!-- The place shown, the sidebar's heading (0156, 0429): the workspace's name, its connection's light before it, or
-           one of yours (the Library, Devices); ＋ at the end of its row, the open workspace's. Its menu: the places, the
-           workspaces and yours apart below them (the workspace's views are in the bar's, 0232). -->
+    <!-- The top line (0565): the place shown, the sidebar's heading (0156, 0429), the workspace's name or one of yours (the
+         Library, Devices), and its menu: the places, the workspaces and yours apart below them (the workspace's views
+         are in the bar's, 0232). On a Mac, after the window's own buttons, room left for them; the window is dragged by
+         what in it is not a control (`data-tauri-drag-region`, nothing elsewhere). -->
+    <div
+      ref="header"
+      :class="['sidebar-header', { 'sidebar-drop-target': over }]"
+      :style="windowButtons ? { paddingLeft: `${windowButtons}px` } : undefined"
+      data-tauri-drag-region="deep"
+    >
       <div class="sidebar-title">
-        <ConnectionLight v-if="workspace.open && (!yoursShown || searchShown)" :info="connection" @trouble="nav.syncTrouble()" />
         <button type="button" class="sidebar-workspace-switcher" :title="placeName" aria-haspopup="menu" data-testid="workspace-switcher" @click="openPlaces">
           <span class="sidebar-workspace-name" data-testid="workspace-name">{{ placeName }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
         </button>
-        <template v-if="workspace.open">
-          <!-- The workspace's panels that have an icon, as buttons. -->
-          <button
-            v-for="b in buttons"
-            :key="`${b.feature}:${b.id}`"
-            type="button"
-            class="sidebar-icon-button"
-            :title="b.keys ? `${b.label} (${ctx.keyLabel(b.keys)})` : b.label"
-            :aria-label="b.label"
-            :data-testid="`${b.id}-button`"
-            @click="nav.askPanel(b.feature, b.id)"
-          ><FileIcon :icon="b.icon" /></button>
-          <!-- ＋, a new document at once (0097), quiet; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). Not where you may not make a file (0508). -->
-          <span v-if="mayMake" class="sidebar-new-split">
-            <button
-              type="button"
-              class="sidebar-new-main"
-              :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(nav.newDocumentKeys()))"
-              :aria-label="S.newDocument"
-              data-testid="new-menu"
-              @click="nav.newDocument()"
-              @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
-            ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
-            <button
-              type="button"
-              class="sidebar-new-more"
-              :title="S.newMore"
-              :aria-label="S.newMore"
-              aria-haspopup="menu"
-              :aria-expanded="newOpen"
-              data-testid="new-menu-more"
-              @click="nav.newMenu($event.currentTarget as HTMLElement)"
-            ><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
-          </span>
-        </template>
-        <!-- The sidebar put away (0564: at the top, at the header's right, as the window's row has it over the sidebar
-             where it is drawn, 0514), none where the core has it in that row. -->
-        <button
-          v-if="!rowButton"
-          type="button"
-          class="sidebar-icon-button sidebar-hide"
-          :title="hideTip"
-          :aria-label="S.hide"
-          :aria-keyshortcuts="ctx.keyLabel(nav.navigationKeys())"
-          data-testid="sidebar-hide"
-          @click="nav.hideNavigation()"
-        ><FileIcon :icon="SIDEBAR_ICON" /></button>
       </div>
     </div>
     <div class="sidebar-main">
-      <!-- The bar above the view (0190), quiet: at a workspace's view, the files or another, peers (0276), its name and
-           the magnifier (Search) at its right; the name, where the workspace has other views, a menu of them (0232). At
-           one of yours (0429), where what is done there goes: Into, the workspace's light and name, a menu of the
-           workspaces. At Search, ‹ and its field, ‹ back to the view it was opened over. -->
-      <div v-if="shown && (searchShown || search || viewMenu || yoursShown)" class="sidebar-bar" data-testid="sidebar-bar">
+      <!-- The bar above the view (0190), quiet: at a workspace's view, the files or another, peers (0276), the
+           workspace's light and the view's name (0565; the light in the header before), the name, where the workspace has
+           other views, a menu of them (0232). At one of yours (0429), where what is done there goes: Into, the
+           workspace's light and name, a menu of the workspaces. At Search, ‹ and its field, ‹ back to the view it was
+           opened over. At its right (0565; in the header before, 0156): the workspace's panels' buttons, the magnifier
+           (Search), ＋ and its ▾. -->
+      <div v-if="shown || workspace.open" class="sidebar-bar" data-testid="sidebar-bar">
         <template v-if="!searchShown && yoursShown">
           <span class="sidebar-into" data-testid="sidebar-into">
             <span class="sidebar-into-word">{{ S.into }}</span>
@@ -380,35 +327,22 @@ onBeforeUnmount(() => stopDrop());
             <span v-else class="sidebar-bar-title" :title="S.intoTip(workspace.name)" data-testid="sidebar-into-name">{{ workspace.name }}</span>
           </span>
           <span class="sidebar-bar-gap" />
-          <button
-            v-if="search"
-            type="button"
-            class="sidebar-bar-button"
-            :title="searchTip"
-            :aria-label="search!.placeholder"
-            :aria-keyshortcuts="search!.keys ? ctx.keyLabel(search!.keys) : undefined"
-            data-testid="sidebar-search"
-            @click="openSearch"
-          ><FileIcon :icon="SEARCH_ICON" /></button>
         </template>
         <template v-else-if="!searchShown">
-          <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" :aria-expanded="viewsOpen" data-testid="sidebar-views" @click="openViews">
-            <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
-          </button>
-          <span v-else class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span>
+          <span class="sidebar-bar-place">
+            <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
+            <template v-if="shown">
+              <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" :aria-expanded="viewsOpen" data-testid="sidebar-views" @click="openViews">
+                <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
+              </button>
+              <span v-else class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span>
+            </template>
+          </span>
           <span class="sidebar-bar-gap" />
-          <button
-            v-if="search"
-            type="button"
-            class="sidebar-bar-button"
-            :title="searchTip"
-            :aria-label="search!.placeholder"
-            :aria-keyshortcuts="search!.keys ? ctx.keyLabel(search!.keys) : undefined"
-            data-testid="sidebar-search"
-            @click="openSearch"
-          ><FileIcon :icon="SEARCH_ICON" /></button>
         </template>
         <template v-else>
+          <!-- The workspace's light kept in sight while searching (0565), where it is beside the view's name. -->
+          <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
           <button type="button" class="sidebar-bar-button sidebar-back" :title="backTip" :aria-label="backTip" data-testid="sidebar-back" @click="back"><FileIcon :icon="BACK_ICON" /></button>
           <!-- Search's field (0156): the magnifier, the placeholder, ⇧⌘F while empty, × once something is typed. -->
           <label v-if="search" class="sidebar-search" :title="search.hint">
@@ -432,6 +366,51 @@ onBeforeUnmount(() => stopDrop());
             </button>
           </label>
         </template>
+        <template v-if="workspace.open">
+          <!-- The workspace's panels that have an icon, as buttons. -->
+          <button
+            v-for="b in buttons"
+            :key="`${b.feature}:${b.id}`"
+            type="button"
+            class="sidebar-bar-button"
+            :title="b.keys ? `${b.label} (${ctx.keyLabel(b.keys)})` : b.label"
+            :aria-label="b.label"
+            :data-testid="`${b.id}-button`"
+            @click="nav.askPanel(b.feature, b.id)"
+          ><FileIcon :icon="b.icon" /></button>
+        </template>
+        <button
+          v-if="search && !searchShown"
+          type="button"
+          class="sidebar-bar-button"
+          :title="searchTip"
+          :aria-label="search!.placeholder"
+          :aria-keyshortcuts="search!.keys ? ctx.keyLabel(search!.keys) : undefined"
+          data-testid="sidebar-search"
+          @click="openSearch"
+        ><FileIcon :icon="SEARCH_ICON" /></button>
+        <!-- ＋, a new document at once (0097), quiet; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). Not where you may not make a file (0508). -->
+        <span v-if="workspace.open && mayMake" class="sidebar-new-split">
+          <button
+            type="button"
+            class="sidebar-new-main"
+            :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(nav.newDocumentKeys()))"
+            :aria-label="S.newDocument"
+            data-testid="new-menu"
+            @click="nav.newDocument()"
+            @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
+          ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
+          <button
+            type="button"
+            class="sidebar-new-more"
+            :title="S.newMore"
+            :aria-label="S.newMore"
+            aria-haspopup="menu"
+            :aria-expanded="newOpen"
+            data-testid="new-menu-more"
+            @click="nav.newMenu($event.currentTarget as HTMLElement)"
+          ><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+        </span>
       </div>
       <!-- Search's view (0176): below its field, while something is typed, what it finds. -->
       <div v-if="searchShown" class="sidebar-search-view" role="region" :aria-label="search!.placeholder">
@@ -442,13 +421,18 @@ onBeforeUnmount(() => stopDrop());
         <div v-else class="sidebar-view" />
       </div>
     </div>
-    <!-- Its foot: whose window this is, where several people are signed in on this computer (0479), each in a window of
-         their own (0564; in the window's row before, 0514); pressed, their settings. Nothing where only one is. -->
-    <div v-if="person" class="sidebar-foot">
-      <button type="button" class="sidebar-person" :title="S.whoseWindow(person.name)" data-testid="window-person" @click="nav.showPerson?.()">
-        <span class="sidebar-monogram" :style="{ background: person.color, color: ink(person.color) }" aria-hidden="true">{{ initial(person.name) }}</span>
-        <span class="sidebar-person-name">{{ person.name }}</span>
-      </button>
+    <!-- Its foot (0565, 0190): at its right, the sidebar put away; the core's button that brings it back at the window's
+         lower left. None where the core has it in the window's row (a core of 0514 to 0564). -->
+    <div v-if="!rowButton" class="sidebar-foot">
+      <button
+        type="button"
+        class="sidebar-foot-button"
+        :title="hideTip"
+        :aria-label="S.hide"
+        :aria-keyshortcuts="ctx.keyLabel(nav.navigationKeys())"
+        data-testid="sidebar-hide"
+        @click="nav.hideNavigation()"
+      ><FileIcon :icon="SIDEBAR_ICON" /></button>
     </div>
   </div>
 </template>

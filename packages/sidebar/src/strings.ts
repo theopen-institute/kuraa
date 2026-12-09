@@ -9,10 +9,8 @@ export const S = {
   newDocumentIn: (folder: string, keys: string) => (folder ? `New document in ${folder} (${keys})` : `New document (${keys})`),
   /** ▾ beside ＋: its menu, of a file of another kind, a folder, and what the views add (0156). */
   newMore: 'More: a new file or folder',
-  /** At the header's right (0564; at its foot before, 0190): the sidebar put away. */
+  /** At the foot's right (0565; at the header's right, 0564; at the foot's left, 0190): the sidebar put away. */
   hide: 'Hide the sidebar',
-  /** At its foot (0564): whose window this is, where several people are signed in; pressed, their settings. */
-  whoseWindow: (name: string) => `${name}’s window: Settings › You`,
   /** The view's name in the bar, a menu of the workspace's views (0232). */
   views: 'Show another view',
   /** Above one of your views (0429): the workspace what is done there goes into. */

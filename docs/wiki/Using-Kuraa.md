@@ -387,16 +387,18 @@ named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all i
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,
 on one line ([0564](../decisions/0564-the-row-only-with-tabs.md)). Open a second tab and the window's **row** comes
 back over the page ([0514](../decisions/0514-the-windows-row.md)): ‹ and ›, the tabs and **⋯**, the formatting bar
-below it. In the desktop app on a Mac the window's three buttons are at the top of the sidebar, with the button that puts
-it away (as ⌘\ does) at its right and, while an update waits, **Update ready**, which says it again; put away, they
-are at the page's top left, before ‹ and ›; the window is dragged by what at its top is not a button. Elsewhere (in a
-browser, on Windows and Linux, and on a Mac in full screen) the sidebar runs to the window's top, its button at the right
-of its header; put away, the button that brings it back is at the page's top left, and **Update ready** at the
-window's lower right. Who else has the open document open is at the window's lower right, by their monograms; whose
-window it is, where several people are signed in on the computer, at the sidebar's foot.
+below it. The sidebar runs to the window's top, the workspace's name its top line; in the desktop app on a Mac the
+window's three buttons are before the name, and the window is dragged by what at its top is not a button
+([0565](../decisions/0565-the-workspace-at-the-top.md)). The button that puts the sidebar away (as ⌘\ does) is at
+the right of its foot; put away, the button that brings it back is at the window's lower left, and on a Mac the window's
+buttons at the page's top left, before ‹ and ›. At the window's lower right, **Update ready** while an update waits,
+which says it again, and who else has the open document open, by their monograms. Where several people are signed in on
+the computer, whose window it is is at the page's top right, after **⋯**: their monogram, opening Settings › You.
 
-The sidebar's header names the place shown, the open workspace or one of yours, and has, at its right, **＋**, with ▾
-beside it for a new file of another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md)).
+The sidebar's top line names the place shown, the open workspace or one of yours. The bar below it has the workspace's
+light and the view's name (**Files**) at its left and, at its right, the magnifier (Search), then **＋**, with ▾ beside
+it for a new file of another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md),
+[0565](../decisions/0565-the-workspace-at-the-top.md)).
 The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
 components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,

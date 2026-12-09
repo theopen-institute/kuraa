@@ -4,7 +4,7 @@
    classes too; a Pandoc document's own nodes (a task's box, a note, an image alone on its line) are format-pandoc's look
    (0426 H5). The frame it is drawn in (the pane, its
    top band where the formatting bar is put, its foot) is the core's, which says what the editor keeps clear of by a
-   variable (`--format-bar-start`). */
+   variable (`--format-bar-start`, and at its end `--format-bar-end`, 0565). */
 
 /* The editor's pane: the document's text, scrolled, or a past version's. */
 .editor-pane { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -84,7 +84,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
    finger's.
    Of the page (0525): its colour, no line under it, so it reads as the top of the page and not a band of its own; and,
    while you type, faded where you keep it so (`editor-format-bar-faded`), back with the pointer or a selection. */
-.editor-format-bar-top { min-height: 42px; box-sizing: border-box; border-top: 0; background: var(--surface); padding: 0 var(--sp-48) 0 var(--format-bar-start, var(--sp-48)); transition: opacity 0.15s; }
+.editor-format-bar-top { min-height: 42px; box-sizing: border-box; border-top: 0; background: var(--surface); padding: 0 var(--format-bar-end, var(--sp-48)) 0 var(--format-bar-start, var(--sp-48)); transition: opacity 0.15s; }
 .editor-format-bar-top.editor-format-bar-faded:not(:hover, :focus-within) { opacity: 0; transition: opacity 0.6s; }
 @media (prefers-reduced-motion: reduce) { .editor-format-bar-top, .editor-format-bar-top.editor-format-bar-faded:not(:hover, :focus-within) { transition: none; } }
 

@@ -1,9 +1,10 @@
 // What a Pandoc document's nodes mean (0428 §3, format 3.4: `DocumentType.semantics`), for what reads documents of
 // any type without knowing Pandoc's node names: its headings, links, links to documents, images, footnotes, code and
-// line breaks, and the nodes made in its schema (0428 §3: what the type's `outline`, `links` and 0002's hints said
+// line breaks, paragraphs, lists, quotes, tables, divs and spans (0586), and the nodes made in its schema (0428 §3: what the type's `outline`, `links` and 0002's hints said
 // before format 4.0, which took them away).
 import type { Mark, Node as PMNode, Schema } from 'prosemirror-model';
-import type { DocumentSemantics } from '@kuraa-writer/format-kit';
+import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/format-kit';
+import { parseAttrs } from './attributes.js';
 
 /**
  * A fenced block's language, as Pandoc reads its info string: its first word (```python, ```python title="x"), or the
@@ -30,6 +31,12 @@ export function pandocLinks(node: PMNode): string[] {
   if (node.type.name === 'doc_link' && node.attrs.id) out.push(`doc:${String(node.attrs.id)}`);
   for (const mark of node.marks) if (mark.type.name === 'link' && mark.attrs.href) out.push(String(mark.attrs.href));
   return out;
+}
+
+/** A div's or a span's attributes as written (`{#id .class key=value}`, or a div's bare word), as shapes read them (0586). */
+function attributesOf(raw: string): NodeAttributes {
+  const a = parseAttrs(raw);
+  return { id: a.id || null, classes: a.classes, attributes: Object.fromEntries(a.kv) };
 }
 
 /** The code blocks Pandoc's schema has besides a fenced one, by the language each is written in. */
@@ -62,6 +69,13 @@ export function pandocSemantics(schema: Schema, own?: DocumentSemantics): Docume
       return language ? { language } : null;
     },
     lineBreak: (node) => node.type.name === 'hard_break',
+    paragraph: (node) => node.type.name === 'paragraph',
+    list: (node) => (node.type.name === 'bullet_list' ? { ordered: false } : node.type.name === 'ordered_list' ? { ordered: true } : null),
+    item: (node) => (node.type.name === 'list_item' ? { checked: node.attrs.checked === null || node.attrs.checked === undefined ? null : Boolean(node.attrs.checked) } : null),
+    quote: (node) => node.type.name === 'blockquote',
+    table: (node) => node.type.name === 'table',
+    div: (node) => (node.type.name === 'fenced_div' ? attributesOf(String(node.attrs.attrs ?? '')) : null),
+    span: (mark) => (mark.type.name === 'span' ? attributesOf(String(mark.attrs.attrs ?? '')) : null),
     make: {
       heading: (level, text) => schema.nodes.heading?.create({ level: Math.min(6, Math.max(1, Math.round(level) || 1)) }, text ? schema.text(text) : null) ?? null,
       paragraph: (text) => schema.nodes.paragraph?.create(null, text ? schema.text(text) : null) ?? null,
@@ -91,6 +105,13 @@ export function pandocSemantics(schema: Schema, own?: DocumentSemantics): Docume
     note: first('note'),
     code: first('code'),
     lineBreak: first('lineBreak'),
+    paragraph: first('paragraph'),
+    list: first('list'),
+    item: first('item'),
+    quote: first('quote'),
+    table: first('table'),
+    div: first('div'),
+    span: first('span'),
     make: { ...base.make, ...own.make },
   };
 }

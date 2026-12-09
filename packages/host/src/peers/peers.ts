@@ -390,7 +390,7 @@ export interface PeopleInfo {
   /** This computer's key is held by a server (0174: a seat), under rules 14: it changes nothing about the workspace. */
   held?: boolean;
   /**
-   * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED);
+   * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED), never of you;
    * `tag`, the start of their identity ID, where someone else here goes by the same name, to tell them apart.
    */
   people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean }[];
@@ -1566,7 +1566,8 @@ export class Peers {
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
       people: policy.people().map((p) => {
         const k = known.get(p.id);
-        const was = renamed.get(p.id);
+        // Not said of yourself: it is there so others know who you are, and you know what you were called.
+        const was = p.id === me ? undefined : renamed.get(p.id);
         const formerly = was && was.from.trim() && Date.now() - was.at < RECENTLY_RENAMED ? was.from : null;
         const tag = k?.name && (alike.get(sameName(k.name)) ?? 0) > 1 ? idTag(p.id) : null;
         const can = policy.founded ? changes(policy, changers, p.id) : true;

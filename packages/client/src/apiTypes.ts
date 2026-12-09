@@ -244,7 +244,7 @@ export interface PeopleInfo {
   /** Signed in on a server (0174): its key changes nothing about the workspace; that is done in the Kuraa app. */
   held?: boolean;
   /**
-   * `formerly`: the name they went by before, for a while after they changed it (0292); `tag`: the start of their
+   * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name.
    */
   people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean }[];

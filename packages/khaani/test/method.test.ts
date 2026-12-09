@@ -3,7 +3,7 @@ import { argumentsOf, bodyFor, codeSteps, datedIn, fieldValues, latestFirst, LIN
 import { codesUnder } from '@kuraa-writer/coding/contract';
 import { checkShape } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
-import { SHAPES } from '../src/shapes.js';
+import { SHAPES, starterBody } from '../src/shapes.js';
 
 /** A concept map's body read as the host reads it: through its shape (0586), over Pandoc's tree. */
 const readConceptMap = (body: string) => conceptMapFrom(checkShape(SHAPES['concept-map'], { doc: md.parse(body).doc, semantics: md.semantics!, fields: {} }));
@@ -68,7 +68,9 @@ describe('a concept map', () => {
 
   it('says which sections it lacks, and a new one has all three', () => {
     expect(readConceptMap('## Arguments\n- one\n').missing).toEqual(['observations', 'next-steps']);
-    expect(readConceptMap(bodyFor('concept-map')).missing).toEqual([]);
+    expect(starterBody(md, 'concept-map')).toBe('## Observations {#observations}\n\n## Arguments {#arguments}\n\n## Next steps {#next-steps}\n');
+    expect(readConceptMap(starterBody(md, 'concept-map')).missing).toEqual([]);
+    expect(starterBody(md, 'field-memo')).toBe('');
   });
 
   it('ends a section at a heading as high as its own', () => {
@@ -109,7 +111,7 @@ describe('the next steps', () => {
   });
 
   it('asks for a concept map’s empty sections to be filled in', () => {
-    const { steps } = workflow([doc({ path: 'C/m.md', kind: 'concept-map', map: readConceptMap(bodyFor('concept-map')) })]);
+    const { steps } = workflow([doc({ path: 'C/m.md', kind: 'concept-map', map: readConceptMap(starterBody(md, 'concept-map')) })]);
     expect(steps.map((s) => s.label)).toEqual(['Fill in Observations', 'Fill in Arguments', 'Fill in Next steps']);
   });
 

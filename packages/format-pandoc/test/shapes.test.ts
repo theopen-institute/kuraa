@@ -2,7 +2,7 @@
 // trees and semantics. A concept map's three sections and its locations; a field memo's Observation; a questionnaire's
 // fixed words and typed answers; and the alignment's one finding for one thing out of place.
 import { describe, expect, it } from 'vitest';
-import { appliesTo, checkShape, matchesOf, readExpr, readShape, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, checkShape, matchesOf, readExpr, readShape, starterBlocks, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '../src/index.js';
 
 const shapeOf = (value: unknown): Shape => {
@@ -234,5 +234,19 @@ I agree to be quoted [x]{#consent .field}
   it('says one paragraph added, not every part after it', () => {
     const r = check(VISIT, FORM.replace('Sex (one', 'Something else.\n\nSex (one'));
     expect(says(r)).toEqual(['part-unexpected: This is not expected in a Visit questionnaire here']);
+  });
+});
+
+describe('a new document of a shape', () => {
+  const written = (shape: Shape) => md.serialize(md.schema.topNodeType.create(null, starterBlocks(shape, md.semantics!.make!)));
+
+  it('begins with its required sections, their ids kept, and its fixed words, as Pandoc writes them', () => {
+    expect(written(CONCEPT_MAP)).toBe('## Observations {#observations}\n\n## Arguments {#arguments}\n\n## Next steps {#next-steps}\n');
+    const nested = shapeOf({ id: 'q', body: 'intro section(part) any*', parts: { intro: { fixed: true, text: 'Answer each.' }, part: { heading: { words: ['Part one'], level: 1 }, content: 'section(inner)' }, inner: { heading: 'Inner' } } });
+    expect(written(nested)).toBe('Answer each.\n\n# Part one\n\n## Inner\n');
+  });
+
+  it('fits its shape as made', () => {
+    expect(says(check(CONCEPT_MAP, written(CONCEPT_MAP)))).toEqual([]);
   });
 });

@@ -45,6 +45,7 @@
     "@kuraa-writer/references": "workspace:*",
     "@kuraa-writer/search": "workspace:*",
     "@kuraa-writer/sets": "workspace:*",
+    "@kuraa-writer/shapes": "workspace:*",
     "@kuraa-writer/sidebar": "workspace:*",
     "@kuraa-writer/subdocuments": "workspace:*",
     "@kuraa-writer/sync-git": "workspace:*",

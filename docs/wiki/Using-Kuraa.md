@@ -458,7 +458,14 @@ with a button that does it; then **Words over time**, a line of the words the pr
 all; point at a day for its words and those written on it), beside **Words by kind**; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
 three documents as cards (what each was written from and what has been written from it) and *N more…* below. A step
 that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at a
-kind makes one by a title.
+kind makes one by a title (for a field memo, after asking which observation it is written from). A new document begins
+with what its kind requires: a concept map with its three headings.
+
+Open, a document of a kind shows what its kind asks of it under its title (the **Shapes** component,
+[0586](../decisions/0586-shapes.md)): a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…**
+listing the workspace's observations to link another; and, where something is missing or out of place, how many things
+(*2 to put right*), opening to the list, each with what puts it right (**Add Arguments**, adding the heading where it
+belongs).
 
 Each line and each kind has a page of its own: click a line's heading (*Field*), a kind's (*Observations*) or its *N
 more…* (⌘-click opens it in a tab; Back returns). A **line's page** sets each observation beside the field memos written

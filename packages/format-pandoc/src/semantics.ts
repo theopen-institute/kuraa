@@ -77,7 +77,7 @@ export function pandocSemantics(schema: Schema, own?: DocumentSemantics): Docume
     div: (node) => (node.type.name === 'fenced_div' ? attributesOf(String(node.attrs.attrs ?? '')) : null),
     span: (mark) => (mark.type.name === 'span' ? attributesOf(String(mark.attrs.attrs ?? '')) : null),
     make: {
-      heading: (level, text) => schema.nodes.heading?.create({ level: Math.min(6, Math.max(1, Math.round(level) || 1)) }, text ? schema.text(text) : null) ?? null,
+      heading: (level, text, id) => schema.nodes.heading?.create({ level: Math.min(6, Math.max(1, Math.round(level) || 1)), ...(id ? { attrs: `{#${id}}` } : {}) }, text ? schema.text(text) : null) ?? null,
       paragraph: (text) => schema.nodes.paragraph?.create(null, text ? schema.text(text) : null) ?? null,
       docLink: (id, heading) => schema.nodes.doc_link?.create({ id, anchor: heading ?? '' }) ?? null,
       link: (href, text) => (text && schema.marks.link ? schema.text(text, [schema.marks.link.create({ href })]) : null),

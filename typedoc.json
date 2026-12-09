@@ -34,7 +34,8 @@
     "packages/read-aloud/src/contract.ts",
     "packages/references/src/contract.ts",
     "packages/search/src/contract.ts",
-    "packages/sets/src/contract.ts"
+    "packages/sets/src/contract.ts",
+    "packages/shapes/src/contract.ts"
   ],
   "tsconfig": "tsconfig.contracts.json",
   "out": "dist/reference",

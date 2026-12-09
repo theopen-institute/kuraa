@@ -979,6 +979,46 @@ export function checkShape(shape: Shape, input: ShapeCheckInput): ShapeResult {
   return { shape: shape.id, version: shape.version, matches, values: c.values, findings: c.findings };
 }
 
+/**
+ * What a new document of a shape begins with (0586 §8): the blocks its body requires, in order, made in the type's
+ * schema by its semantics' makers: each required section's heading with its id (so renaming or translating its words
+ * does not lose it), at the level it says (else one below the section it is in, from 2), and what its own content
+ * requires; each fixed part's words. What is optional, and what has no maker (a field in the body, step 3), is left
+ * out. Of a choice, its first way.
+ */
+export function starterBlocks(shape: Shape, make: NonNullable<DocumentSemantics['make']>): Node[] {
+  const out: Node[] = [];
+  const walk = (e: ShapeExpr, level: number, depth: number) => {
+    if (depth > 20) return;
+    switch (e.t) {
+      case 'seq':
+        for (const x of e.items) walk(x, level, depth + 1);
+        return;
+      case 'alt':
+        if (e.items[0]) walk(e.items[0], level, depth + 1);
+        return;
+      case 'rep':
+        for (let k = 0; k < Math.min(e.min, 3); k++) walk(e.e, level, depth + 1);
+        return;
+      case 'el': {
+        if (e.el.t !== 'part') return;
+        const p = shape.parts[e.el.name];
+        if (p?.kind === 'section') {
+          const at = p.heading.level ?? level;
+          const h = make.heading?.(at, p.heading.words[0] ?? p.name, p.heading.id ?? undefined);
+          if (h) out.push(h);
+          if (p.content) walk(p.content, Math.min(6, at + 1), depth + 1);
+        } else if (p?.kind === 'fixed') {
+          const para = make.paragraph?.(p.text);
+          if (para) out.push(para);
+        }
+      }
+    }
+  };
+  walk(shape.body, 2, 0);
+  return out;
+}
+
 /** Every match of a part, however deep. */
 export function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMatch[] {
   const out: ShapeMatch[] = [];

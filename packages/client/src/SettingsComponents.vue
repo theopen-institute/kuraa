@@ -25,7 +25,7 @@ const RUN_FEATURE = 'code';
 <script setup lang="ts">
 // Settings › Components (decisions 0083, 0084, 0095, 0104, 0201; listed by what they are since 0585): one list of
 // every component, by kind (document formats, blocks, features), with a filter in place of the tiers' tabs (0585,
-// step 3): All; Needs attention (only while something does); This workspace decides; You decide; This device. What
+// step 3): All; Needs attention (only while something does); For this workspace; For you; For this device. What
 // each holds:
 //
 // - All: every component this host has (0201: none is off for the host), each row saying how it stands for this
@@ -36,11 +36,11 @@ const RUN_FEATURE = 'code';
 // - Needs attention: the features that keep from working here (waiting for a feature they need while wanted on,
 //   written for another version, refused by the shell, an environment of theirs not available), and those the
 //   workspace has on that this host lacks; as All shows them.
-// - This workspace decides: a workspace's features, on or off for everyone in it, saved in it at once (by whoever
+// - For this workspace: a workspace's features, on or off for everyone in it, saved in it at once (by whoever
 //   may change its settings); and those it has on that this host lacks.
-// - You decide: a format's formatting as you type, a workspace's feature shown or hidden for you, a person's feature
+// - For you: a format's formatting as you type, a workspace's feature shown or hidden for you, a person's feature
 //   on or off for you in every workspace (kept with your settings, 0417 §10); on this browser, or your devices (0205).
-// - This device: a device's features, on or off here (as Settings › Host's card, which keeps their settings).
+// - For this device: a device's features, on or off here (as Settings › Host's card, which keeps their settings).
 //
 // What only serves another component is listed with it (0585, step 1): a feature's block renderers in its row; a
 // part (a source, a voice, an import plan, a kind of annotation or of device: partsOf) straight after the feature it

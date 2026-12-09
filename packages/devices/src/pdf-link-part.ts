@@ -12,9 +12,11 @@
 //   POST   pdf-links/keep     { id }: kept in step now (a stopped one tried again)
 //   POST   pdf-links/unlink   { id }: the link ended; what was written stays in the library
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import type { PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { REFERENCE_LIBRARIES, type ReferenceLibraries } from '@kuraa-writer/references/contract';
 import type { DeviceConnections } from './contract.js';
+import { computerKeepers } from './keepers.js';
 import { PdfLinks, type PdfLinkWorld } from './pdf-links.js';
 import { PDF_LINK_COPY, PDF_LINK_KEEP, PDF_LINK_LINK, PDF_LINK_MATCH, PDF_LINK_SEND, PDF_LINK_UNLINK, PDF_LINKS } from './routes.js';
 import { served } from './served.js';
@@ -71,7 +73,8 @@ export function pdfLinksPart(ctx: PersonContext, devices: DeviceConnections): Pe
     if (!refs) throw new Error(NO_LIBRARIES);
     return refs;
   };
-  const links = new PdfLinks(ctx.kept('pdf-links'), worldOf(ctx, devices, refsNow), ctx);
+  // Each link's document kept in step by one Kuraa on this computer at a time (0580).
+  const links = new PdfLinks(ctx.kept('pdf-links'), worldOf(ctx, devices, refsNow), ctx, computerKeepers(join(ctx.cacheDir(), 'keepers')));
   // Kept in step only where there is something to link: a device and a library's source here, once References has
   // started (told as every person part has).
   let started = false;

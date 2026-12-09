@@ -1,6 +1,8 @@
 // Easing off when reMarkable's cloud asks (0287). A 429 ("Too Many Requests") pauses every request the component
 // makes, whichever connection or round asked: for as long as the cloud's Retry-After says, and at least a minute,
-// doubling with each 429 that follows a pause, to fifteen minutes. A request asked for during a pause is not made:
+// doubling with each 429 that follows a pause, to fifteen minutes, and starting again at a minute only once an hour
+// has passed with no 429 (0580: not at the first answer after a pause, which a lone request always got, so the pause
+// never grew while the burst after it was refused again). A request asked for during a pause is not made:
 // it is answered here, with a 429 of our own, so the library fails it at once and the caller says why. After a 429,
 // fewer requests go at once (the library's own limit is for a first listing, 0277's 96), until an hour passes with
 // no 429.
@@ -42,7 +44,7 @@ export function retryAfter(header: string | null, now: number): number | undefin
 export interface PaceShared {
   /** When requests may be made again. */
   until: number;
-  /** Pauses in a row: what the next is doubled by. */
+  /** Pauses in a row (until an hour passes with no 429): what the next is doubled by. */
   level: number;
   /** Until when requests go fewer at once. */
   slowUntil: number;
@@ -97,7 +99,7 @@ export class Pace {
   private store: PaceStore | null = null;
   /** Where its one line on each pause goes (the connection's log, once one is open). */
   log: (line: string) => void = () => {};
-  /** Pauses in a row, each after the one before ended: what the next is doubled by. */
+  /** Pauses in a row, each after the one before ended, none an hour after the last 429: what the next is doubled by. */
   private level = 0;
   /** Each request's number, counted as it is made; the first made after the last pause began: a 429 to one before it is of the burst that began it. */
   private made = 0;
@@ -151,11 +153,6 @@ export class Pace {
     try {
       const res = await this.send(url, init);
       if (res.status === 429) this.asked(res, n);
-      else if (n >= this.began && this.level > 0) {
-        this.sync();
-        this.level = 0;
-        this.keep();
-      }
       return res;
     } finally {
       this.release();
@@ -166,6 +163,8 @@ export class Pace {
   private asked(res: Response, n: number): void {
     this.sync();
     const now = this.now();
+    // An hour with no 429 (the last one's going fewer at once ended): this one is a first again.
+    if (now >= this.slowUntil) this.level = 0;
     this.slowUntil = Math.max(this.slowUntil, now + this.limits.slowFor);
     // The rest of a burst already paused for (here or by another process): the pause stands as it is.
     if (n < this.began) return;

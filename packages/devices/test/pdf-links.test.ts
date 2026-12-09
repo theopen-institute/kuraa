@@ -356,6 +356,37 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
     expect(library.annotations.size).toBe(7);
   });
 
+  it('leaves a link to another Kuraa on this computer while it keeps its document, says so once, and keeps it again after (0580)', async () => {
+    const lines: string[] = [];
+    let mine = true;
+    let released = 0;
+    const scopes: string[] = [];
+    links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, { ...world(), log: (l) => lines.push(l) }, pace(), {
+      mine: (scope) => (scopes.push(scope), mine),
+      release: () => void released++,
+    });
+    tablet.put('same', PDF, fieldNote());
+    await links.link({ ...target, document: 'same' });
+    await settled();
+    expect(library.annotations.size).toBe(8);
+    const finds = tablet.finds;
+    // Held by another: nothing asked of the tablet, said once.
+    mine = false;
+    tablet.mark('same', (pages) => pages.map((p) => ({ ...p, marks: p.marks.slice(1) })));
+    await links.keepAll();
+    await links.keepAll();
+    expect(tablet.finds).toBe(finds);
+    expect(lines.filter((l) => l.includes('another Kuraa on this computer'))).toHaveLength(1);
+    // The same document, kept with the same file: what the scope names.
+    expect(scopes.at(-1)).toBe(`pdf-link:remarkable:same:${target.source}:${target.library}:${target.file}`);
+    // Let go by it: kept in step from here again.
+    mine = true;
+    await links.keepAll();
+    expect(library.annotations.size).toBe(7);
+    links.stop();
+    expect(released).toBe(1);
+  });
+
   it('rests the clock’s rounds after rounds that failed, not those news asks for (0287), on the host’s clock', async () => {
     let news: (() => void) | null = null;
     links = new PdfLinks({ read: async () => kept, write: async (t) => void (kept = t) }, { ...world(), watch: (fn) => {

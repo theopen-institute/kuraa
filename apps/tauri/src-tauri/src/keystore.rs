@@ -2,8 +2,9 @@
 // the system rather than in files another program could read: the Keychain on a Mac, Credential Manager on Windows,
 // the Secret Service on Linux (through the keyring crate), each secret by its name (`features.device-remarkable/pairing`) under the
 // service `Kuraa`. On a Mac only from the app as it is bundled: the Keychain lets the app that made an item read it
-// without asking, and a program built afresh (`pnpm dev`) is another app each time. Where the store fails (no Secret
-// Service running), the host keeps the credential in its file, as before.
+// without asking, and a program built afresh (a development build) is another app each time. Where the store fails (no Secret
+// Service running), the host keeps the credential in its file, as before. `pnpm dev`'s host reads the same items on a
+// Mac (0575, scripts/dev-keychain.ts): keep SERVICE and the names as they are, or it no longer finds them.
 //
 // This device only (0454: the identity's key above all): on Windows each kept `Local`, on this machine, not
 // `Enterprise`, which a domain's roaming profile carries to the person's other machines. The Mac's login Keychain and

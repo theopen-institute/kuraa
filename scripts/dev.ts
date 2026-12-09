@@ -23,6 +23,9 @@
 //
 // To other devices it is called <computer>-dev (KURAA_DEVICE_NAME, which you can
 // set yourself), so it is not taken for the desktop app on the same computer.
+//
+// On a Mac its host reads your credentials from the Keychain where the desktop app keeps
+// them (decision 0575, scripts/dev-keychain.ts; KURAA_KEYCHAIN=off for files alone).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -124,7 +127,8 @@ const bin = (name: string) => join(ROOT, 'node_modules', '.bin', name);
 // Never the app's own settings: the developer's are kept with the workspaces they develop with.
 const settings = values.settings ? resolve(values.settings) : values.workspaces ? join(dir, '.kuraa-settings.json') : join(ROOT, '.dev-workspaces', 'settings.json');
 const host = run('host', bin('tsx'), [
-  'watch', '--clear-screen=false', 'packages/host/src/cli.ts',
+  // The Keychain, as the desktop app has it (0575, scripts/dev-keychain.ts): the credentials the app keeps there read here too.
+  'watch', '--clear-screen=false', '--import', './scripts/dev-keychain.ts', 'packages/host/src/cli.ts',
   flag, dir, '--port', String(hostPort), '--host', '127.0.0.1', '--settings', settings,
   // Listening only on this computer: the page has Preferences, Open a folder…, your identity
   // and the online copy, as the desktop app has (decision 0047).

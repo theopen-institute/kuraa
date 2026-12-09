@@ -1,0 +1,15 @@
+diff --git a/paginator.js b/paginator.js
+index 7980c20297049e38b5e5a1d44a9eee11b1fbd68e..13ed096055f96d212ec2b55fb6d0fd8d8359e52d 100644
+--- a/paginator.js
++++ b/paginator.js
+@@ -283,7 +283,9 @@ class View {
+         })
+     }
+     render(layout) {
+-        if (!layout) return
++        // Not while its document is still loading (the paginator, resized meanwhile, renders the view it has made):
++        // load() renders it once it has loaded.
++        if (!layout || !this.document?.documentElement) return
+         this.#column = layout.flow !== 'scrolled'
+         this.#layout = layout
+         if (this.#column) this.columnize(layout)

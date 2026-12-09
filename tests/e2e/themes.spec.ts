@@ -293,6 +293,51 @@ test('a document’s font (0274): Kuraa’s bundled faces served and loaded, IBM
   }
 });
 
+test('Done with changes the theme editor cannot keep (0557): stays, says why by Done; fixed, said no more; discarded, the version saved last kept', async ({ page }) => {
+  const hub = await withTheme();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openSettings(page);
+    await page.getByTestId('settings-tab-you').click();
+    await page.getByTestId('settings-theme').getByTestId('theme-new').click();
+    await page.getByTestId('theme-new-create').click();
+    const editor = page.getByTestId('theme-editor');
+    await editor.getByTestId('theme-editor-name').fill('Plum');
+    await editor.getByTestId('theme-editor-hex-accent').fill('#7a1f5c');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
+
+    // Too hard to read: not saved; Done stays, at You, saying why beside a way out.
+    await editor.getByTestId('theme-editor-scheme-dark').click();
+    await editor.getByTestId('theme-editor-hex-muted').fill('#333333');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet');
+    await page.getByTestId('settings-close').click();
+    const unsaved = page.getByTestId('settings-theme-unsaved');
+    await expect(unsaved).toContainText('Your latest changes to the theme are not saved: its dark "muted" (#333333) is too close to "bg"');
+    await expect(editor).toBeVisible();
+    await expect(page.getByTestId('settings-discard')).toBeVisible();
+    // Made readable: kept, and said no more.
+    await editor.getByTestId('theme-editor-hex-muted').fill('#a0a09a');
+    await expect(unsaved).toHaveCount(0);
+    const keptMuted = () => page.evaluate(() => (JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { dark?: Record<string, string> } }[])[0]?.theme.dark?.muted);
+    await expect.poll(keptMuted).toBe('#a0a09a');
+
+    // Unreadable again, and discarded: Settings closed, the version saved last kept.
+    await editor.getByTestId('theme-editor-hex-muted').fill('#333333');
+    await expect(editor.getByTestId('theme-editor-problem')).toContainText('Not saved yet');
+    await page.getByTestId('settings-close').click();
+    await expect(unsaved).toBeVisible();
+    await page.getByTestId('settings-discard').click();
+    await expect(editor).toBeHidden();
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:themes') ?? '[]') as { theme: { label: string; light?: Record<string, string>; dark?: Record<string, string> } }[]);
+    expect(kept.map((t) => t.theme.label)).toEqual(['Plum']);
+    expect(kept[0]!.theme.light?.accent).toBe('#7a1f5c');
+    expect(kept[0]!.theme.dark?.muted).toBe('#a0a09a');
+  } finally {
+    await hub.close();
+  }
+});
+
 test('light, dark or the system’s (0302): chosen in Settings › You whatever the theme, over the system’s, kept', async ({ page }) => {
   const hub = await withTheme();
   try {

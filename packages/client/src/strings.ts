@@ -2043,6 +2043,8 @@ export const S = {
     applying: 'Applying…',
     /** Closing was refused (a value not valid): closes, keeping nothing not saved yet. */
     discard: 'Discard changes',
+    /** Closing was refused: the theme editor has changes it cannot keep (0557), and why. */
+    themeUnsaved: (why: string) => `Your latest changes to the theme are not saved: ${why}. Change that, or discard them.`,
     fromFlag: (flag: string) => `Set by ${flag} on the command line.`,
     whereNew: 'Where new workspaces go',
     whereData: 'Where packages and tools are kept',

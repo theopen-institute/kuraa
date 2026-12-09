@@ -237,7 +237,7 @@ export interface HubOptions {
    * On a seat (0384), `seat`: kept for its person, joined from their computer or founded by their browser's key; its
    * page asks for them though it is not the hub's owner; nothing sealed is opened, and no workspaces are listed (0376).
    */
-  you?: { dir: string; seat?: NonNullable<YouKeeperOptions['seat']> };
+  you?: { dir: string; seat?: NonNullable<YouKeeperOptions['seat']>; readOnly?: boolean };
   /**
    * A seat's (0539): the server it is on, as its pairing words name it (its name, its key) and as it counts the seat's
    * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser.
@@ -791,6 +791,8 @@ export class Hub {
         // A seat of yours asking for your workspaces (0467): answered by this computer, which can open their list.
         dir: this.o.you.dir, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.answerSeat(asker, ask) }), types: this.o.hosts?.types ?? standardTypes,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
+        // pnpm dev's (0582): only read, as the desktop app keeps it.
+        ...(this.o.you.readOnly ? { readOnly: true } : {}),
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -800,6 +802,8 @@ export class Hub {
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
+          // Only read here (0582): what follows changes things, which the process keeping your settings does.
+          if (!this.you?.host) return;
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
           // Your name, changed here or on another computer of yours: your identity's too (0292).
@@ -825,7 +829,8 @@ export class Hub {
         log: (m) => this.log(m),
       });
       this.yours = new YourWorkspaces({
-        store: () => (you.host ? you : null),
+        // Read where another process keeps your settings (0582): offered here, but noted by that one alone.
+        store: () => (you.readable ? you : null),
         person: async () => {
           const p = this.peerOptions().person;
           return p === null ? null : (p ?? (await this.keys.readPerson()));
@@ -1211,6 +1216,8 @@ export class Hub {
    */
   private nameIdentity(): void {
     this.naming = this.naming.then(async () => {
+      // Only read here (0582): the process keeping your settings names your identity.
+      if (!this.you?.host) return;
       const name = (await this.you?.read())?.name?.trim();
       if (!name) return;
       const before = await this.keys.readPerson();
@@ -1433,7 +1440,8 @@ export class Hub {
         youJoin: async (src) => this.you?.join(src),
         deviceName: async () => (await this.deviceName()).name,
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
-        youCredentials: () => (this.o.you?.seat ? null : this.you),
+        // Shared only where your settings are kept, not read (0582): sealing one in changes them.
+        youCredentials: () => (this.o.you?.seat || !this.you?.host ? null : this.you),
         // Your settings, for the features' parts for you (0417 §4).
         yourSettings: async () => (this.you ? ((await this.you.read()) ?? null) : null),
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
@@ -2546,7 +2554,8 @@ export class Hub {
       const node = this.hosts.get(id)?.host.peers?.node;
       // Said first: a computer of yours that hears of it later puts its copy away then.
       if (node) {
-        if (!this.yours) throw new HttpError(409, 'Your other computers could not be told, as your settings are not kept here. Take it off each computer instead (Remove this device from this workspace…).');
+        // Only read here (0582: pnpm dev) is as not kept: the list is the keeper's to change.
+        if (!this.yours || this.you?.readOnly) throw new HttpError(409, 'Your other computers could not be told, as your settings are not kept here. Take it off each computer instead (Remove this device from this workspace…).');
         await this.yours.deleted(node.ws.id);
       }
       const went = await this.removeNow(id, { putAway: true });
@@ -2939,12 +2948,15 @@ export class Hub {
       if (!this.o.you?.seat) this.mayOwn();
       if (route === 'GET /hub/api/you') {
         const settings = await this.you?.read();
-        return settings ? send(res, 200, { settings }) : send(res, 404, { error: 'Your settings are not kept by this host' });
+        // Only read here (0582): the page keeps its changes on this device.
+        return settings ? send(res, 200, { settings, ...(this.you?.readOnly ? { readOnly: true } : {}) }) : send(res, 404, { error: 'Your settings are not kept by this host' });
       }
       const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
       // A seat of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
       if (this.you && this.o.you?.seat && !(await this.you.read())) await this.you.found();
       if (!this.you || !(await this.you.read())) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
+      if (this.you.readOnly && b.fill === true) return send(res, 200, { settings: await this.you.read(), readOnly: true });
       return send(res, 200, { settings: await this.you.change(b.change, { fill: b.fill === true }) });
     }
     // Your own themes (0471, step 5), kept with your settings where this hub keeps them: listed, a font of one, one

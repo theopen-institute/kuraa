@@ -535,6 +535,20 @@ export class HubApi extends HostApi {
     return (await this.req(`/hub/api/you/themes/${encodeURIComponent(id)}/font?file=${encodeURIComponent(file)}`)).arrayBuffer();
   }
 
+  /**
+   * Your settings and whether the hub only reads them (0582: another process on that computer keeps them, or `pnpm dev`);
+   * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none.
+   */
+  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean } | null> {
+    try {
+      const r = await this.json<{ settings: YouSettings; readOnly?: boolean }>('/hub/api/you', fill ? { method: 'PATCH', body: JSON.stringify({ change: fill, fill: true }) } : undefined);
+      return { settings: r.settings, readOnly: r.readOnly === true };
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
   /** Change some of your settings (with `fill`, only those not set yet); what they are now. */
   changeYou(change: YouSettings, fill = false) {
     return this.json<{ settings: YouSettings }>('/hub/api/you', { method: 'PATCH', body: JSON.stringify({ change, ...(fill ? { fill } : {}) }) }).then((r) => r.settings);

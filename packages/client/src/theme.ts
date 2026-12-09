@@ -7,13 +7,17 @@
 // system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { S } from './strings.js';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
 
-/** The theme chosen: where it is from, its id, and the theme as it was when chosen (shown at once as the page opens). */
+/**
+ * The theme chosen: where it is from (a host's, your own, or one that comes with the app, 0558), its id, and the theme
+ * as it was when chosen (shown at once as the page opens).
+ */
 export interface ThemeChoice {
-  from: 'host' | 'own';
+  from: 'host' | 'own' | 'kuraa';
   id: string;
   theme: Theme;
 }
@@ -247,9 +251,26 @@ export function removeOwnTheme(id: string): void {
   told();
 }
 
+/**
+ * The themes that come with Kuraa beside its own (0558), each a whole set of a document's face and sizes over the app's
+ * colours: Kuraa Sans, in Inter; Kuraa Draft, in IBM Plex Mono, as Kuraa's own was until 0558. Chosen as any theme is,
+ * and always as they are here now, whatever was kept when one was chosen.
+ */
+export function kuraaThemes(): NamedTheme[] {
+  const face = (id: string) => BUNDLED_FACES.find((f) => f.id === id)!.stack;
+  return [
+    { id: 'sans', theme: { label: S.theme.kuraaSans, description: S.theme.kuraaSansAbout, fonts: { serif: face('inter') }, sizes: { 'doc-text': 17, 'doc-leading': 1.6, 'doc-measure': 66, 'doc-paragraph': 0.75 } } },
+    { id: 'draft', theme: { label: S.theme.kuraaDraft, description: S.theme.kuraaDraftAbout, fonts: { serif: face('mono') }, sizes: { 'doc-text': 17, 'doc-leading': 1.65, 'doc-measure': 64, 'doc-paragraph': 0.75 } } },
+  ];
+}
+
 /** The theme chosen in this browser, or null for the app's own. */
 export function chosenTheme(): ThemeChoice | null {
   const v = parse(browserStorage().local.get(CHOSEN_KEY)) as ThemeChoice | null;
+  if (v?.from === 'kuraa') {
+    const now = kuraaThemes().find((t) => t.id === v.id);
+    return now ? { from: 'kuraa', id: now.id, theme: now.theme } : null;
+  }
   if (!v || (v.from !== 'host' && v.from !== 'own') || typeof v.id !== 'string' || themeProblem(v.theme) !== null) return null;
   return v;
 }
@@ -288,10 +309,10 @@ export function takeChosenTheme(setting: { from: 'app' } | ThemeChoice): void {
 // has loaded, the next in its list is drawn.
 
 /** Where a theme's font files come from, by where the theme is from, its id, and the file's place in its list. */
-export type FontSource = (from: 'host' | 'own', id: string, n: number) => Promise<ArrayBuffer>;
-/** A host's from the host (set as the page starts); one's own from this browser. */
+export type FontSource = (from: ThemeChoice['from'], id: string, n: number) => Promise<ArrayBuffer>;
+/** A host's from the host (set as the page starts); one's own from this browser; the app's bring none. */
 let hostFonts: ((id: string, n: number) => Promise<ArrayBuffer>) | null = null;
-const fontSource: FontSource = (from, id, n) => (from === 'own' ? yourFont(id, n) : hostFonts ? hostFonts(id, n) : Promise.reject(new Error('no host yet')));
+const fontSource: FontSource = (from, id, n) => (from === 'own' ? yourFont(id, n) : from === 'kuraa' ? Promise.reject(new Error('the app’s themes bring no fonts')) : hostFonts ? hostFonts(id, n) : Promise.reject(new Error('no host yet')));
 /** A font of a theme of your own: from your settings' store where it keeps them, else this browser. */
 function yourFont(id: string, n: number): Promise<ArrayBuffer> {
   if (!keeper) return ownFont(id, n);

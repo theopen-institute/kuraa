@@ -1893,6 +1893,12 @@ export const S = {
     about: 'The app’s colours and fonts, in this browser, for you only. A theme cannot run anything, so any theme is safe to add.',
     label: 'Theme',
     own: 'Kuraa’s own',
+    /** The themes that come with Kuraa beside its own (0558): its document's face and sizes, the app's colours. */
+    kuraaSans: 'Kuraa Sans',
+    kuraaSansAbout: 'A document in Inter, a plain sans serif, neutral and modern.',
+    kuraaDraft: 'Kuraa Draft',
+    kuraaDraftAbout: 'A document in IBM Plex Mono, a typewriter’s face: it reads as a draft, and asks for writing, not polish.',
+    ownAbout: 'A document in Literata, a serif made for long reading on screens.',
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',

@@ -228,12 +228,12 @@ describe('components named by package', () => {
     const theme = (v: string) => ({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': v } });
     expect(manifestProblem(theme('1.0'), null)).toBeNull();
     // Written for sizes (0212, theme 1.1), font files (1.2), factors (0196 step 13, 1.3), a column in characters (0274,
-    // 1.4), a document's marks shown (0274 step 7, 1.5), TTF and OTF fonts (step 8, 1.6) or text colours (0439, 1.8); one for a theme format still
-    // to come is refused.
+    // 1.4), a document's marks shown (0274 step 7, 1.5), TTF and OTF fonts (step 8, 1.6), text colours (0439, 1.8) or
+    // a font brought for nothing (0556, 1.9) or paragraph spacing (0558, 1.10); one for a theme format still to come is refused.
     expect(manifestProblem(theme('1.1'), null)).toBeNull();
     expect(manifestProblem(theme('1.7'), null)).toBeNull();
-    expect(manifestProblem(theme('1.8'), null)).toBeNull();
-    expect(manifestProblem(theme('1.9'), null)).toMatch(/it needs a newer Kuraa/);
+    expect(manifestProblem(theme('1.10'), null)).toBeNull();
+    expect(manifestProblem(theme('1.11'), null)).toMatch(/it needs a newer Kuraa/);
     // Points: the same major, a minor no newer than this host's.
     const engines = { id: 'acme.pad', host: './host.js', brings: { features: ['acme.pad'] } };
     expect(manifestProblem({ ...engines, requires: { ...FEATURE, 'kuraa.run.engines': '1.0' } }, null)).toBeNull();

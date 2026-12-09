@@ -57,12 +57,12 @@ describe('the bundled faces', () => {
   });
 
   it('are what the page draws a document and its code in, and what the theme editor offers', () => {
-    expect(fontNames(DEFAULT_FONTS.serif)[0]).toBe('Kuraa Face Plex Mono');
+    expect(fontNames(DEFAULT_FONTS.serif)[0]).toBe('Kuraa Face Literata');
     expect(fontNames(DEFAULT_FONTS.mono)[0]).toBe('Kuraa Face Plex Mono');
     expect(BUNDLED_FACES.map((f) => fontNames(f.stack)[0])).toEqual([...BUNDLED_FONTS]);
-    // The default face's list is the page's own: Plex Mono, for a document's text as for its code.
-    expect(BUNDLED_FACES.find((f) => f.id === 'mono')!.stack).toBe(DEFAULT_FONTS.serif);
-    expect(DEFAULT_FONTS.serif).toBe(DEFAULT_FONTS.mono);
+    // The default faces' lists are the page's own (0558): Literata for a document's text, Plex Mono for its code.
+    expect(BUNDLED_FACES.find((f) => f.id === 'literata')!.stack).toBe(DEFAULT_FONTS.serif);
+    expect(BUNDLED_FACES.find((f) => f.id === 'mono')!.stack).toBe(DEFAULT_FONTS.mono);
     // Ids, the theme editor's choices, each once.
     expect(new Set(BUNDLED_FACES.map((f) => f.id)).size).toBe(BUNDLED_FACES.length);
   });

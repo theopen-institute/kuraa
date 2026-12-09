@@ -25,7 +25,8 @@ export { TRANSLATIONS } from './translate/index.js';
  * 1.7 (0407): a font file's `unicodeRange`, the characters it has, so that several files of one face (a font split
  * by script, as Fontsource gives them) are each used for their own. 1.8 (0439): a document's text colours and
  * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
- * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded.
+ * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0558): `doc-paragraph`,
+ * the space between a document's paragraphs, in em of its text.
  */
 export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
 export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
@@ -81,7 +82,7 @@ export interface BundledFace {
 /** What each kind falls back to: the system's own, for the letters a face lacks. */
 export const FACE_FALLBACKS: Record<FaceKind, string> = {
   mono: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
-  serif: "'Iowan Old Style', 'Palatino Linotype', Georgia, serif",
+  serif: "Charter, 'Iowan Old Style', 'Palatino Linotype', Georgia, serif",
   sans: "system-ui, -apple-system, 'Segoe UI', sans-serif",
 };
 
@@ -89,7 +90,7 @@ const face = (id: string, label: string, name: string, kind: FaceKind): BundledF
   ({ id, label, family: `Kuraa Face ${name}`, kind, stack: `'Kuraa Face ${name}', ${FACE_FALLBACKS[kind]}` });
 
 /**
- * The faces Kuraa bundles (0274): IBM Plex Mono, a document's default, and its code's; faces for writing and reading
+ * The faces Kuraa bundles (0274): Literata, a document's default (0558); IBM Plex Mono, its code's; faces for writing and reading
  * known for their clarity, chosen by the owner (step 8). Each under a name of the app's own, `Kuraa Face …`: a font a
  * theme brings is loaded as `Kuraa <its family>`, so a theme that brings its own Literata (`Kuraa Literata`) is
  * never taken for Kuraa's and stays as it was; one whose family is `Face Literata` is refused (themeProblem). A theme
@@ -112,11 +113,14 @@ export const BUNDLED_FACES: readonly BundledFace[] = [
 /** The families of the faces Kuraa bundles: a font a theme brings may not be loaded under one of them. */
 export const BUNDLED_FONTS: readonly string[] = BUNDLED_FACES.map((f) => f.family);
 
+const faceStack = (id: string): string => BUNDLED_FACES.find((f) => f.id === id)!.stack;
+
 /**
- * The app's own fonts (style.css): a document's text and its code in IBM Plex Mono; its title and headings in the
- * text's (`var(--serif)`, which no theme may write: a theme gives a list of fonts or nothing).
+ * The app's own fonts (style.css): a document's text in Literata, a serif made for long reading on screens (0558); its
+ * code in IBM Plex Mono; its title and headings in the text's (`var(--serif)`, which no theme may write: a theme gives
+ * a list of fonts or nothing).
  */
-export const DEFAULT_FONTS: Fonts = { font: FACE_FALLBACKS.sans, serif: BUNDLED_FACES[0]!.stack, title: 'var(--serif)', mono: BUNDLED_FACES[0]!.stack };
+export const DEFAULT_FONTS: Fonts = { font: FACE_FALLBACKS.sans, serif: faceStack('literata'), title: 'var(--serif)', mono: faceStack('mono') };
 
 /**
  * The page's sizes a theme may give (0212, step 2; theme 1.1), the same in light and dark: a document's text, in px
@@ -129,11 +133,18 @@ export const DEFAULT_FONTS: Fonts = { font: FACE_FALLBACKS.sans, serif: BUNDLED_
  * And (0196, step 13; theme 1.3), each a factor, 1 the app's own: how much larger than its text a document's headings
  * are (0 the text's size); the interface's text; its corners' roundness (0 square); its inner spacing. Each scales
  * the page's own scale of sizes (`--fs-…`, `--r-…`, `--sp-…`), within bounds where nothing is hidden or unreadable.
+ *
+ * And (0558; theme 1.10) the space between a document's paragraphs, in em of its text (`doc-paragraph`).
+ *
+ * `offered`: the narrower bounds a theme editor offers a document's sizes in (0558), where a page of writing still
+ * reads well, so that nothing chosen there makes a bad page. A theme may still give any value within `least` and
+ * `most`, as before.
  */
 export const THEME_SIZES = {
-  'doc-text': { unit: 'px', least: 13, most: 28, step: 0.5 },
-  'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05 },
+  'doc-text': { unit: 'px', least: 13, most: 28, step: 0.5, offered: [15, 24] },
+  'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05, offered: [1.4, 1.8] },
   'doc-measure': { unit: '', least: 50, most: 80, step: 1 },
+  'doc-paragraph': { unit: 'em', least: 0.5, most: 1, step: 0.05 },
   'doc-headings': { unit: '', least: 0, most: 1.6, step: 0.05 },
   'ui-text': { unit: '', least: 0.85, most: 1.4, step: 0.05 },
   radius: { unit: '', least: 0, most: 2, step: 0.1 },
@@ -141,8 +152,17 @@ export const THEME_SIZES = {
 } as const;
 export type ThemeSize = keyof typeof THEME_SIZES;
 export type Sizes = Record<ThemeSize, number>;
+
+/**
+ * The bounds a theme editor offers a size in (0558): its `offered`, where it has them, else all it may be.
+ * @since kuraa.theme 1.10
+ */
+export function offeredRange(size: ThemeSize): readonly [number, number] {
+  const s: { least: number; most: number; offered?: readonly [number, number] } = THEME_SIZES[size];
+  return s.offered ?? [s.least, s.most];
+}
 /** The app's own sizes (style.css). */
-export const DEFAULT_SIZES: Sizes = { 'doc-text': 17, 'doc-leading': 1.65, 'doc-measure': 64, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
+export const DEFAULT_SIZES: Sizes = { 'doc-text': 18, 'doc-leading': 1.6, 'doc-measure': 66, 'doc-paragraph': 0.75, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
 /**
  * Sizes a theme may still give, though no editor offers them: 1.1's width of a document's text, in rem (0212), which
  * `doc-measure` replaced (0274). A theme that gives it has its text that wide, whatever its measure.
@@ -162,7 +182,7 @@ export interface Theme {
   light?: Partial<Colours>;
   dark?: Partial<Colours>;
   fonts?: Partial<Fonts>;
-  /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3) */
+  /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.10) */
   sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
   /** @since kuraa.theme 1.2 */
   fontFiles?: FontFile[];
@@ -268,9 +288,13 @@ export function contrast(a: string, b: string): number {
   return (x! + 0.05) / (y! + 0.05);
 }
 
-/** What must stand out from what, and how much: text and warnings as body text (4.5:1), the accent as a control (3:1). */
+/**
+ * What must stand out from what, and how much: text on the page as text read for hours (7:1, 0558), on a tint and
+ * warnings as body text (4.5:1), the accent as a control (3:1).
+ */
 const LEGIBLE: [ThemeColour, ThemeColour[], number][] = [
-  ['text', ['bg', 'panel', 'surface', 'selected', 'code-bg'], 4.5],
+  ['text', ['bg', 'panel', 'surface'], 7],
+  ['text', ['selected', 'code-bg'], 4.5],
   ['muted', ['bg', 'panel', 'surface', 'selected'], 4.5],
   ['warn', ['bg', 'panel', 'surface', 'warn-soft'], 4.5],
   ['accent', ['bg', 'panel', 'surface'], 3],

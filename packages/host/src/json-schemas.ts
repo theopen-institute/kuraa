@@ -17,6 +17,14 @@ import { manifestJsonSchema } from './manifest-schema.js';
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
 const SCHEMA_KEY = { type: 'string', description: 'This schema, for an editor: ignored by Kuraa.' };
 
+/** What a document's sizes are, for a theme's author: the rest are factors of the app's own. */
+const SIZE_ABOUT: Record<string, string> = {
+  'doc-text': 'A document’s text, in px at the browser’s own text size',
+  'doc-leading': 'A document’s line spacing, a multiple of its text’s size',
+  'doc-measure': 'A document’s line length, in characters of its face',
+  'doc-paragraph': 'The space between a document’s paragraphs, in em of its text',
+};
+
 /** A theme's JSON file (the "theme" a manifest names), as `themeProblem` takes it. */
 export function themeJsonSchema(): Record<string, unknown> {
   const colours = {
@@ -47,7 +55,7 @@ export function themeJsonSchema(): Record<string, unknown> {
         type: 'object',
         description: 'Its sizes; the app’s own for the rest.',
         properties: {
-          ...Object.fromEntries(Object.entries(THEME_SIZES).map(([k, s]) => [k, size(s, k === 'doc-text' ? 'A document’s text, in px at the browser’s own text size' : 'A factor, 1 the app’s own')])),
+          ...Object.fromEntries(Object.entries(THEME_SIZES).map(([k, s]) => [k, size(s, SIZE_ABOUT[k] ?? 'A factor, 1 the app’s own')])),
           ...Object.fromEntries(Object.entries(LEGACY_SIZES).map(([k, s]) => [k, { ...size(s, 'A document’s text’s width, which doc-measure replaced'), deprecated: true }])),
         },
         additionalProperties: false,

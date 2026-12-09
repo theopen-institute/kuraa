@@ -334,13 +334,19 @@
           "type": "number",
           "minimum": 1.2,
           "maximum": 2.2,
-          "description": "A factor, 1 the app’s own, 1.2 to 2.2."
+          "description": "A document’s line spacing, a multiple of its text’s size, 1.2 to 2.2."
         },
         "doc-measure": {
           "type": "number",
           "minimum": 50,
           "maximum": 80,
-          "description": "A factor, 1 the app’s own, 50 to 80."
+          "description": "A document’s line length, in characters of its face, 50 to 80."
+        },
+        "doc-paragraph": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1,
+          "description": "The space between a document’s paragraphs, in em of its text (em), 0.5 to 1."
         },
         "doc-headings": {
           "type": "number",

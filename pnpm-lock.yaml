@@ -316,9 +316,18 @@ importers:
       '@kuraa-writer/theme-kit':
         specifier: workspace:*
         version: link:../../packages/theme-kit
+      '@noble/ciphers':
+        specifier: ^2.4.0
+        version: 2.4.0
+      '@noble/curves':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@noble/ed25519':
         specifier: ^3.2.0
         version: 3.2.0
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@serenity-kit/opaque':
         specifier: ^1.1.0
         version: 1.1.0
@@ -546,6 +555,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
@@ -3770,6 +3782,10 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
+
+  '@noble/ciphers@2.4.0':
+    resolution: {integrity: sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==}
+    engines: {node: '>= 20.19.0'}
 
   '@noble/curves@2.4.0':
     resolution: {integrity: sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==}
@@ -8048,6 +8064,8 @@ snapshots:
       '@emnapi/runtime': 2.0.0-beta.2
       '@tybys/wasm-util': 0.10.4
     optional: true
+
+  '@noble/ciphers@2.4.0': {}
 
   '@noble/curves@2.4.0':
     dependencies:

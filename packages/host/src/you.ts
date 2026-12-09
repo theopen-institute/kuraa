@@ -445,7 +445,8 @@ export function changeServers(textOf: string, change: Record<string, string | nu
  * - `box:<signing key>`: a computer's box key (X25519, its public half), and that signing key's signature over it, so
  *   that no one but that computer names where the key is sealed to it;
  * - `settings-key-for:<signing key>`: the settings key sealed to that computer's box key, and its id.
- * Never given to a page; a seat neither reads nor writes them.
+ * Never given to a page; but for a seat (0583), which says its person's browser's box key, signed by that browser's
+ * present key, and gives that browser what is sealed to it, to open there: never the key itself, which it cannot open.
  */
 const KEY_NOW = 'settings-key';
 const KEY_FOR_PREFIX = 'settings-key-for:';

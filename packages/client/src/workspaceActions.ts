@@ -9,6 +9,7 @@ import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
+import { noteHereQuietly, openedEntry } from './openedYours.js';
 
 export interface WorkspaceActionsContext {
   hubApi: Readonly<Ref<HubApi>>;
@@ -123,6 +124,8 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     leaveWorkspace();
     await ctx.loadHub(w.id);
     notice.value = { kind: 'info', text: w.peers ? S.app.joined(w.name) : S.app.made(w.name) };
+    // In a browser signed in to a server: said in your settings for your computers to offer (0583), where the key is open.
+    void noteHereQuietly(ctx.hubApi.value).catch(() => undefined);
   }
 
   /**
@@ -157,7 +160,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       });
       try {
         // Listed (as opening) from as its copy begins, not once it is here: a copy may take minutes.
-        const added = await ctx.whileUnderWay(hubApi.value.openYours(w.id)).finally(following);
+        const added = await ctx.whileUnderWay(hubApi.value.openYours(w.id, openedEntry(w.id))).finally(following);
         if (chosen.value === from) {
           leaveWorkspace();
           await ctx.loadHub(added.id);

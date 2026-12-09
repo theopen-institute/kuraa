@@ -14,6 +14,8 @@ function fakeStore() {
   return {
     kept,
     get: async (name: string) => kept.get(name) ?? null,
+    // The app's: what it gives once the person says it is them (0578), here at once.
+    unlock: async (name: string) => kept.get(name) ?? null,
     set: async (name: string, secret: string) => void kept.set(name, secret),
     remove: async (name: string) => void kept.delete(name),
   };
@@ -47,13 +49,16 @@ describe('the identity’s key, where it is kept (0454)', () => {
     expect(kept.keyStore).toBe(`people/ada/identity/${made.publicKey.toString('hex')}`);
     expect(readFileSync(file, 'utf8')).not.toContain(identityKeyOf(made).secretKey.toString('hex'));
     expect(store.kept.get(kept.keyStore as string)).toBe(identityKeyOf(made).secretKey.toString('hex'));
+    // Read without its secret half (0578): only its name in the store, for an act the person starts to read it by.
     const read = (await readPerson())!;
-    expect(read.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
+    expect(read.secretKey).toBeNull();
+    expect(read.inStore?.name).toBe(kept.keyStore);
     // Recovered: the key it was replaced by is taken out of the store, the recovery key (its key now) put in.
     const recovered = await recoverPerson((await recoveryLine())!, []);
     const after = onFile(file);
     expect(after.keyStore).toBe(`people/ada/identity/${recovered.publicKey.toString('hex')}`);
-    expect([...store.kept.keys()].filter((n) => !n.includes('/recovery/'))).toEqual([after.keyStore]);
+    // (Beside it, this device's own keys and the next recovery key, 0576, 0577.)
+    expect([...store.kept.keys()].filter((n) => n.includes('/identity/'))).toEqual([after.keyStore]);
     // Signed out: the store's copy goes with the file.
     await deleteKeys();
     expect(store.kept.size).toBe(0);

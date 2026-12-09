@@ -36,6 +36,8 @@ mod notifications;
 #[cfg(desktop)]
 mod people;
 #[cfg(desktop)]
+mod presence;
+#[cfg(desktop)]
 mod shell;
 #[cfg(desktop)]
 mod speech;

@@ -28,6 +28,7 @@
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
       "editor.plugins": "1.0",
+      "kuraa.prosemirror": "1.6",
       "shell.menus": "2.0",
       "shell.surfaces": "2.0"
     },
@@ -73,6 +74,7 @@
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/prosemirror-kit": "workspace:*",
     "@kuraa-writer/search": "workspace:*",
     "@kuraa-writer/text-type": "workspace:*",
     "prosemirror-model": "^1.25.13",

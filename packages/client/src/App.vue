@@ -112,7 +112,10 @@ const props = withDefaults(defineProps<AppProps>(), { shell: () => webShell, for
 // What the device offers, for what the app draws (0369: `usePlatform()`).
 provide(PLATFORM_KEY, () => props.shell.platform ?? NO_PLATFORM);
 // The shell's block renderers (0242), taken as a component's are, before any component's.
-for (const r of props.blocks ?? []) addBlockRenderer(r, null);
+for (const b of props.blocks ?? []) {
+  if ('renderer' in b) addBlockRenderer(b.renderer, b.component);
+  else addBlockRenderer(b, null);
+}
 
 
 // Class instances (the registry, the API, the runner, document types) are held

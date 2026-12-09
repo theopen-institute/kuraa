@@ -14,7 +14,10 @@ your recovery key is on this device only, a line saying so, with **Save it…** 
 signed in as, your recovery key, and, folded, recovering your identity, signing in here from another device (only on a device with no
 identity yet) and the keys, [0484](../decisions/0484-your-name-chosen-where-you-export.md)); your identity's key is kept in the system's key store, the Keychain, Credential Manager
 or the Secret Service, on that device only, never in a file (and with it the device's own keys, which sign your changes
-and open your settings, [0576](../decisions/0576-this-devices-keys-in-the-key-store.md)): where the app has none, it is kept until Kuraa closes,
+and open your settings, [0576](../decisions/0576-this-devices-keys-in-the-key-store.md)), and read only for something you do with it (adding,
+moving or removing a device, approving a browser, copying your identity), once your device has asked that it is you:
+Touch ID or your Mac's password, Face ID or the passcode, Windows Hello; nothing else Kuraa does asks
+([0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)); where the app has no key store, it is kept until Kuraa closes,
 so copy your identity and paste it when something asks for it, as a device without the key does,
 [0454](../decisions/0454-one-place-holds-your-identity.md)); and, where the app does not run the host itself, the host address and
 access code. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
@@ -190,6 +193,11 @@ device**, which also holds their settings for it (which notifications this devic
 every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
 open, in Settings › Components › You. Settings › Components lists every feature under Host, with where each is
 switched ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10).
+What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
+libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
+Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:
+*Draws \`\`\`mermaid blocks*), and only blocks no feature brings are listed under Blocks
+([0585](../decisions/0585-components-listed-by-what-they-are.md)).
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
 **Which does it** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which does it
 here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
@@ -450,6 +458,14 @@ named as its folder (one made before is offered on the dashboard: make it, or us
 Typing # in a document of the project offers only the project's codes, and a new code typed there is made among them.
 The dashboard's **Concepts** line lists them, each with how many passages it codes (click for Retrieve) and its concept
 map; a code with passages and no concept map is a next step, *Write a concept map*, which makes one that explains it.
+
+Tags written in the text, as notes brought in from Notion or Obsidian often have them (a line of nothing but tags:
+`#longing`, `#coping_strategy #Rahar Presence`), are recognised in any document while Coding is on, and nothing is
+changed: each is marked where it is. Click one and the code box opens with its name (`_` read as a space; a code of that
+name, whatever its case, first; codes of near names suggested too), and above it, where the code goes: **The document**,
+as a whole, or **The paragraph above** the tag (⌥↑ and ⌥↓ switch; the one last used is offered next). Enter gives the
+code there, made where there is none (among the project's codes in a Kuraa Khaani project), and takes the tag out of
+the text; Undo puts it back ([0584](../decisions/0584-tags-in-the-text-made-codes.md)).
 
 ## The sidebar and files
 

@@ -1,27 +1,37 @@
 // The recovery key waiting to be saved, in the system's key store (0577): as this device's keys are (0576), the file
 // keeping its public half and the store's name; moved over from a file as first read; Settings › You's state and Save
-// it… as before; "I have it saved" takes the store's copy out too; a recovery lets go of the key it used.
+// it… as before; "I have it saved" takes the store's copy out too; a recovery lets go of the key it used. Given from the
+// store only once the person says it is them (0578: unlock, as the identity's key), never to pnpm dev's store.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { KeyStoreService } from '@kuraa-writer/platform-kit';
+import { PresenceDeclined, type KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, exportPerson, identityUnderApp, importPerson, personHere, readRecoveryLine, recoverPerson, recoveryFile, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
+import { createPerson, deleteKeys, IdentityNotConfirmed, exportPerson, identityUnderApp, importPerson, personHere, readRecoveryLine, recoverPerson, recoveryFile, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
 import { KeyStoreUnavailable, outOfStore } from '../src/storedKeys.js';
 
+/** As the app's store is (keystore.rs): a recovery key given only by unlock, once the person says it is them. */
 function fakeStore() {
   const kept = new Map<string, string>();
-  const state = { locked: false };
+  const state = { locked: false, decline: false };
+  const asked: string[] = [];
   const store: KeyStoreService = {
     get: async (name) => {
+      if (state.locked) throw new Error('locked until first unlock');
+      if (/(^|\/)recovery\//.test(name)) throw new Error('given only once you confirm it is you');
+      return kept.get(name) ?? null;
+    },
+    unlock: async (name, reason) => {
+      asked.push(reason);
+      if (state.decline) throw new PresenceDeclined();
       if (state.locked) throw new Error('locked until first unlock');
       return kept.get(name) ?? null;
     },
     set: async (name, secret) => void kept.set(name, secret),
     remove: async (name) => void kept.delete(name),
   };
-  return { kept, state, store };
+  return { kept, state, asked, store };
 }
 
 const onFile = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
@@ -60,13 +70,16 @@ describe('the recovery key in the key store (0577)', () => {
   };
 
   it('is kept in the store under the app, read for Save it…, and taken out of it when you say it is saved', async () => {
-    const { kept } = underApp('people/ada/');
+    const { kept, asked } = underApp('people/ada/');
     await createPerson('Ada');
     const f = onFile(recoveryFile());
     expect(f.secretKey).toBeUndefined();
     expect(f.keyStore).toBe(`people/ada/recovery/${f.publicKey as string}`);
+    // Settings › You's state, read as it opens: never asks.
     expect(await recoveryState()).toBe('here');
+    expect(asked).toEqual([]);
     const line = (await recoveryLine())!;
+    expect(asked).toEqual(['use your recovery key']);
     expect(readRecoveryLine(line).name).toBe('Ada');
     expect(kept.get(f.keyStore as string)).toBe(secretOfLine(line));
     expect(readFileSync(recoveryFile(), 'utf8')).not.toContain(secretOfLine(line));
@@ -112,6 +125,8 @@ describe('the recovery key in the key store (0577)', () => {
     const name = onFile(recoveryFile()).keyStore as string;
     await anotherRun(s, name);
     s.kept.delete(name);
+    // Found as it is asked for (its state reads only its public half, 0578).
+    expect(await recoveryLine()).toBeNull();
     expect(await recoveryState()).toBe('missing');
     expect(readdirSync(dir).some((n) => n.startsWith('recovery.json.replaced-'))).toBe(true);
   });
@@ -138,5 +153,22 @@ describe('the recovery key in the key store (0577)', () => {
     // Signed out with the keys: every item gone.
     await deleteKeys();
     expect([...s.kept.keys()]).toEqual([]);
+  });
+
+  it('is not given where the person declines, nor to a store with no unlock (pnpm dev’s): nothing changes', async () => {
+    const s = underApp();
+    await createPerson('Ed');
+    const name = onFile(recoveryFile()).keyStore as string;
+    const text = readFileSync(recoveryFile(), 'utf8');
+    await anotherRun(s, name);
+    s.state.decline = true;
+    await expect(recoveryLine()).rejects.toThrow(IdentityNotConfirmed);
+    expect(readFileSync(recoveryFile(), 'utf8')).toBe(text);
+    expect(s.kept.has(name)).toBe(true);
+    // pnpm dev's store (scripts/dev-keychain.ts): no unlock, so never given; its file and item left as they are.
+    useKeyStore({ get: s.store.get, set: s.store.set, remove: s.store.remove }, () => undefined);
+    await expect(recoveryLine()).rejects.toThrow(KeyStoreUnavailable);
+    expect(readFileSync(recoveryFile(), 'utf8')).toBe(text);
+    expect(await recoveryState()).toBe('here');
   });
 });

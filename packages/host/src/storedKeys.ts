@@ -18,7 +18,7 @@ import { basename, dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { systemKeyStore } from './credentials.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from './keys.js';
-import { deviceKeysInStore, keyStorePlace } from './peers/person.js';
+import { deviceKeysInStore, IdentityNotConfirmed, keyStorePlace } from './peers/person.js';
 
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
 export const storeName = (file: string, kind: string, id?: string): string => `${keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${id}` : ''}`;
@@ -37,19 +37,23 @@ export class KeyStoreUnavailable extends Error {}
  * (KeyStoreUnavailable) where this host is given no store, or it fails: never taken as none. `digest`: the version the
  * file names (digestOf), where the secret under one name changes; one held in memory of another is read again.
  */
-export async function secretInStore(name: string, file: string, o: { digest?: string } = {}): Promise<string | null> {
-  const had = held.get(name);
+export async function secretInStore(name: string, file: string, o: { digest?: string; confirm?: string } = {}): Promise<string | null> {
+  const had = o.confirm ? undefined : held.get(name);
   if (had !== undefined && (!o.digest || digestOf(had) === o.digest)) return had;
   const ks = systemKeyStore(file);
   if (!ks) throw new KeyStoreUnavailable(`${basename(file)} keeps its key in the system's key store (${name}), which this host is not given: the Kuraa app (or pnpm dev on a Mac) reads it`);
+  // A key given only once the person says it is them (0578: the recovery key, `confirm`, what the system's dialog says it
+  // is for): by the app's unlock alone, each time, never held. A store with no unlock (pnpm dev's) does not give it.
+  if (o.confirm && !ks.store.unlock) throw new KeyStoreUnavailable(`${name} is given only by the Kuraa app, once you confirm it is you`);
   let secret: string | null;
   try {
-    secret = await ks.store.get(name);
+    secret = o.confirm ? await ks.store.unlock!(name, o.confirm) : await ks.store.get(name);
   } catch (e) {
+    if ((e as { presenceDeclined?: unknown }).presenceDeclined === true) throw new IdentityNotConfirmed();
     ks.log(`the key store did not give ${name}, asked again later: ${(e as Error).message}`);
     throw new KeyStoreUnavailable(`The system's key store did not give ${name} now: ${(e as Error).message}`, { cause: e });
   }
-  if (typeof secret === 'string') held.set(name, secret);
+  if (typeof secret === 'string' && !o.confirm) held.set(name, secret);
   return typeof secret === 'string' ? secret : null;
 }
 
@@ -109,6 +113,8 @@ export interface StoredPair {
   pair: (secret: unknown) => KeyPair | null;
   /** What becomes of a file whose key is damaged: refused (a signing key), or a new key made (a box key). */
   damaged: 'refuse' | 'replace';
+  /** Given from the store only once the person says it is them, the system's dialog saying it is to (0578): the recovery key. */
+  confirm?: string;
 }
 
 /**
@@ -123,7 +129,7 @@ export async function readPair(file: string, k: StoredPair): Promise<KeyPair | n
     throw new Error(`The key in ${file} is damaged. It is left as it is; move it aside to make a new one (its device or computer will be a new one to the others).`);
   };
   if (typeof v.keyStore === 'string') {
-    const secret = await secretInStore(v.keyStore, file);
+    const secret = await secretInStore(v.keyStore, file, k.confirm ? { confirm: k.confirm } : {});
     if (secret === null) {
       await lost(file, v.keyStore);
       return null;

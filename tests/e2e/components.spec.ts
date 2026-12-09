@@ -81,8 +81,14 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     for (const kind of ['Languages', 'Environments', 'Tools']) await expect(page.getByTestId('components-tier-host').locator('h4', { hasText: kind })).toHaveCount(0);
     await expect(page.getByTestId('components-formats').getByTestId('column:editing')).toHaveCount(0);
     await expect(page.getByTestId('components-formats')).not.toContainText('R Markdown');
-    await expect(page.getByTestId('feature-group-workspace')).toHaveText('For a workspace');
-    await expect(page.getByTestId('feature-group-device')).toHaveText('For each device');
+    // What only serves another is listed with it, set in (0585, step 1): Comments and Coding straight after Annotations,
+    // Notion import after Import; a feature that only draws in the editor is a row of its own.
+    const hostTier = page.getByTestId('components-tier-host');
+    await expect(hostTier.getByTestId('component:feature:comments')).toHaveAttribute('data-part-of', 'annotations');
+    await expect(hostTier.getByTestId('component:feature:import-notion')).toHaveAttribute('data-part-of', 'import');
+    await expect(hostTier.getByTestId('component:feature:cover')).not.toHaveAttribute('data-part-of', /./);
+    const order = await hostTier.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
+    expect(order.indexOf('component:feature:comments')).toBe(order.indexOf('component:feature:annotations') + 1);
     await expect(page.getByTestId('component:feature:env-podman').getByTestId('environment:podman')).toBeVisible();
     await expect(page.getByTestId('component:feature:env-podman')).toContainText('Switched on for each device, in Settings › Host.');
     await expect(page.getByTestId('preferences-components')).toHaveCount(0);

@@ -74,6 +74,11 @@ export interface PeopleOnHub {
 export interface SwitchOptions {
   remove?: boolean;
   deleteKeys?: boolean;
+  /**
+   * With `deleteKeys`: this device's key revoked by the identity as the person asked (0578: their presence asked then,
+   * where the key store keeps the identity), for Hub.leave to say, not signed in the background.
+   */
+  revocation?: import('./peers/person.js').Revoked;
 }
 
 /** What the person leaving left (Hub.leave): folders to delete once the hub has closed, and, keys deleted, who they were. */

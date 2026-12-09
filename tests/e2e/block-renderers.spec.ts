@@ -114,9 +114,11 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
     await expect(editor.locator('.editor-code-drawing svg').filter({ hasText: 'Start' })).toHaveCount(0);
     await expect.poll(() => readFileSync(join(w.path, 'diagrams.md'), 'utf8'), { timeout: 10_000 }).not.toContain('mermaid');
 
-    // Settings › Components › Host lists them under Blocks: Kuraa's own and the component's.
+    // Settings › Components › Host: Mermaid's blocks said in its feature's row (0585); a component of blocks alone, with
+    // no feature to be said with, under Blocks.
     await openComponents(page, 'blocks', 'host');
-    await expect(page.getByTestId('component:block:mermaid')).toContainText('```mermaid blocks');
+    await expect(page.getByTestId('component:feature:blocks-mermaid').getByTestId('block:mermaid')).toHaveText('Draws ```mermaid blocks.');
+    await expect(page.getByTestId('component:block:mermaid')).toHaveCount(0);
     await expect(page.getByTestId('component:block:acme.shout')).toContainText('Shout');
   } finally {
     await hub.close();

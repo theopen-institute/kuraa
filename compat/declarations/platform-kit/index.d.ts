@@ -15,7 +15,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.notify': "1.2";
     readonly 'platform.links': "1.0";
     readonly 'platform.searchIndex': "1.1";
-    readonly 'platform.keyStore': "1.0";
+    readonly 'platform.keyStore': "1.1";
     readonly 'platform.wake': "1.0";
     readonly 'platform.dragOut': "1.0";
     readonly 'platform.trash': "1.0";
@@ -380,6 +380,20 @@ interface KeyStoreService {
     set(name: string, secret: string): Promise<void>;
     /** Taken out; nothing where none was. */
     remove(name: string): Promise<void>;
+    /**
+     * The secret kept by this name once the person has said it is them (0578: Touch ID or the Mac's password, Face ID,
+     * Touch ID or the passcode on an iPhone, Windows Hello), the system's dialog saying `reason`, which finishes the
+     * sentence "Kuraa is trying to …" ("add Ada's iPhone to your devices"); null where none is kept. Refused with
+     * `PresenceDeclined` where they do not; given without asking where the device has no way to ask (no password set, a
+     * Linux desktop). The identity's key is given only this way: `get` refuses it.
+     * @since platform.keyStore 1.1
+     */
+    unlock?(name: string, reason: string): Promise<string | null>;
+}
+/** The person did not say it was them when the system asked (0578: KeyStoreService.unlock): nothing is given. */
+declare class PresenceDeclined extends Error {
+    readonly presenceDeclined = true;
+    constructor(message?: string);
 }
 /**
  * The system's Trash (0541: the Trash on a Mac, the Recycle Bin on Windows, the freedesktop trash on Linux), the app's
@@ -524,5 +538,5 @@ declare function platformLacks(requires: {
 /** A service as people read it, for a row that says why a feature is not in use: "the system's voices". */
 declare const platformServiceLabel: (name: string) => string;
 
-export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
+export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
 export type { DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };

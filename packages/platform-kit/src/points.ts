@@ -21,7 +21,7 @@ export const POINTS = Object.freeze({
   'platform.notify': '1.2', // service point
   'platform.links': '1.0', // service point
   'platform.searchIndex': '1.1', // service point
-  'platform.keyStore': '1.0', // service point
+  'platform.keyStore': '1.1', // service point
   'platform.wake': '1.0', // service point
   'platform.dragOut': '1.0', // service point
   'platform.trash': '1.0', // service point

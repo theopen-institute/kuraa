@@ -555,6 +555,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/prosemirror-kit':
+        specifier: workspace:*
+        version: link:../prosemirror-kit
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search

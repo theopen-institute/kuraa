@@ -90,7 +90,7 @@ import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, readSeatEntry, readSeatOffered, shownBackup, type ComputersKnown, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YoursNow } from './yourWorkspaces.js';
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { homePersonFile, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { homePersonFile, identityAct, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
@@ -2913,8 +2913,12 @@ export class Hub {
         const only = await this.onlyHere();
         if (only.length) return send(res, 409, { error: 'Some of your workspaces have work no other device has yet', onlyHere: only });
       }
+      // Your keys deleted: this device's key revoked by your identity first, as you ask, your presence asked where the key
+      // store keeps it (0578); declined, nothing is done.
+      const holder = b.deleteKeys ? await this.keys.readPerson() : null;
+      const revocation = holder?.inStore ? await identityAct('sign out and delete your keys from this device', () => this.keys.ownRevocation()) : null;
       // Answered first: the switch closes this hub, and the page waits for the next and loads again.
-      res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true }).catch((e: Error) => this.log(`could not switch: ${e.message}`)));
+      res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}) }).catch((e: Error) => this.log(`could not switch: ${e.message}`)));
       return send(res, 202, { ok: true });
     }
     if (route === 'GET /hub/api/saving') return send(res, 200, this.saveChoices());
@@ -3479,7 +3483,7 @@ export class Hub {
     this.wakeAt = null;
     const said = Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.sayWake(null)));
     await Promise.race([said, new Promise((r) => setTimeout(r, 3000))]);
-    const away = o.deleteKeys ? await this.letKeysGo().catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
+    const away = o.deleteKeys ? await this.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
     // Theirs alone (0479): the others signed in on this device keep their own.
     await this.platform.get('notify')?.clear?.(this.personWord).catch(() => undefined);
     this.searchClock?.stop();
@@ -3501,9 +3505,9 @@ export class Hub {
    * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
    * and their credentials forgotten. Who they were; none where no identity is kept here.
    */
-  private async letKeysGo(): Promise<NonNullable<Left['away']> | undefined> {
+  private async letKeysGo(given?: import('./peers/person.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
     const p = await this.keys.readPerson();
-    const revoked = await this.keys.ownRevocation();
+    const revoked = given ?? (await this.keys.ownRevocation());
     if (!p || !revoked) return undefined;
     await this.keys.keepRevoked(revoked);
     await this.personChanged();

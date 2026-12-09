@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { base64, makePlatform, NO_PLATFORM, platformLacks, platformServiceOf, platformVersion, reportFor, type SpeechService } from '../src/index.js';
+import { base64, makePlatform, NO_PLATFORM, PresenceDeclined, platformLacks, platformServiceOf, platformVersion, reportFor, type SpeechService } from '../src/index.js';
 
 describe('what the device offers (0369)', () => {
   it('is made from what the app reports, at the version this contract speaks, asked through one call', async () => {
@@ -68,6 +68,21 @@ describe('each service a point of its own (0403, step 5)', () => {
 
   it('takes from a report only what one side may be given, each version as the catalog reads it', () => {
     expect(reportFor('host', { notify: '1.1', keyStore: 1, spelling: '1.0', wake: 'x' })).toEqual({ notify: '1.1', keyStore: '1.0' });
+  });
+});
+
+describe("the key store's unlock (0578)", () => {
+  it('gives the secret once the app says the person confirmed, and refuses where they declined', async () => {
+    const said: unknown[][] = [];
+    let answer: unknown = 'secret';
+    const store = makePlatform({ keyStore: '1.1' }, async (service, method, args) => (said.push([service, method, ...args]), answer)).get('keyStore')!;
+    expect(await store.unlock!('identity/ab', 'add Ada’s iPhone to your devices')).toBe('secret');
+    expect(said).toEqual([['keyStore', 'unlock', 'identity/ab', 'add Ada’s iPhone to your devices']]);
+    answer = null;
+    expect(await store.unlock!('identity/ab', 'x')).toBeNull();
+    answer = { declined: true };
+    await expect(store.unlock!('identity/ab', 'x')).rejects.toBeInstanceOf(PresenceDeclined);
+    await expect(store.unlock!('identity/ab', 'x')).rejects.toMatchObject({ presenceDeclined: true });
   });
 });
 

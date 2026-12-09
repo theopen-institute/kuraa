@@ -201,3 +201,89 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
   await api(`/api/files?path=${encodeURIComponent(other)}`, { method: 'DELETE' });
 });
+
+test('a #tag written in the text made a code when clicked: of the document as a whole, or of the paragraph above (0584)', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const path = `tagged-${run}.md`;
+  // Tags of names this run alone has: one already a code, written otherwise (Self-Care-…, #self_care_…).
+  const TEXT = `# Visit\n\nShe smiled when I came.\n\n#longing_${run}\n\nShe spoke of her grandson.\n\n#self_care_${run} #Rahar Presence ${run}\n`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: TEXT }) })).status).toBe(201);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  await openComponents(page);
+  if (!(await page.getByTestId('feature-annotations').isChecked())) await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');
+  if (!(await page.getByTestId('feature-coding').isChecked())) await settingsSave(page, 'feature-coding', true, '/api/features/coding');
+  await page.getByTestId('settings-close').click();
+  await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
+  expect((await api('/api/features/coding/codebook', { method: 'POST', body: JSON.stringify({ op: 'add', label: `Self-Care-${run}` }) })).status).toBe(200);
+  const read = () => readFileSync(join(E2E.dir, path), 'utf8');
+
+  // Recognised, and nothing changed: each tag marked where it is, nothing said over the text.
+  const marks = editor.locator('.coding-hashtag');
+  await expect(marks).toHaveText([`#longing_${run}`, `#self_care_${run}`, `#Rahar Presence ${run}`]);
+  await expect(editor.getByTestId('document-annotations')).toBeHidden();
+  expect(read()).toBe(TEXT);
+  expect(codings(path)).toHaveLength(0);
+  const before = codebook().length;
+
+  // A tag clicked: the code box, its name given, the document as a whole chosen; Enter makes it a code of the document,
+  // and the tag's line goes from the text.
+  const box = page.getByTestId('codebox');
+  await marks.first().click();
+  await expect(box).toBeVisible();
+  await expect(box.getByTestId('codebox-input')).toHaveValue(`longing ${run}`);
+  await expect(box.getByTestId('codebox-place:document')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  const chips = editor.getByTestId('document-annotations').getByTestId('document-code');
+  await expect(chips).toHaveText([`longing ${run}`]);
+  await expect(marks).toHaveCount(2);
+  await expect.poll(() => codings(path).length).toBe(1);
+  expect(codings(path)[0]!.target as unknown).toBe(`../${path}`);
+  await expect.poll(read).not.toContain('#longing');
+  expect(codebook().length).toBe(before + 1);
+
+  // The next: the code already there, written otherwise, offered first; the paragraph above chosen, shown, and coded;
+  // the tag alone taken out of its line.
+  await marks.first().click();
+  await expect(box.getByTestId('codebox-input')).toHaveValue(`self care ${run}`);
+  await expect(box.getByTestId('codebox-code').first()).toContainText(`Self-Care-${run}`);
+  await box.getByTestId('codebox-place:passage').click();
+  await expect(box.getByTestId('codebox-place:passage')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.locator('.annotations-now', { hasText: 'She spoke of her grandson.' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect(page.getByTestId('feature-tag')).toHaveText([`Self-Care-${run}`]);
+  await expect(chips).toHaveCount(1);
+  await expect(marks).toHaveText([`#Rahar Presence ${run}`]);
+  await expect.poll(() => codings(path).length).toBe(2);
+  expect(codings(path).filter((c) => typeof c.target === 'object').map(quoteOf)).toEqual(['She spoke of her grandson.']);
+  expect(codebook().length).toBe(before + 1);
+  await expect.poll(read).toContain(`\n#Rahar Presence ${run}\n`);
+
+  // The last: the place last chosen offered again, changed with ⌥↑; Esc, and nothing is changed.
+  await marks.first().click();
+  await expect(box.getByTestId('codebox-place:passage')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(box.getByTestId('codebox-place:document')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(marks).toHaveCount(1);
+  expect(codings(path)).toHaveLength(2);
+
+  // Undo puts the last tag taken out back in its line; its code stays given.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(marks).toHaveText([`#self_care_${run}`, `#Rahar Presence ${run}`]);
+  expect(codings(path)).toHaveLength(2);
+
+  await openComponents(page);
+  await settingsSave(page, 'feature-coding', false, '/api/features/coding');
+  await settingsSave(page, 'feature-annotations', false, '/api/features/annotations');
+  await page.getByTestId('settings-close').click();
+  expect(errors).toEqual([]);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});

@@ -186,6 +186,14 @@ export function nameMatches(pattern: string, name: string): boolean {
   return re.test(name);
 }
 
+/** A workspace path against one a feature declares it keeps (`files`): each part by nameMatches (0586: `.kuraa/shapes/*.yml`). */
+export function pathMatches(pattern: string, path: string): boolean {
+  if (!pattern.includes('*')) return pattern === path;
+  const want = pattern.split('/');
+  const got = path.split('/');
+  return want.length === got.length && want.every((p, i) => nameMatches(p, got[i]!));
+}
+
 /** A function, as the contract has one: what it is said in `error` if not. */
 const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typeof v === 'function', { error });
 
@@ -1463,7 +1471,7 @@ export class HostFeatures {
       // feature, whatever it declares or a name of its matches (0189: `*.json`).
       const stored = asStored(path);
       if (CORE_STORED.has(stored) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE) || this.documentOf(path) !== null) return null;
-      if ((f.files?.(this.settings(f.id)) ?? []).includes(path)) return { doc: null };
+      if ((f.files?.(this.settings(f.id)) ?? []).some((p) => pathMatches(p, path))) return { doc: null };
       // A file by its name, wherever it is (0088).
       const name = path.slice(path.lastIndexOf('/') + 1);
       return (f.names ?? []).some((n) => nameMatches(n, name)) ? { doc: null } : null;

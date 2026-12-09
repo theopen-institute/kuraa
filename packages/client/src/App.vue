@@ -394,7 +394,12 @@ const fh = useFeatureHost({
     await refreshTree();
   },
   showFolder: (folder, view, how) => showFolder(folder, view, how?.in),
-  showPage: (feature, page, arg, o) => showPage(feature, page, arg, o),
+  // A page a component shows from Settings (0586: Shapes' "Show the shapes…") is shown, Settings giving way to it.
+  showPage: (feature, page, arg, o) => {
+    const shown = showPage(feature, page, arg, o);
+    if (shown && settingsOpen.value) closeSettings();
+    return shown;
+  },
   openSettings: (place) => openSettingsAt(place),
   shownPage: (feature) => (mainPage.value?.key.startsWith(`${feature}:`) ? { page: mainPage.value.key.slice(feature.length + 1), arg: mainPage.value.arg } : null),
   filesChanged: () => void refreshTree(),
@@ -869,6 +874,12 @@ const workspaceKeys = useWorkspaceKeys({
  * header written first, as closing would.
  */
 const settingsWindow = useTemplateRef<InstanceType<typeof SettingsWindow>>('settingsWindow');
+/** Settings closed: what it changed of sharing and of the components in use asked for again. */
+function closeSettings() {
+  settingsOpen.value = false;
+  void checkShared();
+  void fh.load();
+}
 async function openWorkspace(id: string) {
   if (settingsOpen.value && settingsWindow.value && !(await settingsWindow.value.beforeSwitch())) return;
   await switchWorkspace(id);
@@ -2130,7 +2141,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"
       @hidden-features="setHiddenFeatures"
-      @close="settingsOpen = false; void checkShared(); void fh.load()"
+      @close="closeSettings"
     />
     <FolderPicker v-if="pickingFolder" :hub="hubApi" :title="S.openFolder.choose" @chosen="(p) => pickingFolder?.(p)" @cancel="pickingFolder?.(null)" />
     <!-- Features' dialogs (0092): over the whole page, Settings among it. -->

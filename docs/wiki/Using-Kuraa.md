@@ -469,6 +469,16 @@ belongs). In the text, a missing section shows as a faint line where it belongs,
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
 in its Observations list offers the observations and memos to link the new item to.
 
+What each kind holds can be changed for a project. **Settings › Components › Shapes › Show the shapes…** lists every
+shape the workspace's documents may have: those its components bring and those written in it, each with which documents
+it applies to, how many, how firmly it is kept, and anything wrong in it. **Change for this workspace** on one of
+Khaani's (a concept map, say) writes a shape of the workspace's that extends it and opens it to be edited as text
+(YAML, kept with the workspace in `.kuraa/shapes/` and synced with it): a section added to its `body` and `parts`, a field
+added, or one given as `null` taken away; whatever it does not say stays Khaani's. It then takes the place of Khaani's
+in the documents it applies to (a concept map is still a concept map, for a link wanting one). **New shape** begins one
+of the workspace's own, applied to the documents whose header says `shape:` its id, or those in a folder. A shape written
+with a component's own id is refused and said so, not preferred.
+
 Each line and each kind has a page of its own: click a line's heading (*Field*), a kind's (*Observations*) or its *N
 more…* (⌘-click opens it in a tab; Back returns). A **line's page** sets each observation beside the field memos written
 from it (each reading response beside its literature memos; on *Concepts*, the project's codes, then each concept map's

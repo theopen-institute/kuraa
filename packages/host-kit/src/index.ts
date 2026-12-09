@@ -77,7 +77,10 @@ export interface HostFeature<Settings = FeatureSettings> {
    * of search.
    */
   companions?: string[];
-  /** Files of its own besides companions (a codebook), by the workspace's settings: the only others it may write. */
+  /**
+   * Files of its own besides companions (a codebook), by the workspace's settings: the only others it may write. A
+   * path may hold `*`, any characters but `/`, for the files of a folder (0586: `.kuraa/shapes/*.yml`).
+   */
   files?(settings: Settings): string[];
   /**
    * Names of files it may write wherever they are in the workspace (0088: a

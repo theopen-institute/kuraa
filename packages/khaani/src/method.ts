@@ -26,22 +26,27 @@ export const KINDS = ['observation', 'field-memo', 'reading-response', 'literatu
 export type Kind = (typeof KINDS)[number];
 export const isKind = (v: unknown): v is Kind => typeof v === 'string' && (KINDS as readonly string[]).includes(v);
 
-/** Each kind: what it is called, where its documents go unless the project says, and what it is written from. */
-export const KIND: Record<Kind, { one: string; many: string; folder: string; from: Kind | null }> = {
-  observation: { one: 'Observation', many: 'Observations', folder: 'Observations', from: null },
-  'field-memo': { one: 'Field memo', many: 'Field memos', folder: 'Field memos', from: 'observation' },
-  'reading-response': { one: 'Reading response', many: 'Reading responses', folder: 'Reading responses', from: null },
-  'literature-memo': { one: 'Literature memo', many: 'Literature memos', folder: 'Literature memos', from: 'reading-response' },
-  'concept-map': { one: 'Concept map', many: 'Concept maps', folder: 'Concept maps', from: null },
-  'theory-memo': { one: 'Theory memo', many: 'Theory memos', folder: 'Theory memos', from: 'concept-map' },
+/** Each kind: what it is called, where its documents go unless the project says, what it is written from, and what the method says it is. */
+export const KIND: Record<Kind, { one: string; many: string; folder: string; from: Kind | null; about: string }> = {
+  observation: { one: 'Observation', many: 'Observations', folder: 'Observations', from: null, about: 'Written from an observational engagement of your own: free-form prose, or R Markdown.' },
+  'field-memo': { one: 'Field memo', many: 'Field memos', folder: 'Field memos', from: 'observation', about: 'A second draft of observations, rewritten to curate a story; otherwise much like them.' },
+  'reading-response': { one: 'Reading response', many: 'Reading responses', folder: 'Reading responses', from: null, about: 'Notes taken while reading, matched to what was read (a PDF, a Zotero item), its links kept.' },
+  'literature-memo': { one: 'Literature memo', many: 'Literature memos', folder: 'Literature memos', from: 'reading-response', about: 'Free-form writing in engagement with reading responses, discussing what was read.' },
+  'concept-map': { one: 'Concept map', many: 'Concept maps', folder: 'Concept maps', from: null, about: 'The explanation of a code, in three sections: Observations (its locations, in categories), Arguments (claims) and Next steps (plans for further research).' },
+  'theory-memo': { one: 'Theory memo', many: 'Theory memos', folder: 'Theory memos', from: 'concept-map', about: 'Free-form writing that takes up an argument of a concept map.' },
 };
 
 /** The method's three lines of work, each a kind and what is written from it. */
-export const LINES: { id: 'field' | 'reading' | 'concepts'; label: string; kinds: [Kind, Kind] }[] = [
-  { id: 'field', label: 'Field', kinds: ['observation', 'field-memo'] },
-  { id: 'reading', label: 'Reading', kinds: ['reading-response', 'literature-memo'] },
-  { id: 'concepts', label: 'Concepts', kinds: ['concept-map', 'theory-memo'] },
+export const LINES: { id: 'field' | 'reading' | 'concepts'; label: string; kinds: [Kind, Kind]; about: string }[] = [
+  { id: 'field', label: 'Field', kinds: ['observation', 'field-memo'], about: 'Observations, and the field memos written from them.' },
+  { id: 'reading', label: 'Reading', kinds: ['reading-response', 'literature-memo'], about: 'Reading responses, and the literature memos that discuss them.' },
+  { id: 'concepts', label: 'Concepts', kinds: ['concept-map', 'theory-memo'], about: 'The project’s codes, the concept maps that explain them, and the theory memos that take up their arguments.' },
 ];
+export type Line = (typeof LINES)[number];
+export type LineId = Line['id'];
+export const isLine = (v: unknown): v is LineId => LINES.some((l) => l.id === v);
+/** The line a kind is in. */
+export const lineOf = (k: Kind): Line => LINES.find((l) => l.kinds.includes(k))!;
 
 // ── The project's file ──────────────────────────────────────────────────────
 
@@ -250,6 +255,32 @@ export interface KhaaniDocument {
   code: string | null;
   /** A concept map's sections. */
   map: ConceptMap | null;
+  /** When it last changed (ISO 8601, UTC): its last commit, or now where it is changed and not committed yet; null where the history does not say. */
+  changed?: string | null;
+  /** The latest day its header names (an import's `created`, an observation's `date`), or null. */
+  dated?: string | null;
+}
+
+/** The latest day a header's fields name (`2024-01-05`, a range's end, a moment's day), or null. */
+export function datedIn(fields: Record<string, unknown>): string | null {
+  let best: string | null = null;
+  const see = (v: unknown) => {
+    if (typeof v === 'string') {
+      for (const m of v.matchAll(/\b(\d{4}-\d{2}-\d{2})\b/g)) if (best === null || m[1]! > best) best = m[1]!;
+    } else if (v instanceof Date && !Number.isNaN(v.getTime())) {
+      see(v.toISOString());
+    } else if (Array.isArray(v)) {
+      v.forEach(see);
+    }
+  };
+  for (const v of Object.values(fields)) see(v);
+  return best;
+}
+
+/** Documents, latest first: last changed, then the day their header names, then by title. */
+export function latestFirst<D extends Pick<KhaaniDocument, 'title' | 'changed' | 'dated'>>(documents: readonly D[]): D[] {
+  const desc = (a?: string | null, b?: string | null) => (a === b ? 0 : !a ? 1 : !b ? -1 : a < b ? 1 : -1);
+  return [...documents].sort((a, b) => desc(a.changed, b.changed) || desc(a.dated, b.dated) || a.title.localeCompare(b.title));
 }
 
 /** A next step: what it is, the document it is about, and what does it. */
@@ -332,6 +363,78 @@ export function codeSteps(documents: readonly KhaaniDocument[], codes: readonly 
     if (!mapCode(m, codes)) steps.push({ id: `map-code:${m.path}`, text: m.code ? `${m.title} explains “${m.code}”, which is not one of this project’s codes` : `${m.title} does not say which code it explains`, about: m.path, label: 'Choose its code', action: { code: m.path } });
   }
   return steps;
+}
+
+// ── A line's and a kind's own pages ─────────────────────────────────────────
+
+/** The kind a next step is of: its document's, else the kind it makes, a code's a concept map's; null for one of the whole project (kinds copied). */
+export function stepKind(step: Step, kindOf: (path: string) => Kind | undefined): Kind | null {
+  const k = kindOf(step.about);
+  if (k) return k;
+  if ('make' in step.action) return step.action.make;
+  return 'copy' in step.action ? null : 'concept-map';
+}
+
+/** The next steps that are some kinds' work: about a document of one of them, or making one. */
+export function stepsOf(steps: readonly Step[], kindOf: (path: string) => Kind | undefined, kinds: readonly Kind[]): Step[] {
+  return steps.filter((s) => {
+    const k = stepKind(s, kindOf);
+    return (k !== null && kinds.includes(k)) || ('make' in s.action && kinds.includes(s.action.make));
+  });
+}
+
+/** How many next steps are shown: a nudge, not a list of all there is to do (the owner: "just show five things for now"). */
+export const NUDGES = 5;
+
+/**
+ * A few next steps, taken in turn from each kind's (the method's order), so one kind's many (every observation with no
+ * field memo yet: not all become one) do not hide the others'.
+ */
+export function nudges(steps: readonly Step[], kindOf: (path: string) => Kind | undefined, n = NUDGES): Step[] {
+  const groups = new Map<string, Step[]>();
+  for (const s of steps) {
+    const k = stepKind(s, kindOf) ?? '';
+    groups.set(k, [...(groups.get(k) ?? []), s]);
+  }
+  const order = [...groups.keys()].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : KINDS.indexOf(a as Kind) - KINDS.indexOf(b as Kind)));
+  const out: Step[] = [];
+  for (let i = 0; out.length < n && order.some((k) => groups.get(k)!.length > i); i++) {
+    for (const k of order) {
+      const s = groups.get(k)![i];
+      if (s && out.length < n) out.push(s);
+    }
+  }
+  return out;
+}
+
+/** The step making a document of a kind from another (an argument of it taken up, where one is said), if one waits. */
+export function makeStep(steps: readonly Step[], from: string, kind: Kind, argument?: string): Step | null {
+  return steps.find((s) => 'make' in s.action && s.action.make === kind && s.action.from === from
+    && (argument === undefined || (s.action.argument !== undefined && sameClaim(s.action.argument, argument)))) ?? null;
+}
+
+const byTitle = (a: KhaaniDocument, b: KhaaniDocument) => a.title.localeCompare(b.title);
+
+/**
+ * A line's documents paired: each of its first kind with those of its second written from it (an observation and its
+ * field memos); those of its second written from none of its first, apart.
+ */
+export function pairsOf(documents: readonly KhaaniDocument[], line: Line): { pairs: { doc: KhaaniDocument; written: KhaaniDocument[] }[]; loose: KhaaniDocument[] } {
+  const [first, second] = line.kinds;
+  const byPath = new Map(documents.map((d) => [d.path, d]));
+  const pairs = documents.filter((d) => d.kind === first).sort(byTitle).map((doc) => ({
+    doc,
+    written: doc.written.map((p) => byPath.get(p)).filter((w): w is KhaaniDocument => !!w && w.kind === second).sort(byTitle),
+  }));
+  const loose = documents.filter((d) => d.kind === second && !d.from.some((f) => byPath.get(f)?.kind === first)).sort(byTitle);
+  return { pairs, loose };
+}
+
+/** A concept map's arguments, each with the theory memos taking it up; its theory memos taking up none of them, apart. */
+export function argumentsOf(map: KhaaniDocument, documents: readonly KhaaniDocument[]): { claims: { claim: string; memos: KhaaniDocument[] }[]; other: KhaaniDocument[] } {
+  const memos = documents.filter((d) => d.kind === 'theory-memo' && d.from.includes(map.path)).sort(byTitle);
+  const claims = (map.map?.arguments ?? []).map((claim) => ({ claim, memos: memos.filter((m) => !!m.argument && sameClaim(m.argument, claim)) }));
+  return { claims, other: memos.filter((m) => !claims.some((c) => c.memos.includes(m))) };
 }
 
 // ── Kinds copied from another field (an import's) ───────────────────────────

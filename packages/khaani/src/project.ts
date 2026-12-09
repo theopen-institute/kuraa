@@ -1,0 +1,212 @@
+// A Khaani project as its views have it (0570): the dashboard's, a line's page's and a kind's page's (one each, drawn as
+// it is shown). Its documents, kinds and next steps (the host's, PROJECT), its codes (Coding's codebook, step 2), kept up
+// to date as the host says something changed; and what each of those views does: a document opened or made, a step
+// done, a kind given, a code chosen or made, another of the project's views shown.
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page-kit';
+import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
+import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type Step } from './method.js';
+import { MAP_CODE, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
+import { makeProjectCode, setProjectCode } from './store.js';
+import { S } from './strings.js';
+
+const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+
+/** The pages a project's lines and kinds are seen on (client.ts's `shell.tabs` contributions), and what each is given. */
+export const LINE_PAGE = 'line';
+export const KIND_PAGE = 'kind';
+export interface LineArg { folder: string; line: LineId; title: string }
+export interface KindArg { folder: string; kind: Kind; title: string }
+
+export function useProject(ctx: PageContext, folder: string, nav: TabNavigation) {
+  const name = folder ? nameOf(folder) : nav.workspaceName() || S.top;
+
+  type Reply = Awaited<ReturnType<typeof ask>>;
+  const ask = () => ctx.route(PROJECT, { query: { folder } });
+  const data = shallowRef<Reply | null>(null);
+
+  // The workspace's codebook, where Coding is in use (step 2), kept up to date; how many passages each code has.
+  const codebook = ctx.service(CODEBOOK_SERVICE);
+  const allCodes = shallowRef<CodebookCode[]>(codebook?.codes() ?? []);
+  const counts = shallowRef<Record<string, number>>({});
+
+  let asked = 0;
+  async function load() {
+    const n = ++asked;
+    try {
+      const [r, c] = await Promise.all([ask(), codebook ? codebook.counts().catch(() => ({})) : Promise.resolve({})]);
+      if (n === asked) {
+        data.value = r;
+        counts.value = c;
+      }
+    } catch (e) {
+      if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
+    }
+  }
+  const stopCodes = codebook?.onChange(() => (allCodes.value = codebook.codes())) ?? (() => {});
+  void codebook?.ready().then(() => (allCodes.value = codebook.codes()));
+  void load();
+  const stopMessage = ctx.onMessage(() => void load());
+  const stopChange = nav.onChange(() => void load());
+  onBeforeUnmount(() => {
+    stopMessage();
+    stopChange();
+    stopCodes();
+    asked++;
+  });
+
+  /** The project's code, as the codebook has it now (merged codes followed); null for none, or one not there. */
+  const root = computed(() => {
+    void allCodes.value;
+    const id = data.value?.project?.code;
+    return id && codebook ? codebook.resolve(id) : null;
+  });
+  /** The project's codes: those under its code, each with how deep it is under it. */
+  const codes = computed(() => {
+    const r = root.value;
+    if (!r) return [];
+    const list = codesUnder(allCodes.value, r.id);
+    const byId = new Map(list.map((c) => [c.id, c]));
+    const depth = (c: CodebookCode) => {
+      let d = 0;
+      for (let up = c.broader ? byId.get(c.broader) : undefined; up && d < 20; up = up.broader ? byId.get(up.broader) : undefined) d++;
+      return d;
+    };
+    return list.map((c) => ({ ...c, depth: depth(c) }));
+  });
+  /** The codebook's top codes, to choose a project's code from. */
+  const topCodes = computed(() => allCodes.value.filter((c) => !c.broader));
+
+  const documents = computed(() => data.value?.documents ?? []);
+  const byPath = computed(() => new Map(documents.value.map((d) => [d.path, d])));
+  const kindOf = (p: string) => byPath.value.get(p)?.kind;
+  const ofKind = (k: Kind) => documents.value.filter((d) => d.kind === k).sort((a, b) => a.title.localeCompare(b.title));
+  const titleOf = (p: string) => byPath.value.get(p)?.title ?? nameOf(p);
+  const mapsOf = (id: string) => ofKind('concept-map').filter((m) => mapCode(m, codes.value)?.id === id);
+
+  /** Every next step: the documents' (the host's), the codes' among them before the concept maps' (step 2). */
+  const everyStep = computed(() => {
+    const s = data.value?.steps ?? [];
+    if (!data.value || !root.value) return s;
+    const theirs = codeSteps(data.value.documents, codes.value, counts.value);
+    const at = s.findIndex((x) => kindOf(x.about) === 'concept-map' || kindOf(x.about) === 'theory-memo');
+    return at < 0 ? [...s, ...theirs] : [...s.slice(0, at), ...theirs, ...s.slice(at)];
+  });
+  /** The kind a step is coloured by. */
+  const colourOf = (s: Step) => stepKind(s, kindOf) ?? undefined;
+
+  function open(path: string, e?: MouseEvent) {
+    nav.open(path, { in: e ? openIn(e) : 'here' });
+  }
+  // The project's other views: its dashboard, a line's page, a kind's page (⌘-click: in a tab of its own).
+  function showDashboard(e?: MouseEvent) {
+    ctx.window.showFolder(folder, 'khaani:dashboard', { in: e ? openIn(e) : 'here' });
+  }
+  function showLine(line: LineId, e?: MouseEvent) {
+    const l = LINES.find((x) => x.id === line)!;
+    ctx.window.showPage(LINE_PAGE, { folder, line, title: S.pageTitle(l.label, name) } satisfies LineArg, { in: e ? openIn(e) : 'here' });
+  }
+  function showKind(kind: Kind, e?: MouseEvent) {
+    ctx.window.showPage(KIND_PAGE, { folder, kind, title: S.pageTitle(KIND[kind].many, name) } satisfies KindArg, { in: e ? openIn(e) : 'here' });
+  }
+
+  const busy = ref<string | null>(null);
+  async function make(kind: Kind, title: string, from?: string, argument?: string, code?: string) {
+    try {
+      const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}) } });
+      ctx.files.changed();
+      open(r.path);
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    }
+  }
+  /** The concept map whose code is being chosen (a step's, or its card's). */
+  const choosingCode = ref<string | null>(null);
+  const chooseCode = (path: string) => (choosingCode.value = path);
+  /** A step done: a document made from another, one opened, a map's code to choose, kinds copied (`copy`, the view's). */
+  async function run(step: Step, e: MouseEvent, copy?: () => void) {
+    if ('open' in step.action) return open(step.action.open, e);
+    if ('copy' in step.action) return copy?.();
+    if (!('make' in step.action)) return void (choosingCode.value = step.action.code);
+    if (busy.value) return;
+    busy.value = step.id;
+    try {
+      await make(step.action.make, step.action.title, step.action.from, step.action.argument, step.action.code);
+    } finally {
+      busy.value = null;
+    }
+  }
+
+  async function setKind(path: string, kind: string) {
+    if (!(KINDS as readonly string[]).includes(kind)) return;
+    try {
+      await ctx.route(SET_KIND, { body: { path, kind: kind as Kind } });
+      void load();
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    }
+  }
+  async function setMapCode(path: string, code: string) {
+    choosingCode.value = null;
+    if (!code) return;
+    try {
+      await ctx.route(MAP_CODE, { body: { path, code } });
+      void load();
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    }
+  }
+
+  // The project's code chosen or made; a code made under it.
+  const codeBusy = ref(false);
+  async function chooseProjectCode(id: string) {
+    if (!id) return;
+    try {
+      await setProjectCode(ctx, folder, id);
+      void load();
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    }
+  }
+  async function makeOwnCode() {
+    codeBusy.value = true;
+    try {
+      await makeProjectCode(ctx, folder);
+      void load();
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    } finally {
+      codeBusy.value = false;
+    }
+  }
+  async function addCode(label: string) {
+    if (label && codebook && root.value) await codebook.add(label, { broader: root.value.id });
+  }
+
+  /** What has been written from a document, by kind, in words. */
+  function writtenLine(d: KhaaniDocument): string | null {
+    const by = new Map<Kind, number>();
+    for (const p of d.written) {
+      const k = kindOf(p);
+      if (k) by.set(k, (by.get(k) ?? 0) + 1);
+    }
+    return by.size ? [...by].map(([k, x]) => S.written(x, KIND[k].one, KIND[k].many)).join(', ') : null;
+  }
+  /** A concept map's sections, counted, in words. */
+  function mapLine(d: KhaaniDocument): string | null {
+    const m = d.map;
+    if (!m) return null;
+    return S.map(m.observations.filter((o) => o.category !== null).length, m.observations.reduce((x, o) => x + o.count, 0), m.arguments.length, m.nextSteps.filter((s) => s.done).length, m.nextSteps.length);
+  }
+
+  return {
+    ctx, folder, name, data, load, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
+    everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, choosingCode, chooseCode, run, setKind, setMapCode,
+    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine,
+  };
+}
+
+export type ProjectView = ReturnType<typeof useProject>;
+
+/** A code's place under its parents, in a menu of codes. */
+export const indent = (depth: number) => ' '.repeat(depth);

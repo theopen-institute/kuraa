@@ -81,6 +81,10 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/coding/contract",
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/compile/contract",
       "host": true,
       "page": true

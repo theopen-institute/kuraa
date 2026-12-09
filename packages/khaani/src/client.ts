@@ -1,14 +1,16 @@
 // Kuraa Khaani's page part (0570): a project's folder marked in the file tree and shown, when clicked, as its dashboard
 // (a folder view offered for projects, and the only one for them: no corkboard, outline or text); a folder made a project, or an
-// ordinary folder again, from its menu. Each a contribution to its point (0417 §3).
+// ordinary folder again, from its menu; a project's documents coded with its codes alone (step 2: `coding.scopes`, the
+// codes under its code). Each a contribution to its point (0417 §3).
 //
-// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Vue) and its own files (yaml
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
 import { createApp } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
+import { CODE_SCOPES } from '@kuraa-writer/coding/contract';
 import Dashboard from './Dashboard.vue';
 import { UNMAKE_PROJECT } from './routes.js';
-import { forget, load, makeProject, projectKnown, projects } from './store.js';
+import { forget, load, makeProject, projectCodes, projectKnown, projectOf, projects } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -36,6 +38,13 @@ export const khaaniPage = definePage('khaani', (ctx) => {
           const app = createApp(Dashboard, { ctx, tab });
           app.mount(element);
           return () => app.unmount();
+        },
+      }),
+      // A project's documents coded with its codes: the code box offers those under the project's code, and makes new ones there.
+      contribute(CODE_SCOPES, {
+        within(path) {
+          const folder = projectOf(path);
+          return folder === null ? null : (projectCodes[folder] ?? null);
         },
       }),
       contribute(SHELL_MENUS_2, {

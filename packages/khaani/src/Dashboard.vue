@@ -3,11 +3,14 @@
 // three lines of work side by side (Field, Reading, Theory), each a kind and what is written from it, a card for each
 // document with what it was written from and what has been written from it; then the project's documents of no kind
 // yet, each given one here. A step that writes something makes the document (its `from` filled in) and opens it.
+// Step 2: the project's codes (those under its code in the workspace's codebook, Coding's `coding.codebook`) in the
+// Theory line, each with its passages and its concept map, and the next steps they leave.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
-import { KIND, KINDS, LINES, type KhaaniDocument, type Kind, type Step } from './method.js';
-import { NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
-import { makeProject } from './store.js';
+import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
+import { codeSteps, KIND, KINDS, LINES, mapCode, type KhaaniDocument, type Kind, type Step } from './method.js';
+import { MAP_CODE, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
+import { makeProject, makeProjectCode, setProjectCode } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; tab: FolderTabFrame }>();
@@ -24,20 +27,56 @@ let asked = 0;
 async function load() {
   const n = ++asked;
   try {
-    const r = await ask();
-    if (n === asked) data.value = r;
+    const [r, c] = await Promise.all([ask(), codebook ? codebook.counts().catch(() => ({})) : Promise.resolve({})]);
+    if (n === asked) {
+      data.value = r;
+      counts.value = c;
+    }
   } catch (e) {
     if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
   }
 }
+
+// The workspace's codebook, where Coding is in use (step 2), kept up to date; how many passages each code has.
+const codebook = ctx.service(CODEBOOK_SERVICE);
+const allCodes = shallowRef<CodebookCode[]>(codebook?.codes() ?? []);
+const counts = shallowRef<Record<string, number>>({});
+const stopCodes = codebook?.onChange(() => (allCodes.value = codebook.codes())) ?? (() => {});
+void codebook?.ready().then(() => (allCodes.value = codebook.codes()));
 void load();
 const stopMessage = ctx.onMessage(() => void load());
 const stopChange = nav.onChange(() => void load());
 onBeforeUnmount(() => {
   stopMessage();
   stopChange();
+  stopCodes();
   asked++;
 });
+
+/** The project's code, as the codebook has it now (merged codes followed); null for none, or one not there. */
+const root = computed(() => {
+  void allCodes.value;
+  const id = data.value?.project?.code;
+  return id && codebook ? codebook.resolve(id) : null;
+});
+/** The project's codes: those under its code, each with how deep it is under it. */
+const codes = computed(() => {
+  const r = root.value;
+  if (!r) return [];
+  const list = codesUnder(allCodes.value, r.id);
+  const byId = new Map(list.map((c) => [c.id, c]));
+  const depth = (c: CodebookCode) => {
+    let d = 0;
+    for (let up = c.broader ? byId.get(c.broader) : undefined; up && d < 20; up = up.broader ? byId.get(up.broader) : undefined) d++;
+    return d;
+  };
+  return list.map((c) => ({ ...c, depth: depth(c) }));
+});
+/** The codebook's top codes, to choose a project's code from. */
+const topCodes = computed(() => allCodes.value.filter((c) => !c.broader));
+/** A code's place under its parents, in a menu of codes. */
+const indent = (depth: number) => '\u2003'.repeat(depth);
+const mapsOf = (id: string) => ofKind('concept-map').filter((m) => mapCode(m, codes.value)?.id === id);
 
 const byPath = computed(() => new Map((data.value?.documents ?? []).map((d) => [d.path, d])));
 const ofKind = (k: Kind) => (data.value?.documents ?? []).filter((d) => d.kind === k).sort((a, b) => a.title.localeCompare(b.title));
@@ -47,19 +86,26 @@ const views = computed(() => tab.folderViews());
 // Next steps: the first few, the rest on asking.
 const FEW = 8;
 const allSteps = ref(false);
-const steps = computed(() => {
+/** Every next step: the documents' (the host's), the codes' among them before the concept maps' (step 2). */
+const everyStep = computed(() => {
   const s = data.value?.steps ?? [];
-  return allSteps.value ? s : s.slice(0, FEW);
+  if (!data.value || !root.value) return s;
+  const theirs = codeSteps(data.value.documents, codes.value, counts.value);
+  const at = s.findIndex((x) => byPath.value.get(x.about)?.kind === 'concept-map' || byPath.value.get(x.about)?.kind === 'theory-memo');
+  return at < 0 ? [...s, ...theirs] : [...s.slice(0, at), ...theirs, ...s.slice(at)];
 });
+const steps = computed(() => (allSteps.value ? everyStep.value : everyStep.value.slice(0, FEW)));
+/** The kind a step's line is coloured by. */
+const stepKind = (s: Step) => byPath.value.get(s.about)?.kind ?? ('make' in s.action ? s.action.make : 'concept-map');
 
 function open(path: string, e?: MouseEvent) {
   nav.open(path, { in: e ? openIn(e) : 'here' });
 }
 
 const busy = ref<string | null>(null);
-async function make(kind: Kind, titleText: string, from?: string, argument?: string) {
+async function make(kind: Kind, titleText: string, from?: string, argument?: string, code?: string) {
   try {
-    const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title: titleText, ...(from ? { from } : {}), ...(argument ? { argument } : {}) } });
+    const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title: titleText, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}) } });
     ctx.files.changed();
     open(r.path);
   } catch (e) {
@@ -68,10 +114,11 @@ async function make(kind: Kind, titleText: string, from?: string, argument?: str
 }
 async function run(step: Step, e: MouseEvent) {
   if ('open' in step.action) return open(step.action.open, e);
+  if (!('make' in step.action)) return void (choosingCode.value = step.action.code);
   if (busy.value) return;
   busy.value = step.id;
   try {
-    await make(step.action.make, step.action.title, step.action.from, step.action.argument);
+    await make(step.action.make, step.action.title, step.action.from, step.action.argument, step.action.code);
   } finally {
     busy.value = null;
   }
@@ -103,6 +150,55 @@ async function setKind(path: string, kind: string) {
   }
 }
 
+// The project's code chosen or made; a code made under it; a concept map's code chosen.
+const codeBusy = ref(false);
+async function chooseProjectCode(id: string) {
+  if (!id) return;
+  try {
+    await setProjectCode(ctx, folder, id);
+    void load();
+  } catch (e) {
+    ctx.notify(ctx.explain(e).text, 'warn');
+  }
+}
+async function makeOwnCode() {
+  codeBusy.value = true;
+  try {
+    await makeProjectCode(ctx, folder);
+    void load();
+  } catch (e) {
+    ctx.notify(ctx.explain(e).text, 'warn');
+  } finally {
+    codeBusy.value = false;
+  }
+}
+const addingCode = ref(false);
+const codeDraft = ref('');
+const codeInput = ref<HTMLInputElement | null>(null);
+async function startAddCode() {
+  addingCode.value = true;
+  codeDraft.value = '';
+  await nextTick();
+  codeInput.value?.focus();
+}
+async function addCode() {
+  const label = codeDraft.value.trim();
+  addingCode.value = false;
+  if (label && codebook && root.value) await codebook.add(label, { broader: root.value.id });
+}
+/** The concept map whose code is being chosen (a step's, or its card's). */
+const choosingCode = ref<string | null>(null);
+async function setMapCode(path: string, code: string) {
+  choosingCode.value = null;
+  if (!code) return;
+  try {
+    await ctx.route(MAP_CODE, { body: { path, code } });
+    void load();
+  } catch (e) {
+    ctx.notify(ctx.explain(e).text, 'warn');
+  }
+}
+
 /** What has been written from a document, by kind, in words. */
 function writtenLine(d: KhaaniDocument): string | null {
   const counts = new Map<Kind, number>();
@@ -120,7 +216,7 @@ function mapLine(d: KhaaniDocument): string | null {
 /** How many next steps wait on a document. */
 const waiting = computed(() => {
   const out = new Map<string, number>();
-  for (const s of data.value?.steps ?? []) out.set(s.about, (out.get(s.about) ?? 0) + 1);
+  for (const s of everyStep.value) out.set(s.about, (out.get(s.about) ?? 0) + 1);
   return out;
 });
 </script>
@@ -129,7 +225,7 @@ const waiting = computed(() => {
   <div class="khaani-view" data-testid="khaani-dashboard">
     <header class="khaani-head">
       <h2>{{ title }}</h2>
-      <span v-if="data?.project" class="khaani-summary">{{ S.summary(data.documents.length, data.steps.length) }}</span>
+      <span v-if="data?.project" class="khaani-summary">{{ S.summary(data.documents.length, everyStep.length) }}</span>
       <div v-if="views.length > 1" class="khaani-views" role="group">
         <button v-for="v in views" :key="v.key" type="button" :aria-pressed="v.key === tab.viewKey()" @click="v.key !== tab.viewKey() && nav.showFolder(folder, v.key)">{{ v.label }}</button>
       </div>
@@ -142,22 +238,65 @@ const waiting = computed(() => {
 
     <template v-else>
       <section class="khaani-next" data-testid="khaani-next-steps">
-        <h3>{{ S.nextSteps }} <span class="khaani-count">{{ data.steps.length }}</span></h3>
-        <p v-if="!data.steps.length" class="khaani-muted">{{ S.noSteps }}</p>
+        <h3>{{ S.nextSteps }} <span class="khaani-count">{{ everyStep.length }}</span></h3>
+        <p v-if="!everyStep.length" class="khaani-muted">{{ S.noSteps }}</p>
         <ul v-else>
-          <li v-for="s in steps" :key="s.id" class="khaani-step" :data-kind="byPath.get(s.about)?.kind">
+          <li v-for="s in steps" :key="s.id" class="khaani-step" :data-kind="stepKind(s)">
             <span class="khaani-step-text">{{ s.text }}</span>
-            <button type="button" class="khaani-step-do" :disabled="busy === s.id" :data-testid="`khaani-step:${s.id}`" @click="run(s, $event)">{{ s.label }}</button>
+            <select v-if="'code' in s.action && !('make' in s.action) && choosingCode === s.action.code" class="khaani-kind-choice" :aria-label="S.chooseCode" @change="setMapCode(s.about, ($event.target as HTMLSelectElement).value)">
+              <option value="">{{ S.chooseCode }}</option>
+              <option v-for="c in codes" :key="c.id" :value="c.id">{{ indent(c.depth) }}{{ c.label }}</option>
+            </select>
+            <button v-else type="button" class="khaani-step-do" :disabled="busy === s.id" :data-testid="`khaani-step:${s.id}`" @click="run(s, $event)">{{ s.label }}</button>
           </li>
         </ul>
-        <button v-if="data.steps.length > FEW" type="button" class="khaani-link" @click="allSteps = !allSteps">
-          {{ allSteps ? S.fewerSteps : S.moreSteps(data.steps.length - FEW) }}
+        <button v-if="everyStep.length > FEW" type="button" class="khaani-link" @click="allSteps = !allSteps">
+          {{ allSteps ? S.fewerSteps : S.moreSteps(everyStep.length - FEW) }}
         </button>
       </section>
 
       <div class="khaani-lines">
         <section v-for="line in LINES" :key="line.id" class="khaani-line" :data-line="line.id">
           <h3>{{ line.label }}</h3>
+          <div v-if="line.id === 'theory'" class="khaani-kind khaani-codes" data-testid="khaani-codes">
+            <header class="khaani-kind-head">
+              <h4>{{ S.codes }} <span v-if="root" class="khaani-count">{{ codes.length }}</span></h4>
+              <button v-if="root" type="button" class="khaani-add" :title="S.addCode(root.label)" :aria-label="S.addCode(root.label)" @click="startAddCode">＋</button>
+            </header>
+            <p v-if="!codebook" class="khaani-muted">{{ S.codingOff }}</p>
+            <template v-else-if="!root">
+              <p class="khaani-muted">{{ data.project.code ? S.codeGone : S.noCode }}</p>
+              <div class="khaani-code-choice">
+                <button type="button" class="khaani-step-do" :disabled="codeBusy" data-testid="khaani-make-code" @click="makeOwnCode">{{ S.makeCode(title) }}</button>
+                <select v-if="topCodes.length" class="khaani-kind-choice" :aria-label="S.useCode" @change="chooseProjectCode(($event.target as HTMLSelectElement).value)">
+                  <option value="">{{ S.useCode }}</option>
+                  <option v-for="c in topCodes" :key="c.id" :value="c.id">{{ c.label }}</option>
+                </select>
+              </div>
+            </template>
+            <template v-else>
+              <p class="khaani-muted">{{ S.codesUnder(root.label) }}</p>
+              <input
+                v-if="addingCode"
+                ref="codeInput"
+                v-model="codeDraft"
+                class="khaani-new"
+                :placeholder="S.codePlaceholder"
+                @keydown.enter.prevent="addCode"
+                @keydown.escape.prevent="addingCode = false"
+                @blur="addCode"
+              />
+              <p v-if="!codes.length && !addingCode" class="khaani-muted">{{ S.noCodes }}</p>
+              <ul class="khaani-code-list">
+                <li v-for="c in codes" :key="c.id" class="khaani-code" :style="{ paddingLeft: `${c.depth * 14}px` }" :data-testid="`khaani-code:${c.label}`">
+                  <span class="khaani-code-swatch" :style="{ background: c.color ?? 'var(--muted)' }" />
+                  <span class="khaani-code-label">{{ c.label }}</span>
+                  <button type="button" class="khaani-link khaani-code-count" :title="S.retrieve(c.label)" @click="codebook.retrieve(c.id)">{{ S.passages(counts[c.id] ?? 0) }}</button>
+                  <button v-for="m in mapsOf(c.id)" :key="m.path" type="button" class="khaani-link" @click="open(m.path, $event)">{{ m.title }}</button>
+                </li>
+              </ul>
+            </template>
+          </div>
           <div v-for="k in line.kinds" :key="k" class="khaani-kind" :data-testid="`khaani-kind:${k}`">
             <header class="khaani-kind-head">
               <h4>{{ KIND[k].many }} <span class="khaani-count">{{ ofKind(k).length }}</span></h4>
@@ -185,7 +324,16 @@ const waiting = computed(() => {
                 <p v-if="d.fromMissing" class="khaani-meta khaani-warn">{{ S.fromMissing(d.fromMissing) }}</p>
                 <p v-if="d.argument" class="khaani-meta">{{ S.argument }}: “{{ d.argument }}”</p>
                 <p v-if="k === 'reading-response'" class="khaani-meta">{{ d.source ? `${S.source}: ${d.source}` : S.noSource }}</p>
-                <p v-if="d.code" class="khaani-meta">{{ S.code }}: {{ d.code }}</p>
+                <p v-if="k === 'concept-map' && root" class="khaani-meta" :class="{ 'khaani-warn': !mapCode(d, codes) }">
+                  {{ S.code }}:
+                  <select v-if="choosingCode === d.path || !d.code" class="khaani-kind-choice" :aria-label="S.chooseCode" @change="setMapCode(d.path, ($event.target as HTMLSelectElement).value)">
+                    <option value="">{{ S.chooseCode }}</option>
+                    <option v-for="c in codes" :key="c.id" :value="c.id">{{ indent(c.depth) }}{{ c.label }}</option>
+                  </select>
+                  <template v-else-if="mapCode(d, codes)">{{ mapCode(d, codes)!.label }}</template>
+                  <template v-else>{{ d.code }} <button type="button" class="khaani-link" @click="choosingCode = d.path">{{ S.chooseCode }}</button></template>
+                </p>
+                <p v-else-if="d.code" class="khaani-meta">{{ S.code }}: {{ d.code }}</p>
                 <p v-if="mapLine(d)" class="khaani-meta">{{ mapLine(d) }}</p>
                 <p v-if="writtenLine(d)" class="khaani-meta khaani-written">→ {{ writtenLine(d) }}</p>
               </li>

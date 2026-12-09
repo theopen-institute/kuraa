@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bodyFor, readConceptMap, readProject, titleFrom, workflow, type KhaaniDocument } from '../src/method.js';
+import { bodyFor, codeSteps, mapCode, readConceptMap, readProject, titleFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
+import { codesUnder } from '@kuraa-writer/coding/contract';
 
 const doc = (o: Partial<KhaaniDocument> & Pick<KhaaniDocument, 'path' | 'kind'>): KhaaniDocument => ({
   title: o.path.replace(/^.*\/|\.md$/g, ''),
@@ -110,5 +111,49 @@ describe('the next steps', () => {
     expect(titleFrom('field-memo', 'Dawn')).toBe('Dawn, retold');
     expect(titleFrom('literature-memo', 'Geertz 1973')).toBe('On Geertz 1973');
     expect(bodyFor('theory-memo', { argument: 'Trust is **made**' })).toBe('> Trust is made\n\n');
+  });
+});
+
+describe('the project’s codes (step 2)', () => {
+  const codes = [
+    { id: 'root', label: 'Market study' },
+    { id: 'trust', label: 'Trust', broader: 'root' },
+    { id: 'credit', label: 'Credit', broader: 'trust' },
+    { id: 'other', label: 'Eviction', broader: 'elsewhere' },
+    { id: 'elsewhere', label: 'Housing study' },
+  ];
+
+  it('are those under its code, all through, not it', () => {
+    expect(codesUnder(codes, 'root').map((c) => c.id)).toEqual(['trust', 'credit']);
+    expect(codesUnder(codes, 'nowhere')).toEqual([]);
+  });
+
+  it('keeps its code in its file, all else as written', () => {
+    const text = '# mine\nfolders:\n  observation: Notes\n';
+    const set = withProjectCode(text, 'urn:uuid:1');
+    expect(set).toContain('# mine');
+    expect(readProject('S', set)).toMatchObject({ code: 'urn:uuid:1', folders: { observation: 'Notes' } });
+    expect(readProject('S', withProjectCode(set, null)).code).toBeNull();
+  });
+
+  it('finds a concept map’s code by its id, or by its name as step 1 wrote it', () => {
+    const mine = codesUnder(codes, 'root');
+    expect(mapCode({ code: 'credit' }, mine)?.label).toBe('Credit');
+    expect(mapCode({ code: 'trust' }, mine)?.id).toBe('trust');
+    expect(mapCode({ code: 'TRUST' }, mine)?.id).toBe('trust');
+    expect(mapCode({ code: 'Eviction' }, mine)).toBeNull();
+  });
+
+  it('asks for a concept map of a code with passages, and for a map’s code where it names none of the project’s', () => {
+    const mine = codesUnder(codes, 'root');
+    const maps = [doc({ path: 'C/t.md', kind: 'concept-map', code: 'Trust' }), doc({ path: 'C/x.md', kind: 'concept-map', code: 'Eviction' }), doc({ path: 'C/y.md', kind: 'concept-map' })];
+    const steps = codeSteps(maps, mine, { trust: 4, credit: 2 });
+    expect(steps.map((s) => [s.about, s.label])).toEqual([
+      ['credit', 'Write a concept map'],
+      ['C/x.md', 'Choose its code'],
+      ['C/y.md', 'Choose its code'],
+    ]);
+    expect(steps[0]!.action).toEqual({ make: 'concept-map', code: 'credit', title: 'Credit' });
+    expect(codeSteps([], mine, {})).toEqual([]);
   });
 });

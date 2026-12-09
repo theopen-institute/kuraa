@@ -4,14 +4,14 @@
 // projects, reads a project's documents (their kinds, links and a concept map's sections: ./method.ts), makes a new
 // document of a kind (written from another, its `from` filled in), and gives a document a kind.
 //
-//   its routes   GET projects, project?folder=; POST project, new, kind; DELETE project?folder=: ./routes.ts
+//   its routes   GET projects, project?folder=; POST project, new, kind, project-code, map-code; DELETE project?folder=: ./routes.ts
 //   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
-//                `khaani` field, and an id where one written from it has none (`setHeader`)
+//                `khaani` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle } from '@kuraa-writer/feature-kit/workspace';
-import { bodyFor, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, readConceptMap, readProject, workflow, type KhaaniDocument, type Kind, type Project } from './method.js';
-import { MAKE_PROJECT, NEW_DOCUMENT, PROJECT, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { bodyFor, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, readConceptMap, readProject, withProjectCode, workflow, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 
 export * from './method.js';
 
@@ -124,7 +124,15 @@ export const khaaniFeature = defineHost({
     };
     return {
       routes: [
-        route(PROJECTS, async () => ({ projects: await projectFolders(ctx) })),
+        route(PROJECTS, async () => {
+          const projects = await projectFolders(ctx);
+          const codes: Record<string, string> = {};
+          for (const folder of projects) {
+            const code = readProject(folder, (await ctx.read(projectFileOf(folder))) ?? '').code;
+            if (code) codes[folder] = code;
+          }
+          return { projects, codes };
+        }),
         route(PROJECT, async ({ query }) => {
           const folder = folderParam(query.folder);
           const t = await ctx.read(projectFileOf(folder));
@@ -177,6 +185,7 @@ export const khaaniFeature = defineHost({
           const fields: Record<string, unknown> = { title, [KIND_FIELD]: kind };
           if (from) fields.from = [from];
           if (body.argument) fields.argument = body.argument.trim();
+          if (body.code && kind === 'concept-map') fields.code = body.code;
           const head = type.header.write('', fields);
           const initial = bodyFor(kind, { argument: body.argument });
           const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message: `Write ${KIND[kind].one.toLowerCase()} ${title}`, by: person });
@@ -184,6 +193,28 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { path };
         })),
+        route(PROJECT_CODE, ({ body, person }) => one(async () => {
+          const folder = folderParam(body.folder);
+          const file = projectFileOf(folder);
+          const was = await ctx.read(file);
+          if (was === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
+          let text: string;
+          try {
+            text = withProjectCode(was, body.code);
+          } catch (e) {
+            throw routeError('conflict', (e as Error).message);
+          }
+          if (text !== was) await ctx.write(file, text, { by: person });
+          ctx.tell({ changed: true });
+          return { folder };
+        })),
+        route(MAP_CODE, async ({ body, person }) => {
+          const type = ctx.typeOf(body.path);
+          if (!type?.header || !(await ctx.list()).includes(body.path)) throw routeError('not-found', `${body.path} is not a document with header fields`);
+          await ctx.setHeader(body.path, { code: body.code }, { message: `${nameOf(body.path)}: the code it explains`, by: person });
+          ctx.tell({ changed: true });
+          return { path: body.path };
+        }),
         route(SET_KIND, async ({ body, person }) => {
           const type = ctx.typeOf(body.path);
           if (!type?.header || !(await ctx.list()).includes(body.path)) throw routeError('not-found', `${body.path} is not a document with header fields`);

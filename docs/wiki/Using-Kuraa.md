@@ -401,6 +401,12 @@ step that writes something makes the new document, linked, in the kind's folder 
 a kind makes one by a title. Documents in the project with no kind are listed last, to be given one
 ([0570](../decisions/0570-kuraa-khaani.md)).
 
+With Coding on, a project keeps its codes under a code of its own in the workspace's codebook, made with the project and
+named as its folder (one made before is offered on the dashboard: make it, or use a code already at the codebook's top).
+Typing # in a document of the project offers only the project's codes, and a new code typed there is made among them.
+The dashboard's **Theory** line lists them, each with how many passages it codes (click for Retrieve) and its concept
+map; a code with passages and no concept map is a next step, *Write a concept map*, which makes one that explains it.
+
 ## The sidebar and files
 
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,

@@ -5,7 +5,7 @@ a project chooses). Builds on [0142](0142-document-sets.md) (a folder seen as on
 [0096](0096-corkboard-and-outline.md) (a folder's view in the main area), [0182](0182-links-between-documents.md)
 (links by a document's id) and [0082](0082-annotations.md) (the codebook).
 
-**Status: step 1 built; steps 2–5 to come, in the owner's order.**
+**Status: steps 1 and 2 built; steps 3–5 to come, in the owner's order.**
 
 > Asked for by the owner (2026-12-09): *"I'd like to make a new component now, called Kuraa Khaani. This component will
 > facilitate a social science research methodology that we teach at my organization."* It comprises six kinds of
@@ -80,11 +80,43 @@ a Khaani, don't show the corkboard/text/outline modes"*):
   title typed there.
 - **Not of a kind yet:** the project's documents with header fields and no kind, each given one from a menu.
 
+## Step 2 (built): a project's codes, in the one codebook
+
+> The owner (2026-12-09): *"start linking concept maps to the codebook. One complexity: it needs to be limited to codes
+> that are in *this* Khaani. Does that require reconfiguring all this? Does this mean we need to have multiple
+> codebooks?"* Offered a branch of the one codebook for each project, the codes each project used, or a codebook each,
+> the owner chose **a branch each**; and for the code box in a project's documents, **only the project's codes**. Asked
+> too whether codebooks need to keep more: a code's file keeps any field of its own already, merged code by code, so
+> a project could be said on each code; a branch was kept, being the codebook's own tree, seen in Codes, retrieved
+> whole as Retrieve's *and those under it* does. A code in two projects at once would want the field instead.
+
+**One codebook; a project's codes are a branch of it.** A project's file names its code (`code:`, the code's id); the
+project's codes are those under it, all through, not it. **Make a Khaani project** makes that code where Coding is in
+use, named as the folder, at the codebook's top; a project made before, or with Coding off, offers it on its dashboard
+(*Make "‹folder›"*, or *Or use a code…*: one at the codebook's top). Nothing of step 1 changes but a concept map's
+`code:`, now the code's id; a name, as step 1 wrote it, is still read, matched among the project's codes.
+
+**Coding's contract** (`@kuraa-writer/coding/contract`, shared with components on the page), two points:
+
+- `coding.codebook` 1.0, a service: the codes in use (deleted and merged ones left out), a code an id names now (merges
+  followed), told of changes, how many passages each code has (Coding's counts), a code added (under another, if said),
+  and Retrieve opened at a code.
+- `coding.scopes` 1.0, a contribution point: for a document, the code its codes are kept under (`within(path)`). The code
+  box, on a passage, a point, a document as a whole or a PDF, then offers only the codes under that one, each named with
+  its parents below it, and a code typed there that is not one of them is made under it. Khaani contributes the project's
+  code for a document anywhere in the project's folder. A document no component says anything of is coded as before,
+  with every code.
+
+**The dashboard's Theory line begins with the project's codes**: each in its colour, under its parent, with how many
+passages it codes (pressed: Retrieve, with those under it) and its concept map; ＋ makes a code under the project's. Two
+more next steps: a code with passages and no concept map (*Write a concept map*: the map made, titled as the code, its
+`code:` the code's id), and a concept map naming none of the project's codes (*Choose its code*, a menu of them, as on
+its card).
+
 ## Steps to come
 
-2. **Concept maps and the codebook.** `code:` the code's id in the workspace's codebook (Coding, 0082); a map's
-   Observations offered from the passages coded with its code (Coding's retrieval), in its categories; a code with
-   passages and no concept map a next step (*Write a concept map*).
+2. *(Built above.)* Still to come of it: a map's Observations offered from the passages coded with its code, in its
+   categories.
 3. **Reading responses from Zotero and PDFs.** A reading response made from a Zotero item or its notes (References'
    Zotero library, 0251), the item kept linked; one from a PDF in the workspace, the PDF kept linked as it moves; a
    literature memo's bibliographic entries (citation keys) shown with it.

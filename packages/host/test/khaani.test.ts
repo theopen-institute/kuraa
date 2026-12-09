@@ -49,7 +49,7 @@ describe('Kuraa Khaani', () => {
   it('makes a project, and writes a field memo from an observation, linked by its id', async () => {
     expect(await json('/api/features/khaani/project?folder=study')).toMatchObject({ project: null });
     await post('project', { folder: 'study' });
-    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'] });
+    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: {} });
 
     let p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.map((d: { path: string; kind: string }) => [d.path, d.kind])).toEqual([['study/notes/dawn.md', 'observation']]);
@@ -78,6 +78,21 @@ describe('Kuraa Khaani', () => {
     expect(file('study/loose.md')).toContain('khaani: reading-response');
     const p = await json('/api/features/khaani/project?folder=study');
     expect(p.unkinded).toEqual([]);
+    expect(p.project.code).toBeNull();
     expect(p.steps.map((s: { label: string }) => s.label)).toEqual(expect.arrayContaining(['Fill in Arguments', 'Say what it reads', 'Write a literature memo']));
+  });
+
+  it('keeps a project’s code in its file, and a concept map’s code in its header', async () => {
+    await post('project', { folder: 'study' });
+    await post('project-code', { folder: 'study', code: 'urn:uuid:root' });
+    expect(file('study/.kuraa-khaani.yml')).toContain('code: urn:uuid:root');
+    expect(file('study/.kuraa-khaani.yml')).toContain('observation: Observations');
+    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: { study: 'urn:uuid:root' } });
+    const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust', code: 'urn:uuid:trust' });
+    expect(file(path)).toContain('code: urn:uuid:trust');
+    await post('map-code', { path, code: 'urn:uuid:credit' });
+    expect(file(path)).toContain('code: urn:uuid:credit');
+    await post('project-code', { folder: 'study', code: null });
+    expect(file('study/.kuraa-khaani.yml')).not.toContain('code:');
   });
 });

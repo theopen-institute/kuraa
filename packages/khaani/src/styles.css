@@ -55,3 +55,11 @@
 .khaani-unkinded ul { list-style: none; margin: var(--sp-6) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
 .khaani-unkinded li { display: flex; align-items: center; gap: var(--sp-10); }
 .khaani-kind-choice { font-size: var(--fs-12); }
+
+/* The project's codes (step 2): each with its colour, its passages and its concept map. */
+.khaani-code-choice { display: flex; flex-wrap: wrap; gap: var(--sp-6); align-items: center; }
+.khaani-code-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.khaani-code { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6); font-size: var(--fs-12); }
+.khaani-code-swatch { flex: none; width: 8px; height: 8px; border-radius: 2px; align-self: center; }
+.khaani-code-label { font-weight: 600; }
+.khaani-code-count { color: var(--muted); }

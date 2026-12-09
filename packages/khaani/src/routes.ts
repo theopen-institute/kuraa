@@ -29,6 +29,8 @@ const KhaaniDocument = z.object({
   source: z.string().nullable(),
   code: z.string().nullable(),
   map: ConceptMap.nullable(),
+  /** What does not fit its kind's shape (0584). */
+  findings: z.array(z.object({ code: z.string(), says: z.string(), part: z.string().nullable(), field: z.string().optional() })).optional(),
   changed: z.string().nullable().optional(),
   dated: z.string().nullable().optional(),
   /** Its words, as its type counts them. */

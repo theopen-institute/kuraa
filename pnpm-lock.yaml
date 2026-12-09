@@ -2105,6 +2105,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/format-kit':
+        specifier: workspace:*
+        version: link:../format-kit
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit
@@ -2123,6 +2126,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@kuraa-writer/format-pandoc':
+        specifier: workspace:*
+        version: link:../format-pandoc
 
   packages/language-en:
     devDependencies:

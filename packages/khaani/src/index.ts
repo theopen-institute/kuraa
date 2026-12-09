@@ -12,9 +12,12 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, readConceptMap, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
 import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
+import { checkShape } from '@kuraa-writer/format-kit/shapes';
+import type { DocumentType } from '@kuraa-writer/format-kit';
+import { readsBody, shapeId, shapeName, SHAPES } from './shapes.js';
 
 export * from './method.js';
 
@@ -45,6 +48,9 @@ interface Read {
   body: string;
   /** Its words, as its type counts them (nought for a type without prose). */
   words: number;
+  /** Its text, and its type: read again by its kind's shape (0584). */
+  text: string;
+  type: DocumentType;
 }
 
 /** The documents in a project's folder (in folders inside it too) whose type has header fields, read as they are now. */
@@ -58,7 +64,7 @@ async function readAll(ctx: WorkspaceContext, folder: string): Promise<Read[]> {
     const t = (await ctx.live(p)) ?? (await ctx.read(p, { maxBytes: 4_000_000 }));
     if (t === null) continue;
     const fields = type.header.read(t) ?? {};
-    out.push({ path: p, title: text(fields.title) ?? stemOf(p), fields, body: type.header.body(t), words: proseWords(type, t) ?? 0 });
+    out.push({ path: p, title: text(fields.title) ?? stemOf(p), fields, body: type.header.body(t), words: proseWords(type, t) ?? 0, text: t, type });
   }
   return out;
 }
@@ -106,6 +112,15 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
     if (id) byId.set(id, r.path);
   }
   const known = new Set(all.map((r) => r.path));
+  const kindOf = new Map(all.map((r) => [r.path, r.fields[KIND_FIELD]]));
+  // A link's document, by its id or a path written by hand, and its kind's shape (0584): null where it is not in the project.
+  const lookup = (target: string) => {
+    const id = documentIdOf(target);
+    const p = id ? byId.get(id) : known.has(target) ? target : undefined;
+    if (!p) return null;
+    const k = kindOf.get(p);
+    return { shapes: isKind(k) ? [shapeId(k)] : [] };
+  };
   const documents: KhaaniDocument[] = [];
   const unkinded: { path: string; title: string; words: number; fields: Record<string, string[]> }[] = [];
   for (const r of all) {
@@ -123,6 +138,16 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       if (p && p !== r.path && !from.includes(p)) from.push(p);
       else if (!p) fromMissing++;
     }
+    // Its kind's shape (0584): a concept map's sections read from what it matched, and what does not fit, said.
+    const shape = SHAPES[kind];
+    const checked = checkShape(shape, {
+      doc: readsBody(shape) ? r.type.parse(r.text).doc : r.type.schema.topNodeType.createAndFill()!,
+      semantics: r.type.semantics ?? {},
+      isHeader: (n) => r.type.header?.block?.is(n) ?? false,
+      fields: r.fields,
+      lookup,
+      shapeName,
+    });
     documents.push({
       path: r.path,
       title: r.title,
@@ -134,7 +159,8 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       argument: kind === 'theory-memo' ? text(r.fields.argument) : null,
       source: kind === 'reading-response' ? text(r.fields.source) : null,
       code: kind === 'concept-map' ? text(r.fields.code) : null,
-      map: kind === 'concept-map' ? readConceptMap(r.body) : null,
+      map: kind === 'concept-map' ? conceptMapFrom(checked) : null,
+      findings: checked.findings.map((f) => ({ code: f.code, says: f.says, part: f.part, ...(f.field ? { field: f.field } : {}) })),
       changed: null,
       dated: datedIn(r.fields),
       words: r.words,

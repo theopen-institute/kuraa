@@ -457,7 +457,7 @@ export function isFormat(v: unknown): v is Format {
  */
 export type {
   Acknowledgment, AcknowledgmentGroup, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType,
-  FileIcon, FormatType, HeaderField, MergeResult, MergeSide, ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType,
+  FileIcon, FormatType, HeaderField, MergeResult, MergeSide, NodeAttributes, ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType,
   SourceMap,
 } from '@kuraa-writer/kernel';
 

@@ -1,0 +1,244 @@
+import { Node } from 'prosemirror-model';
+import { DocumentSemantics } from './index.js';
+export { N as NodeAttributes } from './shared-index.d.js';
+
+/** A field's type: a set's column types (0142), a link to documents of some shapes (0182), and a code of the codebook. */
+type ShapeFieldType = {
+    kind: 'text';
+    lines: 'one' | 'many';
+    length: {
+        min?: number;
+        max?: number;
+    };
+} | {
+    kind: 'number';
+    min?: number;
+    max?: number;
+    step?: number;
+} | {
+    kind: 'date';
+} | {
+    kind: 'checkbox';
+} | {
+    kind: 'select';
+    values: string[];
+} | {
+    kind: 'tags';
+} | {
+    kind: 'code';
+} | {
+    kind: 'doclink';
+    shapes: string[];
+    many: boolean;
+};
+/** A field: in the header (by its name) or in the body (a part that is a field, by its id). */
+interface ShapeField {
+    id: string;
+    type: ShapeFieldType;
+    required: boolean;
+    /** How many values at least and at most (a `doclinks` or `tags` field). */
+    count: {
+        min?: number;
+        max?: number;
+    };
+    /** Shown on the line under the title (0375, step 2). */
+    under: boolean;
+    /** What it is called, for people; its id where it says none. */
+    label: string;
+}
+/** A heading as a part names it: its level (null: any), its id (first), else its words in any of the ways given. */
+interface ShapeHeading {
+    level: number | null;
+    id: string | null;
+    words: string[];
+}
+/** A named part of a shape. */
+type ShapePart = {
+    name: string;
+    kind: 'section';
+    heading: ShapeHeading;
+    content: ShapeExpr | null;
+} | {
+    name: string;
+    kind: 'item';
+    starts: {
+        doclink: string[];
+    } | null;
+    content: ShapeExpr | null;
+} | {
+    name: string;
+    kind: 'div';
+    id: string | null;
+    class: string | null;
+    content: ShapeExpr | null;
+} | {
+    name: string;
+    kind: 'fixed';
+    text: string;
+} | {
+    name: string;
+    kind: 'field';
+    field: ShapeField;
+    label: string | null;
+};
+/** What an expression's single steps match. */
+type ShapeElement = {
+    t: 'part';
+    name: string;
+} | {
+    t: 'any';
+} | {
+    t: 'paragraph';
+} | {
+    t: 'quote';
+} | {
+    t: 'table';
+} | {
+    t: 'section';
+} | {
+    t: 'item';
+} | {
+    t: 'div';
+} | {
+    t: 'code';
+    language: string | null;
+} | {
+    t: 'list';
+    task: boolean;
+    items: ShapeExpr | null;
+};
+/** A content expression, read. */
+type ShapeExpr = {
+    t: 'el';
+    el: ShapeElement;
+} | {
+    t: 'seq';
+    items: ShapeExpr[];
+} | {
+    t: 'alt';
+    items: ShapeExpr[];
+} | {
+    t: 'rep';
+    e: ShapeExpr;
+    min: number;
+    max: number;
+};
+/** Which documents a shape applies to: a header field's value, a folder (and those in it), or a type's id. */
+type ShapeApplies = {
+    field: string;
+    is: string;
+} | {
+    folder: string;
+} | {
+    type: string;
+};
+declare const SHAPE_GUARDS: readonly ["none", "headings", "parts", "content"];
+type ShapeGuard = (typeof SHAPE_GUARDS)[number];
+interface Shape {
+    id: string;
+    version: number;
+    name: string;
+    applies: ShapeApplies[];
+    guard: ShapeGuard;
+    /** The shape it starts from (0584 §3), as written; read in step 4. */
+    extends: string | null;
+    fields: ShapeField[];
+    body: ShapeExpr;
+    parts: Record<string, ShapePart>;
+}
+/** A shape's id: lower case letters, digits, dots and dashes, starting with a letter or digit. */
+declare const SHAPE_ID: RegExp;
+/** A content expression read; throws, in words for people, where it cannot be. */
+declare function readExpr(src: string): ShapeExpr;
+/**
+ * A shape from what its author wrote (a YAML file's value), and what in it will not do. A shape with problems is still
+ * given where its id, body and parts could be read, what would not do passed over; null where they could not.
+ */
+declare function readShape(value: unknown): {
+    shape: Shape | null;
+    problems: string[];
+};
+/** Whether a shape applies to a document: its path, its header's fields, and its type's id. */
+declare function appliesTo(shape: Shape, doc: {
+    path: string;
+    fields: Record<string, unknown>;
+    type?: string;
+}): boolean;
+/** What a part of a document matched. */
+interface ShapeMatch {
+    /** The part's name, or what semantics calls it (`list`, `paragraph`, `any`…). */
+    part: string;
+    from: number;
+    to: number;
+    /** Its words: a heading's, an item's first paragraph's, a field's value as written. */
+    words: string;
+    /** An item's box (true ticked, false not, null none). */
+    checked?: boolean | null;
+    /** The documents it links to, as written (`doc:k7f3q2`): an item that starts with a link. */
+    links?: string[];
+    /** What matched inside it. */
+    children: ShapeMatch[];
+}
+type ShapeFindingCode = 'field-missing' | 'field-value' | 'link-missing' | 'link-shape' | 'part-missing' | 'part-unexpected' | 'part-out-of-order' | 'part-changed' | 'item-start';
+/** A repair the editor can offer for a finding (0584 §5, step 3). */
+type ShapeRepair = {
+    t: 'add-section';
+    part: string;
+    heading: string;
+    level: number;
+    at: number;
+} | {
+    t: 'set-field';
+    field: string;
+} | {
+    t: 'restore-text';
+    part: string;
+    text: string;
+    from: number;
+    to: number;
+};
+interface ShapeFinding {
+    code: ShapeFindingCode;
+    /** The part it is about (null: the document's body), or the header field. */
+    part: string | null;
+    field?: string;
+    /** Where in the document (a position), and up to where; a header field's: 0. */
+    from: number;
+    to: number;
+    /** What it is, in words for people. */
+    says: string;
+    repair?: ShapeRepair;
+}
+interface ShapeResult {
+    shape: string;
+    version: number;
+    matches: ShapeMatch[];
+    /** Each field's value as read: the header's by name, the body's by id. */
+    values: Record<string, unknown>;
+    findings: ShapeFinding[];
+}
+interface ShapeCheckInput {
+    /** The document's tree, as its type parses it. */
+    doc: Node;
+    semantics: DocumentSemantics;
+    /** Whether a top-level block is the header (the type's `header.block.is`), passed over. */
+    isHeader?(node: Node): boolean;
+    /** Its header's fields. */
+    fields: Record<string, unknown>;
+    /** The shapes of the document a link names (`doc:k7f3q2`, or a path written by hand): null where none is found. Without it, links are not followed. */
+    lookup?(target: string): {
+        shapes: string[];
+    } | null;
+    /** What a shape is called, by its id (a link's wrong kind said so): the shapes known. */
+    shapeName?(id: string): string | undefined;
+}
+/**
+ * A document checked against a shape: what each part matched, each field's value, and what does not fit. Pure: the
+ * same document and shape give the same result, in the host and in the page.
+ */
+declare function checkShape(shape: Shape, input: ShapeCheckInput): ShapeResult;
+/** Every match of a part, however deep. */
+declare function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMatch[];
+
+export { SHAPE_GUARDS, SHAPE_ID, appliesTo, checkShape, matchesOf, readExpr, readShape };
+export type { Shape, ShapeApplies, ShapeCheckInput, ShapeElement, ShapeExpr, ShapeField, ShapeFieldType, ShapeFinding, ShapeFindingCode, ShapeGuard, ShapeHeading, ShapeMatch, ShapePart, ShapeRepair, ShapeResult };

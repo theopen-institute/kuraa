@@ -17,6 +17,7 @@
 //                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
 //                     code: urn:uuid:…          a concept map's: the code it explains (its id; its name, as step 1 wrote it, read too)
 import { isMap, parseDocument, stringify } from 'yaml';
+import { matchesOf, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 
 export const PROJECT_FILE = '.kuraa-khaani.yml';
 /** The header field naming a document's kind. */
@@ -138,14 +139,6 @@ export interface ConceptMap {
   missing: Section[];
 }
 
-const sectionOf = (heading: string): Section | null => {
-  const h = heading.trim().toLowerCase().replace(/[:.]+$/, '');
-  if (h === 'observations') return 'observations';
-  if (h === 'arguments') return 'arguments';
-  if (h === 'next steps' || h === 'next-steps') return 'next-steps';
-  return null;
-};
-
 /** A list item's words, its marks taken away (emphasis, code, links' addresses). */
 export function plain(s: string): string {
   return s
@@ -156,57 +149,33 @@ export function plain(s: string): string {
     .trim();
 }
 
-/** What a concept map's body (its text after its header, Markdown) says in its three sections. */
-export function readConceptMap(body: string): ConceptMap {
+/** A finding of a document's shape (0584), as the dashboard is given it: what it is, in words, and what it is about. */
+export interface ShapeFindingSaid {
+  code: string;
+  says: string;
+  /** The part it is about (null: the body), and the header field. */
+  part: string | null;
+  field?: string;
+}
+
+/**
+ * What a concept map says in its three sections, from what its shape matched (0584: Khaani's `khaani.concept-map`,
+ * ./shapes.ts): each category and its locations, each claim, each plan and whether it is done, and the sections it has
+ * no heading for. A location is an item of a list under Observations (in a category: under a heading inside it).
+ */
+export function conceptMapFrom(result: Pick<ShapeResult, 'matches'>): ConceptMap {
   const map: ConceptMap = { observations: [], arguments: [], nextSteps: [], missing: [] };
-  const seen = new Set<Section>();
-  let section: Section | null = null;
-  let level = 0;
-  let category: { category: string | null; count: number } | null = null;
-  let fence: string | null = null;
-  for (const line of body.split(/\r?\n/)) {
-    const f = /^\s*(```+|~~~+)/.exec(line);
-    if (f) {
-      if (fence === null) fence = f[1]![0]!;
-      else if (f[1]![0] === fence) fence = null;
-      continue;
-    }
-    if (fence !== null) continue;
-    const h = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
-    if (h) {
-      const depth = h[1]!.length;
-      const s = sectionOf(h[2]!);
-      if (s) {
-        section = s;
-        level = depth;
-        seen.add(s);
-        category = null;
-      } else if (section && depth <= level) {
-        section = null;
-      } else if (section === 'observations') {
-        category = { category: plain(h[2]!), count: 0 };
-        map.observations.push(category);
-      }
-      continue;
-    }
-    // A list item at the start of a line (not one inside another: a location's own points are its commentary).
-    const item = /^(?:[-*+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
-    if (!item || !section) continue;
-    const words = plain(item[2]!);
-    if (!words) continue;
-    if (section === 'observations') {
-      if (!category) {
-        category = { category: null, count: 0 };
-        map.observations.push(category);
-      }
-      category.count++;
-    } else if (section === 'arguments') {
-      map.arguments.push(words);
-    } else {
-      map.nextSteps.push({ text: words, done: item[1] === 'x' || item[1] === 'X' });
-    }
+  const section = (s: Section) => result.matches.find((m) => m.part === s);
+  const obs = section('observations');
+  if (obs) {
+    // Locations before any category, then each category's.
+    const direct = obs.children.filter((c) => c.part === 'list').flatMap((l) => l.children.filter((i) => i.part === 'location'));
+    if (direct.length) map.observations.push({ category: null, count: direct.length });
+    for (const c of obs.children.filter((x) => x.part === 'category')) map.observations.push({ category: plain(c.words), count: matchesOf(c.children, 'location').length });
   }
-  map.missing = SECTIONS.filter((s) => !seen.has(s));
+  map.arguments = matchesOf(section('arguments')?.children ?? [], 'claim').map((m) => plain(m.words)).filter(Boolean);
+  map.nextSteps = matchesOf(section('next-steps')?.children ?? [], 'plan').filter((m) => plain(m.words)).map((m) => ({ text: plain(m.words), done: m.checked === true }));
+  map.missing = SECTIONS.filter((s) => !section(s));
   return map;
 }
 
@@ -255,6 +224,8 @@ export interface KhaaniDocument {
   code: string | null;
   /** A concept map's sections. */
   map: ConceptMap | null;
+  /** What does not fit its kind's shape (0584: ./shapes.ts), in words for people. */
+  findings?: ShapeFindingSaid[];
   /** When it last changed (ISO 8601, UTC): its last commit, or now where it is changed and not committed yet; null where the history does not say. */
   changed?: string | null;
   /** The latest day its header names (an import's `created`, an observation's `date`), or null. */
@@ -327,6 +298,12 @@ export function workflow(documents: KhaaniDocument[]): { documents: KhaaniDocume
         if (!memos.some((t) => t.argument && sameClaim(t.argument, a))) make(d, 'theory-memo', 'Write a theory memo', `${d.title}: “${a}” is not taken up in a theory memo yet`, a);
       }
       for (const n of m.nextSteps) if (!n.done) open(d, `plan-${n.text}`, 'Open the map', `${d.title}: ${n.text}`);
+    }
+    // What does not fit its kind's shape (0584), but what the steps above already say: a section missing, a map's code
+    // (the project's codes' steps), a reading response's source.
+    for (const f of d.findings ?? []) {
+      if (f.field === 'code' || f.field === 'source' || (f.code === 'part-missing' && (SECTIONS as readonly string[]).includes(f.part ?? ''))) continue;
+      open(d, `shape-${f.says}`, 'Open it', `${d.title}: ${f.says}`);
     }
   }
   return { documents, steps };

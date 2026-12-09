@@ -141,6 +141,14 @@ interface DocumentLines {
     language?: string;
     languageOf?(path: string, head: string): string | undefined;
 }
+/** A block's or words' attributes, as a format reads them (`{#id .class key=value}`). @since kuraa.format 4.4 */
+interface NodeAttributes {
+    /** Its identifier; null for none. */
+    id: string | null;
+    classes: string[];
+    /** Its other attributes, by name. */
+    attributes: Record<string, string>;
+}
 /**
  * What a type's nodes mean (0428 §3), for everything that reads documents of any type without knowing its nodes: the
  * workspace's index, commit messages, the outline, links, subdocuments, annotations, read aloud, words, sets, code's
@@ -194,6 +202,24 @@ interface DocumentSemantics {
     } | null;
     /** A line break within a paragraph. */
     lineBreak?(node: Node): boolean;
+    /** A paragraph (0584: what shapes read). @since kuraa.format 4.4 */
+    paragraph?(node: Node): boolean;
+    /** A list: numbered or not. Its items are its children that `item` says are items. @since kuraa.format 4.4 */
+    list?(node: Node): {
+        ordered: boolean;
+    } | null;
+    /** An item of a list, and its box where it is a task (true ticked, false not; null for none). @since kuraa.format 4.4 */
+    item?(node: Node): {
+        checked: boolean | null;
+    } | null;
+    /** A quotation set apart (a block quote). @since kuraa.format 4.4 */
+    quote?(node: Node): boolean;
+    /** A table. @since kuraa.format 4.4 */
+    table?(node: Node): boolean;
+    /** A block holding blocks, with attributes (Pandoc's fenced div, `::: {#id .class}`). @since kuraa.format 4.4 */
+    div?(node: Node): NodeAttributes | null;
+    /** Words with attributes, by the mark on them (Pandoc's bracketed span, `[words]{#id .class}`). @since kuraa.format 4.4 */
+    span?(mark: Mark): NodeAttributes | null;
     /** Nodes made in the type's schema. */
     make?: {
         heading?(level: number, text: string): Node | null;

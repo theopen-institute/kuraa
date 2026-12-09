@@ -430,7 +430,9 @@ link to each document by its id), so a renamed or moved document keeps its links
 **Khaani** dashboard, and only as that (no corkboard, outline or text): first the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
-concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked), each
+concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked; and
+what a document lacks of its kind's shape: a field memo with no observation in its `from:`, an item under a map's
+Observations that does not start with a link to an observation or a memo, a link to a document of another kind), each
 with a button that does it; then **Words over time**, a line of the words the project held each day (30 days, a year or
 all; point at a day for its words and those written on it), beside **Words by kind**; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
 three documents as cards (what each was written from and what has been written from it) and *N more…* below. A step

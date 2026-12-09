@@ -9,7 +9,7 @@ document is), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) §3 (a
 [0375](0375-a-sets-fields-under-the-title.md) (the line under the title), [0211](0211-templates.md) (templates) and
 [0426](0426-every-component-sealed.md) (sealed components). Its first user is [0570](0570-kuraa-khaani.md), Kuraa Khaani.
 
-**Status: decided; step 1 under way. Four steps, below.**
+**Status: decided; step 1 built (the checker, and Khaani's six kinds as shapes); steps 2–4 to come.**
 
 > Asked by the owner (2026-12-09), of Khaani's six kinds of writing: *"The six writing formats are all fundamentally
 > md documents. But, I would like to provide some mandatory structure to them. Field Memos, for example, have an
@@ -76,34 +76,42 @@ document through Pandoc at each check, its positions lost for the editor.
 
 ## 3. A shape
 
-A YAML file, checked by zod and published as a JSON Schema as other files authors write are
-([0344](0344-published-json-schemas.md)). Khaani's concept map:
+A YAML file, checked by the kit as a theme is (by hand, `readShape`, so that the kit takes no dependency every component
+would carry), its JSON Schema published beside the other files authors write
+([0344](0344-published-json-schemas.md): `shape.schema.json`). Khaani's concept map, as built (step 1), lenient in what
+its sections hold, as the owner asked for the six:
 
 ```yaml
 id: khaani.concept-map
-version: 1
 name: Concept map
 applies: { field: khaani, is: concept-map }
+guard: headings
 fields:
-  code: { type: code, required: true, under: true }
-body: section(observations) section(arguments) section(next-steps) any*
+  code: { type: code, required: true, under: true, label: Code }
+body: any* section(observations) any* section(arguments) any* section(next-steps) any*
 parts:
   observations:
     heading: { words: [Observations], id: observations }
-    content: location* category*
+    content: (list(location*) | category | any)*
   category:
-    heading: 3
-    content: location*
+    heading: {}
+    content: (list(location*) | any)*
   location:
     item: { starts: doclink(khaani.observation | khaani.field-memo | khaani.literature-memo) }
   arguments:
     heading: { words: [Arguments], id: arguments }
-    content: list(claim+)
+    content: (list(claim*) | any)*
   claim: { item: {} }
   next-steps:
     heading: { words: [Next steps, Next-steps], id: next-steps }
-    content: tasklist(item*)
+    content: (list(plan*) | any)*
+  plan: { item: {} }
 ```
+
+A stricter one says what each section must be, nothing else: `content: list(claim+)` for one list of at least one
+claim, `content: tasklist(plan*)` for a task list. A section's items are a list's (`list(location*)`), not the section's
+own blocks: a section holds blocks, a list holds items. `any` and `section` never take a section that a part of the
+same expression names, so an Observations out of its place is said as that, not passed over as *anything*.
 
 and a field memo:
 
@@ -264,7 +272,7 @@ may name the shape it is of, so New from template… still checks what it makes.
 
 ## 9. Where shapes come from
 
-- **Shipped by components**: a contribution point, `kuraa.shapes` 1.0 (feature-kit), a component's manifest
+- **Shipped by components** (step 2): a contribution point, `kuraa.shapes` 1.0 (feature-kit), a component's manifest
   listing the shape files it carries. Data only: a sealed component can ship them.
 - **Written in a workspace** (step 4): `.kuraa/shapes/<id>.yml`, versioned and synced with the workspace, edited as
   text, a page listing them and what each applies to. One `extends` a component's to change it for a project; a
@@ -275,12 +283,22 @@ current one; where they differ, repairs are offered, never applied unasked.
 
 ## 10. Steps
 
-1. **The checker and the shape language.** Semantics grown (§4, `kuraa.format` 4.4, Pandoc's Markdown and R
-   Markdown answering); the YAML, its zod and JSON Schema; `check()` with its matches and findings, and its tests;
-   Khaani's six kinds written as shapes and shipped by `kuraa.shapes`; Khaani reading concept maps through
-   the checker, its findings among the dashboard's next steps.
+1. **The checker and the shape language.** *Built.* Semantics grown (§4, `kuraa.format` 4.4: `paragraph`, `list`,
+   `item`, `quote`, `table`, `div`, `span`, and `NodeAttributes`; Pandoc's Markdown answering, and R Markdown through
+   it); `@kuraa-writer/format-kit/shapes` (format-kit 5.5, a shared module of the host and the page): `readShape`
+   (checked by hand), `appliesTo`, `checkShape` (its matches, each field's value and its findings, by the alignment
+   with fewest findings over an automaton made from each expression) and `matchesOf`; `shape.schema.json`
+   published; tests over Pandoc's trees (a concept map, a field memo, a questionnaire). Khaani's six kinds written as
+   shapes (`packages/khaani/src/shapes.ts`, YAML read once, each guarding its headings); Khaani reads concept maps
+   from their shape's matches (`conceptMapFrom`, in place of reading the text line by line), checks every document
+   of a kind against its shape (the body read only where the shape asks of it), and gives the dashboard each
+   document's findings, those its own steps do not already say (a section missing, a map's code, a reading
+   response's source) among its next steps: a field memo with no Observation, a location that links to no
+   observation or memo, a link to a document of another kind.
 2. **Shown and made.** The line under the title: typed fields with their pickers, and the findings; new documents
-   made from their shape (Khaani's `bodyFor` gone; Field memo's `from` chosen as it is made).
+   made from their shape (Khaani's `bodyFor` gone; Field memo's `from` chosen as it is made). With it the
+   contribution point `kuraa.shapes` (§9), moved here from step 1: the line under the title is the first part of the
+   core to ask a document's shapes, and until then Khaani, their one user, reads its own.
 3. **Guarded.** The editor's guard, cues, repairs and pickers inside parts (§7); `guard:` in the shape; fixed
    parts kept, and fields in the body drawn as inputs (a questionnaire).
 4. **Shapes written in a workspace.** `.kuraa/shapes/`, `extends`, the page of them.

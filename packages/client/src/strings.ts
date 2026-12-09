@@ -524,6 +524,8 @@ export const S = {
     removeAnyway: 'Remove them anyway',
     signOutButton: 'Sign out',
     signingOut: 'Signing out…',
+    /** Signing out from the desktop app's Accounts menu: the page covered meanwhile. */
+    signingOutAbout: 'Saving your work and syncing it before you go.',
     failed: (why: string) => `Could not sign out: ${why}`,
     /** Deleting your keys as you sign out (step 3): warned of, never refused. */
     deleteKeys: 'Delete my keys from this device',

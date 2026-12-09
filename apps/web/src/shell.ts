@@ -55,6 +55,8 @@ export function resolveShell(): ResolvedShell {
         // An update held, as it would leave servers behind, and Update Anyway (0293).
         ...(bridge.onUpdateHeld ? { onUpdateHeld: (show: (held: HeldUpdate) => void) => bridge.onUpdateHeld!(show) } : {}),
         ...(bridge.updateAnyway ? { updateAnyway: () => bridge.updateAnyway!() } : {}),
+        // Signing out from the app's Accounts menu (0554): the page says so while it takes.
+        ...(bridge.onSigningOut ? { onSigningOut: (show: (on: boolean) => void) => bridge.onSigningOut!(show) } : {}),
         // The window's title bar over the page's top (0514: a Mac's): the page's row drawn there.
         ...(bridge.frame ? { frame: bridge.frame } : {}),
         // What it offers of the platform's services (0369): its spell checker, its voices, as it reports them.

@@ -523,9 +523,13 @@ pub fn chose(app: &AppHandle, id: &str) -> bool {
     if id == SIGN_OUT {
         let front = front();
         show_label(app, &front);
+        // Its page says so meanwhile (saving and syncing every workspace may take a while): covered with Signing out…
+        // until it is loaded again for whoever is next, or its window closes; uncovered where it failed.
+        emit_to(app, &front, "signing-out", json!(true));
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(e) = sign_out(&app, &front).await {
+                emit_to(&app, &front, "signing-out", json!(false));
                 shell::error_box(&app, S::SIGN_OUT_FAILED, &e).await;
             }
         });

@@ -10,7 +10,8 @@
 // is kept there, by its file's path from the person's folder (`features.device-remarkable/pairing`), and its file keeps the rest, saying
 // so (`inKeyStore`): another program the person runs reads files, not the store. One kept in its file before is moved
 // over as it is first read. Where the store cannot take it, the file keeps it, as it did. Where there is no app (a
-// server, the command line's host), files alone: a credential in the store is not read there.
+// server, the command line's host), files alone: a credential in the store is not read there; but for `pnpm dev`'s
+// host on a Mac, given the Keychain the app uses (0575, scripts/dev-keychain.ts).
 import { dirname, join } from 'node:path';
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';

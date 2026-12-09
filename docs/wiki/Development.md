@@ -59,7 +59,12 @@ Scratch workspace.
 R chunks run in Podman, as everywhere. `--allow-write` and `--allow-network` let the workspace ask
 for those in `.kuraa/run.json`.
 
-`pnpm dev`'s host runs with no app, so it has no key store: it reads `~/.kuraa/person.json`, as the desktop app does,
+On a Mac, `pnpm dev`'s host reads your credentials (a Zotero key, a reMarkable pairing) from the Keychain, where the
+desktop app keeps them, and keeps there what you add ([0575](../decisions/0575-pnpm-dev-reads-the-keychain.md)). The
+first time, macOS asks whether *node* may use what is stored in "Kuraa": **Always Allow** (it asks again after a Node
+update). `KURAA_KEYCHAIN=off pnpm dev` keeps them in files alone, as on Windows and Linux.
+
+`pnpm dev`'s host runs with no app, so your identity is as a host's with none: it reads `~/.kuraa/person.json`, as the desktop app does,
 but where the app has moved your identity's key into the key store ([0454](../decisions/0454-one-place-holds-your-identity.md)),
 an act needing it (approving a device, removing one) asks for your identity line, used for that request alone. Set
 `KURAA_PERSON` to a file of its own for an identity kept in that file, as the tests do: for development only.

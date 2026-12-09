@@ -1,7 +1,7 @@
 // Your workspaces on all your computers (0376): listed in your settings' store, sealed with a key made from your
 // identity; each computer saying what it holds, offering what it does not, and copying one when asked, with no invite.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -12,6 +12,7 @@ import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from '../src/index.js';
 import type { YouKeeper } from '../src/youStore.js';
 import type { Host } from '../src/host.js';
+import { initWorkspace } from '../src/workspace.js';
 import { execFileSync } from 'node:child_process';
 import syncGit from '@kuraa-writer/sync-git';
 import syncGitPackage from '@kuraa-writer/sync-git/package.json' with { type: 'json' };
@@ -176,8 +177,9 @@ describe('your workspaces between two computers (0376)', () => {
   }
 
   /** A computer of Ada's: a hub of its own, keeping her settings, with its own signing key. */
-  async function computer(ada: Person, name: string) {
+  async function computer(ada: Person, name: string, before?: (home: string) => Promise<void>) {
     const home = temp(`kuraa-yours-${name}-`);
+    await before?.(home);
     const h = await startHub({
       defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
       // A copy waits this long for a computer of Ada's before it comes from a backup (0445).
@@ -251,6 +253,37 @@ describe('your workspaces between two computers (0376)', () => {
       const r = await laptop.call<{ workspaces: { name: string; on: string[] }[] }>('/hub/api/yours');
       return r.body.workspaces.length === 1 && r.body.workspaces[0]!.on.join() === 'Desktop';
     }, 30_000, 'the laptop to offer it back, from the desktop');
+  });
+
+  it('turns syncing on for a workspace made in its folder before 0376 and never shared, so the other copies it; one opened from elsewhere left as it is (0588)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
+    // Two workspaces the laptop holds from before: one Kuraa made in its folder, one a folder opened from elsewhere.
+    const laptop = await computer(ada, 'Laptop', async (home) => {
+      const old = join(home, 'workspaces', 'old');
+      const elsewhere = join(temp('kuraa-yours-elsewhere-'), 'notes');
+      mkdirSync(old, { recursive: true });
+      mkdirSync(elsewhere, { recursive: true });
+      await initWorkspace(old, 'Old notes');
+      await initWorkspace(elsewhere, 'Elsewhere');
+      writeFileSync(join(home, 'workspaces.json'), JSON.stringify([
+        { id: 'old', name: 'Old notes', dir: old, added: '2026-11-26T00:00:00.000Z' },
+        { id: 'notes', name: 'Elsewhere', dir: elsewhere, added: '2026-11-26T00:00:00.000Z' },
+      ]));
+    });
+    const desktop = await computer(ada, 'Desktop');
+    await desktop.you.join((await laptop.you.source())!);
+    await until(async () => !!laptop.host('old')?.peers, 30_000, 'the laptop to turn syncing on for Old notes');
+    expect(laptop.host('notes')?.peers ?? null).toBeNull();
+    let offered: { id: string; name: string }[] = [];
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: typeof offered }>('/hub/api/yours');
+      offered = r.status === 200 ? r.body.workspaces : [];
+      return offered.length > 0;
+    }, 60_000, 'the desktop to be offered Old notes');
+    expect(offered.map((w) => w.name)).toEqual(['Old notes']);
+    const copied = await desktop.call<{ workspace: { name: string; peers: boolean } }>(`/hub/api/yours/${offered[0]!.id}`, { method: 'POST' });
+    expect(copied.status).toBe(201);
+    expect(copied.body.workspace).toMatchObject({ name: 'Old notes', peers: true });
   });
 
   it('deletes a workspace you are alone in on both (0545): each folder put away, offered on neither', async () => {

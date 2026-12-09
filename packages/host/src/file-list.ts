@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { documentIcon, documentOfFiles, filesFolderOf, iconValue, ICON_FIELD, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
-import { present, TREE_READ_MOST } from './files.js';
+import { present, TEMPORARY_NAME, TREE_READ_MOST } from './files.js';
 import type { Host } from './host.js';
 import { conflictsIn } from './merging.js';
 import type { RoomRecord } from './room-records.js';
@@ -59,9 +59,13 @@ export interface FileListPort {
 export class FileList {
   constructor(private readonly host: Pick<Host, 'dir' | 'git' | 'spaces' | 'shown' | 'features' | 'typeFor' | 'resolvePath' | 'listFiles' | 'treeEntry'>, private readonly port: FileListPort) {}
 
-  /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds. */
+  /**
+   * The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it
+   * holds. Not a write's temporary file (writeAtomic's, there for a moment as a file is saved): else it is searched, and a
+   * word just typed is found in two files.
+   */
   async listFiles(): Promise<string[]> {
-    const listed = await this.host.git.files({ others: true });
+    const listed = (await this.host.git.files({ others: true })).filter((p) => !TEMPORARY_NAME.test(p));
     const spaced = this.host.spaces.entries().map(([p]) => p).filter((p) => existsSync(join(this.host.dir, p)));
     return [...new Set([...listed, ...spaced])].sort();
   }

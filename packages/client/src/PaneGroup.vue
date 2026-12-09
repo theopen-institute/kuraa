@@ -4,7 +4,7 @@
 // editor first; a past version in its place, a file shown as it is, a folder in a component's view, a component's
 // page). Without a surface in use that opens it (the editor off), it says so (NoDocumentSurface). Around a document, what is the shell's: the crumbs, the ⋯ button, the access, link and conflicts bars, the
 // layer over it (the Outline) and the pane's foot. What it reads and does is the app's, given as one `app`.
-import { onBeforeUnmount } from 'vue';
+import { computed, onBeforeUnmount } from 'vue';
 import type { FileAccess, HostApi, OutsideLinkView, TreeFile, WorkspaceInfo } from './api.js';
 import type { DocumentType, ShownType } from '@kuraa-writer/kernel';
 import type { OpenDocument, OpenIn } from '@kuraa-writer/page-kit';
@@ -133,9 +133,12 @@ const props = defineProps<{
   corner?: boolean;
   /** At the window's top with no row over it (0564): dragged by what in its top band is not a control. */
   windowTop?: boolean;
-  /** Whose window this is, where several people are signed in (0479), at its top right after ⋯ (0565: the top right pane). */
+  /** Whose window this is, where several people are signed in (0479), at its top right in ⋯'s place (0565, 0568: the top right pane). */
   person?: { name: string; color: string } | null;
 }>();
+
+/** Its document's menu at its top right (⋯, or the monogram in its place): a document shown, its tabs not in the row. */
+const docMenuHere = computed(() => !props.v.pane.viewing && !props.inRow);
 
 /** Its grip made to drag the pane by (0489), while it is drawn. */
 let gripDown: (() => void) | null = null;
@@ -153,7 +156,7 @@ onBeforeUnmount(() => gripDown?.());
 
 <template>
   <section
-    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow, 'under-row': corner, 'window-top': windowTop, 'with-person': !!person }]"
+    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow, 'under-row': corner, 'window-top': windowTop }]"
     :style="app.paneStyle(v.id)"
     data-testid="pane"
     :data-group="v.id"
@@ -181,15 +184,18 @@ onBeforeUnmount(() => gripDown?.());
       @pick="app.pickTab(v.id)"
     />
     <div :ref="app.bodyRef(v.id)" class="pane-body">
-      <!-- Whose window this is (0479), at the page's top right, after ⋯ (0565): their monogram in their colour; pressed, Settings › You. -->
+      <!-- Whose window this is (0479), at the page's top right (0565), in place of ⋯ (0568): their monogram in their
+           colour; pressed, the document's menu, as ⋯ is; Settings › You where there is no document. -->
       <button
         v-if="person"
         type="button"
         class="window-person pane-person"
-        :title="S.app.whoseWindow(person.name)"
-        :aria-label="S.app.whoseWindow(person.name)"
+        :title="docMenuHere ? S.app.whoseWindowMenu(person.name) : S.app.whoseWindow(person.name)"
+        :aria-label="docMenuHere ? S.app.whoseWindowMenu(person.name) : S.app.whoseWindow(person.name)"
+        :aria-haspopup="docMenuHere ? 'menu' : undefined"
+        :aria-expanded="docMenuHere ? v.active && !!app.docMenu : undefined"
         data-testid="window-person"
-        @click="app.showYou()"
+        @click="(e) => (docMenuHere ? app.openDocMenu(e) : app.showYou())"
       ><span class="window-monogram" :style="{ background: person.color, color: inkOn(person.color) }" aria-hidden="true">{{ initialOf(person.name) }}</span></button>
       <!--
         With several panes (0192, 0489): at its top right, as it is pointed at, its grip (dragged, the pane moved; pressed,
@@ -271,9 +277,10 @@ onBeforeUnmount(() => gripDown?.());
             <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" @click="app.showFolder(c.path)">{{ c.name }}</button>
           </template>
         </nav>
-        <!-- The document's ⋯ menu: what to do with it (DocumentMenu); in the window's row while that has the tabs (0564). -->
+        <!-- The document's ⋯ menu: what to do with it (DocumentMenu); in the window's row while that has the tabs (0564);
+             the monogram of whose window it is in its place where several are signed in (0568). -->
         <button
-          v-if="!v.pane.viewing && !inRow"
+          v-if="docMenuHere && !person"
           type="button"
           class="document-menu-button"
           :title="S.docMenu.title"

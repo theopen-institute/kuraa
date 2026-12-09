@@ -256,15 +256,18 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
             _ => PermissionResponse::Default,
         });
     }
-    // A Mac's window (0514): its title bar drawn over the page's top, its buttons in the page's row (44px, centred in
-    // it), the title kept for the Window menu and Mission Control but not drawn. The page draws its row there, clear of
+    // A Mac's window (0514): its title bar drawn over the page's top, its buttons in the page's row, the title kept for
+    // the Window menu and Mission Control but not drawn. The buttons centred on the row's middle line (0568), 22px down,
+    // where the workspace's name, Back and Forward and the formatting bar are, as a Mac's own windows centre them in
+    // their toolbar: tao makes the title bar's box the buttons' height and the inset's y tall and AppKit centres them in
+    // it, so a y of 29 makes it the row's 44px. The page draws its row there, clear of
     // them, and the window is dragged by it; a page that draws none is moved below a strip that is (bridge.ts).
     #[cfg(target_os = "macos")]
     {
         window = window
             .title_bar_style(tauri::TitleBarStyle::Overlay)
             .hidden_title(true)
-            .traffic_light_position(tauri::LogicalPosition::new(16.0, 15.0));
+            .traffic_light_position(tauri::LogicalPosition::new(16.0, 29.0));
     }
     let frame = if cfg!(target_os = "macos") { "\"overlay\"" } else { "null" };
     let own = label.to_string();

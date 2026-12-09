@@ -7,7 +7,7 @@
 // moved, those showing files are told where (`reveal`), to open its folder.
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
-import type { FeatureMenuItem } from '@kuraa-writer/page-kit';
+import type { FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
 import { askConfirm, askText } from './ask.js';
@@ -734,7 +734,7 @@ async function move(from: string, folder: string): Promise<boolean> {
 // folder or the top level, what goes in it. ＋ is the top level's, with what the
 // views add.
 // `may`: whether you may make a file in the folder (0508): where not, nothing that would make one is offered.
-const menu = shallowRef<{ x: number; y: number; path: string; plus?: boolean; may?: boolean } | null>(null);
+const menu = shallowRef<{ x: number; y: number; path: string; plus?: boolean; may?: boolean; first?: WindowMenuItem[] } | null>(null);
 
 function menuItems(path: string, plus = false, may = true): ContextItem[] {
   const kind = path === '' ? 'top' : path.endsWith('/') ? 'folder' : 'file';
@@ -820,7 +820,12 @@ const menuList = computed((): ContextItem[] => {
   const m = menu.value;
   if (!m) return [];
   // ＋'s: what the views add too (Settings is in the strip, 0186).
-  if (m.plus) return [...menuItems('', true, m.may), ...topItems()];
+  // Navigation's items first (0568: its views), apart from the core's.
+  if (m.plus) {
+    const first = (m.first ?? []).map((i): ContextItem => ({ label: i.label, run: i.run, checked: i.checked, disabled: i.disabled, divided: i.divided, testid: i.testid }));
+    const own = [...menuItems('', true, m.may), ...topItems()];
+    return [...first, ...own.map((i, n) => (n === 0 && first.length ? { ...i, divided: true } : i))];
+  }
   // The top level's: what the views add to ＋ too (0097: ＋ itself makes a document at once), and what features add for it (as the folder `/`: 0116).
   return [...menuItems(m.path, false, m.may), ...(m.path === '' ? topItems() : [])];
 });
@@ -836,7 +841,7 @@ function topItems(): ContextItem[] {
 let plusAt: HTMLElement | null = null;
 /** ＋'s menu was just closed by pressing ＋ itself: the click that follows only closed it. */
 let closedByPlus = false;
-async function newMenu(at: HTMLElement) {
+async function newMenu(at: HTMLElement, first?: WindowMenuItem[]) {
   if (closedByPlus) {
     closedByPlus = false;
     return;
@@ -845,7 +850,7 @@ async function newMenu(at: HTMLElement) {
   const asked = ++menuAsked;
   const may = await mayOffer('');
   const box = at.getBoundingClientRect();
-  if (asked === menuAsked) menu.value = { x: box.left, y: box.bottom + 2, path: '', plus: true, may };
+  if (asked === menuAsked) menu.value = { x: box.left, y: box.bottom + 2, path: '', plus: true, may, first };
 }
 function menuClosed(outside?: Event) {
   closedByPlus = !!menu.value?.plus && !!outside && !!plusAt?.contains(outside.target as Node);

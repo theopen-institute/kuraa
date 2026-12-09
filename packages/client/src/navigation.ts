@@ -3,7 +3,7 @@
 // of it: navigation places the workspace, its connection, the core's menus and the views; a view shows the files; what
 // is done to files is the core's (FileActions.vue). With no surface that gives navigation, the core's own menu at the
 // upper left (FallbackMenu.vue).
-import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, ViewNavigation, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
+import type { ConnectionInfo, FeatureMenuItem, FileMark, FolderTabFrame, NavigationFile, NavigationRegion, OpenIn, PageTabFrame, TabNavigation, ViewNavigation, WindowMenuItem, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { FileIcon } from '@kuraa-writer/kernel';
 import { ApiError, type HostApi } from './api.js';
@@ -18,7 +18,7 @@ export interface NavigationApp {
   workspaceMenu(at: HTMLElement, more?: WorkspaceMenuItem[], o?: { chosen?(id: string): void; workspacesOnly?: boolean }): void;
   settings(): void;
   syncTrouble(): void;
-  newMenu(at: HTMLElement): void;
+  newMenu(at: HTMLElement, first?: WindowMenuItem[]): void;
   newMenuOpen(): boolean;
   newDocument(): void;
   newDocumentKeys(): string;
@@ -107,7 +107,7 @@ export function navigationRegion(app: NavigationApp, events: NavigationEvents): 
     workspaceMenu: (at, more, o) => app.workspaceMenu(at, more, o),
     settings: () => app.settings(),
     syncTrouble: () => app.syncTrouble(),
-    newMenu: (at) => app.newMenu(at),
+    newMenu: (at, first) => app.newMenu(at, first),
     newMenuOpen: () => app.newMenuOpen(),
     newDocument: () => app.newDocument(),
     newDocumentKeys: () => app.newDocumentKeys(),

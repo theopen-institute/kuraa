@@ -145,6 +145,12 @@ function back() {
  * workspaces.
  */
 const viewMenu = computed(() => workspace.value.open && !yoursShown.value && workspaceViews.value.length > 1);
+/**
+ * The shown view's name a menu (0568, ▾ beside ＋ before): the workspace's views, where there are several, and then,
+ * where the person may make a file, ＋'s (the core's: a file of another kind, a folder, what the views add).
+ */
+const placeMenu = computed(() => viewMenu.value || (workspace.value.open && !yoursShown.value && mayMake.value));
+const placeTip = computed(() => (!mayMake.value ? S.views : viewMenu.value ? S.viewsAndNew : S.newMore));
 const viewItems = (): WindowMenuItem[] => workspaceViews.value.map((v) => ({
   label: v.label,
   run: () => choose(v.key),
@@ -154,6 +160,10 @@ const viewItems = (): WindowMenuItem[] => workspaceViews.value.map((v) => ({
 /** The views' menu open (0417: the window's), for its button's aria-expanded. */
 const viewsOpen = ref(false);
 async function openViews(e: MouseEvent) {
+  if (mayMake.value) {
+    nav.newMenu(e.currentTarget as HTMLElement, viewMenu.value ? viewItems() : undefined);
+    return;
+  }
   viewsOpen.value = true;
   await ctx.window.menu(e.currentTarget as HTMLElement, viewItems());
   viewsOpen.value = false;
@@ -311,11 +321,11 @@ onBeforeUnmount(() => stopDrop());
     </div>
     <div class="sidebar-main">
       <!-- The bar above the view (0190), quiet: at a workspace's view, the files or another, peers (0276), the
-           workspace's light and the view's name (0565; the light in the header before), the name, where the workspace has
-           other views, a menu of them (0232). At one of yours (0429), where what is done there goes: Into, the
+           workspace's light and the view's name (0565; the light in the header before), the name a menu (0232, 0568):
+           the workspace's other views, where it has some, and what ＋ makes besides a document (▾ beside ＋ before). At one of yours (0429), where what is done there goes: Into, the
            workspace's light and name, a menu of the workspaces. At Search, ‹ and its field, ‹ back to the view it was
            opened over. At its right (0565; in the header before, 0156): the workspace's panels' buttons, the magnifier
-           (Search), ＋ and its ▾. -->
+           (Search), ＋. -->
       <div v-if="shown || workspace.open" class="sidebar-bar" data-testid="sidebar-bar">
         <template v-if="!searchShown && yoursShown">
           <span class="sidebar-into" data-testid="sidebar-into">
@@ -332,7 +342,7 @@ onBeforeUnmount(() => stopDrop());
           <span class="sidebar-bar-place">
             <ConnectionLight v-if="workspace.open" :info="connection" @trouble="nav.syncTrouble()" />
             <template v-if="shown">
-              <button v-if="viewMenu" type="button" class="sidebar-bar-views" :title="S.views" aria-haspopup="menu" :aria-expanded="viewsOpen" data-testid="sidebar-views" @click="openViews">
+              <button v-if="placeMenu" type="button" class="sidebar-bar-views" :title="placeTip" aria-haspopup="menu" :aria-expanded="viewsOpen || newOpen" data-testid="sidebar-views" @click="openViews">
                 <span class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
               </button>
               <span v-else class="sidebar-bar-title" data-testid="sidebar-bar-title">{{ shown.label }}</span>
@@ -389,28 +399,18 @@ onBeforeUnmount(() => stopDrop());
           data-testid="sidebar-search"
           @click="openSearch"
         ><FileIcon :icon="SEARCH_ICON" /></button>
-        <!-- ＋, a new document at once (0097), quiet; ▾ beside it (and ＋ right-clicked) its menu: a file of another kind, a folder, what the views add (0156). Not where you may not make a file (0508). -->
-        <span v-if="workspace.open && mayMake" class="sidebar-new-split">
-          <button
-            type="button"
-            class="sidebar-new-main"
-            :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(nav.newDocumentKeys()))"
-            :aria-label="S.newDocument"
-            data-testid="new-menu"
-            @click="nav.newDocument()"
-            @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
-          ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
-          <button
-            type="button"
-            class="sidebar-new-more"
-            :title="S.newMore"
-            :aria-label="S.newMore"
-            aria-haspopup="menu"
-            :aria-expanded="newOpen"
-            data-testid="new-menu-more"
-            @click="nav.newMenu($event.currentTarget as HTMLElement)"
-          ><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
-        </span>
+        <!-- ＋, a new document at once (0097), quiet; right-clicked, its menu (0156), which is at the view's name too (0568:
+             ▾ beside ＋ before). Not where you may not make a file (0508). -->
+        <button
+          v-if="workspace.open && mayMake"
+          type="button"
+          class="sidebar-new-main"
+          :title="S.newDocumentIn(newIn.slice(newIn.lastIndexOf('/') + 1), ctx.keyLabel(nav.newDocumentKeys()))"
+          :aria-label="S.newDocument"
+          data-testid="new-menu"
+          @click="nav.newDocument()"
+          @contextmenu.prevent="nav.newMenu($event.currentTarget as HTMLElement)"
+        ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></button>
       </div>
       <!-- Search's view (0176): below its field, while something is typed, what it finds. -->
       <div v-if="searchShown" class="sidebar-search-view" role="region" :aria-label="search!.placeholder">

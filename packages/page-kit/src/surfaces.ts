@@ -19,7 +19,7 @@ import { contributionPoint, type ContributionPoint } from '@kuraa-writer/feature
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { ConnectionInfo, DocumentHeader, DocumentVersion, FeatureState, SearchField, WorkspaceMenuItem } from './index.js';
 import type { OpenDocument } from './shell.js';
-import type { WindowClosing } from './window.js';
+import type { WindowClosing, WindowMenuItem } from './window.js';
 
 /**
  * A region of the window (0417 §2): `navigation`, the column at the left (the sidebar), one surface at a time;
@@ -193,8 +193,12 @@ export interface NavigationRegion {
    * where the trouble is seen to (its devices, or its online copy).
    */
   syncTrouble(): void;
-  /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
-  newMenu(at: HTMLElement): void;
+  /**
+   * The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes.
+   * `first`, items before the core's, apart from them (0568: navigation's views, at the shown one's name, its menu and
+   * ＋'s one). @since shell.surfaces 2.3 (`first`; a core before it shows its own items alone)
+   */
+  newMenu(at: HTMLElement, first?: WindowMenuItem[]): void;
   /** Whether ＋'s menu is open (for its button's aria-expanded). */
   newMenuOpen(): boolean;
   /** A new document, at once (0097: ＋): opened with the cursor in its text, no file until something is written in it. */

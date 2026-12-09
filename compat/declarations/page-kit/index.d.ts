@@ -1279,7 +1279,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.1";
     readonly 'kuraa.page.window': "1.0";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.2";
+    readonly 'shell.surfaces': "2.3";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.2";
@@ -2401,8 +2401,12 @@ interface NavigationRegion {
      * where the trouble is seen to (its devices, or its online copy).
      */
     syncTrouble(): void;
-    /** The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes. */
-    newMenu(at: HTMLElement): void;
+    /**
+     * The core's ＋ menu (New file, New folder…, and what the views add), under an element; pressed again, it closes.
+     * `first`, items before the core's, apart from them (0568: navigation's views, at the shown one's name, its menu and
+     * ＋'s one). @since shell.surfaces 2.3 (`first`; a core before it shows its own items alone)
+     */
+    newMenu(at: HTMLElement, first?: WindowMenuItem[]): void;
     /** Whether ＋'s menu is open (for its button's aria-expanded). */
     newMenuOpen(): boolean;
     /** A new document, at once (0097: ＋): opened with the cursor in its text, no file until something is written in it. */

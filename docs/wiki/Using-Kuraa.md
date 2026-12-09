@@ -209,14 +209,14 @@ shows where it lands), or move it with **Alt+↑** and **Alt+↓**. The order is
 folder (made, dropped, imported or moved there) goes at its top and stays there until you move it; whatever
 the order does not name is shown first, by name ([0306](../decisions/0306-whats-new-in-an-arranged-folder-goes-at-the-top.md)).
 **Sort by name** on the folder's menu forgets the order. **Export…** on any folder's
-menu (or the top level's: ▾ beside ＋, after **Import…**) makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
+menu (or the top level's: ▾ at the view's name, after **Import…**) makes one book of its folders and documents, in that order (Word, PDF, HTML or EPUB, rendered as documents are,
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
 down ([0529](../decisions/0529-compile-is-export.md)). Its panel lists the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
 
 ## Importing
 
-**Import…** on a folder's menu (or the top level's: ▾ beside ＋) makes a Word document (or
+**Import…** on a folder's menu (or the top level's: ▾ at the view's name) makes a Word document (or
 OpenDocument, RTF, EPUB, HTML) or a Scrivener project (2 or 3, its folder or a .zip of it) a folder
 of documents, converted by the built-in pandoc. A Word document gets a document for each chapter (or
 section), its comments as comments on the words they were on, its tracked changes accepted
@@ -388,17 +388,19 @@ With one tab open, the page runs to the window's top: along it, ‹ and ›, the
 on one line ([0564](../decisions/0564-the-row-only-with-tabs.md)). Open a second tab and the window's **row** comes
 back over the page ([0514](../decisions/0514-the-windows-row.md)): ‹ and ›, the tabs and **⋯**, the formatting bar
 below it. The sidebar runs to the window's top, the workspace's name its top line; in the desktop app on a Mac the
-window's three buttons are before the name, and the window is dragged by what at its top is not a button
-([0565](../decisions/0565-the-workspace-at-the-top.md)). The button that puts the sidebar away (as ⌘\ does) is at
+window's three buttons are before the name, on its line, and the window is dragged by what at its top is not a button
+([0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)). The button that puts the sidebar away (as ⌘\ does) is at
 the right of its foot; put away, the button that brings it back is at the window's lower left, and on a Mac the window's
 buttons at the page's top left, before ‹ and ›. At the window's lower right, **Update ready** while an update waits,
 which says it again, and who else has the open document open, by their monograms. Where several people are signed in on
-the computer, whose window it is is at the page's top right, after **⋯**: their monogram, opening Settings › You.
+the computer, whose window it is is at the page's top right, in the place of **⋯**: their monogram, opening the
+document's menu as ⋯ does (Settings › You where no document is shown).
 
 The sidebar's top line names the place shown, the open workspace or one of yours. The bar below it has the workspace's
-light and the view's name (**Files**) at its left and, at its right, the magnifier (Search), then **＋**, with ▾ beside
-it for a new file of another kind or a new folder ([decision 0156](../decisions/0156-the-sidebars-header.md),
-[0565](../decisions/0565-the-workspace-at-the-top.md)).
+light and the view's name (**Files**) at its left and, at its right, the magnifier (Search), then **＋**. The view's
+name, with ▾ after it, is a menu: the workspace's other views, where it has some, then a new file of another kind, a new
+folder and what the views add (as **＋** right-clicked) ([decision 0156](../decisions/0156-the-sidebars-header.md),
+[0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)).
 The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
 components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,

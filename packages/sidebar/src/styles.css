@@ -18,13 +18,14 @@
 /* The bar (0190): quiet, the view's name small and muted, its buttons as quiet as the header's icons. */
 .sidebar-bar { flex: none; display: flex; align-items: center; gap: var(--sp-4); min-height: 30px; padding: var(--sp-6) var(--sp-8) var(--sp-2) var(--sp-12); }
 .sidebar-bar:has(> .sidebar-back:first-child) { padding-left: var(--sp-6); }
-.sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
-/* The view's name as a menu of the views (0232): as quiet as the name alone, a small ▾ after it; only as wide as it is,
-   so its menu opens under it. */
-.sidebar-bar .sidebar-bar-views { display: flex; align-items: center; gap: var(--sp-4); flex: 0 1 auto; min-width: 0; height: 24px; margin-left: calc(-1 * var(--sp-6)); padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); font: inherit; cursor: pointer; }
-.sidebar-bar .sidebar-bar-views:hover:not(:disabled) { background: var(--selected); color: var(--text); }
+/* The view's name (0568: larger, as a heading of what is below it; 12px and quiet before). */
+.sidebar-bar-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); font-weight: 600; color: var(--text); }
+/* The view's name as a menu (0232: of the views; 0568: and of what ＋ makes besides a document): the name, a small ▾ after
+   it; only as wide as it is, so its menu opens under it. */
+.sidebar-bar .sidebar-bar-views { display: flex; align-items: center; gap: var(--sp-4); flex: 0 1 auto; min-width: 0; height: 24px; margin-left: calc(-1 * var(--sp-6)); padding: 0 var(--sp-6); border: 0; border-radius: var(--r-6); background: none; color: var(--text); font: inherit; cursor: pointer; }
+.sidebar-bar .sidebar-bar-views:hover:not(:disabled), .sidebar-bar .sidebar-bar-views[aria-expanded="true"] { background: var(--selected); color: var(--text); }
 .sidebar-bar-views .sidebar-bar-title { flex: 0 1 auto; color: inherit; }
-.sidebar-bar-views .sidebar-caret { flex: none; font-size: var(--fs-10_5); color: var(--muted); }
+.sidebar-bar-views .sidebar-caret { flex: none; font-size: var(--fs-11); color: var(--muted); }
 .sidebar-bar-gap { flex: 1; }
 /* The workspace's light before the view's name (0565; in the header before). */
 .sidebar-bar-place { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
@@ -33,7 +34,7 @@
 /* Above one of your views (0429): Into, the workspace's light and its name, a menu of the workspaces; as quiet as a view's
    name, the light as small as in the header. */
 .sidebar-into { display: flex; align-items: center; gap: var(--sp-6); flex: 0 1 auto; min-width: 0; }
-.sidebar-into-word { flex: none; font-size: var(--fs-12); color: var(--muted); }
+.sidebar-into-word { flex: none; font-size: var(--fs-13); color: var(--muted); }
 .sidebar-into .sidebar-bar-views { margin-left: calc(-1 * var(--sp-4)); }
 .sidebar-into > .sidebar-bar-title { flex: 0 1 auto; }
 .sidebar-bar .sidebar-bar-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
@@ -68,18 +69,14 @@
 .sidebar-title > .sidebar-workspace-switcher { flex: 0 1 auto; margin-right: auto; }
 .sidebar-workspace-switcher .sidebar-workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-workspace-switcher .sidebar-caret { color: var(--muted); font-size: var(--fs-11); }
-.sidebar-bar .sidebar-new-split { margin-left: var(--sp-2); }
-.sidebar-new-split { display: flex; flex: none; height: 26px; border-radius: var(--r-6); color: var(--muted); overflow: hidden; }
-.sidebar-new-split button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: inherit; }
-.sidebar-new-split button[aria-expanded="true"] { background: var(--selected); color: var(--text); }
-@media (hover: hover) { .sidebar-new-split button:hover:not(:disabled) { background: var(--selected); color: var(--text); } }
+/* ＋ (0097), alone at the bar's right (0568: its ▾ at the view's name). */
+.sidebar-bar .sidebar-new-main { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-left: var(--sp-2); padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
+@media (hover: hover) { .sidebar-bar .sidebar-new-main:hover:not(:disabled) { background: var(--selected); color: var(--text); } }
 @media (hover: none) {
   .sidebar-header .sidebar-workspace-switcher:active:not(:disabled),
-  .sidebar-new-split button:active:not(:disabled), .sidebar-connection-light.sidebar-trouble:active { background: var(--selected); }
+  .sidebar-bar .sidebar-new-main:active:not(:disabled), .sidebar-connection-light.sidebar-trouble:active { background: var(--selected); }
 }
-.sidebar-new-split .sidebar-new-main { width: 26px; }
-.sidebar-new-split .sidebar-new-more { width: 16px; }
-.sidebar-new-split svg { display: block; }
+.sidebar-new-main svg { display: block; }
 .sidebar-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-7); height: 28px; padding: 0 var(--sp-6) 0 var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-7); background: var(--surface); color: var(--muted); cursor: text; }
 .sidebar-search:hover { border-color: color-mix(in srgb, var(--muted) 45%, var(--border)); }
 .sidebar-search:focus-within { border-color: var(--accent); }
@@ -97,9 +94,7 @@
 @media (pointer: coarse) {
   .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { width: 44px; height: 44px; }
   .sidebar-bar .sidebar-bar-views { height: 44px; }
-  .sidebar-new-split { height: 44px; }
-  .sidebar-new-split .sidebar-new-main { width: 44px; }
-  .sidebar-new-split .sidebar-new-more { width: 32px; }
+  .sidebar-bar .sidebar-new-main { width: 44px; height: 44px; }
   .sidebar-search { height: 44px; }
   .sidebar-search input { min-height: 0; }
   .sidebar-title { min-height: 44px; }

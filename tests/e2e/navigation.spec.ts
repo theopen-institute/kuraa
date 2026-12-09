@@ -188,8 +188,8 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   const name = page.getByTestId('workspace-name');
   const menu = page.getByTestId('context-menu');
   const light = page.getByTestId('connection-light');
-  // The files: above them (0565), the workspace's light and their name; at the bar's right the magnifier, then ＋ and
-  // its ▾, last; the header above, the workspace's name alone.
+  // The files: above them (0565), the workspace's light and their name, 14px at least, a menu with its ▾ (0568: ▾
+  // beside ＋ before); at the bar's right the magnifier, then ＋, last; the header above, the workspace's name alone.
   await expect(tree).toBeVisible();
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
   await expect(bar.getByTestId('connection-light')).toHaveCount(1);
@@ -199,13 +199,16 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   const barBox = (await bar.boundingBox())!;
   const magBox = (await magnifier.boundingBox())!;
   const plusBox = (await bar.getByTestId('new-menu').boundingBox())!;
-  const moreBox = (await bar.getByTestId('new-menu-more').boundingBox())!;
+  const viewsBox = (await bar.getByTestId('sidebar-views').boundingBox())!;
   const lightBox = (await bar.getByTestId('connection-light').boundingBox())!;
   const titleBox = (await page.getByTestId('sidebar-bar-title').boundingBox())!;
+  await expect(bar.getByTestId('new-menu-more')).toHaveCount(0);
+  expect(await page.getByTestId('sidebar-bar-title').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(14);
   expect(lightBox.x + lightBox.width).toBeLessThanOrEqual(titleBox.x);
+  expect(titleBox.x).toBeGreaterThanOrEqual(viewsBox.x);
+  expect(viewsBox.x + viewsBox.width).toBeLessThanOrEqual(magBox.x);
   expect(magBox.x + magBox.width).toBeLessThanOrEqual(plusBox.x);
-  expect(plusBox.x + plusBox.width).toBeLessThanOrEqual(moreBox.x + 1);
-  expect(barBox.x + barBox.width - (moreBox.x + moreBox.width)).toBeLessThan(16);
+  expect(barBox.x + barBox.width - (plusBox.x + plusBox.width)).toBeLessThan(16);
   await expect(back).toHaveCount(0);
   const workspace = ((await name.textContent()) ?? '').trim();
   const openWorkspace = menu.locator('[data-testid^="workspace:"]').filter({ hasText: workspace }).first();
@@ -308,8 +311,8 @@ test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'
   await expect(page.getByTestId('sidebar-hide')).toBeVisible();
   await expect(page.getByTestId('sidebar-settings')).toHaveCount(0);
 
-  // ＋'s menu is for making: no Settings in it.
-  await page.getByTestId('new-menu-more').click();
+  // ＋'s menu, at the view's name (0568), is for making: no Settings in it.
+  await page.getByTestId('sidebar-views').click();
   await expect(page.getByTestId('context:new-file')).toBeVisible();
   await expect(page.getByTestId('context:settings')).toHaveCount(0);
   await page.keyboard.press('Escape');

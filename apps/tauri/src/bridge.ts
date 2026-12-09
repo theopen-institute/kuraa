@@ -100,8 +100,8 @@ if (FRAME) {
     if (document.getElementById('kuraa-window-strip')) return;
     const style = document.createElement('style');
     style.textContent = [
-      'html:not([data-window-row]) { box-sizing: border-box; border-top: 28px solid transparent; }',
-      '#kuraa-window-strip { position: fixed; top: 0; left: 0; right: 0; height: 28px; z-index: 2147483647; }',
+      'html:not([data-window-row]) { box-sizing: border-box; border-top: 44px solid transparent; }',
+      '#kuraa-window-strip { position: fixed; top: 0; left: 0; right: 0; height: 44px; z-index: 2147483647; }',
       'html[data-window-row] #kuraa-window-strip { display: none; }',
     ].join('\n');
     const el = document.createElement('div');

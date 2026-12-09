@@ -213,7 +213,8 @@ person [create | export | import | recovery [saved] | recover <recovery key> | r
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
 email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
-workspace is. Adding a device of yours takes them to it. The desktop app and `pnpm
+workspace is. `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
+([0579](../decisions/0579-your-folder-opened-by-you-alone.md)). Adding a device of yours takes them to it. The desktop app and `pnpm
 host` keep it, one process at a time; another started meanwhile reads it as that one keeps it, changing nothing, until it
 can take it ([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)). `pnpm dev` only ever reads it, so your
 workspaces on your other computers are offered there and your settings shown, a change made there staying in that

@@ -33,7 +33,8 @@ Read, it is never changed: each change refused (409, *kept by another Kuraa on t
 taken from another computer (`join`); none founded; no settings key made (your workspaces' entries opened with the keys
 this computer has: `ensureSealKey` not called); what this computer holds not noted in it; the credentials sealed in it
 not taken in nor sealed (`youCredentials` only where it is kept); your identity not renamed from it; your personal
-backups not run from it. Read: your settings, your workspaces on your other computers and where they are, your themes,
+backups not run from it; a workspace not deleted from there (your other computers could not be told), as where it is
+not kept. Read: your settings, your workspaces on your other computers and where they are, your themes,
 your backups (to copy a workspace from one).
 
 ### `pnpm dev` only reads it

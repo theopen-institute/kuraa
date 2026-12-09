@@ -217,6 +217,26 @@ describe('a feature’s credential in a seat (0427 §5: `seat: true`)', () => {
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/key', secret: 'k' }) })).status).toBe(404);
   });
 
+  it('keeps, in a seat, one your computers share as your browser opened it, unchecked; only one it keeps, and only in a seat (0587)', async () => {
+    running = await startHost({ dir, managePerson: false, seatCredentials: { folder: seat }, seatSees: async () => ({ credentials: ['features.keyed/pairing', 'features.keyed/key'] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
+    const copied = (name: string, v: unknown) => api('/api/credentials/copied', { method: 'POST', body: JSON.stringify({ name, ...(v as object) }) });
+    // As your computers share it: what the feature's check made of it, kept as it is (not `paired-paired-7`).
+    const r = await copied('features.keyed/pairing', { credential: 'paired-7', account: { name: 'ana', other: 1 } });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ name: 'features.keyed/pairing', account: { name: 'ana' }, seat: { here: true, onComputers: true } });
+    expect(readFileSync(join(seat, 'features.keyed', 'pairing.json'), 'utf8')).toContain('paired-7');
+    expect(await (await api('/api/features/keyed/given')).json()).toEqual({ pairing: 'paired-7', key: null });
+    // One the seat does not keep: not here, however it is given; one not as your computers share it: refused.
+    expect((await copied('features.keyed/key', { credential: 'k', account: { name: 'ana' } })).status).toBe(404);
+    expect((await copied('features.keyed/pairing', { credential: 'paired-8', account: { nom: 'ana' } })).status).toBe(400);
+    expect((await copied('features.keyed/pairing', { credential: '', account: { name: 'ana' } })).status).toBe(400);
+  });
+
+  it('copies none where it is no seat: your computers share theirs themselves (0587)', async () => {
+    running = await startHost({ dir, managePerson: false, seatCredentials: { folder: seat }, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
+    expect((await api('/api/credentials/copied', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/pairing', credential: 'paired-7', account: { name: 'ana' } }) })).status).toBe(404);
+  });
+
   it('says so in a seat that keeps none of them (0539)', async () => {
     running = await startHost({ dir, managePerson: false, seatSees: async () => ({ credentials: [] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
     const listed = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string; seat?: unknown }[] };

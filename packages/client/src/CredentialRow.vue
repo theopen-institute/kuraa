@@ -11,6 +11,7 @@ import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { S } from './strings.js';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
+import { opensHere, sharedCredential } from './openedYours.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -47,6 +48,16 @@ async function keep() {
   if (!s) return;
   await act('keep', () => props.api.keepCredential(shown.value.name, s, user.value.trim() || undefined));
   if (!error.value) secret.value = '';
+}
+
+/** In a browser signed in to a server (0587): the one your computers share opened here, and kept by the seat. */
+async function copy() {
+  if (!(await askConfirm(S.credentials.copyAsk(shown.value.site ?? shown.value.componentLabel, shown.value.credential.label), S.credentials.copy))) return;
+  await act('copy', async () => {
+    const shared = await sharedCredential(shown.value.name);
+    if (!shared) throw new Error(S.credentials.copyNone);
+    return props.api.copyCredential(shown.value.name, shared);
+  });
 }
 
 async function remove() {
@@ -89,6 +100,11 @@ async function remove() {
         <p v-else-if="shown.seat" class="muted components-note" data-testid="credential-share-not-here">{{ shown.seat.onComputers ? S.credentials.shareNotHereBoth : S.credentials.shareNotHere }}</p>
       </template>
       <template v-else>
+        <!-- Your computers share one (0587): opened in this browser, with your passkey, and kept here as one typed here. -->
+        <template v-if="shown.seat?.onComputers && opensHere()">
+          <p class="pref-note" data-testid="credential-copy-about">{{ S.credentials.copyAbout }}</p>
+          <button type="button" :disabled="!!busy" data-testid="credential-copy" @click="copy">{{ busy === 'copy' ? S.credentials.copying : S.credentials.copy }}</button>
+        </template>
         <p v-if="shown.credential.reach" class="pref-note" data-testid="credential-reach">{{ shown.credential.reach }}</p>
         <form class="person-row" @submit.prevent="keep">
           <input

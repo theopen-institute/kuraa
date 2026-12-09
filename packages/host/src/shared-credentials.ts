@@ -55,7 +55,7 @@ export interface Sharing {
   why: string | null;
 }
 
-const isTravelled = (v: unknown): v is { credential: string; account: { name: string } } =>
+export const isTravelled = (v: unknown): v is { credential: string; account: { name: string } } =>
   !!v && typeof v === 'object' && typeof (v as { credential?: unknown }).credential === 'string' && !!(v as { account?: unknown }).account && typeof (v as { account: { name?: unknown } }).account.name === 'string';
 
 const storeOf = (host: Host): CredentialStore | null => host.options.youCredentials?.() ?? null;

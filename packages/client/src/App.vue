@@ -915,7 +915,7 @@ onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
 // In a browser signed in to a server, your settings' sealed part opened here (0583), by its present key's box.
 {
   const signed = props.shell.signedIn;
-  useYoursOpener(signed?.presentBox && signed.openSettingsKey ? { presentBox: signed.presentBox, openSettingsKey: signed.openSettingsKey } : null);
+  useYoursOpener(signed?.presentBox && signed.openSettingsKey ? { presentBox: signed.presentBox, openSettingsKey: signed.openSettingsKey, hub: () => hubApi.value } : null);
 }
 // Only read there (0582): your themes stay this browser's, as where your settings are not kept.
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {

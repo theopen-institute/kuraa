@@ -3017,7 +3017,8 @@ export class Hub {
     // the names of your workspaces it opened, listed here as your computers' answer is.
     if (route === 'GET /hub/api/you/sealed') {
       this.maySeat();
-      const sealed = await this.you?.forBrowsers(this.o.peers?.present?.signer.keys ?? []);
+      // A credential your computers share, by its name, for your browser to open and give this seat to keep (0587).
+      const sealed = await this.you?.forBrowsers(this.o.peers?.present?.signer.keys ?? [], url.searchParams.get('credential') ?? undefined);
       if (!sealed) return send(res, 404, { error: 'Your settings are not kept by this host' });
       // What it holds that you are in, for your browser to seal into your settings as a computer of yours does its own.
       const holding = (await this.heldHere()).filter((h) => h.inside).map(({ inside: _inside, ...h }) => h);

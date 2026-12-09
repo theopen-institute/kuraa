@@ -9,7 +9,7 @@ import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
-import { openedEntry } from './openedYours.js';
+import { noteHereQuietly, openedEntry } from './openedYours.js';
 
 export interface WorkspaceActionsContext {
   hubApi: Readonly<Ref<HubApi>>;
@@ -124,6 +124,8 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     leaveWorkspace();
     await ctx.loadHub(w.id);
     notice.value = { kind: 'info', text: w.peers ? S.app.joined(w.name) : S.app.made(w.name) };
+    // In a browser signed in to a server: said in your settings for your computers to offer (0583), where the key is open.
+    void noteHereQuietly(ctx.hubApi.value).catch(() => undefined);
   }
 
   /**

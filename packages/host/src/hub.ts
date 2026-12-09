@@ -3015,7 +3015,25 @@ export class Hub {
       this.maySeat();
       const sealed = await this.you?.forBrowsers(this.o.peers?.present?.signer.keys ?? []);
       if (!sealed) return send(res, 404, { error: 'Your settings are not kept by this host' });
-      return send(res, 200, { ...sealed, held: [...(await this.heldWorkspaceIds())] });
+      // What it holds that you are in, for your browser to seal into your settings as a computer of yours does its own.
+      const holding = (await this.heldHere()).filter((h) => h.inside).map(({ inside: _inside, ...h }) => h);
+      return send(res, 200, { ...sealed, held: [...(await this.heldWorkspaceIds())], holding });
+    }
+    // What your browser sealed of the workspaces held here (0583): written into your settings, unopened, only for a
+    // workspace held here and this seat as its holder, so a page says nothing of any other.
+    if (route === 'POST /hub/api/yours/noted') {
+      this.maySeat();
+      const b = await readBody(req);
+      const holding = new Map((await this.heldHere()).filter((h) => h.inside).map((h) => [h.workspace.id, h.key]));
+      const sealedText = (v: unknown, most: number): v is string => typeof v === 'string' && v.length <= most && /^v2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/.test(v);
+      const workspaces = b.workspaces && typeof b.workspaces === 'object' && !Array.isArray(b.workspaces) ? Object.entries(b.workspaces as Record<string, unknown>) : null;
+      const holders = Array.isArray(b.holders) ? (b.holders as { id?: unknown; key?: unknown; sealed?: unknown }[]) : null;
+      if (!workspaces || !holders || workspaces.length > 2000 || holders.length > 2000) throw new HttpError(400, 'What to say of the workspaces held here: workspaces (sealed, by id) and holders (id, key, sealed)');
+      for (const [id, v] of workspaces) if (!holding.has(id) || !sealedText(v, 1024 * 1024)) throw new HttpError(400, 'That is not a workspace held here, sealed');
+      for (const h of holders) if (typeof h?.id !== 'string' || holding.get(h.id) !== h.key || !sealedText(h.sealed, 4096)) throw new HttpError(400, 'That is not this seat in a workspace held here, sealed');
+      if (!this.you) return send(res, 404, { error: 'Your settings are not kept by this host' });
+      await this.you.changeWorkspaces({ workspaces: Object.fromEntries(workspaces) as Record<string, string>, holders: holders.map((h) => ({ id: h.id as string, key: h.key as string, sealed: h.sealed as string })) });
+      return send(res, 200, { ok: true });
     }
     if (route === 'POST /hub/api/you/box') {
       this.maySeat();

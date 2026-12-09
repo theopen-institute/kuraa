@@ -54,6 +54,17 @@ opening the key.
 - **Never kept**: the settings key and the entries are in the page's memory while it is open; the passkey opens the
   key again (0174: for five minutes after).
 
+### What the seat holds, said in your settings by the browser
+
+A seat makes no workspace (servers start seats with `create: false`), but it holds those copied to it and those joined
+there by a link, and these were in no list of yours: the seat cannot seal an entry. Now the page does. Each time it
+opens the key, and quietly after a workspace is added on the seat (only if the passkey has opened it in the last five
+minutes; it is never asked for this), it seals an entry for each workspace the seat holds that your settings lack or
+list otherwise (`GET /hub/api/you/sealed`'s `holding`), and the seat as its holder, said again after a day, and gives
+them to the seat (`POST /hub/api/yours/noted`). The seat writes them in your settings only for a workspace it holds,
+and only itself as the holder; a workspace marked deleted (0545) is left as it is. Your computers then offer it as any
+other, held by the seat (0376, 0467).
+
 ### What it does not change
 
 - **No server opens anything sealed** (0206, 0454, 0539): the seat holds the settings key only sealed to your
@@ -66,6 +77,4 @@ opening the key.
 
 ## Not decided
 
-- A workspace made on a seat listed in your settings by the browser (which now could seal its entry), so your computers
-  offer it.
 - Whether a server may use your shared credentials while you are signed in to it, and how you would say so.

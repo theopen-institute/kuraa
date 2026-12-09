@@ -122,6 +122,11 @@ export interface SealedForBrowser {
   workspaces: Record<string, { sealed: string | null; holders: { key: string; sealed: string | null; at: number }[] }>;
   /** The workspaces the seat holds, by their own ids. */
   held: string[];
+  /**
+   * The workspaces the seat holds that you are in, as your computers say theirs in your settings (0583): each one's
+   * entry (what it is copied by, and its name), the seat's device key and name in it, and its signing key.
+   */
+  holding: { workspace: { id: string }; name: string; key: string; device: string; signer?: string }[];
 }
 
 /** Your workspaces offered here, with how far this device has heard from your others (0461). */
@@ -463,6 +468,10 @@ export class HubApi extends HostApi {
   /** This browser's box key said in your settings (0583), signed by its present key, for your computers to seal to. */
   async sayBox(said: { key: string; box: string; proof: string }): Promise<void> {
     await this.json('/hub/api/you/box', { method: 'POST', body: JSON.stringify(said) });
+  }
+  /** What this browser sealed of the workspaces its seat holds (0583), for the seat to say in your settings, as a computer of yours says its own. */
+  async noteHeld(change: { workspaces: Record<string, string>; holders: { id: string; key: string; sealed: string }[] }): Promise<void> {
+    await this.json('/hub/api/yours/noted', { method: 'POST', body: JSON.stringify(change) });
   }
   /** Your workspaces as this browser opened them (0583), by name and where: listed by the seat, as your computers' answer is. */
   async giveOpened(workspaces: YourWorkspace[]): Promise<YoursNow> {

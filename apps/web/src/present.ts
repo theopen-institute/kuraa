@@ -79,14 +79,19 @@ export async function signPresentQuietly(messages: Record<string, string>): Prom
   return { key: key.publicKey, signature: await sign(unhex(message), key) };
 }
 
-/** This browser's box key (0583), made from its present key, as your settings are to say it: opened by the passkey. */
-export async function presentBox(): Promise<{ key: string; box: string; proof: string }> {
-  return boxSaid((await presentKey())!);
+/**
+ * This browser's box key (0583), made from its present key, as your settings are to say it: opened by the passkey;
+ * `quiet`, only where no passkey is needed for it (null where it is).
+ */
+export async function presentBox(quiet = false): Promise<{ key: string; box: string; proof: string } | null> {
+  const key = await presentKey(quiet);
+  return key && boxSaid(key);
 }
 
-/** Your settings key as your computers sealed it to this browser's box (0583), hex; null where none sealed opens here. */
-export async function openSettingsKey(sealedFor: Record<string, string>): Promise<string | null> {
-  const key = (await presentKey())!;
+/** Your settings key as your computers sealed it to this browser's box (0583), hex; null where none sealed opens here (or, `quiet`, a passkey is needed). */
+export async function openSettingsKey(sealedFor: Record<string, string>, quiet = false): Promise<string | null> {
+  const key = await presentKey(quiet);
+  if (!key) return null;
   const sealed = sealedFor[key.publicKey];
   const opened = sealed ? openSealedTo(boxOf(key), sealed) : null;
   return opened?.length === 32 ? hex(opened) : null;

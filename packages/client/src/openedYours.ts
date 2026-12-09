@@ -4,12 +4,17 @@
 // the page opens the key, then the list, here. The seat is given only the names and where each is, to list as it
 // lists your computers' answer (0467); and, as you copy one, that one's entry. Where nothing is sealed to this browser
 // yet (no computer of yours has been on since it said its box), your computers are asked, as before.
+//
+// And the other way: the workspaces the seat holds (made there, or copied there), sealed here with the key as a computer
+// of yours seals what it holds (the host's `noting`), for the seat to say in your settings, which it cannot open; so
+// your computers offer a workspace made in a browser. As the list is opened here, and quietly (no passkey asked) as a
+// workspace is added here.
 import type { HubApi, SealedForBrowser, YourWorkspace, YoursNow } from './hubApi.js';
 
 /** What opens your settings' sealed part in this browser: the shell's (the web page's present key). */
 export interface YoursOpener {
-  presentBox(): Promise<{ key: string; box: string; proof: string }>;
-  openSettingsKey(sealedFor: Record<string, string>): Promise<string | null>;
+  presentBox(quiet?: boolean): Promise<{ key: string; box: string; proof: string } | null>;
+  openSettingsKey(sealedFor: Record<string, string>, quiet?: boolean): Promise<string | null>;
 }
 
 let opener: YoursOpener | null = null;
@@ -38,8 +43,49 @@ export async function unsealSetting(key: CryptoKey, text: string, name: string):
   }
 }
 
+const base64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** `value` sealed as `name` with the settings key, as the host's sealing.ts seals it (`v2.<iv>.<tag>.<sealed>`). */
+export async function sealSetting(key: CryptoKey, value: unknown, name: string): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const out = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8(name) }, key, utf8(JSON.stringify(value))));
+  return ['v2', base64url(iv), base64url(out.subarray(out.length - 16)), base64url(out.subarray(0, out.length - 16))].join('.');
+}
+
 /** The settings key, as WebCrypto takes it. */
-export const settingsKey = (hexKey: string): Promise<CryptoKey> => crypto.subtle.importKey('raw', fromHex(hexKey), 'AES-GCM', false, ['decrypt']);
+export const settingsKey = (hexKey: string): Promise<CryptoKey> => crypto.subtle.importKey('raw', fromHex(hexKey), 'AES-GCM', false, ['encrypt', 'decrypt']);
+
+/** How often a holder says again that it holds a workspace (0464): once a day. */
+const HOLDER_REFRESH_MS = 24 * 60 * 60 * 1000;
+
+/** The same workspace, as far as a copy goes (the host's `sameEntry`): its records are sealed again only as the rest changes. */
+const sameEntry = (a: { workspace: Record<string, unknown>; name: string }, b: { workspace: Record<string, unknown>; name: string }) =>
+  a.name === b.name && (['secret', 'branch', 'genesis', 'forkedFrom'] as const).every((k) => a.workspace[k] === b.workspace[k]);
+
+/**
+ * What to say in your settings of the workspaces the seat holds (`holding`), sealed with the settings key: an entry
+ * where there is none or it differs, and the seat as a holder where it is not yet, differs, or said so a day ago; none
+ * for one your settings say was deleted (0545). Null where all is said. As the host's `noting`, for a seat: one you are
+ * out of is left to your computers to mark.
+ */
+export async function noting(key: CryptoKey, stored: SealedForBrowser['workspaces'], holding: SealedForBrowser['holding'], now = Date.now()): Promise<{ workspaces: Record<string, string>; holders: { id: string; key: string; sealed: string }[] } | null> {
+  const workspaces: Record<string, string> = {};
+  const holders: { id: string; key: string; sealed: string }[] = [];
+  for (const h of holding) {
+    const id = h.workspace.id;
+    const s = stored[id];
+    const entry = s?.sealed ? ((await unsealSetting(key, s.sealed, `workspace:${id}`)) as { deleted?: unknown } | null) : null;
+    if (entry && typeof entry.deleted === 'number') continue;
+    const mine = { workspace: h.workspace as Record<string, unknown>, name: h.name };
+    if (!isWorkspace(entry, id) || !sameEntry(entry as never, mine)) workspaces[id] = await sealSetting(key, { workspace: h.workspace, name: h.name }, `workspace:${id}`);
+    const was = s?.holders.find((x) => x.key === h.key);
+    const says = was?.sealed ? ((await unsealSetting(key, was.sealed, `holder:${id}/${h.key}`)) as { name?: unknown; signer?: unknown } | null) : null;
+    if (!was || !says || says.name !== h.device || (says.signer ?? undefined) !== h.signer || now - was.at >= HOLDER_REFRESH_MS) {
+      holders.push({ id, key: h.key, sealed: await sealSetting(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) }, `holder:${id}/${h.key}`) });
+    }
+  }
+  return Object.keys(workspaces).length || holders.length ? { workspaces, holders } : null;
+}
 
 /** A workspace opened here: as offered, and what the seat copies it by (its entry, and your computers holding it, the latest first). */
 export interface OpenedYours extends YourWorkspace {
@@ -80,10 +126,10 @@ export async function openYours(key: CryptoKey, stored: SealedForBrowser['worksp
 }
 
 /** The workspaces last opened here, by id: what each is copied by, given the seat only as it is copied. */
-const opened = new Map<string, OpenedYours['entry']>();
+const openedEntries = new Map<string, OpenedYours['entry']>();
 
 /** What a workspace opened here is copied by, if it was. */
-export const openedEntry = (id: string): OpenedYours['entry'] | undefined => opened.get(id);
+export const openedEntry = (id: string): OpenedYours['entry'] | undefined => openedEntries.get(id);
 
 /**
  * Your workspaces opened in this browser and listed by its seat (0583): this browser's box key said in your settings
@@ -91,17 +137,41 @@ export const openedEntry = (id: string): OpenedYours['entry'] | undefined => ope
  * yet, or no opener is here: your computers are to be asked, as before.
  */
 export async function openYoursHere(h: HubApi): Promise<YoursNow | null> {
+  const opened = await openHere(h, false);
+  if (!opened) return null;
+  const list = await openYours(opened.key, opened.sealed.workspaces, opened.sealed.held);
+  openedEntries.clear();
+  for (const w of list) openedEntries.set(w.id, w.entry);
+  return h.giveOpened(list);
+}
+
+/**
+ * The settings key opened here, with what the seat gave (its box key said first where it is not yet), and what the
+ * seat holds said in your settings where it is not yet (`noting`). `quiet`: only where no passkey is needed for it.
+ * Null where nothing is sealed to this browser yet, no opener is here, or (quiet) a passkey would be needed.
+ */
+async function openHere(h: HubApi, quiet: boolean): Promise<{ key: CryptoKey; sealed: SealedForBrowser } | null> {
   const o = opener;
   if (!o) return null;
   const sealed = await h.youSealed();
-  const said = await o.presentBox();
+  const said = await o.presentBox(quiet);
+  if (!said) return null;
   if (sealed.boxes[said.key] !== said.box) await h.sayBox(said);
   const mine = sealed.sealedFor[said.key];
   if (!sealed.current || !mine || mine.id !== sealed.current) return null;
-  const hexKey = await o.openSettingsKey({ [said.key]: mine.sealed });
+  const hexKey = await o.openSettingsKey({ [said.key]: mine.sealed }, quiet);
   if (!hexKey) return null;
-  const list = await openYours(await settingsKey(hexKey), sealed.workspaces, sealed.held);
-  opened.clear();
-  for (const w of list) opened.set(w.id, w.entry);
-  return h.giveOpened(list);
+  const key = await settingsKey(hexKey);
+  const change = await noting(key, sealed.workspaces, sealed.holding);
+  if (change) await h.noteHeld(change);
+  return { key, sealed };
+}
+
+/**
+ * The workspaces this seat holds said in your settings (0583), as a workspace is added here: only where your passkey
+ * opened this browser's key lately (founding or copying it asked for it), so nothing more is asked of you. Else they
+ * are said as you next open your workspaces here.
+ */
+export async function noteHereQuietly(h: HubApi): Promise<void> {
+  await openHere(h, true);
 }

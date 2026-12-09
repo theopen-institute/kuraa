@@ -454,6 +454,13 @@ Typing # in a document of the project offers only the project's codes, and a new
 The dashboard's **Concepts** line lists them, each with how many passages it codes (click for Retrieve) and its concept
 map; a code with passages and no concept map is a next step, *Write a concept map*, which makes one that explains it.
 
+Tags written in the text, as notes brought in from Notion or Obsidian often have them (a line of nothing but tags:
+`#longing`, `#coping_strategy #Rahar Presence`), are recognised in any document while Coding is on, and nothing is
+changed: each is marked where it is, and over the text, with the document's codes, **Tags in the text** names them with
+**Make them codes**. That codes the document as a whole with each (the code of its name, `_` read as a space and case
+aside, or a new one, among the project's codes in a Kuraa Khaani project) and takes the lines of tags out of the text;
+Undo puts them back ([0584](../decisions/0584-tags-in-the-text-made-codes.md)).
+
 ## The sidebar and files
 
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,

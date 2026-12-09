@@ -43,3 +43,11 @@
 .coding-shown-begin { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border, #ddd); border-radius: 999px; background: var(--surface, #fff); padding: 3px 10px; font: 12px var(--font, system-ui); color: var(--muted, #666); cursor: pointer; box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
 .coding-shown-begin:hover, .coding-shown-begin:focus-visible { color: inherit; border-color: var(--muted, #888); }
 .coding-shown-row .coding-top-code { box-shadow: 0 1px 4px rgb(0 0 0 / 0.12); }
+/* Tags written in the text (0584): marked quietly where they are, and named over the title with Make them codes. */
+.coding-hashtag { color: var(--muted, #666); background: color-mix(in srgb, var(--muted, #888) 10%, transparent); border-radius: 4px; padding: 0 2px; }
+.coding-top-tags { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.coding-top-tag { all: unset; cursor: pointer; padding: 1px 8px; border-radius: 999px; border: 1px dashed var(--border, #ccc); color: var(--muted, #666); font: 12.5px/1.6 var(--font, system-ui); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coding-top-tag:hover, .coding-top-tag:focus-visible { color: var(--text, inherit); border-color: var(--muted, #888); }
+.coding-top-make { cursor: pointer; padding: 1px 10px; border-radius: 999px; border: 1px solid var(--accent, #c08a00); background: none; color: var(--accent, #c08a00); font: 600 12.5px/1.6 var(--font, system-ui); }
+.coding-top-make:hover, .coding-top-make:focus-visible { background: color-mix(in srgb, var(--accent, #c08a00) 12%, transparent); }
+.coding-top-make:disabled { opacity: 0.6; cursor: default; }

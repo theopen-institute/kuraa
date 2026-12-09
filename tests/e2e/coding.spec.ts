@@ -201,3 +201,63 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
   await api(`/api/files?path=${encodeURIComponent(other)}`, { method: 'DELETE' });
 });
+
+test('#tags written in the text made codes of the document as a whole, when asked (0584)', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const path = `tagged-${run}.md`;
+  // Tags of names this run alone has: one already a code, written otherwise (Self-Care-…, #self_care_…).
+  const TEXT = `# Visit\n\nShe smiled when I came.\n\n#longing_${run}\n\nShe spoke of her grandson.\n\n#self_care_${run} #Rahar Presence ${run}\n`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: TEXT }) })).status).toBe(201);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  await openComponents(page);
+  if (!(await page.getByTestId('feature-annotations').isChecked())) await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');
+  if (!(await page.getByTestId('feature-coding').isChecked())) await settingsSave(page, 'feature-coding', true, '/api/features/coding');
+  await page.getByTestId('settings-close').click();
+  await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
+  expect((await api('/api/features/coding/codebook', { method: 'POST', body: JSON.stringify({ op: 'add', label: `Self-Care-${run}` }) })).status).toBe(200);
+
+  // Recognised, and nothing changed: each tag marked in the text, the tags named over it with Make them codes.
+  await expect(editor.locator('.coding-hashtag')).toHaveText([`#longing_${run}`, `#self_care_${run}`, `#Rahar Presence ${run}`]);
+  const row = editor.getByTestId('document-tags');
+  await expect(row.getByTestId('document-tag')).toHaveText([`#longing ${run}`, `#self care ${run}`, `#Rahar Presence ${run}`]);
+  expect(readFileSync(join(E2E.dir, path), 'utf8')).toBe(TEXT);
+  expect(codings(path)).toHaveLength(0);
+  const before = codebook().length;
+
+  // Asked: the document coded with each, the code already there given, the two others made; the tags out of the text.
+  await row.getByTestId('document-tags-make').click();
+  const chips = editor.getByTestId('document-annotations').getByTestId('document-code');
+  await expect(chips).toHaveCount(3);
+  await expect(row).toHaveCount(0);
+  await expect(page.getByTestId('notice')).toContainText('The document is coded with 3 codes from its tags, and the tags are out of the text (Undo puts them back).');
+  await expect(editor.locator('.coding-hashtag')).toHaveCount(0);
+  await expect(editor.locator('p', { hasText: 'grandson' })).toBeVisible();
+  await expect.poll(() => codings(path).length).toBe(3);
+  expect(codings(path).every((c) => (c.target as unknown) === `../${path}`)).toBe(true);
+  expect(codebook().length).toBe(before + 2);
+  expect(codebook().map((c) => c.prefLabel)).toEqual(expect.arrayContaining([`Self-Care-${run}`, `longing ${run}`, `Rahar Presence ${run}`]));
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8')).not.toContain('#longing');
+  expect(readFileSync(join(E2E.dir, path), 'utf8')).not.toContain('Rahar');
+  expect(readFileSync(join(E2E.dir, path), 'utf8')).toContain('She spoke of her grandson.');
+
+  // Undo puts the tags back in the text; the codes stay given, and are not given twice when made codes again.
+  await editor.locator('p', { hasText: 'grandson' }).click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(editor.locator('.coding-hashtag')).toHaveCount(3);
+  await editor.getByTestId('document-tags-make').click();
+  await expect(editor.locator('.coding-hashtag')).toHaveCount(0);
+  await expect(chips).toHaveCount(3);
+  expect(codings(path)).toHaveLength(3);
+  expect(codebook().length).toBe(before + 2);
+  await openComponents(page);
+  await settingsSave(page, 'feature-coding', false, '/api/features/coding');
+  await settingsSave(page, 'feature-annotations', false, '/api/features/annotations');
+  await page.getByTestId('settings-close').click();
+  expect(errors).toEqual([]);
+  await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});

@@ -393,7 +393,7 @@ concept map's arguments). Turn it on in Settings › Components, then right-clic
 
 A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
-**Khaani** dashboard: first its **Next steps** (an observation with no field memo, a reading response with no
+**Khaani** dashboard, and only as that (no corkboard, outline or text): first its **Next steps** (an observation with no field memo, a reading response with no
 literature memo or no `source:`, a concept map's argument with no theory memo, its sections left empty, and the plans
 under its Next steps not yet ticked), each with a button that does it; then its three lines of work, *Field*,
 *Reading* and *Theory*, a card for each document with what it was written from and what has been written from it. A

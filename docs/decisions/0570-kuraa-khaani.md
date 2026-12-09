@@ -64,8 +64,9 @@ anywhere in the folder, in folders inside it too, whose header names a kind. The
 kind are put, folders inside the project's (`folders:`; unsaid, *Observations*, *Field memos*, *Reading responses*,
 *Literature memos*, *Concept maps*, *Theory memos*); what else it says is kept as written.
 
-**The dashboard is the project's folder view** (`khaani:dashboard`), shown first for a project's folder, the corkboard
-and the others still offered beside it:
+**The dashboard is the project's folder view** (`khaani:dashboard`), the only one for a project's folder, as a set's
+list is for a set (0164): no corkboard, outline or text beside it (*revised* the same day; the owner: *"when selecting
+a Khaani, don't show the corkboard/text/outline modes"*):
 
 - **Next steps**, at the top, each with what does it: an observation no field memo is written from (*Write a field
   memo*), a reading response no literature memo is (*Write a literature memo*) or that says nothing of its `source`

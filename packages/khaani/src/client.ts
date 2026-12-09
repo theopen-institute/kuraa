@@ -1,5 +1,5 @@
 // Kuraa Khaani's page part (0570): a project's folder marked in the file tree and shown, when clicked, as its dashboard
-// (a folder view offered for projects, and first for them, the others still offered); a folder made a project, or an
+// (a folder view offered for projects, and the only one for them: no corkboard, outline or text); a folder made a project, or an
 // ordinary folder again, from its menu. Each a contribution to its point (0417 §3).
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Vue) and its own files (yaml
@@ -30,6 +30,8 @@ export const khaaniPage = definePage('khaani', (ctx) => {
         label: S.dashboard,
         offers: (folder) => projects.value.has(folder),
         first: (folder) => projects.value.has(folder),
+        // A project is its dashboard (as a set is its list, 0164): not a corkboard, an outline or one text too.
+        only: (folder) => projects.value.has(folder),
         mount(element, tab) {
           const app = createApp(Dashboard, { ctx, tab });
           app.mount(element);

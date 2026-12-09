@@ -1450,6 +1450,12 @@ export const S = {
     notOnServer: (feature: string) => `Not available while signed in to a server: it is kept sealed in your settings, for your computers alone, so this server cannot read it, and ${feature} here goes without it. Add or change it in the Kuraa app on one of your computers.`,
     shareNotHere: 'Kept for this server only. Sharing with your computers is not available while signed in to a server: use the Kuraa app on one of them.',
     shareNotHereBoth: 'Kept for this server only. Your computers share one of their own, sealed so this server cannot read it; sharing is not available while signed in to a server.',
+    /** In a browser signed in to a server (0587): the one your computers share, opened here and kept for this server. */
+    copy: 'Copy from your computers',
+    copying: 'Copying…',
+    copyAbout: 'Your computers share one: copy it here instead of adding it again.',
+    copyAsk: (what: string, credential: string) => `Copy your ${what} ${lowered(credential)} from your computers to this server? It is kept here for this server only, where whoever runs the server can read it, as one you add here is. Your computers keep theirs.`,
+    copyNone: 'Your computers’ one could not be opened in this browser: none of them has been on since you signed in here. Open the Kuraa app on one of them, then try again, or add one here.',
   },
 
   /** A key or a pairing on all your computers (0206). */

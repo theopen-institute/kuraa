@@ -5,16 +5,21 @@
 // lists your computers' answer (0467); and, as you copy one, that one's entry. Where nothing is sealed to this browser
 // yet (no computer of yours has been on since it said its box), your computers are asked, as before.
 //
-// And the other way: the workspaces the seat holds (made there, or copied there), sealed here with the key as a computer
-// of yours seals what it holds (the host's `noting`), for the seat to say in your settings, which it cannot open; so
-// your computers offer a workspace made in a browser. As the list is opened here, and quietly (no passkey asked) as a
-// workspace is added here.
+// And the other way: the workspaces the seat holds (joined there by a link, or copied there: a seat makes none), sealed
+// here with the key as a computer of yours seals what it holds (the host's `noting`), for the seat to say in your
+// settings, which it cannot open; so your computers offer them. As the list is opened here, and quietly (no passkey
+// asked) as a workspace is added here.
+//
+// And a credential your computers share (0587), opened here as you ask, for the seat to keep for that server only: as
+// if you had typed it there.
 import type { HubApi, SealedForBrowser, YourWorkspace, YoursNow } from './hubApi.js';
 
-/** What opens your settings' sealed part in this browser: the shell's (the web page's present key). */
+/** What opens your settings' sealed part in this browser: the shell's (the web page's present key), and the seat's hub. */
 export interface YoursOpener {
   presentBox(quiet?: boolean): Promise<{ key: string; box: string; proof: string } | null>;
   openSettingsKey(sealedFor: Record<string, string>, quiet?: boolean): Promise<string | null>;
+  /** The seat's hub, for what is opened outside its list of workspaces (a credential, 0587). */
+  hub?: () => HubApi | null;
 }
 
 let opener: YoursOpener | null = null;
@@ -23,6 +28,9 @@ let opener: YoursOpener | null = null;
 export function useYoursOpener(o: YoursOpener | null): void {
   opener = o;
 }
+
+/** Whether this browser can open your settings' sealed part: signed in to a server, with a key of its person's. */
+export const opensHere = (): boolean => !!opener?.hub;
 
 /** A holder not heard from in a fortnight is left out where another has been (0464). */
 const STALE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -150,10 +158,10 @@ export async function openYoursHere(h: HubApi): Promise<YoursNow | null> {
  * seat holds said in your settings where it is not yet (`noting`). `quiet`: only where no passkey is needed for it.
  * Null where nothing is sealed to this browser yet, no opener is here, or (quiet) a passkey would be needed.
  */
-async function openHere(h: HubApi, quiet: boolean): Promise<{ key: CryptoKey; sealed: SealedForBrowser } | null> {
+async function openHere(h: HubApi, quiet: boolean, credential?: string): Promise<{ key: CryptoKey; sealed: SealedForBrowser } | null> {
   const o = opener;
   if (!o) return null;
-  const sealed = await h.youSealed();
+  const sealed = await h.youSealed(credential);
   const said = await o.presentBox(quiet);
   if (!said) return null;
   if (sealed.boxes[said.key] !== said.box) await h.sayBox(said);
@@ -174,4 +182,18 @@ async function openHere(h: HubApi, quiet: boolean): Promise<{ key: CryptoKey; se
  */
 export async function noteHereQuietly(h: HubApi): Promise<void> {
   await openHere(h, true);
+}
+
+/**
+ * A credential your computers share (0587), opened in this browser with your settings key (asking your passkey, as the
+ * key is opened): what the seat is to keep of it. Null where nothing is sealed to this browser yet, or they share none
+ * that opens.
+ */
+export async function sharedCredential(name: string): Promise<{ credential: string; account: { name: string } } | null> {
+  const h = opener?.hub?.();
+  const opened = h ? await openHere(h, false, name) : null;
+  const sealed = opened?.sealed.credential;
+  if (!opened || !sealed) return null;
+  const v = (await unsealSetting(opened.key, sealed, name)) as { credential?: unknown; account?: { name?: unknown } } | null;
+  return v && typeof v.credential === 'string' && v.account && typeof v.account.name === 'string' ? { credential: v.credential, account: v.account as { name: string } } : null;
 }

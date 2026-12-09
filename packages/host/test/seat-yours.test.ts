@@ -17,7 +17,8 @@ import { forSeat, type YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub, type SeatServer, type SeatServers } from '../src/index.js';
 import { boxMessage } from '../src/settingsKeys.js';
 import { boxOf, openSealedTo } from '../../../apps/web/src/browserBox.js';
-import { noting, openYours, settingsKey } from '../../client/src/openedYours.js';
+import { noting, openYours, settingsKey, unsealSetting } from '../../client/src/openedYours.js';
+import { seal } from '../src/sealing.js';
 import type { SealedForBrowser } from '../../client/src/hubApi.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
@@ -197,6 +198,16 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       const list = await openYours(await settingsKey(Buffer.from(opened).toString('hex')), sealed!.workspaces, sealed!.held);
       expect(list.map(({ name, on }) => ({ name, on }))).toEqual([{ name: 'Grant', on: [expect.any(String)] }]);
 
+      // A credential her computers share (0587): given her browser sealed, by its name only, and opened there.
+      const token = 'online/git.example.org';
+      const shared = { credential: 'tok-1', account: { name: 'ada' } };
+      await laptop.you.changeSealed({ sealed: { [token]: seal(Buffer.from(opened), shared, token) } });
+      let withToken: SealedForBrowser | undefined;
+      await until(async () => !!(withToken = (await s.call<SealedForBrowser>(`/hub/api/you/sealed?credential=${encodeURIComponent(token)}`)).body).credential, 60_000, 'the seat to hold the token Ada’s computers share');
+      expect(await unsealSetting(await settingsKey(Buffer.from(opened).toString('hex')), withToken!.credential!, token)).toEqual(shared);
+      expect((await s.call<SealedForBrowser>('/hub/api/you/sealed?credential=online%2Fother.example.org')).body.credential).toBeUndefined();
+      expect((await s.call<SealedForBrowser>('/hub/api/you/sealed')).body.credential).toBeUndefined();
+
       // The seat is given the names, and lists them as your computers' answer; copying gives it that one's entry.
       const given = await s.call<{ workspaces: { id: string; name: string }[]; ask: string }>('/hub/api/yours/opened', { method: 'POST', body: JSON.stringify({ workspaces: list.map(({ id, name, on }) => ({ id, name, on })) }) });
       expect(given.body).toMatchObject({ workspaces: [expect.objectContaining({ name: 'Grant' })], ask: 'asked' });
@@ -211,7 +222,7 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
     } finally {
       await s.stop();
     }
-  });
+  }, 180_000);
 
   it('lets your browser say in your settings a workspace joined there by a link, so your laptop offers it (0583)', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
@@ -262,7 +273,7 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
     } finally {
       await s.stop();
     }
-  });
+  }, 180_000);
 
   it('copies several, one after another and two at once, each opened and none left opening', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));

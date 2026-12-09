@@ -14,6 +14,8 @@
 //   DELETE /api/credentials        ?name=: removed, with what its component kept beside it
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
 //                                  component asks first, allowed or not
+//   POST   /api/credentials/copied { name, credential, account }: in a seat, one your computers share, opened by your
+//                                  browser (0587), kept here as one added here is
 import { z } from 'zod';
 import type { Context, Route } from './http.js';
 import { readChecked, send } from './http.js';
@@ -21,7 +23,7 @@ import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { askers, credentialChanged, everyNamed, featureFolder, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
-import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
+import { credentialNamed, isTravelled, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 
 const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your seat on a server for what a seat keeps.';
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
@@ -101,6 +103,8 @@ export const credentialRoutes: Route[] = [
     }
     // A seat (0539): what your computers share, by name, so each credential says whether they have one.
     const shared = host.options.seatSees ? ((await host.options.seatSees().catch(() => null))?.credentials ?? []) : null;
+    // A seat lists too, by site, those your computers share that it does not keep yet (0587: copied from them here).
+    if (shared && !site) for (const n of await everyNamed(host, shared)) if (!list.some((x) => x.name === n.name)) list.push(n);
     const views = [...(await Promise.all(list.map((n) => viewOf(host, n, shared)))), ...(shared ? notInSeat(host, shared) : [])];
     const onServer = inSeat(host) || !!shared;
     send(res, 200, { canConnect: !!host.options.managePerson || inSeat(host), ...(onServer ? { onServer: true } : {}), credentials: views, ...(site ? { forUrl } : {}) });
@@ -136,6 +140,22 @@ export const credentialRoutes: Route[] = [
     // Removed here: off your other computers too, where it was on them (0206).
     await keptChanged(host, n).catch((e: Error) => host.log(`${labelOf(n)}: not taken off your other computers: ${e.message}`));
     send(res, 200, await viewOf(host, n));
+  }),
+
+  // In a seat (0587): one your computers share, opened by your browser with your settings key (the seat never has it),
+  // kept here for this server only, as one added here is: not checked again, as your computers do not check one they
+  // take from each other; never put back in your settings from here.
+  route('POST', '/api/credentials/copied', async ({ host, req, res }) => {
+    if (!host.options.seatSees) throw new HttpError(404, 'Only a browser signed in to a server copies a credential from your computers: here they share it themselves');
+    const b = await readChecked(req, body({ name: given('name'), credential: z.string().min(1).max(64 * 1024), account: z.record(z.string(), z.unknown()) }));
+    const n = credentialNamed(host, b.name);
+    personal(host, n);
+    const v = { credential: b.credential, account: b.account };
+    if (!isTravelled(v) || JSON.stringify(v.account).length > 16 * 1024) throw new HttpError(400, 'That is not a credential as your computers share it');
+    await n.asker.keeper.keep(n.id, v);
+    credentialChanged(n.name);
+    host.log(`${labelOf(n)}: copied from your computers, kept for this server only`);
+    send(res, 200, await viewOf(host, n, (await host.options.seatSees().catch(() => null))?.credentials ?? []));
   }),
 
   route('POST', '/api/credentials/share', async ({ host, req, res }) => {

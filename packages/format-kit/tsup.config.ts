@@ -6,7 +6,7 @@ import { defineConfig } from 'tsup';
 const unpublished = /^@kuraa-writer\/kernel(\/|$)/;
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', host: 'src/host.ts' },
+  entry: { index: 'src/index.ts', host: 'src/host.ts', shapes: 'src/shapes.ts' },
   format: 'esm',
   target: 'es2023',
   platform: 'neutral',

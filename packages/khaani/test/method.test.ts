@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { argumentsOf, bodyFor, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, readConceptMap, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
+import { argumentsOf, bodyFor, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
+import { checkShape } from '@kuraa-writer/format-kit/shapes';
+import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
+import { SHAPES } from '../src/shapes.js';
+
+/** A concept map's body read as the host reads it: through its shape (0586), over Pandoc's tree. */
+const readConceptMap = (body: string) => conceptMapFrom(checkShape(SHAPES['concept-map'], { doc: md.parse(body).doc, semantics: md.semantics!, fields: {} }));
 
 const doc = (o: Partial<KhaaniDocument> & Pick<KhaaniDocument, 'path' | 'kind'>): KhaaniDocument => ({
   title: o.path.replace(/^.*\/|\.md$/g, ''),

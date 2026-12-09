@@ -9,9 +9,11 @@
 //   would then carry (the second core review's §4). A file a schema passes may still be refused; one it refuses
 //   always is.
 // - A workspace's .kuraa/features.json: each feature's `on` and its settings, by its id, as the host reads it.
+// - A shape (0586): what a kind of document must hold, as format-kit's `readShape` takes it, checked there by hand.
 import { FEATURE_ID, SLOTS_KEY, WORKSPACE_SLOTS } from '@kuraa-writer/feature-kit';
 import { FONT_FILE_LIMITS, LEGACY_SIZES, THEME_AXES, THEME_COLOURS, THEME_FONTS, THEME_MARKS, THEME_PATTERNS, THEME_SIZES } from '@kuraa-writer/theme-kit';
 import { LANGUAGE_LIMITS, LANGUAGE_PATTERNS } from '@kuraa-writer/language-kit';
+import { SHAPE_GUARDS, SHAPE_ID } from '@kuraa-writer/format-kit/shapes';
 import { manifestJsonSchema } from './manifest-schema.js';
 
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
@@ -154,6 +156,74 @@ export function workspaceFeaturesJsonSchema(): Record<string, unknown> {
   };
 }
 
+/**
+ * A shape (0586): what a kind of document must hold, as `readShape` (format-kit's shapes) takes it. Its content
+ * expressions are strings the checker reads; a schema can say only that they are strings.
+ */
+export function shapeJsonSchema(): Record<string, unknown> {
+  const expr = { type: 'string', description: 'A content expression: parts and any, paragraph, quote, table, section, item, div, code(lang), list(…), tasklist(…), with ? * + {n,m} | and brackets.' };
+  const level = { type: 'integer', minimum: 1, maximum: 6 };
+  const field = {
+    type: 'object',
+    properties: {
+      type: { type: 'string', pattern: '^(text|number|date|checkbox|select|tags|code|doclinks?(\\s*\\([^)]*\\))?)$', description: 'text, number, date, checkbox, select, tags, code, doclink(shape | …) or doclinks(shape | …).' },
+      required: { type: 'boolean' },
+      label: { type: 'string', description: 'What it is called, for people.' },
+      under: { type: 'boolean', description: 'Shown on the line under the title.' },
+      lines: { enum: ['one', 'many'], description: 'Text: one line, or many.' },
+      length: { type: 'object', properties: { min: { type: 'integer', minimum: 0 }, max: { type: 'integer', minimum: 0 } }, additionalProperties: false, description: 'Text: how many characters, at least and at most.' },
+      min: { type: 'number', description: 'A number’s least value; how many links or tags at least.' },
+      max: { type: 'number', description: 'A number’s most value; how many links or tags at most.' },
+      step: { type: 'number', exclusiveMinimum: 0, description: 'A number’s steps.' },
+      values: { type: 'array', items: { type: ['string', 'number'] }, minItems: 1, description: 'A select’s values.' },
+      id: { type: 'string', description: 'A field in the body: its id, as its span or div has it (`[42]{#age .field}`).' },
+    },
+    required: ['type'],
+    additionalProperties: false,
+  };
+  const part = {
+    type: 'object',
+    description: 'A part: a section (heading), an item, a div, a fixed paragraph, or a field.',
+    properties: {
+      heading: { oneOf: [level, { type: 'string' }, { type: 'object', properties: { level, id: { type: 'string' }, words: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } }, additionalProperties: false }] },
+      item: { type: 'object', properties: { starts: { type: 'string', pattern: '^doclink\\s*\\(' } }, additionalProperties: false },
+      div: { oneOf: [{ type: 'string' }, { type: 'object', properties: { id: { type: 'string' }, class: { type: 'string' } }, additionalProperties: false }] },
+      content: expr,
+      fixed: { const: true },
+      text: { type: 'string', minLength: 1, description: 'A fixed part’s words.' },
+      field: field,
+      'fixed-label': { type: 'string', description: 'The fixed words before a field.' },
+    },
+    additionalProperties: false,
+  };
+  const applies = {
+    oneOf: [
+      { type: 'object', properties: { field: { type: 'string' }, is: { type: ['string', 'number', 'boolean'] } }, required: ['field', 'is'], additionalProperties: false },
+      { type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false },
+      { type: 'object', properties: { type: { type: 'string' } }, required: ['type'], additionalProperties: false },
+    ],
+  };
+  return {
+    $schema: DRAFT,
+    title: 'A Kuraa shape: what a kind of document must hold',
+    type: 'object',
+    properties: {
+      $schema: SCHEMA_KEY,
+      id: { type: 'string', pattern: SHAPE_ID.source, description: 'Its id: lower case letters, digits, dots and dashes.' },
+      version: { type: 'integer', minimum: 1 },
+      name: { type: 'string', description: 'What people call a document of it.' },
+      applies: { oneOf: [applies, { type: 'array', items: applies }], description: 'Which documents have it: a header field’s value, a folder, or a type.' },
+      guard: { enum: [...SHAPE_GUARDS], description: 'How firmly the editor keeps it.' },
+      extends: { type: 'string', description: 'The shape it starts from.' },
+      fields: { type: 'object', additionalProperties: { oneOf: [{ type: 'string' }, field] }, description: 'Its header’s fields, by name.' },
+      body: expr,
+      parts: { type: 'object', additionalProperties: part, description: 'Its named parts.' },
+    },
+    required: ['id'],
+    additionalProperties: false,
+  };
+}
+
 export function jsonSchemas(): Record<string, string> {
   const text = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
   return {
@@ -161,5 +231,6 @@ export function jsonSchemas(): Record<string, string> {
     'theme.schema.json': text(themeJsonSchema()),
     'language-pack.schema.json': text(languagePackJsonSchema()),
     'workspace-features.schema.json': text(workspaceFeaturesJsonSchema()),
+    'shape.schema.json': text(shapeJsonSchema()),
   };
 }

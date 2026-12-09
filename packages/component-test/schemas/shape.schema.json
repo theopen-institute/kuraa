@@ -1,0 +1,405 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A Kuraa shape: what a kind of document must hold",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema, for an editor: ignored by Kuraa."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{0,99}$",
+      "description": "Its id: lower case letters, digits, dots and dashes."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "type": "string",
+      "description": "What people call a document of it."
+    },
+    "applies": {
+      "oneOf": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "is": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                }
+              },
+              "required": [
+                "field",
+                "is"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "folder": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "folder"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "is": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "field",
+                  "is"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "folder": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "folder"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      ],
+      "description": "Which documents have it: a header field’s value, a folder, or a type."
+    },
+    "guard": {
+      "enum": [
+        "none",
+        "headings",
+        "parts",
+        "content"
+      ],
+      "description": "How firmly the editor keeps it."
+    },
+    "extends": {
+      "type": "string",
+      "description": "The shape it starts from."
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "pattern": "^(text|number|date|checkbox|select|tags|code|doclinks?(\\s*\\([^)]*\\))?)$",
+                "description": "text, number, date, checkbox, select, tags, code, doclink(shape | …) or doclinks(shape | …)."
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "label": {
+                "type": "string",
+                "description": "What it is called, for people."
+              },
+              "under": {
+                "type": "boolean",
+                "description": "Shown on the line under the title."
+              },
+              "lines": {
+                "enum": [
+                  "one",
+                  "many"
+                ],
+                "description": "Text: one line, or many."
+              },
+              "length": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Text: how many characters, at least and at most."
+              },
+              "min": {
+                "type": "number",
+                "description": "A number’s least value; how many links or tags at least."
+              },
+              "max": {
+                "type": "number",
+                "description": "A number’s most value; how many links or tags at most."
+              },
+              "step": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "A number’s steps."
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "minItems": 1,
+                "description": "A select’s values."
+              },
+              "id": {
+                "type": "string",
+                "description": "A field in the body: its id, as its span or div has it (`[42]{#age .field}`)."
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "description": "Its header’s fields, by name."
+    },
+    "body": {
+      "type": "string",
+      "description": "A content expression: parts and any, paragraph, quote, table, section, item, div, code(lang), list(…), tasklist(…), with ? * + {n,m} | and brackets."
+    },
+    "parts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "description": "A part: a section (heading), an item, a div, a fixed paragraph, or a field.",
+        "properties": {
+          "heading": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 6
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "item": {
+            "type": "object",
+            "properties": {
+              "starts": {
+                "type": "string",
+                "pattern": "^doclink\\s*\\("
+              }
+            },
+            "additionalProperties": false
+          },
+          "div": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "class": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          },
+          "content": {
+            "type": "string",
+            "description": "A content expression: parts and any, paragraph, quote, table, section, item, div, code(lang), list(…), tasklist(…), with ? * + {n,m} | and brackets."
+          },
+          "fixed": {
+            "const": true
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A fixed part’s words."
+          },
+          "field": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "pattern": "^(text|number|date|checkbox|select|tags|code|doclinks?(\\s*\\([^)]*\\))?)$",
+                "description": "text, number, date, checkbox, select, tags, code, doclink(shape | …) or doclinks(shape | …)."
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "label": {
+                "type": "string",
+                "description": "What it is called, for people."
+              },
+              "under": {
+                "type": "boolean",
+                "description": "Shown on the line under the title."
+              },
+              "lines": {
+                "enum": [
+                  "one",
+                  "many"
+                ],
+                "description": "Text: one line, or many."
+              },
+              "length": {
+                "type": "object",
+                "properties": {
+                  "min": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false,
+                "description": "Text: how many characters, at least and at most."
+              },
+              "min": {
+                "type": "number",
+                "description": "A number’s least value; how many links or tags at least."
+              },
+              "max": {
+                "type": "number",
+                "description": "A number’s most value; how many links or tags at most."
+              },
+              "step": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "A number’s steps."
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "minItems": 1,
+                "description": "A select’s values."
+              },
+              "id": {
+                "type": "string",
+                "description": "A field in the body: its id, as its span or div has it (`[42]{#age .field}`)."
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          },
+          "fixed-label": {
+            "type": "string",
+            "description": "The fixed words before a field."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Its named parts."
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}

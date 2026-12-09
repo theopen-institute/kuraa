@@ -63,6 +63,11 @@
       "host": true
     },
     {
+      "name": "@kuraa-writer/format-kit/shapes",
+      "host": true,
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/prosemirror-kit",
       "page": true
     },

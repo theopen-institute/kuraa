@@ -34,7 +34,7 @@ test('a backup added from its panel is kept in your settings, pushed to, and rem
     await expect(page.getByTestId('file:notes.md')).toBeVisible();
     await openSettings(page);
     await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('tier:you').click();
+    await page.getByTestId('show:you').click();
     // A person's feature (0417 §10), its panel opened from its row.
     await page.getByTestId('open-component-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
@@ -92,7 +92,7 @@ test('removing a backup whose repository Kuraa made asks first, its repository k
     await expect(page.getByTestId('file:notes.md')).toBeVisible();
     await openSettings(page);
     await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('tier:you').click();
+    await page.getByTestId('show:you').click();
     await page.getByTestId('open-component-sync-git').click();
     const kind = page.getByTestId('feature-you-sync-git').getByTestId('sync:sync-git.git');
     const row = kind.getByTestId('sync-target:online-made');

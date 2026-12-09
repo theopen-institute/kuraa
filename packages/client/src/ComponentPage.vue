@@ -33,7 +33,8 @@ export interface PageLine {
 // of the list. What it is and how it stands with others (the feature it is part of, its parts, what it needs and adds
 // to); what keeps it from working; where it is on, one level under another, each with its switch, or who decides it
 // where this person may not (never hidden, never a dash); its settings at each level, and your keys for it; and what
-// this computer holds of it (its downloads, what it gives to running code). Drawn only: SettingsComponents says what.
+// this computer holds of it (its downloads; for Running code, whether code runs and where, 0585 step 3, in the
+// `computer` slot). Drawn only: SettingsComponents says what.
 import type { CredentialView, HostApi, ToolInfo } from './api.js';
 import { S } from './strings.js';
 import ComponentTool from './ComponentTool.vue';
@@ -127,9 +128,11 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       <CredentialRow v-for="c in credentials" :key="c.name" :api="api" :view="c" :can-connect="canConnect" :on-server="onServer" />
     </section>
 
-    <!-- What this computer holds of it: its downloads. -->
-    <section v-if="tools.length" class="settings-part" data-testid="component-tools">
+    <!-- What this computer holds of it: what its owner decides of it (whether code runs, and where: 0585, step 3), its
+         downloads. -->
+    <section v-if="tools.length || $slots.computer" class="settings-part" data-testid="component-tools">
       <h4>{{ S.components.page.thisComputer }}</h4>
+      <slot name="computer" />
       <ComponentTool v-for="t in tools" :key="t.id" :tool="t" :allow-installs="allowInstalls" @action="(a) => emit('tool', t, a)" />
     </section>
   </div>

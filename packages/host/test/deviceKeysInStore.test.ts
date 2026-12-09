@@ -1,0 +1,245 @@
+// This device's own keys in the system's key store (0576): its signing key, its box key and the settings keys, as the
+// identity's key is (0454). In the store under an app, the files keeping the public half and the store's name; moved
+// over from files as first read; never made anew where the store fails to answer; taken out with their files; files
+// alone where there is no app, but read from the store where one is given (pnpm dev on a Mac, 0575).
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import sodium from 'sodium-universal';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { KeyStoreService } from '@kuraa-writer/platform-kit';
+import { useKeyStore } from '../src/credentials.js';
+import { createPerson, deleteKeys, exportPerson, identityUnderApp, keepVouched, personHere, recoverPerson, recoveryLine, requestKey, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { boxFile, boxKeys, ensureSealKey, newSealKey, readSealKey, sealKeyFile, sealKeys } from '../src/sealing.js';
+import { KeyStoreUnavailable } from '../src/storedKeys.js';
+
+/** A stand-in for the system's key store: names to secrets; one that fails to answer (locked) while `locked`. */
+function fakeStore() {
+  const kept = new Map<string, string>();
+  const state = { locked: false, gets: 0 };
+  const store: KeyStoreService = {
+    get: async (name) => {
+      state.gets++;
+      if (state.locked) throw new Error('locked until first unlock');
+      return kept.get(name) ?? null;
+    },
+    set: async (name, secret) => void kept.set(name, secret),
+    remove: async (name) => void kept.delete(name),
+  };
+  return { kept, state, store };
+}
+
+const onFile = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+const hex = (b: Buffer) => b.toString('hex');
+
+describe('this device’s own keys in the key store (0576)', () => {
+  const before = process.env.KURAA_PERSON;
+  let dir = '';
+  let file = '';
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-device-keys-'));
+    file = join(dir, 'person.json');
+    process.env.KURAA_PERSON = file;
+  });
+  afterEach(() => {
+    identityUnderApp(false);
+    useKeyStore(null);
+    process.env.KURAA_PERSON = before;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** Under the device's app, with its key store. */
+  const underApp = (prefix = '') => {
+    const s = fakeStore();
+    useKeyStore(s.store, () => undefined);
+    personHere(file, prefix);
+    identityUnderApp(true, false);
+    return s;
+  };
+
+  it('keeps the secret halves in the store under the app, the files keeping the public halves and the names', async () => {
+    const { kept } = underApp('people/ada/');
+    const signing = await signingKey();
+    expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `people/ada/signing/${hex(signing.publicKey)}` });
+    expect(kept.get(`people/ada/signing/${hex(signing.publicKey)}`)).toBe(hex(signing.secretKey));
+    const box = await boxKeys();
+    expect(onFile(boxFile())).toEqual({ publicKey: hex(box.publicKey), keyStore: `people/ada/box/${hex(box.publicKey)}` });
+    expect(kept.get(`people/ada/box/${hex(box.publicKey)}`)).toBe(hex(box.secretKey));
+    const key = await ensureSealKey();
+    const ring = onFile(sealKeyFile());
+    expect(ring.keyStore).toBe('people/ada/settings-key');
+    expect(JSON.parse(kept.get('people/ada/settings-key')!)).toEqual({ current: hex(key), before: [] });
+    // A new settings key: the store's ring changed, the file saying which it is now; the key before kept, to open with.
+    const next = await newSealKey();
+    expect(onFile(sealKeyFile()).digest).not.toBe(ring.digest);
+    expect((await sealKeys()).map(hex)).toEqual([hex(next), hex(key)]);
+    for (const f of [signingFile(), boxFile(), sealKeyFile()]) {
+      const text = readFileSync(f, 'utf8');
+      for (const secret of [signing.secretKey, box.secretKey, key, next]) expect(text).not.toContain(hex(secret));
+    }
+    // Read again, the same keys.
+    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
+    expect(hex((await boxKeys()).secretKey)).toBe(hex(box.secretKey));
+    expect(hex((await readSealKey())!)).toBe(hex(next));
+  });
+
+  it('moves keys kept in files from before into the store as they are first read, the key file from before 0454 too', async () => {
+    const signing = await signingKey();
+    const box = await boxKeys();
+    const old = 'cd'.repeat(32);
+    writeFileSync(join(dir, 'you-seal.key'), old);
+    expect(onFile(signingFile()).secretKey).toBe(hex(signing.secretKey));
+    const { kept } = underApp();
+    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
+    expect(hex((await boxKeys()).secretKey)).toBe(hex(box.secretKey));
+    expect(hex((await readSealKey())!)).toBe(old);
+    expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `signing/${hex(signing.publicKey)}` });
+    expect(onFile(boxFile())).not.toHaveProperty('secretKey');
+    expect(onFile(sealKeyFile())).not.toHaveProperty('current');
+    expect(existsSync(join(dir, 'you-seal.key'))).toBe(false);
+    expect(kept.get(`signing/${hex(signing.publicKey)}`)).toBe(hex(signing.secretKey));
+    expect(kept.get(`box/${hex(box.publicKey)}`)).toBe(hex(box.secretKey));
+    expect(JSON.parse(kept.get('settings-key')!)).toEqual({ current: old, before: [] });
+  });
+
+  it('keeps them in files where the store refuses them', async () => {
+    const s = underApp();
+    s.store.set = async () => {
+      throw new Error('refused');
+    };
+    const signing = await signingKey();
+    expect(onFile(signingFile()).secretKey).toBe(hex(signing.secretKey));
+    const key = await ensureSealKey();
+    expect(onFile(sealKeyFile()).current).toBe(hex(key));
+  });
+
+  it('never makes a new key where the store fails to answer: asked again, the same keys', async () => {
+    // As the app left them in another run: the files naming what the store keeps (none of it read by this process yet).
+    const signing = crypto.keyPair();
+    const boxNow = { publicKey: Buffer.alloc(32), secretKey: Buffer.alloc(32) };
+    sodium.crypto_box_keypair(boxNow.publicKey, boxNow.secretKey);
+    const s = underApp();
+    writeFileSync(signingFile(), JSON.stringify({ publicKey: hex(signing.publicKey), keyStore: `signing/${hex(signing.publicKey)}` }));
+    s.kept.set(`signing/${hex(signing.publicKey)}`, hex(signing.secretKey));
+    writeFileSync(boxFile(), JSON.stringify({ publicKey: hex(boxNow.publicKey), keyStore: `box/${hex(boxNow.publicKey)}` }));
+    s.kept.set(`box/${hex(boxNow.publicKey)}`, hex(boxNow.secretKey));
+    const ring = JSON.stringify({ current: 'ef'.repeat(32), before: ['01'.repeat(32)] });
+    writeFileSync(sealKeyFile(), JSON.stringify({ keyStore: 'settings-key', digest: 'whatever' }));
+    s.kept.set('settings-key', ring);
+    const files = () => [signingFile(), boxFile(), sealKeyFile()].map((f) => readFileSync(f, 'utf8'));
+    const was = files();
+
+    s.state.locked = true;
+    await expect(signingKey()).rejects.toThrow(KeyStoreUnavailable);
+    await expect(boxKeys()).rejects.toThrow(KeyStoreUnavailable);
+    await expect(readSealKey()).rejects.toThrow(KeyStoreUnavailable);
+    await expect(ensureSealKey()).rejects.toThrow(KeyStoreUnavailable);
+    await expect(newSealKey()).rejects.toThrow(KeyStoreUnavailable);
+    expect(files()).toEqual(was);
+    expect(s.kept.get('settings-key')).toBe(ring);
+
+    s.state.locked = false;
+    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
+    expect(hex((await boxKeys()).secretKey)).toBe(hex(boxNow.secretKey));
+    expect((await sealKeys()).map(hex)).toEqual(['ef'.repeat(32), '01'.repeat(32)]);
+    // Read once, held: the store is not asked again for a key it gave.
+    const gets = s.state.gets;
+    await signingKey();
+    await boxKeys();
+    expect(s.state.gets).toBe(gets);
+  });
+
+  it('puts a key file aside for a new key where the store answers that it has not its key (a file from another device)', async () => {
+    const s = underApp();
+    const gone = crypto.keyPair();
+    writeFileSync(signingFile(), JSON.stringify({ publicKey: hex(gone.publicKey), keyStore: `signing/${hex(gone.publicKey)}` }));
+    const made = await signingKey();
+    expect(hex(made.publicKey)).not.toBe(hex(gone.publicKey));
+    expect(s.kept.get(`signing/${hex(made.publicKey)}`)).toBe(hex(made.secretKey));
+    expect(readdirSync(dir).filter((n) => n.startsWith('signing.json.replaced-'))).toHaveLength(1);
+  });
+
+  it('is refused where a host with no store finds them in one, never made anew', async () => {
+    // As the app left it; then the command line's host on the same folder: no app, no store.
+    const signing = crypto.keyPair();
+    const text = JSON.stringify({ publicKey: hex(signing.publicKey), keyStore: `signing/${hex(signing.publicKey)}` });
+    writeFileSync(signingFile(), text);
+    await expect(signingKey()).rejects.toThrow(KeyStoreUnavailable);
+    expect(readFileSync(signingFile(), 'utf8')).toBe(text);
+    expect(readdirSync(dir)).toEqual(['signing.json']);
+  });
+
+  it('under pnpm dev (a store given, no app): new keys in files, keys the app moved read from the store and kept there', async () => {
+    const app = underApp();
+    const signing = await signingKey();
+    const key = await ensureSealKey();
+    // pnpm dev's host: the same Keychain (0575), but no app.
+    identityUnderApp(false);
+    expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
+    const next = await newSealKey();
+    expect(onFile(sealKeyFile())).not.toHaveProperty('current');
+    expect(JSON.parse(app.kept.get('settings-key')!)).toEqual({ current: hex(next), before: [hex(key)] });
+    // A box key made here stays in its file.
+    const box = await boxKeys();
+    expect(onFile(boxFile()).secretKey).toBe(hex(box.secretKey));
+  });
+
+  it('takes the store’s items out with their files: signing out, signing in again, a recovery, a device vouched for', async () => {
+    const s = underApp();
+    const ada = await createPerson('Ada');
+    const first = await signingKey();
+    await boxKeys();
+    await ensureSealKey();
+    expect([...s.kept.keys()].filter((n) => !n.startsWith('identity/')).sort()).toEqual(['box/' + hex((await boxKeys()).publicKey), 'settings-key', `signing/${hex(first.publicKey)}`].sort());
+
+    // Signed in again (its key revoked elsewhere): a new signing key, the old one's item gone.
+    await signInAgain(exportPerson(ada), []);
+    const second = await signingKey();
+    expect(hex(second.publicKey)).not.toBe(hex(first.publicKey));
+    expect(s.kept.has(`signing/${hex(first.publicKey)}`)).toBe(false);
+    expect(s.kept.get(`signing/${hex(second.publicKey)}`)).toBe(hex(second.secretKey));
+
+    // Recovered here: this device's signing key made anew, the old one's item gone.
+    await recoverPerson((await recoveryLine())!, []);
+    const third = await signingKey();
+    expect(hex(third.publicKey)).not.toBe(hex(second.publicKey));
+    expect(s.kept.has(`signing/${hex(second.publicKey)}`)).toBe(false);
+    expect(s.kept.has(`signing/${hex(third.publicKey)}`)).toBe(true);
+
+    // Signed out with the keys: every item of theirs gone with the files.
+    await deleteKeys();
+    expect(s.kept.size).toBe(0);
+    for (const f of ['signing.json', 'box.json', 'settings-key.json']) expect(existsSync(join(dir, f))).toBe(false);
+  });
+
+  it('a device vouched for in another identity’s place: the key it asked with kept in the store, the one before let go of', async () => {
+    const s = underApp();
+    await createPerson('Bo');
+    const had = await signingKey();
+    const asked = await requestKey();
+    expect(asked.pending).toBe(true);
+    // The holder elsewhere: another identity, kept in a folder of its own.
+    const holder = await createPerson('Ada', join(mkdtempSync(join(tmpdir(), 'kuraa-holder-')), 'person.json'));
+    await keepVouched(vouchFor(holder, hex(asked.key.publicKey)), asked);
+    expect(onFile(signingFile())).toEqual({ publicKey: hex(asked.key.publicKey), keyStore: `signing/${hex(asked.key.publicKey)}` });
+    expect(s.kept.get(`signing/${hex(asked.key.publicKey)}`)).toBe(hex(asked.key.secretKey));
+    expect(s.kept.has(`signing/${hex(had.publicKey)}`)).toBe(false);
+  });
+
+  it('never lets go of another person’s items on a device several people use', async () => {
+    const s = underApp();
+    const graceFile = join(dir, 'people', 'grace', 'person.json');
+    personHere(graceFile, 'people/grace/');
+    const ada = await signingKey();
+    const grace = await signingKey(signingFile(graceFile));
+    await ensureSealKey();
+    await ensureSealKey(graceFile);
+    expect(s.kept.has(`signing/${hex(ada.publicKey)}`)).toBe(true);
+    expect(s.kept.has(`people/grace/signing/${hex(grace.publicKey)}`)).toBe(true);
+    expect(s.kept.has('people/grace/settings-key')).toBe(true);
+    await deleteKeys(graceFile);
+    expect([...s.kept.keys()].sort()).toEqual(['settings-key', `signing/${hex(ada.publicKey)}`].sort());
+    expect(readFileSync(signingFile(), 'utf8')).not.toContain(hex(ada.secretKey));
+  });
+});

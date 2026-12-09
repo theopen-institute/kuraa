@@ -1,0 +1,209 @@
+// A device's own secret keys in the system's key store (decision 0576; 0454: "Where there is a key store, they go in
+// it"): this device's signing key (`signing.json`), its box key (`box.json`) and the settings keys (`settings-key.json`),
+// as the identity's key is (person.ts). Each file keeps what it says but the secret, and the secret's name in the store
+// (`keyStore`); a secret found in its file is moved over as it is first read. Where the store refuses it, the file keeps
+// it, as before. Where there is no app (a server, the command line's host, development under KURAA_PERSON), files alone;
+// but a secret the app has moved is read from the store wherever the host is given one (`pnpm dev` on a Mac, 0575).
+//
+// Names under the service `Kuraa`, after the person's folder on a device several people use (`people/<folder>/`), then
+// what the key is: `signing/<public key>`, `box/<public key>`, `settings-key`. A key pair's name is only ever that key's,
+// so a name read once is held in memory (these keys are used often: the signing key signs every change) and a name let
+// go of is never another key's.
+//
+// A store that fails to answer (a phone's, locked until it is first unlocked; a prompt declined) is never taken to have
+// no key: that would make a new signing or box key in place of the device's own. It is said, and asked again next time.
+import { hashing } from './crypto.js';
+import { readFile, rename, rm } from 'node:fs/promises';
+import { basename, dirname, resolve } from 'node:path';
+import crypto from 'hypercore-crypto';
+import { systemKeyStore } from './credentials.js';
+import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from './keys.js';
+import { deviceKeysInStore, keyStorePlace } from './peers/person.js';
+
+/** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
+export const storeName = (file: string, kind: string, id?: string): string => `${keyStorePlace(file)?.prefix ?? ''}${kind}${id ? `/${id}` : ''}`;
+
+/** A short digest of what is kept, to tell one version of it from another without saying it. */
+export const digestOf = (text: string): string => hashing('sha256').update(text).digest('hex').slice(0, 16);
+
+/** Secrets read from the store or kept in it by this process, by name. */
+const held = new Map<string, string>();
+
+/** Said where a file names a secret in the key store and the store cannot give it now: asked again next time. */
+export class KeyStoreUnavailable extends Error {}
+
+/**
+ * The secret kept in the store as `name`, for `file`; null where the store answers that it has none. Thrown
+ * (KeyStoreUnavailable) where this host is given no store, or it fails: never taken as none. `digest`: the version the
+ * file names (digestOf), where the secret under one name changes; one held in memory of another is read again.
+ */
+export async function secretInStore(name: string, file: string, o: { digest?: string } = {}): Promise<string | null> {
+  const had = held.get(name);
+  if (had !== undefined && (!o.digest || digestOf(had) === o.digest)) return had;
+  const ks = systemKeyStore(file);
+  if (!ks) throw new KeyStoreUnavailable(`${basename(file)} keeps its key in the system's key store (${name}), which this host is not given: the Kuraa app (or pnpm dev on a Mac) reads it`);
+  let secret: string | null;
+  try {
+    secret = await ks.store.get(name);
+  } catch (e) {
+    ks.log(`the key store did not give ${name}, asked again later: ${(e as Error).message}`);
+    throw new KeyStoreUnavailable(`The system's key store did not give ${name} now: ${(e as Error).message}`, { cause: e });
+  }
+  if (typeof secret === 'string') held.set(name, secret);
+  return typeof secret === 'string' ? secret : null;
+}
+
+/** Kept in the store as `name`, for `file`: false where there is no store, or it refuses (said), for the file to keep it. */
+export async function keepInStore(name: string, secret: string, file: string): Promise<boolean> {
+  const ks = systemKeyStore(file);
+  if (!ks) return false;
+  try {
+    await ks.store.set(name, secret);
+  } catch (e) {
+    ks.log(`the key store did not take ${name}, kept in its file: ${(e as Error).message}`);
+    return false;
+  }
+  held.set(name, secret);
+  return true;
+}
+
+/** Taken out of the store and memory; where the store fails, said. */
+export async function outOfStore(name: string, file: string): Promise<void> {
+  held.delete(name);
+  const ks = systemKeyStore(file);
+  await ks?.store.remove(name).catch((e: Error) => ks.log(`the key store did not let go of ${name}: ${e.message}`));
+}
+
+/** Whether the secret of a key file goes in the store: the device's own under its app, or where its file names one already. */
+export const goesInStore = (file: string, named: boolean): boolean => deviceKeysInStore(dirname(file)) || (named && !!systemKeyStore(file));
+
+/** What a key file says, where it is one: null where there is none. Thrown where it cannot be read. */
+async function keyFileAt(file: string): Promise<Record<string, unknown> | null> {
+  let text: string;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw new Error(`Could not read the key in ${file}: ${(e as Error).message}`, { cause: e });
+  }
+  try {
+    const v = JSON.parse(text) as unknown;
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** A key file whose secret the store has not (another device's file, restored from a backup): kept aside, for a new key. */
+async function lost(file: string, name: string): Promise<void> {
+  systemKeyStore(file)?.log(`${basename(file)}: the key store has no ${name} (a file from another device, or the item was deleted): kept aside, and a new key made`);
+  await rename(file, `${file}.replaced-${Date.now()}`).catch(() => undefined);
+}
+
+/**
+ * A key pair kept in `file`, of `kind` (`signing`, `box`): its public half and its secret's name in the store, or both
+ * halves where the store is not used. `pair`: the key pair from its secret half (hex), null where it is not one.
+ */
+export interface StoredPair {
+  kind: string;
+  pair: (secret: unknown) => KeyPair | null;
+  /** What becomes of a file whose key is damaged: refused (a signing key), or a new key made (a box key). */
+  damaged: 'refuse' | 'replace';
+}
+
+/** The pair kept in `file`, moved to the store where it goes there; null where there is none (or it is to be made anew). */
+async function readPair(file: string, k: StoredPair): Promise<KeyPair | null> {
+  const v = await keyFileAt(file);
+  if (!v) return null;
+  const damaged = (): null => {
+    if (k.damaged === 'replace') return null;
+    throw new Error(`The key in ${file} is damaged. It is left as it is; move it aside to make a new one (its device or computer will be a new one to the others).`);
+  };
+  if (typeof v.keyStore === 'string') {
+    const secret = await secretInStore(v.keyStore, file);
+    if (secret === null) {
+      await lost(file, v.keyStore);
+      return null;
+    }
+    const pair = k.pair(secret);
+    return pair && pair.publicKey.toString('hex') === v.publicKey ? pair : damaged();
+  }
+  const pair = k.pair(v.secretKey);
+  if (!pair || (v.publicKey !== undefined && v.publicKey !== pair.publicKey.toString('hex'))) return damaged();
+  // Kept in its file from before the store was there: moved over, the file keeping the public half and the name.
+  if (goesInStore(file, false)) await writePair(file, pair, k).catch((e: Error) => systemKeyStore(file)?.log(`${basename(file)} stays in its file: ${e.message}`));
+  return pair;
+}
+
+/** The body of a key file for `pair`: its secret kept in the store first where it goes there and the store takes it. */
+async function pairBody(file: string, pair: KeyPair, k: StoredPair, named: boolean): Promise<{ body: string; stored: string | null }> {
+  const pub = pair.publicKey.toString('hex');
+  const name = storeName(file, k.kind, pub);
+  if (goesInStore(file, named) && (await keepInStore(name, pair.secretKey.toString('hex'), file))) {
+    return { body: JSON.stringify({ publicKey: pub, keyStore: name }), stored: name };
+  }
+  return { body: keyJson(pair), stored: null };
+}
+
+/**
+ * `pair` kept in `file` in place of what it kept (written whole: writePrivate), its secret in the store where it goes
+ * there; the secret of the key it replaces taken out of the store, where it was another's name.
+ */
+export async function writePair(file: string, pair: KeyPair, k: StoredPair): Promise<void> {
+  const before = await keyFileAt(file).catch(() => null);
+  const was = typeof before?.keyStore === 'string' ? before.keyStore : null;
+  const { body, stored } = await pairBody(file, pair, k, !!was);
+  await writePrivate(file, body);
+  if (was && was !== stored) await outOfStore(was, file);
+}
+
+/** Pairs being read or made, by file: whoever asks meanwhile gets the same one. */
+const reading = new Map<string, Promise<KeyPair>>();
+
+/**
+ * The key pair kept in `file`, made the first time it is asked for, and only where there is none (createOnly), so two
+ * hosts starting at once agree on one. Read from the file each time (it may be another by then: signed in again), its
+ * secret from memory once the store has given it.
+ */
+export function storedPair(file: string, k: StoredPair, make: () => KeyPair): Promise<KeyPair> {
+  const path = resolve(file);
+  let p = reading.get(path);
+  if (!p) {
+    p = (async () => {
+      const now = await readPair(path, k);
+      if (now) return now;
+      const made = make();
+      // A damaged box key: written over (what was sealed to it is sealed again to the new one by another computer).
+      if (k.damaged === 'replace') {
+        await writePair(path, made, k);
+        return made;
+      }
+      const { body, stored } = await pairBody(path, made, k, false);
+      if (await createOnly(path, body)) return made;
+      // Another host made it first: theirs.
+      if (stored) await outOfStore(stored, path);
+      const theirs = await readPair(path, k);
+      if (!theirs) throw new Error(`The key in ${path} could not be read as it was made`);
+      return theirs;
+    })();
+    reading.set(path, p);
+    void p.catch(() => undefined).finally(() => reading.delete(path));
+  }
+  return p;
+}
+
+/**
+ * A key file taken out, and its secret from the key store where it names one (an identity's, 0454; a device key's,
+ * 0576). Where this host is given no store, the item stays.
+ */
+export async function forgetKeyFile(file: string): Promise<void> {
+  const v = await keyFileAt(file).catch(() => null);
+  await rm(file, { force: true });
+  if (typeof v?.keyStore === 'string') await outOfStore(v.keyStore, file);
+}
+
+/** An Ed25519 signing key, kept so (0576): refused where damaged, as a key lost that way is a device no one recognises. */
+export const SIGNING: StoredPair = { kind: 'signing', pair: keyFromSecret, damaged: 'refuse' };
+
+/** This device's signing key in `file`, made the first time it is asked for. */
+export const signingPair = (file: string): Promise<KeyPair> => storedPair(file, SIGNING, () => crypto.keyPair());

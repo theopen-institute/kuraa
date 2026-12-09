@@ -183,8 +183,10 @@ once, on any device of yours, which then keeps it ([0473](../decisions/0473-the-
 ([0435](../decisions/0435-one-add-a-device.md)), with the recovery key still on this device or pasted, your
 other devices kept unless unticked, and ends with the new recovery key to save. Without the recovery key it
 blocks alone, and says plainly that whoever has the device can still act as you. Your identity is a
-stable ID whose key can change: You shows that its **recovery key** is on this device only, with
-**Save it…**, until you say it is saved somewhere safe (then it is removed from the computer); where it
+stable ID whose key can change: You says first, above your devices, that its **recovery key** is on this device only
+and that losing the device loses it too, with **Save it…** (the welcome says so as well), until you say it is saved
+somewhere safe (then it is removed from the computer, the key store's copy too: while it waits it is kept in the
+system's key store where the app has one, [0577](../decisions/0577-the-recovery-key-in-the-key-store.md)); where it
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key

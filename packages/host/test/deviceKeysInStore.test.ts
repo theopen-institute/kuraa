@@ -191,7 +191,7 @@ describe('this device’s own keys in the key store (0576)', () => {
     const first = await signingKey();
     await boxKeys();
     await ensureSealKey();
-    expect([...s.kept.keys()].filter((n) => !n.startsWith('identity/')).sort()).toEqual(['box/' + hex((await boxKeys()).publicKey), 'settings-key', `signing/${hex(first.publicKey)}`].sort());
+    expect([...s.kept.keys()].filter((n) => !n.startsWith('identity/') && !n.startsWith('recovery/')).sort()).toEqual(['box/' + hex((await boxKeys()).publicKey), 'settings-key', `signing/${hex(first.publicKey)}`].sort());
 
     // Signed in again (its key revoked elsewhere): a new signing key, the old one's item gone.
     await signInAgain(exportPerson(ada), []);

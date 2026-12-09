@@ -53,7 +53,7 @@ describe('the identity’s key, where it is kept (0454)', () => {
     const recovered = await recoverPerson((await recoveryLine())!, []);
     const after = onFile(file);
     expect(after.keyStore).toBe(`people/ada/identity/${recovered.publicKey.toString('hex')}`);
-    expect([...store.kept.keys()]).toEqual([after.keyStore]);
+    expect([...store.kept.keys()].filter((n) => !n.includes('/recovery/'))).toEqual([after.keyStore]);
     // Signed out: the store's copy goes with the file.
     await deleteKeys();
     expect(store.kept.size).toBe(0);

@@ -357,8 +357,22 @@ async function copy() {
 // The recovery key: saved from the top line --------------------------------------
 
 const saving = ref(false);
+/** What copying it, or saying it is saved, answered (0577): said in its line at the top, where it was done. */
+const recoveryNote = ref<{ ok: boolean; text: string } | null>(null);
 async function copyRecovery() {
-  message.value = person.value && (await person.value.copyRecovery()) ? { ok: true, text: S.person.recoveryCopied } : { ok: false, text: S.person.nothing };
+  recoveryNote.value = person.value && (await person.value.copyRecovery()) ? { ok: true, text: S.person.recoveryCopied } : { ok: false, text: S.person.nothing };
+}
+/** Saved elsewhere, said from the top line: taken off this device (its file and the key store's copy). */
+async function savedFromTop() {
+  if (!person.value) return;
+  const error = await person.value.recoverySaved();
+  if (error) {
+    recoveryNote.value = { ok: false, text: error };
+    return;
+  }
+  await load();
+  saving.value = false;
+  recoveryNote.value = { ok: true, text: S.person.recoveryRemoved };
 }
 async function recoverySaved() {
   if (!person.value) return;
@@ -534,6 +548,25 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           </div>
         </form>
 
+        <!-- Your recovery key on this device only (0577): said first, where you look, until you save it elsewhere; nothing
+             else waits on it. -->
+        <section v-if="me.identity?.recovery === 'here' || recoveryNote" :class="['settings-part', 'person-recovery', { 'account-warning': me.identity?.recovery === 'here' }]" data-testid="person-recovery">
+          <template v-if="me.identity?.recovery === 'here'">
+            <p>
+              {{ S.account.recoveryHere }}
+              <button v-if="!saving" type="button" class="link" data-testid="recovery-save" @click="saving = true">{{ S.account.saveRecovery }}</button>
+            </p>
+            <template v-if="saving">
+              <p class="menu-facts">{{ S.person.recoveryHere }}</p>
+              <div class="menu-actions">
+                <button type="button" data-testid="recovery-copy" @click="copyRecovery">{{ S.person.copyRecovery }}</button>
+                <button type="button" data-testid="recovery-saved" @click="savedFromTop">{{ S.person.recoverySaved }}</button>
+              </div>
+            </template>
+          </template>
+          <p v-if="recoveryNote" :class="['menu-facts', recoveryNote.ok ? '' : 'person-error']" data-testid="recovery-note" role="status">{{ recoveryNote.text }}</p>
+        </section>
+
         <!-- Your devices, by name: this one first, renamed in its row; each other removed by one asked act. -->
         <section v-if="me.identity" class="settings-part" data-testid="your-devices">
           <h4 class="account-head">{{ S.account.devices }}</h4>
@@ -583,19 +616,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <template v-else>{{ S.account.noIdentity }}</template>
           </p>
           <template v-if="me.identity">
-            <div v-if="me.identity.recovery === 'here'" class="person-recovery" data-testid="person-recovery">
-              <p class="menu-facts">
-                {{ S.account.recoveryHere }}
-                <button v-if="!saving" type="button" class="link" data-testid="recovery-save" @click="saving = true">{{ S.account.saveRecovery }}</button>
-              </p>
-              <template v-if="saving">
-                <p class="menu-facts">{{ S.person.recoveryHere }}</p>
-                <div class="menu-actions">
-                  <button type="button" data-testid="recovery-copy" @click="copyRecovery">{{ S.person.copyRecovery }}</button>
-                  <button type="button" data-testid="recovery-saved" @click="recoverySaved">{{ S.person.recoverySaved }}</button>
-                </div>
-              </template>
-            </div>
+            <p v-if="me.identity.recovery === 'here'" class="menu-facts" data-testid="recovery-only-here">{{ S.account.recoveryHereShort }}</p>
             <p v-else-if="me.identity.recovery === 'missing'" class="menu-facts" data-testid="recovery-missing">
               {{ S.account.recoveryMissing }}
               <button type="button" class="link" data-testid="recovery-have-it" @click="recoverySaved">{{ S.account.recoveryHaveIt }}</button>

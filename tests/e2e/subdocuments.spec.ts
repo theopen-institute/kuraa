@@ -57,6 +57,37 @@ test('a folder with text of its own is one row, its text’s title; New document
   await expect.poll(inScene).toContain('title: Inside it');
 });
 
+test('a document in a document shows the documents it is in, each opened when clicked (0574)', async ({ page }) => {
+  const folder = `subcrumbs-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/book/index.md`, 'The Book', 'All of it.')).status).toBe(201);
+  expect((await doc(`${folder}/book/part/index.md`, 'Part One', 'It began at sea.')).status).toBe(201);
+  expect((await doc(`${folder}/book/part/scene.md`, 'Scene', 'A scene.')).status).toBe(201);
+  expect((await doc(`${folder}/loose.md`, 'Loose', 'In no document.')).status).toBe(201);
+  await open(page);
+  const title = page.getByTestId('editor').locator('h1.editor-title');
+  const crumbs = page.getByTestId('document-crumbs');
+
+  // A document in a plain folder has none, as before (0167).
+  await page.getByTestId(`file:${folder}/loose.md`).click();
+  await expect(title).toHaveText('Loose');
+  await expect(crumbs).toHaveCount(0);
+
+  // Two documents deep: the plain folder above them by its name, the documents by their titles.
+  await page.getByTestId(`file:${folder}/book/part/scene.md`).click();
+  await expect(title).toHaveText('Scene');
+  await expect(crumbs).toHaveText(`${folder}›The Book›Part One`);
+
+  // A document's crumb opens it; its own folder is no crumb of its own.
+  await page.getByTestId(`document-crumb:${folder}/book/part`).click();
+  await expect(title).toHaveText('Part One');
+  await expect(page.getByTestId('editor')).toContainText('It began at sea.');
+  await expect(crumbs).toHaveText(`${folder}›The Book`);
+  await page.getByTestId(`document-crumb:${folder}/book`).click();
+  await expect(title).toHaveText('The Book');
+  // The outermost document is in no document: the file tree is the way to it.
+  await expect(crumbs).toHaveCount(0);
+});
+
 test('a document dropped onto another goes inside it (the tree’s rows, 0146)', async ({ page }) => {
   const folder = `subdrop-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/boats.md`, 'Boats', 'Little ones.')).status).toBe(201);

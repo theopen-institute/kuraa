@@ -68,6 +68,7 @@ const when = (d: KhaaniDocument) => (d.changed ? new Date(d.changed).toLocaleDat
               <th v-if="kind === 'concept-map'">{{ S.code }}</th>
               <th v-if="kind === 'concept-map'">{{ S.sections }}</th>
               <th v-if="writtenKind">{{ KIND[writtenKind].many }}</th>
+              <th class="khaani-num">{{ S.wordsHead }}</th>
               <th v-if="anyDated" class="khaani-when">{{ S.datedHead }}</th>
               <th class="khaani-when">{{ S.changedHead }}</th>
             </tr>
@@ -86,6 +87,7 @@ const when = (d: KhaaniDocument) => (d.changed ? new Date(d.changed).toLocaleDat
               <td v-if="writtenKind">
                 <template v-for="(w, i) in writtenOf(d)" :key="w"><template v-if="i">, </template><button type="button" class="khaani-link" @click="p.open(w, $event)">{{ p.titleOf(w) }}</button></template>
               </td>
+              <td class="khaani-num khaani-meta">{{ d.words?.toLocaleString() ?? '' }}</td>
               <td v-if="anyDated" class="khaani-when khaani-meta">{{ d.dated ?? '' }}</td>
               <td class="khaani-when khaani-meta">{{ when(d) }}</td>
             </tr>

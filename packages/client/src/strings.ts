@@ -223,8 +223,8 @@ export const S = {
   },
   app: {
     title: 'Kuraa',
-    /** Above a document in a set (0167): the folders it is in, to go back to. */
-    documentCrumbs: 'The folders it is in',
+    /** Above a document in a set (0167) or in another document (0574): the folders and documents it is in, to go back to. */
+    documentCrumbs: 'Where it is',
     updateReady: (version: string) => `Kuraa ${version} is ready. It is put in place when Kuraa next starts.`,
     restartToUpdate: 'Restart now',
     /** An update held, as it would leave servers behind (0293): each server as hub (Notes, 0.19.2). */

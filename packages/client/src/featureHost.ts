@@ -1348,6 +1348,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, openLink, restoreKeeps, ownHeaderFields,
     navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
+    // Which file is a folder's own text (0147), as components are told it: for the way back from a document (0574).
+    folderText: app.folderText,
   };
 }
 

@@ -259,6 +259,8 @@ export interface KhaaniDocument {
   changed?: string | null;
   /** The latest day its header names (an import's `created`, an observation's `date`), or null. */
   dated?: string | null;
+  /** Its words, as its type counts them. */
+  words?: number;
 }
 
 /** The latest day a header's fields name (`2024-01-05`, a range's end, a moment's day), or null. */

@@ -23,7 +23,6 @@
       "shell.citing": "1.0",
       "shell.surfaces": "2.0",
       "shell.tabs": "2.0",
-      "shell.menus": "2.0",
       "shell.views": "1.1"
     },
     "uses": {

@@ -313,6 +313,28 @@ describe('the Markdown & CSV export (0200)', () => {
       expect(r.left).toEqual([]);
     });
   });
+
+  it('takes a newer export’s folders named without their ids: a database’s rows and a page’s pictures, a title with a link in it', async () => {
+    const t = new TextEncoder();
+    const files: Record<string, string | Uint8Array> = {
+      [`Shared/Slipbox ${DB}.csv`]: '﻿Name,Status\n"Ba’s words (https://app.notion.com/p/Ba-s-words-' + CH + '?pvs=21) ",Done\nKriya,Not started\nNo page,Done\n',
+      [`Shared/Slipbox/@Ba’s words ${FIRST}.md`]: '# @Ba’s words\n\nStatus: Done\n\nThe first time.\n',
+      [`Shared/Slipbox/Kriya ${SECOND}.md`]: `# Kriya\n\nStatus: Not started\n\n![a.png](Kriya/a.png)\n`,
+      'Shared/Slipbox/Kriya/a.png': PNG,
+    };
+    const r = await planMarkdownExport({ files: new Map(Object.entries(files).map(([p, v]) => [p, typeof v === 'string' ? t.encode(v) : v])), name: 'Notion', convert }, ids());
+    if (!r.ok) throw new Error(r.message);
+    // One set, not a folder of the pages beside a set of their values.
+    const set = r.folder.items.length === 1 ? r.folder.items[0]! : r.folder;
+    expect(set).toMatchObject({ kind: 'folder', title: 'Slipbox', own: [{ name: '.kuraa-set.yml' }] });
+    const rows = (set as { items: { title?: string; body?: string; media?: unknown[]; header?: Record<string, unknown> }[] }).items;
+    expect(rows.map((x) => [x.title, x.header?.status, x.body?.trim(), x.media?.length])).toEqual([
+      ['@Ba’s words', 'Done', 'The first time.', 0],
+      ['Kriya', 'Not started', '![a.png](⟦f0⟧/a.png)', 1],
+      ['No page', 'Done', '', 0],
+    ]);
+    expect(r.left).toEqual([]);
+  });
 });
 
 describe('Notion’s colours (0439)', () => {

@@ -25,7 +25,7 @@ Markdown from elsewhere is full of them.
 A `mermaid` block is drawn as its diagram by Mermaid. Most people never draw one, so the desktop app and servers do not
 carry Mermaid ([0492](../decisions/0492-smaller-downloads.md)): the first `mermaid` block offers to **Download** it
 (28 MB from npm's registry, checked against the checksum Kuraa was built with, of which about 5 MB is kept once per computer and listed
-with the host's other downloads in Settings › Components › Host). The iPhone app, which may download no code, carries
+on its page in Settings › Components). The iPhone app, which may download no code, carries
 it, and draws Mermaid diagrams without asking.
 
 A `dagitty` block is drawn as its causal diagram by DAGitty ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md)),
@@ -35,8 +35,7 @@ add one, click one variable and then another to draw an arrow (again to take it 
 E, O, A and U make it the exposure, the outcome, adjusted or unobserved, R renames it and D deletes it. ⌘Z undoes there
 as in the text; **Code** at the block's header changes it as text instead, **Drawing** goes back, and Esc leaves it.
 DAGitty is GPL, so Kuraa does not carry it: the first `dagitty` block offers to **Download** it (200 KB, from
-DAGitty's own repository, checked, kept once per computer and listed with the host's other downloads in Settings ›
-Components › Host). Where nothing can be downloaded (a phone), the block shows its text and says why.
+DAGitty's own repository, checked, kept once per computer and listed on its page in Settings › Components). Where nothing can be downloaded (a phone), the block shows its text and says why.
 
 In a shared workspace, outputs reach the other devices too: each device publishes its latest
 outputs on a git ref of its own (`refs/kuraa/data/code/<device>`, the code component's shelf of the device's data, not a branch, never merged, pushed
@@ -76,8 +75,8 @@ turning off the sandbox and naming the Podman program are flags only (`--compone
 takes `--engine` (`--engine none` for none), `--env`, `--format`, `--feature`, `--component`,
 `--allow-unsandboxed` and `--podman` too. Settings' **Host** section shows what is on, read-only, and its **You** section lets each person turn their own
 editing behaviour on and off (markdown cues and footnote ordering, chunk fences), kept in their
-browser. Settings › Components › Host also lists the **tools** the host knows (TeX, as TinyTeX), what each downloads, and
-where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
+browser. Settings › Components also shows the **tools** the host knows (TeX, as TinyTeX), each on its component's page, what
+each downloads, and where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in
 the data folder and used only where code runs ([decision 0045](../decisions/0045-tools.md)). Every
 format the host has is on; a file of one it lacks opens as a Text file, and a PDF on a host without
 its format is not opened
@@ -110,9 +109,9 @@ examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
 [environments](../../packages/host/test/fixtures/environments/) and [a tool](../../packages/host/test/fixtures/tools/),
 loaded with `--component <folder>`. R (`engine-r`), Podman (`env-podman`), Pandoc (`render-pandoc`) and TinyTeX
 (`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › Host, and
-Settings › Components › Host lists them, each saying it is switched for each device, what it gives and how it stands (a
-tool with its Download or Remove there, and on its page). Whether code runs at all, and which languages, stays the host's: the switch at
-the top of that list, and `--engine` and `--env`.
+Settings › Components lists them, each on or off for this device (an environment not available is listed under
+*Needs attention*), its page saying what it gives and how it stands (a tool with its Download or Remove). Whether code
+runs at all, and where, stays the host's: the switches on Running code's page, and `--engine` and `--env`.
 
 A component of any kind is a package (or a folder laid out as one) whose `package.json` says what it is in a `kuraa`
 field, its manifest ([decision 0196](../decisions/0196-components-from-elsewhere.md), its shape

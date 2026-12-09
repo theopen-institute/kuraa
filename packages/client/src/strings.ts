@@ -1637,18 +1637,50 @@ export const S = {
       toHost: 'Host ›',
       hostDecides: 'Which components this host has is decided by whoever runs it.',
     },
-    /** The tabs (0201, step 1b): who decides. */
-    tiersLabel: 'Who decides',
-    tiers: { host: 'Host', workspace: 'Workspace', you: 'You' } as Record<'host' | 'workspace' | 'you', string>,
-    tierAbout: {
-      host: 'What this host has and lets code do, for everyone using it.',
+    /**
+     * The filter (0585, step 3), in place of the tabs (0201, step 1b): which rows the list shows. Needs attention only
+     * while something does.
+     */
+    showLabel: 'Show',
+    show: {
+      all: 'All',
+      attention: 'Needs attention',
+      workspace: 'This workspace decides',
+      you: 'You decide',
+      device: 'This device',
+    } as Record<'all' | 'attention' | 'workspace' | 'you' | 'device', string>,
+    showAbout: {
+      all: 'Every component this host has, with how each stands for you.',
+      attention: 'What keeps a component from working here.',
       workspace: 'What the open workspace uses, for everyone in it.',
       you: 'How it works for you alone.',
-    } as Record<'host' | 'workspace' | 'you', string>,
-    tierHostOwner: 'What this host has and lets code do, for everyone using it. Only you, its owner, change it.',
-    tierHostOther: 'What this host has and lets code do, for everyone using it. Only whoever runs it changes it.',
-    tierWorkspace: (name: string) => `What “${name}” uses, for everyone in it.`,
-    tierYou: 'How it works for you alone.',
+      device: 'On or off for this device only.',
+    } as Record<'all' | 'attention' | 'workspace' | 'you' | 'device', string>,
+    showAll: 'Every component this host has. Its name opens its page: where it is on, its settings, your keys, its downloads.',
+    showAttention: 'Each of these keeps from working here, and says why.',
+    showWorkspace: (name: string) => `What “${name}” uses, for everyone in it.`,
+    showYou: 'How it works for you alone.',
+    showDevice: 'On or off for this device only. Their settings for this device are in Settings › Host.',
+    showEmpty: 'Nothing to show here.',
+    /** How a row stands for this person (0585, step 3), under its name in All. */
+    state: {
+      onFor: (workspace: string) => `On for “${workspace}”`,
+      offFor: (workspace: string) => `Off for “${workspace}”`,
+      hidden: ' · hidden for you',
+      forWorkspace: 'Switched for each workspace',
+      onForYou: 'On for you',
+      offForYou: 'Off for you',
+      onHere: 'On for this device',
+      offHere: 'Off for this device',
+      notUsedHere: 'Not used on this device',
+      always: 'On wherever this host has it',
+    },
+    /** The one column in All: each row's switch at the level it is switched at. */
+    onHead: 'On',
+    onHeadWho: 'where it is switched',
+    onHeadAbout: 'Each component’s switch where it is switched: for the open workspace, for you, or for this device. Its page shows every level.',
+    /** What the host holds that no component here gives, at the foot of All. */
+    strayTools: 'Other downloads',
     /**
      * A kind of your choices the same on all your devices, or kept on this one (0486): a menu beside its heading in the
      * You tab.
@@ -1660,15 +1692,12 @@ export const S = {
       label: (what: string) => `${what}: Default or This device`,
       about: 'Default: the same on all your devices. This device: a change made here stays here. Set back to Default, this device takes your other devices’ choices.',
     },
-    tierEmpty: 'Nothing is decided here.',
     /** A feature yours to show only once the workspace has it on. */
     offForWorkspace: 'Off for this workspace: shown for you once it is on there.',
     /** A person's feature (0417 §10): on for you in every workspace, and with none open; switched here, kept with your settings. */
     forYou: 'On for you in every workspace, and with none open.',
     onForYou: (label: string) => `${label} · on for you`,
-    /** Where a feature is switched (0417 §10), said in the Host tab beside one not switched for a workspace. */
-    scopeNote: { person: 'Switched on for each person, in the You tab.', device: 'Switched on for each device, in Settings › Host.' } as Record<'person' | 'device', string>,
-    /** What a feature contributes to running code (0427 §6), said in its row where the host lists it. */
+    /** What a feature contributes to running code (0427 §6), said on its page. */
     gives: {
       engine: (label: string, on: boolean) => `Runs ${label} code${on ? '' : ' (not on this host)'}.`,
       environment: (label: string, inUse: boolean) => `Where code runs: ${label}${inUse ? ', in use' : ''}`,
@@ -1715,7 +1744,7 @@ export const S = {
     kindAbout: {
       formats: 'The kinds of document the app opens and edits. Turn formatting as you type off to edit the file’s text as written.',
       blocks: 'Fenced blocks (```mermaid) shown as the diagram or chart they describe.',
-      features: 'What workspaces, people and devices can do beyond writing, grouped by where each is switched.',
+      features: 'What workspaces, people and devices can do beyond writing. Each is switched for a workspace, for each person or for each device.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
@@ -1913,9 +1942,8 @@ export const S = {
     components: 'Components',
     /** Beneath Document in the list, with none open. */
     noDocumentOpen: 'No document open',
-    /** Beneath Components in the list: how many are available at the highest level you switch them at (0095). */
-    componentsAvailable: (n: number, level: 'host' | 'workspace' | 'you') =>
-      `${n} available · ${level === 'host' ? 'This computer' : level === 'workspace' ? 'Workspace' : 'You'}`,
+    /** Beneath Components in the list, and at the head of it (0585, step 3): how many are on for you, and how many need attention. */
+    componentsOn: (on: number, attention: number) => `${on} on${attention ? ` · ${attention} need${attention === 1 ? 's' : ''} attention` : ''}`,
     /** Settings › Acknowledgments (0267): the open-source projects Kuraa is built on; nothing to set there. */
     acknowledgments: 'Acknowledgments',
     acknowledgmentsAbout: 'Open source',

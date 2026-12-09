@@ -69,48 +69,60 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('Whoever runs the host decides which components it has');
     await expect(page.getByTestId('settings-scope')).not.toContainText('--format');
-    // A tab for each tier (0201, step 1b): Host, Workspace, You. Not the host's owner, who may change this
-    // workspace's settings: opened at Workspace.
-    await expect(page.getByTestId('component-tiers')).toContainText('Host');
-    await expect(page.getByTestId('tier:workspace')).toHaveAttribute('aria-selected', 'true');
-    await page.getByTestId('tier:host').click();
-    await expect(page.getByTestId('component-tier-about')).toContainText('Only whoever runs it changes it');
-    // In Host, what it has: each kind a section (0083), formats listed with no column (0201: every one it has is on);
-    // its features by where each is switched (0427), what runs code a device's, each saying what it gives.
-    for (const kind of ['Document formats', 'Features']) await expect(page.getByTestId('components-tier-host')).toContainText(kind);
-    for (const kind of ['Languages', 'Environments', 'Tools']) await expect(page.getByTestId('components-tier-host').locator('h4', { hasText: kind })).toHaveCount(0);
+    // The filter (0585, step 3), in place of the tiers' tabs: opened at All, for anyone.
+    await expect(page.getByTestId('component-filter')).toContainText('This workspace decides');
+    await expect(page.getByTestId('show:all')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('component-show-about')).toContainText('Every component this host has');
+    // In All, every kind a section (0083), formats listed with no column (0201: every one it has is on), each saying so.
+    const all = page.getByTestId('components-show-all');
+    for (const kind of ['Document formats', 'Features']) await expect(all).toContainText(kind);
+    for (const kind of ['Languages', 'Environments', 'Tools']) await expect(all.locator('h4', { hasText: kind })).toHaveCount(0);
     await expect(page.getByTestId('components-formats').getByTestId('column:editing')).toHaveCount(0);
+    await expect(page.getByTestId('status-pandoc-markdown')).toHaveText('On wherever this host has it');
     await expect(page.getByTestId('components-formats')).not.toContainText('R Markdown');
     // What only serves another is listed with it, set in (0585, step 1): Comments and Coding straight after Annotations,
     // Notion import after Import; a feature that only draws in the editor is a row of its own.
-    const hostTier = page.getByTestId('components-tier-host');
-    await expect(hostTier.getByTestId('component:feature:comments')).toHaveAttribute('data-part-of', 'annotations');
-    await expect(hostTier.getByTestId('component:feature:import-notion')).toHaveAttribute('data-part-of', 'import');
-    await expect(hostTier.getByTestId('component:feature:cover')).not.toHaveAttribute('data-part-of', /./);
-    const order = await hostTier.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
+    await expect(all.getByTestId('component:feature:comments')).toHaveAttribute('data-part-of', 'annotations');
+    await expect(all.getByTestId('component:feature:import-notion')).toHaveAttribute('data-part-of', 'import');
+    await expect(all.getByTestId('component:feature:cover')).not.toHaveAttribute('data-part-of', /./);
+    const order = await all.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
     expect(order.indexOf('component:feature:comments')).toBe(order.indexOf('component:feature:annotations') + 1);
-    await expect(page.getByTestId('component:feature:env-podman').getByTestId('environment:podman')).toBeVisible();
-    await expect(page.getByTestId('component:feature:env-podman')).toContainText('Switched on for each device, in Settings › Host.');
+    // Each row says how it stands for you (0585, step 3): a device's feature, on or off for this device, its switch in
+    // its row; a workspace's, on or off for it.
+    await expect(page.getByTestId('status-env-podman')).toHaveText(/^(On|Off) for this device$/);
+    await expect(page.getByTestId('component:feature:env-podman').getByTestId('feature-this-device-env-podman')).toBeVisible();
+    await expect(page.getByTestId('status-cover')).toHaveText(/^(On|Off) for “/);
+    await expect(page.getByTestId('component:feature:cover').getByTestId('feature-cover')).toBeVisible();
     await expect(page.getByTestId('preferences-components')).toHaveCount(0);
-    // R is given (engine-r's), but not on: the host's flags name no language.
-    await expect(page.getByTestId('component:feature:engine-r').getByTestId('engine:r')).toHaveText('Runs R code (not on this host).');
-    await expect(page.getByTestId('component:feature:render-pandoc').getByTestId('renderer:pandoc')).toBeVisible();
-    await expect(page.getByTestId('component:feature:tool-tinytex').getByTestId('tool:tinytex')).toBeVisible();
+    // What each gives to running code, and its downloads, on its page (0585, step 3), not in the list: R is given
+    // (engine-r's), but not on, as the host's flags name no language.
+    await expect(all.getByTestId('engine:r')).toHaveCount(0);
+    await page.getByTestId('open-component-engine-r').click();
+    await expect(page.getByTestId('engine:r')).toHaveText('Runs R code (not on this host).');
+    await page.getByTestId('subpanel-back').click();
+    await page.getByTestId('open-component-render-pandoc').click();
+    await expect(page.getByTestId('renderer:pandoc')).toBeVisible();
+    await page.getByTestId('subpanel-back').click();
+    await page.getByTestId('open-component-tool-tinytex').click();
+    await expect(page.getByTestId('component-tools').getByTestId('tool:tinytex')).toBeVisible();
+    await page.getByTestId('subpanel-back').click();
+    // Where code runs: the environments loaded (here only Podman), none in use while no engine is on.
+    await page.getByTestId('open-component-env-podman').click();
+    await expect(page.getByTestId('environment:podman')).toContainText('In a Podman container');
+    await expect(page.getByTestId('environment:podman')).not.toContainText('not sandboxed');
+    await expect(page.getByTestId('environment:podman')).not.toContainText('in use');
+    // Not the host's owner: whether code runs is not theirs to switch, on Running code's page or any.
+    await expect(page.getByTestId('pref-run')).toHaveCount(0);
+    await page.getByTestId('subpanel-back').click();
     // Formats: only those the host has, none of them off.
     await expect(page.getByTestId('component:format:rmarkdown')).toHaveCount(0);
     await expect(page.getByTestId('component:format:pandoc-markdown')).toBeVisible();
     for (const name of ['R Markdown', 'Pandoc markdown', 'Text file']) await expect(box(page, name)).toHaveCount(0);
-    // Formatting as you type is yours, in You, a column of its own (0105).
-    await page.getByTestId('tier:you').click();
+    // Formatting as you type is yours, in You decide, a column of its own (0105).
+    await page.getByTestId('show:you').click();
     await expect(page.getByTestId('components-formats').getByTestId('column:editing')).toHaveText(/Formatting\s*as you type/);
-    // Where code runs: the environments loaded (here only Podman), none in use while no engine is on.
-    await page.getByTestId('tier:host').click();
-    await expect(page.getByTestId('environment:podman')).toContainText('In a Podman container');
-    await expect(page.getByTestId('environment:podman')).not.toContainText('not sandboxed');
-    await expect(page.getByTestId('environment:podman')).not.toContainText('in use');
-    // A personal backup is yours (0422), a person's feature whose panel is in You: kept by your own computers, so none
+    // A personal backup is yours (0422), a person's feature whose panel is yours: kept by your own computers, so none
     // added on a host that isn't yours.
-    await page.getByTestId('tier:you').click();
     await page.getByTestId('open-component-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
     await expect(page.getByTestId('feature-you-sync-git')).toContainText('add them in the desktop app');
@@ -144,8 +156,8 @@ test('editing behaviour is yours alone (Components, under You), and kept', async
     await expect(editor).toContainText('Plain text here.');
 
     await openSettingsAt(page, 'components');
-    // Yours: in You (0201, step 1b).
-    await page.getByTestId('tier:you').click();
+    // Yours: in You decide (0585, step 3).
+    await page.getByTestId('show:you').click();
     await box(page, 'Markdown editing').uncheck();
     await page.keyboard.press('Escape');
     await editor.locator('p', { hasText: 'Plain text here.' }).click();
@@ -159,7 +171,7 @@ test('editing behaviour is yours alone (Components, under You), and kept', async
     await page.reload();
     await page.getByTestId('file:notes.md').click();
     await openSettingsAt(page, 'components');
-    await page.getByTestId('tier:you').click();
+    await page.getByTestId('show:you').click();
     await expect(box(page, 'Markdown editing')).not.toBeChecked();
     await box(page, 'Markdown editing').check();
     await page.keyboard.press('Escape');
@@ -177,22 +189,28 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   await page.goto(`/?token=${E2E.token}&name=Guest`);
   await expect(page.getByTestId('workspace-name')).toBeVisible();
   await openSettingsAt(page, 'components');
-  // Not the host's owner: how many are available to them, at the highest level they switch components at.
-  await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ available · (Workspace|You)/);
+  // Not the host's owner: how many are on for them (0585, step 3).
+  await expect(page.getByTestId('settings-tab-components')).toContainText(/\d+ on\b/);
   // No document open: Document says so beneath it, not quieter than the others.
   await expect(page.getByTestId('settings-tab-document')).toContainText('No document open');
   await expect(page.getByTestId('settings-tab-document')).not.toHaveClass(/\bidle\b/);
-  await page.getByTestId('tier:host').click();
-  // What runs code, in its feature's row (0427 §6): R on, in Podman; nothing of it to switch here.
+  await page.getByTestId('show:all').click();
+  // What runs code, on its feature's page (0427 §6, 0585 step 3): R on, in Podman; nothing of it to switch here.
+  await page.getByTestId('open-component-engine-r').click();
   await expect(page.getByTestId('engine:r')).toHaveText('Runs R code.');
+  await page.getByTestId('subpanel-back').click();
+  await page.getByTestId('open-component-env-podman').click();
   await expect(page.getByTestId('environment:podman')).toContainText('In a Podman container, in use');
+  await page.getByTestId('subpanel-back').click();
+  await page.getByTestId('open-component-code').click();
   await expect(page.getByTestId('pref-run')).toHaveCount(0);
+  await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId('component:format:rmarkdown')).toBeVisible();
-  // Features: listed in Host with no column; shown or hidden for you in You (0201, step 1b).
+  // Features: in All, each with its one switch; shown or hidden for you in You decide.
   await expect(page.getByTestId('components-features').getByTestId('column:you')).toHaveCount(0);
-  await page.getByTestId('tier:you').click();
+  await page.getByTestId('show:you').click();
   await expect(page.getByTestId('components-features').getByTestId('column:you')).toBeVisible();
-  await expect(page.getByTestId('components-features').getByTestId('column:host')).toHaveCount(0);
+  await expect(page.getByTestId('components-features').getByTestId('column:on')).toHaveCount(0);
   // Formatting as you type is yours, wherever the host is.
   await expect(box(page, 'Markdown editing')).toBeEnabled();
 });

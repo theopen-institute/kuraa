@@ -652,6 +652,9 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .component-name { font-weight: 500; }
 .component-about { font-size: var(--fs-12_5); color: var(--muted); overflow-wrap: anywhere; }
 .component-unavailable { color: var(--warn); }
+/* How a row stands for you (0585, step 3): under its name in All and Needs attention. */
+.component-state { font-size: var(--fs-12_5); color: var(--text); }
+.components-count { margin: 0 0 var(--sp-6); }
 .component-warn { font-weight: 400; color: var(--warn); }
 .components-note code { font-size: var(--fs-12); }
 .components-note { margin: 0; font-size: var(--fs-12_5); }
@@ -1105,6 +1108,7 @@ button.device-tag:disabled { cursor: progress; }
 .component-kind-tab:hover:not(:disabled) { color: var(--text); }
 .component-kind-tab[aria-selected='true'] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .component-kind-tab:focus-visible { outline-offset: -2px; }
+.component-kind-attention { color: var(--warn); }
 /* A tier (0201, step 1b): whose its decisions are, then a section for each kind it decides about. */
 .component-tier-about { margin: 12px 0 4px; }
 .component-tier > .component-panel + .component-panel { margin-top: 18px; padding-top: var(--sp-14); border-top: 1px solid var(--border); }

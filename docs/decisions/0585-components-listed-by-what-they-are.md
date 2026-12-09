@@ -6,14 +6,15 @@ tab for each tier: Host, Workspace, You), [0104](0104-components-a-tab-for-each-
 [0427](0427-run-kits-kinds-become-brokers-points.md)'s grouping of the host's features by where each is switched. Who
 decides each thing (0201) is unchanged: only where it is said.
 
-**Status: going ahead; steps 1 and 2 built.**
+**Status: going ahead; steps 1 to 3 built.**
 
 > Asked for by the owner (2026-12-09): *"The components section is still really unruly. There's a huge amount of
 > content there, and the relevance of all of it is just not clear. It tells me I have 61 components, but nowhere is
 > that list coherently visible. Some sections have long lists, some sections have settings. It's not clear what is
 > where or why. […] There are different levels of configuration (host/workspace/user), and there are different levels
 > of permission, but I just want my users to have a coherent view of everything that's going on."* Then, shown the
-> proposal below: *"Write the decision record and build step 1"*; then *"Merge it and go on to step 2"*.
+> proposal below: *"Write the decision record and build step 1"*; then *"Merge it and go on to step 2"*; then *"Merge
+> it and go on to step 3"*.
 
 ## What was wrong
 
@@ -69,7 +70,7 @@ All of this stays in the Components section: no section is added, and nothing le
 1. **Parts folded into what they serve** (built, below).
 2. **A page for each component** (2), replacing the subpanels and the settings drawn in the list, with one way to say a
    permission (3) (built, below).
-3. **Status lines, *Needs attention*, the filter in place of the tabs, and the count** (4, 5).
+3. **Status lines, *Needs attention*, the filter in place of the tabs, and the count** (4, 5) (built, below).
 4. **`category` in the manifest** (6): the manifest schema and the kits' compatibility check (0434); until then the
    rows are in the order the host lists them.
 
@@ -137,7 +138,45 @@ the tab that decides about it (yours, for one with keys of yours and no settings
 **The list keeps** each row's switch, notes and downloads, how each key of yours stands (*Not added yet.*, in You), and
 what keeps it from working; it no longer has links to subpanels, keys' links, settings drawn under a row, or (?)s
 saying what a feature needs or adds to. The kind's switches in the Host tab (whether code runs, and where) stay at the
-head of its features until step 3.
+head of its features until step 3 (which moves them to Running code's page).
+
+### Step 3: the filter, how each stands, and the count
+
+**The filter.** The tabs Host, Workspace and You give way to *Show*: **All** (where Settings opens, for anyone, and
+where it goes back to from a page opened from another place), **Needs attention** (only while something does, with how
+many), **This workspace decides**, **You decide**, **This device** (only where a device's feature is listed). The words
+are the filter's, not the tiers': the levels are a row's (2), and the filter only narrows the list. The one chosen last
+is kept while the window is open, as the tier was.
+
+- **All** lists every component the host has. Each feature's row says how it stands for this person, under its name: *On
+  for “Field notes”* or *Off for “Field notes”* (with *· hidden for you* where you hid it), *On for you* or *Off for
+  you*, *On for this device*, *Off for this device* or *Not used on this device*; a format, *On wherever this host has
+  it*. It has one switch, where it is switched: the workspace's for a workspace's feature (disabled, saying who decides,
+  for whoever may not change its settings), yours for a person's, this device's for a device's (the same choice as
+  Settings › Host's). Every other level is on its page.
+- **This workspace decides** and **You decide** are the old Workspace and You tabs (their columns, the *n of m on*,
+  Default or This device). **This device** lists the device's features with their switch, their settings for the
+  device staying in Settings › Host.
+- **Needs attention** lists the features that keep from working here and that someone can see to: one wanted on (by
+  the workspace, or chosen for you or this device) that waits for a feature it needs; one written for another version
+  of the page; one the shell refused something of; one whose environment is on but not available (Podman not
+  started); and those the workspace has on that this host lacks. Each says why, in its row, as All does. Not counted:
+  what this device lacks (a browser has no menu bar: that is the device's, not a fault), a key not added yet (its row
+  and page say so), what is passed over (a contribution to a point nobody here offers).
+
+**Off the rows, onto pages.** What the Host tab said in a row and nobody switches there goes to the component's page:
+what it gives to running code (*Runs R code*, *Where code runs: In a Podman container*, *Renders documents: Pandoc*) and
+its downloads (Download, Remove); *Switched on for each device, in Settings › Host* goes, as the row's state says it.
+Whether code runs, and where (the host owner's switches, and *Downloading tools is off*) are on **Running code**'s
+page, under *On this computer*; *No environment is loaded* is said there among what keeps it from working. Downloads
+that no component here gives are at the foot of All; components from elsewhere (0196) are under All, below the list,
+for the host's owner.
+
+**The count.** Beside Components in Settings' list, and at the head of the list: *32 on · 2 need attention*. On, for
+this person: every format the host has, each block no feature brings, and the features on for them (the workspace's on
+for it and not hidden, a person's or a device's as chosen, each whose host says it is on), a part counted with what it
+serves. It replaces *n available · This computer | Workspace | You*, which counted what could be switched at the
+highest level the person switches at: a number no list showed.
 
 ## Not decided
 
@@ -146,3 +185,6 @@ head of its features until step 3.
 - Whether Annotations, which a writer never meets but through Comments and Coding, should be shown as their group
   rather than as a feature.
 - The words of the levels on a component's page, and of the filter.
+- Messages elsewhere still send people to *Settings › Components › You* (Reference libraries' and Cloud voices' missing
+  key, Personal backup's token, the host's refusal to switch a person's feature for a workspace): *You decide* is
+  there, but naming the component's page would be plainer. Left for a pass over those packages' words.

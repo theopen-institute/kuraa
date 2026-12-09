@@ -38,19 +38,21 @@ async function fakeHost(): Promise<RunningHost> {
   });
 }
 
-/** Settings › Components, where the tools are (decisions 0064, 0084). */
-async function openComponents(page: Page): Promise<void> {
+/** Settings › Components, where the tools are (decisions 0064, 0084): on the page of the component that gives one (0585, step 3). */
+async function openComponents(page: Page, component: string): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId('settings-tab-components').click();
-  await page.getByTestId('tier:host').click();
+  await page.getByTestId('show:all').click();
   await expect(page.getByTestId('components')).toBeVisible();
+  await page.getByTestId(`open-component-${component}`).click();
+  await expect(page.getByTestId('component-tools')).toBeVisible();
 }
 
 test('Settings › Components lists TinyTeX, with its size, to download', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Guest`);
   await expect(page.getByTestId('workspace-name')).toBeVisible();
-  await openComponents(page);
+  await openComponents(page, 'tool-tinytex');
   const tool = page.getByTestId('tool:tinytex');
   await expect(tool).toContainText('PDF with LaTeX');
   // What it is, behind its (?), shown on pointing (0152, 0160).
@@ -66,7 +68,7 @@ test('a tool is downloaded and removed in Settings › Components', async ({ pag
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await expect(page.getByTestId('workspace-name')).toBeVisible();
-    await openComponents(page);
+    await openComponents(page, 'fixture-tools');
     const status = page.getByTestId('tool-status:fakepdf');
     await expect(status).toHaveText('About 12 MB to download.');
     await page.getByTestId('tool-download:fakepdf').click();

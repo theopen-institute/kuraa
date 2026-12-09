@@ -46,7 +46,7 @@ import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
-import SettingsComponents, { type ComponentsAvailable, type ComponentsTier } from './SettingsComponents.vue';
+import SettingsComponents, { type ComponentsAvailable, type ComponentsShow } from './SettingsComponents.vue';
 import SettingsDevice from './SettingsDevice.vue';
 import type { SlotOffer } from './featureHost.js';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
@@ -159,10 +159,10 @@ const host = useTemplateRef<InstanceType<typeof SettingsHost>>('host');
 /** The host's settings as its owner changes them: one form for Host and Components, applied as the window closes. */
 const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit('saved'));
 
-/** How many components are available at the highest level you switch them at (SettingsComponents says, once it knows). */
+/** How many components are on for you, and how many need attention (0585, step 3; SettingsComponents says, once it knows). */
 const available = ref<ComponentsAvailable | null>(null);
-/** The tab Components shows (0201, step 1b): components from elsewhere beneath it only in Host's. */
-const componentsTier = ref<ComponentsTier>('host');
+/** What Components shows (0585, step 3): components from elsewhere beneath it only under All, with no component's page open. */
+const componentsShow = ref<ComponentsShow | null>('all');
 /** This device's features (0417 §10), and how many are on. */
 const deviceFeatures = computed(() => (props.scopedFeatures ?? []).filter((x) => x.scope === 'device'));
 const devicesOn = computed(() => deviceFeatures.value.filter((x) => chosenOn(x, props.featureChoices ?? { person: {}, device: {} })).length);
@@ -175,7 +175,7 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
     : id === 'workspace' ? props.workspace?.name ?? ''
     : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : S.sections.elsewhere)
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
-    : available.value ? S.sections.componentsAvailable(available.value.n, available.value.level) : '',
+    : available.value ? S.sections.componentsOn(available.value.on, available.value.attention) : '',
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */
   idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings && !deviceFeatures.value.length),
 })));
@@ -406,12 +406,12 @@ function onEscape() {
             @editors-off="(ids) => emit('editorsOff', ids)"
             @hidden-features="(ids) => emit('hiddenFeatures', ids)"
             @available="(a) => (available = a)"
-            @tier="(t) => (componentsTier = t)"
+            @show="(t) => (componentsShow = t)"
             @host="section = 'host'"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
-          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; in the Host tab (0201, step 1b). -->
-          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsTier === 'host'" :hub="hub" :shell="shell" :form="hostForm" />
+          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of All (0585, step 3). -->
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsShow === 'all'" :hub="hub" :shell="shell" :form="hostForm" />
         </div>
       </div>
 

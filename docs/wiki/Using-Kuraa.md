@@ -354,6 +354,29 @@ and it goes into the document's header, open or not; drag a card or a row to arr
 press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card opens that folder; a document's title opens the document
 ([0096](../decisions/0096-corkboard-and-outline.md)).
 
+## The graph
+
+**Show graph** (⌥⌘G, Ctrl+Alt+G), or **Graph** among a folder's views, draws the workspace (or the folder, or the files
+chosen) as a graph, as Obsidian does: each document a dot, sized by how much it links with, and a line for each link
+from one to another. The pointer on a dot lights it and what it links with; drag a dot, drag the background to move,
+scroll or pinch (or + and −) to zoom, ⛶ or 0 to see everything; names show as you zoom in. Click a dot to open it (⌘ in
+a tab, ⌥ beside), or right-click it. The cog at the top right opens **Graph settings**: **Filters** (a search, `path:`
+for a path; **Codes** to add each document's codes, **Attachments**, **Existing files only**, **Orphans**), **Groups**
+(a query and a colour: what it finds drawn in that colour), **Display** (arrows, when names fade in, the size of dots
+and lines) and **Forces** (how it is laid out). They are yours, for each workspace.
+
+With Coding on, **Code graph** (or **Show code graph**) draws the codes used there, each in its codebook colour, and
+the documents coded with them: a thicker line for more codings. **Code tree** links each code to the one it is under;
+**Unused codes** shows those used nowhere; with **Documents** off, codes are linked where they are **used together**,
+in one passage or in one document. Click a code to see everything coded with it.
+
+The inspector's **Local graph** (or **Show local graph**) draws the open document and what is linked with it, as
+Obsidian's local graph does: **Links**, what it links to and what links to it, or, with Coding on, **Codes**, its codes
+and the other documents coded with them. **Depth** says how many links away it reaches; **Incoming links** and
+**Outgoing links** which links it follows; **Neighbour links** draws the links between those too. Click a dot to open
+it, and the local graph follows; the button at its top right shows the whole graph
+([0572](../decisions/0572-the-graph.md)).
+
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a

@@ -54,6 +54,22 @@ export const CHANGE_CODEBOOK = defineRoute({
 export const COUNTS = defineRoute({ method: 'GET', path: 'counts', reply: z.record(z.string(), z.number()) });
 
 /**
+ * Every document this device holds that is coded, with everyone's codings of it: each one's code (a merged code's as what
+ * replaces it), where its passage is in the document's text (null: a point, or not found), and whether it codes the
+ * document as a whole. In the order of their paths (0572: the code graph).
+ */
+export const CODED = defineRoute({
+  method: 'GET',
+  path: 'coded',
+  reply: z.array(
+    z.object({
+      path: z.string(),
+      codings: z.array(z.object({ code: z.string(), at: z.object({ from: z.number(), to: z.number() }).nullable(), whole: z.boolean() })),
+    }),
+  ),
+});
+
+/**
  * Every passage coded with a code (and the codes under it, `below`), across the documents this device holds; and every
  * document coded with it as a whole (`whole`, first in its document).
  */

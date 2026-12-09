@@ -28,6 +28,7 @@ import { wordsClient } from '@kuraa-writer/words/client';
 import { detailsPage } from '@kuraa-writer/details/client';
 import { inspectorClient } from '@kuraa-writer/inspector/client';
 import { corkboardPage } from '@kuraa-writer/corkboard/client';
+import { graphPage } from '@kuraa-writer/graph/client';
 import { setsClient } from '@kuraa-writer/sets/client';
 import { subdocumentsClient } from '@kuraa-writer/subdocuments/client';
 import { templatesClient } from '@kuraa-writer/templates/client';
@@ -67,6 +68,7 @@ export const standardFeatureClients: Record<string, Page> = {
   details: detailsPage,
   inspector: inspectorClient,
   corkboard: corkboardPage,
+  graph: graphPage,
   sets: setsClient,
   subdocuments: subdocumentsClient,
   templates: templatesClient,

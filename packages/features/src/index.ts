@@ -31,6 +31,7 @@
 //   @kuraa-writer/details       a synopsis, label, status and keywords for each document (0094; on by default)
 //   @kuraa-writer/inspector     a column beside the document of sections components give, notes and history (0210; on by default)
 //   @kuraa-writer/corkboard     a folder as index cards or an outline, in the main area (0096; on by default)
+//   @kuraa-writer/graph         the workspace as a graph of links, or of codes, in the main area (0572; on by default)
 //   @kuraa-writer/khaani        Kuraa Khaani: a research method's six kinds of writing, linked, and a project's dashboard (0570)
 //   @kuraa-writer/sets          document sets: a folder's documents as a list, with properties from their headers (0142; on by default)
 //   @kuraa-writer/subdocuments  documents with documents in them, a folder's own text (index.md); split and merge (0147; on by default)
@@ -63,6 +64,7 @@ import { wordsFeature } from '@kuraa-writer/words';
 import { detailsFeature } from '@kuraa-writer/details';
 import { inspectorFeature } from '@kuraa-writer/inspector';
 import { corkboardFeature } from '@kuraa-writer/corkboard';
+import { graphFeature } from '@kuraa-writer/graph';
 import { khaaniFeature } from '@kuraa-writer/khaani';
 import { setsFeature } from '@kuraa-writer/sets';
 import { subdocumentsFeature } from '@kuraa-writer/subdocuments';
@@ -75,7 +77,7 @@ import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { coverFeature } from '@kuraa-writer/cover';
 import syncGitFeature from '@kuraa-writer/sync-git';
 
-export const standardFeatures: HostFeature[] = [importFeature, notionImportFeature, obsidianImportFeature, compileFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, setsFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, khaaniFeature, codeFeature, referencesFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature];
+export const standardFeatures: HostFeature[] = [importFeature, notionImportFeature, obsidianImportFeature, compileFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, graphFeature, setsFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, khaaniFeature, codeFeature, referencesFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature];
 
 // Their manifests (0403), apart: JSON alone, for the host to know Kuraa's own without loading their code.
 export { standardManifests } from './manifests.js';

@@ -85,9 +85,16 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     // Nothing of the host's theme left on the page.
     expect(await token(page, '--bg')).toBe('#fbfaf8');
 
-    // Removed: the app's own again.
+    // Removed, once asked (0560): kept where Cancel is pressed; then the app's own again, at You.
     await theme.getByTestId('theme-edit').click();
     await page.getByTestId('theme-remove').click();
+    await expect(page.getByTestId('ask')).toContainText('Remove the theme “Plum”? This can’t be undone');
+    await page.getByTestId('ask').getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByTestId('theme-editor')).toBeVisible();
+    await page.getByTestId('theme-remove').click();
+    await page.getByTestId('ask').getByRole('button', { name: 'Remove theme' }).click();
+    await expect(page.getByTestId('theme-editor')).toBeHidden();
+    await expect(theme).toBeVisible();
     await expect(choice).toHaveValue('');
     await expect.poll(() => token(page, '--accent')).toBe('#2f6f5e');
     await expect(choice.locator('option', { hasText: 'Plum' })).toHaveCount(0);
@@ -540,6 +547,7 @@ test('one’s own theme with a font (0212, step 3b): added in the editor, kept i
     // Removed, its font with it; added again from the .zip.
     await theme.getByTestId('theme-edit').click();
     await page.getByTestId('theme-remove').click();
+    await page.getByTestId('ask').getByRole('button', { name: 'Remove theme' }).click();
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
     await theme.getByTestId('theme-new').click();
     await chooseFiles(page.getByTestId('theme-new-file'), zipPath);
@@ -597,6 +605,7 @@ test('fonts of one’s own (0274, step 8): a TTF added in the theme editor as it
     await expect(choice.locator('option:checked')).toHaveText('Gothic (yours)');
     await theme.getByTestId('theme-edit').click();
     await page.getByTestId('theme-remove').click();
+    await page.getByTestId('ask').getByRole('button', { name: 'Remove theme' }).click();
     await expect.poll(async () => unquoted(await token(page, '--serif'))).toMatch(/^Kuraa Face Literata, /);
     await expect.poll(() => loadedAs(page, 'Kuraa KaTeX Fraktur')).toBe(0);
   } finally {

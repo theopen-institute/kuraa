@@ -42,9 +42,15 @@ export interface ContextItem {
   adds?: boolean;
   /**
    * How what it is stands, as a small icon right after its words, saying what when pointed at (0480: the devices a
-   * workspace is copied from, offline). Not to be pressed: the item is.
+   * workspace is copied from, offline; 0562: `syncing`, turning, a workspace opening or copied here, and how far). Not
+   * to be pressed: the item is.
    */
-  status?: { icon: 'offline'; label: string; testid?: string };
+  status?: { icon: 'offline' | 'syncing'; label: string; testid?: string };
+  /**
+   * Not ready yet (0562: a workspace opening or being copied here): greyed as one not to be chosen is, yet it can be,
+   * and is done once ready.
+   */
+  pending?: boolean;
   /**
    * A line to read rather than choose (0461: your settings still arriving): its words wrapped to the width the other
    * items give the menu, in place of widening it to theirs; muted, a size down.
@@ -85,10 +91,10 @@ const giveBack = () => {
 
 /**
  * Drawn another way where a feature in use draws the page's menus (0369, step 4: the System pop-up menus, the
- * system's own): told which was chosen, it is done as here. Not one with icons on its rows, which only the page draws;
- * the page's own where the other way fails.
+ * system's own): told which was chosen, it is done as here. Not one with icons on its rows, nor one with an icon turning
+ * (0562), which only the page draws; the page's own where the other way fails.
  */
-const drawn = props.items.some((i) => i.icons?.length)
+const drawn = props.items.some((i) => i.icons?.length || i.status?.icon === 'syncing')
   ? null
   : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}), ...(item.keys ? { keys: item.keys } : {}), ...(item.disabled ? { disabled: true } : {}), ...(item.muted ? { muted: true } : {}) }]) }) ?? null);
 const elsewhere = ref(!!drawn);
@@ -208,15 +214,15 @@ function swallowTap(down: PointerEvent) {
             type="button"
             :model-value="item.checked"
             :disabled="item.disabled"
-            :class="{ danger: item.danger, adds: item.adds, muted: item.muted }"
+            :class="{ danger: item.danger, adds: item.adds, muted: item.muted, pending: item.pending }"
             :title="item.title"
             :data-testid="item.testid"
             @select="choose($event, item)"
           >
-            <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" class="context-status" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+            <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" :class="['context-status', { spinning: item.status.icon === 'syncing' }]" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg v-if="item.status.icon === 'syncing'" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg><svg v-else viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, adds: item.adds, note: item.note, muted: item.muted }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
-            <span v-if="checks || item.adds" class="context-check" aria-hidden="true">{{ item.adds ? '＋' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" class="context-status" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, adds: item.adds, note: item.note, muted: item.muted, pending: item.pending }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
+            <span v-if="checks || item.adds" class="context-check" aria-hidden="true">{{ item.adds ? '＋' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ background: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" :class="['context-status', { spinning: item.status.icon === 'syncing' }]" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg v-if="item.status.icon === 'syncing'" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg><svg v-else viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             v-for="icon in item.icons ?? []"

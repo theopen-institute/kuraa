@@ -89,7 +89,8 @@ defineExpose({ pending, themeUnsaved });
         <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="themeDone">{{ S.person.back(S.sections.you) }}</button>
         <h4 data-testid="subpanel-title">{{ editing.editor.panel.label }}</h4>
       </div>
-      <section class="settings-part">
+      <!-- Not in a card of the core's: the editor draws its parts as cards of their own (0560, feature-ui's pref-card). -->
+      <section class="settings-theme-editor">
         <ThemeEditorMount :editor="editing.editor" :start="editing.start" @done="themeDone" @unsaved="(why) => (themeUnsaved = why)" />
       </section>
     </template>

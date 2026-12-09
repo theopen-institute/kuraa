@@ -1904,7 +1904,10 @@ export const S = {
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',
-    remove: 'Remove this theme',
+    remove: 'Remove this theme…',
+    /** Asked before a theme of yours is removed (0560), as it cannot be undone. */
+    removeAsk: message('Remove the theme “{label}”? This can’t be undone, though a copy saved as a file can be opened again with New theme….', 'label'),
+    removeOk: 'Remove theme',
     /** A save the theme editor makes after its theme is removed (as it is let go): not kept. */
     removed: 'it was removed',
     notAdded: message('That theme was not added: {problem}.', 'problem'),
@@ -2074,17 +2077,17 @@ export const S = {
 
   workspaceSwitcher: {
     cannotOpen: ' (cannot open)',
-    /** Still opening (0103): it can be chosen, and opens when ready. */
-    opening: ' (opening…)',
     /**
-     * Being copied here (0376, 0467), by its step: in place of opening, so a copy that takes a while is seen to go on,
-     * or to wait for your other device.
+     * Still opening (0103), or being copied here (0376, 0467) by its step: what its turning sync icon says when pointed
+     * at (0562, in place of words after its name, 0534), so a copy that takes a while is seen to go on, or to wait for
+     * your other device.
      */
+    opening: 'Opening…',
     copyStep: (step: string, howFar: string | null) => {
-      if (step === 'looking') return ' (finding your other device…)';
-      if (step === 'letting-in') return ' (connecting…)';
-      if (step === 'copying') return howFar ? ` (downloading ${howFar}…)` : ' (downloading…)';
-      return ' (opening…)';
+      if (step === 'looking') return 'Finding your other device…';
+      if (step === 'letting-in') return 'Connecting…';
+      if (step === 'copying') return howFar ? `Downloading ${howFar}…` : 'Downloading…';
+      return 'Opening…';
     },
     /** Its folder is kept by a cloud storage service (0103). */
     inCloud: (service: string) => ` (in ${service})`,

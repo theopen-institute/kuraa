@@ -504,7 +504,9 @@ function saveToFile() {
 
 <template>
   <div ref="root" class="theme-editor-panel" data-testid="theme-editor" @beforeinput="onBeforeInput">
-    <div class="theme-editor-names">
+    <!-- Each part a card (0560), as Settings draws its own: its name, then the fonts, sizes and spacing, colours, and
+         Markdown, as a theme is made from its type out; what it does with them all at the foot, under the cards. -->
+    <div class="pref-card theme-editor-names" data-testid="theme-editor-section-names">
       <label class="theme-editor-field">
         <span>{{ S.name }}</span>
         <input v-model="draft.label" type="text" maxlength="60" data-testid="theme-editor-name" />
@@ -515,8 +517,7 @@ function saveToFile() {
       </label>
     </div>
 
-    <!-- In three sections (0555): the fonts, then sizes and spacing, then the colours, as a theme is made from its type out. -->
-    <section class="theme-editor-section" aria-labelledby="te-section-fonts" data-testid="theme-editor-section-fonts">
+    <section class="pref-card theme-editor-section" aria-labelledby="te-section-fonts" data-testid="theme-editor-section-fonts">
       <h3 id="te-section-fonts" class="theme-editor-heading">{{ S.sections.fonts }}</h3>
       <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-fonts">
         <legend>{{ S.fontsUsed }}</legend>
@@ -615,18 +616,9 @@ function saveToFile() {
         <p v-if="fontsMissing" class="theme-editor-warn" data-testid="theme-editor-fonts-missing">{{ S.fontsMissing }}</p>
       </fieldset>
 
-      <!-- A document's Markdown marks shown (0274, step 7): drawn by the page's CSS where the theme says so. -->
-      <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-marks">
-        <legend>{{ S.marksLegend }}</legend>
-        <label class="theme-editor-check">
-          <input type="checkbox" :checked="draft.marks" data-testid="theme-editor-marks-shown" @change="showMarks(($event.target as HTMLInputElement).checked)" />
-          <span>{{ S.marks }}</span>
-        </label>
-        <p class="menu-facts">{{ S.marksAbout }}</p>
-      </fieldset>
     </section>
 
-    <section class="theme-editor-section" aria-labelledby="te-section-sizes" data-testid="theme-editor-section-sizes">
+    <section class="pref-card theme-editor-section" aria-labelledby="te-section-sizes" data-testid="theme-editor-section-sizes">
       <h3 id="te-section-sizes" class="theme-editor-heading">{{ S.sections.sizes }}</h3>
       <!-- A document's sizes and the interface's apart, so that the app's (the sidebar's text) are not taken for a document's. -->
       <fieldset v-for="group in SIZE_GROUPS" :key="group.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-sizes-${group.id}`">
@@ -659,7 +651,7 @@ function saveToFile() {
       </fieldset>
     </section>
 
-    <section class="theme-editor-section" aria-labelledby="te-section-colours" data-testid="theme-editor-section-colours">
+    <section class="pref-card theme-editor-section" aria-labelledby="te-section-colours" data-testid="theme-editor-section-colours">
       <h3 id="te-section-colours" class="theme-editor-heading">{{ S.sections.colours }}</h3>
       <div class="theme-editor-scheme" role="radiogroup" :aria-label="S.scheme">
         <span class="theme-editor-scheme-label">{{ S.scheme }}</span>
@@ -726,6 +718,17 @@ function saveToFile() {
           </ul>
         </template>
       </fieldset>
+    </section>
+
+    <!-- A document's Markdown marks shown (0274, step 7): drawn by the page's CSS where the theme says so; last, a
+         section of its own, as it is neither a font, a size nor a colour (0560). -->
+    <section class="pref-card theme-editor-section" aria-labelledby="te-section-markdown" data-testid="theme-editor-marks">
+      <h3 id="te-section-markdown" class="theme-editor-heading">{{ S.sections.markdown }}</h3>
+      <label class="pref-check">
+        <input type="checkbox" :checked="draft.marks" data-testid="theme-editor-marks-shown" @change="showMarks(($event.target as HTMLInputElement).checked)" />
+        <span>{{ S.marks }}</span>
+      </label>
+      <p class="menu-facts">{{ S.marksAbout }}</p>
     </section>
 
     <!-- A save refused, and why; else colours that cannot be read, kept as a draft (0559), as from a draft it starts from. -->

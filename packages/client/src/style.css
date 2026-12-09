@@ -698,6 +698,9 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-count { font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
 /* A colour an item stands for (0417: a pen's), as a dot before its words. */
 .context-menu .context-status { display: inline-flex; margin-left: var(--sp-6); color: var(--muted); vertical-align: -2px; }
+/* Not ready yet (0562: a workspace opening or copied here): greyed as a disabled item is, its sync icon turning. */
+.context-menu button.pending { opacity: 0.45; }
+.context-menu .context-status.spinning svg { animation: spin 1.2s linear infinite; }
 .context-menu .context-swatch { display: inline-block; width: 12px; height: 12px; margin-right: var(--sp-6); border-radius: 50%; vertical-align: -1px; box-shadow: 0 0 0 1px var(--border); }
 
 /* The window's primitives (0417, featureWindow.ts). A popover: placed by the shell, in the layer menus are in (one
@@ -1014,6 +1017,8 @@ button.device-tag:disabled { cursor: progress; }
 .settings-content .pref-group > details > div { margin-left: 5px; padding-left: var(--sp-14); border-left: 2px solid var(--border); }
 /* In a subpanel, its head (the way back, its title) over its card. */
 .settings-content .subpanel-head + .settings-part { margin-top: var(--sp-4); }
+/* The theme editor under its head, its parts its own cards (0560), the theme it brings below them. */
+.settings-theme-editor { margin-top: var(--sp-4); min-width: 0; }
 .settings-head-title { display: flex; align-items: center; gap: var(--sp-10); min-width: 0; }
 .settings-head h3 { margin: 0; font-size: var(--fs-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .settings-head-title button { flex: none; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-9); }
@@ -1174,7 +1179,7 @@ button.device-tag:disabled { cursor: progress; }
 .document-menu .menu-footer-action { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: var(--r-4); color: inherit; cursor: pointer; font: inherit; font-size: var(--fs-12); }
 .document-menu .menu-footer-action:hover, .document-menu .menu-footer-action:focus-visible, .document-menu .menu-footer-action[data-highlighted] { color: var(--text); background: var(--selected); outline: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .context-menu .context-icon.spinning svg { animation: none; opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .context-menu .context-icon.spinning svg, .context-menu .context-status.spinning svg { animation: none; opacity: 0.5; } }
 .settings-done .pending { flex: 1; margin: 0; color: var(--text); }
 /* The theme's last changes not kept (0557): said by Done, in the warning's colour. */
 .settings-done .theme-unsaved { flex: 1; margin: 0; color: var(--warn); }

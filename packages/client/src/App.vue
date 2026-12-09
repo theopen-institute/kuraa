@@ -1543,8 +1543,11 @@ const rowBeside = computed(() => rowShown.value && !rowTop.value && !!rowPane.va
  * panes' top left corner, the pane under it moving what is at its top clear of it.
  */
 const rowShort = computed(() => rowShown.value && !rowTop.value && !rowPane.value && rowButtons.value && navHidden.value);
-/** Room at navigation's top line for the window's buttons (0565): desktop.rs puts them 16px in, three of them 54px wide. */
-const WINDOW_BUTTONS_ROOM = 76;
+/**
+ * Room at navigation's top line for the window's buttons (0565, 0568): window_buttons.rs puts them 16px in, three of them
+ * 60px wide on macOS 27 (54px before), and 12px clear of what follows.
+ */
+const WINDOW_BUTTONS_ROOM = 88;
 const navWindowButtons = computed(() => (rowShown.value && !rowTop.value && rowButtons.value ? WINDOW_BUTTONS_ROOM : 0));
 /** Who else has the open document open, each once, with their colour. */
 const rowOthers = computed(() => {

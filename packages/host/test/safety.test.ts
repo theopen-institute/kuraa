@@ -688,6 +688,13 @@ describe('host safety', () => {
     await start();
     expect(existsSync(join(dir, '.notes.md.kuraa-tmp-0123abcd'))).toBe(false);
   });
+
+  it('lists no temporary file of a write under way: not a file of the workspace, nor searched', async () => {
+    await start();
+    writeFileSync(join(dir, '.notes.md.kuraa-tmp-0123abcd'), 'half');
+    expect(await running.host.listFiles()).toContain('notes.md');
+    expect(await running.host.listFiles()).not.toContain('.notes.md.kuraa-tmp-0123abcd');
+  });
 });
 
 describe('the last resort', () => {

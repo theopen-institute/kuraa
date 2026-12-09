@@ -6,14 +6,14 @@ tab for each tier: Host, Workspace, You), [0104](0104-components-a-tab-for-each-
 [0427](0427-run-kits-kinds-become-brokers-points.md)'s grouping of the host's features by where each is switched. Who
 decides each thing (0201) is unchanged: only where it is said.
 
-**Status: going ahead; step 1 built.**
+**Status: going ahead; steps 1 and 2 built.**
 
 > Asked for by the owner (2026-12-09): *"The components section is still really unruly. There's a huge amount of
 > content there, and the relevance of all of it is just not clear. It tells me I have 61 components, but nowhere is
 > that list coherently visible. Some sections have long lists, some sections have settings. It's not clear what is
 > where or why. […] There are different levels of configuration (host/workspace/user), and there are different levels
 > of permission, but I just want my users to have a coherent view of everything that's going on."* Then, shown the
-> proposal below: *"Write the decision record and build step 1"*.
+> proposal below: *"Write the decision record and build step 1"*; then *"Merge it and go on to step 2"*.
 
 ## What was wrong
 
@@ -62,13 +62,13 @@ browses.
    others' components land in one; one that says none is under *Other*.
 
 All of this stays in the Components section: no section is added, and nothing leaves it. Settings › Host keeps its
-*This device* card; a device's feature's page shows the same switch.
+*This device* card; a device's feature's page shows the same switch, and leads there for its settings for the device.
 
 ## Steps
 
 1. **Parts folded into what they serve** (built, below).
 2. **A page for each component** (2), replacing the subpanels and the settings drawn in the list, with one way to say a
-   permission (3).
+   permission (3) (built, below).
 3. **Status lines, *Needs attention*, the filter in place of the tabs, and the count** (4, 5).
 4. **`category` in the manifest** (6): the manifest schema and the kits' compatibility check (0434); until then the
    rows are in the order the host lists them.
@@ -105,6 +105,39 @@ tier's, or not on this host) stays a row of its own.
   device*): a part is listed with its feature, whatever its scope, and each row says where it is switched, as it did.
 - The count beside Components counts the rows not folded into another (a block or a part counts with what it serves):
   in the owner's app, 50 where it said 61.
+
+### Step 2: a page for each component
+
+**Opened from its name.** A component's name in the list (a feature's or a format's, in every tier) is a button that
+opens its page in place of the list (`ComponentPage.vue`, drawn from what `SettingsComponents` says of it); *‹
+Components* goes back to the list where it was left. A place that opens Settings at a component (0183: Header art's
+picker, References' *Add your key*, the Library's link, a backup that failed) opens its page; back from one opened so is
+the tab that decides about it (yours, for one with keys of yours and no settings for the workspace).
+
+**What it shows**, each part only where there is something to say:
+
+- What it is: its description; *Part of* the feature it serves and *With it* its parts, each opening that one's page;
+  what it draws (its blocks), its files (a format's), what it gives to running code; what it needs, adds to and what
+  adds to it (0146, moved here from the row's (?), the feature it is part of and its parts not named again).
+- What keeps it from working: what it waits for, a version this page does not serve, what is passed over, what this
+  device lacks, what the shell refused, an environment not available.
+- **Where it is on**: each level it is switched at, one under another, with its switch: a workspace's feature, the open
+  workspace (*everyone in it*) and you (*shown*, on this browser or your devices); a person's, you, in every workspace; a
+  device's, this device (the same choice as Settings › Host's); a format's, formatting as you type. A level this person
+  may not change is still shown, its switch disabled, with why: *Set by whoever may change “Field notes”'s settings*;
+  *Shown or hidden for you once it is on for “Field notes”*; the only editor; what this device lacks; no workspace open.
+  A format says nothing switches it (0201: every one the host has is on).
+- **Settings**: its panels for the workspace and for you (`shell.settings`, the subpanels' and those drawn in the list,
+  inline or not: Document details' fields, Links' filter, Running code's packages), each saying for whom; while it is
+  off, that any it has show once it is on. A device's settings for the device are not drawn here but in Settings › Host,
+  as before, the page saying so with a way there: a panel mounted twice would show its controls twice.
+- **Your keys**: each credential of its own, the row Settings has for every one (0298).
+- **On this computer**: its downloads, with Download and Remove (0427 §6).
+
+**The list keeps** each row's switch, notes and downloads, how each key of yours stands (*Not added yet.*, in You), and
+what keeps it from working; it no longer has links to subpanels, keys' links, settings drawn under a row, or (?)s
+saying what a feature needs or adds to. The kind's switches in the Host tab (whether code runs, and where) stay at the
+head of its features until step 3.
 
 ## Not decided
 

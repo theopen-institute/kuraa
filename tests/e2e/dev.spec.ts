@@ -113,7 +113,7 @@ test('pnpm dev without --dir serves a folder of workspaces, starting with Scratc
     await openSettings(page);
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('tier:you').click();
-    await page.getByTestId('open-feature-you-sync-git').click();
+    await page.getByTestId('open-component-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
     await expect(page.getByTestId('feature-you-sync-git')).toContainText('add them in the desktop app');
     await expect(page.getByTestId('feature-you-sync-git').getByTestId('sync-address')).toBeHidden();

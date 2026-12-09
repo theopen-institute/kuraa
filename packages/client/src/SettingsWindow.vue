@@ -399,6 +399,7 @@ function onEscape() {
             :scoped-features="scopedFeatures ?? []"
             :feature-choices="featureChoices ?? { person: {}, device: {} }"
             :set-person-feature="setPersonFeature ?? (() => undefined)"
+            :set-device-feature="setDeviceFeature"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"
             :editors-off="editorsOff"
@@ -406,6 +407,7 @@ function onEscape() {
             @hidden-features="(ids) => emit('hiddenFeatures', ids)"
             @available="(a) => (available = a)"
             @tier="(t) => (componentsTier = t)"
+            @host="section = 'host'"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; in the Host tab (0201, step 1b). -->

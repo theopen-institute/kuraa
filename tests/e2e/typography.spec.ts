@@ -354,7 +354,7 @@ test('a title font (0274, step 8): a document’s title and headings in a face o
 // Smart punctuation, the editor's setting for you (0423 step 5): Settings › Components, yours, the editor's Typing.
 async function chooseSmart(page: Page, on: boolean): Promise<void> {
   await openComponents(page, 'features', 'you');
-  await page.getByTestId('open-feature-you-editor').click();
+  await page.getByTestId('open-component-editor').click();
   await page.getByTestId('smart-punctuation').setChecked(on);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);

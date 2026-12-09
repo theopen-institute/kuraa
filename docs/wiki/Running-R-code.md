@@ -110,8 +110,8 @@ examples of [an engine](../../packages/host/test/fixtures/echo-engine/),
 [environments](../../packages/host/test/fixtures/environments/) and [a tool](../../packages/host/test/fixtures/tools/),
 loaded with `--component <folder>`. R (`engine-r`), Podman (`env-podman`), Pandoc (`render-pandoc`) and TinyTeX
 (`tool-tinytex`) are Kuraa's own: each is on for the device until it is turned off in Settings › Host, and
-Settings › Components › Host lists them under *For each device*, each saying what it gives and how it stands (a tool
-with its Download or Remove there). Whether code runs at all, and which languages, stays the host's: the switch at
+Settings › Components › Host lists them, each saying it is switched for each device, what it gives and how it stands (a
+tool with its Download or Remove there, and on its page). Whether code runs at all, and which languages, stays the host's: the switch at
 the top of that list, and `--engine` and `--env`.
 
 A component of any kind is a package (or a folder laid out as one) whose `package.json` says what it is in a `kuraa`
@@ -128,8 +128,8 @@ in the page has no host module, and is known by its manifest alone (0417). Where
 `workspace` (the default), `person` (for you, in every workspace and with none open: a host part for the person
 alone) or `device` (for the device it is on, in Settings › Host: a host part only contributing to running
 code's points), each refused, saying why, where its host module has more (0417 §10). A feature's host part may ask
-the person for a key of theirs as a device does (`credentials`: each a name, what is entered, and a `check`): it is entered in Settings › Components ›
-You, under the feature, kept with the person's other keys and never in a workspace, and its parts have it from
+the person for a key of theirs as a device does (`credentials`: each a name, what is entered, and a `check`): it is entered on the feature's page in
+Settings › Components, kept with the person's other keys and never in a workspace, and its parts have it from
 `ctx.credential(name)`, its page never. Its parts reach the network through `ctx.fetch`, only with `"network"` in the
 manifest's `may` and only to the hosts it declares: its manifest's `hosts` and its credentials' (`*.example.org` for
 any below one). The platform's own `fetch`, or a socket opened with Node's modules, the host cannot see in its own

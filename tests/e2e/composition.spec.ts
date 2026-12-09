@@ -51,7 +51,7 @@ test('composition mode: the page alone, typewriter scrolling, the words at its f
 
   // Settings › You: fade the other paragraphs, no count.
   await openComponents(page, 'features', 'you');
-  await page.getByTestId('open-feature-you-composition').click();
+  await page.getByTestId('open-component-composition').click();
   await page.getByTestId('composition-fade').check();
   await page.getByTestId('composition-count').uncheck();
   await page.keyboard.press('Escape');

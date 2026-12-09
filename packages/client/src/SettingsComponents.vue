@@ -43,9 +43,10 @@ const TIER_KINDS: Record<ComponentsTier, Kind[]> = {
 // part (a source, a voice, an import plan, a kind of annotation or of device: partsOf) straight after the feature it
 // serves, set in, with its own switch. Blocks are left only those no feature brings.
 //
-// A level a kind is not switched at shows a dash. A feature's own settings, for
-// the workspace or for you, open in a subpanel from its row (or are drawn under
-// it, where the feature says so). Which components the host has is
+// A level a kind is not switched at shows a dash. A component's name opens its
+// page (0585, step 2, ComponentPage), in place of the list: every level it is
+// switched at, its settings for the workspace and for you, your keys for it, its
+// downloads; none is drawn in the list. Which components the host has is
 // decided as it starts (--component); what may not be changed here is shown, not
 // offered; a feature the workspace has on that this host lacks is said in a row
 // of its own. How many are available at the highest level this person switches
@@ -58,6 +59,7 @@ import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { POINTS, type FeatureStatus } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
+import ComponentPage, { type PageLevel, type PageLine, type PagePanel } from './ComponentPage.vue';
 import { chosenOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { FeatureScope } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
@@ -66,9 +68,7 @@ import { S } from './strings.js';
 import type { DeviceOverrides, YouKey } from './you.js';
 import DeviceChoice from './DeviceChoice.vue';
 import ErrorBanner from './ErrorBanner.vue';
-import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 import HelpTip from './HelpTip.vue';
-import CredentialRow from './CredentialRow.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import { blockRendererFrom, blockRenderers, onBlockRenderers } from './blockDrawings.js';
 import { useForApi } from './forApi.js';
@@ -108,44 +108,49 @@ const props = defineProps<{
    * features you hid. Absent where they are this device's alone anyway.
    */
   here?: DeviceOverrides | null;
-  /** Where to open at (0183): a kind's tab, and one component's own settings, once the host has said it has it. */
+  /** Where to open at (0183): a kind's tab, and one component's page, once the host has said it has it. */
   at?: ComponentsPlace | null;
+  /** Turn a device's feature on or off for this device (0417 §10), as Settings › Host does: on its page too (0585). */
+  setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
 }>();
-const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: string[]]; available: [available: ComponentsAvailable | null]; tier: [tier: ComponentsTier] }>();
+const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: string[]]; available: [available: ComponentsAvailable | null]; tier: [tier: ComponentsTier]; host: [] }>();
 const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
-// ── Subpanels: a feature's settings for the workspace or for you, a credential's.
-type Sub = { kind: 'workspace' | 'you' | 'feature-key'; id: string };
-const sub = ref<Sub | null>(null);
-const featureSub = (s: Sub | null) => !!s && (s.kind === 'workspace' || s.kind === 'you');
-const subPart = computed(() => (featureSub(sub.value) ? props.featureParts.find((p) => p.feature.id === sub.value!.id) ?? null : null));
-const subPanel = computed(() => {
-  const s = sub.value;
-  const part = subPart.value;
-  if (!s || !part) return null;
-  const panel = s.kind === 'workspace' || s.kind === 'you' ? settingsOf(part)[s.kind] : undefined;
-  return panel ? { label: panel.label, mount: (el: HTMLElement) => panel.mount(el, { beside: null }) } : null;
-});
-// A subpanel whose feature went out of use (turned off meanwhile) closes.
-watch(subPart, (p) => {
-  if (featureSub(sub.value) && !p) sub.value = null;
-});
+// ── A component's page (0585, step 2), in place of the list: everything about one component. Back, the list is where
+// it was left.
+type Opened = { kind: 'feature' | 'format'; id: string };
+const opened = ref<Opened | null>(null);
+let listScroll = 0;
+/** Opened from another place (0183), not from the list: back is the tab that decides about it, said once all is known. */
+let placed = false;
+const scroller = () => root.value?.closest('.settings-content') ?? null;
+function openPage(kind: Opened['kind'], id: string) {
+  if (!opened.value) listScroll = scroller()?.scrollTop ?? 0;
+  placed = false;
+  opened.value = { kind, id };
+  void nextTick(() => scroller()?.scrollTo({ top: 0 }));
+}
+function back() {
+  const o = opened.value;
+  opened.value = null;
+  if (o && placed) {
+    chosenTier.value = lastTier = tierOf(o.kind === 'feature' ? 'features' : 'formats', o.id);
+    listScroll = 0;
+  }
+  placed = false;
+  void nextTick(() => scroller()?.scrollTo({ top: listScroll }));
+}
 
 
-// ── Credentials (0298): your key, pairing or token for each feature that asks for one, under its feature (Zotero's key,
-// a cloud voice's, a reMarkable's pairing: 0427), in a subpanel (yours alone), the same row for every one. A credential
-// added or removed there shows in its row.
+// ── Credentials (0298): your key, pairing or token for each feature that asks for one (Zotero's key, a cloud voice's, a
+// reMarkable's pairing: 0427), on its feature's page (yours alone), the same row for every one; how each stands said in
+// its row in You. A credential added or removed there shows in its row.
 const { value: credentials, load: loadCredentials } = useForApi<CredentialsInfo | null>('credentials', () => props.api, (api) => api.credentials(), () => null);
 onMounted(() => window.addEventListener(CREDENTIALS_CHANGED, loadCredentials));
 onBeforeUnmount(() => window.removeEventListener(CREDENTIALS_CHANGED, loadCredentials));
-/** A feature's credentials (0417's credentials step: Header art's Unsplash key), each opened from its feature's row in You. */
+/** A feature's credentials (0417's credentials step: Header art's Unsplash key), on its page. */
 const featureKeys = (feature: string) => (credentials.value?.credentials ?? []).filter((c) => c.kind === 'features' && c.component === feature);
-const subCredential = computed(() => {
-  const s = sub.value;
-  return s?.kind === 'feature-key' ? credentials.value?.credentials.find((c) => c.kind === 'features' && c.name === s.id) ?? null : null;
-});
-const subTitle = computed(() => subCredential.value?.componentLabel ?? subPanel.value?.label ?? '');
 
 // ── What the host runs: its components, and the tools it downloads, each under the feature or format it comes with.
 const components = shallowRef<ComponentsInfo | null>(null);
@@ -295,15 +300,6 @@ async function setFeature(x: FeatureRow, on: boolean) {
 function toggleShown(id: string, shown: boolean) {
   emit('hiddenFeatures', shown ? props.hiddenFeatures.filter((x) => x !== id) : [...props.hiddenFeatures, id]);
 }
-/** A feature's settings for the workspace drawn in its row instead of a subpanel: mounted once while it is on. */
-const inlineMounts = computed(() => {
-  const out = new Map<string, (el: HTMLElement) => () => void>();
-  for (const part of props.featureParts) {
-    const panel = settingsOf(part).workspace;
-    if (panel?.inline) out.set(part.feature.id, (el: HTMLElement) => panel.mount(el, { beside: null }));
-  }
-  return out;
-});
 
 /** Each kind the host has any of, with how many, for its tab. */
 const kinds = computed(() => {
@@ -349,54 +345,51 @@ function showTier(t: ComponentsTier) {
   chosenTier.value = lastTier = t;
   waiting = null;
 }
-/** Which tier a place names (0183): the one that decides about the kind, a feature's by its settings. */
+/** Which tier a place names (0183), to come back to from its page: a person's feature yours, a device's the host's. */
 function tierOf(kind: Kind, id?: string): ComponentsTier {
   if (kind === 'features') {
+    const scope = featureRows.value.find((x) => x.id === id)?.scope;
+    if (scope === 'person') return 'you';
+    if (scope === 'device') return 'host';
     const settings = settingsOf(id ? props.featureParts.find((p) => p.feature.id === id) : null);
-    return settings.you && !settings.workspace ? 'you' : 'workspace';
+    // Settings for you, or keys of yours, and none for the workspace: yours.
+    return !settings.workspace && (settings.you || (id && featureKeys(id).length)) ? 'you' : 'workspace';
   }
   return 'host';
 }
 
-// ── Opened at a place (0183: a component's link to where something is set): its kind's tab, and the component's
-// own settings once the host has said it has it; anything chosen here meanwhile is not taken from the person.
-/** A component's own settings, as its row opens them: a feature's for the workspace, else yours; null if none (yet). */
-function subAt(kind: Kind, id: string): Sub | null {
-  switch (kind) {
-    case 'features': {
-      const settings = settingsOf(props.featureParts.find((p) => p.feature.id === id));
-      // A feature with no settings of its own but a credential: the credential's (Header art's picker sends you there).
-      const key = featureKeys(id)[0];
-      return settings.workspace && !settings.workspace.inline ? { kind: 'workspace', id } : settings.you ? { kind: 'you', id } : key ? { kind: 'feature-key', id: key.name } : null;
-    }
-    default: return null;
-  }
+// ── Opened at a place (0183: a component's link to where something is set): the component's page once the host has
+// said it has it, its tier the list's behind it; anything chosen here meanwhile is not taken from the person.
+function pageAt(kind: Kind, id: string): Opened | null {
+  if (kind === 'features') return featureRows.value.some((x) => x.id === id) ? { kind: 'feature', id } : null;
+  if (kind === 'formats') return formatRows.value.some((x) => x.id === id) ? { kind: 'format', id } : null;
+  return null;
 }
 if (props.at?.kind) {
   lastTier = tierOf(props.at.kind, props.at.id);
   chosenTier.value = lastTier;
 }
 let waiting: { kind: Kind; id: string } | null = props.at?.kind && props.at.id ? { kind: props.at.kind, id: props.at.id } : null;
-watch([credentials, () => props.featureParts], () => {
-  const s = waiting && subAt(waiting.kind, waiting.id);
-  if (!s) return;
+watch([featureRows, formatRows], () => {
+  const o = waiting && pageAt(waiting.kind, waiting.id);
+  if (!o) return;
   waiting = null;
-  // A credential is yours: back from it is the You tab.
-  if (s.kind === 'feature-key') chosenTier.value = lastTier = 'you';
-  sub.value = s;
+  chosenTier.value = lastTier = tierOf(o.kind === 'feature' ? 'features' : 'formats', o.id);
+  opened.value = o;
+  placed = true;
 }, { immediate: true });
-watch(sub, () => (waiting = null));
+watch(opened, () => (waiting = null));
 // Another place asked for while Settings is open (a panel's link to another component's key, 0427: References' to its
 // provider's): gone to, as one opening Settings is.
 watch(() => props.at, (at) => {
   if (!at?.kind) return;
   chosenTier.value = lastTier = tierOf(at.kind, at.id);
-  const s = at.id ? subAt(at.kind, at.id) : null;
-  if (s?.kind === 'feature-key') chosenTier.value = lastTier = 'you';
-  sub.value = s;
-  // Its settings not known yet: opened once they are (after the change of `sub` has cleared what was waiting).
+  const o = at.id ? pageAt(at.kind, at.id) : null;
+  opened.value = o;
+  placed = true;
+  // Not known yet: opened once it is (after the change of `opened` has cleared what was waiting).
   const id = at.id;
-  if (!s && id) void nextTick(() => (waiting = { kind: at.kind!, id }));
+  if (!o && id) void nextTick(() => (waiting = { kind: at.kind!, id }));
 });
 const L = S.components.levels;
 
@@ -421,26 +414,123 @@ const heads = computed<Record<Level, { label: string; who: string; about: string
 const DEVICE_CHOICE: Partial<Record<Kind, YouKey>> = { formats: 'editorsOff', features: 'featuresHidden' };
 /** What a feature's settings for you say they apply to: on every device of yours where your settings follow you (0205). */
 const featureSettingsYou = computed(() => (props.here ? S.components.featureSettingsYouKept : S.components.featureSettingsYou));
+
+// ── What a component's page shows (0585, step 2): drawn by ComponentPage. Each level it is switched at, never hidden:
+// where this person may not change it, who decides it or what it waits for.
+const P = S.components.page;
+async function setDevice(id: string, on: boolean) {
+  featureError.value = null;
+  try {
+    await props.setDeviceFeature?.(id, on);
+  } catch (e) {
+    featureError.value = S.features.failed(featureRows.value.find((x) => x.id === id)?.label ?? id, (e as Error).message);
+  }
+}
+const featurePage = computed(() => {
+  const o = opened.value;
+  const x = o?.kind === 'feature' ? featureRows.value.find((r) => r.id === o.id) : undefined;
+  if (!x) return null;
+  const rel = props.featureRelations.get(x.id);
+  const ws = props.workspaceName;
+  const st = x.status;
+  const parent = featureRows.value.find((r) => r.id === partOf.value.get(x.id)) ?? null;
+  const parts = featureRows.value.filter((r) => partOf.value.get(r.id) === x.id);
+  const kept = !!props.kept?.includes(x.id);
+  const levels: PageLevel[] = [];
+  if (x.scope === 'workspace') {
+    const shown = !props.hiddenFeatures.includes(x.id);
+    levels.push({
+      id: 'workspace', label: ws ? `“${ws}”` : L.workspace, who: L.workspaceWho, on: !!st?.workspace,
+      may: !!(ws && st?.mayChange && featureBusy.value === null && !(st.workspace && kept)),
+      why: !ws ? S.components.noWorkspace : !st ? L.notHere : st.workspace && kept ? S.components.onlyEditor : !st.mayChange ? P.setByWorkspace(ws) : null,
+      set: (on) => void setFeature(x, on),
+    });
+    levels.push({
+      id: 'you', label: L.you, who: heads.value.you.who, on: shown,
+      may: !!(ws && x.part && !(shown && kept)),
+      why: !ws ? S.components.noWorkspace : !x.part ? P.shownOnceOn(ws) : shown && kept ? S.components.onlyEditor : null,
+      set: (on) => toggleShown(x.id, on),
+    });
+  } else if (x.scope === 'person') {
+    levels.push({ id: 'you', label: L.you, who: P.everyWorkspace, on: !!st && chosenOn(st, choices.value), may: !!st && !!props.setPersonFeature, why: null, set: (on) => props.setPersonFeature?.(x.id, on) });
+  } else {
+    const lacks = rel?.lacks ?? [];
+    levels.push({ id: 'device', label: P.thisDevice, who: P.thisDeviceWho, on: !!st && chosenOn(st, choices.value), may: !!st && !!props.setDeviceFeature && !lacks.length, why: lacks.length ? S.components.lacks(lacks) : null, set: (on) => void setDevice(x.id, on) });
+  }
+  const settings = settingsOf(x.part);
+  const mountOf = (panel: NonNullable<typeof settings.you>) => (el: HTMLElement) => panel.mount(el, { beside: null });
+  const panels: PagePanel[] = [];
+  if (settings.workspace) panels.push({ key: 'workspace', note: S.components.featureSettingsFor(ws ?? ''), mount: mountOf(settings.workspace), testid: `feature-settings-${x.id}` });
+  if (settings.you) panels.push({ key: 'you', note: featureSettingsYou.value, mount: mountOf(settings.you), testid: `feature-you-${x.id}` });
+  const partLabels = new Set(parts.map((r) => r.label));
+  const relations: PageLine[] = [];
+  const needs = (rel?.needs ?? []).filter((l) => l !== parent?.label);
+  if (needs.length && !rel?.waitingFor.length) relations.push({ text: S.components.needs(needs), testid: `feature-needs-${x.id}` });
+  if (addsToBesides(x, parent).length) relations.push({ text: S.components.addsTo(addsToBesides(x, parent)), testid: `feature-adds-to-${x.id}` });
+  const builtOnBy = (rel?.builtOnBy ?? []).filter((l) => !partLabels.has(l));
+  if (builtOnBy.length) relations.push({ text: S.components.builtOnBy(builtOnBy), testid: `feature-built-on-${x.id}` });
+  const problems: PageLine[] = [];
+  if (rel?.waitingFor.length) problems.push({ text: S.components.waitsFor(rel.waitingFor), testid: `feature-needs-${x.id}` });
+  if (rel && rel.otherVersion !== null) problems.push({ text: S.components.otherVersion(rel.otherVersion, POINTS['kuraa.page']), testid: `feature-other-version-${x.id}` });
+  for (const q of rel?.passedOver ?? []) problems.push({ text: S.components.passedOver(q.point, q.version, q.owner, q.offered), testid: `feature-passed-over-${x.id}` });
+  if (rel?.lacks.length && x.scope !== 'device') problems.push({ text: S.components.lacks(rel.lacks), testid: `feature-lacks-${x.id}` });
+  for (const r of rel?.refused ?? []) problems.push({ text: S.components.refused(r), testid: `feature-refused-${x.id}` });
+  for (const e of environmentsOf(x.id)) if (e.on && !e.available) problems.push({ text: S.components.unavailable(e.message) });
+  if (featureError.value) problems.push({ text: featureError.value });
+  const about: PageLine[] = [
+    ...blocksOf(x.id).map((b) => ({ text: S.components.draws(b.languages), testid: `block:${b.id}` })),
+    ...enginesOf(x.id).map((e) => ({ text: S.components.gives.engine(e.label, e.on) })),
+    ...environmentsOf(x.id).map((e) => ({ text: S.components.gives.environment(envName(e.label), e.on) + (e.sandboxed ? '' : S.components.notSandboxed) })),
+    ...renderersOf(x.id).map((r) => ({ text: S.components.gives.renderer(r.label) })),
+  ];
+  return {
+    id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
+    about, relations, problems, levels, noLevel: null, panels,
+    // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw.
+    panelsLater: !x.part && !(x.scope === 'workspace' ? st?.on && !props.hiddenFeatures.includes(x.id) : st && chosenOn(st, choices.value)),
+    deviceSettings: x.scope === 'device' && !!settings.device && !!st && chosenOn(st, choices.value),
+    credentials: featureKeys(x.id), tools: toolsOf(x.id),
+  };
+});
+const formatPage = computed(() => {
+  const o = opened.value;
+  const t = o?.kind === 'format' ? formatRows.value.find((r) => r.id === o.id) : undefined;
+  if (!t) return null;
+  const editor = props.editors[t.id];
+  const levels: PageLevel[] = editor && edits(editor)
+    ? [{ id: 'editing', label: L.editing, who: L.editingWho, on: !props.editorsOff.includes(t.id), may: true, why: null, set: (on) => toggleEditor(t.id, on) }]
+    : [];
+  return {
+    id: t.id, title: t.label, description: t.description, partOf: null, parts: [],
+    about: t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : [], relations: [], problems: [], levels, noLevel: P.noLevel, panels: [],
+    panelsLater: false, deviceSettings: false, credentials: [], tools: toolsOf(t.id),
+  };
+});
+const shownPage = computed(() => featurePage.value ?? formatPage.value);
+// A page whose component the host no longer lists (gone meanwhile) closes.
+watch(shownPage, (p) => {
+  if (opened.value && !p && !waiting) opened.value = null;
+});
 </script>
 
 <template>
   <div ref="root" class="settings-components">
-    <template v-if="sub">
-      <div class="subpanel-head">
-        <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="sub = null">{{ S.person.back(S.sections.components) }}</button>
-        <h4 data-testid="subpanel-title">{{ subTitle }}</h4>
-      </div>
-      <section v-if="subCredential" class="settings-part" :data-testid="`subpanel-${sub.kind}:${sub.id}`">
-        <p class="pref-note">{{ featureSettingsYou }}</p>
-        <CredentialRow :api="api" :view="subCredential" :can-connect="!!credentials?.canConnect" :on-server="!!credentials?.onServer" />
-      </section>
-      <section v-else-if="subPanel" class="settings-part" :data-testid="sub.kind === 'workspace' ? `feature-settings-${sub.id}` : `feature-you-${sub.id}`">
-        <p class="pref-note">{{ sub.kind === 'workspace' ? S.components.featureSettingsFor(workspaceName ?? '') : featureSettingsYou }}</p>
-        <FeatureMount :key="`${sub.kind}:${sub.id}`" :mount="subPanel.mount" />
-      </section>
-    </template>
-    <!-- The owner's switches in the Host tab are the host's settings: applied with Settings › Host's, as the window closes. -->
-    <form v-show="!sub" :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
+    <!-- A component's page (0585, step 2), in place of the list. -->
+    <ComponentPage
+      v-if="shownPage"
+      :key="shownPage.id"
+      v-bind="shownPage"
+      :api="api"
+      :credential-note="featureSettingsYou"
+      :can-connect="!!credentials?.canConnect"
+      :on-server="!!credentials?.onServer"
+      :allow-installs="!!tools?.allowInstalls"
+      @back="back()"
+      @open="(id) => openPage('feature', id)"
+      @host="emit('host')"
+      @tool="(t, a) => toolAction(t, a)"
+    />
+    <form v-else :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
       <section class="settings-part components-part" data-testid="components">
         <ErrorBanner v-if="componentsError" :error="componentsError" inline />
         <!-- A tab for each tier (0201, step 1b), kept in view as it scrolls; reka-ui's tabs (0353): arrows, Home and End
@@ -524,7 +614,7 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                 <tbody v-if="kind === 'formats'">
                   <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
                     <td class="component-text">
-                      <span class="component-name">{{ t.label }}<HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
+                      <span class="component-name"><button type="button" class="component-open" :title="S.components.page.open(t.label)" :data-testid="`open-component-${t.id}`" @click="openPage('format', t.id)">{{ t.label }}</button><HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
                       <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
                       <!-- What it downloads when first needed (LibreOffice), listed by the host. -->
                       <template v-if="tier === 'host' && tools">
@@ -563,15 +653,8 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                   <template v-for="{ row: x, serves } in listedIn(tier)" :key="x.id">
                     <tr :class="['component-row', { 'component-part': serves }]" :data-part-of="serves?.id" :data-testid="`component:feature:${x.id}`">
                       <td class="component-text">
-                        <span class="component-name">{{ x.label }}<HelpTip v-if="x.description || featureRelations.get(x.id)?.needs.length || addsToBesides(x, serves).length || featureRelations.get(x.id)?.builtOnBy.length" :about="x.label">
-                          <span v-if="x.description">{{ x.description }}</span>
-                          <!-- How it stands with other components (0146); what it waits for is said in the row. -->
-                          <template v-if="featureRelations.get(x.id)">
-                            <span v-if="featureRelations.get(x.id)!.needs.length && !featureRelations.get(x.id)!.waitingFor.length" :data-testid="`feature-needs-${x.id}`">{{ S.components.needs(featureRelations.get(x.id)!.needs) }}</span>
-                            <span v-if="addsToBesides(x, serves).length" :data-testid="`feature-adds-to-${x.id}`">{{ S.components.addsTo(addsToBesides(x, serves)) }}</span>
-                            <span v-if="featureRelations.get(x.id)!.builtOnBy.length" :data-testid="`feature-built-on-${x.id}`">{{ S.components.builtOnBy(featureRelations.get(x.id)!.builtOnBy) }}</span>
-                          </template>
-                        </HelpTip></span>
+                        <!-- Its name opens its page (0585, step 2): where it is on, its settings, how it stands with others. -->
+                        <span class="component-name"><button type="button" class="component-open" :title="S.components.page.open(x.label)" :data-testid="`open-component-${x.id}`" @click="openPage('feature', x.id)">{{ x.label }}</button><HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
                         <!-- The blocks it draws (0585), in every tier. -->
                         <span v-for="b in blocksOf(x.id)" :key="`block:${b.id}`" class="component-about" :data-testid="`block:${b.id}`">{{ S.components.draws(b.languages) }}</span>
                         <!-- What keeps it from working, in the row (0146): where the workspace turns it on. -->
@@ -596,7 +679,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                             <span v-if="e.on && !e.available" class="component-unavailable">{{ ' ' + S.components.unavailable(e.message) }}</span>
                           </span>
                           <span v-for="r in renderersOf(x.id)" :key="`renderer:${r.id}`" class="component-about" :data-testid="`renderer:${r.id}`">{{ S.components.gives.renderer(r.label) }}</span>
-                          <span v-if="addsToBesides(x, serves).length" class="component-about" :data-testid="`feature-contributes-${x.id}`">{{ S.components.addsTo(addsToBesides(x, serves)) }}</span>
                           <template v-if="tools">
                             <ComponentTool v-for="t in toolsOf(x.id)" :key="`tool:${t.id}`" :tool="t" :allow-installs="tools.allowInstalls" @action="(a) => toolAction(t, a)" />
                           </template>
@@ -606,18 +688,9 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                           {{ S.components.offForWorkspace }}
                           <button type="button" class="link" :data-testid="`to-workspace-${x.id}`" @click="showTier('workspace')">{{ S.components.tiers.workspace }} ›</button>
                         </span>
-                        <span v-if="tier === 'workspace' && settingsOf(x.part).workspace && !settingsOf(x.part).workspace!.inline" class="component-links">
-                          <button type="button" class="link" :data-testid="`open-feature-${x.id}`" @click="sub = { kind: 'workspace', id: x.id }">{{ settingsOf(x.part).workspace!.label }} ›</button>
-                        </span>
-                        <span v-if="tier === 'you' && settingsOf(x.part).you" class="component-links">
-                          <button type="button" class="link" :data-testid="`open-feature-you-${x.id}`" @click="sub = { kind: 'you', id: x.id }">{{ settingsOf(x.part).you!.label }} ›</button>
-                        </span>
-                        <!-- Its credentials (0417's credentials step), yours whether or not a workspace has it on: each in a subpanel, as a device's. -->
+                        <!-- How its credentials stand (0417's credentials step), yours whether or not a workspace has it on: added on its page. -->
                         <template v-if="tier === 'you'">
-                          <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-links" :data-testid="`feature-key-${c.name}`">
-                            <span class="component-about">{{ c.seat && !c.seat.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
-                            <button type="button" class="link" :data-testid="`open-feature-key-${c.name}`" @click="sub = { kind: 'feature-key', id: c.name }">{{ S.components.featureKey(c.credential.label) }} ›</button>
-                          </span>
+                          <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-about" :data-testid="`feature-key-${c.name}`">{{ c.seat && !c.seat.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
                         </template>
                       </td>
                       <td v-if="tier === 'workspace'" class="component-cell">
@@ -660,11 +733,6 @@ const featureSettingsYou = computed(() => (props.here ? S.components.featureSett
                           >
                         </label>
                         <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
-                      </td>
-                    </tr>
-                    <tr v-if="tier === 'workspace' && x.status?.workspace && inlineMounts.get(x.id)" class="component-more">
-                      <td :colspan="columnsFor(kind).length + 1">
-                        <FeatureMount class="feature-inline" :mount="inlineMounts.get(x.id)!" :testid="`feature-inline-${x.id}`" />
                       </td>
                     </tr>
                   </template>

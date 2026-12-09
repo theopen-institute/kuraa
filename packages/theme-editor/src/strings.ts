@@ -144,4 +144,5 @@ export const S = messages('theme-editor', {
   saveFile: 'Save as file…',
   saveFileAbout: 'A theme file, to add in another browser, or to give to others',
   notSaved: message('Not saved yet: {problem}.{kept, select, true { The version saved last is kept.} other {}}', 'problem', 'kept'),
+  held: message('Saved as a draft, not in use until it can be read: {problem}. Meanwhile the app keeps the colours it could read.', 'problem'),
 });

@@ -2,7 +2,7 @@
 // your settings' store, under an id of their own where it has another by theirs; the browser's copy made the store's
 // as it changes; the theme chosen followed as it is now there; one made or removed here kept there.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NamedTheme, Theme } from '@kuraa-writer/theme-kit';
+import type { NamedTheme, Theme, ThemeDraft } from '@kuraa-writer/theme-kit';
 
 const store = new Map<string, string>();
 vi.stubGlobal('localStorage', {
@@ -14,23 +14,24 @@ vi.stubGlobal('localStorage', {
     return store.size;
   },
 });
-// The page's root, as a theme is shown on it: its properties and data.
-vi.stubGlobal('document', { documentElement: { style: { setProperty: () => undefined, removeProperty: () => undefined }, dataset: {} } });
+// The page's root, as a theme is shown on it: its properties and data; and an element made, as Vue makes one as it loads.
+vi.stubGlobal('document', { documentElement: { style: { setProperty: () => undefined, removeProperty: () => undefined }, dataset: {} }, createElement: () => ({}) });
 
-const { chooseTheme, chosenTheme, onThemeChosen, ownThemes, refreshOwnThemes, removeOwnTheme, saveOwnTheme, takeChosenTheme, useThemeKeeper } = await import('../src/theme.js');
+const { chooseTheme, chosenTheme, onThemeChosen, ownDraft, ownThemes, refreshOwnThemes, removeOwnTheme, saveOwnTheme, takeChosenTheme, useThemeKeeper } = await import('../src/theme.js');
 
 /** Your settings' store, as the hub keeps your themes. */
 function fakeKeeper(start: NamedTheme[] = []) {
-  let themes = [...start];
-  const saved: { id: string; theme: Theme; fonts: number | null }[] = [];
+  let themes: (NamedTheme & { draft?: ThemeDraft })[] = [...start];
+  const saved: { id: string; theme: Theme; fonts: number | null; draft: ThemeDraft | null }[] = [];
   return {
     saved,
     set: (t: NamedTheme[]) => void (themes = t),
     keeper: {
       list: async () => themes,
-      save: async (id: string, theme: Theme, fonts: ArrayBuffer[] | null) => {
-        saved.push({ id, theme, fonts: fonts ? fonts.length : null });
-        themes = themes.some((t) => t.id === id) ? themes.map((t) => (t.id === id ? { id, theme } : t)) : [...themes, { id, theme }];
+      save: async (id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null = null) => {
+        saved.push({ id, theme, fonts: fonts ? fonts.length : null, draft });
+        const t = { id, theme, ...(draft ? { draft } : {}) };
+        themes = themes.some((x) => x.id === id) ? themes.map((x) => (x.id === id ? t : x)) : [...themes, t];
         return themes;
       },
       remove: async (id: string) => (themes = themes.filter((t) => t.id !== id)),
@@ -96,5 +97,25 @@ describe('your own themes with your settings (0471, step 5)', () => {
     removeOwnTheme((made as NamedTheme).id);
     await vi.waitFor(async () => expect(await f.keeper.list()).toEqual([]));
     stop();
+  });
+
+  it('keeps the theme editor’s colours that cannot be read as a draft, the theme in use without them; a file’s, refused (0559)', async () => {
+    const f = fakeKeeper();
+    await useThemeKeeper(f.keeper);
+    const made = (await saveOwnTheme({ label: 'Night', dark: { bg: '#101010', muted: '#a0a0a0' } }, null, [], false, true)) as NamedTheme & { held?: string };
+    expect(made.held).toBeUndefined();
+    const unreadable = { label: 'Night', dark: { bg: '#101010', muted: '#202020' }, sizes: { 'doc-text': 20 } };
+    const r = await saveOwnTheme(unreadable, made.id, [], true, true);
+    expect('held' in r && r.held).toMatch(/its dark "muted" \(#202020\) is too close to "bg"/);
+    expect(f.saved.at(-1)).toMatchObject({ id: made.id, theme: { dark: { bg: '#101010', muted: '#a0a0a0' }, sizes: { 'doc-text': 20 } }, draft: { dark: { muted: '#202020' } } });
+    expect(chosenTheme()?.theme).toEqual({ label: 'Night', dark: { bg: '#101010', muted: '#a0a0a0' }, sizes: { 'doc-text': 20 } });
+    expect(ownDraft(made.id)).toEqual({ dark: { bg: '#101010', muted: '#202020' } });
+    // Made readable: in use, the draft gone.
+    await saveOwnTheme({ ...unreadable, dark: { bg: '#101010', muted: '#b0b0b0' } }, made.id, [], true, true);
+    expect(f.saved.at(-1)!.draft).toBeNull();
+    expect(ownDraft(made.id)).toBeNull();
+    expect(chosenTheme()?.theme.dark?.muted).toBe('#b0b0b0');
+    // Not from the editor (a file): refused, as before.
+    expect(await saveOwnTheme(unreadable, null)).toMatchObject({ problem: expect.stringMatching(/too close/) });
   });
 });

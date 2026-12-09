@@ -1915,6 +1915,8 @@ export const S = {
     fromFile: 'Choose a file…',
     edit: 'Edit…',
     editCopy: 'Edit a copy…',
+    /** One of yours with colours that cannot be read yet (0559): kept as a draft, not in use. */
+    draftNotInUse: (why: string) => `Its latest colours are kept as a draft, not in use until they can be read: ${why}. Edit… to change them.`,
     copyOf: message('{label} (copy)', 'label'),
     /** Light or dark, whatever the theme (0302). */
     scheme: 'Appearance',

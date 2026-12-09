@@ -17,7 +17,8 @@ import HelpTip from './HelpTip.vue';
 import NewThemeDialog from './NewThemeDialog.vue';
 import { S } from './strings.js';
 import { fileOf, usePlatform } from './webPlatform.js';
-import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, kuraaThemes, onThemesChanged, ownThemes, type EditStart, type SchemeChoice, type ThemeChoice } from './theme.js';
+import { themeProblem, withDraft } from '@kuraa-writer/theme-kit';
+import { addOwnThemeFile, chooseScheme, chooseTheme, chosenScheme, chosenTheme, kuraaThemes, onThemesChanged, ownThemes, type EditStart, type OwnTheme, type SchemeChoice, type ThemeChoice } from './theme.js';
 
 type Editor = { id: string; panel: ThemeEditorPanel };
 const props = defineProps<{ api: HostApi; editors?: Editor[] }>();
@@ -31,10 +32,20 @@ const edits = computed(() => {
     const named = (text: string) => ((props.editors?.length ?? 0) > 1 ? `${text} (${editor.panel.label})` : text);
     return {
       editor,
-      ...(c.from === 'own' ? { label: named(S.theme.edit), testid: 'theme-edit', start: { theme: c.theme, own: c.id, source: c } }
+      // One of yours with a draft (0559): edited from its draft, as it was last changed.
+      ...(c.from === 'own' ? { label: named(S.theme.edit), testid: 'theme-edit', start: { theme: withDraft(c.theme, draftOf(c.id)), own: c.id, source: c } }
         : { label: named(S.theme.editCopy), testid: 'theme-edit-copy', start: { theme: { ...c.theme, label: S.theme.copyOf(c.theme.label) }, own: null, source: c } }),
     };
   });
+});
+
+/** The colours one of yours waits on (0559), as the list here has it. */
+const draftOf = (id: string) => own.value.find((t) => t.id === id)?.draft ?? null;
+/** The chosen theme's draft, why it is not in use: said under the choice. */
+const draftWhy = computed(() => {
+  const c = chosen.value;
+  const draft = c?.from === 'own' ? draftOf(c.id) : null;
+  return c && draft ? themeProblem(withDraft(c.theme, draft)) : null;
 });
 
 /** New theme…'s dialog open. */
@@ -45,7 +56,7 @@ function create(editor: Editor, name: string): void {
 }
 
 const hostThemes = shallowRef<NamedTheme[]>([]);
-const own = shallowRef<NamedTheme[]>(ownThemes());
+const own = shallowRef<OwnTheme[]>(ownThemes());
 const chosen = ref(chosenTheme());
 const problem = ref<string | null>(null);
 const scheme = ref<SchemeChoice>(chosenScheme());
@@ -127,6 +138,7 @@ async function add(): Promise<void> {
       </select>
     </label>
     <p v-if="description" class="menu-facts" data-testid="theme-description">{{ description }}</p>
+    <p v-if="draftWhy" class="menu-facts" data-testid="theme-draft">{{ S.theme.draftNotInUse(draftWhy) }}</p>
     <p v-if="problem" class="theme-problem" role="alert" data-testid="theme-problem">{{ problem }}</p>
     <div class="menu-actions">
       <button type="button" data-testid="theme-new" @click="asking = true">{{ S.theme.newTheme }}</button>

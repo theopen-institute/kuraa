@@ -7,7 +7,7 @@
 // system's, followed as it changes. A document's fonts are the theme's alone (0302: no font of one's own over it).
 import { unzipSync } from 'fflate';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, isFontFile, sizeValue, THEME_SIZES, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeSize } from '@kuraa-writer/theme-kit';
+import { BUNDLED_FACES, coloursOf, DEFAULT_FONTS, DEFAULT_SIZES, FONT_FILE_LIMITS, fontFileFamily, fontNames, holdUnreadable, isFontFile, sizeValue, THEME_SIZES, themeDraftProblem, themeProblem, themeTokens, withFontFiles, type FontFile, type NamedTheme, type Theme, type ThemeDraft, type ThemeSize } from '@kuraa-writer/theme-kit';
 import { S } from './strings.js';
 import { forgetOwnFonts, keepOwnFonts, ownFont } from './themeFonts.js';
 import { measureDocChar } from './docMeasure.js';
@@ -35,16 +35,19 @@ export interface EditStart {
 /** What went wrong, in words for the person, where a theme was not kept. */
 export type Refused = { problem: string };
 
+/** One of your own themes, and the colours it waits on (0559): those last changed, while they cannot be read. */
+export type OwnTheme = NamedTheme & { draft?: ThemeDraft };
+
 /**
  * Where your own themes are kept where the hub keeps your settings (0471, step 5; 0205's `themes/`): in your settings'
  * store, so that they follow you to each of your computers. This browser keeps a copy of the list (shown at once as a
  * page opens); their fonts are had from the store. Elsewhere, this browser keeps them, as before.
  */
 export interface ThemeKeeper {
-  list(): Promise<NamedTheme[]>;
-  /** One kept, with its fonts in its `fontFiles`' order, or (null) those it has; your themes now. */
-  save(id: string, theme: Theme, fonts: ArrayBuffer[] | null): Promise<NamedTheme[]>;
-  remove(id: string): Promise<NamedTheme[]>;
+  list(): Promise<OwnTheme[]>;
+  /** One kept, with its fonts in its `fontFiles`' order, or (null) those it has, and its draft (0559), or none; your themes now. */
+  save(id: string, theme: Theme, fonts: ArrayBuffer[] | null, draft: ThemeDraft | null): Promise<OwnTheme[]>;
+  remove(id: string): Promise<OwnTheme[]>;
   font(id: string, file: string): Promise<ArrayBuffer>;
 }
 let keeper: ThemeKeeper | null = null;
@@ -69,7 +72,7 @@ export async function useThemeKeeper(k: ThemeKeeper | null): Promise<void> {
         // Its fonts not kept here (a shared computer keeps none): it goes as it was shown here, without them.
         const { fontFiles: _files, ...bare } = t.theme;
         const id = same ? newId(there) : t.id;
-        there = await k.save(id, fonts ? t.theme : bare, fonts ?? []);
+        there = await k.save(id, fonts ? t.theme : bare, fonts ?? [], t.draft ?? null);
         const chosen = chosenTheme();
         if (id !== t.id && chosen?.from === 'own' && chosen.id === t.id) setChosen({ ...chosen, id });
       }
@@ -101,7 +104,7 @@ export async function refreshOwnThemes(): Promise<void> {
   takeOwnList(list);
 }
 
-function takeOwnList(list: NamedTheme[]): void {
+function takeOwnList(list: OwnTheme[]): void {
   const before = browserStorage().local.get(OWN_KEY);
   const now = JSON.stringify(list);
   if (before !== now) browserStorage().local.set(OWN_KEY, now);
@@ -129,11 +132,18 @@ const parse = (text: string | null): unknown => {
   }
 };
 
-/** The themes this person added in this browser, each checked again as it is read. */
-export function ownThemes(): NamedTheme[] {
+/** The themes this person added in this browser, each checked again as it is read; a draft that is not one, left out (0559). */
+export function ownThemes(): OwnTheme[] {
   const v = parse(browserStorage().local.get(OWN_KEY));
   if (!Array.isArray(v)) return [];
-  return v.filter((t): t is NamedTheme => !!t && typeof (t as NamedTheme).id === 'string' && themeProblem((t as NamedTheme).theme) === null);
+  return v
+    .filter((t): t is OwnTheme => !!t && typeof (t as OwnTheme).id === 'string' && themeProblem((t as OwnTheme).theme) === null)
+    .map(({ draft, ...t }) => (draft !== undefined && themeDraftProblem(draft) === null ? { ...t, draft } : t));
+}
+
+/** The colours one of your themes waits on (0559), or null: for its editor to start from, and the chooser to say so. */
+export function ownDraft(id: string): ThemeDraft | null {
+  return ownThemes().find((t) => t.id === id)?.draft ?? null;
 }
 
 /** What is wrong with the fonts given for a theme (0212, step 3), or null: one for each of its font files, each a font (WOFF2, TTF or OTF) within the limits. */
@@ -153,12 +163,19 @@ function fontsProblem(theme: Theme, fonts: ArrayBuffer[]): string | null {
  * A theme kept as one of this person's own, with the fonts it brings (in its `fontFiles`' order): replacing the one of
  * theirs it was made from, if given and still there, else added; checked first. Chosen, as what was just made or added
  * is what they want to see. `fontsKept`: the fonts are those `replacing` has kept already, not written again (the theme
- * editor saves as it changes, 0405, mostly what is not its fonts).
+ * editor saves as it changes, 0405, mostly what is not its fonts). `hold` (the theme editor's, 0559): where only its
+ * colours cannot be read, kept all the same, those of each such scheme held back as its draft and the version kept last's
+ * (or the app's own) in use meanwhile; `held` says why. Else, as from a file, refused.
  */
-export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = [], fontsKept = false): Promise<NamedTheme | Refused> {
-  const problem = themeProblem(theme) ?? fontsProblem(theme, fonts);
-  if (problem) return { problem };
+export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts: ArrayBuffer[] = [], fontsKept = false, hold = false): Promise<(OwnTheme & { held?: string }) | Refused> {
   const own = ownThemes();
+  const kept = (replacing && own.find((t) => t.id === replacing)?.theme) || null;
+  const held = hold ? holdUnreadable(theme, kept) : null;
+  const usable = held?.theme ?? theme;
+  const draft = held?.draft ?? null;
+  const problem = (held ? null : themeProblem(theme)) ?? fontsProblem(usable, fonts);
+  if (problem) return { problem };
+  const why = draft ? (themeProblem(theme) ?? undefined) : undefined;
   let id = replacing && own.some((t) => t.id === replacing) ? replacing : null;
   if (!id && keeper) id = newId(own);
   if (!id) {
@@ -168,23 +185,23 @@ export async function saveOwnTheme(theme: Theme, replacing: string | null, fonts
   }
   if (keeper) {
     try {
-      takeOwnList(await keeper.save(id, theme, fontsKept && id === replacing ? null : fonts));
+      takeOwnList(await keeper.save(id, usable, fontsKept && id === replacing ? null : fonts, draft));
     } catch (e) {
       return { problem: `it could not be kept with your settings: ${(e as Error).message}` };
     }
-    chooseTheme({ from: 'own', id, theme });
-    return { id, theme };
+    chooseTheme({ from: 'own', id, theme: usable });
+    return { id, theme: usable, ...(draft ? { draft } : {}), ...(why ? { held: why } : {}) };
   }
   try {
     if (!(fontsKept && id === replacing) && !(await keepOwnFonts(id, fonts))) return { problem: 'the fonts it brings cannot be kept in this browser (it keeps nothing past the page here)' };
   } catch (e) {
     return { problem: `the fonts it brings could not be kept: ${(e as Error).message}` };
   }
-  const saved = { id, theme };
+  const saved: OwnTheme = { id, theme: usable, ...(draft ? { draft } : {}) };
   const now = ownThemes();
   browserStorage().local.set(OWN_KEY, JSON.stringify(now.some((t) => t.id === id) ? now.map((t) => (t.id === id ? saved : t)) : [...now, saved]));
-  chooseTheme({ from: 'own', id, theme });
-  return saved;
+  chooseTheme({ from: 'own', id, theme: usable });
+  return { ...saved, ...(why ? { held: why } : {}) };
 }
 
 const changeListeners = new Set<() => void>();

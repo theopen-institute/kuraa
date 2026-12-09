@@ -899,7 +899,7 @@ const you = useYou({
 // here sent as a setting of yours; your themes kept in your settings' store, this browser keeping a copy.
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
 watch([() => you.kept.value, hubApi], ([kept, api]) => {
-  void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts) => api.saveYourTheme(id, theme, fonts), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
+  void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts, draft) => api.saveYourTheme(id, theme, fonts, draft), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
 }, { immediate: true });
 function setHiddenFeatures(ids: string[]) {
   fh.setHidden(ids);

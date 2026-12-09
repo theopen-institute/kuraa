@@ -248,6 +248,7 @@
       "groups.page": "The page",
       "groups.text": "Text",
       "groups.warnings": "Warnings",
+      "held": "Saved as a draft, not in use until it can be read: {problem}. Meanwhile the app keeps the colours it could read.",
       "italic": "Italic",
       "kuraas": "Kuraa’s: {value}",
       "label": "Theme editor",

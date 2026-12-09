@@ -3389,9 +3389,13 @@ interface ThemeEditorContext {
      * Keep it as one of the person's own, with the fonts it brings (replacing `start.own`, if given), and choose it; else
      * what is wrong with it, in words. Called as often as it changes (Kuraa's editor saves as it goes, 0405), the
      * fonts written again only when they are other bytes; and as the editor is left, from its dispose, still kept.
+     * Where only its colours cannot be read (0559), it is kept all the same: those of each such scheme held back as its
+     * draft, which `start.theme` gives again, the version kept last's (or the app's own) in use meanwhile; `held` says
+     * why, as the theme check does (since shell.theme-editor 1.1).
      */
     save(theme: Theme, fonts?: ArrayBuffer[]): Promise<{
         id: string;
+        held?: string;
     } | {
         problem: string;
     }>;
@@ -3403,9 +3407,10 @@ interface ThemeEditorContext {
      */
     forget(): Promise<void>;
     /**
-     * Whether it has changes it cannot keep, and why, in words (a check `save` would refuse, or one it refused); null
-     * once it has none. Told as that changes. Settings' Done does not leave while there are such changes: it says why,
-     * beside a way to leave without them (0557). Optional: an older core has none.
+     * Whether it has changes it could not keep, and why, in words (`save` refused them: the theme's store not reached,
+     * say; colours that cannot be read are kept as a draft, 0559); null once it has none. Told as that changes.
+     * Settings' Done does not leave while there are such changes: it says why, beside a way to leave without them
+     * (0557). Optional: an older core has none.
      * @since shell.theme-editor 1.1
      */
     unsaved?(why: string | null): void;

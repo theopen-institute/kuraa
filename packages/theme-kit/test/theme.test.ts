@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, fontFormat, fontNames, fontType, isWoff2, legibility, sizeValue, themeProblem, themeTokens, withFontFiles, type ThemeSize } from '../src/index.js';
+import { DEFAULT_COLOURS, DEFAULT_FONTS, DEFAULT_SIZES, THEME_COLOURS, contrast, fontFormat, fontNames, fontType, holdUnreadable, isWoff2, legibility, sizeValue, themeDraftProblem, themeProblem, themeTokens, withDraft, withFontFiles, type ThemeSize } from '../src/index.js';
 
 describe('themes', () => {
   it('know the page’s own colours and fonts, as style.css has them', () => {
@@ -202,5 +202,38 @@ describe('sizes as factors (0196, step 13; theme 1.3)', () => {
     expect(css).toContain('--fs-12: calc(12px * var(--ui-text));');
     expect(css).toContain('--r-6: calc(6px * var(--radius));');
     expect(css).toContain('--sp-8: calc(8px * var(--density));');
+  });
+});
+
+describe('drafts (0559)', () => {
+  const kept = { label: 'Night', dark: { bg: '#101010', muted: '#a0a0a0' }, sizes: { 'doc-text': 18 } };
+
+  it('keep a theme as it is where it can be read', () => {
+    expect(holdUnreadable(kept, null)).toEqual({ theme: kept, draft: null });
+  });
+
+  it('hold back a scheme that cannot be read, the version kept last’s in its place, the rest kept as changed', () => {
+    const changed = { label: 'Night', dark: { bg: '#101010', muted: '#202020' }, light: { accent: '#225588' }, sizes: { 'doc-text': 20 } };
+    const held = holdUnreadable(changed, kept)!;
+    expect(held.draft).toEqual({ dark: { bg: '#101010', muted: '#202020' } });
+    expect(held.theme).toEqual({ label: 'Night', dark: kept.dark, light: { accent: '#225588' }, sizes: { 'doc-text': 20 } });
+    expect(themeProblem(held.theme)).toBeNull();
+    // Given back to its editor as it was last changed.
+    expect(withDraft(held.theme, held.draft)).toEqual(changed);
+    // Kept none of that scheme before: the app's own in its place.
+    expect(holdUnreadable(changed, null)!.theme.dark).toBeUndefined();
+  });
+
+  it('refuse a theme wrong in more than its colours being read', () => {
+    expect(holdUnreadable({ label: '', dark: { muted: '#202020', bg: '#101010' } }, kept)).toBeNull();
+    expect(holdUnreadable({ label: 'X', dark: { muted: 'grey' } } as never, kept)).toBeNull();
+  });
+
+  it('check a draft as colours alone', () => {
+    expect(themeDraftProblem({ dark: { bg: '#101010', muted: '#202020' } })).toBeNull();
+    expect(themeDraftProblem({})).toMatch(/a light, a dark, or both/);
+    expect(themeDraftProblem({ dark: { bg: '#101010' }, fonts: {} })).toMatch(/a light, a dark, or both/);
+    expect(themeDraftProblem({ dark: { nope: '#101010' } })).toMatch(/no colour "nope"/);
+    expect(themeDraftProblem({ light: { bg: 'white' } })).toMatch(/is a colour/);
   });
 });

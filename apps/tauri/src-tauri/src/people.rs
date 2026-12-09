@@ -1,6 +1,6 @@
 // Several people signed in at once (0479, step 4): a window for each person signed in beside the window's person
 // (`person-<tag>`), on their own hub's address and access code, and the lists of everyone signed in in the menu bar's
-// People menu and the menu bar icon's menu. The main window stays the window's person's: the app's address, whoever is
+// Accounts menu and the menu bar icon's menu. The main window stays the window's person's: the app's address, whoever is
 // in it (step 2). The host says who is signed in as it changes (its `people` event, from DeviceHub): a window is opened
 // out of sight for each person beside, shown when they are chosen, hidden when closed (they stay signed in, syncing),
 // and closed when they sign out. Notifications and links that say whose they are (step 3) go to their person's window.
@@ -10,12 +10,12 @@ use base64::Engine;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
-use tauri::menu::{CheckMenuItem, IsMenuItem, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, IconMenuItem, IsMenuItem, MenuItem, NativeIcon, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, Wry};
 
 /// What a person's window is called by, before their tag.
 pub const PREFIX: &str = "person-";
-/// The menus' items: a person's window brought forward, someone signed in beside the others, and Sign Out….
+/// The menus' items: a person's window brought forward, someone signed in beside the others, and Sign Out.
 const SHOW: &str = "people-show:";
 const ALSO: &str = "people-also:";
 const NEW: &str = "people-new";
@@ -59,7 +59,7 @@ struct Window {
 struct State {
     signed_in: SignedIn,
     windows: HashMap<String, Window>,
-    /// The Kuraa window last in front: what the People menu ticks, and Sign Out… is for.
+    /// The Kuraa window last in front: what the Accounts menu ticks, and Sign Out is for.
     front: Option<String>,
     /// The host has said who is signed in before: those beside the window's person then were there as the app started.
     told: bool,
@@ -197,7 +197,7 @@ pub fn refresh_menus(app: &AppHandle) {
     crate::tray::refresh(app);
 }
 
-/// A Kuraa window came in front: the People menu ticks its person, and the host is told whose it is (their hub kept while
+/// A Kuraa window came in front: the Accounts menu ticks its person, and the host is told whose it is (their hub kept while
 /// memory is short, and started again where it was closed).
 pub fn fronted(app: &AppHandle, label: &str) {
     if label != "main" && !is_window(label) {
@@ -451,8 +451,8 @@ fn everyone() -> Vec<(Person, String)> {
     out
 }
 
-/// The People menu (0479): everyone signed in, the person of the window in front ticked, each bringing their window
-/// forward; New Window As, with those kept here who may sign in beside them; Sign Out… for the window in front. None
+/// The Accounts menu (0479): everyone signed in, the person of the window in front ticked, each bringing their window
+/// forward; New Window As, with those kept here who may sign in beside them; Sign Out for the window in front. None
 /// where the device keeps one person alone.
 pub fn submenu(app: &AppHandle) -> tauri::Result<Option<Submenu<Wry>>> {
     let (kept, keeps_people) = {
@@ -476,7 +476,10 @@ pub fn submenu(app: &AppHandle) -> tauri::Result<Option<Submenu<Wry>>> {
     if !also.is_empty() {
         also.push(Box::new(PredefinedMenuItem::separator(app)?));
     }
-    also.push(Box::new(MenuItem::with_id(app, NEW, S::SOMEONE_NEW, true, None::<&str>)?));
+    // Marked with the system's + so that it does not read as someone named so. Not in the accent colour, as the
+    // add-a-workspace row is in the page: a Mac's menu keeps a coloured title's colour on the highlighted row, itself
+    // the accent colour, where a template image turns white with the words.
+    also.push(Box::new(IconMenuItem::with_id_and_native_icon(app, NEW, S::SOMEONE_NEW, true, Some(NativeIcon::Add), None::<&str>)?));
     let refs: Vec<&dyn IsMenuItem<Wry>> = also.iter().map(|i| i.as_ref()).collect();
     items.push(Box::new(Submenu::with_items(app, S::NEW_WINDOW_AS, true, &refs)?));
     items.push(Box::new(MenuItem::with_id(app, SIGN_OUT, S::SIGN_OUT, true, None::<&str>)?));
@@ -493,7 +496,7 @@ pub fn tray_items(app: &AppHandle) -> tauri::Result<Vec<MenuItem<Wry>>> {
     everyone.iter().map(|(p, _)| MenuItem::with_id(app, format!("{SHOW}{}", tag(&p.folder)), &p.name, true, None::<&str>)).collect()
 }
 
-/// An item of the People menu (or the icon's list) chosen: true if it was one.
+/// An item of the Accounts menu (or the icon's list) chosen: true if it was one.
 pub fn chose(app: &AppHandle, id: &str) -> bool {
     if let Some(folder) = id.strip_prefix(SHOW).and_then(folder_of) {
         show(app, &folder);
@@ -531,23 +534,18 @@ pub fn chose(app: &AppHandle, id: &str) -> bool {
     false
 }
 
-/// Sign Out… for the window in front: in Settings › You (0484), for its person, their hub started again first where it
-/// was closed (memory short); someone new who has not said who they are, with nothing to choose, at once.
+/// Sign Out for the window in front: its person signed out at once, their workspaces and keys kept (Settings › You's
+/// Sign out… asks whether to remove them, 0402). Someone beside the others has their window closed as the host says
+/// they are signed out; the window's person, theirs then shows the app's page for whoever uses it next (its welcome).
 async fn sign_out(app: &AppHandle, front: &str) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
-    if !is_window(front) {
-        shell.show_preferences(app).await;
+    if is_window(front) {
+        let folder = folder_at(front).ok_or("No one’s window.")?;
+        shell.host()?.ask("signOut", json!({ "folder": folder })).await?;
         return Ok(());
     }
-    let folder = folder_at(front).ok_or("No one’s window.")?;
-    let new = state().signed_in.beside.iter().any(|b| b.person.folder == folder && b.new);
-    if new {
-        shell.host()?.ask("signOutNew", json!({ "folder": folder })).await?;
-        return Ok(());
-    }
-    bring_back(app, front).await?;
-    emit_to(app, front, "preferences", Value::Null);
-    Ok(())
+    shell.host()?.ask("signOut", json!({})).await?;
+    shell.show_workspaces(app, None, None).await
 }
 
 /// Someone kept here signed in beside the others: their hub started, and their window shown.

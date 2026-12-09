@@ -99,7 +99,11 @@ const othersNotebook = (by: Linker, label: string) => [`Kept in step by ${by.nam
 const credited = (by: { name: string; email: string } | undefined): Person | null => (by && (by.name || by.email) ? { name: by.name, email: by.email, color: '' } : null);
 
 /** Notebooks brought in and linked, for one workspace: kept in step while the host runs (`stop` ends it). */
-export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnections | null, folders?: NotebookFolders) {
+/**
+ * `keeper`: whether this Kuraa keeps the workspace's linked notebooks and folders in step at this round, not another on
+ * this computer with the same workspace (0581); and how it lets go as it closes. This one, unless said.
+ */
+export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnections | null, folders?: NotebookFolders, keeper?: { mine(): Promise<boolean>; release(): void }) {
   const linked = () => ctx.service(LINKED_DOCUMENTS_SERVICE);
   const store = () => ctx.kept('links', { yours: true });
   const readStore = async (): Promise<Record<string, Kept>> => {
@@ -403,6 +407,8 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   const rounds = new Set<() => void>();
   /** Whether the round coming was asked for by news of a change, not by the clock. */
   let news = false;
+  /** Whether another Kuraa on this computer kept them in step at the last round (0581): said once as it starts. */
+  let elsewhere = false;
   const round = ctx.every({
     ms: NOTEBOOK_SYNC_MS,
     first: 5000,
@@ -410,6 +416,15 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       const asked = news;
       news = false;
       if (!devices()) return;
+      // The same workspace kept in step by another Kuraa on this computer (0581): left to it, news or not (it hears
+      // the device's news too, and what is typed here reaches it as the workspace syncs).
+      const mine = keeper ? await keeper.mine().catch(() => true) : true;
+      if (!mine) {
+        if (!elsewhere) ctx.log('linked notebooks and folders: kept in step by another Kuraa on this computer, so not from here while it runs.');
+        elsewhere = true;
+        return;
+      }
+      elsewhere = false;
       if (!asked && rest.resting()) return;
       for (const fn of rounds) fn();
       // The folder links first (0465): what they bring in, move or take away, then every notebook kept in step.
@@ -438,6 +453,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   });
   const stop = () => {
     round.stop();
+    keeper?.release();
     offCommit();
     offMerge();
     offDisk();

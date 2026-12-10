@@ -197,6 +197,8 @@ const importElsewhere = computed(() => {
 const awayName = ref<string | null>(null);
 watch(hubApi, (h) => {
   void h.people().then((p) => {
+    // An answer from the hub asked before another was: not this one's.
+    if (h !== hubApi.value) return;
     // The window's person, not another signed in beside them (0479).
     const me = p?.people.find((x) => x.folder === p.signedIn);
     awayName.value = me?.name && !me.keys ? me.name : null;
@@ -805,7 +807,13 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
         await api.value.createFile(p, content);
         await refreshTree();
       },
+      paths: () => files.value.map((f) => f.path),
       newExtension: () => fileTypeChoices(registry.value).find((c) => c.isDefault)?.extension ?? '.md',
+      titled: (text, title) => {
+        const kind = fileTypeChoices(registry.value).find((c) => c.isDefault);
+        const header = kind ? registry.value.get(kind.id)?.header?.title : undefined;
+        return header ? header.write(text, title) : text;
+      },
       appendToFile: (p, text) => api.value.appendToFile(p, text, { name: settings.value.name, email: settings.value.email }),
       commands: () => fh.commands.value,
       run: (c) => fh.runCommand(c),

@@ -206,7 +206,9 @@ it; a recessive grid of three steps at round numbers; the accent's colour.
 > create new observations. It should be a simple text field. Filling it and pressing enter creates a new observation,
 > with that as its title. Fill in the khaani-date with the current date per the users system."*
 
-At the dashboard's very top, above its figures, a row of quick starts, each a thing begun in one line, side by side where
+> The owner (2026-12-10), of the figures under the quick starts: *"Move this row above the quick entry."*
+
+At the dashboard's top, under its figures (the tiles first, since the owner moved them up), a row of quick starts, each a thing begun in one line, side by side where
 there is room. The first, **New observation**: a field; its words and Enter make an observation of that title in the
 project's observations, and open it to be written, as ＋ at the kind does. The field is emptied once it is made, and keeps
 its words where it is not.

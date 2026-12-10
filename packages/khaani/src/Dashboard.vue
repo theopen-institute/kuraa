@@ -89,11 +89,11 @@ function copySaved() {
     </p>
 
     <template v-else>
+      <FigureTiles :p="p" :f="figures" />
       <section class="khaani-quick" data-testid="khaani-quick">
         <QuickObservation :p="p" />
         <QuickReading :p="p" />
       </section>
-      <FigureTiles :p="p" :f="figures" />
       <StepList :p="p" :steps="p.everyStep.value" :copy="copySaved" />
       <WordsChart :f="figures" />
 

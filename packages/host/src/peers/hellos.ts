@@ -10,7 +10,7 @@ import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
 import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
 import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
-import { dataRefs } from './deviceData.js';
+import { dataRefs } from './data.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import { hasGitProgram } from '../repositoryLibgit.js';

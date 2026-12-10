@@ -84,7 +84,7 @@ test('an observation with no date shows none, and takes one from another field, 
   await page.getByTestId('khaani-kind-table').getByRole('button', { name: 'At the gate' }).click();
   const date = page.getByTestId('shape-field-khaani-date');
   await expect(date.locator('input[type="date"]')).toHaveValue('');
-  await expect(date.locator('.field-input-date-placeholder')).toHaveText('Empty');
+  await expect(date.locator('.field-input-date-placeholder')).toHaveText('—');
   await page.getByTestId('shape-take-date-khaani-date').click();
   await page.getByTestId('shape-date-from-created-time').click();
   await expect(date.locator('input[type="date"]')).toHaveValue('2025-12-13');

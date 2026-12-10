@@ -38,6 +38,11 @@ field in the body that takes a time is typed as words, as a browser's box for bo
 The kind under the title (0594) now has a row of its own, and the fields its shape puts there come below it, for every
 shape: a field memo's *Observation* too. An observation's line reads *Observation*, then *Date* and *Location*.
 
+*Amended by the owner, 2026-12-10:* the fields come after the kind on the same line, past a thin divider
+(*Observation | Date 12/10/2026  Location —*); an empty field shows a dash, not *Empty* (a set's fields under the title
+too); and a field's name is a label for its box, so a press on it goes to the box, wherever such fields are drawn (under
+the title, in the inspector, in a set's fields).
+
 ## Not decided
 
 - *(Settled by the owner, 0570's Quick start, 2026-12-10:)* a new observation begins with today's date, the writer's

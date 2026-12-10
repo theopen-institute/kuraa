@@ -8,7 +8,7 @@ import type { Ref, Repository } from '../repository.js';
 import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
-import { dataRefs } from './deviceData.js';
+import { dataRefs } from './data.js';
 import { recordKey, shortKey, type MemberRecord } from './records.js';
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */

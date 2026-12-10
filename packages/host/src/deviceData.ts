@@ -14,17 +14,13 @@
 //
 // What a shelf holds goes to every device of the workspace, whatever spaces each may read (0066): nothing of a space's
 // documents belongs in it.
+//
+// The host's, carried on the channel the sync core gives (peers/data.ts, 0601 §5 step 5): Peers is given a maker of it
+// (PeerData), and gives it the channel (DataChannel) as syncing starts.
 import { FEATURE_ID, type DataMessage, type DeviceDataFile, type DeviceDataShelf, type PublishedData } from '@kuraa-writer/host-kit';
-import type { Repository } from '../repository.js';
-import type { KeyPair } from '../keys.js';
-import { signCommitObject, splitSignature, sshSigner } from '../signing.js';
-
-/** Each device's data for each shelf: `refs/kuraa/data/<shelf>/<device key>`. */
-export const DATA = 'refs/kuraa/data/';
-/** Where a fetch from a device puts the data refs it has, before they are checked and taken. */
-export const fetchedFrom = (remote: string) => `refs/kuraa/fetched/${remote}/`;
-/** The refspec that fetches them. */
-export const dataRefspec = (remote: string) => `+${DATA}*:${fetchedFrom(remote)}*`;
+import type { Repository } from './repository.js';
+import { signCommitObject, splitSignature, sshSigner } from './signing.js';
+import { DATA, dataRefs, fetchedFrom, type DataChannel, type PeerData } from './peers/data.js';
 
 /** The most a shelf may hold, on any device, in bytes. */
 export const MAX_SHELF_BYTES = 65 * 1024 * 1024;
@@ -32,7 +28,7 @@ export const MAX_SHELF_BYTES = 65 * 1024 * 1024;
 export const MAX_LIVE_BYTES = 8 * 1024 * 1024;
 
 const KEY = /^[0-9a-f]{64}$/;
-/** A shelf's name: its component's id. */
+/** A shelf's name: its component's id (the channel's names are such: peers/data.ts). */
 export const SHELF = FEATURE_ID;
 
 /** A file of a shelf's tree, to publish: its bytes, or a blob already in the repository (one the last publish wrote). */
@@ -42,23 +38,11 @@ export type Published = PublishedData;
 /** A message sent as it happens: its fields as JSON, and bytes beside them. */
 export type LiveFrame = DataMessage;
 
-export interface DeviceDataDeps {
+/** What device data works with: the repository, and the channel the peer layer gives (live and liveTo may be left out, in tests). */
+export interface DeviceDataDeps extends Omit<DataChannel, 'live' | 'liveTo'> {
   git: Repository;
-  /** This device's key. */
-  myKey: string;
-  /** The key this device's commits are signed with. */
-  signing: () => Promise<KeyPair>;
-  /** The workspace's other devices: key and name. */
-  members: () => Promise<{ key: string; name: string }[]>;
-  /** The signing key a device says it signs with (hex), or null if it has not said. */
-  signerOf: (device: string) => Promise<string | null>;
-  /** This device's data, or what it took from others, changed: tell the other devices. */
-  announce: () => void;
-  /** Send the connected devices a shelf's message as it happens: to those with `path` open, or, with null, to every one. */
-  live?: (shelf: string, frame: LiveFrame, path: string | null) => void;
-  /** Send one connected device a shelf's message; whether it could go. */
-  liveTo?: (shelf: string, frame: LiveFrame, device: string) => boolean;
-  log: (m: string) => void;
+  live?: DataChannel['live'];
+  liveTo?: DataChannel['liveTo'];
 }
 
 /** One shelf: a component's data on each device (the feature contract's: WorkspaceContext.deviceData). */
@@ -80,11 +64,16 @@ interface ShelfState {
   opened: Set<(key: string, path: string) => void>;
 }
 
-export class DeviceData {
+export class DeviceData implements PeerData {
   private readonly shelves = new Map<string, ShelfState>();
   private chain: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly d: DeviceDataDeps) {}
+  /** `close`: what syncing stopping does beside (the host's shelves let go of it). */
+  constructor(private readonly d: DeviceDataDeps, private readonly onClose: () => void = () => undefined) {}
+
+  close(): void {
+    this.onClose();
+  }
 
   /** One change at a time: publishing, taking a device's. */
   private serial<T>(fn: () => Promise<T>): Promise<T> {
@@ -331,16 +320,6 @@ export class DeviceData {
   private async list(oid: string): Promise<{ path: string; oid: string; size: number }[]> {
     return (await this.d.git.list(oid, { recursive: true, sizes: true })).filter((e) => e.type === 'blob').map((e) => ({ path: e.path, oid: e.oid, size: e.size ?? 0 }));
   }
-}
-
-/** The data refs a repository has: `<shelf>/<device key>` → commit. */
-export async function dataRefs(git: Repository): Promise<Record<string, string>> {
-  const refs: Record<string, string> = {};
-  for (const { name, oid } of await git.refs(DATA)) {
-    const [id, key, ...rest] = name.slice(DATA.length).split('/');
-    if (id && SHELF.test(id) && key && KEY.test(key) && !rest.length) refs[`${id}/${key}`] = oid;
-  }
-  return refs;
 }
 
 /** How many bytes a message takes: its fields as JSON, and its bytes. */

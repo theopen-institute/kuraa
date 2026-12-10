@@ -12,7 +12,7 @@ import { fetchPack, PACK_SERVICE, PACK_VERSION, servePack } from './packs.js';
 import { SPACES } from '../spaces.js';
 import type { Capability } from './policy.js';
 import type { ControlMessage, PeerLink } from './link.js';
-import { dataRefspec } from './deviceData.js';
+import { dataRefspec } from './data.js';
 
 /** Where another device's spaces are fetched to: `<remote>/<id>/heads/<branch>` (0066). */
 export const PEER_SPACES = 'refs/kuraa/peer-spaces/';

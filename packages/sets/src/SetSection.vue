@@ -17,6 +17,10 @@ import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; here: InspectorHere; folder: string }>();
 const ctx = props.ctx;
+
+/** A field's box's id, for its name's label: a press on the name goes to the box. */
+const fieldsId = `set-section-${Math.random().toString(36).slice(2, 9)}`;
+const idOf = (p: Property) => `${fieldsId}-${p.key}`;
 const here = props.here;
 const path = here.path();
 const name = props.folder ? props.folder.slice(props.folder.lastIndexOf('/') + 1) : S.topLevel;
@@ -77,7 +81,7 @@ const suggestions = (p: Property) => (p.type === 'tags' || p.type === 'text' ? u
     <button type="button" class="sets-section-link" data-testid="set-section-show" @click="ctx.window.showFolder(folder, 'sets:list')">{{ S.inSet(name) }}</button>
     <p v-if="set && !set.properties.length" class="sets-section-quiet">{{ S.noColumnsHere }}</p>
     <div v-for="p in editable" :key="p.key" class="sets-section-field" :data-testid="`set-section-field-${p.key}`">
-      <span :title="p.key">{{ p.name }}</span>
+      <label :for="idOf(p)" :title="p.key">{{ p.name }}</label>
       <FieldInput
         :kind="p.type"
         :value="value(p).value"
@@ -85,6 +89,7 @@ const suggestions = (p: Property) => (p.type === 'tags' || p.type === 'text' ? u
         :options="p.options"
         :suggestions="suggestions(p)"
         :label="p.name"
+        :input-id="idOf(p)"
         :disabled="!raw"
         :testid="`set-section-input-${p.key}`"
         @set="(v) => setValue(p, v === null ? null : coerce(v, p.type))"

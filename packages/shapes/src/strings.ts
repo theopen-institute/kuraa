@@ -4,7 +4,7 @@ const a = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 
 export const S = {
   line: 'What this kind of document holds',
-  empty: 'Empty',
+  empty: '—',
   wanted: 'Needed',
   notFound: 'This document is not found',
   choose: (names: readonly string[]) => `Choose ${names.length ? list(names.map(a)) : 'a document'}…`,

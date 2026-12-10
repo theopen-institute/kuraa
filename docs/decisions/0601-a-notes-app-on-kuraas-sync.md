@@ -201,7 +201,16 @@ In this order, each its own step:
       `settings.ts` in `peers/`, and of the host kit in `merging.ts` and `featureFiles.ts`. The host kit, and with it
       the kernel's entry (`any-ascii`, `date-fns`), comes now through device data alone (step 5).
    5. **Device data (0319)**, a service components are offered, carried on a channel the core gives, not built into
-      the peer layer.
+      the peer layer. **Built**: the channel is the peer layer's (`peers/data.ts`): the refs under `refs/kuraa/data/`,
+      said beside the branches and fetched apart, messages on a link's data channel, and what it knows of the devices
+      (`DataChannel`); it declares what it asks of what goes on it (`PeerData`: whether a device has data this one
+      lacks, taking what was fetched, a message come, a document opened, a device gone, closing), and is given a maker
+      of it, as it is given its rooms (step 2). Device data is the host's (`deviceData.ts`, beside its shelves), made
+      from the channel as syncing starts, its components' shelves joined to it then and let go of as it closes. What
+      components are given (`WorkspaceContext.deviceData`, the host kit's) is unchanged. 5.6 → 4.3 MB (469 modules),
+      none of the host kit, the kernel's entry, `any-ascii` or `date-fns`; lint refuses a value import of
+      `deviceData.ts` or the host kit in `peers/`. Left: the budget (`budget.ts`: the feature kit's budgets and the
+      platform kit's device facts, about 120 kB), zod and `fflate` (`repositoryLibgit.ts`, the host's git).
    6. **The host as an interface the peer layer is given** (what `peers.ts` takes of `Host` now), and a lint rule on
       `peers/` refusing the imports the steps above took out, so that none comes back unseen.
 

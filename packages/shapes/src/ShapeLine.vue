@@ -2,10 +2,11 @@
 // Under an open document's title (0586 §6): what kind of document it is, its shape's name (0594), a press on it
 // offering the other kinds its header field may name and what the document lacks of its shape, each with a way to put
 // it right where one is plain (a section added, fixed words put back, a link chosen); then its shapes' fields that say
-// `under: true`, on a line of their own below it, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
+// `under: true`, after it on the same line past a divider, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
 // number, a date, a choice as the inspector edits them). Checked here, on the document as it is being edited, by
-// format-kit's checker; nothing is changed but by a press. Nothing drawn where no shape applies. A date not set offers
-// the dates the document's other fields say (0602: an import's `created-time: 2025-12-13`), taken at a press.
+// format-kit's checker; nothing is changed but by a press. Nothing drawn where no shape applies. A field's name, pressed,
+// goes to its box (a label for it). A date not set offers the dates the document's other fields say (0602: an
+// import's `created-time: 2025-12-13`), taken at a press.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
@@ -139,6 +140,9 @@ function inputValue(f: ShapeField): InputValue {
   if (f.type.kind === 'number') return typeof v === 'number' ? v : Number.isFinite(Number(v)) ? Number(v) : String(v);
   return Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
+/** A field's box's id, for its name's label (unique to this line: a document may be open twice). */
+const lineId = `shape-${Math.random().toString(36).slice(2, 9)}`;
+const idOf = (f: ShapeField) => `${lineId}-${f.id}`;
 /** Fields that say what a document is, not when: never offered as a date. */
 const NOT_DATES = new Set(['title', 'kuraa-document-id', 'document-id', SHAPE_VERSION_FIELD]);
 /** A date field not set: the dates the document's other fields say, each as the field would take it (0602). */
@@ -269,8 +273,10 @@ async function chooseKind(shape: Shape, at: HTMLElement) {
         <span v-else class="shapes-kind" data-testid="shape-kind">{{ c.shape.name }}</span>
       </template>
     </span>
+    <span v-if="shown.length" class="shapes-divider" aria-hidden="true"></span>
     <span v-for="f in shown" :key="f.id" :class="['shapes-field', `shapes-${f.type.kind}`, { 'shapes-wanting': wanting(f) }]" :data-testid="`shape-field-${f.id}`">
-      <span class="shapes-name">{{ f.label }}</span>
+      <span v-if="f.type.kind === 'doclink'" class="shapes-name">{{ f.label }}</span>
+      <label v-else class="shapes-name" :for="idOf(f)">{{ f.label }}</label>
       <template v-if="f.type.kind === 'doclink'">
         <span v-for="l in linked(f)" :key="l.value" :class="['shapes-link', { 'shapes-link-missing': !l.doc }]">
           <button type="button" class="shapes-link-open" :title="l.doc ? l.doc.path : S.notFound" :disabled="!l.doc" @click="l.doc && ctx.files.open(l.doc.path)">{{ l.words }}</button>
@@ -292,6 +298,7 @@ async function chooseKind(shape: Shape, at: HTMLElement) {
         :options="f.type.kind === 'select' ? f.type.values : undefined"
         :time="f.type.kind === 'date' && f.type.time"
         :label="f.label"
+        :input-id="idOf(f)"
         :placeholder="wanting(f) ? S.wanted : S.empty"
         :disabled="readOnly"
         @set="(v) => setField(f, v)"

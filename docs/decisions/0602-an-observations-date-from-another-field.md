@@ -15,7 +15,7 @@ before it, as [0570](0570-kuraa-khaani.md)'s *kinds copied from another field* d
 Nothing wrote today's date into an existing observation: an empty `<input type="date">` is drawn by WebKit (the desktop
 app's engine, and Safari's) as today's date, faint, as though it were set. The field input every component edits a
 date with (feature-ui's `FieldInput`, 0210) now hides the engine's own words while the date is empty and not being
-typed in, and shows its placeholder there instead (*Empty* under the title); Firefox, which draws its own empty
+typed in, and shows its placeholder there instead (a dash, *—*, under the title); Firefox, which draws its own empty
 `dd/mm/yyyy`, keeps that. Typing in it is as before. Today's date is written only by Khaani's **New observation**
 (0570's Quick start), on the observation it makes.
 

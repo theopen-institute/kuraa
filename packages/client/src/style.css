@@ -1099,17 +1099,13 @@ button.device-tag:disabled { cursor: progress; }
 /* The list's parts (0592, step 3): each level's features, then the formats, each a card of its own (0610) with what it is.
    Their column heads kept in view against the top of the scrolling content (its padding, 20px, above, covered: --kinds-h
    none). */
-.components-parts { --kinds-h: 0px; display: grid; min-width: 0; }
+.components-parts { display: grid; min-width: 0; }
 .component-tier-about { margin: 0; }
 /* Needs attention, at the head (0585 §5): pressed, only those are listed. */
 .components-attention { border: 0; background: none; padding: 0; font: inherit; color: var(--warn); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .components-attention[aria-pressed='true'] { color: var(--accent, var(--text)); }
-/* A part: its name and how many are on, what it is, then each component. */
+/* A card: its heading, what it is, then each component. */
 .component-panel { display: grid; gap: var(--sp-4); min-width: 0; }
-.component-kind-intro { display: grid; gap: var(--sp-6); padding: 0 0 var(--sp-8); }
-.component-kind-intro .flag { color: var(--warn); }
-.component-kind-head { display: flex; align-items: baseline; gap: var(--sp-10); min-width: 0; }
-.component-kind-head h4 { flex: 1; margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--text); }
 .component-kind-state { font-size: var(--fs-12_5); color: var(--muted); }
 .component-switches { display: grid; gap: var(--sp-6); padding: var(--sp-8) var(--sp-10); border-radius: var(--r-6); background: var(--bg); }
 .settings-components .components-note { display: grid; gap: var(--sp-4); }
@@ -1136,11 +1132,33 @@ button.device-tag:disabled { cursor: progress; }
 .component-page .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .component-page .settings-part > h4 { margin: 0 0 var(--sp-6); }
 .component-table th:not(.component-col-name), .component-table .component-cell { width: 112px; }
-/* A group of features by what each does for the writer (0585, step 4), in every part (0610): a heading of its own within
-   its card, folded or not, the first row under it without a line of its own. */
-.component-table .component-group > th { width: auto; padding: var(--sp-24) 0 var(--sp-6); text-align: left; font-size: var(--fs-14); font-weight: 600; color: var(--text); border-bottom: 1px solid var(--border); }
-.component-table tbody > .component-group:first-child > th { padding-top: var(--sp-12); }
-.component-table .component-group + .component-row > td { border-top: none; }
+/* A tab for each level (0614), You, Workspace, Device: kept in view against the top of the scrolling content (its
+   padding, 20px, above, covered), the column heads of a card that has them kept in view beneath it (--kinds-h). */
+.components-parts { --kinds-h: 40px; }
+.component-tabs { position: sticky; top: -20px; z-index: 2; display: flex; gap: var(--sp-4); height: var(--kinds-h); margin-top: var(--sp-20); background: var(--bg); box-shadow: 0 -20px 0 var(--bg); border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.component-tabs::-webkit-scrollbar { display: none; }
+.component-tab { flex: none; display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; border-radius: var(--r-6) var(--r-6) 0 0; background: none; color: var(--muted); padding: 0 var(--sp-14); font-size: var(--fs-14); white-space: nowrap; cursor: pointer; }
+.component-tab:hover:not(:disabled) { color: var(--text); background: none; }
+.component-tab[aria-selected='true'] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.component-tab:focus-visible { outline-offset: -2px; }
+/* How many in the tab need attention: a small count, in the warning's colour. */
+.component-tab-attention { min-width: 18px; padding: 0 var(--sp-4); border-radius: 9px; background: var(--warn); color: var(--bg); font-size: var(--fs-11); font-weight: 600; line-height: 18px; text-align: center; }
+/* The tab's content: whose its switches are, then each group a card of its own. */
+.component-tab-body { display: grid; min-width: 0; }
+.component-tab-body:focus-visible { outline: none; }
+.component-tab-intro { display: flex; align-items: baseline; gap: var(--sp-10); padding: var(--sp-12) var(--sp-2) 0; min-width: 0; }
+.component-tab-intro > .component-tier-about { flex: 1; min-width: 0; }
+.component-tab-body > .components-note { margin: var(--sp-8) var(--sp-2) 0; }
+/* A card (0614): a group of features by what each does (0585 §6, 0610), or the formats, the blocks, the downloads. Its
+   name and how many as its heading, folded and unfolded from it; its rows within it, the first without a line above. */
+.component-card { gap: var(--sp-6); }
+.component-card-head { display: flex; align-items: baseline; gap: var(--sp-10); min-width: 0; }
+.component-card-head h4 { flex: 1; margin: 0; font-size: var(--fs-15); font-weight: 600; color: var(--text); }
+.component-card-head h4 > .component-group-n { margin-left: var(--sp-6); }
+.component-card .component-table tbody > .component-row:first-child > td { border-top: none; }
+.component-card > .component-tier-about { margin-top: calc(-1 * var(--sp-2)); }
+/* A card with one column of switches, said by its tab: the column narrow. */
+.component-card .component-table:not(:has(thead)) .component-cell { width: 56px; }
 .component-group-toggle { display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .component-group-toggle:hover { color: var(--text); }
 .component-group-caret { display: inline-block; color: var(--muted); transition: transform 0.12s; }
@@ -1421,9 +1439,9 @@ button.device-tag:disabled { cursor: progress; }
 .device-set:hover { text-decoration: underline; text-underline-offset: 2px; }
 .you-setting:hover .device-set, .you-setting:focus-within .device-set, .device-set:focus-visible { opacity: 1; }
 @media (hover: none) { .device-set { opacity: 1; } }
-/* A kind of your choices, Default or This device (0486): beside its heading, marked while it is this device's. */
-.component-kind-head .device-choice { flex: none; width: auto; font-size: var(--fs-12_5); }
-.component-kind-head .device-choice.here { border-color: var(--accent, var(--border)); color: var(--accent, var(--text)); }
+/* A kind of your choices, Default or This device (0486): beside what it covers (the You tab's line, the formats' heading), marked while it is this device's. */
+:is(.component-tab-intro, .component-card-head) .device-choice { flex: none; width: auto; font-size: var(--fs-12_5); }
+:is(.component-tab-intro, .component-card-head) .device-choice.here { border-color: var(--accent, var(--border)); color: var(--accent, var(--text)); }
 .device-note { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); font-size: var(--fs-12_5); color: var(--muted); }
 .device-note strong { color: var(--text); font-weight: 500; }
 .device-badge { padding: 0 var(--sp-6); border: 1px solid var(--accent, var(--border)); border-radius: var(--r-6); color: var(--accent, var(--text)); font-size: var(--fs-12); }

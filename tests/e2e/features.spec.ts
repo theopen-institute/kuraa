@@ -120,7 +120,8 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
 
 test('Settings says which components build on which (0146)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Ada`);
-  await openComponents(page);
+  // Under All: Marks the workspace's (kept beside documents), Mark lengths a person's (0592: its manifest says none, and it keeps nothing).
+  await openComponents(page, 'features', 'all');
   // Mark lengths contributes to a point of the marks example's own: each says so on its page (0585), whether or not
   // either is on.
   await page.getByTestId('open-component-marks').click();

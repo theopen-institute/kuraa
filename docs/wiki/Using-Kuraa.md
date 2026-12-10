@@ -182,56 +182,88 @@ before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop 
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
 in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
-on by default that you can turn off for yourself (Settings › Components, under *For you*): the core draws no
-navigation, only what is done to files, and with no layout on, a menu at the upper left (the
+on by default that you can turn off for yourself (Settings › Components, under *For you*). The core draws no
+navigation, only what is done to files; with no layout on, there is a menu at the upper left (the
 workspaces, **New file**, **Files…** and **Settings…**:
 [decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
 [0089](../decisions/0089-preview-search-and-outline-are-components.md),
 [0092](../decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
 by the core, which refuses keys something else has ([0091](../decisions/0091-the-feature-runtime-commands-and-places.md)).
+
+### Where each is on: you, the workspace or the device
+
 Each feature is switched at one level, by where it is relevant and to whom
-([0592](../decisions/0592-components-say-where-they-are-relevant.md)). Most are about **you**, ways of seeing and
-working that nobody else notices (Composition mode, Corkboard and outline, Search, Preview, Running code, the theme
-editor…): on or off for you in every workspace, in Settings › Components under *For you*, the same on all your
-devices or (**This device**) only here. A few are about **the workspace**, how it is organised or what its documents
-hold for everyone (Document details, Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa
-Khaani, Templates, Publish, the Editor): on or off for everyone in it, switched by whoever may change its settings,
-under *How “…” is organised*. A few are about **the device**: the menu bar, pop-up menus, taps
-felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
-device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
-every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
+([0592](../decisions/0592-components-say-where-they-are-relevant.md)):
+
+- **You.** Most are ways of seeing and working that nobody else notices (Composition mode, Corkboard and outline,
+  Search, Preview, Running code, the theme editor…): on or off for you in every workspace, in Settings › Components
+  under *For you*, the same on all your devices or (**This device**) only here.
+- **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
+  Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
+  on or off for everyone in it, switched by whoever may change its settings, under *How “…” is organised*.
+- **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
+  and notifications. Each is on or off there, in **Settings › This device**, which also holds their settings for it
+  (which notifications this device shows: the kinds are yours, on every device). A feature the device cannot run (the
+  menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
+
+### The list in Settings › Components
+
 Settings › Components lists every component on one page, in parts by whom each is for
 ([0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3), each part with its one column of
-switches: **For you**; **How “Field notes” is organised** (the open workspace's, with how many of its features are on,
-and any it has on that this host lacks); **This device**, where any feature is the device's; **Document formats**, each
-with formatting as you type; then the blocks no feature brings and the downloads no component gives. Under *For you* the
-features are grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
-Bringing in and sending out, Devices and copies), the app's own (Sidebar, File tree, the theme editor) last, folded
-until opened ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4). Beside **Components** in
-Settings' list, and at the head of it, how many are on for you and how many need attention (step 3): what keeps from
-working here (a feature waiting for one it needs, written for another version of Kuraa, refused, or whose code has
-nowhere to run), said in its row. Pressed, *need attention* lists only those, each with its switch; *Show all* lists
-everything again.
+switches:
+
+- **For you**, grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
+  Bringing in and sending out, Devices and copies), the app's own (Sidebar, File tree, the theme editor) last, folded
+  until opened ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
+- **How “Field notes” is organised**: the open workspace's, with how many of its features are on, and any it has on
+  that this host lacks;
+- **This device**, where any feature is the device's;
+- **Document formats**, each with formatting as you type;
+- then the blocks no feature brings and the downloads no component gives.
+
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
 Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:
 *Draws \`\`\`mermaid blocks*), and only blocks no feature brings are listed under Blocks
 ([0585](../decisions/0585-components-listed-by-what-they-are.md)).
+
+### What needs attention
+
+Beside **Components** in Settings' list, and at the head of it, is how many are on for you and how many need attention
+([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3): what keeps from working here (a feature
+waiting for one it needs, written for another version of Kuraa, refused, or whose code has nowhere to run), said in its
+row. Pressed, *need attention* lists only those, each with its switch; *Show all* lists everything again.
+
+### A component's page
+
+A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
+is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
+its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
+it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
+steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
+code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
+
+### Your keys for a component
+
+Keys of yours that a feature uses are entered on the feature's page, under *Your keys*: Header art's Unsplash
+access key (**Your access key ›**; the picker's Unsplash tab sends you there), for one. Each is checked as it is
+entered and kept on your computer with your other keys and pairings, never in a workspace. It is on all your computers
+unless you untick **Use on all my computers** beside it (a pairing only once you allow it,
+[0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your
+computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a
+new one, [0454](../decisions/0454-one-place-holds-your-identity.md)). A feature reaches only the sites its component
+names (0417, the credentials step).
+
+### When two offer the same thing
+
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
 **Which does it** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which does it
 here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
 until something else is chosen, and where only one feature offers, there is nothing to choose and nothing is shown
 (0417 §7).
-Keys of yours that a feature uses are entered there too, on the feature's page under *Your keys*: Header art's Unsplash
-access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
-on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a new one, [0454](../decisions/0454-one-place-holds-your-identity.md)); a
-feature reaches only the sites its component names (0417, the credentials step).
-A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
-is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
-its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
-it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
-steps 2 and 3); a device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
-code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
+
+### Components built on components
+
 A component may offer **extension points** of its own for others to build on, and its page in Settings › Components
 says what it needs, what it adds to and what adds to it; components use each other's code only
 through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)). How to write one is

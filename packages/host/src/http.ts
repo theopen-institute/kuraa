@@ -29,7 +29,7 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
-import { ACCOUNT_PASSWORD_HEADER, accountLentFor } from './serverAccount.js';
+import { ACCOUNT_PASSWORD_HEADER, accountLentFor, tellDeviceGone } from './serverAccount.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -873,7 +873,12 @@ const personRoutes: Route[] = [
     await hostPerson(host);
     const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
     const keys = await personKeys(host);
-    await keys.identityAct('remove a device from yours', () => keysDo(async () => keys.revokeKey(key, { lost: elsewhere === true })));
+    await keys.identityAct('remove a device from yours', () => keysDo(async () => {
+      await keys.revokeKey(key, { lost: elsewhere === true });
+      // The server keeping your identity told too (0611), by the key in hand for this act.
+      const p = await keys.readPerson();
+      if (p) await tellDeviceGone(personFileOf(host), key, await keys.identityKey(p), (m) => host.log(m));
+    }));
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
     await personChanged(host);

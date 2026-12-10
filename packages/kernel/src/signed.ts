@@ -119,3 +119,5 @@ export const keyNameText = (key: string, person: string, name: string, seat = ''
  * the devices that sign in after it: the server (its key), the account's address, and a digest of what it hands over.
  */
 export const accountYouText = (server: string, email: string, digest: string) => signedText('kuraa-account-you', server, email, digest);
+/** What a person's identity signs to tell the server keeping it that a device of theirs was removed (0611): its signing key. */
+export const accountGoneText = (server: string, email: string, key: string) => signedText('kuraa-account-gone', server, email, key);

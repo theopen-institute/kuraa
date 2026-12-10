@@ -18,7 +18,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, featureFolder, onCredentialChanged, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, onCredentialChanged, onFeatureCredentialChanged, siteSignIn } from './credentialed.js';
 import { HttpError } from './errors.js';
 import { TEMPORARY_NAME, writeAtomic } from './files.js';
 import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
@@ -45,6 +45,7 @@ import { linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import { runProviders } from './run-providers.js';
 import { createRequestHandler, sameToken, send } from './http.js';
+import { hostScope, type PersonScope } from './person-scope.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { describeOutcome, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
@@ -327,16 +328,11 @@ export interface HostOptions {
    * watch for every folder in it, which runs out with many large workspaces.
    */
   watchFiles?: boolean;
-  /** Your identity changed through this host's API: tell every workspace that syncs (the hub's), not just this one. */
-  personChanged?: () => Promise<void>;
   /**
-   * Your settings' workspace (0205), kept by the hub: as a device of it here knows it, for the identity's line to
-   * carry; and taking it from another computer of yours, where an identity line imported here carries it.
+   * Who acts for the person across their workspaces (0613 2G: person-scope.ts): a hub's, in every workspace it holds and
+   * your settings' store. Absent: this host alone, in its own workspace (hostScope).
    */
-  youSource?: () => Promise<unknown>;
-  youJoin?: (source: { workspace: { id: string; secret: string; forkedFrom: string | null; genesis: string | null; branch: string; records: unknown[] }; from: { key: string; name: string; tcp?: string }; seal?: string }) => Promise<void>;
-  /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
-  deviceName?: () => Promise<string>;
+  person?: PersonScope;
   /**
    * Rename this device in every workspace of its hub (0332), where a hub keeps its name: a rename in one workspace's
    * Devices is the device's. Else this workspace's alone.
@@ -349,34 +345,6 @@ export interface HostOptions {
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
    */
   yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean> } | null>;
-  /** The signing keys the workspaces know to be this identity's (a hub: all of its workspaces'); else this workspace's. */
-  knownKeys?: (id: string) => Promise<string[]>;
-  /**
-   * What the workspaces know of this identity's keys (0433: your devices, by name, in Account): a hub's, all of its
-   * workspaces' together (person.ts, keysTogether); else this workspace's.
-   */
-  keysSeen?: (id: string) => Promise<import('./peers/person.js').KeysKnown>;
-  /**
-   * Make the secret anew in every workspace where a device that signs with `key` is (0433: a device removed that may
-   * be in someone else's hands): a hub's, each of its workspaces and your settings' store; else this one.
-   */
-  secretsAnew?: (key: string, except?: Host) => Promise<void>;
-  /**
-   * Say what one of a person's keys is among their devices (0550: Identity.nameKey), by their identity's word: a hub's,
-   * in each of its workspaces and your settings' store; else this one. How many said it.
-   */
-  nameKey?: (person: string, personKey: string, key: string, name: string, seat: string | null, proof: string) => Promise<number>;
-  /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
-  recovered?: () => Promise<void>;
-  /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace of a hub (Peers.lostHere). */
-  lostKey?: (r: import('./peers/records.js').MemberRecord) => Promise<void>;
-  /**
-   * Make your settings key anew (0454): a device of yours removed as lost or stolen (`except`, its signing keys), or a
-   * recovery; sealed to each computer of yours but those. A hub's; none elsewhere (no settings store kept).
-   */
-  settingsKeyAnew?: (except: string[]) => Promise<void>;
-  /** Start every workspace's syncing again, as this device now signs (0433: signed in again, Host.comeBack): a hub's, all; else this one. */
-  comeBack?: () => Promise<void>;
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }
@@ -596,8 +564,11 @@ export class Host {
   private personContributes: ((id: string) => readonly import('@kuraa-writer/host-kit').Contribution[]) | undefined;
   /** Your settings changed (0205): the features' parts for you told, each of its own (0417 §4), once they are joined. */
   yourSettingsChanged: (() => void) | undefined;
+  /** Who acts for this host's person across their workspaces (0613 2G): its hub's, else this host alone. */
+  readonly person: PersonScope;
 
   constructor(readonly options: HostOptions) {
+    this.person = options.person ?? hostScope(this);
     this.dir = resolve(options.dir);
     this.paths = new WorkspacePaths(this.dir);
     this.token = options.token;
@@ -2062,9 +2033,7 @@ export class Host {
       },
       deviceShelf: (id, maxBytes) => this.shelves.shelf(id, maxBytes),
       credential: (feature, name) => featureCredential(this, feature, name),
-      onCredentialsChange: (feature, fn) => onCredentialChanged((name) => {
-        if (name.startsWith(`${featureFolder(feature)}/`)) fn();
-      }),
+      onCredentialsChange: (feature, fn) => onFeatureCredentialChanged(feature, fn),
       log: (m) => this.log(m),
       serial: (fn) => this.serial(fn),
       requireWritable: () => this.requireWritable(),

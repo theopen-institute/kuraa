@@ -26,6 +26,7 @@ import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, SIGNING, storedPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
+import { isHexKey, isSignature } from './shapes.js';
 
 export interface Person {
   name: string;
@@ -136,7 +137,7 @@ async function secretInFile(f: string): Promise<boolean> {
 async function recoveryPublicAt(f: string): Promise<string | null> {
   try {
     const v = JSON.parse(await readFile(f, 'utf8')) as { publicKey?: unknown; secretKey?: unknown };
-    if (typeof v.publicKey === 'string' && /^[0-9a-f]{64}$/.test(v.publicKey)) return v.publicKey;
+    if (isHexKey(v.publicKey)) return v.publicKey;
     return keyFromSecret(v.secretKey)?.publicKey.toString('hex') ?? null;
   } catch {
     return null;
@@ -638,7 +639,7 @@ const forget = (file: string): Promise<void> => forgetKeyFile(file);
 
 /** A public key as hex: 32 bytes. */
 const publicKeyOf = (hex: string): { publicKey: Buffer } => {
-  if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error('Not a key');
+  if (!isHexKey(hex)) throw new Error('Not a key');
   return { publicKey: Buffer.from(hex, 'hex') };
 };
 
@@ -703,7 +704,7 @@ export function youOf(v: unknown): YouOfLine | null {
     workspace: { id: w.id, secret: w.secret, forkedFrom: orNull(w.forkedFrom), genesis: orNull(w.genesis), branch: w.branch, records: w.records },
     from: { key: f.key, name: f.name, ...(isText(f.tcp) ? { tcp: f.tcp } : {}) },
     // The key what you share among your computers is sealed with (0206), where the line carries one.
-    ...(typeof v.seal === 'string' && /^[0-9a-f]{64}$/.test(v.seal) ? { seal: v.seal } : {}),
+    ...(isHexKey(v.seal) ? { seal: v.seal } : {}),
   };
 }
 
@@ -944,7 +945,7 @@ export interface Vouched {
 
 /** Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. */
 export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean } = {}): Vouched {
-  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
+  if (!isHexKey(key)) throw new Error('Not a key');
   const held = o.held === true;
   return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), identityKeyOf(p).secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
 }
@@ -954,7 +955,7 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
  * present key): what to call it, and the seat it signs in through (its key), signed (keyNameMessage), hex.
  */
 export function keyNameFor(p: Person, key: string, name: string, seat: string | null = null): string {
-  if (!/^[0-9a-f]{64}$/.test(key) || (seat !== null && !/^[0-9a-f]{64}$/.test(seat))) throw new Error('Not a key');
+  if (!isHexKey(key) || (seat !== null && !isHexKey(seat))) throw new Error('Not a key');
   if (!name.trim() || name.includes('\0') || name.length > 200) throw new Error('Not a name');
   return crypto.sign(keyNameMessage(key, p.id, name, seat ?? ''), identityKeyOf(p).secretKey).toString('hex');
 }
@@ -973,7 +974,7 @@ export function vouchedFile(person = personFile()): string {
 
 /** A device's request to be vouched for, as its words carry it: its signing key and what it is called. */
 export function deviceRequest(signing: string, name: string): string {
-  if (!/^[0-9a-f]{64}$/.test(signing)) throw new Error('Not a key');
+  if (!isHexKey(signing)) throw new Error('Not a key');
   return `kuraa-device:${Buffer.from(JSON.stringify({ signing, name: name.slice(0, 200) })).toString('base64url')}`;
 }
 
@@ -987,7 +988,7 @@ export function readDeviceRequest(line: string): { signing: string; name: string
       return null;
     }
   })();
-  if (!v || typeof v.signing !== 'string' || !/^[0-9a-f]{64}$/.test(v.signing) || typeof v.name !== 'string') throw new Error('Not a device’s request');
+  if (!v || !isHexKey(v.signing) || typeof v.name !== 'string') throw new Error('Not a device’s request');
   return { signing: v.signing, name: v.name.slice(0, 200) };
 }
 
@@ -1063,7 +1064,7 @@ export function readMoveRequest(line: string): MoveRequest {
       return null;
     }
   })();
-  if (!v || typeof v.key !== 'string' || !isIdentityKey(v.key) || typeof v.signing !== 'string' || !/^[0-9a-f]{64}$/.test(v.signing) || typeof v.name !== 'string') {
+  if (!v || typeof v.key !== 'string' || !isIdentityKey(v.key) || !isHexKey(v.signing) || typeof v.name !== 'string') {
     throw new Error('Not a device’s request to keep your identity');
   }
   return { key: v.key, signing: v.signing, name: v.name.slice(0, 200) };
@@ -1241,7 +1242,7 @@ export async function keepOnlyHere(keep: string[], file = personFile()): Promise
 
 /** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
 export function approveFor(p: Person, server: string, code: string, seat: string): string {
-  for (const k of [server, code, seat]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  for (const k of [server, code, seat]) if (!isHexKey(k)) throw new Error('Not a key');
   return crypto.sign(approveMessage(server, code, seat, p.id), identityKeyOf(p).secretKey).toString('hex');
 }
 
@@ -1250,13 +1251,13 @@ const isIdentityKey = (k: string) => ED25519_KEY.test(k) || P256_KEY.test(k);
 
 /** Whether `approval` is the approval of a vouch's identity, by its key now, of this sign-in. */
 export function approvalCounts(v: Vouched, approval: unknown, server: string, code: string, seat: string): boolean {
-  return typeof approval === 'string' && /^[0-9a-f]{128}$/.test(approval)
+  return isSignature(approval)
     && verifyHex(v.personKey, approveMessage(server, code, seat, v.id), approval);
 }
 
 /** Who this identity is, to a server, for one code there (records.ts, approveWhoMessage; 0453, L1). */
 export function whoFor(p: Person, server: string, code: string): { person: string; personKey: string; proof: string } {
-  for (const k of [server, code]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  for (const k of [server, code]) if (!isHexKey(k)) throw new Error('Not a key');
   return { person: p.id, personKey: p.publicKey.toString('hex'), proof: crypto.sign(approveWhoMessage(server, code, p.id), identityKeyOf(p).secretKey).toString('hex') };
 }
 
@@ -1269,7 +1270,7 @@ export interface DeviceWord { person: string; events: KeyEvent[]; device: { key:
 /** This device's key and the identity's vouch for it, as vouchedHere gives it. */
 export interface DeviceSigner { key: KeyPair; vouched: Vouched }
 export function deviceWhoFor(p: Person, d: DeviceSigner, server: string, code: string): DeviceWord {
-  for (const k of [server, code]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  for (const k of [server, code]) if (!isHexKey(k)) throw new Error('Not a key');
   if (d.vouched.held || d.vouched.id !== p.id) throw new IdentityKeyNeeded();
   const key = d.key.publicKey.toString('hex');
   return {
@@ -1281,7 +1282,7 @@ export function deviceWhoFor(p: Person, d: DeviceSigner, server: string, code: s
 }
 /** A device's approval of one sign-in on a server, into the place its identity has there (0473 W3), hex. */
 export function deviceApproveFor(p: Person, d: DeviceSigner, server: string, code: string, seat: string): string {
-  for (const k of [server, code, seat]) if (!/^[0-9a-f]{64}$/.test(k)) throw new Error('Not a key');
+  for (const k of [server, code, seat]) if (!isHexKey(k)) throw new Error('Not a key');
   return crypto.sign(approveDeviceMessage(server, code, seat, p.id, d.key.publicKey.toString('hex')), d.key.secretKey).toString('hex');
 }
 
@@ -1294,9 +1295,9 @@ export function deviceApproveFor(p: Person, d: DeviceSigner, server: string, cod
 export function deviceWhoCounts(w: unknown, known: readonly KeyEvent[], server: string, code: string): { person: string; key: string } | null {
   const x = w as Partial<DeviceWord> | null;
   const d = x?.device as Partial<DeviceWord['device']> | undefined;
-  if (!x || typeof x.person !== 'string' || typeof x.proof !== 'string' || !/^[0-9a-f]{128}$/.test(x.proof) || !Array.isArray(x.events) || !x.events.length || x.events.length > 1000) return null;
-  if (!d || typeof d.key !== 'string' || !/^[0-9a-f]{64}$/.test(d.key) || typeof d.personKey !== 'string' || !isIdentityKey(d.personKey)
-    || typeof d.name !== 'string' || d.name.length > 200 || typeof d.vouch !== 'string' || !/^[0-9a-f]{128}$/.test(d.vouch)) return null;
+  if (!x || typeof x.person !== 'string' || !isSignature(x.proof) || !Array.isArray(x.events) || !x.events.length || x.events.length > 1000) return null;
+  if (!d || !isHexKey(d.key) || typeof d.personKey !== 'string' || !isIdentityKey(d.personKey)
+    || typeof d.name !== 'string' || d.name.length > 200 || !isSignature(d.vouch)) return null;
   const events = x.events.map(readEvent);
   if (events.some((e) => !e) || !logGoesOn(events as KeyEvent[], known)) return null;
   const state = resolve(events as KeyEvent[]);
@@ -1308,13 +1309,13 @@ export function deviceWhoCounts(w: unknown, known: readonly KeyEvent[], server: 
 
 /** Whether `approval` is a device's (`device`, checked by deviceWhoCounts) approval of this sign-in into `seat`'s place. */
 export function deviceApprovalCounts(device: string, approval: unknown, server: string, code: string, seat: string, person: string): boolean {
-  return typeof approval === 'string' && /^[0-9a-f]{128}$/.test(approval) && verifyHex(device, approveDeviceMessage(server, code, seat, person, device), approval);
+  return isSignature(approval) && verifyHex(device, approveDeviceMessage(server, code, seat, person, device), approval);
 }
 
 /** Whether `who` (whoFor) is the identity whose log is `known`, by its key now, for this code on this server. */
 export function whoCounts(who: unknown, known: readonly KeyEvent[], server: string, code: string): who is { person: string; personKey: string; proof: string } {
   const w = who as { person?: unknown; personKey?: unknown; proof?: unknown } | null;
-  if (!w || typeof w.person !== 'string' || typeof w.personKey !== 'string' || typeof w.proof !== 'string' || !isIdentityKey(w.personKey) || !/^[0-9a-f]{128}$/.test(w.proof)) return false;
+  if (!w || typeof w.person !== 'string' || typeof w.personKey !== 'string' || typeof w.proof !== 'string' || !isIdentityKey(w.personKey) || !isSignature(w.proof)) return false;
   const state = resolve([...known]);
   if (!state || state.disputed || state.id !== w.person || state.current !== w.personKey) return false;
   return verifyHex(w.personKey, approveWhoMessage(server, code, w.person), w.proof);
@@ -1342,7 +1343,7 @@ export function readVouched(v: unknown, key: string): Vouched | null {
 export function checkVouched(v: unknown, key: string): { vouched: Vouched } | { why: string } {
   const x = v as Partial<Vouched> | null;
   if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)
-    || !isIdentityKey(x.personKey) || !/^[0-9a-f]{128}$/.test(x.proof)) {
+    || !isIdentityKey(x.personKey) || !isSignature(x.proof)) {
     return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
   }
   const events = x.events.map(readEvent);
@@ -1375,12 +1376,12 @@ export function resolveLog(events: unknown[]): IdentityState | null {
  */
 export function readPresentVouch(p: unknown, v: Vouched): PresentVouch | null {
   const x = p as Partial<PresentVouch> | null;
-  if (!x || typeof x.key !== 'string' || !/^[0-9a-f]{64}$/.test(x.key) || typeof x.proof !== 'string' || typeof x.keyProof !== 'string') return null;
-  if (!/^[0-9a-f]{128}$/.test(x.proof) || !/^[0-9a-f]{128}$/.test(x.keyProof)) return null;
+  if (!x || !isHexKey(x.key) || typeof x.proof !== 'string' || typeof x.keyProof !== 'string') return null;
+  if (!isSignature(x.proof) || !isSignature(x.keyProof)) return null;
   const m = vouchMessage(x.key, v.id, v.name);
   if (!verifyHex(v.personKey, m, x.proof) || !crypto.verify(m, Buffer.from(x.keyProof, 'hex'), Buffer.from(x.key, 'hex'))) return null;
   // What it is among their devices, where the identity said (0550): kept only as it signed it, else left out.
-  const seat = typeof x.seat === 'string' && /^[0-9a-f]{64}$/.test(x.seat) ? x.seat : undefined;
+  const seat = isHexKey(x.seat) ? x.seat : undefined;
   const named = typeof x.keyName === 'string' && x.keyName.trim() && !x.keyName.includes('\0') && x.keyName.length <= 200 && typeof x.keyNameProof === 'string' && /^[0-9a-f]+$/.test(x.keyNameProof)
     && verifyHex(v.personKey, keyNameMessage(x.key, v.id, x.keyName, seat ?? ''), x.keyNameProof);
   return { key: x.key, person: v.id, personKey: v.personKey, name: v.name, proof: x.proof, keyProof: x.keyProof, ...(named ? { keyName: x.keyName!, ...(seat ? { seat } : {}), keyNameProof: x.keyNameProof! } : {}) };
@@ -1451,7 +1452,7 @@ export async function forgetRevoked(keys: string[], file = revokedFile()): Promi
 
 /** Whether `proof` is `key`'s own revocation of itself (0454: a browser signed out), as who.ts counts one. */
 export function revokedByItself(key: string, proof: string): boolean {
-  return /^[0-9a-f]{64}$/.test(key) && /^[0-9a-f]{128}$/.test(proof) && verifyHex(key, revokeKeyMessage(key), proof);
+  return isHexKey(key) && isSignature(proof) && verifyHex(key, revokeKeyMessage(key), proof);
 }
 
 export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise<void> {
@@ -1485,7 +1486,7 @@ export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise
  * workspace says so as it next syncs.
  */
 export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
-  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('Not a key');
+  if (!isHexKey(key)) throw new Error('Not a key');
   const p = await readPerson(file);
   if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');

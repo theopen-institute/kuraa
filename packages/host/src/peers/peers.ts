@@ -52,6 +52,7 @@ import type { RunRecord } from '@kuraa-writer/session/server';
 import type { Publications } from '@kuraa-writer/page-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import type { MemberRecord } from './records.js';
+import { isHexKey } from './shapes.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
@@ -833,7 +834,7 @@ export class Peers {
   private askFor(link: PeerLink, ops: string[]): void {
     const unheld = this.unheld.get(link.key);
     // People waited for (0121) are not operations to ask for: their joins come with the records.
-    const ask = ops.filter((id) => /^[0-9a-f]{64}$/.test(id) && !unheld?.has(id)).slice(0, 100);
+    const ask = ops.filter((id) => isHexKey(id) && !unheld?.has(id)).slice(0, 100);
     if (ask.length) link.send({ type: 'ops', ids: ask });
   }
 

@@ -16,6 +16,7 @@ import { admittedGrantMessage, boundGrantMessage, isGroupName, WORKSPACE, type J
 import { NOT_CONFIRMED, describeChange, type PresentSigner } from './present.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
+import { isHexKey } from './shapes.js';
 
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
@@ -270,7 +271,7 @@ export class Inviting {
    * `signer`: the key their join is signed with.
    */
   async admit(link: string, signer: string, key: KeyPair): Promise<void> {
-    if (!/^[0-9a-f]{64}$/.test(signer) || !(await this.ctx.pin()) || !(await this.ctx.policy()).founded) return;
+    if (!isHexKey(signer) || !(await this.ctx.pin()) || !(await this.ctx.policy()).founded) return;
     await this.ctx.makePolicy({ t: 'admit', link, key: signer }, key);
   }
 

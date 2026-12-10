@@ -2,6 +2,7 @@
 // topics they announce, the key of their announcements on the local network, and what a device says in its hello
 // to show it knows the secret. Every device derives these alike: nothing here changes what is derived, or how.
 import { hashing, keyedHashing, sameSecret } from '../crypto.js';
+import { isHexKey } from './shapes.js';
 
 /** How long a workspace's topic lasts before the next (topicsFor). */
 export const TOPIC_WEEK = 7 * 24 * 3600_000;
@@ -34,6 +35,6 @@ export function belongsFor(secret: string, from: string, to: string): string {
 
 /** Whether a device's hello shows it knows the workspace's secret (belongsFor). */
 export function belongs(secret: string, from: string, to: string, said: unknown): boolean {
-  if (!secret || typeof said !== 'string' || !/^[0-9a-f]{64}$/.test(said)) return false;
+  if (!secret || !isHexKey(said)) return false;
   return sameSecret(Buffer.from(said, 'hex'), Buffer.from(belongsFor(secret, from, to), 'hex'));
 }

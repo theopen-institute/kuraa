@@ -11,6 +11,7 @@ import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import { personFileOf, type Host } from './host.js';
 import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
+import { isHexKey } from './peers/shapes.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
@@ -140,7 +141,7 @@ export const accountRoutes: Route[] = [
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     const start = await callAccount<{ id: string; key: string }>(origin, '/move-in/start', { proof, password });
-    if (typeof start.id !== 'string' || typeof start.key !== 'string' || !/^[0-9a-f]{64}$/.test(start.key)) throw new HttpError(502, `${origin} did not make a key to move your identity to`);
+    if (typeof start.id !== 'string' || !isHexKey(start.key)) throw new HttpError(502, `${origin} did not make a key to move your identity to`);
     const offer = await keys.identityAct(`move your identity to ${new URL(origin).hostname}`, async () => keys.moveOffer(await keys.unlocked(p), start.key, await keysKept(host, p.id)));
     const signing = (await keys.signingKey()).publicKey.toString('hex');
     const you = withoutSeal(await youSource(host));

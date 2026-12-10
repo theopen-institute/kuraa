@@ -154,12 +154,9 @@ export class Tunnels {
   }
 
   /** A device said which other workspaces its computer is in: for each this computer is in too, the lower key connects, through this link. */
-  heardAlso(link: PeerLink, entries: unknown[]): void {
+  heardAlso(link: PeerLink, entries: { t: string; k: string }[]): void {
     const said = new Map<string, string>();
-    for (const e of entries.slice(0, MAX_ALSO)) {
-      const x = e as { t?: unknown; k?: unknown };
-      if (typeof x.t === 'string' && typeof x.k === 'string' && /^[0-9a-f]{64}$/.test(x.k)) said.set(x.t, x.k);
-    }
+    for (const e of entries.slice(0, MAX_ALSO)) said.set(e.t, e.k);
     for (const n of localNodes(this.ctx.computer()).values()) {
       if (n === this || !n.ctx.ws()?.secret || n.ctx.closing()) continue;
       const k = lanKeyFor(n.ctx.ws()!.secret);

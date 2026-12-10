@@ -9,6 +9,7 @@ import { link, mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { makeFolderIn, writeAtomic } from './files.js';
+import { isSignature } from './peers/shapes.js';
 
 export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
 
@@ -18,7 +19,7 @@ export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
  * what no one could check, and halves that differ are what Ed25519's "double public key" attack needs).
  */
 export function keyFromSecret(secret: unknown): KeyPair | null {
-  if (typeof secret !== 'string' || !/^[0-9a-f]{128}$/.test(secret)) return null;
+  if (!isSignature(secret)) return null;
   const secretKey = Buffer.from(secret, 'hex');
   const made = crypto.keyPair(secretKey.subarray(0, 32));
   if (!made.publicKey.equals(secretKey.subarray(32))) return null;

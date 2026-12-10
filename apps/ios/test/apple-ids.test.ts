@@ -1,5 +1,5 @@
 // What Kuraa's things are known by in Apple's services, said in three languages (0613 2G): the host says whose a thing
-// is (systemSearch.ts, personTag), and the desktop app (Rust: people.rs, notifications.rs, spotlight.rs, tested by cargo
+// is (systemSearch.ts, personTag), and the desktop app (Rust: notifications.rs, spotlight.rs, tested by cargo
 // against the same file) and the iPhone app (Swift: Ids.swift) tell the system. Each against one fixture,
 // fixtures/platform/apple-ids.json. The Swift is built here where there is a Swift compiler (a Mac's).
 import { execFileSync, spawnSync } from 'node:child_process';

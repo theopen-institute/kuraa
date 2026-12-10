@@ -25,7 +25,6 @@ struct NotesPhoneApp: App {
   @StateObject private var store = NoteStore(folder: notesFolder, make: invite == nil || FileManager.default.fileExists(atPath: notesFolder.path), cache: dataFolder.appendingPathComponent("notes.cache"))
   @StateObject private var host = NotesHost()
   @Environment(\.scenePhase) private var phase
-  @State private var started = false
 
   init() {
     setvbuf(stdout, nil, _IOLBF, 0)
@@ -35,15 +34,10 @@ struct NotesPhoneApp: App {
     WindowGroup {
       PhoneNotesView(store: store, host: host)
         .onAppear {
-          guard !started else { return }
-          started = true
-          host.store = store
+          guard !syncStarted else { return }
           print("notes: first frame; \(store.notes.count) notes read in \(String(format: "%.1f", store.loadMs)) ms\(store.fromCache ? " (from the cache)" : "")")
           // After the first frame: nothing shown waits for sync.
-          DispatchQueue.main.async {
-            guard let bundlesFolder else { return print("notes: no notes.bundle in the app: not syncing") }
-            host.start(folder: notesFolder, data: dataFolder, bundles: bundlesFolder, invite: invite)
-          }
+          DispatchQueue.main.async { startSync() }
         }
     }
     .onChange(of: phase) { _, now in
@@ -52,14 +46,53 @@ struct NotesPhoneApp: App {
         store.writeTyped()
         store.keepCache(now: false, soon: true)
         host.toBackground()
+        NotesHost.scheduleSync()
+        roundForTrying()
       case .active:
         host.toForeground()
       default:
         break
       }
     }
+    // Woken by the system now and then, while in the background, to sync (0327): the host started where the system
+    // started the app for it, no window shown.
+    .backgroundTask(.appRefresh(NotesHost.syncTask)) {
+      await round()
+    }
+  }
+
+  /** Sync started, once: after the first frame, or for a round where the system started the app with no window. */
+  @MainActor private func startSync() {
+    guard !syncStarted else { return }
+    syncStarted = true
+    host.store = store
+    guard let bundlesFolder else { return print("notes: no notes.bundle in the app: not syncing") }
+    host.start(folder: notesFolder, data: dataFolder, bundles: bundlesFolder, invite: invite)
+  }
+
+  @MainActor private func round() async {
+    startSync()
+    await host.syncRound()
+  }
+
+  /**
+   * For trying a round where iOS starts none (the Simulator has no BGTaskScheduler): with KURAA_NOTES_ROUND_AFTER=<s>,
+   * the same round `s` seconds after the app went to the background, in time it asks the system for itself.
+   */
+  @MainActor private func roundForTrying() {
+    guard let after = ProcessInfo.processInfo.environment["KURAA_NOTES_ROUND_AFTER"].flatMap(Double.init) else { return }
+    let held = UIApplication.shared.beginBackgroundTask(withName: "Notes round (trying)")
+    Task {
+      try? await Task.sleep(for: .seconds(after))
+      startSync()
+      await host.syncRound(ms: 12_000)
+      UIApplication.shared.endBackgroundTask(held)
+    }
   }
 }
+
+/** Whether sync was started (by the window's first frame, or a round). */
+@MainActor var syncStarted = false
 
 /** The notes: a search field (a title and Return makes one), the notes it finds, a note opened to edit. */
 struct PhoneNotesView: View {

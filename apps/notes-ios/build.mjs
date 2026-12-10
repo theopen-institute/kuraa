@@ -98,6 +98,7 @@ const project = [
   `        PRODUCT_BUNDLE_IDENTIFIER: ${ID}`,
   `        PRODUCT_NAME: "${NAME}"`,
   '        SWIFT_VERSION: "5.0"',
+  '        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon',
   '        MARKETING_VERSION: "0.1"',
   '        CURRENT_PROJECT_VERSION: "1"',
   '        TARGETED_DEVICE_FAMILY: "1,2"',
@@ -120,8 +121,12 @@ const project = [
   '        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]',
   '        NSLocalNetworkUsageDescription: Kuraa Notes syncs your notes with your other devices nearby.',
   '        ITSAppUsesNonExemptEncryption: false',
+  '        # Rounds of sync while it is away (0601 §5.9): iOS starts it now and then for a few seconds, as it judges.',
+  '        UIBackgroundModes: [fetch]',
+  '        BGTaskSchedulerPermittedIdentifiers: [org.kuraa.notes.sync]',
   '    sources:',
   `      - path: ${join(HERE, 'App')}`,
+  `      - path: ${join(PROJECT, 'Assets.xcassets')}`,
   ...SHARED_FILES.map((f) => `      - path: ${join(SHARED, f)}`),
   `      - path: ${join(host, 'notes.bundle')}`,
   '        buildPhase: resources',
@@ -134,6 +139,16 @@ const project = [
 rmSync(PROJECT, { recursive: true, force: true });
 mkdirSync(PROJECT, { recursive: true });
 writeFileSync(join(PROJECT, 'project.yml'), project);
+// Its icon (apps/notes-mac/scripts/icon.swift, drawn whole and opaque), in an asset catalog of one size, as iOS
+// takes it now.
+const icons = join(PROJECT, 'Assets.xcassets', 'AppIcon.appiconset');
+mkdirSync(icons, { recursive: true });
+run('swift', [join(ROOT, 'apps/notes-mac/scripts/icon.swift'), '--ios', join(icons, 'AppIcon-1024.png')]);
+writeFileSync(join(icons, 'Contents.json'), JSON.stringify({
+  images: [{ filename: 'AppIcon-1024.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }],
+  info: { author: 'xcode', version: 1 },
+}, null, 2));
+writeFileSync(join(PROJECT, 'Assets.xcassets', 'Contents.json'), JSON.stringify({ info: { author: 'xcode', version: 1 } }, null, 2));
 run(xcodegen(), ['generate', '--quiet', '--spec', join(PROJECT, 'project.yml'), '--project', PROJECT]);
 
 const sdk = mode === 'simulator' ? 'iphonesimulator' : 'iphoneos';

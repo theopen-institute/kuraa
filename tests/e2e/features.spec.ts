@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
-import { openComponents } from './settings.js';
+import { componentsTab, openComponents } from './settings.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 const api = (path: string, init: RequestInit = {}) =>
@@ -22,7 +22,7 @@ const marksIn = (path: string): { quote: string }[] => {
 };
 
 async function workspaceFeature(page: Page, on: boolean) {
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   const box = page.getByTestId('feature-marks');
   await expect(box).toBeVisible();
   // Saved in the workspace (committed) before it says so.
@@ -86,15 +86,16 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await page.keyboard.press('Escape');
 
   // The workspace's (0592: what it keeps is beside the workspace's documents, for everyone in it): not one to switch
-  // for yourself, so not listed under For you.
+  // for yourself, so not listed under the You tab but under the Workspace tab (0614).
   await openComponents(page);
   await expect(page.getByTestId('components-you').getByTestId('component:feature:search')).toBeVisible();
   await expect(page.getByTestId('components-you').getByTestId('component:feature:marks')).toHaveCount(0);
+  await componentsTab(page, 'workspace');
   await expect(page.getByTestId('components-workspace').getByTestId('component:feature:marks')).toBeVisible();
   await page.getByTestId('settings-close').click();
 
   // Its settings for the workspace, drawn by it on its page in Settings › Components (0585), opened from its name.
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   await page.getByTestId('open-component-marks').click();
   await page.getByTestId('example-marks-label').fill('✱');
   await page.getByTestId('example-marks-save').click();
@@ -121,13 +122,17 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
 
 test('Settings says which components build on which (0146)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Ada`);
-  // Marks the workspace's (kept beside documents), Mark lengths a person's (0592: its manifest says none, and it keeps nothing): both listed.
-  await openComponents(page);
+  // Marks the workspace's (kept beside documents), Mark lengths a person's (0592: its manifest says none, and it keeps
+  // nothing): both listed, each under its tab (0614).
+  await openComponents(page, 'workspace');
   // Mark lengths contributes to a point of the marks example's own: each says so on its page (0585), whether or not
   // either is on.
   await page.getByTestId('open-component-marks').click();
   await expect(page.getByTestId('feature-built-on-marks')).toHaveText('Mark lengths (example) adds to this.');
+  // Back at the Workspace tab, where it was opened from.
   await page.getByTestId('subpanel-back').click();
+  await expect(page.getByTestId('components-tab:workspace')).toHaveAttribute('aria-selected', 'true');
+  await componentsTab(page, 'you');
   await page.getByTestId('open-component-mark-lengths').click();
   await expect(page.getByTestId('feature-adds-to-mark-lengths')).toHaveText('Adds to Marks (example).');
   // It requires nothing, and nothing it brings is passed over.

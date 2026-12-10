@@ -20,7 +20,7 @@ const annotations = (path: string): Annotation[] => {
 };
 
 async function annotationsOn(page: Page) {
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   const box = page.getByTestId('feature-annotations');
   if (!(await box.isChecked())) {
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/annotations') && r.request().method() === 'PATCH');

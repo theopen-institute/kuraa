@@ -101,7 +101,7 @@ describe('invite links in the policy', () => {
     expect(w.inMadeOrder().role(w.mal2.id)).toBeNull();
     // Nor after it.
     w.add(w.join, w.mal2);
-    expect(w.now().role(w.mal2.id)).toBeNull();
+    expect(w.inMadeOrder().role(w.mal2.id)).toBeNull();
   });
 
   it('keeps those who came in by a link before it was unlinked; an unlink is an admin’s of its group', () => {

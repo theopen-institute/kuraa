@@ -95,11 +95,11 @@ export const templatesClient = definePage('templates', (ctx) => {
           if (path.endsWith('/')) {
             const folder = path.replace(/\/+$/, '');
             if (!folder) return [];
-            if (folders.value.includes(folder)) return [{ label: S.unmakeFolder, testid: 'context:unmake-templates', run: () => void unmakeFolder(ctx, folder) }];
+            if (folders.value.includes(folder)) return [{ label: S.unmakeFolder, testid: 'context:unmake-templates', folderKind: 'unmake', run: () => void unmakeFolder(ctx, folder) }];
             return [
               ...fromTemplates(ctx, folder),
               // A folder inside a templates folder is one already: its documents are templates.
-              ...(inTemplates(path, folders.value) === null ? [{ label: S.makeFolder, testid: 'context:make-templates', run: () => void makeFolder(ctx, folder) }] : []),
+              ...(inTemplates(path, folders.value) === null ? [{ label: S.makeFolder, testid: 'context:make-templates', folderKind: 'make' as const, run: () => void makeFolder(ctx, folder) }] : []),
             ];
           }
           // A document, not a template already: copied into the templates folder.

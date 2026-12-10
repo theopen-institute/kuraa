@@ -23,6 +23,8 @@ export interface ContextItem {
   makes?: boolean;
   /** A component's item that adds files from the device (0571: Import…): a folder's menu then has no Add files…. */
   addsFiles?: boolean;
+  /** A component's item that makes a folder one of a kind, or an ordinary one again (0608: `FeatureMenuItem.folderKind`). */
+  folderKind?: 'make' | 'unmake';
   /** Actions on what the item is, as icons at the right of its row. */
   icons?: ContextIcon[];
   /**

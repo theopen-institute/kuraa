@@ -9,7 +9,8 @@
 // line (`invite --read-only`) alike: each gives the policy as it stands and how
 // it makes an admin's operation.
 import { NotAllowed } from '../errors.js';
-import { WORKSPACE, isGroupName, type Policy, type PolicyOp } from './policy.js';
+import { WORKSPACE, type Policy } from './policy.js';
+import { isGroupName, type PolicyOp } from './policyOps.js';
 
 /** The group's name, where no group has it yet. */
 export const CHANGERS = 'can-change';

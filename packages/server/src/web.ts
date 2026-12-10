@@ -23,7 +23,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, verifyHex, isHexKey, isSignature, keyNameMessage, vouchMessage, type Hub, type KeyPair } from '@kuraa-writer/host';
+import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, approvalCounts, checkVouched, deviceApprovalCounts, deviceWhoCounts, logGoesOn, whoCounts, randomWords, readInviteLink, serveStaticFrom, verifyHex, isHexKey, isSignature, keyNameMessage, vouchMessage, type Hub, type KeyPair } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
@@ -935,7 +935,6 @@ export class Web {
     }
     if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
     const { who, vouched, approval, present, you, device } = await readJson(req);
-    const keys = await personKeys();
     if ((who as { device?: unknown } | null)?.device !== undefined) {
       // A device of theirs without the identity's key (0473 W3): who it is, by its own key, vouched for; then only into
       // the place their identity approved here before.
@@ -946,7 +945,7 @@ export class Web {
     if (device !== undefined) {
       const placed = await this.placeByDevice(device, codeKey);
       if ('status' in placed) return send(res, placed.status, placed.body);
-      if (!keys.deviceApprovalCounts(placed.device, approval, this.o.serverKey, codeKey, placed.seatKey, placed.seat.person)) {
+      if (!deviceApprovalCounts(placed.device, approval, this.o.serverKey, codeKey, placed.seatKey, placed.seat.person)) {
         return send(res, 400, { error: 'The approval is not signed for this code on this server: update the Kuraa app, and start again in the browser' });
       }
       // Approved meanwhile, by another (0473 L9): the first approval stands.
@@ -961,23 +960,23 @@ export class Web {
       // seat's key (an existing seat's, the same for every code; a new one's, this code's own).
       const person = typeof (who as { person?: unknown } | null)?.person === 'string' ? (who as { person: string }).person : '';
       const known = isHexKey(person) ? await this.o.server.identityLog(person) : null;
-      if (!known || !keys.whoCounts(who, known, this.o.serverKey, codeKey)) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now` });
+      if (!known || !whoCounts(who, known, this.o.serverKey, codeKey)) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now` });
       if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
       return send(res, 200, { key: await this.o.seats.keyFor(person, p.pending) });
     }
     const seatKey = await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending);
-    const checked = keys.checkVouched(vouched, seatKey);
+    const checked = checkVouched(vouched, seatKey);
     if ('why' in checked) return send(res, 400, { error: checked.why });
     const v = checked.vouched;
     // This approval, of this code on this server, by the identity's key now (0453, C1): a vouch alone is in every
     // workspace's records, for anyone in them to read.
-    if (!keys.approvalCounts(v, approval, this.o.serverKey, codeKey, seatKey)) {
+    if (!approvalCounts(v, approval, this.o.serverKey, codeKey, seatKey)) {
       return send(res, 400, { error: 'The approval is not signed for this code on this server: update the Kuraa app, and start again in the browser' });
     }
     // Its identity's log as this server's workspaces know it: an approval's may not be shorter, nor go another way (a
     // key no longer the identity's, with its log cut short before the recovery that replaced it).
     const known = await this.o.server.identityLog(v.id);
-    if (known && !keys.logGoesOn(v.events, known)) return send(res, 400, { error: 'Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now' });
+    if (known && !logGoesOn(v.events, known)) return send(res, 400, { error: 'Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now' });
     // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
     const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
     const presentProof = (present as { key?: unknown } | null)?.key === p.present ? presentWord(p, v, proof) : undefined;
@@ -1038,10 +1037,9 @@ export class Web {
    * is in a browser or kept here, which signs in by its passkey). That place and its key, or what to answer.
    */
   private async placeByDevice(word: unknown, codeKey: string): Promise<{ seat: SeatEntry; seatKey: string; device: string } | { status: number; body: Record<string, unknown> }> {
-    const keys = await personKeys();
     const person = typeof (word as { person?: unknown } | null)?.person === 'string' ? (word as { person: string }).person : '';
     const known = isHexKey(person) ? await this.o.server.identityLog(person) : null;
-    const d = known ? keys.deviceWhoCounts(word, known, this.o.serverKey, codeKey) : null;
+    const d = known ? deviceWhoCounts(word, known, this.o.serverKey, codeKey) : null;
     if (!d || (await this.o.server.keyRevoked(d.key))) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now, from this device` } };
     if (!(await this.o.server.workspacesOf(d.person)).length) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in` } };
     const seat = this.o.seats.byPerson(d.person);

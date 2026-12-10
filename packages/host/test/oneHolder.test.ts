@@ -6,10 +6,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyStore } from '../src/credentials.js';
 import { resolve, vouchCounts } from '../src/peers/kel.js';
-import {
-  adoptLog, createPerson, exportPerson, identityUnderApp, importPerson, keepOnlyHere, moveHere, moveOffer, movedAway, moveRequest, readMoveRequest,
-  readPerson, readVouched, signingFile, signingKey, takeMove, vouchedFile,
-} from '../src/peers/person.js';
+import { createPerson, exportPerson, identityUnderApp, importPerson, readPerson, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
+import { adoptLog, keepOnlyHere, moveHere, moveOffer, movedAway, moveRequest, readMoveRequest, takeMove } from '../src/peers/holder.js';
+import { readVouched } from '../src/peers/approvals.js';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'kuraa-one-holder-'));
 const signingOf = async (file: string) => (await signingKey(signingFile(file))).publicKey.toString('hex');

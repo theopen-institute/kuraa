@@ -1,0 +1,469 @@
+// How a workspace's policy is worked out from its operations (0066; docs/policy.md): in one order, the base's (0504),
+// or where there is none parents first, then by hash (linearOrder, 0616), each operation judged by everything before it
+// (refusal) and applied if it counts (effect). What each operation is, and who may make it, is said at the top of
+// policy.ts; the Policy this makes, policy.ts's too.
+import crypto from 'hypercore-crypto';
+import TinyQueue from 'tinyqueue';
+import { KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
+import { CHANGES_WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry } from './policyOps.js';
+
+export interface PolicyContext {
+  workspace: string;
+  /** The genesis this workspace is pinned to; null: none (no policy yet). */
+  pin: string | null;
+  /** The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099). */
+  personOf(signingKey: string): string | null;
+  /**
+   * A signing key its person revoked (0072): the policy operations its revoker
+   * had seen, of which those it signed still count, and nothing else it signs;
+   * null where no revocation said (one from before: all it signed counts);
+   * undefined, not revoked. (who.ts asks it as the order has come: [] once the
+   * revocation is before an operation, so nothing after it counts.)
+   */
+  cutKey?: (signingKey: string) => string[] | null | undefined;
+  /**
+   * A signing key held by a server (0174): the policy operations each of its own marks had (`held` records), of
+   * which an operation changing the workspace that it signed counts only if in the past of every one; [[]] where
+   * only a vouch marks it (nothing it signs changes the workspace); undefined, not held. Under rules 14.
+   */
+  heldKey?: (signingKey: string) => string[][] | undefined;
+}
+
+/**
+ * The policy (see the top of this file, and docs/policy.md), in one order (0504): each operation judged by everything
+ * before it in `order` (the base's, the same on every device; where there is none, linearOrder's: 0616), not by its own
+ * past; none made at the same time as another, so no restrictive wins (0078) and nothing narrowed together: one not
+ * allowed where it falls is refused (a clash, `refused`, won by no one). What anyone ever made an admin, the spaces
+ * made with a nonce and the rules' version are as far as the order has come, never what comes after: so nothing later
+ * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
+ * parents (Autobase's does); one whose parents are not all before it is left out. `at`: who is who for each operation,
+ * as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all.
+ */
+export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry) => PolicyContext): Policy {
+  const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
+  if (!genesis) return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
+  // Each one's past: what a revoked key's revoker, or a held key's marks, had seen is asked of it.
+  const place = new Map<string, number>([[genesis.id, 0]]);
+  const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
+  const ops: PolicyEntry[] = [];
+  const seen = new Set<string>();
+  for (const e of order) {
+    if (e.op.t === 'genesis' || seen.has(e.id) || !e.parents.length || !e.parents.every((p) => anc.has(p))) continue;
+    seen.add(e.id);
+    const at = ops.length + 1;
+    const bits = new Uint32Array((at >>> 5) + 1);
+    for (const p of e.parents) {
+      const i = place.get(p)!;
+      bits[i >>> 5]! |= 1 << (i & 31);
+      const theirs = anc.get(p)!;
+      for (let w = 0; w < theirs.bits.length; w++) bits[w]! |= theirs.bits[w]!;
+    }
+    place.set(e.id, at);
+    anc.set(e.id, new Past(place, bits));
+    ops.push(e);
+  }
+  if (ops.length > OPERATIONS_MOST) throw new PolicyTooLarge(ops.length);
+  const everAdmins = new Set<string>(genesis.op.t === 'genesis' ? genesis.op.admins : []);
+  const nonceSpaces = new Set<string>();
+  const env: Env = { ctx, grants: new Map(), rules: 12, everAdmins, nonceSpaces };
+  const s = freshState(genesis);
+  const judged: PolicyEntry[] = [];
+  const counted = new Set<string>();
+  const clashes: Clash[] = [];
+  for (const e of ops) {
+    const op = e.op;
+    const c = (env.ctx = at?.(e) ?? ctx);
+    const who = c.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
+    if (!who) continue;
+    const cut = c.cutKey?.(e.signer);
+    if (cut && !cut.some((h) => h === e.id || anc.get(h)?.has(e.id))) continue;
+    if (env.rules >= 14) {
+      const held = CHANGES_WORKSPACE.has(op.t) ? c.heldKey?.(e.signer) : op.t === 'join' ? c.heldKey?.(op.granter) : undefined;
+      if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
+    }
+    judged.push(e);
+    const refused = refusal(e, who, s, env);
+    if (refused) {
+      clashes.push({ lost: e.id, won: null, why: 'refused', refused });
+      continue;
+    }
+    counted.add(e.id);
+    if (effect(e, who, s)) s.applied.push(e.id);
+    // As far as the order has come (0121's whole history, which a maker's choice of parents could reach into, is no
+    // longer needed: the order is no one's choice).
+    if (op.t === 'grant' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(op.who);
+    else if (op.t === 'owner') everAdmins.add(op.who);
+    else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
+    else if (op.t === 'space' && op.nonce) nonceSpaces.add(op.id);
+    env.rules = Math.min(s.rules, KNOWN_RULES);
+  }
+  clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
+  const parents = new Set(ops.flatMap((e) => e.parents));
+  const heads = [genesis, ...ops].filter((e) => !parents.has(e.id)).map((e) => e.id).sort();
+  const cutoffs = new Map<string, string[]>();
+  const appliedSet = new Set(s.applied);
+  for (const e of judged) {
+    const op = e.op;
+    if (op.t !== 'revoke' || op.group !== WORKSPACE || s.groups.get(WORKSPACE)!.has(op.who) || s.servers.has(op.who) || !appliedSet.has(e.id)) continue;
+    cutoffs.set(op.who, [...new Set([...(cutoffs.get(op.who) ?? []), ...(op.cutoff ?? [])])].sort());
+  }
+  return new Policy({
+    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, cutoffs,
+    spaces: s.spaces, owner: s.owner, dropped: s.dropped, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
+    unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
+    rulesVersion: s.rules, publications: s.publications,
+  });
+}
+
+/**
+ * The operations in one order, parents first, then by ID: where there is no base's order, or after it (movingOrder,
+ * policyOrder.ts), the order evaluateInOrder judges them in (0616); and the one a workspace from before moves to its
+ * base in (0504).
+ */
+export const linearOrder = (entries: PolicyEntry[]): PolicyEntry[] => linearize(new Map(entries.map((e) => [e.id, e])));
+
+/** Parents first, then by hash; operations whose parents are not all known wait (left out). */
+function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
+  // How many of each one's parents are not in the order yet, and which name each as a parent.
+  const missing = new Map<PolicyEntry, number>();
+  const children = new Map<string, PolicyEntry[]>();
+  // The least ID on top: so the one order takes time growing with its length, not its square. IDs are each one's
+  // own (byId), so which is least never depends on how the queue holds them.
+  const ready = new TinyQueue<PolicyEntry>([], (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const e of byId.values()) {
+    if ((e.op.t === 'genesis') !== (e.parents.length === 0)) continue;
+    const parents = [...new Set(e.parents)];
+    missing.set(e, parents.length);
+    if (!parents.length) ready.push(e);
+    for (const p of parents) {
+      const list = children.get(p);
+      if (list) list.push(e);
+      else children.set(p, [e]);
+    }
+  }
+  const out: PolicyEntry[] = [];
+  // One at a time, the lowest of those ready first: an operation that becomes ready meanwhile is sorted with the rest.
+  for (let next = ready.pop(); next; next = ready.pop()) {
+    out.push(next);
+    for (const c of children.get(next.id) ?? []) {
+      const left = missing.get(c)! - 1;
+      missing.set(c, left);
+      if (left === 0) ready.push(c);
+    }
+  }
+  return out;
+}
+
+/** What a policy is made of, as operations are applied to it. */
+interface State {
+  groups: Map<string, Map<string, Role>>;
+  perms: Map<string, Perm>;
+  spaces: Map<string, { audience: string[]; by: string }>;
+  owner: string;
+  /** Links for one person used: by which join, and whom it let in. */
+  usedLinks: Map<string, { op: string; by: string }>;
+  applied: string[];
+  /** Signing keys dropped (0072), and their cutoffs. */
+  dropped: Map<string, string[]>;
+  /** Invite links unlinked, as `<link> <group>`. */
+  unlinked: Set<string>;
+  /** Whom a device in the workspace let in by a link, as `<link> <signing key>`. */
+  admitted: Set<string>;
+  /** Of those, the ones a person let in (0112): a server's admit counts only for a link for one person. */
+  admittedByPerson: Set<string>;
+  /** Servers' signing keys (0099); and every key that has been one. */
+  servers: Set<string>;
+  wasServer: Set<string>;
+  /** The rules the owner said the workspace is judged by (0121): 12 until they say. */
+  rules: number;
+  /** Pages published (0268), and the IDs unpublished, gone for good. */
+  publications: Map<string, Publication>;
+  unpublished: Set<string>;
+}
+
+/** A view of a state to judge by. */
+const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers });
+
+function freshState(genesis: PolicyEntry): State {
+  const groups = new Map<string, Map<string, Role>>([[WORKSPACE, new Map()]]);
+  const admins = genesis.op.t === 'genesis' ? genesis.op.admins : [];
+  for (const id of admins) groups.get(WORKSPACE)!.set(id, 'admin');
+  // The genesis names its first admin, the owner (0070).
+  return {
+    groups, perms: new Map(), spaces: new Map(), owner: admins[0] ?? '', usedLinks: new Map(), applied: [genesis.id], dropped: new Map(),
+    unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(), servers: new Set(), wasServer: new Set(), rules: 12,
+    publications: new Map(), unpublished: new Set(),
+  };
+}
+
+/**
+ * Which operations are in one's past: a bit for each, by its place in the order (0136). A set of
+ * their names for each grew as the square of their number: gigabytes, for some thousands.
+ */
+class Past {
+  constructor(private readonly place: Map<string, number>, readonly bits: Uint32Array) {}
+  has(id: string): boolean {
+    const i = this.place.get(id);
+    return i !== undefined && ((this.bits[i >>> 5] ?? 0) & (1 << (i & 31))) !== 0;
+  }
+}
+
+/** The most operations a workspace's policy is worked out from (0136): far more than people make. */
+export const OPERATIONS_MOST = 10_000;
+/** A workspace's permission history is more than is worked out (0136): OPERATIONS_MOST. */
+export class PolicyTooLarge extends Error {
+  constructor(readonly operations: number) {
+    super(`This workspace's history of permissions is too large to work out (${operations} operations): someone in it made far more than people do. Changes to who is in it and what they may do are no longer taken on this device.`);
+    this.name = 'PolicyTooLarge';
+  }
+}
+
+/** What judging operations needs, as far as the order has come. */
+interface Env {
+  ctx: PolicyContext;
+  /** Grants in joins, checked once each: whether signed. */
+  grants: Map<string, boolean>;
+  /** The rules judged by (0121): 12, or the owner's `rules` once one counts before. */
+  rules: number;
+  /** Everyone ever made an admin, or the owner, before (0121): only the owner overrides what they are. */
+  everAdmins: Set<string>;
+  /** Spaces made with a nonce (0121): their IDs their makers'. */
+  nonceSpaces: Set<string>;
+}
+
+/** Whether a join's grant is signed, checked once: as a link of its own key (0121), or one from before it (`/3`). */
+function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
+  const had = env.grants.get(e.id);
+  if (had !== undefined) return had;
+  const op = e.op;
+  if (op.t !== 'join') return false;
+  const ctx = env.ctx;
+  const signed = (m: Buffer) => crypto.verify(m, Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
+  // A link of its own key (0121): its grant names the key, and the key signed this join's signing key; else nothing.
+  const ok = op.linkKey
+    ? signed(boundGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer, op.linkKey, op.reads ?? ''))
+      && crypto.verify(linkProofMessage(ctx.workspace, op.link, e.signer), Buffer.from(op.linkProof!, 'hex'), Buffer.from(op.linkKey, 'hex'))
+    : signed(admittedGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer));
+  env.grants.set(e.id, ok);
+  return ok;
+}
+
+/**
+ * Why `by` may not make operation `e`, with the policy as `s` (all before it in the order) has it; null where they may. Where several
+ * reasons hold, the one most telling to whoever made it (a removal of someone already out says so, before whether
+ * its maker could have made it).
+ */
+function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null {
+  const now = view(s, env.ctx.workspace);
+  const ws = s.groups.get(WORKSPACE)!;
+  const op = e.op;
+  // By the rules of 0121: what anyone ever made an admin, or the owner, is, only the owner undoes (or they themselves):
+  // judged by who they ever were before it in the order, not only who they are there.
+  const guarded = (who: string | null) => env.rules >= 13 && !!who && env.everAdmins.has(who) && who !== by && !now.isOwner(by);
+  /** Not an admin where it needed one: not one, or not in the workspace at all. */
+  const notAdmin = (): Refusal => (now.role(by) ? 'notAdmin' : 'notIn');
+  // Signed by a key dropped before it: no one's word (0072).
+  if (s.dropped.has(e.signer)) return 'droppedKey';
+  switch (op.t) {
+    case 'grant': {
+      const nested = op.who.startsWith('group:');
+      // A server is no person: in no group (0099).
+      if (s.servers.has(op.who)) return 'aServer';
+      if (nested && (op.group === WORKSPACE || op.role !== 'member' || op.who.slice(6) === op.group)) return 'other';
+      // A new group is the workspace's admins' to make.
+      const may = s.groups.has(op.group) ? now.isAdmin(by, op.group) : now.isAdmin(by);
+      // Admins are the owner's to make and unmake; the owner is not made a member (0070).
+      if (op.group === WORKSPACE && (op.role === 'admin' || ws.get(op.who) === 'admin') && !now.mayAssignAdmins(by)) return 'ownersOnly';
+      if (op.group === WORKSPACE && op.who === s.owner && op.role !== 'admin') return 'theOwner';
+      if (op.group === WORKSPACE && guarded(op.who)) return 'wasAdmin';
+      if (!may) return notAdmin();
+      // Into another group, only someone in the workspace.
+      return op.group === WORKSPACE || nested || ws.has(op.who) ? null : 'notMember';
+    }
+    case 'revoke': {
+      // A server (0099): taken out of the workspace by the owner, to be invited back if they choose.
+      if (s.servers.has(op.who)) return op.group !== WORKSPACE ? 'aServer' : now.isOwner(by) ? null : 'ownersOnly';
+      const may = now.isAdmin(by, op.group) || op.who === by;
+      // The owner does not leave, nor is taken out (they give the role first); an admin is taken out by the owner, or leaves (0070).
+      if (op.group === WORKSPACE && op.who === s.owner) return 'theOwner';
+      if (op.group === WORKSPACE && ws.get(op.who) === 'admin' && op.who !== by && !now.mayAssignAdmins(by)) return 'ownersOnly';
+      if (op.group === WORKSPACE && guarded(op.who)) return 'wasAdmin';
+      if (!s.groups.get(op.group)?.has(op.who)) return 'alreadyOut';
+      return may ? null : notAdmin();
+    }
+    case 'join': {
+      // Not by a link unlinked before it.
+      if (s.unlinked.has(`${op.link} ${op.group}`)) return 'unlinked';
+      if (!grantOf(e, env)) return 'badLink';
+      // Only for whom a device in the workspace let in by the link, before it.
+      if (!s.admitted.has(`${op.link} ${e.signer}`)) return 'notLetIn';
+      // By a link for anyone (0112), only where a person let them in: a server lets in by a link for one person alone,
+      // as its admit would otherwise let anyone in by any such link's grant, which every join by it carries, expired or not.
+      if (!op.once && op.role !== 'server' && !s.admittedByPerson.has(`${op.link} ${e.signer}`)) return 'notLetIn';
+      const granter = env.ctx.personOf(op.granter);
+      const used = op.once && s.usedLinks.has(op.link);
+      // A server (0099): by the owner's link for one server, let in by a device in the workspace, signed by a key no
+      // one's (made by the key itself: by), not one already.
+      if (op.role === 'server') {
+        if (op.group === WORKSPACE && op.once && by === e.signer && now.isOwner(granter) && !s.servers.has(e.signer) && !used && (op.reads ?? 'all') === 'all') return null;
+        return used ? 'linkUsed' : now.isOwner(granter) ? 'other' : 'linkMaker';
+      }
+      // A link that makes admins of the workspace, only the owner's (0070).
+      if (op.group === WORKSPACE && op.role === 'admin' && !now.mayAssignAdmins(granter)) return 'linkMaker';
+      if (!granter || !now.isAdmin(granter, op.group)) return 'linkMaker';
+      if (!s.groups.has(op.group)) return 'other';
+      return used ? 'linkUsed' : null;
+    }
+    case 'owner':
+      // The owner gives the role to someone in the workspace.
+      if (by !== s.owner) return 'ownersOnly';
+      if (op.who === by) return 'other';
+      return ws.has(op.who) ? null : 'notMember';
+    case 'drop': {
+      // A server blocking its own key (0112: given a new one, kuraa-host server new-key), in every workspace at once.
+      if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return s.dropped.has(op.key) ? 'alreadyDone' : null;
+      // One's own computer; or an admin, a member's (the owner, anyone's: 0070).
+      if (s.dropped.has(op.key)) return 'alreadyDone';
+      if (!now.role(by)) return 'notIn';
+      // A server's key, now or once (0099): the owner's to drop, taken out or not.
+      if (s.servers.has(op.key) || s.wasServer.has(op.key)) return now.isOwner(by) ? null : 'ownersOnly';
+      const whose = env.ctx.personOf(op.key);
+      if (whose === by) return null;
+      if (guarded(whose)) return 'wasAdmin';
+      const ofAdmin = !!whose && (ws.get(whose) === 'admin' || whose === s.owner);
+      if (!now.isAdmin(by)) return 'notAdmin';
+      return !ofAdmin || now.mayAssignAdmins(by) ? null : 'ownersOnly';
+    }
+    case 'unlink':
+      return now.isAdmin(by, op.group) ? null : notAdmin();
+    case 'admit':
+      // Anyone in the workspace lets someone in by a link, as a device of theirs checks it; or a server (0099), always
+      // there to: the link's grant, an admin's, is what lets them in, the admit only that the link held when it did.
+      return now.role(by) || s.servers.has(by) ? null : 'notIn';
+    case 'rule':
+    case 'perm':
+      return now.isAdmin(by) ? null : notAdmin();
+    case 'space': {
+      // Made by anyone in the workspace who is in it themselves; changed by whoever made it, or the owner (0110: before,
+      // or any admin, who could so read any space by adding themselves).
+      const had = s.spaces.get(op.id);
+      if (!now.role(by)) return 'notIn';
+      const holdsMaker = op.audience.some((w) => w === by || (w === 'admins' && now.isAdmin(by)) || (w.startsWith('group:') && now.role(by, w.slice(6)) !== null));
+      if (had) return had.by === by || now.isOwner(by) ? null : 'notTheirs';
+      // Made with a nonce (0121): its ID must be its maker's. A space some made so, no one makes again without one.
+      if (op.nonce) return holdsMaker && op.id === spaceIdFor(env.ctx.workspace, by, op.nonce) ? null : 'other';
+      return holdsMaker && !env.nonceSpaces.has(op.id) ? null : 'other';
+    }
+    case 'rules':
+      // The owner's to say (0121).
+      return now.isOwner(by) ? null : 'ownersOnly';
+    case 'publish':
+    case 'unpublish': {
+      // Under the rules that know it (0268); whoever may say who reads the file, as all before it has it.
+      if (env.rules < PUBLISHING_RULES) return 'other';
+      if (!now.role(by)) return 'notIn';
+      const had = s.publications.get(op.id);
+      const may = (space: string | null) => (space ? now.mayChangeSpace(by, space) : now.isAdmin(by));
+      if (op.t === 'unpublish') return !had ? 'alreadyDone' : may(had.space) ? null : 'notTheirs';
+      // An update names the same file, in the same space; an ID unpublished is not published again.
+      if (s.unpublished.has(op.id)) return 'alreadyDone';
+      if (had && (had.path !== op.path || had.space !== (op.space ?? null))) return 'other';
+      return may(op.space ?? null) ? null : 'notTheirs';
+    }
+    case 'genesis':
+      return 'other';
+  }
+}
+
+/** Apply an operation that counts to a policy, at its place in the one order; whether it changed anything it could. */
+function effect(e: PolicyEntry, by: string, s: State): boolean {
+  const op = e.op;
+  const group = (name: string) => {
+    let g = s.groups.get(name);
+    if (!g) s.groups.set(name, (g = new Map()));
+    return g;
+  };
+  const ws = group(WORKSPACE);
+  switch (op.t) {
+    case 'grant':
+      // Into another group, only someone (still) in the workspace; never a server (0099).
+      if (op.group !== WORKSPACE && !op.who.startsWith('group:') && !ws.has(op.who)) return false;
+      if (s.servers.has(op.who)) return false;
+      group(op.group).set(op.who, op.role);
+      return true;
+    case 'revoke':
+      // A server taken out (0099): no longer one of the servers; a join by a new link puts it back.
+      if (op.group === WORKSPACE && s.servers.has(op.who)) {
+        s.servers.delete(op.who);
+        return true;
+      }
+      if (!s.groups.get(op.group)?.has(op.who)) return false;
+      s.groups.get(op.group)!.delete(op.who);
+      // Out of the workspace: out of every group.
+      if (op.group === WORKSPACE) for (const g of s.groups.values()) g.delete(op.who);
+      return true;
+    case 'join': {
+      // A link for one person puts one in: the first in the order (one after it is refused, linkUsed).
+      if (op.once) s.usedLinks.set(op.link, { op: e.id, by });
+      // A server (0099): one of the servers, in no group; not a key dropped before.
+      if (op.role === 'server') {
+        if (s.dropped.has(by)) return false;
+        s.servers.add(by);
+        s.wasServer.add(by);
+        // Named in a group by a grant before this join: in none, as a server.
+        for (const g of s.groups.values()) g.delete(by);
+        return true;
+      }
+      if (op.group !== WORKSPACE && !ws.has(by)) ws.set(by, 'member');
+      // Never less than they are already.
+      if (group(op.group).get(by) !== 'admin') group(op.group).set(by, op.role);
+      return true;
+    }
+    case 'owner':
+      s.owner = op.who;
+      ws.set(op.who, 'admin');
+      return true;
+    case 'rule':
+    case 'perm': {
+      // As a rule: its writers, and what the path's permission said of reading before it. It says instead of what was.
+      const had = op.t === 'rule' ? s.perms.get(op.path) : undefined;
+      const perm: Perm = op.t === 'perm'
+        ? { ...(op.write ? { write: op.write } : {}), ...(op.read ? { read: op.read } : {}), ...(op.space ? { space: op.space } : {}) }
+        : { ...(op.by.length ? { write: op.by } : {}), ...(had?.read ? { read: had.read } : {}), ...(had?.space ? { space: had.space } : {}) };
+      if (perm.write || perm.read) s.perms.set(op.path, perm);
+      else s.perms.delete(op.path);
+      return true;
+    }
+    case 'space':
+      // Its audience the latest said; its maker whoever made it first.
+      s.spaces.set(op.id, { audience: [...new Set(op.audience)].sort(), by: s.spaces.get(op.id)?.by ?? by });
+      return true;
+    case 'drop':
+      s.dropped.set(op.key, op.cutoff ?? []);
+      s.servers.delete(op.key);
+      return true;
+    case 'unlink':
+      s.unlinked.add(`${op.link} ${op.group}`);
+      return true;
+    case 'admit':
+      s.admitted.add(`${op.link} ${op.key}`);
+      if (!s.servers.has(by)) s.admittedByPerson.add(`${op.link} ${op.key}`);
+      return true;
+    case 'rules':
+      s.rules = Math.max(s.rules, op.v);
+      return true;
+    case 'publish': {
+      // Unpublished before, or another file under the same ID: what was there stays (0268; refusal says so first).
+      const had = s.publications.get(op.id);
+      if (s.unpublished.has(op.id) || (had && (had.path !== op.path || had.space !== (op.space ?? null)))) return false;
+      s.publications.set(op.id, { id: op.id, path: op.path, space: op.space ?? null, version: op.version, kind: op.kind, by, op: e.id });
+      return true;
+    }
+    case 'unpublish':
+      s.unpublished.add(op.id);
+      s.publications.delete(op.id);
+      return true;
+    case 'genesis':
+      return false;
+  }
+}

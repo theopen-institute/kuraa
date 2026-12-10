@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { identityId, incept, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
-import { makeOp, readOp } from '../src/peers/policy.js';
+import { makeOp, readOp } from '../src/peers/policyOps.js';
 import { readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { readHeads, readData } from '../src/peers/link.js';
 import { readAwareness, writeAwareness } from '../src/peers/rooms.js';

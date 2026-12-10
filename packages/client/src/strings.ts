@@ -18,6 +18,7 @@ import { message, messages } from '@kuraa-writer/language-kit';
 import type { FeatureCategory } from '@kuraa-writer/feature-kit';
 import { count, either, list, listOf, lowered, quote } from './strings/wording.js';
 import { filesStrings } from './strings/files.js';
+import { workspacesStrings } from './strings/workspaces.js';
 
 export { count, listOf, plural } from './strings/wording.js';
 
@@ -56,6 +57,7 @@ export const S = {
     moreAbout: 'More about this',
   }, 'common'),
   ...filesStrings,
+  ...workspacesStrings,
 
   /** The connection to the host: the light beside the workspace's name, and the document's menu. */
   connection: {
@@ -286,13 +288,6 @@ export const S = {
     workspaces: 'Workspaces',
     files: 'Files',
     thisWorkspace: 'this workspace',
-  },
-
-  /** Renaming the workspace for everyone in it (0061). */
-  workspaceName: {
-    prompt: 'Rename this workspace for everyone in it',
-    rename: 'Rename',
-    renamed: (name: string) => `Renamed the workspace ${quote(name)}, for everyone in it.`,
   },
 
   /** Saving, as the host reports it (decision 0037). */
@@ -679,73 +674,6 @@ export const S = {
     keepIt: 'Keep it there',
   },
 
-
-  addWorkspace: {
-    title: 'Add a workspace',
-    how: 'How',
-    newFolder: 'A new folder',
-    join: 'Join from an invite link',
-    folder: 'An existing folder',
-    newAbout: 'A new folder, saved as you work, with every version kept.',
-    joinAbout: 'Paste the invite link someone gave you, or type the three words they read out.',
-    folderAbout: 'A folder already on this computer. Its files stay as they are, and every version is kept from now on.',
-    link: 'Invite link, or three words',
-    linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset',
-    name: 'Name',
-    namePlaceholder: 'Field notes',
-    progress: {
-      pairing: 'Fetching the invite link from the computer showing the words…',
-      waiting: 'Waiting for another workspace to finish being added…',
-      looking: 'Looking for a computer the workspace is on…',
-      lettingIn: 'Found one. Being let in…',
-      copying: (from?: string) => (from ? `Copying the workspace from ${from}…` : 'Copying the workspace…'),
-      opening: 'Opening it…',
-      /** Making a new one: each step as it begins, so that what holds it up is seen (a server, or a site). */
-      making: 'Making the folder…',
-      syncing: 'Getting it ready to sync with your other devices…',
-      server: (name: string) => `Handing it to ${name}…`,
-      serverAbout: 'Your server is copying the workspace. That takes as long as its connection to this computer.',
-      backup: (site: string) => `Making its backup repository on ${site}…`,
-      /** Seconds a step has taken, once it is more than a few. */
-      seconds: (n: number) => `${n} s`,
-    },
-    /**
-     * How far a copy is, from git's word on it (`Receiving objects:  45% (450/1000), 12.30 MiB | 1.20 MiB/s`): its
-     * percentage, with the size where it says one; the stage named where it is not the download itself. Null where it
-     * says nothing of how far.
-     */
-    howFar: (said?: string): string | null => {
-      const m = /^([A-Za-z ]+):\s+(\d+)%/.exec(said ?? '');
-      if (!m) return null;
-      const size = /([\d.]+ [KMG]iB)/.exec(said!)?.[1];
-      const stage = m[1]!.trim().toLowerCase();
-      if (stage === 'receiving objects') return size ? `${m[2]}%, ${size}` : `${m[2]}%`;
-      return `${stage} ${m[2]}%`;
-    },
-    stillLooking: 'Still looking. The computer that made the link, or another with the workspace, needs Kuraa open.',
-    slowNetwork: 'This network makes direct connections take a few tries, so this can take a minute or two.',
-    needsName: 'Give the workspace a name.',
-    needsLink: 'Paste the invite link (kuraa-invite:…), or type the three words.',
-    creating: 'Creating…',
-    joining: 'Joining…',
-    create: 'Create',
-    joinButton: 'Join',
-    chooseFolder: 'Choose a folder…',
-    /** Your servers, each a box under the name, ticked where new workspaces go to it (0442). */
-    addServer: (name: string) => `Add “${name}”`,
-    addServerAbout: 'Keeps the workspace while your devices are off. It can read everything in it.',
-    /** Made, but a server ticked was not reached or refused (0442): said before the workspace opens. */
-    serversFailed: 'The workspace is made, but not every server took it:',
-    serverFailed: (name: string, why: string) => `${name}: ${why}`,
-    serversRetry: 'Try again later, from Add a server… in Workspace settings.',
-    /** A repository made for its backup (0466), a box under the name where a token for its site is kept. */
-    backupAbout: (site: string) => `A private repository on ${site}, made for this workspace and named after it. Your computers keep it up to date.`,
-    /** Made, but a repository ticked was not (0466): said before the workspace opens. */
-    backupsFailed: 'The workspace is made, but not its backup:',
-    backupFailed: (label: string, why: string) => `${label}: ${why}`,
-    backupsRetry: 'Add one later from Settings › Components › Personal backup.',
-    open: 'Open the workspace',
-  },
 
   /** Your servers (0442, 0456): paired once, as their owner or an admin, they take your new workspaces with nothing typed on them. */
   yourServers: {
@@ -1610,16 +1538,6 @@ export const S = {
 
 
 
-  openFolder: {
-    choose: 'Choose a workspace folder',
-    // The same words as the desktop app's dialog (apps/tauri/src-tauri/src/strings.rs).
-    useAsk: (name: string) => `Use ${quote(name)} as a workspace?`,
-    useDetail: (items: number) =>
-      `Kuraa keeps every version of the files in it${items ? `, starting with the ${items === 1 ? 'item' : `${items} items`} already there` : ''}. Other programs can go on using the folder.`,
-    use: 'Use this folder',
-    opened: (name: string) => `Opened ${quote(name)}.`,
-  },
-
   /** The document's ⋯ menu (decision 0065). */
   docMenu: {
     label: 'Document',
@@ -1765,18 +1683,6 @@ export const S = {
     schemeButton: message('Appearance · {choice}', 'choice'),
     schemes: { light: 'Light', dark: 'Dark', system: 'System' },
   }, 'theme'),
-  /** Settings › You › Your workspaces (0463, 0532): their order, which their keys follow. */
-  workspaceKeys: messages('core', {
-    legend: 'Your workspaces',
-    /** The list to arrange, beneath the section's legend (0484). */
-    order: 'Workspace order and keys',
-    about: 'The order the workspaces menu lists your workspaces in. The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on Windows and Linux; ⌃⌘ in a browser on a Mac). The order follows you to your other devices.',
-    intro: 'Drag a workspace to where it goes in the menu. The first is ⌘1, the second ⌘2, and so on. The order follows you to your other devices.',
-    drag: 'Drag to change where it is in the menu',
-    up: message('Move {name} up', 'name'),
-    down: message('Move {name} down', 'name'),
-    notHere: 'In this browser, workspaces have no keys: it keeps Ctrl with a number for its own tabs. The Kuraa app has them.',
-  }, 'workspaceKeys'),
   /** Settings › You › Language (0269): the language of the app's words, for this person in this browser. */
   language: messages('core', {
     legend: 'Language',
@@ -1909,72 +1815,6 @@ export const S = {
     filter: 'Filter by name',
     nothing: 'No file has that name.',
     none: 'No files yet.',
-  },
-
-  workspaceSwitcher: {
-    cannotOpen: ' (cannot open)',
-    /**
-     * Still opening (0103), or being copied here (0376, 0467) by its step: what its turning sync icon says when pointed
-     * at (0562, in place of words after its name, 0534), so a copy that takes a while is seen to go on, or to wait for
-     * your other device.
-     */
-    opening: 'Opening…',
-    copyStep: (step: string, howFar: string | null) => {
-      if (step === 'looking') return 'Finding your other device…';
-      if (step === 'letting-in') return 'Connecting…';
-      if (step === 'copying') return howFar ? `Downloading ${howFar}…` : 'Downloading…';
-      return 'Opening…';
-    },
-    /** Its folder is kept by a cloud storage service (0103). */
-    inCloud: (service: string) => ` (in ${service})`,
-    add: 'Add a workspace…',
-    /** In a browser signed in to a server (0467): opens Add a workspace, where your other devices are asked for theirs. */
-    askYours: 'Workspaces on your other devices…',
-    allSettings: 'Settings…',
-    /**
-     * A workspace of yours on another device and not here (0376): its name alone in grey italics (0496, in place of
-     * 0464's "Copy … here from …"), this said when pointed at; chosen, it is downloaded here (asked first).
-     */
-    elsewhere: (on: string[], backups: string[] = []) => `Not on this device: on ${on.length ? either(on) : `your backup at ${backups[0] ?? ''}`}`,
-    /** Its icon's words, where every computer of yours holding it is offline (0480, in place of 0461's line under them). */
-    holdersOffline: (on: string[], ago: string | null) => `${list(on)} ${on.length > 1 ? 'are' : 'is'} offline${ago ? ` (last connected ${ago})` : ''}.`,
-    /** Where none of your computers holding it answers, or none holds it, it comes from its backup (0445). */
-    openHereAsk: (name: string, on: string[], backups: string[] = []) => {
-      const what = `${quote(name)} is not on this device yet. It will be downloaded`;
-      if (!on.length) return `${what} from your backup at ${backups[0] ?? ''}.`;
-      const from = either(on);
-      if (backups.length) return `${what} from ${from}, or from your backup at ${backups[0]} if ${on.length > 1 ? 'none of them is' : 'it is not'} on.`;
-      return `${what} from ${from}, which must be on.`;
-    },
-    openHere: 'Download',
-    copying: (name: string, from: string) => `Downloading ${quote(name)} from ${from}…`,
-    /** The same, once the copy says how it is going: asking your devices (on a server, as you confirm), connecting, how far. */
-    copyingStep: (name: string, from: string, step: string | null, howFar: string | null) => {
-      if (step === 'looking') return `Downloading ${quote(name)}: finding ${from}… It needs Kuraa open.`;
-      if (step === 'letting-in') return `Downloading ${quote(name)}: connecting to ${from}…`;
-      if (step === 'copying') return `Downloading ${quote(name)} from ${from}${howFar ? `: ${howFar}` : '…'}`;
-      if (step === 'opening') return `Opening ${quote(name)}…`;
-      return `Downloading ${quote(name)} from ${from}…`;
-    },
-    copied: (name: string, backup?: string) => (backup
-      ? `${quote(name)} is on this device now, copied from your backup at ${backup}.`
-      : `${quote(name)} is on this device now, and syncs here.`),
-  },
-
-  /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */
-  syncTrouble: {
-    online: (error: string) => `Personal backup: the last sync did not go through. ${error}${/[.!?…]$/.test(error) ? '' : '.'} It is tried again by itself.`,
-    removed: 'This device was removed from the workspace, so it no longer syncs with the others.',
-    newer: (device: string) => `${device} runs a newer Kuraa: the two do not sync until this one is updated.`,
-    older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,
-    serverBehind: (server: string, since: string) => `The server ${server} has not taken in your work since ${since}.`,
-    serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
-    offline: 'This computer is offline: your work syncs once it is back online.',
-    noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
-    /** The light's words for what clicking it does. */
-    more: 'Click to try again and see more.',
-    /** A workspace not open: clicking its warning opens it. */
-    open: 'Click to open it.',
   },
 
   errors: {

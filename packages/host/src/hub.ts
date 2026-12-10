@@ -45,6 +45,7 @@ import { HostFeatures, knownFeatures } from './features.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
 import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
+import type { PersonHere, PersonScope } from './person-scope.js';
 import { HttpError } from './errors.js';
 import { accountLentFor } from './serverAccount.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
@@ -173,7 +174,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'nameKey' | 'lostKey' | 'recovered' | 'settingsKeyAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -1244,30 +1245,41 @@ export class Hub {
   }
 
   /**
-   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, only the options and the
-   * log those routes use, the same as each workspace's host is given.
+   * Who acts for this hub's person across their workspaces (0613 2G: PersonScope): in every workspace here and your
+   * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
    */
-  private personHost(): Host {
-    const options: Partial<HostOptions> = {
-      managePerson: true,
-      personFile: this.personFile,
-      personChanged: () => this.personChanged(),
-      knownKeys: (id) => this.knownKeys(id),
-      keysSeen: (id) => this.keysSeen(id),
-      secretsAnew: (key, except) => this.secretsAnew(key, except),
-      nameKey: (...a) => this.nameKey(...a),
-      recovered: () => this.recoveredHere(),
-      settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
-      comeBack: () => this.comeBack(),
-      youSource: async () => (await this.you?.source()) ?? null,
-      youJoin: async (src) => this.you?.join(src),
-      deviceName: async () => (await this.deviceName()).name,
-      peers: this.peerOptions(),
-      // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
-      // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
-      ...(this.opaque ? { opaque: this.opaque } : {}),
+  private readonly personScope: PersonScope = {
+    personChanged: () => this.personChanged(),
+    knownKeys: (id) => this.knownKeys(id),
+    keysSeen: (id) => this.keysSeen(id),
+    secretsAnew: (key, except) => this.secretsAnew(key, except),
+    nameKey: (...a) => this.nameKey(...a),
+    recovered: () => this.recoveredHere(),
+    lostKey: (r) => this.lostKey(r),
+    settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
+    comeBack: () => this.comeBack(),
+    youSource: async () => (await this.you?.source()) ?? null,
+    youJoin: async (src) => this.you?.join(src),
+    deviceName: async () => (await this.deviceName()).name,
+  };
+
+  /**
+   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, but whose identity it
+   * is, this hub's PersonScope, and its log, as each workspace's host has them.
+   */
+  private personHere(): PersonHere {
+    return {
+      options: {
+        managePerson: true,
+        personFile: this.personFile,
+        peers: this.peerOptions(),
+        // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
+        // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
+        ...(this.opaque ? { opaque: this.opaque } : {}),
+      },
+      person: this.personScope,
+      log: (m: string) => this.log(m),
     };
-    return { options, log: (m: string) => this.log(m) } as unknown as Host;
   }
 
   /** The signing keys any of this hub's workspaces knows to be this identity's. */
@@ -1328,7 +1340,7 @@ export class Hub {
    * The secret made anew in each workspace where a device that signs with `key` is (0433: one removed that may be in
    * someone else's hands), and in your settings' store; `except`, one that made it already.
    */
-  private async secretsAnew(key: string, except?: Host): Promise<void> {
+  private async secretsAnew(key: string, except?: unknown): Promise<void> {
     await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
   }
 
@@ -1444,18 +1456,8 @@ export class Hub {
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         // A seat's person's credentials on their computers, by name (0539): said not here, none opened.
         ...(this.o.you?.seat ? { seatSees: async () => (await this.you?.seen()) ?? null } : {}),
-        personChanged: () => this.personChanged(),
-        knownKeys: (id) => this.knownKeys(id),
-        keysSeen: (id) => this.keysSeen(id),
-        secretsAnew: (key, except) => this.secretsAnew(key, except),
-        nameKey: (...a) => this.nameKey(...a),
-        lostKey: (r) => this.lostKey(r),
-        recovered: () => this.recoveredHere(),
-        settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
-        comeBack: () => this.comeBack(),
-        youSource: async () => (await this.you?.source()) ?? null,
-        youJoin: async (src) => this.you?.join(src),
-        deviceName: async () => (await this.deviceName()).name,
+        // Your identity's acts in every workspace here and your settings' store (0613 2G).
+        person: this.personScope,
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         // Shared only where your settings are kept, not read (0582): sealing one in changes them.
         youCredentials: () => (this.o.you?.seat || !this.you?.host ? null : this.you),
@@ -2714,7 +2716,7 @@ export class Hub {
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.pass(req, res, id, path),
-    personHost: () => this.personHost(),
+    personHere: () => this.personHere(),
     renderPages: () => this.renderPages,
   };
 

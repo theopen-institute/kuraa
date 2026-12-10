@@ -9,21 +9,19 @@ import type { Context, Route } from './http.js';
 import { hostPerson, keysDo, keysKept, personChanged, personKeys, readChecked, send, youSource } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
-import { personFileOf, type Host } from './host.js';
+import { personFileOf } from './host.js';
+import type { PersonHere } from './person-scope.js';
 import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 
-const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
+const route = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere> => ({ method, path, handle });
 
-const deviceName = async (host: Host) => (host.options.deviceName ? await host.options.deviceName() : 'A device');
+const deviceName = (host: PersonHere) => host.person.deviceName();
 
 /** Each copy started again with this device's new signing key (another identity's was here), as signing in again does. */
-async function comeBack(host: Host) {
-  if (host.options.comeBack) await host.options.comeBack();
-  else await host.comeBack();
-}
+const comeBack = (host: PersonHere) => host.person.comeBack();
 
 /** Your settings' workspace handed to the server keeping your identity, in the background (serverAccount.offerYou). */
-async function handYou(host: Host, origin: string, email: string) {
+async function handYou(host: PersonHere, origin: string, email: string) {
   const keys = await personKeys(host);
   void offerYou({ origin, email, source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m) });
 }
@@ -40,14 +38,14 @@ const Server = body({ server: given('server') });
 const ProofAndPassword = body({ server: given('server'), proof: given('proof'), password: given('password') });
 
 /** Where this device keeps an identity of its own: an account would set it aside, so it is moved instead. */
-async function notHeldHere(host: Host) {
+async function notHeldHere(host: PersonHere) {
   const keys = await personKeys(host);
   const p = await keys.readPerson();
   if (p && keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on this device: move it to the server instead (Move to a server account…)');
   return keys;
 }
 
-export const accountRoutes: Route[] = [
+export const accountRoutes: Route<PersonHere>[] = [
   // Which server keeps your identity, and by which address; none where it is in your own control.
   route('GET', '/api/person/account', async ({ host, res }) => {
     await hostPerson(host);
@@ -102,7 +100,7 @@ export const accountRoutes: Route[] = [
     await keepAccount(personFileOf(host), { server: origin, email: email.trim().toLowerCase() });
     if (asked.pending) await comeBack(host);
     const you = keys.youOf(r.you);
-    if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
+    if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     else if (!you) await handYou(host, origin, email.trim().toLowerCase());
     await personChanged(host);
     host.log(`signed in with your account on ${origin} (0611)`);

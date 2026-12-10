@@ -22,12 +22,12 @@ import { isUtf8 } from 'node:buffer';
 import { dirname, join, posix } from 'node:path';
 import { documentOfFiles, HookBus, inAppFolder, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
-  type Contribution, type Extending,
+  type Contribution,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, serviceName, servicesByName, type ServicePoint, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, versionParts, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureCategory, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureCategory, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type OtherWorkspaces, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -41,8 +41,8 @@ import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { FORMAT_FILE, coreKnows, coreWritten } from './workspaceFormat.js';
-import { checkedFetch, type NetworkRule } from './network.js';
-import { givenDownload } from './render-downloads.js';
+import { type NetworkRule } from './network.js';
+import { componentBase, KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
 
 /**
  * The core's own files in .kuraa/ (0189): what is on, its suffixes, what the workspace's files must be read by, its
@@ -275,9 +275,7 @@ export const FeatureShape = z.looseObject({
 });
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
-export const KURAA_HOST_PERSON = 'kuraa.host.person';
-export const KURAA_HOST_CREDENTIALS = 'kuraa.host.credentials';
-export const KURAA_HOST_DOWNLOADS = 'kuraa.host.downloads';
+export { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON };
 
 /** What a host half declares of them, by its member, and its point. */
 const HOST_SPLIT = { person: KURAA_HOST_PERSON, credentials: KURAA_HOST_CREDENTIALS, downloads: KURAA_HOST_DOWNLOADS } as const;
@@ -1465,6 +1463,43 @@ export class HostFeatures {
     return closed;
   }
 
+  /** What a workspace part's context is made of with a person part's (componentBase, 0613 2G), from this workspace. */
+  private readonly base: ComponentPort = {
+    features: this,
+    log: (m) => this.port.log(m),
+    budget: () => this.port.budget?.() ?? SPEND,
+    onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
+    onMemoryLow: (fn) => this.port.onMemoryLow?.(fn) ?? (() => undefined),
+    notice: (n) => this.port.notice?.(n),
+    coreService: (point) => this.port.coreService(point),
+    // A workspace part's on here, else a person part's (0427 §5): where it runs for this host's person, whatever this
+    // workspace has on.
+    partService: (point, providers) => {
+      for (const x of providers) {
+        const s = this.isOn(x) ? (this.open.get(x)?.session.services as { [name: string]: object } | undefined)?.[point] : undefined;
+        if (s) return s;
+      }
+      return this.port.personService?.(point, providers);
+    },
+    inUse: (id) => this.isOn(id),
+    partContributes: (id) => this.port.personContributes?.(id) ?? [],
+    // One made from its component's own context (contributeOpened): once for as long as that is open here.
+    opened: (from, make) => {
+      const o = this.open.get(from);
+      if (!o?.ctx) return undefined;
+      if (!o.made.has(make)) o.made.set(make, make(o.ctx as never));
+      return o.made.get(make);
+    },
+    onContributions: (feature, fn) => {
+      const set = this.contributionListeners.get(feature) ?? new Set();
+      set.add(fn);
+      this.contributionListeners.set(feature, set);
+      return () => void set.delete(fn);
+    },
+    credential: async (feature, name) => (await this.port.credential?.(feature, name)) ?? null,
+    onCredentialsChange: (feature, fn) => this.port.onCredentialsChange?.(feature, fn) ?? (() => undefined),
+  };
+
   private contextFor(f: KnownFeature, busOf: () => HookBus, sched: PartScheduler, stops: (() => void)[] = []): WorkspaceContext {
     /** A workspace path a feature names, to rename or delete (0465): refused where it is none, the repository's, or the core's own. */
     const workspaceFile = (given: string) => {
@@ -1492,7 +1527,9 @@ export class HostFeatures {
       return (f.names ?? []).some((n) => nameMatches(n, name)) ? { doc: null } : null;
     };
     return {
-      id: f.id,
+      // What a person part is given too (0613 2G): services, contributions, downloads, credentials, the network,
+      // notices, the budget, clocks and queues.
+      ...componentBase(f, this.base, { sched, stops }),
       settings: () => this.settings(f.id),
       onSettings: (fn) => busOf().on('settings' as HookEvent, {
         after: async (payload: unknown) => {
@@ -1672,10 +1709,6 @@ export class HostFeatures {
         if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${f.id} (${KEPT_NAME})`);
         return this.port.keptYours?.(f.id, name) ?? null;
       }) as WorkspaceContext['kept'],
-      download: (id) => {
-        this.refuseUnnamed(f.id, KURAA_HOST_DOWNLOADS, `asks for its download "${id}"`);
-        return givenDownload(f, id, (m) => this.port.log(m));
-      },
       deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
       convert: (name, bytes, o) => {
         may('workspace.create', `converts ${name} to add it`);
@@ -1720,78 +1753,8 @@ export class HostFeatures {
         },
       }),
       tell: (message, path) => this.port.tell(f.id, message, path ?? null),
-      log: (m) => this.port.log(`${f.id}: ${m}`),
       cacheDir: () => featureCacheDir(f.id),
-      budget: () => this.port.budget?.() ?? SPEND,
-      onBudget: (fn) => this.port.onBudget?.(fn) ?? (() => undefined),
-      onMemoryLow: (fn) => this.port.onMemoryLow?.(fn) ?? (() => undefined),
-      notice: (n) => {
-        may('notify', 'tells the person something');
-        this.port.notice?.(n);
-      },
-      every: (o) => sched.every(o),
-      serial: () => sched.serial(),
-      // Its credentials (0417's credentials step), the person's, kept where this host keeps them; told as they change.
-      credential: async (name) => {
-        this.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, `asks for its credential "${name}"`);
-        if (!(f.credentials ?? []).some((c) => c.name === name)) throw new Error(`The feature ${f.id} asks for a credential "${name}" it does not declare (credentials: [{ name: "${name}", … }]).`);
-        return (await this.port.credential?.(f.id, name)) ?? null;
-      },
-      onCredentialsChange: (fn) => {
-        this.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, 'listens for its credentials');
-        const stop = this.port.onCredentialsChange?.(f.id, fn) ?? (() => undefined);
-        stops.push(stop);
-        return stop;
-      },
-      fetch: checkedFetch(this.networkRule(f.id)),
-      // Its own points' contributions, from the features on (0146), each guarded.
-      // One made from its component's own context (contributeOpened): once for as long as that is open here.
-      // Only where its manifest provides the point, its major the token's, and from those whose manifests name it (0403).
-      contributions: (point) => {
-        const own = this.pointsOf(f.id).provides[point.id];
-        if (own === undefined || versionParts(own as PointVersion).major !== point.version) {
-          throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
-        }
-        // Each feature's own, its workspace part's made from its context, and its person part's (0427 §5).
-        const inUse: Extending[] = [...this.loaded.values()].filter((x) => this.isOn(x.id) && this.names(x.id, point.id)).map((x) => ({ ...x, contributes: contributionsAsNewest(this.served, [...(x.contributes ?? []), ...(this.port.personContributes?.(x.id) ?? [])]) }));
-        return contributionsTo({ id: f.id, provides: [point] }, point, inUse, (from, e) => {
-        this.port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
-      }, (from, make) => {
-        const o = this.open.get(from);
-        if (!o?.ctx) return undefined;
-        if (!o.made.has(make)) o.made.set(make, make(o.ctx as never));
-        return o.made.get(make);
-      });
-      },
-      onContributions: (fn) => {
-        const set = this.contributionListeners.get(f.id) ?? new Set();
-        set.add(fn);
-        this.contributionListeners.set(f.id, set);
-        return () => set.delete(fn);
-      },
       folderText: (folder, names) => this.folderText(folder, names),
-      // Services (0196 §5, step 10): only those its manifest names (0403), each a point: the core's (`kuraa.runs`), else
-      // a feature's on whose workspace part provides it, its manifest at a version serving the one named (`library.references`).
-      // By its point's token (0468) or, as before it, by name (the core's by its short name: `rendered`).
-      service: (<T extends object>(token: string | ServicePoint<T>): T | null => {
-        const name = serviceName(token);
-        const point = name.includes('.') ? name : `kuraa.${name}`;
-        const p = this.pointsOf(f.id);
-        const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
-        if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
-        const wrongMajor = serviceMajorProblem(token, asked);
-        if (wrongMajor) throw new Error(`The feature ${f.id}: ${wrongMajor}.`);
-        // The core's in the major its manifest names (0434 §4): the newest's, translated where that is older.
-        const core = this.port.coreService(point);
-        if (core !== undefined) return core === null ? null : givenAs<T>(this.served, point, asked, core);
-        const providers = this.providersOf(point, asked);
-        for (const x of providers) {
-          const s = this.isOn(x) ? (this.open.get(x)?.session.services as { [name: string]: object } | undefined)?.[point] : undefined;
-          if (s) return s as T;
-        }
-        // Else a person part's (0427 §5): where it runs for this host's person, whatever this workspace has on.
-        return (this.port.personService?.(point, providers) as T | undefined) ?? null;
-      }) as WorkspaceContext['service'],
       edit: async (given, change, o) => {
         may('workspace.edit', `changes ${given}`);
         // As the host will write it (featurePath), and never the repository's nor the core's own files (0613 L2): its

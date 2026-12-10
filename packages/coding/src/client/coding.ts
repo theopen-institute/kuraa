@@ -1210,7 +1210,7 @@ function codebookService(ctx: PageContext): CodebookService {
     const synonyms = synonymsOf(codes.book, c.id);
     return { id: c.id, label: c.label, ...(c.broader ? { broader: c.broader } : {}), ...(c.definition ? { definition: c.definition } : {}), ...(c.color ? { color: c.color } : {}), ...(synonyms.length ? { synonyms } : {}) };
   };
-  /** A change to the codebook (0607), the codebook kept and everyone told; whether it was made (said why where not). */
+  /** A change to the codebook (0609), the codebook kept and everyone told; whether it was made (said why where not). */
   const changed = async (body: CodebookChange, failed: string): Promise<boolean> => {
     try {
       const r = await ctx.route(CHANGE_CODEBOOK, { body });

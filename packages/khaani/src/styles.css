@@ -205,7 +205,7 @@
 .khaani-memos-copy:hover { background: var(--hover, var(--selected)); }
 .khaani-memos-copy:disabled { opacity: 0.6; cursor: default; }
 
-/* The codes' page (0607): a table of the project's codes, each beside its concept map; panels to split and sort under a row. */
+/* The codes' page (0609): a table of the project's codes, each beside its concept map; panels to split and sort under a row. */
 .khaani-codes-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-12); font-size: var(--fs-12); color: var(--muted); margin-bottom: var(--sp-8); }
 .khaani-codes-bar label { display: flex; align-items: center; gap: var(--sp-6); }
 .khaani-codes-bar .khaani-add { margin-left: auto; }

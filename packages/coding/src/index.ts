@@ -65,7 +65,7 @@ export function takes(item: Item): string | null | undefined {
 }
 
 /**
- * A coding given another code (0607): its classifying body's code, all else it says kept, modified now. Unchanged (the
+ * A coding given another code (0609): its classifying body's code, all else it says kept, modified now. Unchanged (the
  * same object) where it is no coding, or names that code already.
  */
 export function recoded(item: Item, into: string, now: string): Item {
@@ -296,7 +296,7 @@ export const codingFeature = defineHost({
           rows.sort((x, y) => x.path.localeCompare(y.path) || Number(y.whole) - Number(x.whole) || (x.at?.from ?? 0) - (y.at?.from ?? 0));
           return rows;
         }),
-        // Codings of yours given another code (0607: a code split), in your own file beside each document, one commit
+        // Codings of yours given another code (0609: a code split), in your own file beside each document, one commit
         // each. A document open here keeps its codings in its room as it is edited: left, and said, to be recoded there.
         route(RECODE, ({ body: { into, items }, person }) => inTurn(async () => {
           const me = ctx.me();

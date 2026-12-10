@@ -233,6 +233,13 @@ interface DocumentSemantics {
             classes?: string[];
             attributes?: Record<string, string>;
         }, content?: Node[]): Node | null;
+        /**
+         * An item of a list holding these blocks (an empty paragraph where given none); with `checked` a task's box (true
+         * ticked, false not), with null or none no box. @since kuraa.format 4.5
+         */
+        item?(content?: Node[], checked?: boolean | null): Node | null;
+        /** A list of these items (as `item` makes them), numbered where `ordered`. @since kuraa.format 4.5 */
+        list?(items: Node[], ordered?: boolean): Node | null;
     };
 }
 interface DocumentType {
@@ -1332,7 +1339,7 @@ declare const POINTS: Readonly<{
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.2";
     readonly 'kuraa.file-marks': "1.0";
-    readonly 'shell.menus': "2.1";
+    readonly 'shell.menus': "2.2";
     readonly 'shell.settings': "1.0";
     readonly 'shell.tabs': "2.0";
     readonly 'shell.document-surface': "1.0";
@@ -3403,6 +3410,14 @@ interface FeatureMenuItem {
      * @since shell.menus 2.1
      */
     addsFiles?: boolean;
+    /**
+     * It makes the folder one of a kind (0608: a document set, a templates folder, a Khaani project: `'make'`) or an
+     * ordinary folder again (`'unmake'`). In a folder's menu these are a group of their own, under a divider after
+     * Delete…, before the components' other items (Import…, Export…); a folder that is of a kind already is offered only
+     * its way back, never another kind's `'make'`. Elsewhere, and in shells before it, nothing.
+     * @since shell.menus 2.2
+     */
+    folderKind?: 'make' | 'unmake';
 }
 /**
  * A line of words in a menu, not to be chosen (0092): how something stands

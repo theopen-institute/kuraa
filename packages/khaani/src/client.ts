@@ -72,7 +72,7 @@ export const khaaniPage = definePage('khaani', (ctx) => {
       // A line of work's own page, and a kind's (the dashboard's headings and its "N more…"): `showPage(id, { folder, line | kind, title })`.
       contribute(SHELL_TABS_2, { shows: 'page', id: LINE_PAGE, label: S.linePage, mount: (element, tab) => drawn(LinePage, { ctx, tab }, element) }),
       contribute(SHELL_TABS_2, { shows: 'page', id: KIND_PAGE, label: S.kindPage, mount: (element, tab) => drawn(KindPage, { ctx, tab }, element) }),
-      // A project's codes managed (0607): renamed, arranged, merged as synonyms, split; each beside its concept map.
+      // A project's codes managed (0609): renamed, arranged, merged as synonyms, split; each beside its concept map.
       contribute(SHELL_TABS_2, { shows: 'page', id: CODES_PAGE, label: S.codesPage, mount: (element, tab) => drawn(CodesPage, { ctx, tab }, element) }),
       // A project's documents coded with its codes: the code box offers those under the project's code, and makes new ones there.
       contribute(CODE_SCOPES, {
@@ -107,6 +107,7 @@ export const khaaniPage = definePage('khaani', (ctx) => {
             return [{
               label: S.unmake,
               testid: 'context:unmake-khaani',
+              folderKind: 'unmake',
               run: () => void (async () => {
                 if (!(await ctx.window.confirm(S.unmakeAsk(nameOf(folder)), S.unmakeOk))) return;
                 try {
@@ -119,7 +120,7 @@ export const khaaniPage = definePage('khaani', (ctx) => {
               })(),
             }];
           }
-          return [{ label: S.make, testid: 'context:make-khaani', run: () => void makeProject(ctx, folder) }];
+          return [{ label: S.make, testid: 'context:make-khaani', folderKind: 'make', run: () => void makeProject(ctx, folder) }];
         },
       }),
       // Each project's library (0600), in Settings › Components › Kuraa Khaani: for everyone in the workspace, as its file is.

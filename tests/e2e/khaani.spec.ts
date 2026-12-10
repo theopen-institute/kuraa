@@ -108,7 +108,7 @@ test('an observation with no date shows none, and takes one from another field, 
   for (const p of [gate, tea, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });
 
-test('a project’s codes managed: one renamed with its concept map, one merged as a synonym with its map folded in, one split and a passage sorted (0607)', async ({ page }) => {
+test('a project’s codes managed: one renamed with its concept map, one merged as a synonym with its map folded in, one split and a passage sorted (0609)', async ({ page }) => {
   // Three components turned on and off, a passage coded, three pages and four changes made: longer than one minute on a busy machine.
   test.setTimeout(120_000);
   const run = Date.now().toString(36);

@@ -1,4 +1,4 @@
-// A project's codes managed (0607): what the codes' page shows of each (its uses, its own and with those under it; its
+// A project's codes managed (0609): what the codes' page shows of each (its uses, its own and with those under it; its
 // concept map, or none, or several; its synonyms), and what it does to concept maps as their codes change: a map named
 // as its code where the code is renamed (and the filename following, where it followed the title), one map folded into
 // another where two codes are merged (each section's content added to the same section's), and links to a map folded
@@ -54,7 +54,7 @@ export type CodeFilter = 'all' | 'no-map' | 'once' | 'unused' | 'mismatched';
 /** In what order: the codebook's tree, or by uses (most first; a code's own, with those under it where it is folded), or by name. */
 export type CodeOrder = 'tree' | 'uses' | 'name';
 
-/** Whether a code's concept map is named otherwise than it (the two go in tandem: 0607). */
+/** Whether a code's concept map is named otherwise than it (the two go in tandem: 0609). */
 export const mismatched = (r: CodeRow): boolean => r.maps.length === 1 && r.maps[0]!.title.trim() !== r.code.label.trim();
 
 /** Whether a row is one the filter asks for. */
@@ -102,7 +102,7 @@ const stemOf = (p: string) => nameOf(p).replace(/\.[^.]+$/, '');
 const extensionOf = (p: string) => (/\.[^./]+$/.exec(nameOf(p))?.[0] ?? '');
 
 /**
- * Where a document is once its title is another (0607: a concept map renamed with its code): its filename follows the
+ * Where a document is once its title is another (0609: a concept map renamed with its code): its filename follows the
  * title where it followed the old one (the title's slug, perhaps with a number: as New file names one, 0270; or the
  * title itself, as imports from Notion name them), else it stays. Unique among `taken` in its folder.
  */
@@ -177,7 +177,7 @@ const trimBlank = (lines: string[]): string[] => {
 const isItem = (l: string | undefined) => !!l && /^\s*(?:[-*+]|\d+[.)])\s/.test(l);
 
 /**
- * A concept map with another folded into it (0607: their codes merged as synonyms): each of the other's three sections'
+ * A concept map with another folded into it (0609: their codes merged as synonyms): each of the other's three sections'
  * content added at the end of the same section here (made, where this has none), its Observations' locations outside
  * any category put under one named as the other map; whatever else it says, under a heading of its own at the end. Its
  * header is left (this one's kept). The same text where the other says nothing.
@@ -194,10 +194,14 @@ export function foldMap(into: string, from: string, fromTitle: string): string {
   for (const [s, p] of theirSections) {
     for (let i = p.at; i < p.end; i++) taken.add(i);
     let c = trimBlank(theirs.slice(p.at + 1, p.end));
-    if (s === 'observations' && c.length) {
-      // Locations before any category of theirs: a category named as their map, so they are not taken for the last of ours.
+    // Items before any category of theirs (locations, claims, plans): under a category named as their map, so they are
+    // not taken for our last category's. Always for Observations (where each location says where it was found); for
+    // Arguments and Next steps where ours has categories (0607), their items else joining ours.
+    const mine = ours.get(s);
+    const oursHasCategories = !!mine && lines.slice(mine.at + 1, mine.end).some((l) => HEADING.test(l));
+    if (c.length && (s === 'observations' || oursHasCategories)) {
       const firstHead = c.findIndex((l) => HEADING.test(l));
-      if (firstHead !== 0 && trimBlank(firstHead < 0 ? c : c.slice(0, firstHead)).length) c = [`${'#'.repeat(Math.min(6, (ours.get('observations')?.level ?? p.level) + 1))} ${fromTitle}`, '', ...c];
+      if (firstHead !== 0 && trimBlank(firstHead < 0 ? c : c.slice(0, firstHead)).length) c = [`${'#'.repeat(Math.min(6, (mine?.level ?? p.level) + 1))} ${fromTitle}`, '', ...c];
     }
     if (c.length) content.set(s, c);
   }

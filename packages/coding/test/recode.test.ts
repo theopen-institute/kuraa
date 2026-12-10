@@ -1,4 +1,4 @@
-// A code split (0607): codings of yours given another code, in your own file beside each document; a document open
+// A code split (0609): codings of yours given another code, in your own file beside each document; a document open
 // here left (its codings are kept in its room), and others' never touched. And a merged code's name its synonym.
 import { describe, expect, it } from 'vitest';
 import { callRoute } from '@kuraa-writer/host-kit';

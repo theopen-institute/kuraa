@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The project's codes (0570 step 2), where its Concepts line begins: those under its code in the workspace's codebook,
 // each in its colour, under its parent, with its passages (pressed: Retrieve) and its concept maps; ＋ a code under the
-// project's; Manage codes, their own page (0607). With no code of its own yet: one made, or chosen at the codebook's top.
+// project's; Manage codes, their own page (0609). With no code of its own yet: one made, or chosen at the codebook's top.
 import { nextTick, ref } from 'vue';
 import type { ProjectView } from './project.js';
 import { S } from './strings.js';

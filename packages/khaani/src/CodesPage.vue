@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A project's codes' own page (0607), as qualitative software keeps a code system (MAXQDA's Code System, ATLAS.ti's Code
+// A project's codes' own page (0609), as qualitative software keeps a code system (MAXQDA's Code System, ATLAS.ti's Code
 // Manager, NVivo's Codes): every code under the project's, as arranged (folded, a folded code's uses with those under
 // it) or by uses or by name, each with its uses (pressed: Retrieve), its synonyms, and its concept map (one, none to
 // write, several or named otherwise to put right). Each code renamed (its map with it), put under another (from its

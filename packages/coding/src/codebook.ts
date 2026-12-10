@@ -209,7 +209,7 @@ export function resolveCode(book: Codebook, id: string): Code | null {
 }
 
 /**
- * A code's synonyms (0607): the names of the codes merged into it (and into those, all through), each once, but its own,
+ * A code's synonyms (0609): the names of the codes merged into it (and into those, all through), each once, but its own,
  * in order of their names. A tag or a name typed that is one of them finds the code it was merged into.
  */
 export function synonymsOf(book: Codebook, id: string): string[] {

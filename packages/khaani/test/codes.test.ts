@@ -1,4 +1,4 @@
-// A project's codes managed (0607): their rows, a concept map renamed with its code, one folded into another, links to
+// A project's codes managed (0609): their rows, a concept map renamed with its code, one folded into another, links to
 // it pointed at the other.
 import { describe, expect, it } from 'vitest';
 import { codeRows, foldMap, linksPointed, pathRetitled, rowsShown, type CodeInTree } from '../src/codes.js';
@@ -49,6 +49,13 @@ describe('one concept map folded into another', () => {
   it('adds each section’s content to the same section, its loose locations under a category of its name, the rest at the end', () => {
     expect(foldMap(into, from, 'Respect')).toBe(
       `---\nkhaani-type: concept-map\ncode: urn:uuid:1\n---\n## Observations\n\n### At home\n\n- [Visit 1](doc:aaa)\n\n### Respect\n\n- [Visit 9](doc:bbb)\n\n### At work\n\n- [Visit 4](doc:ccc)\n\n## Arguments\n\n- Care is owed\n- Respect is earned\n\n## Next steps\n\n- [ ] Ask Ana\n\n## From “Respect”\n\nA note first.\n`,
+    );
+  });
+
+  it('puts their loose claims and plans under a category of their name where ours has categories (0607), else joins them to ours', () => {
+    const categorised = '## Arguments\n\n### Home\n\n- Care is owed\n\n## Next steps\n\n- [ ] Ask Ana\n';
+    expect(foldMap(categorised, '## Arguments\n\n- Respect is earned\n\n## Next steps\n\n- [ ] Ask Ravi\n', 'Respect')).toBe(
+      '## Arguments\n\n### Home\n\n- Care is owed\n\n### Respect\n\n- Respect is earned\n\n## Next steps\n\n- [ ] Ask Ana\n- [ ] Ask Ravi\n',
     );
   });
 

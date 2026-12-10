@@ -1,4 +1,4 @@
-# 0607 · A Khaani project's codes managed
+# 0609 · A Khaani project's codes managed
 
 > Asked by the owner (2026-12-10), of Kuraa Khaani (0570): *"I want a new subpage just for managing codes. At present,
 > one code maps to one concept map. Renaming the code and renaming the concept map should go in tandem. On that basis,
@@ -53,7 +53,8 @@ adds is the concept map beside each code, which none of them has: the code's exp
   code box (*= Respect*), never made again as a new code.
 - **Folded**: the merged code's map's Observations, Arguments and Next steps each added at the end of the same section of
   the kept map (made where it has none); its locations outside any category put under a category named as it, so they
-  are not taken for the kept map's last; anything else it says, under *From “…”* at the end. Links to it by its id
+  are not taken for the kept map's last, and its claims and plans so too where the kept map's Arguments or Next steps
+  have categories ([0607](0607-items-and-categories-in-place.md)), else joined to the kept map's list; anything else it says, under *From “…”* at the end. Links to it by its id
   (`[…](doc:…)`, `<doc:…>`), in the project's documents and the kept map, pointed at the kept map, so 0589's links still
   stand for the code. Then it is deleted, as the file tree deletes (Undo brings it back). Links to it by its path are
   left, and said.

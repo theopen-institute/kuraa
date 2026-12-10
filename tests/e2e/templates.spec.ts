@@ -76,8 +76,10 @@ test('a templates folder: new documents from its templates, a document saved as 
   await expect.poll(() => readIn(draftPath)).toContain(`title: Cliffs ${id}`);
   expect(readIn(draftPath)).toContain('## Where');
 
-  // An ordinary folder again: asked first, its documents staying.
+  // An ordinary folder again: asked first, its documents staying. A templates folder is offered only that (0608), no
+  // other kind of folder.
   await page.getByTestId(`folder:${kit}`).click({ button: 'right' });
+  await expect(page.getByTestId('context:make-set')).toHaveCount(0);
   await page.getByTestId('context:unmake-templates').click();
   await page.getByTestId('ask').getByRole('button', { name: 'Stop using' }).click();
   await expect(page.getByTestId(`mark:templates:${kit}`)).toHaveCount(0);

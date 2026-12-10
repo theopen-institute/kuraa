@@ -430,7 +430,7 @@ it, and the local graph follows; the button at its top right shows the whole gra
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
-document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). Clicked, it shows as a **List**: a row
+document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
@@ -531,7 +531,7 @@ Undo brings back), or, where the other has none, becomes its map. **Split…** m
 their category) or beside it, and lists its passages: each one of yours is sent to one of them with a click, or left
 where it is (others' are shown, theirs to recode; one in a document open here is left, to be closed or recoded there).
 Concept maps naming none of the project's codes are at the foot, with **Make its code**
-([0607](../decisions/0607-a-khaani-projects-codes-managed.md)).
+([0609](../decisions/0609-a-khaani-projects-codes-managed.md)).
 
 Khaani keeps each kind in a folder of its own inside the project (*Observations*, *Field memos*, *Reading responses*,
 *Literature memos*, *Concept maps*, *Theory memos*): a document given a kind, or another, anywhere else in the project
@@ -555,6 +555,17 @@ changes). Where something is missing or out of place, a small dot follows the ki
 kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
 in its Observations list offers the observations and memos to link the new item to.
+
+Each of a concept map's three sections is a list of items (locations, claims, steps), and may be sorted into
+**categories** of your own: a heading inside the section, its items under it
+([0607](../decisions/0607-items-and-categories-in-place.md)). In the section you are writing in, its foot offers
+**＋ Claim** (or **＋ Location**, **＋ Step**) and **＋ Category**, and each category its own **＋ Claim**; a section
+with nothing in it yet shows them too. Enter at the end of a section's or a category's heading begins its first item.
+Point at an item or a category for its handle (⋮⋮) at its side: drag an item's to move it, or click either for a menu —
+move an item to another category, out of its own, up or down, or delete it; move a category up or down, remove it
+keeping what it holds, or delete it with everything in it. It is all still Markdown: a category is a `###` heading, its
+items a list, Next steps' items tasks (`- [ ]`). Any shape can ask for the same (a section part whose content names a
+list of items and a part with `heading: {}`, each with a `label:`), and gets the same controls.
 
 What each kind holds can be changed for a project. **Settings › Components › Shapes › Show the shapes…** lists every
 shape the workspace's documents may have: those its components bring and those written in it, each with which documents

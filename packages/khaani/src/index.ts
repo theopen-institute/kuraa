@@ -482,7 +482,7 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { path: body.path };
         }),
-        // A concept map named as its code (0607), its filename following where it followed its title.
+        // A concept map named as its code (0609), its filename following where it followed its title.
         route(MAP_NAME, ({ body, person }) => one(async () => {
           const map = await conceptMap(body.path);
           const title = body.title.trim().replace(/\s+/g, ' ');
@@ -493,7 +493,7 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { path: to };
         })),
-        // One concept map folded into another (0607), links to it pointed at the other, it deleted.
+        // One concept map folded into another (0609), links to it pointed at the other, it deleted.
         route(FOLD_MAP, ({ body, person }) => one(async () => {
           if (body.from === body.into) throw routeError('bad-request', 'A concept map is folded into another, not itself');
           const from = await conceptMap(body.from);

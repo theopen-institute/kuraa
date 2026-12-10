@@ -178,7 +178,7 @@ export const MAP_CODE = defineRoute({
 });
 
 /**
- * A concept map named as its code (0607: the two renamed in tandem), its filename following where it followed its
+ * A concept map named as its code (0609: the two renamed in tandem), its filename following where it followed its
  * title, and made to name the code by its id where one is given. Where it is now.
  */
 export const MAP_NAME = defineRoute({
@@ -189,7 +189,7 @@ export const MAP_NAME = defineRoute({
 });
 
 /**
- * One concept map folded into another (0607: their codes merged as synonyms): each of its sections' content added to the
+ * One concept map folded into another (0609: their codes merged as synonyms): each of its sections' content added to the
  * other's, links to it by its id pointed at the other, and it deleted (undoable). How many documents' links were
  * pointed, and those that link to it otherwise (by its path), left.
  */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A code's passages sorted (0607: a code split, as ATLAS.ti's Split Code does it): each passage coded with it itself,
+// A code's passages sorted (0609: a code split, as ATLAS.ti's Split Code does it): each passage coded with it itself,
 // with its document, and a button for each code it may go to; pressed, a passage of yours is given that code (Coding's
 // `recode`) and says where it went. Others' passages are shown, theirs to recode; those left stay where they are.
 import { onMounted, ref } from 'vue';

@@ -138,7 +138,7 @@ export const S = {
   fieldMemosOf: 'Field memos',
   copyToFieldMemo: '＋ Field memo',
   copyToFieldMemoAbout: 'A new field memo, begun as a copy of this observation (its second draft), linked back to it',
-  // The codes' page (0607).
+  // The codes' page (0609).
   codesPage: 'The codes of a Khaani project',
   manageCodes: 'Manage codes',
   manageCodesAbout: 'Rename, arrange, merge and split the project’s codes, each beside its concept map',

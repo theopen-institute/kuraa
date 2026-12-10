@@ -62,17 +62,27 @@ parts:
     content: (list(location*) | category | any)*
   category:
     heading: {}
+    label: Category
     content: (list(location*) | any)*
   location:
     item: { starts: doclink(khaani.observation | khaani.field-memo | khaani.literature-memo) }
+    label: Location
   arguments:
     heading: { words: [Arguments], id: arguments }
+    content: (list(claim*) | claim-category | any)*
+  claim-category:
+    heading: {}
+    label: Category
     content: (list(claim*) | any)*
-  claim: { item: {} }
+  claim: { item: {}, label: Claim }
   next-steps:
     heading: { words: [Next steps, Next-steps], id: next-steps }
-    content: (list(plan*) | any)*
-  plan: { item: {} }
+    content: (tasklist(plan*) | list(plan*) | plan-category | any)*
+  plan-category:
+    heading: {}
+    label: Category
+    content: (tasklist(plan*) | list(plan*) | any)*
+  plan: { item: {}, label: Step }
 `,
   'theory-memo': `
 id: khaani.theory-memo

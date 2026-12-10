@@ -20,7 +20,7 @@ export type { ScreenBox };
 export interface Suggestion {
   code: Code;
   parents: string[];
-  /** Its synonyms (0607): the names of codes merged into it, by which it is found as by its own. */
+  /** Its synonyms (0609): the names of codes merged into it, by which it is found as by its own. */
   also?: string[];
 }
 

@@ -124,6 +124,13 @@ export interface DocumentSemantics {
     span?(text: string, attributes: { id?: string | null; classes?: string[]; attributes?: Record<string, string> }): Node | null;
     /** A block holding blocks, with attributes (`::: {#story .field}`): an empty paragraph in it where given none. @since kuraa.format 4.4 */
     div?(attributes: { id?: string | null; classes?: string[]; attributes?: Record<string, string> }, content?: Node[]): Node | null;
+    /**
+     * An item of a list holding these blocks (an empty paragraph where given none); with `checked` a task's box (true
+     * ticked, false not), with null or none no box. @since kuraa.format 4.5
+     */
+    item?(content?: Node[], checked?: boolean | null): Node | null;
+    /** A list of these items (as `item` makes them), numbered where `ordered`. @since kuraa.format 4.5 */
+    list?(items: Node[], ordered?: boolean): Node | null;
   };
 }
 

@@ -93,6 +93,13 @@ const hostCore = [
   noYjs,
 ];
 
+// Points of two kinds (0468): the old forms refused in Kuraa's own code (below), for every package and the peer layer.
+const POINTS_SYNTAX = [
+  { selector: "CallExpression[callee.property.name='service'][arguments.0.type='Literal']", message: 'Ask for a service by its service point’s token (ctx.service(KURAA_DOCUMENTS)), not by its name (0468).' },
+  { selector: "Property[key.name='services'] > ObjectExpression", message: 'Offer services as offers (services: [offer(POINT, service)]), not as a map of names (0468).' },
+  ...['extensionPoint', 'ExtensionPoint'].map((name) => ({ selector: `Identifier[name='${name}']`, message: 'contributionPoint / ContributionPoint: the old names are kept only for components made before 0468.' })),
+];
+
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', 'apps/notes-mac/probe/.build*/**', '.dev-workspaces/**', '.claude/worktrees/**', 'spikes/*/out/**', 'spikes/*/mwe/**', 'packages/git-native/build/work/**', 'compat/declarations/**', 'packages/component-test/frozen/*/built/**'] },
   js.configs.recommended,
@@ -450,13 +457,16 @@ export default tseslint.config(
     // until each kit's next planned major (0434 §2). Tests may still try them.
     files: ['packages/*/src/**', 'apps/*/src/**'],
     ignores: ['packages/feature-kit/src/extensions.ts'],
-    rules: {
-      'no-restricted-syntax': ['error',
-        { selector: "CallExpression[callee.property.name='service'][arguments.0.type='Literal']", message: 'Ask for a service by its service point’s token (ctx.service(KURAA_DOCUMENTS)), not by its name (0468).' },
-        { selector: "Property[key.name='services'] > ObjectExpression", message: 'Offer services as offers (services: [offer(POINT, service)]), not as a map of names (0468).' },
-        ...['extensionPoint', 'ExtensionPoint'].map((name) => ({ selector: `Identifier[name='${name}']`, message: 'contributionPoint / ContributionPoint: the old names are kept only for components made before 0468.' })),
-      ],
-    },
+    rules: { 'no-restricted-syntax': ['error', ...POINTS_SYNTAX] },
+  },
+  {
+    // The peer layer, the sync core (0601 §4): of a library whose entry holds the whole of it in one object, only what
+    // it uses, so that a bundle of it (the notes host's) can leave out the rest. With the rules above for everything.
+    files: ['packages/host/src/peers/**'],
+    rules: { 'no-restricted-syntax': ['error', ...POINTS_SYNTAX,
+      { selector: "ImportDeclaration[source.value='zod'] > :matches(ImportSpecifier[imported.name='z'], ImportDefaultSpecifier)", message: 'import * as z from \'zod\': zod\'s `z` holds the whole of it (every locale, JSON Schema both ways), which no bundle can then leave out; a namespace import lets it keep only what is used (817 → 217 kB in the notes host, 0601 §4).' },
+      { selector: "ImportDeclaration[source.value='semver'] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier)", message: 'The functions used, by their files (semver/functions/compare.js): semver’s entry brings all of it, ranges too (73 → 19 kB in the notes host, 0601 §4).' },
+    ] },
   },
   {
     // Spikes: scripts run by hand to answer a question (in Node, a page, a probe), kept as its evidence, not code

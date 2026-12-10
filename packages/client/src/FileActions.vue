@@ -795,8 +795,10 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
         ? { label: S.tree.moveSeveralTo(together.length), run: () => moveAllTo(together), testid: 'context:move-folder-to' }
         : { label: S.tree.moveTo, run: () => moveTo(folder), testid: 'context:move-folder-to' },
       { label: S.common.deleteEllipsis, run: () => void removeFolder(folder), danger: true, testid: 'context:delete-folder' },
-      // What features add to a folder's menu (its path ending in /: 0088's Make a manuscript).
-      ...grouped(featured),
+      // What features add to a folder's menu (its path ending in /: 0088's Make a manuscript): what kind of folder it
+      // is first (0608), then the rest.
+      ...kinds(featured),
+      ...grouped(featured.filter((i) => !i.folderKind)),
     ] : []),
   ];
 }
@@ -842,6 +844,17 @@ function grouped(items: readonly ContextItem[]): ContextItem[] {
   const making = items.filter((i) => i.makes);
   const rest = items.filter((i) => !i.makes);
   return [making, rest].flatMap((g) => g.map((item, i) => ({ ...item, divided: i === 0 })));
+}
+
+/**
+ * Components' items that make a folder one of a kind (0608: a document set, a templates folder, a Khaani project) or an
+ * ordinary one again, under a divider of their own: a folder of a kind already offered only its way back (each kind it
+ * is, should two have taken it), an ordinary one every kind.
+ */
+function kinds(items: readonly ContextItem[]): ContextItem[] {
+  const unmake = items.filter((i) => i.folderKind === 'unmake');
+  const shown = unmake.length ? unmake : items.filter((i) => i.folderKind === 'make');
+  return shown.map((item, i) => ({ ...item, divided: i === 0 }));
 }
 
 /** What views add to ＋ and features add for the top level (as the folder `/`: Import…, Export…), after the core's. */

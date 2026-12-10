@@ -63,7 +63,9 @@ export const POINTS = Object.freeze({
   // `kuraa.prosemirror`'s; 1.0 served (SERVED), a component naming it given it as before (src/translate/shell-menus-1.ts).
   // shell.menus 2.1 (0571): an item that makes something (`FeatureMenuItem.makes`), listed apart in a folder's menu, and
   // one that adds files (`addsFiles`), in place of the core's Add files….
-  'shell.menus': '2.1', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
+  // shell.menus 2.2 (0608): an item that makes a folder one of a kind or an ordinary one again (`folderKind`), its own
+  // group in a folder's menu, a folder of a kind offered only its way back.
+  'shell.menus': '2.2', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
   'shell.settings': '1.0', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts).

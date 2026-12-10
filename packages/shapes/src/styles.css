@@ -68,3 +68,17 @@ select.shapes-answer-control { min-width: 8ch; min-height: 1.6em; }
 .shapes-says { margin: 0; font-size: var(--fs-12); color: var(--muted); }
 .shapes-problems { margin: 0; padding-left: var(--sp-16); font-size: var(--fs-12); color: var(--danger, var(--text)); }
 .shapes-make, .shapes-show { font-size: var(--fs-12); }
+
+/* Items and their categories, in place (0607): what may be added at a section's foot, quiet until pointed at; a handle at
+   each item's and category's side, shown as the pointer is over it; a category not yet named says so. */
+.shapes-add { display: flex; gap: var(--sp-4); margin: var(--sp-2) 0 var(--sp-8); padding-inline-start: 1.2em; user-select: none; }
+.shapes-add-button { border: 0; background: none; padding: var(--sp-1) var(--sp-6); border-radius: var(--r-5); color: var(--muted); font: var(--fs-13)/1.4 var(--sans, sans-serif); cursor: pointer; }
+.shapes-add-button:hover, .shapes-add-button:focus-visible { color: var(--accent); background: var(--accent-soft); }
+.ProseMirror li:has(> .shapes-handle), .ProseMirror :is(h1, h2, h3, h4, h5, h6):has(> .shapes-handle) { position: relative; }
+.shapes-handle { position: absolute; top: 0.1em; inset-inline-start: -2.6em; width: 1.1em; text-align: center; color: var(--muted); font: 700 var(--fs-13)/1.4 var(--sans, sans-serif); letter-spacing: -0.2em; cursor: grab; opacity: 0; user-select: none; border-radius: var(--r-5); transition: opacity 120ms; }
+.shapes-handle::before { content: '⋮⋮'; }
+.shapes-handle-group { inset-inline-start: -1.4em; top: 0.15em; cursor: pointer; }
+.ProseMirror li:hover > .shapes-handle, .ProseMirror :is(h1, h2, h3, h4, h5, h6):hover > .shapes-handle, .shapes-handle:focus-visible { opacity: 0.7; }
+.shapes-handle:hover { opacity: 1; background: var(--accent-soft); color: var(--accent); }
+@media (hover: none) { .shapes-handle { opacity: 0.45; } }
+.ProseMirror .shapes-unnamed::before { content: attr(data-placeholder); color: var(--muted); font-weight: normal; pointer-events: none; float: inline-start; height: 0; }

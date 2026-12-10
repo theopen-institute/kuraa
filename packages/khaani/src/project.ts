@@ -18,12 +18,12 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 /** The pages a project's lines and kinds are seen on (client.ts's `shell.tabs` contributions), and what each is given. */
 export const LINE_PAGE = 'line';
 export const KIND_PAGE = 'kind';
-/** A project's codes' page (0607): `showPage(CODES_PAGE, { folder, title })`. */
+/** A project's codes' page (0609): `showPage(CODES_PAGE, { folder, title })`. */
 export const CODES_PAGE = 'codes';
 export interface CodesArg { folder: string; title: string }
 
 /**
- * How often each code was followed by its map, or its map by it (0607: renamed in tandem), lately: a code followed
+ * How often each code was followed by its map, or its map by it (0609: renamed in tandem), lately: a code followed
  * more than twice in ten seconds is followed no more until then, so that two views, or two devices, that see the
  * two names in different orders can never rename them back and forth.
  */
@@ -292,10 +292,10 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     if (label && codebook && root.value) await codebook.add(label, { broader: root.value.id });
   }
 
-  // ── The codes managed (0607) ──────────────────────────────────────────────
+  // ── The codes managed (0609) ──────────────────────────────────────────────
   const notify = (e: unknown) => ctx.notify(ctx.explain(e).text, 'warn');
   /**
-   * What each code and each concept map (by its id, else its path) was called when this view last looked (0607): a
+   * What each code and each concept map (by its id, else its path) was called when this view last looked (0609): a
    * name changed since, here, is a rename to follow. This view's own, as its replies come in order (one asked at a
    * time, the latest kept): another view's older reply is never taken for a rename back.
    */
@@ -350,7 +350,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     await codebook.change(c.id, { broader: to });
   }
   /**
-   * A code merged into another, as its synonym (0607): its passages counted as the other's, the codes under it under the
+   * A code merged into another, as its synonym (0609): its passages counted as the other's, the codes under it under the
    * other; its concept map folded into the other's (the other's kept), or, where the other has none, made the other's
    * (named as it). What was done, in words.
    */
@@ -375,7 +375,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     void load();
     return said;
   }
-  /** New codes a code is split into (0607), under it (it becomes their category) or beside it: their ids, in order. */
+  /** New codes a code is split into (0609), under it (it becomes their category) or beside it: their ids, in order. */
   async function splitCode(c: CodebookCode, labels: string[], under: boolean): Promise<string[]> {
     if (!codebook) return [];
     const ids: string[] = [];
@@ -410,7 +410,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   /** A code's concept map written: titled as the code, naming it. */
   const writeMap = (c: CodebookCode) => make('concept-map', c.label, { code: c.id });
 
-  // A code and its map renamed in tandem (0607), wherever one of them was renamed: the other after it, once.
+  // A code and its map renamed in tandem (0609), wherever one of them was renamed: the other after it, once.
   watch([allCodes, data], () => {
     if (!codebook || !data.value || !root.value) return;
     for (const c of codes.value) {

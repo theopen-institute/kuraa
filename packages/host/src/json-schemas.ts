@@ -194,6 +194,7 @@ export function shapeJsonSchema(): Record<string, unknown> {
       text: { type: 'string', minLength: 1, description: 'A fixed part’s words.' },
       field: field,
       'fixed-label': { type: 'string', description: 'The fixed words before a field.' },
+      label: { type: 'string', minLength: 1, description: 'A section or an item: what it is called, for people (what a control adding one says: ＋ Claim).' },
     },
     additionalProperties: false,
   };

@@ -15,7 +15,7 @@ export interface CodebookCode {
   broader?: string;
   definition?: string;
   color?: string;
-  /** Its synonyms: the names of the codes merged into it (0607), by which a tag or a name typed finds it. @since coding.codebook 1.2 */
+  /** Its synonyms: the names of the codes merged into it (0609), by which a tag or a name typed finds it. @since coding.codebook 1.2 */
   synonyms?: string[];
 }
 
@@ -42,19 +42,19 @@ export interface CodebookService {
    */
   coded(): Promise<CodedDocument[]>;
   /**
-   * A code changed (0607: the codes' page): its name, and what it is under (null: the codebook's top). Whether it was
+   * A code changed (0609: the codes' page): its name, and what it is under (null: the codebook's top). Whether it was
    * changed (said why where not). @since coding.codebook 1.2
    */
   change(id: string, o: { label?: string; broader?: string | null }): Promise<boolean>;
   /**
-   * A code merged into another (0607): its codings, everyone's, count as the other's, its name the other's synonym, the
+   * A code merged into another (0609): its codings, everyone's, count as the other's, its name the other's synonym, the
    * codes under it moved under the other. Whether it was merged (said why where not). @since coding.codebook 1.2
    */
   merge(id: string, into: string): Promise<boolean>;
   /** Every passage (and point, and document) coded with a code itself, not those under it: as Retrieve lists them. @since coding.codebook 1.2 */
   passages(id: string): Promise<CodedPassage[]>;
   /**
-   * Codings of yours given another code (0607: a code split), in documents not open here (those open keep them in their
+   * Codings of yours given another code (0609: a code split), in documents not open here (those open keep them in their
    * rooms as they are edited: `open`, to recode there). @since coding.codebook 1.2
    */
   recode(items: { path: string; id: string }[], into: string): Promise<{ recoded: number; open: string[] }>;

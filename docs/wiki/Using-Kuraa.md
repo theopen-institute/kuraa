@@ -480,27 +480,36 @@ Components › Kuraa Khaani (*Each project's library*; [0600](../decisions/0600-
 whose name beside *New reading response* opens it there: kept in the project's file, so it is the same for everyone,
 items are then found and linked from that library alone (none, and why, where your key does not reach it or it is
 switched off in Settings › Components › Reference libraries); **Every library of yours** unties it.
-Under them, **Observations by day**, a calendar of the project's observations, each on the day it was observed (its
-`khaani-date`, at its time of day where it says one): a **Month** (a day's first three, and *N more…*), a **Week** (each
-day's in full, with where it was observed) or the month's **List**; ‹ and › go a month or a week back or on, **Today**
-back to now, a day's number shows its week, and a title opens the observation. Observations that say no date are counted
-under it, with a way to the Observations page that dates them from another field
-([0604](../decisions/0604-observations-by-day-and-a-field-memo-copied.md)).
-Then the project in figures (its words,
-those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
-a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
-concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked; and
-what a document lacks of its kind's shape: a field memo with no observation in its `from:`, an item under a map's
-Observations that does not start with a link to an observation or a memo, a link to a document of another kind), each
-with a button that does it; then **Words over time**, a line of the words the project held each day (30 days, a year or
-all; point at a day for its words and those written on it), beside **Words by kind**; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
-three documents as cards (what each was written from and what has been written from it) and *N more…* below. A step
+Under them, the project in figures, a word over each number (its words, those written today and this week, days
+written in a row, and with Coding on its codes), then its three lines of work side by side, each its latest few with
+what is written from them under each: **Field**, a running list of observations under the days they were observed
+(*Today*, *Yesterday*, *Tuesday*, *Last Friday*, *March 3rd*), each with its field memos; **Reading**, the latest reading
+responses, each with its literature memos; **Concepts**, the latest concept maps, each with its theory memos. Documents
+of no kind yet, and the project's own steps (kinds copied from an import's field, observations dated from one), are
+folded at the foot under **To tidy**, there only when there is something
+([0606](../decisions/0606-khaani-dashboard-pared-back.md)).
+
+A line's name opens its own page. **Field**: New observation, the line's next steps, then **Observations by day**, a
+calendar of the observations, each on the day it was observed (its `khaani-date`, at its time of day where it says one):
+a **Month** (a day's first three, and *N more…*), a **Week** (each day's in full, with where it was observed) or the
+month's **List**; ‹ and › go a month or a week back or on, **Today** back to now, a day's number shows its week
+([0604](../decisions/0604-observations-by-day-and-a-field-memo-copied.md)); under it **By day**, every observation as
+the dashboard lists them, with where it was observed and **＋ field memo** where none is written from it. **Reading**:
+New reading response, the line's next steps, every reading response with what it reads and its literature memos (＋
+literature memo where none). **Concepts**: the line's next steps, the project's codes beside every concept map, with
+its code, what its sections hold and each of its arguments with the theory memos taking it up (＋ theory memo where
+none). Each page's next steps are five, a nudge rather than a list of everything (an observation with no field memo, a
+reading response with no literature memo or no `source:`, a concept map's argument with no theory memo, its sections
+left empty, a plan under its Next steps not yet ticked; and what a document lacks of its kind's shape: a field memo
+with no observation in its `from:`, an item under a map's Observations that does not start with a link to an
+observation or a memo, a link to a document of another kind), each with a button that does it. Above both kinds of a
+line, each kind's name opens a table of every one of them, and ＋ makes one by a title. A step
 that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at a
-kind makes one by a title (for a field memo, after asking which observation it is written from). Under an observation's
+kind asks which observation a new field memo is written from. Under an observation's
 title, its **Field memos** are named, each opened at a click, and **＋ Field memo** makes a new one as a copy of it, its
 second draft: the observation's text under a field memo's own header (*…, retold*, `from:` linking back to it), opened to
-be rewritten. Its words are in the project's total, but not counted as written (today, this week, days in a row, the
-chart's bars, and Word counts' words today): only what you then change or add is, as its commit says it is a copy. A new document begins
+be rewritten. Its words are in the project's total, but not counted as written (today, this week, days in a row, and Word counts'
+words today): only what you then change or add is, as its commit says it is a copy. A new document begins
 with what its kind requires: a concept map with its three headings.
 
 Khaani keeps each kind in a folder of its own inside the project (*Observations*, *Field memos*, *Reading responses*,

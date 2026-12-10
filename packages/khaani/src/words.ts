@@ -1,6 +1,7 @@
 // A Khaani project's words (0570, the dashboard's figures): how many there are, how many were written each day, and
-// what the dashboard makes of them (written today, this week, days written in a row, the words there were on each day).
-// The host counts them (./wordlog.ts); this is what both halves share, and what the page works out.
+// what the dashboard makes of them (written today, this week, days written in a row). The host counts them
+// (./wordlog.ts); this is what both halves share, and what the page works out. And a day in words, as the dashboard's
+// Field list heads its days (0606).
 
 /** A day's words in a project's documents: `net`, how many more there are (fewer, below nought); `added`, written (a rewrite counting too). */
 export interface ProjectWordsDay {
@@ -57,31 +58,30 @@ export function daysInARow(days: readonly ProjectWordsDay[], today: string): num
   return n;
 }
 
-/** A day of the chart: the words there were at its end, and those written on it. */
-export interface WordsPoint {
-  date: string;
-  words: number;
-  added: number;
-}
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** A day of the month with its ending: 1st, 2nd, 3rd, 4th, 11th, 22nd. */
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
 /**
- * The words there were at the end of each day from `from` to `today`, from those there are now (`total`) and how many
- * more each day made (`net`): each day's, today's less what the days after it made. A day before the first counted
- * (or before the project was) is nought, never below.
+ * A day as it is said, by how far it is from today (0606), as a new document's name says its moment (0273: date-fns'
+ * formatRelative, without the time of day): 'Today', 'Yesterday', 'Tomorrow'; two to six days ago, 'Tuesday' in this
+ * week and 'Last Friday' in the week before; else 'March 3rd', and 'March 3rd, 2025' in another year. Days are
+ * YYYY-MM-DD, where the writer is.
  */
-export function wordsOverTime(total: number, days: readonly ProjectWordsDay[], from: string, today: string): WordsPoint[] {
-  const byDay = new Map(days.map((d) => [d.date, d]));
-  // What the days after `today` made (a commit dated ahead of this clock): already in the total.
-  let words = total - days.reduce((n, d) => (d.date > today ? n + d.net : n), 0);
-  const out: WordsPoint[] = [];
-  for (let day = today; day >= from; day = addDays(day, -1)) {
-    const d = byDay.get(day);
-    out.push({ date: day, words: Math.max(0, words), added: d?.added ?? 0 });
-    words -= d?.net ?? 0;
-  }
-  return out.reverse();
+export function spokenDay(day: string, today: string): string {
+  const at = (d: string) => {
+    const [y, m, n] = d.split('-').map(Number);
+    return new Date(y!, m! - 1, n!);
+  };
+  const a = at(day);
+  const now = at(today);
+  const diff = Math.round((a.getTime() - now.getTime()) / 86_400_000);
+  if (diff === 0) return 'Today';
+  if (diff === -1) return 'Yesterday';
+  if (diff === 1) return 'Tomorrow';
+  if (diff >= -6 && diff < -1) return a.getDay() < now.getDay() ? WEEKDAYS[a.getDay()]! : `Last ${WEEKDAYS[a.getDay()]}`;
+  if (diff > 1 && diff < 7) return WEEKDAYS[a.getDay()]!;
+  const date = `${MONTHS[a.getMonth()]} ${ordinal(a.getDate())}`;
+  return a.getFullYear() === now.getFullYear() ? date : `${date}, ${a.getFullYear()}`;
 }
-
-/** The first day words were written in the project; null for none. */
-export const firstDay = (days: readonly ProjectWordsDay[]): string | null =>
-  days.reduce<string | null>((first, d) => (d.added > 0 || d.net !== 0) && (!first || d.date < first) ? d.date : first, null);

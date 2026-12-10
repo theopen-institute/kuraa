@@ -74,7 +74,8 @@ test('an observation with no date shows none, and takes one from another field, 
   await page.getByTestId('settings-close').click();
   await page.getByTestId(`folder:${folder}`).click();
 
-  // A next step on the dashboard, from the field most have, a creation's before an edit's.
+  // A next step on the Field page (0606), from the field most have, a creation's before an edit's.
+  await page.getByTestId('khaani-show-line:field').click();
   await expect(page.getByTestId('khaani-step:dates:created-time')).toBeVisible();
   await page.getByTestId('khaani-show-kind:observation').click();
   await expect(page.getByTestId('khaani-dates')).toContainText('2 observations have no date.');
@@ -92,6 +93,7 @@ test('an observation with no date shows none, and takes one from another field, 
 
   // The rest, from the Observations page, in one.
   await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('khaani-show-line:field').click();
   await page.getByTestId('khaani-show-kind:observation').click();
   await expect(page.getByTestId('khaani-dates')).toContainText('1 observation has no date.');
   await page.getByTestId('khaani-dates-go').click();

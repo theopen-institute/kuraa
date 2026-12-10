@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page-kit';
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
-import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
+import { codeSteps, KIND, KINDS, latestFirst, LINES, makeStep, mapCode, stepKind, titleFrom, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
 import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
 import { lastSeen, makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
@@ -188,6 +188,15 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     }
   }
 
+  /** A document of a kind written from another (an argument of a concept map taken up), as its step would, else by a title of its own; opened. */
+  function writeFrom(from: KhaaniDocument, kind: Kind, e: MouseEvent, argument?: string) {
+    const s = makeStep(everyStep.value, from.path, kind, argument);
+    if (s) void run(s, e);
+    else void make(kind, titleFrom(kind, from.title, argument), { from: from.path, argument });
+  }
+  /** What has been written from a document, of a kind, latest first. */
+  const writtenOf = (d: KhaaniDocument, kind: Kind) => latestFirst(d.written.map((w) => byPath.value.get(w)).filter((w): w is KhaaniDocument => !!w && w.kind === kind));
+
   async function moveKinds(step: Step) {
     if (busy.value) return;
     busy.value = step.id;
@@ -293,7 +302,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
 
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
-    everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, choosingCode, chooseCode, run, setKind, setMapCode, takeDates,
+    everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, writeFrom, writtenOf, choosingCode, chooseCode, run, setKind, setMapCode, takeDates,
     codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
   };
 }

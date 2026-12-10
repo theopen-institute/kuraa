@@ -37,6 +37,8 @@ account or a vault, never both):
   shows a vault being made opens. Shown in Settings › You, under the vault's line (*Opened lately*), to a device of the
   person's that asks for them signed with its key, vouched for by the key in the vault (`kuraa-vault-openings`: the
   server, the identity, the device's key, when, within five minutes): so an opening the person did not make is seen.
+  A vouch by an earlier key of the identity's counts too, where every change since kept the device (as a workspace
+  counts it), so devices vouched for before the identity last moved into the vault still see them.
 - Your settings' workspace (0611's), as a device of yours handed it, for devices that sign in after: checked by that
   device's vouch from the key sealed in the vault.
 

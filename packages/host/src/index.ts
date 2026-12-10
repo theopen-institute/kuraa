@@ -92,7 +92,7 @@ export { endChildGroups } from './programs.js';
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
 export { accountGoneMessage, accountYouMessage, approveMessage, keyNameMessage, vaultOpeningsMessage, vouchMessage } from './peers/records.js';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
-export { incept, moveText, readEvent, resolve as resolveIdentity, type KeyEvent, type UnsignedMove } from './peers/kel.js';
+export { incept, moveText, readEvent, resolve as resolveIdentity, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
 export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {

@@ -5,20 +5,19 @@
 //
 // Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
 // through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
-import { isBlockRenderer, isFormat, type Format } from '@kuraa-writer/format-kit';
-import { addBlockRenderer } from './blockDrawings.js';
+import type { Format } from '@kuraa-writer/format-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, servicesByName, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_VIEWS, browserStorage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import { claimKeys, commandHelp, commandSlot, commandsOf, isCommandItem, isMenuNote, menuItem, normalKeys, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/editor/contract';
 import { contributedTo, ownTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type Refusal, type SurfacePanel } from './surfaces.js';
@@ -34,7 +33,7 @@ import { S } from './strings.js';
 import type { ContextItem } from './ContextMenu.vue';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
-import { PAGE_SERVED, pageAsServed, unservedOnPage } from './pointsServed.js';
+import { useComponentClients } from './componentClients.js';
 import { useShownFrame } from './shownFrame.js';
 
 
@@ -246,95 +245,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     if (JSON.stringify(slots) !== JSON.stringify(workspaceSlots.value)) workspaceSlots.value = slots;
     known.value = true;
   }
-  /**
-   * Components' page parts the host serves (0196, step 6), loaded once each for this page: a module of this page's
-   * origin (the only scripts its policy lets run), its default export a page part (definePage) or a list of them, which
-   * import what the page shares (its import map). The app's own, built into the page, come first where both have an id.
-   */
-  const loaded = shallowRef<Record<string, Page>>({});
-  /** The page modules loaded, or being loaded now: one that failed to load is taken off, to be tried again. */
-  const tried = new Set<string>();
-  /** Asking again for the page parts after the host did not list them or one did not load: as `load`'s (0189). */
-  let clientsRetryMs = 0;
-  let clientsRetry: ReturnType<typeof setTimeout> | undefined;
-  // Each page part run as a record of 5.0's shape (0417 §3: its contributions, services and styles while it runs).
   const momentListeners = new Set<(m: Moment) => void>();
-  const asFeature = pageFeatures();
-  const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, page]) => [id, asFeature(page)]));
-  async function loadClients(at: HostApi): Promise<void> {
-    clearTimeout(clientsRetry);
-    let list: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[];
-    /** A part not loaded this time that may load another: asked again a little later each time, as `load` is. */
-    let failed = false;
-    try {
-      list = await at.componentClients();
-    } catch {
-      failed = true;
-      list = [];
-    }
-    const add: Record<string, Page> = {};
-    const formats: Format[] = [];
-    for (const { id, url, requires, uses } of list) {
-      const href = new URL(url, at.baseUrl).href;
-      if (tried.has(href)) continue;
-      tried.add(href);
-      // The core's points its manifest requires that this page does not serve, newest or an older major (0403: a page
-      // may be another version than its host, the app's showing a server's; 0434 §2): its module not used, saying which.
-      const unserved = unservedOnPage(requires);
-      if (unserved.length) {
-        console.warn(`[kuraa] the component ${id}'s page part was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_SERVED.offered[p] ?? `${PAGE_SERVED.served[p]?.join(', ')} alone`}`).join(', ')}: not used`);
-        continue;
-      }
-      if (new URL(href).origin !== location.origin) {
-        console.warn(`[kuraa] the component ${id}'s page part is not loaded: it is from another host than this page`);
-        continue;
-      }
-      try {
-        const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
-        const given = mod.default ?? mod;
-        for (const f of Array.isArray(given) ? given : [given]) {
-          if (isPage(f) && requires && !requires['kuraa.page']) {
-            // Its manifest says its page part brings block renderers alone (0475): a page part it gives is not used.
-            console.warn(`[kuraa] the component ${id}'s page module gives a page part (definePage), but its manifest does not require "kuraa.page": not used`);
-          } else if (isPage(f)) {
-            // A feature's page part (0417 §3: definePage).
-            // In the majors its manifest names (0434 §4): through the translations where one is older than the newest.
-            add[f.id] = pageAsServed(f, { requires, uses });
-          } else if (isBlockRenderer(f)) {
-            // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
-            addBlockRenderer(f, id);
-          } else if (isFormat(f)) {
-            // A format's page half (its type, and its editor or view); the services it offers other formats only those
-            // under its component's id (0426 step 6), as a feature's.
-            const services = f.services ? Object.fromEntries(Object.entries(servicesByName(f.services) ?? {}).filter(([name]) => name.startsWith(`${id}.`))) : undefined;
-            formats.push(services ? { ...f, services } : f);
-          } else console.warn(`[kuraa] the component ${id}'s page module gives something that is neither a page part (definePage), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
-        }
-      } catch (e) {
-        // Not loaded (the host restarting, the network gone a moment): not taken as tried, so asked for again.
-        tried.delete(href);
-        failed = true;
-        console.warn(`[kuraa] the component ${id}'s page module could not be loaded`, e);
-      }
-    }
-    if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
-    if (formats.length && o.formats) o.formats.value = [...o.formats.value, ...formats];
-    if (at !== api.value || !ready.value) return;
-    if (!failed) {
-      clientsRetryMs = 0;
-      return;
-    }
-    clientsRetryMs = Math.min(clientsRetryMs ? clientsRetryMs * 2 : 1000, 30_000);
-    clearTimeout(clientsRetry);
-    clientsRetry = setTimeout(() => {
-      if (at === api.value && ready.value) void loadClients(at);
-    }, clientsRetryMs);
-  }
-  watch([api, ready], () => {
-    clearTimeout(clientsRetry);
-    clientsRetryMs = 0;
-    if (ready.value) void loadClients(api.value);
-  }, { immediate: true });
+  const { clients, stop: stopClients } = useComponentClients(o);
 
   watch([api, ready], () => {
     clearTimeout(retry);
@@ -1180,7 +1092,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function dispose() {
     stopShowingHost();
     clearTimeout(retry);
-    clearTimeout(clientsRetry);
+    stopClients();
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();
     failedToStart.clear();

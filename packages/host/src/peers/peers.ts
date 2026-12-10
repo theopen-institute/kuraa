@@ -15,7 +15,7 @@ import type { WakeAddress } from './wake.js';
 import { randomBytes } from '../crypto.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
-import type { Host } from '../host.js';
+import type { SyncHost } from './sync-host.js';
 import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { NamesSeen } from './namesSeen.js';
@@ -50,7 +50,7 @@ import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/session/server';
 import type { Publications } from '@kuraa-writer/page-kit';
-import { paced, SAVING_BATTERY, type Paced } from '../budget.js';
+import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import type { MemberRecord } from './records.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -561,7 +561,7 @@ export class Peers {
    * none.
    */
   constructor(
-    private readonly host: Host,
+    private readonly host: SyncHost,
     private readonly opts: PeerOptions,
     stateDir: string,
     given: { rooms?: (node: PeerNode) => PeerRooms; data?: (channel: DataChannel) => PeerData } = {},
@@ -1875,7 +1875,7 @@ export class Peers {
     // (running nothing), by its type, as a server's say for a document that is Pandoc's Markdown (0428 §4: `toPandoc`)
     // and runs no code.
     const type = this.host.typeFor(path);
-    const renderer = this.host.runner.standaloneFor(path, type);
+    const renderer = this.host.runner?.standaloneFor(path, type);
     if (!(renderer ? renderer.formats.includes('html') : !!type?.toPandoc && !runsCode(type))) return no(type && runsCode(type) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
     if (!servers.length) return no('Pages are published by a server with a web address, and none of this workspace’s servers has one.');
     return { may: true, why: null };

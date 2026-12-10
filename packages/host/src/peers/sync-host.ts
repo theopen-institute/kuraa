@@ -1,0 +1,75 @@
+// What the sync core asks of the host it syncs (0601 §5 step 6): the peer layer is given one (Peers' `host`), and takes
+// nothing else of it. Kuraa's `Host` is one; a host that carries less (the notes app's, 0601) is another, giving what
+// it has: no runner where it runs nothing. What the host gives of its own beside (its live editing, its devices' data)
+// is given apart, each made from what the peer layer gives (Peers' `given`: PeerRooms, PeerData).
+import type { DocumentType } from '@kuraa-writer/kernel';
+import type { RoomMessage } from '@kuraa-writer/session/server';
+import type { DeviceBudget } from '../budget.js';
+import type { MergeOutcome } from '../merging.js';
+import type { Repository } from '../repository.js';
+import type { Runner } from '../runner.js';
+import type { Spaces } from '../spaces.js';
+import type { GateResult } from './gate.js';
+import type { MemberRecord } from './records.js';
+import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './work.js';
+
+/** What the peer layer asks of a host's runner (0368: work offered to the other devices, and done for them). */
+export type SyncRunner = Pick<
+  Runner,
+  'enabled' | 'runFor' | 'renderFor' | 'interrupt' | 'onAvailability' | 'standaloneFor' | 'standaloneRenderers' | 'engineRenderers' | 'describe'
+>;
+
+export interface SyncHost {
+  /** The working tree's folder. */
+  readonly dir: string;
+  /** The workspace's repository. */
+  readonly git: Repository;
+  /** The signature this host's merges are made with. */
+  readonly mergeSignature: string;
+  /** One change of the repository at a time: bringing work in, moving a file between spaces. */
+  serial<T>(fn: () => Promise<T>): Promise<T>;
+  log(msg: string): void;
+  readonly options: {
+    /** What is done with a member whose keys are lost (0454), where the host says; else the peer layer's own. */
+    lostKey?: (r: MemberRecord) => Promise<void>;
+  };
+
+  /** The branch checked out, or null. */
+  branchName(): Promise<string | null>;
+  /** Told when the repository's refs change; the function stops it. */
+  onRefsChanged(fn: () => void): () => void;
+  /** The commit that last changed a file, as committed. */
+  committedAt(path: string): Promise<string | null>;
+  /** The commits of a file not kept by a merge, and the merges that left them out. */
+  notKept(path: string): Promise<{ commit: string; merge: string }[]>;
+
+  /** Bring a device's branch into the working tree (0066: judged by `gate`). */
+  bringBranch(branch: string, ref: string): Promise<MergeOutcome>;
+  /** Bring a device's work in a space into this one's. */
+  bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome>;
+  /** Make a merge's tree again, of two commits. */
+  remakeMergeTree(a: string, b: string): Promise<string>;
+  /** Who may change what, where work comes in (0066): set by the peer layer while it runs. */
+  gate: ((x: string | null, y: string, space?: string | null, o?: { ours?: boolean }) => Promise<GateResult>) | null;
+
+  /** The workspace's spaces (0066): each file's, and each space's ref. */
+  readonly spaces: Pick<Spaces, 'entries' | 'refOf'>;
+  /** The space a file is in, or null. */
+  spaceOf(path: string): string | null;
+  /** Move a file into a space, or out of one (null). */
+  moveToSpace(path: string, target: string | null): Promise<void>;
+
+  /** The type of a file, by its name. */
+  typeFor(path: string): DocumentType | undefined;
+  /** Tell the sessions with a file open. */
+  broadcastPath(path: string, message: RoomMessage): void;
+  /** What this device saves (0389). */
+  readonly budget: Pick<DeviceBudget, 'budget' | 'onBudget'>;
+
+  /** Its runner, where it runs anything (0368). */
+  readonly runner?: SyncRunner;
+  /** Run a chunk for another device (0368). */
+  runFor(asker: Asker, run: WorkRun): Promise<WorkAnswer>;
+  /** Render a file for another device (0368). */
+  renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer>;
+}

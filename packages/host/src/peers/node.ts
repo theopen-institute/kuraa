@@ -47,7 +47,7 @@ import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
-import { SAVING_BATTERY } from '../budget.js';
+import { SAVING_BATTERY } from '../paces.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
 
 export interface NodeOptions {

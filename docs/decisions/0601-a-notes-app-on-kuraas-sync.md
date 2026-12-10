@@ -212,9 +212,20 @@ In this order, each its own step:
       `deviceData.ts` or the host kit in `peers/`. Left: the budget (`budget.ts`: the feature kit's budgets and the
       platform kit's device facts, about 120 kB), zod and `fflate` (`repositoryLibgit.ts`, the host's git).
    6. **The host as an interface the peer layer is given** (what `peers.ts` takes of `Host` now), and a lint rule on
-      `peers/` refusing the imports the steps above took out, so that none comes back unseen.
+      `peers/` refusing the imports the steps above took out, so that none comes back unseen. **Built**: `SyncHost`
+      (`peers/sync-host.ts`) says what the peer layer asks of a host, each member typed for what it uses (of the
+      spaces, the budget and the runner only what it calls; the runner left out by a host that runs nothing), and
+      `Peers` is given one; `Host` is one as it is. The core's paces (`paced`, `SAVING_BATTERY`) are `paces.ts`'s,
+      which the budget gives on, so the peer layer reads them without the budget and with it the platform kit. Lint
+      now refuses `host.ts` in `peers/` but in `rooms.ts` (the host's live editing, kept there), its type too, and a
+      value import of the budget; each step's other refusals stand. 4.3 → 4.2 MB (466 modules).
 
-   Then the notes host on the sync core, measured again. zod, which the policy reads by (0.85 MB), is left for then.
+   So the sync core: 17.0 → 4.2 MB, 1,567 → 466 modules. Of what is left beside the peer layer's own (1.0 MB) and the
+   peer stack (Hypercore, Autobase, HyperDHT and theirs, about 1.7 MB): zod (0.85 MB), which the policy reads by;
+   `fflate` (`repositoryLibgit.ts`, the host's git); and the feature kit (75 kB), through `merging.ts` →
+   `featureFiles.ts`, which merges `.kuraa/features.json` and `.kuraa/companions.json` as JSON, Kuraa's workspace
+   files, which a notes host could give as a merge of its own. Then the notes host on the sync core, measured again.
+   zod is left for then.
 2. **The guards, before the notes host carries less than Kuraa's** (§2). Until then it is the whole host and knows every
    name, so nothing needs guarding; from the first notes host without some part, both must be there. A format's merge
    said in `.kuraa/format.json`: Pandoc Markdown's name, written by every host that has the format into each workspace

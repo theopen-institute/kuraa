@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { repositoryAt } from '../src/repositoryAt.js';
-import { Identity, PEOPLE_RECORDS_MOST } from '../src/peers/identity.js';
+import { Identity } from '../src/peers/identity.js';
+import { PEOPLE_RECORDS_MOST } from '../src/peers/intake.js';
 import { aboutItself, byPerson, heldMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { eventHash, identityId, incept, resolve, resolveAll, rotate, type KeyEvent } from '../src/peers/kel.js';
 

@@ -4,7 +4,9 @@
 // records it last asked about (its memos).
 import { hashing } from '../crypto.js';
 import { policyEntry, type MemberRecord, type RecordKind } from './records.js';
-import { evaluateInOrder, type Policy, type PolicyContext, type PolicyEntry } from './policy.js';
+import type { Policy } from './policy.js';
+import type { PolicyEntry } from './policyOps.js';
+import { evaluateInOrder, type PolicyContext } from './judging.js';
 import { eventHash, identityId, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent, type Settle } from './kel.js';
 import { add, latestBy, latestEach } from './recordIndex.js';
 

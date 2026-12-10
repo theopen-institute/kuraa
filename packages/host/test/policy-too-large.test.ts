@@ -11,7 +11,8 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { signRecord } from '../src/peers/records.js';
 import { identityId, incept } from '../src/peers/kel.js';
-import { OPERATIONS_MOST, PolicyTooLarge, makeOp, type PolicyEntry } from '../src/peers/policy.js';
+import { makeOp, type PolicyEntry } from '../src/peers/policyOps.js';
+import { OPERATIONS_MOST, PolicyTooLarge } from '../src/peers/judging.js';
 import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 

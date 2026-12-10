@@ -1,0 +1,206 @@
+// A policy operation (0066; what each kind says and who may make it: the top of policy.ts): its kinds, what its maker's
+// signing key signs and its hash, what an invite link's grant and its own key sign (0071, 0121), and its shape as it
+// travels (0163). How the operations are judged is judging.ts's; the policy they make, policy.ts's.
+import { hashing } from '../crypto.js';
+import crypto from 'hypercore-crypto';
+import * as z from 'zod';
+import type { KeyPair } from '../keys.js';
+import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
+import { signedList, signedText } from '@kuraa-writer/kernel/signed';
+import { WORKSPACE, type Role } from './policy.js';
+
+const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
+
+/** What an invite link may make its holder (0099): a person in a group, as admin or member; or a server. */
+export type JoinRole = Role | 'server';
+
+export type PolicyOp =
+  /** `legacy`: always false, as every genesis has said since 0066 (0163: workspaces from before are no longer read). */
+  | { t: 'genesis'; admins: string[]; legacy: false }
+  | { t: 'grant'; group: string; who: string; role: Role }
+  | { t: 'revoke'; group: string; who: string; cutoff?: string[] }
+  | {
+      t: 'join'; group: string; role: JoinRole; link: string; once: boolean; granter: string; grant: string;
+      /** The link's expiry and maker (0071: signed in the grant). */
+      expires: number; issuer: string;
+      /**
+       * The link's own key (0121), signed in its grant (boundGrantMessage), and its
+       * signature of the signing key the join is made with (linkProofMessage): only
+       * whoever holds the link, not whoever has seen it, joins by it.
+       */
+      linkKey?: string; linkProof?: string;
+      /** What a server joined by it reads (0121): everything, as 0110 has it (the only reading there is yet). */
+      reads?: 'all';
+    }
+  | { t: 'rule'; path: string; by: string[] }
+  /** `nonce` (0121): the space's ID is its maker's (spaceIdFor), so no one else makes it again. */
+  | { t: 'space'; id: string; audience: string[]; nonce?: string }
+  /**
+   * The rules a workspace is judged by from now on (0121), the owner's to say: a
+   * device that knows them no older judges its whole history by them; one that
+   * does not know them says it is to be updated.
+   */
+  | { t: 'rules'; v: number }
+  | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string }
+  | { t: 'owner'; who: string }
+  | { t: 'drop'; key: string; cutoff?: string[] }
+  | { t: 'unlink'; link: string; group: string }
+  | { t: 'admit'; link: string; key: string }
+  /**
+   * A page published (0268): `path` in the clear for the workspace's own files, by its hash (hashedPath) for a file in
+   * a space, which `space` names; `version`, the commit of the file's history it shows.
+   */
+  | { t: 'publish'; id: string; path: string; space?: string; version: string; kind: 'document' }
+  | { t: 'unpublish'; id: string };
+
+/** A policy operation as a record carries it (records.ts, kind `policy`). */
+export interface PolicyEntry {
+  /** Its hash (opHash): what operations after it name as parents. */
+  id: string;
+  op: PolicyOp;
+  parents: string[];
+  /** The signing key that signed it: the person's who made it. */
+  signer: string;
+  proof: string;
+}
+
+const groupName = /^[a-z0-9][a-z0-9-]{0,39}$/;
+/** Whether a name is one a group can have. */
+export const isGroupName = (name: string) => groupName.test(name);
+
+function encodeOp(op: PolicyOp): string {
+  switch (op.t) {
+    case 'genesis': return signedText('genesis', signedList(op.admins), '');
+    case 'grant': return signedText('grant', op.group, op.who, op.role);
+    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []));
+    case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
+    case 'rule': return signedText('rule', op.path, signedList(op.by));
+    case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
+    case 'rules': return signedText('rules', String(op.v));
+    case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
+    case 'owner': return signedText('owner', op.who);
+    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []));
+    case 'unlink': return signedText('unlink', op.link, op.group);
+    case 'admit': return signedText('admit', op.link, op.key);
+    case 'publish': return signedText('publish', op.id, op.path, op.space ?? '-', op.version, op.kind);
+    case 'unpublish': return signedText('unpublish', op.id);
+  }
+}
+
+/**
+ * What a person's signing key signs to make an operation, in one workspace. The operation's own fields in the middle
+ * (0361): how many there are is told by its kind, and an optional one at its end (a cutoff, a space) by its form,
+ * none of them the form of the parents' hashes or the signer's key that follow.
+ */
+export const policyMessage = (workspace: string, op: PolicyOp, parents: string[], signer: string) =>
+  Buffer.from([signedText('kuraa-policy', workspace), encodeOp(op), signedText(signedList([...parents].sort()), signer)].join('\0'));
+
+/** An operation's hash. */
+export const opHash = (workspace: string, op: PolicyOp, parents: string[], signer: string) => sha256(policyMessage(workspace, op, parents, signer).toString('latin1'));
+
+/**
+ * What an admin's signing key signed, from links let in by (`admit`, 0075) until
+ * links had keys of their own (0121), to let an invite link's holder into a group:
+ * with when the link stops letting people in and the device that made it (0071),
+ * so no member can sign the same grant into a link that never expires, and
+ * saying that a join by it counts only for whom a device in the workspace let in
+ * by the link. Whether the link had expired is that device's to say, as it lets
+ * them in. (The two grants before it, `kuraa-grant` and `kuraa-grant/2`, are no
+ * longer read: 0163.)
+ */
+export const admittedGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
+  Buffer.from(signedText('kuraa-grant/3', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer));
+
+/**
+ * What an admin's signing key signs, since 0121, to let an invite link's holder
+ * in: as admittedGrantMessage, with the link's own key, whose holder alone can
+ * join by it (linkProofMessage), and what a server joined by it reads.
+ */
+export const boundGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string, linkKey: string, reads: string) =>
+  Buffer.from(signedText('kuraa-grant/4', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer, linkKey, reads));
+
+/** What a link's own key signs (0121): that the holder of this signing key joins by the link. */
+export const linkProofMessage = (workspace: string, link: string, signer: string) => Buffer.from(signedText('kuraa-link-proof', workspace, link, signer));
+
+/** A space's ID, its maker's (0121): no one else can make a space of the same ID. */
+export const spaceIdFor = (workspace: string, maker: string, nonce: string) => sha256(signedText('kuraa-space', workspace, maker, nonce)).slice(0, 32);
+
+/**
+ * The operations that change the workspace itself (0174): who is in it and their roles, who may change and who
+ * reads what, its links, its owner, its computers. Under rules 14, signed by a key a server holds, they count only
+ * where its own word allowed them (`heldKey`), as does a join by a link such a key granted.
+ */
+export const CHANGES_WORKSPACE: ReadonlySet<PolicyOp['t']> = new Set(['grant', 'revoke', 'unlink', 'owner', 'rule', 'perm', 'space', 'drop', 'publish', 'unpublish']);
+
+/** Make an operation, signed with a person's signing key. */
+export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: KeyPair): PolicyEntry {
+  const signer = key.publicKey.toString('hex');
+  const sorted = [...new Set(parents)].sort();
+  return { id: opHash(workspace, op, sorted, signer), op, parents: sorted, signer, proof: crypto.sign(policyMessage(workspace, op, sorted, signer), key.secretKey).toString('hex') };
+}
+
+const whoTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39})$/;
+const writerTest = /^(?:[0-9a-f]{64}|group:[a-z0-9][a-z0-9-]{0,39}|admins)$/;
+
+/** Whether a string names someone in a group, rule or audience: an identity, a group, or the admins. */
+export const isWriter = (w: string) => writerTest.test(w);
+
+/** Whether a path is one a rule can name: `''` (everything), `dir/` (a folder), or a file; relative, with no `.` or `..` parts. */
+export function isRulePath(path: string): boolean {
+  if (path === '') return true;
+  if (path.length > 500 || path.startsWith('/') || path.includes('\0') || path.includes('\\')) return false;
+  const parts = (path.endsWith('/') ? path.slice(0, -1) : path).split('/');
+  return parts.every((p) => p !== '' && p !== '.' && p !== '..');
+}
+
+const group = z.string().regex(groupName);
+const role = z.enum(['admin', 'member']);
+const linkId = z.string().regex(/^[0-9a-f]{16}$/);
+const spaceId = z.string().regex(/^[0-9a-f]{32}$/);
+const publicationId = z.string().regex(/^[0-9a-f]{32}$/);
+const cutoff = sortedUnique(commit).optional();
+const who = z.string().regex(whoTest);
+const writers = (o: { min?: number } = {}) => sortedUnique(z.string().regex(writerTest), o);
+
+/** A policy operation as it travels (0163), checked for shape (not for who may make it). */
+export const policyOp = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
+  z.object({ t: z.literal('grant'), group, who, role }),
+  z.object({ t: z.literal('revoke'), group, who, cutoff }),
+  z.object({
+    t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
+    expires: z.int().nonnegative(), issuer: hexKey, linkKey: hexKey.optional(), linkProof: signature.optional(), reads: z.literal('all').optional(),
+  })
+    // A link's key and its proof (0121): both, or neither. A server's join (0099): for the workspace alone; what it reads, only a server's.
+    .refine((o) => (o.linkKey === undefined) === (o.linkProof === undefined))
+    .refine((o) => o.role !== 'server' || o.group === WORKSPACE)
+    .refine((o) => o.reads === undefined || o.role === 'server'),
+  z.object({ t: z.literal('rules'), v: z.int().min(13).max(10_000) }),
+  z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
+  z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
+  z.object({ t: z.literal('owner'), who: hexKey }),
+  z.object({ t: z.literal('drop'), key: hexKey, cutoff }),
+  z.object({ t: z.literal('unlink'), link: linkId, group }),
+  z.object({ t: z.literal('admit'), link: linkId, key: hexKey }),
+  z.object({
+    t: z.literal('perm'), path: z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)),
+    write: writers({ min: 1 }).optional(), read: writers({ min: 1 }).optional(), space: spaceId.optional(),
+  })
+    // A folder's own space (0072): only with who reads it.
+    .refine((o) => o.space === undefined || o.read !== undefined),
+  z.object({ t: z.literal('publish'), id: publicationId, path: z.string().refine((p) => (p !== '' && !p.endsWith('/') && isRulePath(p)) || /^h:[0-9a-f]{64}$/.test(p)), space: spaceId.optional(), version: commit, kind: z.literal('document') })
+    // A file in a space is named by its hash, and only it (0268): who does not read it learns nothing of its name.
+    .refine((o) => (o.space !== undefined) === o.path.startsWith('h:')),
+  z.object({ t: z.literal('unpublish'), id: publicationId }),
+]);
+
+/** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */
+export const readOp = (v: unknown): PolicyOp | null => parsed(policyOp, v);
+
+/** Whether an entry is as its signer made it, for this workspace: shape, hash and signature. */
+export function entrySigned(workspace: string, e: PolicyEntry): boolean {
+  if (!hexKey.safeParse(e.signer).success || !signature.safeParse(e.proof).success || !e.parents.every((p) => hexKey.safeParse(p).success)) return false;
+  if ([...new Set(e.parents)].sort().join() !== e.parents.join()) return false;
+  if (e.id !== opHash(workspace, e.op, e.parents, e.signer)) return false;
+  return crypto.verify(policyMessage(workspace, e.op, e.parents, e.signer), Buffer.from(e.proof, 'hex'), Buffer.from(e.signer, 'hex'));
+}

@@ -2,7 +2,8 @@
 // it; an ID unpublished is gone for good; a publication outlives its publisher's place in the workspace.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { hashedPath, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { hashedPath } from '../src/peers/policy.js';
+import { makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);

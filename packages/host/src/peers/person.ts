@@ -13,20 +13,21 @@
 //   is here, whoever takes the computer takes both, and losing it loses both.
 // - Their signing key on each computer (below): what signs their commits there.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveWhoMessage, keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
-import { eventHash, incept, move, moveBody, moveText, nextDigest, readEvent, resolve, rotate, vouchCounts, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
-import { P256_KEY, ED25519_KEY, edSigner, verifyHex } from './keyKinds.js';
-import type { PresentVouch } from './present.js';
+import { incept, nextDigest, readEvent, resolve, rotate, type KeyEvent } from './kel.js';
+import { readVouched } from './approvals.js';
+import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
+import { adoptLog, keepOnlyHere, keepVouched, movedAway, moveHere, requestKey, takeFromServer, takeMove, type HeldGiven } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
-import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, SIGNING, storedPair, writePair, type StoredPair } from '../storedKeys.js';
+import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
-import { isHexKey, isSignature } from './shapes.js';
+import { isHexKey } from './shapes.js';
 
 export interface Person {
   name: string;
@@ -973,69 +974,9 @@ export function keyNameFor(p: Person, key: string, name: string, seat: string | 
   return crypto.sign(keyNameMessage(key, p.id, name, seat ?? ''), identityKeyOf(p).secretKey).toString('hex');
 }
 
-// A device vouched for by your identity's holder (0454) ---------------------------
-//
-// One place holds your identity; another device of yours shows three words (a `kuraa-device:` request with its
-// signing key and its name), the holder types them and answers with its vouch for that key and your settings' workspace.
-// The device keeps the identity's public half (person.json: name, ID, log) and the vouch (vouched.json), which it
-// says in each workspace as a seat says its own (0170); it signs nothing as the identity.
-
 /** Where a device vouched for keeps its vouch, beside its person's file. */
 export function vouchedFile(person = personFile()): string {
   return join(dirname(person), 'vouched.json');
-}
-
-/** A device's request to be vouched for, as its words carry it: its signing key and what it is called. */
-export function deviceRequest(signing: string, name: string): string {
-  if (!isHexKey(signing)) throw new Error('Not a key');
-  return `kuraa-device:${Buffer.from(JSON.stringify({ signing, name: name.slice(0, 200) })).toString('base64url')}`;
-}
-
-/** A device's request (deviceRequest), read; refused where it is not one. */
-export function readDeviceRequest(line: string): { signing: string; name: string } {
-  const m = /^kuraa-device:([A-Za-z0-9_-]+)$/.exec(line.trim());
-  const v = ((): { signing?: unknown; name?: unknown } | null => {
-    try {
-      return m ? (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as { signing?: unknown; name?: unknown }) : null;
-    } catch {
-      return null;
-    }
-  })();
-  if (!v || !isHexKey(v.signing) || typeof v.name !== 'string') throw new Error('Not a device’s request');
-  return { signing: v.signing, name: v.name.slice(0, 200) };
-}
-
-/**
- * The signing key a device asks to be vouched for with (0454): its own, where no identity is kept here; else one made
- * for the request, taken up only once vouched for (keepVouched), so no key is vouched for by two identities (whose
- * would be no one's) and a request never answered changes nothing.
- */
-export async function requestKey(file = personFile()): Promise<{ key: KeyPair; pending: boolean; file: string }> {
-  if (await readPerson(file)) return { key: crypto.keyPair(), pending: true, file };
-  return { key: await signingKey(signingFile(file)), pending: false, file };
-}
-
-/**
- * Keep here what the holder answered a device's request with (0454): its vouch for the key asked with (requestKey),
- * checked, and the identity's public half. Another identity kept here is put aside (person.json.replaced-<time>), as
- * importing one did; this one held here is refused (it would let go of its key).
- */
-export async function keepVouched(v: unknown, asked: { key: KeyPair; pending: boolean; file?: string }, file = asked.file ?? personFile()): Promise<Person> {
-  const vouched = readVouched(v, asked.key.publicKey.toString('hex'));
-  if (!vouched) throw new Error('That answer does not vouch for this device’s key');
-  const now = await readPerson(file);
-  if (now && holdsIdentity(now) && now.id === vouched.id) throw new Error('Your identity is held on this device already');
-  if (now && now.id !== vouched.id) {
-    await copyFile(file, `${file}.replaced-${Date.now()}`);
-    await aside(recoveryFile(file));
-  }
-  const state = resolve(vouched.events)!;
-  const p: Person = { name: vouched.name, id: vouched.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: null };
-  // The key asked with, this device's from now on; its vouch beside it; then the identity, which says it is done.
-  if (asked.pending) await writePair(signingFile(file), asked.key, SIGNING);
-  await writePrivate(vouchedFile(file), JSON.stringify(vouched));
-  if (!now || now.id !== vouched.id || now.events.length < state.events.length) await write(file, p);
-  return (await readPerson(file)) ?? p;
 }
 
 /** The vouch kept here for this device's signing key (keepVouched), checked; null where there is none, or it is for another key. */
@@ -1048,224 +989,10 @@ export async function vouchedHere(file = personFile()): Promise<Vouched | null> 
   }
 }
 
-// Your identity moved to another device of yours (0454: Move…) ---------------------------
-//
-// The device to become the holder shows words: a `kuraa-move:` request, with a new identity key made there, its signing
-// key and its name. The holder types them and answers with the move to that key, signed by the identity's key now, and
-// the log it goes on from; the new holder signs it too, keeps its key and the log with the move, and answers with the
-// event; the old holder takes it in and goes on as a device vouched for. Whatever it still had of the key, or any copy
-// of it anywhere, is worth nothing from then on. A device that sees the move in a workspace does the same (adoptLog).
-
-/** A device's request to keep your identity (moveRequest): the key made for it, its signing key, its name. */
-export interface MoveRequest {
-  key: string;
-  signing: string;
-  name: string;
-}
-
-export function moveRequest(r: MoveRequest): string {
-  return `kuraa-move:${Buffer.from(JSON.stringify({ key: r.key, signing: r.signing, name: r.name.slice(0, 200) })).toString('base64url')}`;
-}
-
-/** A move request, read; refused where it is not one. */
-export function readMoveRequest(line: string): MoveRequest {
-  const m = /^kuraa-move:([A-Za-z0-9_-]+)$/.exec(line.trim());
-  const v = ((): Partial<Record<keyof MoveRequest, unknown>> | null => {
-    try {
-      return m ? (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as Partial<Record<keyof MoveRequest, unknown>>) : null;
-    } catch {
-      return null;
-    }
-  })();
-  if (!v || typeof v.key !== 'string' || !isIdentityKey(v.key) || !isHexKey(v.signing) || typeof v.name !== 'string') {
-    throw new Error('Not a device’s request to keep your identity');
-  }
-  return { key: v.key, signing: v.signing, name: v.name.slice(0, 200) };
-}
-
-/** What the holder answers a move request with: the move, signed by the identity's key now, and the log it goes on from. */
-export interface MoveOffer {
-  move: UnsignedMove & { sig: string };
-  events: KeyEvent[];
-}
-
-/** The holder's half of a move to `to` (0454), keeping `keep` as your signing keys. */
-export function moveOffer(p: Person, to: string, keep: string[]): MoveOffer {
-  const unsigned = moveBody(p.events, p.publicKey.toString('hex'), to, keep);
-  return { move: { ...unsigned, sig: crypto.sign(moveText(unsigned), identityKeyOf(p).secretKey).toString('hex') }, events: p.events };
-}
-
-/**
- * Where your identity may be moved to this device: one that keeps its public half only (a device vouched for), and
- * somewhere to keep its key (a key store, or the file in development). The key it would move to, made now.
- */
-export async function moveHere(file = personFile()): Promise<{ key: KeyPair; person: Person; file: string }> {
-  const person = await readPerson(file);
-  if (!person) throw new Error('You are not signed in on this device: sign in first, then move your identity here');
-  if (holdsIdentity(person)) throw new Error('Your identity is kept on this device already');
-  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in: keep it where it is, and paste its line here when it is asked for');
-  return { key: crypto.keyPair(), person, file };
-}
-
-/** The new holder's half (0454): the holder's move (moveOffer) signed with the key made here (moveHere), and kept. The event, for the holder. */
-export async function takeMove(given: unknown, key: KeyPair, file = personFile()): Promise<Move> {
-  const g = given as Partial<MoveOffer> | null;
-  const events = Array.isArray(g?.events) ? g.events.map(readEvent) : [];
-  if (!events.length || events.some((e) => !e)) throw new Error('That is not your identity’s log');
-  const now = await readPerson(file);
-  if (!now) throw new Error('You are not signed in on this device');
-  const state = resolve(events as KeyEvent[]);
-  if (!state || state.id !== now.id || !logGoesOn(state.events, now.events)) throw new Error('That move is not of your identity as this device knows it');
-  const m = g?.move as (Partial<Move> & { sig?: unknown }) | undefined;
-  const pub = key.publicKey.toString('hex');
-  if (!m || m.t !== 'mov' || m.key !== pub || typeof m.sig !== 'string') throw new Error('That move is not to the key this device made for it');
-  const { sig, ...unsigned } = m;
-  const event = readEvent({ ...m, keySig: crypto.sign(moveText(unsigned as UnsignedMove), key.secretKey).toString('hex') });
-  void sig;
-  if (!event || event.t !== 'mov') throw new Error('That move is not signed by your identity’s key');
-  const after = resolve([...state.events, event]);
-  if (!after || after.disputed || after.current !== pub) throw new Error('That move does not follow your identity’s log');
-  // Held here now: no longer a device vouched for by another (its own key vouched for by the key it keeps now, where
-  // that is in the key store: write).
-  await rm(vouchedFile(file), { force: true });
-  await write(file, { name: now.name, id: now.id, events: after.events, publicKey: key.publicKey, secretKey: key.secretKey, only: true });
-  return event;
-}
-
-/** The old holder's half (0454): the move as the new holder signed it (to `to`), taken in, and the key let go of here. */
-export async function movedAway(given: unknown, to: string, file = personFile()): Promise<Person> {
-  const p = await readPerson(file);
-  if (!p) throw new Error('Your identity is not on this device');
-  const event = readEvent(given);
-  if (!event || event.t !== 'mov' || event.key !== to) throw new Error('That is not the move to the device asking');
-  const after = resolve([...p.events, event]);
-  if (!after || after.disputed || after.current !== to) throw new Error('That move does not follow your identity’s log');
-  return letGo(p, after.events, file);
-}
-
-// Your identity taken back from the server that kept it (0611) ---------------------------
-//
-// A server keeping an identity in its control (its accounts) gives a device of its person's the key it holds, and the
-// recovery key where it made the identity. The device rotates to that recovery key, committing to one made here, where
-// the server had it, then moves the identity to a key made here: nothing the server kept is worth anything after, and
-// the identity is kept here as one made here is (its new recovery key to save, as after a recovery).
-
-/** What the server keeping an identity gives a device of its person's to take it (0611). */
-export interface HeldGiven {
-  events: unknown;
-  /** The identity's key, and its recovery key where the server made the identity (secret halves, hex). */
-  key: string;
-  recovery: string | null;
-}
-
-/**
- * The identity taken from the server that kept it (0611), keeping `keep` as your signing keys: the events that take it
- * from the server's keys (a rotation, where it had the recovery key, and a move to a key made here), for the server.
- */
-export async function takeFromServer(given: HeldGiven, keep: string[], file = personFile()): Promise<{ person: Person; events: KeyEvent[] }> {
-  const now = await readPerson(file);
-  if (!now) throw new Error('Sign in with your account first, then keep your identity on this device');
-  if (holdsIdentity(now)) throw new Error('Your identity is kept on this device already');
-  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in: keep it where it is');
-  const events = Array.isArray(given.events) ? given.events.map(readEvent) : [];
-  const state = events.length && !events.some((e) => !e) ? resolve(events as KeyEvent[]) : null;
-  if (!state || state.disputed || state.id !== now.id || !logGoesOn(state.events, now.events)) throw new Error('That is not your identity as this device knows it');
-  const held = keyFromSecret(given.key);
-  if (!held || held.publicKey.toString('hex') !== state.current) throw new Error('That is not your identity’s key as the server keeps it');
-  const to = crypto.keyPair();
-  let log = state.events;
-  let from = edSigner(held);
-  let next: KeyPair | null = null;
-  if (given.recovery !== null) {
-    const recovery = keyFromSecret(given.recovery);
-    if (!recovery) throw new Error('That is not your identity’s recovery key');
-    next = crypto.keyPair();
-    log = [...log, rotate(log, recovery, next, keep)];
-    from = edSigner(recovery);
-  }
-  log = [...log, await move(log, from, edSigner(to), keep)];
-  const p: Person = { name: now.name, id: now.id, events: log, publicKey: to.publicKey, secretKey: to.secretKey, only: true };
-  // The next recovery key kept before the identity that commits to it (0453, M4), as a recovery keeps it.
-  if (next) {
-    await writePair(nextRecoveryFile(file), next, RECOVERY);
-    await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
-  }
-  // Held here now: no longer a device vouched for by another.
-  await rm(vouchedFile(file), { force: true });
-  await write(file, p);
-  if (next) await takeNextRecovery(file);
-  return { person: p, events: log.slice(state.events.length) };
-}
-
-/**
- * A log that goes on from the one kept here, as your devices say it (0454): a move to another device, or a recovery
- * made on one. Taken in; where the identity's key is another now, whatever this device had of it let go of, as the
- * old holder does. Null where it does not go on from this one (another identity's, a dispute, nothing new).
- */
-export async function adoptLog(events: KeyEvent[], file = personFile()): Promise<Person | null> {
-  const p = await readPerson(file);
-  const state = resolve(events);
-  if (!p || !state || state.disputed || state.id !== p.id || state.events.length <= p.events.length || !logGoesOn(state.events, p.events)) return null;
-  return letGo(p, state.events, file);
-}
-
-/**
- * The identity's log `events` kept here, its key no longer this device's: first this device's own signing key vouched
- * for by the key it had (a vouch that counts while the identity keeps the signing key, kel.ts: vouchCounts), then its
- * public half written, and its secret half taken out of the key store and memory.
- */
-async function letGo(p: Person, events: KeyEvent[], file: string): Promise<Person> {
-  const state = resolve(events)!;
-  const was = p.publicKey.toString('hex');
-  // Its own vouch is kept already where the key is in the key store (0578: vouchOwn), so none is asked for here; where
-  // the key is in hand, one is made with it.
-  const inHand = identityInHand(p);
-  if (inHand && state.current !== was && !(await vouchedHere(file))) {
-    const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
-    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor({ ...p, secretKey: inHand.secretKey }, signing)));
-  }
-  const same = state.current === was;
-  const q: Person = { name: p.name, id: p.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: same ? p.secretKey : null, ...(same && p.inStore ? { inStore: p.inStore } : {}) };
-  const before = await keptAt(file);
-  await write(file, q);
-  if (!same) {
-    if (typeof before?.keyStore === 'string') await systemKeyStore()?.store.remove(before.keyStore).catch(() => undefined);
-    heldHere.delete(was);
-  }
-  return q;
-}
-
-/**
- * Your identity kept on this device and nowhere else (0454: existing identities, copied to several devices before):
- * moved to a key made here, keeping `keep` as your signing keys, so any copy anywhere is worth nothing, and the
- * devices that had one let it go as they see the move (adoptLog).
- */
-export async function keepOnlyHere(keep: string[], file = personFile()): Promise<Person> {
-  const p = await readPerson(file);
-  if (!p) throw new Error('Your identity is not on this device');
-  if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in');
-  const from = await identityKey(p);
-  const to = crypto.keyPair();
-  const event = await move(p.events, edSigner(from), edSigner(to), keep);
-  const q: Person = { name: p.name, id: p.id, events: [...p.events, event], publicKey: to.publicKey, secretKey: to.secretKey, only: true };
-  await write(file, q);
-  heldHere.delete(p.publicKey.toString('hex'));
-  return q;
-}
-
 /** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
 export function approveFor(p: Person, server: string, code: string, seat: string): string {
   for (const k of [server, code, seat]) if (!isHexKey(k)) throw new Error('Not a key');
   return crypto.sign(approveMessage(server, code, seat, p.id), identityKeyOf(p).secretKey).toString('hex');
-}
-
-/** An identity's key, of either kind (0454). */
-const isIdentityKey = (k: string) => ED25519_KEY.test(k) || P256_KEY.test(k);
-
-/** Whether `approval` is the approval of a vouch's identity, by its key now, of this sign-in. */
-export function approvalCounts(v: Vouched, approval: unknown, server: string, code: string, seat: string): boolean {
-  return isSignature(approval)
-    && verifyHex(v.personKey, approveMessage(server, code, seat, v.id), approval);
 }
 
 /** Who this identity is, to a server, for one code there (records.ts, approveWhoMessage; 0453, L1). */
@@ -1299,107 +1026,6 @@ export function deviceApproveFor(p: Person, d: DeviceSigner, server: string, cod
   return crypto.sign(approveDeviceMessage(server, code, seat, p.id, d.key.publicKey.toString('hex')), d.key.secretKey).toString('hex');
 }
 
-/**
- * A device's word (deviceWhoFor), checked against the identity's log as a server knows it (0473 W3): the log given goes
- * on from it and is not in dispute, the identity vouched for the device's key and the log still keeps that vouch (a
- * recovery leaving the device out ends it), and the device signed for this code on this server. The person and the
- * device's key, or null. Whether the key was revoked since is the server's to see (its workspaces).
- */
-export function deviceWhoCounts(w: unknown, known: readonly KeyEvent[], server: string, code: string): { person: string; key: string } | null {
-  const x = w as Partial<DeviceWord> | null;
-  const d = x?.device as Partial<DeviceWord['device']> | undefined;
-  if (!x || typeof x.person !== 'string' || !isSignature(x.proof) || !Array.isArray(x.events) || !x.events.length || x.events.length > 1000) return null;
-  if (!d || !isHexKey(d.key) || typeof d.personKey !== 'string' || !isIdentityKey(d.personKey)
-    || typeof d.name !== 'string' || d.name.length > 200 || !isSignature(d.vouch)) return null;
-  const events = x.events.map(readEvent);
-  if (events.some((e) => !e) || !logGoesOn(events as KeyEvent[], known)) return null;
-  const state = resolve(events as KeyEvent[]);
-  if (!state || state.disputed || state.id !== x.person) return null;
-  if (!verifyHex(d.personKey, vouchMessage(d.key, state.id, d.name), d.vouch) || !vouchCounts(state, d.personKey, d.key)) return null;
-  if (!verifyHex(d.key, approveWhoDeviceMessage(server, code, state.id, d.key), x.proof)) return null;
-  return { person: state.id, key: d.key };
-}
-
-/** Whether `approval` is a device's (`device`, checked by deviceWhoCounts) approval of this sign-in into `seat`'s place. */
-export function deviceApprovalCounts(device: string, approval: unknown, server: string, code: string, seat: string, person: string): boolean {
-  return isSignature(approval) && verifyHex(device, approveDeviceMessage(server, code, seat, person, device), approval);
-}
-
-/** Whether `who` (whoFor) is the identity whose log is `known`, by its key now, for this code on this server. */
-export function whoCounts(who: unknown, known: readonly KeyEvent[], server: string, code: string): who is { person: string; personKey: string; proof: string } {
-  const w = who as { person?: unknown; personKey?: unknown; proof?: unknown } | null;
-  if (!w || typeof w.person !== 'string' || typeof w.personKey !== 'string' || typeof w.proof !== 'string' || !isIdentityKey(w.personKey) || !isSignature(w.proof)) return false;
-  const state = resolve([...known]);
-  if (!state || state.disputed || state.id !== w.person || state.current !== w.personKey) return false;
-  return verifyHex(w.personKey, approveWhoMessage(server, code, w.person), w.proof);
-}
-
-/**
- * Whether a log given (an approval's, 0453 C1) goes on from one known: each known event in it, in place, and none
- * fewer. A log cut short (before a recovery) is a way a superseded key would still pass for the identity's key now.
- */
-export function logGoesOn(given: readonly KeyEvent[], known: readonly KeyEvent[]): boolean {
-  if (given.length < known.length) return false;
-  return known.every((e, i) => eventHash(e) === eventHash(given[i]!));
-}
-
-/** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */
-export function readVouched(v: unknown, key: string): Vouched | null {
-  const r = checkVouched(v, key);
-  return 'vouched' in r ? r.vouched : null;
-}
-
-/**
- * A vouch for `key`, checked as readVouched does; if it is not one, which check it failed, in words for the person
- * whose approval it was (a server says it to them).
- */
-export function checkVouched(v: unknown, key: string): { vouched: Vouched } | { why: string } {
-  const x = v as Partial<Vouched> | null;
-  if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)
-    || !isIdentityKey(x.personKey) || !isSignature(x.proof)) {
-    return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
-  }
-  const events = x.events.map(readEvent);
-  if (events.some((e) => !e)) return { why: 'Your identity’s log has a change this release does not read: the app may be newer than this one (update it)' };
-  const state = resolve(events as KeyEvent[]);
-  if (!state) return { why: 'Your identity’s log, as the app sent it, does not hold together' };
-  if (state.disputed) return { why: 'Your identity is in dispute (two different changes were made to it): recover it with your recovery key' };
-  if (state.id !== x.id) return { why: 'The approval names an identity its log is not' };
-  if (state.current !== x.personKey) return { why: 'The approval was signed with a key your identity no longer uses: approve again from a computer that has it as it is now' };
-  const held = x.held === true;
-  const signed = (h: boolean) => verifyHex(x.personKey!, vouchMessage(key, x.id!, x.name!, h), x.proof!);
-  if (!signed(held)) {
-    // Signed, but as held (0174) where this release reads it as not, or the other way: two releases apart.
-    if (signed(!held)) return { why: 'The approval is signed as for a key held by a server, which this release reads differently: the app and this one are releases apart (update the older)' };
-    return { why: 'The approval is not signed for this seat’s key: start again in the browser, for a new code' };
-  }
-  return { vouched: { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}) } };
-}
-
-/** An identity's log as given whole (0174: made in a browser), each event checked, resolved; null if it is not one. */
-export function resolveLog(events: unknown[]): IdentityState | null {
-  const read = events.map(readEvent);
-  if (!read.length || read.some((e) => !e)) return null;
-  return resolve(read as KeyEvent[]);
-}
-
-/**
- * A present key's vouch (0174, step 2), checked against the identity's word for a seat (`v`): the same identity,
- * key and name, signed by that key (its key now) and by the present key itself. Null if not one.
- */
-export function readPresentVouch(p: unknown, v: Vouched): PresentVouch | null {
-  const x = p as Partial<PresentVouch> | null;
-  if (!x || !isHexKey(x.key) || typeof x.proof !== 'string' || typeof x.keyProof !== 'string') return null;
-  if (!isSignature(x.proof) || !isSignature(x.keyProof)) return null;
-  const m = vouchMessage(x.key, v.id, v.name);
-  if (!verifyHex(v.personKey, m, x.proof) || !crypto.verify(m, Buffer.from(x.keyProof, 'hex'), Buffer.from(x.key, 'hex'))) return null;
-  // What it is among their devices, where the identity said (0550): kept only as it signed it, else left out.
-  const seat = isHexKey(x.seat) ? x.seat : undefined;
-  const named = typeof x.keyName === 'string' && x.keyName.trim() && !x.keyName.includes('\0') && x.keyName.length <= 200 && typeof x.keyNameProof === 'string' && /^[0-9a-f]+$/.test(x.keyNameProof)
-    && verifyHex(v.personKey, keyNameMessage(x.key, v.id, x.keyName, seat ?? ''), x.keyNameProof);
-  return { key: x.key, person: v.id, personKey: v.personKey, name: v.name, proof: x.proof, keyProof: x.keyProof, ...(named ? { keyName: x.keyName!, ...(seat ? { seat } : {}), keyNameProof: x.keyNameProof! } : {}) };
-}
-
 // This computer's signing key, for this person (0035) ---------------------------
 //
 // One per person per computer (per login): made on first use, beside the
@@ -1418,93 +1044,6 @@ export function signingFile(person = personFile()): string {
  */
 export function signingKey(file = signingFile()): Promise<KeyPair> {
   return signingPair(file);
-}
-
-/** Signing keys this person has revoked (lost computers), with their signature, kept here and published to each workspace. */
-export function revokedFile(person = personFile()): string {
-  return join(dirname(person), 'revoked.json');
-}
-
-export interface Revoked {
-  key: string;
-  proof: string;
-  /** The identity's key that signed it; none: kept before identities had logs, signed by their first key. */
-  by?: string;
-  /** The device may be in someone else's hands (0454): said with the revocation in each workspace. */
-  lost?: true;
-}
-
-const isRevoked = (r: Partial<Revoked> | null): r is Revoked => !!r && typeof r.key === 'string' && typeof r.proof === 'string' && (r.by === undefined || typeof r.by === 'string') && (r.lost === undefined || r.lost === true);
-
-export async function revokedKeys(file = revokedFile()): Promise<Revoked[]> {
-  try {
-    return (JSON.parse(await readFile(file, 'utf8')) as Partial<Revoked>[]).filter(isRevoked);
-  } catch {
-    return [];
-  }
-}
-
-/** Each revoked list's changes in turn (0453, M5): two at once in this process would each write back what it read. */
-const revoking = new Map<string, Promise<unknown>>();
-
-/**
- * Revocations kept here taken back (0454: a recovery undoing what the key it replaced revoked, where the person said
- * it was not theirs): no longer said from this device. Said already, they count for nothing once the recovery keeps
- * those keys (kel.ts, revocationCounts).
- */
-export async function forgetRevoked(keys: string[], file = revokedFile()): Promise<void> {
-  if (!keys.length) return;
-  const gone = new Set(keys);
-  const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
-    const list = await revokedKeys(file);
-    if (list.some((r) => gone.has(r.key))) await writePrivate(file, JSON.stringify(list.filter((r) => !gone.has(r.key)), null, 1));
-  });
-  revoking.set(file, turn);
-  await turn;
-}
-
-/** Whether `proof` is `key`'s own revocation of itself (0454: a browser signed out), as who.ts counts one. */
-export function revokedByItself(key: string, proof: string): boolean {
-  return isHexKey(key) && isSignature(proof) && verifyHex(key, revokeKeyMessage(key), proof);
-}
-
-export async function keepRevoked(entry: Revoked, file = revokedFile()): Promise<void> {
-  const turn = (revoking.get(file) ?? Promise.resolve()).catch(() => undefined).then(async () => {
-    let text: string | null = null;
-    try {
-      text = await readFile(file, 'utf8');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-    }
-    let list: Revoked[] = [];
-    if (text !== null) {
-      // A damaged list is not written over (its revocations would be lost): said, for someone to look at.
-      try {
-        list = (JSON.parse(text) as Partial<Revoked>[]).filter(isRevoked);
-      } catch {
-        throw new Error(`${file} is damaged, so this revocation was not kept: move it aside and try again`);
-      }
-    }
-    if (list.some((r) => r.key === entry.key)) return;
-    await writePrivate(file, JSON.stringify([...list, entry], null, 1));
-  });
-  revoking.set(file, turn);
-  await turn;
-}
-
-/**
- * Revoke one of this person's signing keys (a lost computer's): what it signs
- * stops counting as theirs on each device as the revocation reaches it; what a
- * device already has stays theirs. Their identity's signature, kept here; each
- * workspace says so as it next syncs.
- */
-export async function revokeKey(key: string, file = personFile(), o: { lost?: boolean } = {}): Promise<void> {
-  if (!isHexKey(key)) throw new Error('Not a key');
-  const p = await readPerson(file);
-  if (!p) throw new Error('Only your identity can revoke your keys, and it is not on this computer');
-  if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
-  // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
-  await keepRevoked({ key, proof: crypto.sign(revokeKeyMessage(key), (await identityKey(p)).secretKey).toString('hex'), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
 }
 
 /**
@@ -1683,3 +1222,10 @@ export function personAt(file: string) {
   };
 }
 export type PersonAt = ReturnType<typeof personAt>;
+
+/**
+ * This module's own, for holder.ts alone (who holds your identity among your devices, 0454, split out of this one,
+ * 0613): the identity written and what is kept of it read, a file put aside, the keys held in memory until the host
+ * stops, and the recovery key's next file, its mark and its taking recovery.json's place. Not for anyone else.
+ */
+export const personOwn = { write, aside, keptAt, heldHere, nextRecoveryFile, madeMarkFile, lastNext, takeNextRecovery, RECOVERY };

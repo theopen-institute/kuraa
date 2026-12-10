@@ -6,7 +6,7 @@ operations and works the policy out from them alone, in one order: the workspace
 ([0504](decisions/0504-the-policy-settled.md)), and after it what has come that is not in it yet; where
 there is no base's order, all of them ([0616](decisions/0616-one-evaluator-where-there-is-no-base.md)).
 Devices that hold the same order reach the same policy, whatever order the operations arrived in. This
-is the whole of how they do it; `packages/host/src/peers/policy.ts` (`evaluateInOrder`) and
+is the whole of how they do it; `packages/host/src/peers/judging.ts` (`evaluateInOrder`) and
 `packages/host/src/peers/who.ts` (`policyInOrder`) are the code, and
 `packages/host/test/policy-properties.test.ts` checks what *What always holds* says, over histories made
 at random, honest and adversarial.

@@ -9,7 +9,7 @@ that settle the order have a part of it, that part is settled and never changes 
 late, on a device long offline, can take back nothing that was settled before it. This page explains how. How
 the app shows the policy (People, Permissions, invite links) is in [Working together](Working-together.md);
 the operations in full are in [docs/policy.md](../policy.md), with the code in
-`packages/host/src/peers/policy.ts` (`evaluateInOrder`) and `packages/host/src/peers/who.ts` (`policyInOrder`).
+`packages/host/src/peers/judging.ts` (`evaluateInOrder`) and `packages/host/src/peers/who.ts` (`policyInOrder`).
 
 ## What the policy says
 

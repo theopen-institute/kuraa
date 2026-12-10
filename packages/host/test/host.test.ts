@@ -611,7 +611,8 @@ describe('this computer’s person’s key, through the host', () => {
       const line = ((await (await call(own, '/api/person/export')).json()) as { line: string }).line;
       expect((await again(line)).status).toBe(409);
       // Removed from another device: its key revoked by the identity, as revoked.json says once that is synced here.
-      const { keepRevoked, ownRevocation, exportPerson, createPerson, revokedKeys } = await import('../src/peers/person.js');
+      const { ownRevocation, exportPerson, createPerson } = await import('../src/peers/person.js');
+      const { keepRevoked, revokedKeys } = await import('../src/peers/revoked.js');
       await keepRevoked((await ownRevocation())!);
       expect(await info()).toMatchObject({ removed: true, keys: [{ key: before.signing, thisComputer: true }] });
       const bo = await createPerson('Bo', join(mkdtempSync(join(tmpdir(), 'kuraa-person-bo-')), 'person.json'));

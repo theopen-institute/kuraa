@@ -14,7 +14,7 @@ import { uploadPackArgs, uploadPackEnv } from '../src/gitProgram.js';
 import { readHeads } from '../src/peers/link.js';
 import { FUTURE_MS, judge, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { makeOp } from '../src/peers/policy.js';
+import { makeOp } from '../src/peers/policyOps.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 
 const dirs: string[] = [];

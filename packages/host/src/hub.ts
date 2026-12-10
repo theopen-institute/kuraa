@@ -30,41 +30,39 @@
 // one waits for it.
 import { publishedPage, type PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
-import hcrypto from 'hypercore-crypto';
-import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { deviceLabel, unnamedDevice } from './peers/config.js';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { Readable } from 'node:stream';
 import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatServices } from '@kuraa-writer/formats/host';
-import { HostFeatures } from './features.js';
 import { knownFeatures } from './feature-shape.js';
-import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
-import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
+import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
+import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
-import type { PersonHere, PersonScope } from './person-scope.js';
 import { HttpError } from './errors.js';
 import { accountLentFor } from './serverAccount.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf, WORDS_SHOWN_HERE } from './http.js';
+import { localUrl, redeemed, sameToken, send } from './http.js';
 import { isPairCode } from './peers/words.js';
-import type { SearchIndexService } from '@kuraa-writer/platform-kit';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
 import { OpenHosts, WorkspacesHere } from './workspaces-here.js';
-import { z } from 'zod';
-import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
+import type { SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa-writer/feature-kit';
-import { Notices } from './notices.js';
-import { corsHeaders, gateFor, isLoopback, upgradeAllowed, type RequestGate } from './origins.js';
+import type { FeatureStatus } from '@kuraa-writer/feature-kit';
+import type { Notices } from './notices.js';
+import { DeviceServices } from './hub-device-services.js';
+import { DeviceSettings } from './hub-device-settings.js';
+import { HubComponents } from './hub-components.js';
+import { HubPerson } from './hub-person.js';
+import { HubPass } from './hub-pass.js';
+import { HubYours } from './hub-yours.js';
+import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
@@ -72,33 +70,24 @@ import type { JoinProgress } from './peers/join.js';
 import type { PeerNode } from './peers/node.js';
 import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type KeptHost } from './index.js';
-import { copyFromBackup, Unreached } from './peers/join.js';
-import { NON_INTERACTIVE } from './git.js';
-import { runProviders, type RunProviders } from './run-providers.js';
 import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
-import { RENDER_PAGE_PATH } from '@kuraa-writer/kernel/render-wire';
-import { loadComponents, loadedIds, manifestProblem, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
+import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
-import { DeviceBudget, paced, type Paced } from './budget.js';
+import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
-import { personTag } from './person-word.js';
-import { troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
-import { YourWorkspaces, readSeatEntry, readSeatOffered, shownBackup, type ComputersKnown, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YoursNow } from './yourWorkspaces.js';
-import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
+import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { homePersonFile, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
-import { keepSealKey } from './sealing.js';
+import { homePersonFile, identityUnderApp, pastedFor, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
 import { readEveryKept } from './credentialed.js';
-import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
-import { FIRST } from './devicePeople.js';
+import { keyStorePrefix, useKeyStore } from './credentials.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
 import { errorBody } from './error-kinds.js';
 import { hubRequest, type HubOwn } from './hub-routes.js';
@@ -339,14 +328,6 @@ export interface Entry {
 
 /** Comments sent back from imports (0415, step 3): so long after a commit (a burst of them once), after a workspace
  * opens, and after the document they go to was open. */
-/** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
-const YOURS_REACH_MS = 15_000;
-/** How old a seat's ask for your workspaces may be when a computer of yours answers it (0467): its passkey waited for too. */
-const SEAT_ASK_MS = 5 * 60_000;
-/** A seat with no present key of its person's (0174): it cannot ask your computers in your name (0467). */
-const SEAT_NO_PRESENT_KEY = 'This browser has no key of yours to confirm with, so your other devices cannot be asked from here. Sign in here again from the Kuraa app.';
-/** A seat no computer of its person's is connected to now (0467). */
-const SEAT_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
 /** Why nothing is added or opened while a hub closes (0613 M7). */
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 
@@ -483,8 +464,6 @@ export class Hub {
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
   private yoursTimer: ReturnType<typeof setInterval> | undefined;
-  /** Your identity being named as your settings say (nameIdentity): one after another. */
-  private naming: Promise<void> = Promise.resolve();
   private readonly errors = new Map<string, string>();
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
   private readonly opening = new Map<string, Promise<void>>();
@@ -494,8 +473,6 @@ export class Hub {
   readonly token: string;
   private rootDir: string;
   private readonly registry: string;
-  /** WebSockets handed to workspaces, and those waiting for theirs to open: closed with the hub (the server does not track them). */
-  private readonly sockets = new Set<import('node:net').Socket>();
   /** Closing: no WebSocket handed on from now on, nor a workspace added or opened (0613 M7). */
   private closing = false;
   /** Says stop to the joins and copies under way as the hub closes (0613 M7). */
@@ -539,44 +516,42 @@ export class Hub {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
-    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.renderPages) }) : null;
+    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.components.renderPages) }) : null;
     this.budget = o.budget ?? new DeviceBudget();
     this.memory = o.memory ?? new DeviceMemory();
     // Memory looked at by the host itself where no app says it is short (0401).
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
+    this.yourWorkspaces = new HubYours({
+      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joiningWorkspaces, signal: this.stopping.signal,
+      entries: () => this.entries, you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(),
+      opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.sourceOf(e), copyHere: (w, name, copy) => this.copyHere(w, name, copy),
+      copyFromDevices: (...a) => this.copyFromDevices(...a), log: (m) => this.log(m),
+    });
+    this.passing = new HubPass({
+      o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.errors,
+      entries: () => this.entries, openingWait: (id) => this.openingWait(id), closing: () => this.closing,
+    });
+    this.person = new HubPerson({
+      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
+      peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
+    });
+    this.components = new HubComponents({
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
+    });
+    this.device = new DeviceSettings({
+      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
+    });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = o.server ? null : this.platform.get('keyStore');
     if (keyStore) useKeyStore(keyStore, (m) => this.log(m));
     // Under a device's app, the identity's key is kept in its key store, or nowhere (0454); a host with no app, in its file.
     if (!o.server) identityUnderApp(!!o.platform);
-    this.notices = new Notices({
-      features: o.hosts?.features ?? [],
-      manifests: o.hosts?.manifests ?? [],
-      // A device's feature (0417 §10) where this device has it on, any other where it is here. Not a server's: whose
-      // they are is its people's, each told on their own devices.
-      on: (id) => !this.o.server && this.runsHere(id),
-      platform: this.platform,
-      // Whose they are (0479): a click opens them as their person's, and signing out clears theirs alone.
-      person: () => this.personWord,
-      you: async () => (this.you ? this.you.read() : null),
-      tellPages: (ws, feature, message) => {
-        const changes = this.hosts.get(ws)?.host.changes;
-        if (!changes?.size) return false;
-        changes.feature(feature, message);
-        return true;
-      },
-      log: (m) => this.log(m),
+    this.services = new DeviceServices({
+      o, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
+      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
-    // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
-    // while saving battery, not while offline. Not a server's (its notices are its people's).
-    if (!o.server) {
-      this.syncClock = paced(() => this.lookForSyncTrouble(), () => {
-        const b = this.budget.budget();
-        return !b.online ? null : b.battery === 'save' ? 30 * 60_000 : 10 * 60_000;
-      }, 10 * 60_000);
-      this.budget.onBudget(() => this.syncClock?.again());
-    }
+    this.notices = this.services.notices;
     this.budget.setChoices(this.saveChoices());
     // Said in the log as it changes: what the host does on its own is paced by it.
     this.budget.onBudget((b) => {
@@ -594,127 +569,33 @@ export class Hub {
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
 
+  /** Your workspaces as it holds and offers them (hub-yours.ts), and a seat's asks for them. */
+  private readonly yourWorkspaces: HubYours;
+
+  /** What it hands its workspaces' hosts (hub-pass.ts): requests and WebSockets, in this process. */
+  private readonly passing: HubPass;
+
+  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
+  private readonly person: HubPerson;
+
+  /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making. */
+  private readonly components: HubComponents;
+
+  /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots. */
+  private readonly device: DeviceSettings;
+
+  /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
+  private readonly services: DeviceServices;
+
   /**
    * What the person may want to hear of while Kuraa is not in front (0391), told to the features listening (0628: the
    * System notifications component), which decide what becomes a notification.
    */
   readonly notices: Notices;
 
-  private syncClock: Paced | null = null;
-
-  /** Every open workspace's sync as it stands, told to the notices' listeners (0391, 0628), where any listens. */
-  private async lookForSyncTrouble(): Promise<void> {
-    if (!this.notices.listening) return;
-    const names = new Map(this.list().map((w) => [w.id, w.name]));
-    const workspaces: { id: string; name: string; trouble: ReturnType<typeof troubleOf> }[] = [];
-    for (const [id, running] of this.hosts) {
-      const h = running.host;
-      const status = h.peers ? await h.peers.status().catch(() => null) : null;
-      const errors: string[] = [];
-      for (const t of (await h.backups?.list().catch(() => [])) ?? []) if (t.error) errors.push(t.error);
-      workspaces.push({ id, name: names.get(id) ?? '', trouble: troubleOf(status, errors) });
-    }
-    await this.notices.tell({ kind: 'sync', workspaces });
-  }
-
-  /**
-   * Where the hub kept what it gave the system's search, before that was a component's (0629: the System search
-   * component keeps its own): taken away as the hub starts, and as its person leaves.
-   */
-  private get searchFile(): string {
-    return this.o.systemSearch?.file ?? join(dirname(this.registry), '.kuraa-system-search.json');
-  }
-
-  /**
-   * What the hub gave the system's search before a component did (0629): its record taken away, the System search
-   * component giving this person's anew. What the record says was given otherwise than as theirs is taken out first:
-   * from before each person's were their own (its version 1: each workspace's by its id alone), or someone else's (a
-   * folder that was theirs).
-   */
-  private async forgetOldSearch(): Promise<void> {
-    const text = await readFile(this.searchFile, 'utf8').catch(() => null);
-    if (text === null) return;
-    const index = this.platform.get('searchIndex');
-    const old = ((): { version?: unknown; owner?: unknown; workspaces?: unknown } | null => {
-      try {
-        return JSON.parse(text) as { version?: unknown };
-      } catch {
-        // Not read: nothing to take out by it.
-        return null;
-      }
-    })();
-    if (index && old && typeof old === 'object') {
-      const owner = typeof old.owner === 'string' ? old.owner : FIRST;
-      if (old.version === 1 && old.workspaces && typeof old.workspaces === 'object') for (const id of Object.keys(old.workspaces)) await index.forget(id);
-      else if (old.version === 2 && owner !== this.searchOwner) await index.clear(personTag(owner));
-    }
-    await rm(this.searchFile, { force: true });
-  }
-
-  /** Whose the documents given to the system's search are: this hub's person's folder (0402, 0479). */
-  private get searchOwner(): string {
-    return this.o.people?.folder ?? this.o.systemSearch?.owner ?? FIRST;
-  }
-
-  /** Whose what this hub gives the device's own services is, as they are told (0479): its person's word. */
-  private get personWord(): string {
-    return personTag(this.searchOwner);
-  }
-
-  /**
-   * One of the device's own services for the host's side, as a feature's person part is given it (0629): the system's
-   * search, its person's alone (each document given as theirs, 0479), to a feature loaded here (a person's part runs
-   * only while it is on for its person); null where the device's app offers none, on a server, or for any other.
-   */
-  private devicePlatform(name: string, feature: string): SearchIndexService | null {
-    const index = name === 'searchIndex' && !this.o.server ? this.platform.get('searchIndex') : null;
-    if (!index || !this.runsHere(feature)) return null;
-    const person = this.personWord;
-    return {
-      put: (items) => index.put(items.map((item) => ({ ...item, person }))),
-      remove: (workspace, paths) => index.remove(workspace, paths, person),
-      forget: (workspace) => index.forget(workspace, person),
-      clear: () => index.clear(person),
-    };
-  }
-
-  /** Where this device can be woken (0400), once registered with the app's wake relay: told in every workspace's hellos. */
-  private wakeAt: { relay: string; token: string } | null = null;
-  private wakeTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /**
-   * Registered with the app's wake relay (0400), where the app offers waking by push (a phone): the wake token told to
-   * the devices of every workspace, in their hellos. Tried again in half an hour where it could not be (offline, the
-   * relay down). Never a server's.
-   */
-  private startWake(): void {
-    const wake = this.platform.get('wake');
-    if (!wake || this.o.server) return;
-    const attempt = async () => {
-      const reg = await wake.registration();
-      if (!reg) return;
-      const relay = reg.relay.replace(/\/+$/, '');
-      const res = await fetch(`${relay}/push/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: reg.device, sandbox: reg.sandbox }), signal: AbortSignal.timeout(20_000) });
-      const said = (await res.json().catch(() => ({}))) as { token?: unknown };
-      if (!res.ok || typeof said.token !== 'string') throw new Error(`the wake relay said ${res.status}`);
-      this.wakeAt = { relay, token: said.token };
-      for (const h of this.hosts.values()) h.host.peers?.node.sayWake(this.wakeAt);
-      this.log('woken by push from now on (0400)');
-    };
-    const tryIt = (): void => {
-      void attempt().catch((e: Error) => {
-        this.log(`not woken by push for now: ${e.message}`);
-        if (this.closing) return;
-        this.wakeTimer = setTimeout(tryIt, 30 * 60_000);
-        this.wakeTimer.unref?.();
-      });
-    };
-    tryIt();
-  }
-
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
-    void this.notices.tell({ kind: 'said', workspace: null, notice: n as Notice }).catch((e: Error) => this.log(`a notice could not be said: ${e.message}`));
+    this.services.notice(n);
   }
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */
@@ -796,7 +677,7 @@ export class Hub {
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(dirname(homePersonFile())).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     // The environments loaded, so that a setting naming one no longer there is passed over.
-    if (this.o.settings || this.renderPage) await this.loadComponents();
+    if (this.o.settings || this.renderPage) await this.components.loadComponents();
     if (this.o.folder) {
       const name = basename(this.root);
       this.entries = [{ id: slugOf(name), name, dir: this.root, added: new Date().toISOString() }];
@@ -813,8 +694,8 @@ export class Hub {
       if (this.o.server) await this.o.server.start();
       else this.entries.map((e) => this.open(e));
     }
-    if (!this.o.server) void this.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
-    this.startWake();
+    if (!this.o.server) void this.services.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
+    this.services.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const seatYou = this.o.you?.seat;
     if (this.o.you && seatYou && !this.o.server) {
@@ -838,7 +719,7 @@ export class Hub {
     } else if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         // A seat of yours asking for your workspaces (0467): answered by this computer, which can open their list.
-        dir: this.o.you.dir, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.answerSeat(asker, ask) }), types: this.o.hosts?.types ?? standardTypes,
+        dir: this.o.you.dir, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerSeat(asker, ask) }), types: this.o.hosts?.types ?? standardTypes,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
@@ -856,7 +737,7 @@ export class Hub {
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
           // Your name, changed here or on another computer of yours: your identity's too (0292).
-          this.nameIdentity();
+          this.person.nameIdentity();
           // Opened, or changed: it says again what this computer holds, where it does not (0376); a workspace made before
           // then, open before your settings were, syncing first (0588).
           void this.syncAllMadeBefore().then(() => this.yours?.note());
@@ -868,7 +749,7 @@ export class Hub {
       this.settingsKeys = new SettingsKeys({
         store: () => (you.host ? you : null),
         signing: () => this.keys.signingKey(),
-        mine: () => this.yourKeysNow(),
+        mine: () => this.person.yourKeysNow(),
         person: this.personFile,
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {
@@ -886,14 +767,14 @@ export class Hub {
           return p === null ? null : (p ?? (await this.keys.readPerson()));
         },
         personFile: this.personFile,
-        held: () => this.heldHere(),
+        held: () => this.yourWorkspaces.heldHere(),
         // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
         backupOn: async () => {
           const chosen = (await you.read().catch(() => null))?.personFeatures ?? {};
           return (kind: string) => chosen[kind.split('.')[0]!] !== false;
         },
-        heldIds: () => this.heldWorkspaceIds(),
-        computers: () => this.yourComputers(),
+        heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
+        computers: () => this.person.yourComputers(),
         deleted: (id) => this.deletedElsewhere(id),
         log: (m) => this.log(m),
       });
@@ -916,14 +797,14 @@ export class Hub {
       // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
       this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
       this.yoursTimer.unref?.();
-      void this.you.start().then(() => this.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
+      void this.you.start().then(() => this.person.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
     }
     // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
     // Or your identity's key lent by the server keeping it, for your account's password (0611).
     this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res)), this.opaque).catch((err: Error) => {
       if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     }));
-    this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));
+    this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
       this.server!.once('error', reject);
       this.server!.listen(this.o.port ?? 0, this.o.host ?? '127.0.0.1', () => resolveListen());
@@ -1072,7 +953,7 @@ export class Hub {
     const server = this.o.server ? { person: null } : {};
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { personFile: this.personFile, wake: () => this.wakeAt, personMade: () => void this.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    const fromHub = { personFile: this.personFile, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -1085,132 +966,54 @@ export class Hub {
     return this.o.settings?.current.deviceName ?? this.o.deviceName;
   }
 
-  /**
-   * This device's name (0332): as its person gave it, and whether they have (else what its workspaces call it, from the
-   * computer's name, and suggestions are the page's to make).
-   */
-  async deviceName(): Promise<{ name: string; chosen: boolean }> {
-    const chosen = this.o.settings?.current.deviceName ?? null;
-    if (chosen) return { name: chosen, chosen: true };
-    const node = [...this.hosts.values()].map((h) => h.host.peers?.node).find(Boolean);
-    return { name: node?.name ?? unnamedDevice(), chosen: false };
+  /** This device's name (0332), and whether its person gave it (hub-device-settings.ts). */
+  deviceName(): Promise<{ name: string; chosen: boolean }> {
+    return this.device.deviceName();
   }
 
-  /**
-   * Name this device (0332): kept in the settings, and taken at once by every workspace open (and your settings'),
-   * each telling its devices; those closed take it as they open.
-   */
-  async setDeviceName(given: string): Promise<{ name: string; chosen: boolean }> {
-    if (!this.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
-    const name = deviceLabel(given);
-    if (!name) throw new HttpError(400, 'A device needs a name');
-    const store = this.o.settings;
-    await this.serial(() => store.save({ ...store.saved, deviceName: name }));
-    const nodes = [...this.hosts.entries()].map(([id, h]) => [id, h.host.peers] as const);
-    await Promise.all([...nodes, ['your settings', this.you?.peers() ?? null] as const].map(async ([id, peers]) => {
-      if (!peers || peers.node.name === name) return;
-      await peers.rename(name).catch((e: Error) => this.log(`[${id}] could not take this device's new name: ${e.message}`));
-    }));
-    return { name, chosen: true };
+  /** Name this device (0332), in every workspace open. */
+  setDeviceName(given: string): Promise<{ name: string; chosen: boolean }> {
+    return this.device.setDeviceName(given);
   }
 
-  /** What this device saves (0389): its person's choices, each when the system asks (the default), always, or never. */
+  /** What this device saves (0389). */
   saveChoices(): SaveChoices {
-    const s = this.o.settings?.current;
-    return { saveBattery: s?.saveBattery ?? DEFAULT_SAVE_CHOICES.saveBattery, saveData: s?.saveData ?? DEFAULT_SAVE_CHOICES.saveData };
+    return this.device.saveChoices();
   }
 
-  /** Change what this device saves (0389): kept at once, nothing opened again. */
-  async setSaveChoices(given: unknown): Promise<SaveChoices> {
-    if (!this.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
-    const parsed = z.object({ saveBattery: z.enum(SAVE_CHOICES).optional(), saveData: z.enum(SAVE_CHOICES).optional() }, { error: 'What this device saves (saveBattery, saveData)' }).safeParse(given);
-    if (!parsed.success) throw new HttpError(400, 'Save battery and Save data are each system, always or never.');
-    const store = this.o.settings;
-    await this.serial(() => store.save({ ...store.saved, ...parsed.data }));
-    this.budget.setChoices(this.saveChoices());
-    return this.saveChoices();
+  /** Change what this device saves (0389). */
+  setSaveChoices(given: unknown): Promise<SaveChoices> {
+    return this.device.setSaveChoices(given);
   }
 
-  /**
-   * How each person's and device's feature stands with no workspace open (0417 §10): what the page runs, with none
-   * open, of those on for you or for this device. Made once for the components the hub has, again as they change.
-   */
+  /** How each person's and device's feature stands with no workspace open (0417 §10). */
   scopedFeatures(): FeatureStatus[] {
-    const key = [this.o.hosts?.features, this.o.hosts?.manifests] as const;
-    const was = this.scoped;
-    if (was && was.key[0] === key[0] && was.key[1] === key[1]) return was.list;
-    let list: FeatureStatus[] = [];
-    try {
-      list = HostFeatures.scoped(this.o.hosts?.features ?? [], this.o.hosts?.manifests ?? [], (m) => this.log(m));
-    } catch (e) {
-      this.log(`could not say how the features for you and this device stand: ${(e as Error).message}`);
-    }
-    this.scoped = { key, list };
-    return list;
+    return this.device.scopedFeatures();
   }
-  private scoped: { key: readonly [unknown, unknown]; list: FeatureStatus[] } | undefined;
 
-  /**
-   * The device's features as switched on or off here (0417 §10: Settings › Host), by id; null where the hub
-   * keeps no settings of its own (the page then keeps them).
-   */
+  /** The device's features as switched on or off here (0417 §10); null where the hub keeps no settings of its own. */
   deviceFeatures(): Record<string, boolean> | null {
-    return this.o.settings ? { ...this.o.settings.current.deviceFeatures } : null;
+    return this.device.deviceFeatures();
   }
 
-  /** What the device chose for its slots here (0417 §7: Settings › Host); null where the hub keeps no settings of its own. */
+  /** What the device chose for its slots here (0417 §7); null where the hub keeps no settings of its own. */
   deviceSlots(): Record<string, string> | null {
-    return this.o.settings ? { ...this.o.settings.current.deviceSlots } : null;
+    return this.device.deviceSlots();
   }
 
-  /** Choose what one of the device's slots takes here (0417 §7), or (null) Kuraa's own again: kept at once. */
-  async setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
-    const store = this.o.settings;
-    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
-    if (!isDeviceSlot(slot)) throw new HttpError(400, `"${slot}" is not one of a device's slots`);
-    const next = { ...store.saved.deviceSlots };
-    if (chosen === null) delete next[slot];
-    else next[slot] = chosen;
-    await this.serial(() => store.save({ ...store.saved, deviceSlots: next }));
-    return this.deviceSlots() ?? {};
+  /** Choose what one of the device's slots takes here (0417 §7). */
+  setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
+    return this.device.setDeviceSlot(slot, chosen);
   }
 
-  /** Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one not here. */
+  /** Whether one of the device's features is on here. */
   deviceFeatureOn(id: string): boolean {
-    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');
-    if (!f) return false;
-    return this.o.settings?.current.deviceFeatures[id] ?? f.onByDefault === true;
+    return this.device.deviceFeatureOn(id);
   }
 
-  /**
-   * Whether a feature's contributions to what runs code are read here (0427 §6): a device's as switched here, any
-   * other's where it is loaded.
-   */
-  private runsHere(id: string): boolean {
-    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id);
-    return !!f && (f.scope !== 'device' || this.deviceFeatureOn(id));
-  }
-
-  /**
-   * Switch one of the device's features on or off here (0417 §10): kept at once. Nothing is opened again, but for one
-   * whose host half gives what runs code (0427 §6: an engine, an environment, a tool, a renderer): every workspace, as
-   * the runner takes them as it starts.
-   */
-  async setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
-    const store = this.o.settings;
-    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
-    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id);
-    if (!f) throw new HttpError(404, `No feature "${id}" here`);
-    if (f.scope !== 'device') throw new HttpError(409, `${f.label} is not switched on for a device`);
-    // Said only where it differs from the feature's default, as a workspace's file says it (0087).
-    const next = { ...store.saved.deviceFeatures };
-    if (on === (f.onByDefault === true)) delete next[id];
-    else next[id] = on;
-    const runs = (this.o.hosts?.features ?? []).some((x) => x.id === id && (x.contributes ?? []).some((c) => CODE_POINTS.some((p) => p.point.id === c.point.id)));
-    await this.serial(async () => {
-      if ((await store.save({ ...store.saved, deviceFeatures: next })) && runs) await this.reconfigure();
-    });
-    return this.deviceFeatures() ?? {};
+  /** Switch one of the device's features on or off here (0417 §10). */
+  setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
+    return this.device.setDeviceFeature(id, on);
   }
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
@@ -1219,36 +1022,12 @@ export class Hub {
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
     const base = { ...this.o.hosts, personFile: this.personFile, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
-    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
+    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
   }
 
-  /** The engines and environments loaded: a setting naming another is passed over. */
-  private loaded: { engines: string[]; environments: string[] } | undefined;
-  /** What the renderers loaded give the render page (0426 H7), in the order they were loaded. */
-  private renderPages: RendererPage[] = [];
-
-  /**
-   * What runs code here (0427 §6: what the features on for the device contribute); null, saying why in the log, where
-   * it cannot be read.
-   */
-  private async loadComponents(): Promise<RunProviders | null> {
-    try {
-      const c = runProviders(this.o.hosts?.features, this.o.hosts?.manifests, { on: (id) => this.runsHere(id) });
-      this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
-      this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
-      return c;
-    } catch (e) {
-      this.log(`could not read what runs code here: ${(e as Error).message}`);
-      return null;
-    }
-  }
-
-  /** Your identity changed (made, imported, a key revoked): every workspace that syncs says so to its other devices now. */
-  private async personChanged(): Promise<void> {
-    await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
-    await this.you?.personChanged().catch((e: Error) => this.log(`your settings: ${e.message}`));
-    // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.
+  /** A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known. */
+  private rootFollowsPerson(): void {
     if (!this.o.folder && typeof this.o.defaultRoot === 'function') {
       const root = this.rootFor();
       if (root !== this.rootDir) {
@@ -1256,159 +1035,6 @@ export class Hub {
         this.log(`new workspaces now go in ${root}`);
       }
     }
-    // Whose this hub is, named or made (0479, step 5): the app's windows and menus say the name.
-    this.o.people?.named?.();
-  }
-
-  /**
-   * Your identity named as your settings name you (0292): where they differ, the identity kept here takes the
-   * settings' name, and every workspace says it again, so People, comments and history show the name you chose.
-   * One at a time; nothing where no name is set or no identity is kept here.
-   */
-  private nameIdentity(): void {
-    this.naming = this.naming.then(async () => {
-      // Only read here (0582): the process keeping your settings names your identity.
-      if (!this.you?.host) return;
-      const name = (await this.you?.read())?.name?.trim();
-      if (!name) return;
-      const before = await this.keys.readPerson();
-      if (!before || before.name === name) return;
-      await this.keys.renamePerson(name);
-      this.log(`your identity is now named ${name}`);
-      await this.personChanged();
-    }).catch((e: Error) => this.log(`could not name your identity as your settings do: ${e.message}`));
-  }
-
-  /**
-   * Who acts for this hub's person across their workspaces (0613 2G: PersonScope): in every workspace here and your
-   * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
-   */
-  private readonly personScope: PersonScope = {
-    personChanged: () => this.personChanged(),
-    knownKeys: (id) => this.knownKeys(id),
-    keysSeen: (id) => this.keysSeen(id),
-    secretsAnew: (key, except) => this.secretsAnew(key, except),
-    nameKey: (...a) => this.nameKey(...a),
-    recovered: () => this.recoveredHere(),
-    lostKey: (r) => this.lostKey(r),
-    settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
-    comeBack: () => this.comeBack(),
-    youSource: async () => (await this.you?.source()) ?? null,
-    youJoin: async (src) => this.you?.join(src),
-    deviceName: async () => (await this.deviceName()).name,
-  };
-
-  /**
-   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, but whose identity it
-   * is, this hub's PersonScope, and its log, as each workspace's host has them.
-   */
-  private personHere(): PersonHere {
-    return {
-      options: {
-        managePerson: true,
-        personFile: this.personFile,
-        peers: this.peerOptions(),
-        // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
-        // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
-        ...(this.opaque ? { opaque: this.opaque } : {}),
-      },
-      person: this.personScope,
-      log: (m: string) => this.log(m),
-    };
-  }
-
-  /** The signing keys any of this hub's workspaces knows to be this identity's. */
-  private async knownKeys(id: string): Promise<string[]> {
-    const all = await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map(async (h) =>
-      (await h.host.peers?.node.identity.people().catch(() => []) ?? []).find((p) => p.key === id)?.keys ?? []));
-    return [...new Set(all.flat())];
-  }
-
-  /** The running hosts that may sync: every workspace's, and your settings' store's. */
-  private allHosts(): Host[] {
-    return [...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host);
-  }
-
-  /**
-   * Your computers as this one knows them (0464), for which of them a workspace of yours is offered from: this one's
-   * signing key, those your identity removed (here, or as any workspace here says), and when your workspaces here last
-   * saw each. Null without your identity here.
-   */
-  private async yourComputers(): Promise<ComputersKnown | null> {
-    const o = this.peerOptions();
-    const person = o.person === null ? null : (o.person ?? (await this.keys.readPerson()));
-    if (!person) return null;
-    const node = this.you?.host?.host.peers?.node;
-    const self = node ? (await node.signingKeyNow()).publicKey.toString('hex') : undefined;
-    const about = await this.keysSeen(person.id);
-    const revoked = await revokedKeys(o.revokedFile ?? revokedFile(this.personFile)).catch(() => []);
-    return {
-      now: Date.now(),
-      self,
-      cut: new Set([...about.cut, ...revoked.map((r) => r.key)]),
-      seen: new Map(about.keys.map((k) => [k.key, k.seen])),
-    };
-  }
-
-  /**
-   * Your signing keys now (0454: whom your settings key is sealed to): this computer's, and those your workspaces know
-   * your identity vouched for, but those revoked or cut, and those a server holds (a seat's). Null without your identity.
-   */
-  private async yourKeysNow(): Promise<Set<string> | null> {
-    const given = this.peerOptions().person;
-    const p = given === null ? null : (given ?? (await this.keys.readPerson()));
-    if (!p) return null;
-    const seen = await this.keysSeen(p.id);
-    const out = new Set([...(await this.knownKeys(p.id)), (await this.keys.signingKey()).publicKey.toString('hex')]);
-    for (const k of seen.keys) if (k.held) out.delete(k.key);
-    for (const k of seen.cut) out.delete(k);
-    for (const r of await this.keys.revokedKeys()) out.delete(r.key);
-    return out;
-  }
-
-  /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
-  private async keysSeen(id: string): Promise<KeysKnown> {
-    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(() => null)) ?? { keys: [], cut: [] })));
-  }
-
-  /**
-   * The secret made anew in each workspace where a device that signs with `key` is (0433: one removed that may be in
-   * someone else's hands), and in your settings' store; `except`, one that made it already.
-   */
-  private async secretsAnew(key: string, except?: unknown): Promise<void> {
-    await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
-  }
-
-  /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
-  private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<number> {
-    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, proof).catch((e: Error) => (this.log(`a key's name: ${e.message}`), false)) ?? false));
-    return said.filter(Boolean).length;
-  }
-
-  /**
-   * Your identity recovered here (0454: a recovery's clean-up): each server of yours told its log now, as it checks who
-   * asks, so the key the recovery replaced is refused there from then on, not only once you next use it.
-   */
-  private async recoveredHere(): Promise<void> {
-    const r = await this.servers?.tellAll();
-    if (r?.missed.length) this.log(`your servers not reached to tell them of your recovery: ${r.missed.join(', ')} (told the next time you use each)`);
-  }
-
-  /**
-   * A key revoked as lost or stolen, said in one of the workspaces here (0454): said in each of them, where this device
-   * is that person's, and each one's secret made anew where a device signs with the key. Your settings' key is made
-   * anew by the device that removed it (settingsKeyAnew), not by each that hears of it.
-   */
-  private lostSaid = new Set<string>();
-  private async lostKey(r: import('./peers/records.js').MemberRecord): Promise<void> {
-    if (this.lostSaid.has(r.subject)) return;
-    this.lostSaid.add(r.subject);
-    await Promise.all(this.allHosts().map((h) => h.peers?.lostHere(r).catch((e: Error) => this.log(`a device lost: ${e.message}`))));
-  }
-
-  /** Every workspace's syncing started again, and your settings' store's, as this device now signs (0433: signed in again). */
-  private async comeBack(): Promise<void> {
-    await Promise.all(this.allHosts().map((h) => h.comeBack().catch((e: Error) => this.log(`syncing again: ${e.message}`))));
   }
 
   /**
@@ -1490,14 +1116,14 @@ export class Hub {
         ...(this.owner && !this.o.server ? {
           otherStyles: otherStylesOver(this.here, e.id, { host: () => this.you?.host?.host ?? null, kept: () => this.you?.told() }),
           workspacesHere: this.here,
-          devicePlatform: (name: string, feature: string) => this.devicePlatform(name, feature),
+          devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
         } : {}),
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         // A seat's person's credentials on their computers, by name (0539): said not here, none opened.
         ...(this.o.you?.seat ? { seatSees: async () => (await this.you?.seen()) ?? null } : {}),
         // Your identity's acts in every workspace here and your settings' store (0613 2G).
-        person: this.personScope,
+        person: this.person.personScope,
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         // Shared only where your settings are kept, not read (0582): sealing one in changes them.
         youCredentials: () => (this.o.you?.seat || !this.you?.host ? null : this.you),
@@ -1513,7 +1139,7 @@ export class Hub {
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told.
       this.hosts.set(e.id, h);
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
-      if (this.wakeAt) h.host.peers?.node.sayWake(this.wakeAt);
+      if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       this.errors.delete(e.id);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
@@ -2017,197 +1643,24 @@ export class Hub {
     };
   }
 
-  /**
-   * The workspaces this computer holds that sync, as your other computers are told of them (0376): each as its
-   * device here knows it, and whether its policy has you in it (out only where it has a policy that does not).
-   */
-  private async heldHere(): Promise<HeldHere[]> {
-    const out: HeldHere[] = [];
-    for (const e of [...this.entries]) {
-      try {
-        const src = await this.sourceOf(e);
-        const node = this.hosts.get(e.id)?.host.peers?.node;
-        if (!src || !node) continue;
-        const { policy, me } = await node.policy();
-        const signer = (await node.signingKeyNow()).publicKey.toString('hex');
-        out.push({ workspace: src.workspace, name: e.name, key: src.from.key, device: src.from.name, signer, inside: !policy.founded || (!!me && !!policy.role(me)) });
-      } catch (err) {
-        this.log(`[${e.id}] not listed for your other computers: ${(err as Error).message}`);
-      }
-    }
-    return out;
+  /** The workspaces you are in that a computer of yours holds and this one does not (0376; hub-yours.ts). */
+  offered(): Promise<Offered[] | null> {
+    return this.yourWorkspaces.offered();
   }
 
-  /** The workspaces you are in that a computer of yours holds and this one does not (0376); null where your settings are not kept here. */
-  async offered(): Promise<Offered[] | null> {
-    await this.opened();
-    // One being copied or joined here already is not offered again: it is listed as opening.
-    return (await this.yours?.offered())?.filter((w) => !this.joiningWorkspaces.has(w.id)) ?? null;
+  /** What is offered here, with how far this computer has heard from your others (0461). */
+  yoursNow(): Promise<YoursNow | null> {
+    return this.yourWorkspaces.yoursNow();
   }
 
-  /**
-   * What is offered here (offered), with how far this computer has heard from your others (0461): whether your
-   * settings are still being brought from one of them, and each of them by name, connected now or when last. So a
-   * list that lacks a workspace can say why it may: not heard from where it is. Null where your settings are not kept
-   * here and none are on their way.
-   */
-  async yoursNow(): Promise<YoursNow | null> {
-    const arriving = !!this.you?.arriving;
-    const workspaces = this.o.you?.seat ? await this.seatOffers() : await this.offered();
-    if (!workspaces) return arriving ? { workspaces: [], arriving, computers: [] } : null;
-    const status = await this.you?.peers()?.status().catch(() => null);
-    const computers = (status?.devices ?? [])
-      .filter((d) => !d.thisComputer && !d.server)
-      .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
-    if (!this.o.you?.seat) return { workspaces, arriving, computers };
-    // A seat (0467): the list comes only by asking your computers, as you confirm with your passkey.
-    return { workspaces, arriving, computers, ask: !this.o.peers?.present ? 'no-key' : this.seatAnswered ? 'asked' : 'ask' };
+  /** On a seat (0467): your computers connected to it asked for your workspaces, confirmed in your browser first. */
+  seatAskYours(): Promise<YoursNow | null> {
+    return this.yourWorkspaces.seatAskYours();
   }
 
-  /** The workspaces this hub holds, by their own ids (shared or not). */
-  private async heldWorkspaceIds(): Promise<Set<string>> {
-    const ids = await Promise.all(this.entries.map((e) => (existsSync(e.dir) ? repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null)));
-    return new Set(ids.filter((id): id is string => !!id));
-  }
-
-  /** On a seat (0467): your workspaces as your computers last answered it, asked from your browser; null: not asked since it started. */
-  private seatAnswered: SeatOffered[] | null = null;
-
-  /** On a seat (0467): those your computers answered with that it does not hold now, nor is copying; none before it asks. */
-  private async seatOffers(): Promise<Offered[]> {
-    await this.opened();
-    const held = await this.heldWorkspaceIds();
-    return (this.seatAnswered ?? []).filter((w) => !held.has(w.id) && !this.joiningWorkspaces.has(w.id));
-  }
-
-  /**
-   * On a seat (0467): your computers connected to it through your settings asked for your workspaces, each that answers
-   * adding those it knows of; confirmed in your browser first, with your passkey (what is asked, said in `what`).
-   */
-  async seatAskYours(): Promise<YoursNow | null> {
-    if (!this.o.you?.seat) throw new HttpError(404, 'Only a browser signed in to a server asks your other devices for your workspaces: here they are listed already');
-    await this.opened();
-    const answers = await this.askYourComputers('list', null, 'Ask your other devices which workspaces they have');
-    const all = new Map<string, SeatOffered>();
-    for (const a of answers) {
-      for (const w of readSeatOffered(a) ?? []) {
-        const had = all.get(w.id);
-        all.set(w.id, had ? { ...had, on: [...new Set([...had.on, ...w.on])] } : w);
-      }
-    }
-    this.seatAnswered = [...all.values()].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
-    return this.yoursNow();
-  }
-
-  /**
-   * Ask your computers connected to this seat through your settings (0467), signed by your present key in your browser
-   * once you confirm there: what each that answered said. None answering: why, as an HttpError.
-   */
-  private async askYourComputers(op: YoursAsk['op'], workspace: string | null, what: string): Promise<unknown[]> {
-    const signer = this.o.peers?.present?.signer;
-    if (!signer) throw new HttpError(409, SEAT_NO_PRESENT_KEY);
-    const peers = this.you?.peers();
-    if (!peers) throw new HttpError(409, 'Your settings have not reached this server yet, so your other devices cannot be asked. Open Kuraa on one of them, then try again.');
-    const links = [...peers.node.links.values()].filter((l) => l.accepted);
-    if (!links.length) throw new HttpError(409, SEAT_NONE_CONNECTED);
-    const held = [...(await this.heldWorkspaceIds())];
-    const at = Date.now();
-    const nonce = yoursNonce();
-    const message = yoursAskMessage(peers.node.myKey, { op, workspace, at, nonce });
-    let signed: { key: string; signature: string };
-    try {
-      signed = await signer.sign(() => message, what);
-    } catch (e) {
-      throw new HttpError(409, (e as Error).message);
-    }
-    const ask: YoursAsk = { op, workspace, held, at, nonce, ...signed };
-    const settled = await Promise.allSettled(links.map((l) => peers.yours.ask(l, ask)));
-    const answered = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
-    if (answered.length) return answered;
-    const why = [...new Set(settled.map((s) => (s.status === 'rejected' ? (s.reason as Error).message : '')).filter((w) => w && w !== NOT_A_COMPUTER))];
-    throw new HttpError(409, why.length ? `None of your other devices could answer: ${why.join('; ')}` : SEAT_NONE_CONNECTED);
-  }
-
-  /**
-   * On a seat (0467): one of the workspaces your computers answered with, copied here from those that hold it, as any
-   * device of yours copies one (0376); what it is copied by asked of them, confirmed in your browser first.
-   */
-  private async seatOpenYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
-    this.mayAdd();
-    await this.opened();
-    const offer = (await this.seatOffers()).find((w) => w.id === workspace);
-    if (!offer) throw new HttpError(404, 'That workspace is not among those your other devices answered with, or is here already: ask them again');
-    // Opened in your browser (0583), its entry given with the ask: else your computers asked for it, as you confirm.
-    const opened = given === undefined ? null : readSeatEntry(given, workspace);
-    if (given !== undefined && !opened) throw new HttpError(400, 'That is not what the workspace is copied by');
-    const answers = opened ? [] : await this.askYourComputers('entry', workspace, `Copy “${offer.name}” here from your other devices`);
-    const entry = opened ?? answers.map((a) => readSeatEntry(a, workspace)).find((e): e is SeatEntry => !!e);
-    if (!entry) throw new HttpError(409, 'None of your other devices said how to copy that workspace: ask them again');
-    return this.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: await this.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell) }));
-  }
-
-  /** Asks of seats answered here lately (0467), by nonce, with when: each answered once. */
-  private readonly seatAsks = new Map<string, number>();
-  /** When this hub started: an ask dated before may have been answered before it started again (0473, L7). */
-  private readonly askedAfter = Date.now();
-
-  /**
-   * A seat of yours asking this computer for your workspaces (0467). Answered only where the asking device is yours, the
-   * ask is signed for that device, lately, by a key your identity vouched for and no server holds (a present key, which
-   * only your browser has: 0174), and not answered before: so a server cannot ask in your name. Its answer: the names
-   * (list), or one workspace's entry; why not, thrown.
-   */
-  private async answerSeat(asker: string, ask: YoursAsk): Promise<unknown> {
-    const identity = this.you?.peers()?.node.identity;
-    const p = this.peerOptions().person;
-    const me = p === null ? null : (p ?? (await this.keys.readPerson()));
-    if (!identity || !me || !this.yours) throw new Error('this computer does not keep your list of workspaces');
-    if ((await identity.personOf(asker))?.key !== me.id) throw new Error('the asking device is not one of yours');
-    if ((await identity.personOf(ask.key))?.key !== me.id || (await identity.isHeld(ask.key))) throw new Error('it was not confirmed with a key only you hold');
-    const now = Date.now();
-    if (Math.abs(now - ask.at) > SEAT_ASK_MS) throw new Error('it was asked too long ago: ask again');
-    if (!hcrypto.verify(yoursAskMessage(asker, ask), Buffer.from(ask.signature, 'hex'), Buffer.from(ask.key, 'hex'))) throw new Error('its signature is not that key’s');
-    for (const [n, at] of this.seatAsks) if (at < now - 2 * SEAT_ASK_MS) this.seatAsks.delete(n);
-    if (this.seatAsks.has(ask.nonce)) throw new Error('it was answered already');
-    // Those answered are kept in memory alone: one dated before this start may be one answered then, replayed.
-    if (ask.at < this.askedAfter) throw new Error('it was asked before this computer started again: ask again');
-    this.seatAsks.set(ask.nonce, now);
-    this.log(`your workspaces: ${ask.op === 'list' ? 'listed' : 'an entry given'} to a browser of yours on a server`);
-    return ask.op === 'list' ? this.yours.forSeat(ask.held) : this.yours.entryForSeat(ask.workspace!, ask.held);
-  }
-
-  /**
-   * One of them copied here (0376), from the computers of yours that hold it, the latest to say so first; where none of
-   * them answers within a while (or none holds it), from its personal backup (0445). Where it came from: a backup's
-   * address, or null (a computer of yours).
-   */
-  async openYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
-    if (this.o.you?.seat) return this.seatOpenYours(workspace, given);
-    this.mayAdd();
-    await this.opened();
-    const found = await this.yours?.source(workspace);
-    if (!found) throw new HttpError(404, 'That workspace is not on another computer of yours or in a backup of yours, or is here already');
-    const { entry, devices, backups } = found;
-    return this.copyHere(entry.workspace, entry.name, async (dir, id, tell) => {
-      if (devices) {
-        try {
-          // With a backup to fall back on, your computers are waited for a while only.
-          return { node: await this.copyFromDevices(dir, id, devices.src, devices.also, backups.length ? (this.o.yoursReachMs ?? YOURS_REACH_MS) : undefined, tell) };
-        } catch (e) {
-          if (!(e instanceof Unreached) || !backups.length) throw e;
-          this.log(`[${id}] ${e.message}: copied from its backup instead`);
-          await rm(dir, { recursive: true, force: true, maxRetries: 5 });
-        }
-      }
-      const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(entry.workspace.id) : undefined;
-      const store = this.you ?? null;
-      tell({ step: 'copying', slowNetwork: false, ...(backups[0] ? { from: shownBackup(backups[0].url) } : {}) });
-      const copied = await copyFromBackup({
-        signal: this.stopping.signal, dir, workspace: entry.workspace, backups, env: NON_INTERACTIVE, log: (m) => this.log(`[${id}] ${m}`),
-        login: (url) => backupSignIn(this.personFile, store, url), ...(this.joinName() ? { name: this.joinName() } : {}), ...(deviceKey ? { deviceKey } : {}),
-      });
-      return { backup: shownBackup(copied.from) };
-    });
+  /** One of your workspaces copied here (0376), from your computers that hold it, else from its personal backup (0445). */
+  openYours(workspace: string, given?: unknown): Promise<{ added: HubWorkspace; backup: string | null }> {
+    return this.yourWorkspaces.openYours(workspace, given);
   }
 
   /**
@@ -2389,7 +1842,7 @@ export class Hub {
     const store = this.o.settings;
     if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
     const run = this.hostOptions().run;
-    const loaded = await this.loadComponents();
+    const loaded = await this.components.loadComponents();
     const environments: SettingsView['environments'] = await Promise.all([...(loaded?.environments.values() ?? [])].map(async (e) => {
       try {
         return { id: e.id, label: e.label, ...(await e.check(run?.options?.[e.id])) };
@@ -2417,89 +1870,19 @@ export class Hub {
     };
   }
 
-  /**
-   * The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments, beside the core's:
-   * its features' (a tablet's among them), its formats' services' and what each manifest says (0474: a page part's own,
-   * the editor's emoji picker). Anyone's to see, as the app's own list is.
-   */
-  async acknowledgments(): Promise<Acknowledgment[]> {
-    const out: Acknowledgment[] = [];
-    // And its shown types' services' (0428 §6: LibreOffice's).
-    for (const [, s] of this.o.hosts?.formatServices ?? standardFormatServices) {
-      for (const a of acknowledgmentsOf(s.acknowledges, (why) => this.log(`the service ${s.label}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
-    }
-    for (const f of this.o.hosts?.features ?? []) {
-      for (const a of acknowledgmentsOf(f.acknowledges, (why) => this.log(`the feature ${f.id}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
-    }
-    for (const m of this.o.hosts?.manifests ?? []) {
-      const { id, acknowledges } = m as { id?: unknown; acknowledges?: unknown };
-      for (const a of acknowledgmentsOf(acknowledges, (why) => this.log(`the component ${String(id)}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
-    }
-    return out;
+  /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments (hub-components.ts). */
+  acknowledgments(): Promise<Acknowledgment[]> {
+    return this.components.acknowledgments();
   }
 
-  /**
-   * Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone: checked by its manifest, copied
-   * into the Components folder (not its node_modules or .git: a component brings what it needs built into it), loaded,
-   * and every workspace opened again with it. One that cannot be loaded is not added, saying why.
-   */
+  /** Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone. */
   addComponent(from: unknown): Promise<SettingsView> {
-    return this.serial(async () => {
-      this.mayOwn();
-      const dir = this.o.componentsDir;
-      if (!dir) throw new HttpError(404, 'This host has no Components folder: its components are named when it starts');
-      if (this.o.withoutComponents) throw new HttpError(409, 'Started without components from elsewhere: start it as usual to add one');
-      if (typeof from !== 'string' || !isAbsolute(from)) throw new HttpError(400, 'Which folder? Its full path');
-      let pkg: Record<string, unknown>;
-      try {
-        pkg = JSON.parse(await readFile(join(from, 'package.json'), 'utf8')) as Record<string, unknown>;
-      } catch {
-        throw new HttpError(400, `${from} is not a component: it has no package.json`);
-      }
-      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
-      if (problem) throw new HttpError(400, `${from} is not a component this host can add: ${problem}`);
-      const id = (pkg.kuraa as { id: string }).id;
-      const listed = (this.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
-      if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: remove it, and start the app again, to add another version`);
-      // Removed, but in use until the app starts again (a module once loaded stays): another version of it would be
-      // two of its ids at once, which no workspace opens with.
-      const removed = (this.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
-      if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
-      const to = join(dir, id);
-      if (existsSync(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
-      await mkdir(dir, { recursive: true });
-      await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
-      // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
-      const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.o.hosts ?? {}) });
-      const info = loaded.components[0];
-      if (!info || info.problem) {
-        await rm(to, { recursive: true, force: true });
-        throw new HttpError(400, info?.problem ?? `${from} could not be loaded`);
-      }
-      const hosts = this.o.hosts ?? {};
-      this.o.hosts = withLoaded(hosts, loaded);
-      this.log(`added the component ${info.label} (${id}) from ${from}`);
-      await this.reconfigure();
-      return this.settingsView();
-    });
+    return this.components.addComponent(from);
   }
 
-  /**
-   * Take a component out of the Components folder (0196, step 8): its folder removed now; it is in use until the app
-   * starts again (a module once loaded cannot be unloaded), and Settings says so.
-   */
+  /** Take a component out of the Components folder (0196, step 8): in use until the app starts again. */
   removeComponent(id: string): Promise<SettingsView> {
-    return this.serial(async () => {
-      this.mayOwn();
-      const c = (this.o.hosts?.components ?? []).find((x) => x.id === id && x.from === 'folder' && !x.removed);
-      if (!c || !this.o.componentsDir) throw new HttpError(404, `No component ${id} in the Components folder`);
-      const at = resolve(c.path);
-      if (dirname(at) !== resolve(this.o.componentsDir)) throw new HttpError(409, `${at} is not in the Components folder`);
-      await rm(at, { recursive: true, force: true });
-      c.removed = true;
-      this.log(`removed the component ${c.label} (${id}): gone when the app starts again`);
-      return this.settingsView();
-    });
+    return this.components.removeComponent(id);
   }
 
   /**
@@ -2751,16 +2134,16 @@ export class Hub {
     readOwnIds: () => this.readOwnIds(),
     shown: (w) => this.shown(w),
     seatServers: () => this.seatServers(),
-    heldHere: () => this.heldHere(),
-    heldWorkspaceIds: () => this.heldWorkspaceIds(),
-    seatAnswered: (list) => void (this.seatAnswered = list),
-    keysHere: () => this.keysHere(),
-    signInAgain: (line) => this.signInAgain(line),
+    heldHere: () => this.yourWorkspaces.heldHere(),
+    heldWorkspaceIds: () => this.yourWorkspaces.heldWorkspaceIds(),
+    seatAnswered: (list) => void (this.yourWorkspaces.seatAnswered = list),
+    keysHere: () => this.person.keysHere(),
+    signInAgain: (line) => this.person.signInAgain(line),
     log: (m) => this.log(m),
     gate: () => this.gate,
-    pass: (req, res, id, path) => this.pass(req, res, id, path),
-    personHere: () => this.personHere(),
-    renderPages: () => this.renderPages,
+    pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
+    personHere: () => this.person.personHere(),
+    renderPages: () => this.components.renderPages,
   };
 
   /** What a server's part is given of this hub (ServerHub). */
@@ -2795,144 +2178,15 @@ export class Hub {
     return { host: h.host, name: e.name };
   }
 
-  /** Hand a request to a workspace's host, in this process (0497): at its own path, as if it had come to its port. */
-  private pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void {
-    const h = this.hosts.get(id);
-    // Still opening (0103): handed on once the workspace has opened, or told why it could not. Its body read meanwhile
-    // and handed on whole, in a request of its own (heldRequest): under Bare (a phone's host, 0275) a request no one
-    // reads as it ends is let go of, and whoever reads it after never hears it end.
-    const opening = this.openingWait(id);
-    if (!h && opening) {
-      // Held only for whoever may ask (0613 L3): the token checked first, as the workspace's host checks it (its token
-      // is the hub's), where it asks one, its API and git; and no more held than a request may send (MAX_BODY).
-      const at = new URL(path, 'http://hub').pathname;
-      const git = at === '/git' || at.startsWith('/git/');
-      if (req.method !== 'OPTIONS' && (git || at.startsWith('/api/')) && !sameToken(tokenOf(req, { git }), this.token)) {
-        corsHeaders(req, res, this.gate);
-        if (git) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
-        return send(res, 401, { error: 'Unauthorized' });
-      }
-      const tooLarge = () => {
-        res.setHeader('connection', 'close');
-        send(res, 413, { error: 'Request too large' });
-        res.once('finish', () => req.destroy());
-      };
-      if (Number(req.headers['content-length'] ?? 0) > MAX_BODY) return tooLarge();
-      const parts: Buffer[] = [];
-      let size = 0;
-      let over = false;
-      req.on('data', (b: Buffer) => {
-        if (over) return;
-        size += b.length;
-        if (size <= MAX_BODY) return void parts.push(b);
-        over = true;
-        parts.length = 0;
-        tooLarge();
-      });
-      const body = new Promise<Buffer>((done) => {
-        req.once('end', () => done(Buffer.concat(parts)));
-        req.once('close', () => done(Buffer.concat(parts)));
-      });
-      return void Promise.all([opening, body]).then(([, b]) => {
-        if (!over && !res.destroyed) this.pass(heldRequest(req, b), res, id, path);
-      });
-    }
-    // Not the hub's (any longer: taken off, or left, since the page read the list): said so (noWorkspace), for the page
-    // to read the list again, not to keep asking a workspace that is gone.
-    if (!h) {
-      const listed = this.entries.some((e) => e.id === id);
-      return send(res, listed ? 503 : 404, { error: this.errors.get(id) ?? `No workspace ${id}`, ...(listed ? {} : { noWorkspace: true }) });
-    }
-    // The same request and answer: a client gone (a clone cancelled, a page left with a long poll open) is the
-    // workspace's to hear, and its work for it (git's http-backend, a format service's poll) stops then.
-    req.url = path;
-    h.host.answer(req, res);
-  }
-
-  /** WebSockets (a workspace's rooms, its change feed): handed to its host, in this process (0497), at its own path. */
-  private upgrade(req: IncomingMessage, socket: import('node:net').Socket, head: Buffer): void {
-    const url = requestUrl(req);
-    if (!url) return void socket.destroy();
-    // The app's render page (0300), let in by the access code it gives.
-    if (url.pathname === RENDER_PAGE_PATH) {
-      if (!this.renderPage || this.closing || !upgradeAllowed(req, this.gate)) return void socket.destroy();
-      return this.renderPage.take(req, socket, head);
-    }
-    const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
-    const h = w && this.hosts.get(w[1]!);
-    // Still opening (0103): let in once it has opened. Kept with the others meanwhile, so that closing ends it: one
-    // handed on after close() began would hold its host's closing, and with it the hub's, until the page let go (a seat
-    // started again as a browser signed in, its request waiting with it: 0174).
-    const opening = w && !h && !this.o.server ? this.openingWait(w[1]!) : undefined;
-    if (opening && !this.closing) {
-      this.sockets.add(socket);
-      // A client gone while it waits: no one else listens for its error yet.
-      socket.on('error', () => socket.destroy());
-      return void opening.then(() => {
-        this.sockets.delete(socket);
-        if (!socket.destroyed) this.upgrade(req, socket, head);
-      });
-    }
-    // A server is headless (0099): no rooms for anyone. Nor a hub closing.
-    if (this.o.server || this.closing || !h || !upgradeAllowed(req, this.gate)) return void socket.destroy();
-    this.sockets.add(socket);
-    socket.once('close', () => this.sockets.delete(socket));
-    req.url = `${w[2]}${url.search}`;
-    h.host.take(req, socket, head);
-  }
-
   /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
-  /** Components an author is making (0196, step 11), by folder: what each brought when it was last loaded. */
-  private dev = new Map<string, LoadedComponents>();
-  private devWatchers: FSWatcher[] = [];
-  private devLoads = 0;
-
-  /** Watch each component an author is making, and load it again (every workspace opened again) when its built files change. */
+  /** Watch each component an author is making (0196, step 11), and load it again when its built files change. */
   watchComponents(dev: Map<string, LoadedComponents>): void {
-    for (const [dir, loaded] of dev) {
-      this.dev.set(dir, loaded);
-      // The folders its modules are in (its dist/), as its manifest names them; its own folder, where it names none.
-      let watched = [dir];
-      try {
-        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string; languages?: string[]; exportStyles?: string[] } }).kuraa ?? {};
-        // An export style's folder watched itself (0471), as a file's folder is.
-        const styles = Array.isArray(m.exportStyles) ? m.exportStyles.filter((f): f is string => typeof f === 'string' && !!f).map((f) => resolve(dir, f)) : [];
-        watched = [...new Set([...[m.host, m.client, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))), ...styles])];
-      } catch { /* listed already, with why */ }
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      for (const at of watched) {
-        try {
-          const w = watch(at, () => {
-            clearTimeout(timer);
-            timer = setTimeout(() => void this.reloadComponent(dir).catch((e: Error) => this.log(`reloading ${dir} failed: ${e.message}`)), 300);
-          });
-          this.devWatchers.push(w);
-        } catch (e) {
-          this.log(`cannot watch ${at} for changes: ${(e as Error).message}`);
-        }
-      }
-      this.log(`watching the component in ${dir}: it is loaded again as its build changes`);
-    }
+    this.components.watchComponents(dev);
   }
 
-  /** A component an author is making, loaded again: what it brought before taken out, what it brings now put in, every workspace opened again. */
+  /** A component an author is making, loaded again, every workspace opened again. */
   reloadComponent(dir: string): Promise<void> {
-    return this.serial(async () => {
-      const before = this.dev.get(dir);
-      const hosts = this.o.hosts ?? {};
-      const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
-      const without = {
-        ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), languages: less(hosts.languages, before?.languages), exportStyles: less(hosts.exportStyles, before?.exportStyles), clients: less(hosts.clients, before?.clients),
-        components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
-      };
-      // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
-      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });
-      this.o.hosts = withLoaded(without, loaded);
-      this.dev.set(dir, loaded);
-      const problem = loaded.components[0]?.problem;
-      this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
-      await this.reconfigure();
-    });
+    return this.components.reloadComponent(dir);
   }
 
   /**
@@ -2958,13 +2212,10 @@ export class Hub {
    * are the device's to delete once the hub has closed. What was left: the folders taken off, and who they were.
    */
   async leave(o: SwitchOptions = {}): Promise<Left> {
-    clearTimeout(this.wakeTimer);
-    this.wakeAt = null;
-    const said = Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.sayWake(null)));
-    await Promise.race([said, new Promise((r) => setTimeout(r, 3000))]);
-    const away = o.deleteKeys ? await this.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
+    await this.services.stopWake();
+    const away = o.deleteKeys ? await this.person.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
     // Theirs alone (0479): the others signed in on this device keep their own.
-    await this.platform.get('notify')?.clear?.(this.personWord).catch(() => undefined);
+    await this.services.clearNotifications();
     // The parts for them told (0629: the system's search stops giving, and forgets what it gave), a while at most.
     await this.here.tell({ kind: 'left' }, { waitMs: 5000 });
     const dirs: string[] = [];
@@ -2972,104 +2223,24 @@ export class Hub {
       await this.remove(e.id).then(() => dirs.push(e.dir), (err: Error) => this.log(`[${e.id}] could not be taken off the list: ${err.message}`));
     }
     // Last, so that nothing given since is left: the next person's hub gives its own anew.
-    const index = this.o.server ? null : this.platform.get('searchIndex');
-    if (index) {
-      await index.clear(this.personWord).catch((e: Error) => this.log(`the system's search could not be cleared: ${e.message}`));
-      await rm(this.searchFile, { force: true }).catch(() => undefined);
-    }
+    await this.services.clearSearch();
     return { dirs, ...(away ? { away } : {}) };
-  }
-
-  /**
-   * This device's signing key revoked by its person's identity, said now in every workspace (each keeps the word, and
-   * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
-   * and their credentials forgotten. Who they were; none where no identity is kept here.
-   */
-  private async letKeysGo(given?: import('./peers/person.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
-    const p = await this.keys.readPerson();
-    const revoked = given ?? (await this.keys.ownRevocation());
-    if (!p || !revoked) return undefined;
-    await this.keys.keepRevoked(revoked);
-    await this.personChanged();
-    const dir = dirname(this.personFile);
-    const credentials = await credentialsIn(dir);
-    await forgetCredentials(credentials);
-    this.log(`your keys: this device's revoked in every workspace; ${credentials.length} credential${credentials.length === 1 ? '' : 's'} forgotten`);
-    return { name: p.name, id: p.id, revoked: [revoked] };
-  }
-
-  /**
-   * What deleting the keys here would cost (0402, step 3): whether the recovery key is still here only (it goes with
-   * them), how many other devices or seats are known to hold the identity's keys, and the credentials kept here that do
-   * not come back from the person's other devices (not taken from their settings' store).
-   */
-  private async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | 'missing' | null; others: number; credentials: { name: string; account: string | null }[] }> {
-    const p = await this.keys.readPerson();
-    if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
-    const mine = (await this.keys.signingKey()).publicKey.toString('hex');
-    const revoked = new Set((await this.keys.revokedKeys()).map((r) => r.key));
-    const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !revoked.has(k)).length;
-    const credentials = (await credentialsIn(dirname(this.personFile))).filter((c) => !c.fromStore).map((c) => ({ name: c.name, account: c.account }));
-    return { identity: true, recovery: await this.keys.recoveryState(), others, credentials };
-  }
-
-  /**
-   * Signing in again where someone deleted their keys (0402, step 3): the words their other device shows, the identity's
-   * line, or its recovery key, each only theirs. Their identity kept here again, a new signing key for this device, and
-   * the workspaces kept for them used again; the revocation they left said everywhere.
-   */
-  private async signInAgain(typed: string): Promise<{ name: string }> {
-    const people = this.o.people;
-    const away = people?.away;
-    if (!people || !away) throw new HttpError(409, 'No one whose keys were deleted is signing in here');
-    const theirs = (who: { id: string; name: string }) => {
-      if (who.id !== away.id) throw new HttpError(400, `These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back to Who is using Kuraa?`);
-    };
-    try {
-      if (typed.startsWith('kuraa-recovery:')) {
-        theirs(readRecoveryLine(typed));
-        const gone = new Set(away.revoked.map((r) => r.key));
-        await this.keys.recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
-        // A recovery: your settings key made anew (0454), as your store opens here; your servers told.
-        void this.settingsKeys?.anew([...gone]);
-        void this.recoveredHere().catch((e: Error) => this.log(`your servers: ${e.message}`));
-      } else {
-        // Words are shown on a device now, not typed for an identity (0454): only its line here.
-        if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);
-        const line = typed;
-        theirs(readIdentityLine(line));
-        await this.keys.importPerson(line);
-        const you = youOfLine(line);
-        if (you?.seal) await keepSealKey(you.seal, this.personFile);
-        if (you) void this.you?.join(you).catch((e: Error) => this.log(`your settings: ${e.message}`));
-      }
-    } catch (e) {
-      if (e instanceof HttpError) throw e;
-      throw new HttpError(400, (e as Error).message);
-    }
-    await people.arrived?.();
-    await this.personChanged();
-    const p = await this.keys.readPerson();
-    this.log(`${p?.name ?? away.name} signed in again on this device`);
-    return { name: p?.name ?? away.name };
   }
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
     // Joins and copies under way told to stop (0613 M7): each ends soon, its folder taken away, and opens nothing.
     this.stopping.abort();
-    this.syncClock?.stop();
+    this.services.close();
     this.across.close();
-    clearTimeout(this.wakeTimer);
     this.stopMemoryWatch?.();
     this.renderPage?.close();
-    for (const w of this.devWatchers.splice(0)) w.close();
+    this.components.close();
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
-    for (const s of this.sockets) s.destroy();
-    this.sockets.clear();
+    this.passing.closeSockets();
     await closed;
     // Joins and copies under way waited for (0613 M7), then what was asked of the list before it closed: none opens a
     // host from now on (openNow), so none is left open once the others are closed.
@@ -3077,7 +2248,7 @@ export class Hub {
     await this.serial(async () => undefined);
     // A workspace still opening is let finish, and closed with the others; your identity being named, too.
     await this.opened();
-    await this.naming;
+    await this.person.naming;
     const saves: Promise<void>[] = [];
     const stops = [...this.hosts.entries()].map(([id, h]) => {
       let saved!: () => void;
@@ -3124,24 +2295,6 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   const hub = new Hub(hosts ? { ...options, hosts } : options);
   hub.watchComponents(dev);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
-}
-
-/**
- * A request whose body was read while its workspace opened (0103), made again for the workspace's host to read: its
- * method, headers and socket, its body whole. What a host reads of a request (`for await`, a pipe, `data`) it reads of
- * this; its client gone, it hears from the answer, as ever.
- */
-function heldRequest(req: IncomingMessage, body: Buffer): IncomingMessage {
-  return Object.assign(Readable.from(body.length ? [body] : []), {
-    method: req.method,
-    url: req.url,
-    headers: req.headers,
-    rawHeaders: req.rawHeaders,
-    httpVersion: req.httpVersion,
-    socket: req.socket,
-    complete: true,
-    aborted: false,
-  }) as unknown as IncomingMessage;
 }
 
 /** A folder in `parent` called `name`, or `name 2`, `name 3`… if there is one already. */

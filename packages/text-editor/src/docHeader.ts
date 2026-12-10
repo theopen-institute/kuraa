@@ -20,6 +20,7 @@ import { DELIBERATE_EDIT, UNDO_STEP, type EditorContext } from '@kuraa-writer/pr
 import type { Node as PMNode } from 'prosemirror-model';
 import { AllSelection, NodeSelection, Plugin, PluginKey, Selection, TextSelection } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from 'prosemirror-view';
+import { emptyAt, paragraphBelowHeader } from './placeholder.js';
 
 /** What is drawn around the title: the rows over and under it, where the page has them (none in an embedded editor). */
 export interface TitleRows {
@@ -172,14 +173,19 @@ const shownTitle = (view: EditorView) => {
 
 /**
  * The cursor put where a document just opened is written on: in its title where it has none yet, else at the end of
- * its text (the document's last place to type, as a click below the text puts it), scrolled there.
+ * its text (the document's last place to type, as a click below the text puts it), scrolled there. A document with
+ * nothing but its header (a titled one just made, as Khaani's Quick start makes an observation) has no text to put it
+ * in, the end of the document being in the header, where typing is kept out: the paragraph its placeholder offers is
+ * made, as a click there makes it.
  */
-export function cursorOnOpening(view: EditorView): void {
+export function cursorOnOpening(view: EditorView, type: DocumentType): void {
   const h1 = shownTitle(view);
   if (h1 && !h1.textContent?.trim()) {
     focusEnd(h1);
     return;
   }
+  const block = blockOf(type);
+  if (block && emptyAt(view.state.doc, (n) => block.is(n)) === -1 && paragraphBelowHeader(view, { history: false })) return;
   // Focus first, so a cursor inside a code block can hand focus on to its CodeMirror.
   view.focus();
   view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)).scrollIntoView());

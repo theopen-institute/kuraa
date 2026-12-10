@@ -19,7 +19,7 @@ import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { followLink, linkTo, linksAllowed, setLinksAllowed } from './appLinks.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
-import { loadNameInFiles, saveNameInFiles } from './nameInFiles.js';
+import { useNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
@@ -134,6 +134,8 @@ const { service: formatsService, formatContext, componentFormats, allEditors, al
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 const editingSettings = ref(!isComplete(settings.value));
+/** Your name as the author of the files you export (0458): the renders' setting, carried among your settings (`you`). */
+const nameInFiles = useNameInFiles({ name: () => settings.value.name, changed: (on) => you.change({ nameInFiles: on }) });
 // What went wrong last, and a note (notices.ts).
 const { error, notice, fail, notify } = useNotices();
 
@@ -373,14 +375,10 @@ const fh = useFeatureHost({
   api,
   ready,
   person,
-  // Your name as the author of the files you export (0458), unless you turned it off.
-  author: () => (nameInFiles.value ? settings.value.name.trim() || null : null),
-  // Whether it is put in, shown and changed where you export (0484).
-  nameInFiles: {
-    on: () => nameInFiles.value,
-    set: (on) => setNameInFiles(on),
-    onChange: (fn) => watch(nameInFiles, () => fn()),
-  },
+  // Your name as the author of the files you export (0458), unless you turned it off; whether it is put in, shown and
+  // changed where you export (0484): the renders' (nameInFiles.ts).
+  author: () => nameInFiles.author(),
+  nameInFiles: nameInFiles.service,
   notify,
   window: windowPrimitives,
   openFile: (p, at, how) => void openAtText(p, at, how?.in),
@@ -869,13 +867,6 @@ function setFormatBar(shown: boolean) {
   saveFormatBar(shown);
   you.change({ formatBar: shown });
 }
-/** Your name as the author of the files you export (0458): yes unless you said not, on all your devices. */
-const nameInFiles = ref(loadNameInFiles());
-function setNameInFiles(on: boolean) {
-  nameInFiles.value = on;
-  saveNameInFiles(on);
-  you.change({ nameInFiles: on });
-}
 function setEditorsOff(ids: string[]) {
   editorsOff.value = ids;
   saveEditorsOff(ids);
@@ -917,7 +908,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.value, workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -935,10 +926,7 @@ const you = useYou({
       formatBar.value = s.formatBar;
       saveFormatBar(s.formatBar);
     }
-    if (s.nameInFiles !== undefined && s.nameInFiles !== nameInFiles.value) {
-      nameInFiles.value = s.nameInFiles;
-      saveNameInFiles(s.nameInFiles);
-    }
+    if (s.nameInFiles !== undefined) nameInFiles.apply(s.nameInFiles);
     if (s.theme) takeChosenTheme(s.theme);
     if (s.shortcuts) shortcuts.apply(s.shortcuts);
   },
@@ -1800,7 +1788,11 @@ const paneApp: PaneGroupApp = {
   documentOf: (group) => docs.of(group),
   documentTick: (group) => docs.tick(group),
   documentView: (group) => docs.view(group),
-  editorSettings: () => openSettingsAt({ section: 'components', kind: 'features', id: 'editor' }),
+  // Where no surface in use opens a document: at the component that would (its manifest names the point; 0613 §4.8).
+  editorSettings: () => {
+    const id = fh.documentSurfaceOffered.value;
+    openSettingsAt({ section: 'components', kind: 'features', ...(id ? { id } : {}) });
+  },
 };
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open

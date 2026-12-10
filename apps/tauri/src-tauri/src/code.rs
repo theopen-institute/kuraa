@@ -354,8 +354,9 @@ pub struct Trial {
 }
 
 struct TrialState {
-    since: Instant,
-    answered: bool,
+    /// When it answered hello: its minute runs from then, not from the host's start, which may be slow the first time
+    /// (a Mac looking over native code new to it), so a hub asked for as it starts is on trial however long that took.
+    answered: Option<Instant>,
     hub: Hub,
     passed: bool,
 }
@@ -378,15 +379,21 @@ pub enum Failed {
     Say,
 }
 
+impl Default for Trial {
+    fn default() -> Self {
+        Trial::new()
+    }
+}
+
 impl Trial {
-    /// On trial from `since` (the host started).
-    pub fn new(since: Instant) -> Trial {
-        Trial { state: Mutex::new(TrialState { since, answered: false, hub: Hub::NotAsked, passed: false }) }
+    /// On trial from the host's start, its minute counted from its hello.
+    pub fn new() -> Trial {
+        Trial { state: Mutex::new(TrialState { answered: None, hub: Hub::NotAsked, passed: false }) }
     }
 
     /// Passed, if it has by `now`: kept, so a hub asked for later (from the launcher, an hour on) is not on trial.
     fn settle(s: &mut TrialState, now: Instant) {
-        if !s.passed && s.answered && s.hub != Hub::Asked && now.duration_since(s.since) >= TRIAL {
+        if !s.passed && s.hub != Hub::Asked && s.answered.is_some_and(|at| now.duration_since(at) >= TRIAL) {
             s.passed = true;
         }
     }
@@ -394,7 +401,7 @@ impl Trial {
     pub fn answered(&self, now: Instant) {
         let mut s = self.state.lock().unwrap();
         Self::settle(&mut s, now);
-        s.answered = true;
+        s.answered.get_or_insert(now);
     }
 
     /// Its hub asked to start (`start`), unless it has started already.
@@ -646,7 +653,7 @@ mod tests {
         let s = |secs: u64| at + Duration::from_secs(secs);
         // Before hello, and after it: code downloaded that stops, or whose hub does not start, gives way to the app's
         // own; the app's own looks for a release that fixes it.
-        let trial = Trial::new(at);
+        let trial = Trial::new();
         assert_eq!(trial.failed(true, s(1)), Failed::RunOwn);
         trial.answered(s(1));
         assert_eq!(trial.failed(true, s(2)), Failed::RunOwn);
@@ -659,7 +666,7 @@ mod tests {
         assert_eq!(trial.failed(false, s(61)), Failed::Say);
         assert!(!trial.on_trial(s(62)));
         // Its hub still starting at a minute: on trial until it has.
-        let trial = Trial::new(at);
+        let trial = Trial::new();
         trial.answered(s(1));
         trial.hub_asked(s(1));
         assert_eq!(trial.failed(true, s(90)), Failed::RunOwn);
@@ -667,12 +674,22 @@ mod tests {
         assert_eq!(trial.failed(true, s(101)), Failed::Say);
         // Its hub not asked for in its first minute (the launcher, a host joined): it has passed, and a hub asked for
         // later is not on trial.
-        let trial = Trial::new(at);
+        let trial = Trial::new();
         trial.answered(s(1));
         trial.hub_asked(s(3600));
         assert_eq!(trial.failed(true, s(3601)), Failed::Say);
         // Never answered hello: on trial however long.
-        let trial = Trial::new(at);
+        let trial = Trial::new();
         assert_eq!(trial.failed(true, s(600)), Failed::RunOwn);
+        // Slow to answer (a first start, its native code looked over): its minute from its hello, so the hub asked for
+        // straight after is on trial, and its not starting is its not starting.
+        let trial = Trial::new();
+        trial.answered(s(90));
+        trial.hub_asked(s(90));
+        assert_eq!(trial.failed(true, s(91)), Failed::RunOwn);
+        let trial = Trial::new();
+        trial.answered(s(90));
+        assert!(trial.on_trial(s(149)));
+        assert!(!trial.on_trial(s(150)));
     }
 }

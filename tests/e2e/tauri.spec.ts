@@ -694,10 +694,12 @@ for (const [broken, what] of [
   ['its hub', 'answers the shell, then stops as its hub starts,'],
 ] as const) {
   test(`updates: code downloaded that ${what} is marked bad, the app starts again with its own, and that code is not taken again (0145)`, async () => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     const release = await serveCodeRelease('9.9.9', { broken });
     const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));
     const env = { KURAA_TEST_UPDATES: release.url, KURAA_TEST_UPDATER_PUBKEY: release.key };
+    // The app started by hand below, stopped should this fail before it goes by itself: else it runs on into the tests after.
+    let stopFirst = () => {};
     try {
       const app = await launchTauri({ args: ['--open', makeRepo()], timings: TIMINGS, data, env });
       try {
@@ -724,8 +726,13 @@ for (const [broken, what] of [
       first.stdout!.on('data', hear);
       first.stderr!.on('data', hear);
       first.once('exit', (code, signal) => step(`the first app exited (${signal ?? `code ${code}`})`));
+      stopFirst = () => {
+        if (first.exitCode === null && first.signalCode === null) first.kill('SIGKILL');
+      };
       watchApp('the app on its downloaded code, and the one it started again', data, () => firstSaid);
-      await expect.poll(() => existsSync(join(data, 'code/9.9.9/bad')), { timeout: 30_000 }).toBe(true);
+      // Code downloaded starts slowly the first time on a busy runner (a Mac looking over its native code): its hello
+      // may take most of a minute, its hub asked for only then, and on trial (0145, its minute from its hello).
+      await expect.poll(() => existsSync(join(data, 'code/9.9.9/bad')), { timeout: 90_000 }).toBe(true);
       step('its code is marked bad');
       await expect.poll(() => first.exitCode !== null || first.signalCode !== null, { timeout: 30_000 }).toBe(true);
       const again = await attach(control);
@@ -745,6 +752,7 @@ for (const [broken, what] of [
         await again.quit();
       }
     } finally {
+      stopFirst();
       release.close();
     }
   });

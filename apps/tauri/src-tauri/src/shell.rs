@@ -195,7 +195,7 @@ impl Shell {
             gone: AtomicBool::new(false),
             closing: Mutex::new(Vec::new()),
             hidden,
-            trial: crate::code::Trial::new(std::time::Instant::now()),
+            trial: crate::code::Trial::new(),
             state: Mutex::new(State { zoom: ZOOM_ACTUAL, ..State::default() }),
         })
     }

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { E2E } from './env.js';
-import { openSettings } from './settings.js';
+import { componentsTab, openSettings } from './settings.js';
 
 const TOOLS = fileURLToPath(new URL('../../packages/host/test/fixtures/tools', import.meta.url));
 
@@ -38,12 +38,14 @@ async function fakeHost(): Promise<RunningHost> {
   });
 }
 
-/** Settings › Components, where the tools are (decisions 0064, 0084): on the page of the component that gives one (0585, step 3). */
+/** Settings › Components, where the tools are (decisions 0064, 0084): on the page of the component that gives one (0585,
+ * step 3), a device's, under the Device tab (0614). */
 async function openComponents(page: Page, component: string): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId('settings-tab-components').click();
   await expect(page.getByTestId('components')).toBeVisible();
+  await componentsTab(page, 'device');
   await page.getByTestId(`open-component-${component}`).click();
   await expect(page.getByTestId('component-tools')).toBeVisible();
 }

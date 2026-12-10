@@ -17,9 +17,10 @@
 // go; {invite} when asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why}
 // when saving pauses (why: words for the app) or goes again (null); {saved: {path, text}} once a note the app saved is
 // written (text: what was written, merged with what came meanwhile where the file had changed), or {saveFailed: {path,
-// error}}; {log}; {failed}; {suspended} once suspended (Bare's suspend: a phone's app going to the background). It
-// hears, the same way: {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last
-// read of it, null for a new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
+// error}}; {log}; {failed}; {suspended} once suspended (Bare's suspend: a phone's app going to the background);
+// {round, back} once a round woken in the background is done (Bare's wakeup, 0327). It hears, the same way:
+// {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last read of it, null for a
+// new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
 // {"memory":true}, its memory said ({memory}); {"close":true}, saving first; {"yours":true}: to be one of its person's
 // devices (0454), three words said ({yoursWords}) for the device holding their identity, then, once vouched for,
 // {yours: {name}} and the worklet ends, to be started again with its new key ({yoursFailed} where refused).
@@ -34,7 +35,7 @@ const began = Date.now();
 const env = process.env;
 
 const bare = (globalThis as {
-  Bare?: { IPC?: { write(data: Uint8Array): void; on?(event: 'data', fn: (data: Uint8Array) => void): void }; on?(event: 'suspend' | 'resume', fn: () => void): void };
+  Bare?: { IPC?: { write(data: Uint8Array): void; on?(event: 'data', fn: (data: Uint8Array) => void): void }; on?(event: 'suspend' | 'resume' | 'wakeup', fn: (deadline?: number) => void): void };
 }).Bare;
 const ipc = bare?.IPC;
 
@@ -176,7 +177,34 @@ async function main(): Promise<void> {
   bare?.on?.('suspend', () => {
     void h.suspend().finally(() => tell({ suspended: true }));
   });
-  bare?.on?.('resume', () => void h.resume());
+  let back = 0;
+  bare?.on?.('resume', () => {
+    back++;
+    void h.resume();
+  });
+  // Woken in the background by the app, which the system gave a little time to sync (0327): its devices reached and
+  // waited on until each has the other's work, then what changed committed and they let go of again, before Bare's
+  // deadline (in ms), when it idles; the app told ({round}), which ends its time. As the phone's host does.
+  let rounding = false;
+  bare?.on?.('wakeup', (deadline) => {
+    if (rounding) return;
+    rounding = true;
+    const was = back;
+    const within = Math.max(1000, (deadline && deadline > 0 ? deadline : 25_000) - 5_000);
+    say(`woken to sync, for ${within} ms`);
+    void (async () => {
+      try {
+        const r = await h.round(within);
+        say(`synced: ${r.settled ? 'in step' : 'not in step'} with ${r.met} devices, in ${r.ms} ms`);
+      } catch (e) {
+        say(`could not sync: ${(e as Error).message}`);
+      }
+      if (back === was) await h.suspend();
+    })().finally(() => {
+      rounding = false;
+      tell({ round: true, back: back !== was });
+    });
+  });
   let last = '';
   const look = async () => {
     const s = await status(h).catch(() => null);

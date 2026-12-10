@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../packages/host/src/index.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
 import { E2E } from './env.js';
-import { openSettings } from './settings.js';
+import { componentsTab, openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { standardTypes } from '../../packages/formats/src/index.js';
 
@@ -69,53 +69,76 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('Whoever runs the host decides which components it has');
     await expect(page.getByTestId('settings-scope')).not.toContainText('--format');
-    // In parts by whom each is for (0592, step 3), the filter gone: For you; how the workspace is organised; this
-    // device; the document formats, with formatting as you type, yours, a column of its own (0105).
-    const levels = await page.locator('[data-testid="components"] > [data-level]').evaluateAll((els) => els.map((e) => e.getAttribute('data-level')));
-    expect(levels.slice(0, 4)).toEqual(['you', 'workspace', 'device', 'formats']);
+    // A tab for each level a feature is switched at (0614, after 0592's parts), the filter gone: You, where it opens;
+    // Workspace, how the workspace is organised; Device, this device's. Only the tab shown is in the page.
+    const tabs = await page.getByTestId('component-tabs').locator('[data-testid^="components-tab:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(tabs).toEqual(['components-tab:you', 'components-tab:workspace', 'components-tab:device']);
+    await expect(page.getByTestId('components-tab:you')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('component-filter')).toHaveCount(0);
     const yours = page.getByTestId('components-you');
     const organised = page.getByTestId('components-workspace');
-    await expect(organised.locator('h4')).toHaveText(/^How “.+” is organised$/);
+    const device = page.getByTestId('components-device');
+    await expect(yours).toBeVisible();
+    await expect(organised).toHaveCount(0);
+    await expect(device).toHaveCount(0);
     for (const kind of ['Languages', 'Environments', 'Tools']) await expect(page.getByTestId('components').locator('h4', { hasText: kind })).toHaveCount(0);
-    await expect(page.getByTestId('components-formats').getByTestId('column:editing')).toHaveText(/Formatting\s*as you type/);
-    await expect(page.getByTestId('components-formats')).not.toContainText('R Markdown');
-    // What only serves another is listed with it, set in (0585, step 1): Comments and Coding straight after Annotations
-    // (the workspace's), Notion import after Import (yours); a feature that only draws in the editor is a row of its own.
-    await expect(organised.getByTestId('component:feature:comments')).toHaveAttribute('data-part-of', 'annotations');
+    // The document formats under You, with formatting as you type, yours, a column of its own (0105).
+    await expect(yours.getByTestId('components-formats').getByTestId('column:editing')).toHaveText(/Formatting\s*as you type/);
+    await expect(yours.getByTestId('components-formats')).not.toContainText('R Markdown');
+    // What only serves another is listed with it, set in (0585, step 1): Notion import after Import (yours); a feature
+    // that only draws in the editor is a row of its own.
     await expect(yours.getByTestId('component:feature:import-notion')).toHaveAttribute('data-part-of', 'import');
     await expect(yours.getByTestId('component:feature:cover')).not.toHaveAttribute('data-part-of', /./);
-    const order = await organised.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
-    expect(order.indexOf('component:feature:comments')).toBe(order.indexOf('component:feature:annotations') + 1);
-    // For you grouped by what each does for the writer (0585, step 4), as its manifest's `category` says, a part with
-    // the feature it serves; the app's own (Sidebar, File tree…) last, folded until opened.
+    // You grouped by what each does for the writer (0585, step 4), as its manifest's `category` says, a part with
+    // the feature it serves; the formats after them; the app's own (Sidebar, File tree…) last, folded until opened.
     const groups = await yours.locator('[data-testid^="component-group:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
     expect(groups.slice(0, 2)).toEqual(['component-group:writing', 'component-group:organising']);
     expect(groups.at(-1)).toBe('component-group:system');
+    const cards = await yours.locator('[data-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(cards.at(-1)).toBe('component-group:system');
+    expect(cards).toContain('components-formats');
     await expect(yours.getByTestId('component-group:in-and-out')).toContainText('Bringing in and sending out');
     await expect(yours.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'false');
     await expect(yours.getByTestId('component:feature:sidebar')).toHaveCount(0);
     await yours.getByTestId('group-toggle:system').click();
     await expect(yours.getByTestId('component:feature:sidebar')).toBeVisible();
-    // How the workspace is organised: every feature it switches, grouped too but none folded (0610), the Editor among
-    // them (its room); the sidebar a person's (0592), not the workspace's to switch.
+    // Each group a card of its own, the formats too (0610).
+    for (const card of ['component-group:writing', 'components-formats']) await expect(yours.getByTestId(card)).toHaveClass(/settings-part/);
+    // Each row's one switch, the tab saying whose it is (0614): a person's, for you.
+    await expect(yours.getByTestId('component:feature:cover').getByTestId('feature-person-cover')).toBeVisible();
+    await expect(page.getByTestId('preferences-components')).toHaveCount(0);
+    // Formats: only those the host has, none of them off.
+    await expect(page.getByTestId('component:format:rmarkdown')).toHaveCount(0);
+    await expect(page.getByTestId('component:format:pandoc-markdown')).toBeVisible();
+    for (const name of ['R Markdown', 'Pandoc markdown', 'Text file']) await expect(box(page, name)).toHaveCount(0);
+
+    // Workspace: how the workspace is organised, every feature it switches, for everyone in it.
+    await componentsTab(page, 'workspace');
+    await expect(yours).toHaveCount(0);
+    await expect(page.getByTestId('components-about-workspace')).toHaveText(/^On for everyone in “.+”/);
+    // Comments and Coding straight after Annotations, which they serve (0585, step 1).
+    await expect(organised.getByTestId('component:feature:comments')).toHaveAttribute('data-part-of', 'annotations');
+    const order = await organised.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
+    expect(order.indexOf('component:feature:comments')).toBe(order.indexOf('component:feature:annotations') + 1);
+    // Grouped too but none folded (0610), the Editor among them (its room); the sidebar a person's (0592), not the
+    // workspace's to switch.
     await expect(organised.getByTestId('component:feature:editor')).toBeVisible();
     await expect(organised.getByTestId('component:feature:sidebar')).toHaveCount(0);
     await expect(organised.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'true');
-    // Each part a card of its own (0610).
-    for (const part of ['you', 'workspace', 'device', 'formats']) await expect(page.getByTestId(`components-${part}`)).toHaveClass(/settings-part/);
-    // Each row's one switch, in its part's column (0592): a device's, for this device; a workspace's, for it; a
-    // person's, for you.
-    await expect(page.getByTestId('components-device').getByTestId('component:feature:env-podman').getByTestId('feature-this-device-env-podman')).toBeVisible();
+    // A workspace's switch, for it.
     await expect(organised.getByTestId('component:feature:details').getByTestId('feature-details')).toBeVisible();
-    await expect(yours.getByTestId('component:feature:cover').getByTestId('feature-person-cover')).toBeVisible();
-    await expect(page.getByTestId('preferences-components')).toHaveCount(0);
+
+    // Device: a device's switch, for this device.
+    await componentsTab(page, 'device');
+    await expect(device.getByTestId('component:feature:env-podman').getByTestId('feature-this-device-env-podman')).toBeVisible();
     // What each gives to running code, and its downloads, on its page (0585, step 3), not in the list: R is given
     // (engine-r's), but not on, as the host's flags name no language.
     await expect(page.getByTestId('components').getByTestId('engine:r')).toHaveCount(0);
     await page.getByTestId('open-component-engine-r').click();
     await expect(page.getByTestId('engine:r')).toHaveText('Runs R code (not on this host).');
+    // Back, at the tab it was opened from.
     await page.getByTestId('subpanel-back').click();
+    await expect(page.getByTestId('components-tab:device')).toHaveAttribute('aria-selected', 'true');
     await page.getByTestId('open-component-render-pandoc').click();
     await expect(page.getByTestId('renderer:pandoc')).toBeVisible();
     await page.getByTestId('subpanel-back').click();
@@ -130,12 +153,9 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     // Not the host's owner: whether code runs is not theirs to switch, on Running code's page or any.
     await expect(page.getByTestId('pref-run')).toHaveCount(0);
     await page.getByTestId('subpanel-back').click();
-    // Formats: only those the host has, none of them off.
-    await expect(page.getByTestId('component:format:rmarkdown')).toHaveCount(0);
-    await expect(page.getByTestId('component:format:pandoc-markdown')).toBeVisible();
-    for (const name of ['R Markdown', 'Pandoc markdown', 'Text file']) await expect(box(page, name)).toHaveCount(0);
     // A personal backup is yours (0422), a person's feature whose panel is yours: kept by your own computers, so none
     // added on a host that isn't yours.
+    await componentsTab(page, 'you');
     await page.getByTestId('open-component-sync-git').click();
     await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
     await expect(page.getByTestId('feature-you-sync-git')).toContainText('add them in the desktop app');
@@ -205,22 +225,32 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   // No document open: Document says so beneath it, not quieter than the others.
   await expect(page.getByTestId('settings-tab-document')).toContainText('No document open');
   await expect(page.getByTestId('settings-tab-document')).not.toHaveClass(/\bidle\b/);
-  // What runs code, on its feature's page (0427 §6, 0585 step 3): R on, in Podman; nothing of it to switch here.
+  // Features: a tab for each level, the tab saying whose the switches are (0614): it opens at You; no column of every
+  // level's switch but under Needs attention.
+  await expect(page.getByTestId('components-tab:you')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('components-you')).toBeVisible();
+  await expect(page.getByTestId('column:on')).toHaveCount(0);
+  // What runs code, on its feature's page (0427 §6, 0585 step 3), each the device's: R on, in Podman; nothing of it
+  // to switch here.
+  await componentsTab(page, 'device');
+  await expect(page.getByTestId('components-you')).toHaveCount(0);
   await page.getByTestId('open-component-engine-r').click();
   await expect(page.getByTestId('engine:r')).toHaveText('Runs R code.');
   await page.getByTestId('subpanel-back').click();
   await page.getByTestId('open-component-env-podman').click();
   await expect(page.getByTestId('environment:podman')).toContainText('In a Podman container, in use');
   await page.getByTestId('subpanel-back').click();
+  // Running code yours, under You, with the document formats.
+  await componentsTab(page, 'you');
   await page.getByTestId('open-component-code').click();
   await expect(page.getByTestId('pref-run')).toHaveCount(0);
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId('component:format:rmarkdown')).toBeVisible();
-  // Features: each part with its one column (0592, step 3): yours under For you, the workspace's under how it is
-  // organised; no column of every level's switch but under Needs attention.
-  await expect(page.getByTestId('components-you').getByTestId('column:you')).toBeVisible();
-  await expect(page.getByTestId('components-workspace').getByTestId('column:workspace')).toBeVisible();
+  // The workspace's under its tab.
+  await componentsTab(page, 'workspace');
+  await expect(page.getByTestId('components-workspace')).toBeVisible();
   await expect(page.getByTestId('column:on')).toHaveCount(0);
+  await componentsTab(page, 'you');
   // Formatting as you type is yours, wherever the host is.
   await expect(box(page, 'Markdown editing')).toBeEnabled();
 });

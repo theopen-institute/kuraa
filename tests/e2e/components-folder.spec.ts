@@ -1,6 +1,6 @@
-// Components from elsewhere in Settings › Components (decision 0196, step 8): the Components folder's, one that failed
-// listed with why (the app started without it); one added from a folder by the owner, and in use once the page has
-// loaded again.
+// Components from elsewhere in Settings › Components, under its Device tab (decision 0196, step 8; 0614): the
+// Components folder's, one that failed listed with why (the app started without it); one added from a folder by the
+// owner, and in use once the page has loaded again.
 import { expect, test } from '@playwright/test';
 import { cpSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub } from '../../packages/host/src/index.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
-import { openSettings } from './settings.js';
+import { openComponents } from './settings.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const fixture = (name: string) => fileURLToPath(new URL(`../../packages/host/test/fixtures/${name}`, import.meta.url));
@@ -33,8 +33,7 @@ test('components from elsewhere: one that failed listed with why, one added from
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
-    await openSettings(page);
-    await page.getByTestId('settings-tab-components').click();
+    await openComponents(page, 'device');
     const elsewhere = page.getByTestId('components-elsewhere');
     await expect(elsewhere.getByTestId('components-folder')).toContainText(folder);
     // The one that failed: listed, saying why; the app started without it.
@@ -54,8 +53,7 @@ test('components from elsewhere: one that failed listed with why, one added from
     await expect(elsewhere.getByTestId('component-added')).toContainText('@acme/kuraa-sepia added');
     // The page loads again; the theme is the host's, to choose in Settings › You.
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes', { timeout: 15_000 });
-    await openSettings(page);
-    await page.getByTestId('settings-tab-components').click();
+    await openComponents(page, 'device');
     await expect(page.getByTestId('component-elsewhere:acme.sepia')).toBeVisible();
     await expect(page.getByTestId('component-elsewhere:acme.sepia').getByTestId('component-problem')).toHaveCount(0);
     await page.getByTestId('settings-tab-you').click();

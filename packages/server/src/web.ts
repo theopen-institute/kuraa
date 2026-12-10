@@ -98,13 +98,13 @@ function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST)
   while (map.size > most) map.delete(map.keys().next().value as K);
 }
 /**
- * What of the sign-in API counts against an address: what guesses (a code typed) or costs (a pairing, or a passkey's
- * question, kept; a passkey checked). Not a page asking after its own code, which it does every second and a half
+ * What of the sign-in API counts against an address: what guesses (a code typed, a password: 0611) or costs (a
+ * pairing, or a passkey's question, kept; a passkey checked). Not a page asking after its own code, which it does every second and a half
  * while it waits (its id is not to be guessed), nor what a session asks: two people behind one address, pairing at
  * once, were both refused, and their codes given up.
  */
 const counted = (path: string, method: string) =>
-  path === '/pair' ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here)(\/|$)/.test(path);
+  path === '/pair' || /^\/pair\/[^/]+\/account$/.test(path) ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here)(\/|$)/.test(path);
 /**
  * How lately someone must have shown it is them (signed in, or their passkey used again) to change how their seat is
  * signed in to: a passkey added or removed, a browser approved, a key kept. A page left open, or a cookie taken, is not
@@ -561,6 +561,9 @@ export class Web {
         this.pairings.delete(pair[1]!);
         return send(res, 200, { ok: true });
       }
+      // Signed in with an account instead (0611): the identity this server keeps approves the code itself.
+      const byAccount = /^\/pair\/([A-Za-z0-9_-]{22})\/account$/.exec(path);
+      if (byAccount && method === 'POST') return await this.pairByAccount(req, res, byAccount[1]!);
       if (pair && !pair[2] && method === 'GET') {
         const p = this.pairings.get(pair[1]!);
         if (!p) return send(res, 404, { error: 'This code is no longer waiting: start again' });
@@ -968,6 +971,36 @@ export class Web {
       return send(res, 409, { error: (e as Error).message });
     }
     return send(res, 200, { ok: true });
+  }
+
+  /**
+   * A browser's code approved by an account here (0611), by its address and password: the identity this server keeps
+   * vouches for the seat's key (and the browser's own key, where it made one), as the app would approving the code;
+   * the page then makes a passkey, or (a shared computer) is signed in for this visit, as after any approval.
+   */
+  private async pairByAccount(req: IncomingMessage, res: ServerResponse, id: string): Promise<void> {
+    const accounts = this.o.accounts;
+    if (!accounts) return send(res, 404, { error: 'This server keeps no accounts' });
+    const p = this.pairings.get(id);
+    if (!p || p.seat) return send(res, 404, { error: 'This code is no longer waiting: start again' });
+    if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
+    const { email, password } = await readJson(req);
+    try {
+      const got = await accounts.vouchSeat({ email, password }, async (person) => {
+        if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in`);
+        return this.o.seats.keyFor(person, p.pending);
+      }, p.present);
+      const seat = await this.o.seats.approve(got.vouched, p.pending, forSeat(got.you));
+      // Approved meanwhile, by another (0473 L9): the first approval stands.
+      if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
+      if (got.presentProof) p.presentProof = got.presentProof;
+      p.seat = seat.id;
+      this.log(`${seat.name} signed in to a browser with their account`);
+      return send(res, 200, { ok: true });
+    } catch (e) {
+      if (e instanceof AccountRefused) return send(res, e.status, { error: e.message, ...e.more });
+      return send(res, 409, { error: (e as Error).message });
+    }
   }
 
   /**

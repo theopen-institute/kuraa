@@ -334,6 +334,8 @@ const SEAT_NO_PRESENT_KEY = 'This browser has no key of yours to confirm with, s
 const SEAT_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
 const SEND_BACK_MS = 2_000;
 const SEND_BACK_FIRST_MS = 10_000;
+/** Why nothing is added or opened while a hub closes (0613 M7). */
+const CLOSING = 'Kuraa is closing: try again once it has started again';
 
 /** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
 const heldFolders = new Map<string, Hub>();
@@ -476,8 +478,12 @@ export class Hub {
   private readonly registry: string;
   /** WebSockets handed to workspaces, and those waiting for theirs to open: closed with the hub (the server does not track them). */
   private readonly sockets = new Set<import('node:net').Socket>();
-  /** Closing: no WebSocket handed on from now on. */
+  /** Closing: no WebSocket handed on from now on, nor a workspace added or opened (0613 M7). */
   private closing = false;
+  /** Says stop to the joins and copies under way as the hub closes (0613 M7). */
+  private readonly stopping = new AbortController();
+  /** Joins and copies under way (join, copyHere): stopped and waited for as the hub closes, so none opens a host after (0613 M7). */
+  private readonly underWay = new Set<Promise<unknown>>();
   /** Its person's folder, on a device several people use (0402): their devices let go of as it stops. */
   private readonly personDir: string | null;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts), never a default's (0479). */
@@ -725,6 +731,19 @@ export class Hub {
 
   private mayAdd(): void {
     if (!this.canAdd) throw new HttpError(403, 'This host holds one workspace: others cannot be added to it');
+    this.notClosing();
+  }
+
+  /** Nothing added, joined or copied while the hub closes (0613 M7): its host would be opened after the others closed. */
+  private notClosing(): void {
+    if (this.closing) throw new HttpError(503, CLOSING);
+  }
+
+  /** A join or copy, kept among those under way until it is over (0613 M7). */
+  private keptUnderWay<T>(p: Promise<T>): Promise<T> {
+    this.underWay.add(p);
+    void p.then(() => this.underWay.delete(p), () => this.underWay.delete(p));
+    return p;
   }
 
   private log(m: string): void {
@@ -1396,6 +1415,8 @@ export class Hub {
 
   private async openNow(e: Entry, init: boolean, joined?: PeerNode): Promise<void> {
     try {
+      // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
+      if (this.closing) throw new Error(CLOSING);
       if (!init && !existsSync(e.dir)) throw new Error(`Its folder is gone: ${e.dir}`);
       await this.claimFolder(e.dir);
       // A server's git housekeeping (0099): in the fetch that calls for it, not in the background beside every other
@@ -1543,6 +1564,7 @@ export class Hub {
   }
 
   private async add(e: Entry, joined?: PeerNode): Promise<HubWorkspace> {
+    this.notClosing();
     this.entries.push(e);
     await this.save();
     await this.open(e, false, joined);
@@ -1734,7 +1756,11 @@ export class Hub {
    * that names itself nowhere (shared before 0061) is "Shared workspace" until
    * someone renames it.
    */
-  async join(invitation: string, progress?: string): Promise<HubWorkspace> {
+  join(invitation: string, progress?: string): Promise<HubWorkspace> {
+    return this.keptUnderWay(this.joinNow(invitation, progress));
+  }
+
+  private async joinNow(invitation: string, progress?: string): Promise<HubWorkspace> {
     const tell = (s: JoinStatus) => {
       if (progress) this.joins.set(progress, s);
     };
@@ -1797,7 +1823,7 @@ export class Hub {
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
           const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
-          joined = await joinWorkspace({ dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
+          joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -2143,7 +2169,7 @@ export class Hub {
       const store = this.you ?? null;
       tell({ step: 'copying', slowNetwork: false, ...(backups[0] ? { from: shownBackup(backups[0].url) } : {}) });
       const copied = await copyFromBackup({
-        dir, workspace: entry.workspace, backups, env: NON_INTERACTIVE, log: (m) => this.log(`[${id}] ${m}`),
+        signal: this.stopping.signal, dir, workspace: entry.workspace, backups, env: NON_INTERACTIVE, log: (m) => this.log(`[${id}] ${m}`),
         login: (url) => backupSignIn(this.personFile, store, url), ...(this.joinName() ? { name: this.joinName() } : {}), ...(deviceKey ? { deviceKey } : {}),
       });
       return { backup: shownBackup(copied.from) };
@@ -2165,7 +2191,7 @@ export class Hub {
     const { bootstrap, relays, person, vouched, heldByServer, present, computer, revokedFile, personFile, signing, lan } = this.peerOptions();
     const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
     const copied = await copyFromDevice({
-      dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
+      signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(signing ? { signing } : {}),
       ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
     });
@@ -2176,7 +2202,15 @@ export class Hub {
    * A workspace copied into a new folder here by `copy`, and opened, its host going on with the node the copy kept, if
    * any. Held already: that one. Not copied: the folder taken away, and why said.
    */
-  private async copyHere(
+  private copyHere(
+    workspace: DeviceSource['workspace'],
+    name: string,
+    copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
+  ): Promise<{ added: HubWorkspace; backup: string | null }> {
+    return this.keptUnderWay(this.copyHereNow(workspace, name, copy));
+  }
+
+  private async copyHereNow(
     workspace: DeviceSource['workspace'],
     name: string,
     copy: (dir: string, id: string, tell: (p: JoinStatus) => void) => Promise<{ node?: PeerNode | undefined; backup?: string }>,
@@ -2184,6 +2218,7 @@ export class Hub {
     let arrived!: () => void;
     const done = new Promise<void>((r) => (arrived = r));
     const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string }> => {
+      this.notClosing();
       const held = await this.heldWorkspace(workspace.id);
       if (held) return { held: this.list().find((w) => w.id === held.id)! };
       if (this.joiningWorkspaces.has(workspace.id)) throw new HttpError(409, 'This workspace is being opened here already');
@@ -2524,6 +2559,8 @@ export class Hub {
       await this.hosts.get(id)?.close();
       this.hosts.delete(id);
       this.errors.delete(id);
+      // What was sent back from its imports (0415) goes with it (0613 L22).
+      this.sentBack.delete(id);
       if (was) void this.yours?.removed(was.workspace, was.key);
       this.entries = this.entries.filter((x) => x !== e);
       await this.save();
@@ -3630,6 +3667,8 @@ export class Hub {
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
+    // Joins and copies under way told to stop (0613 M7): each ends soon, its folder taken away, and opens nothing.
+    this.stopping.abort();
     this.syncClock?.stop();
     this.searchClock?.stop();
     clearTimeout(this.wakeTimer);
@@ -3645,6 +3684,10 @@ export class Hub {
     for (const s of this.sockets) s.destroy();
     this.sockets.clear();
     await closed;
+    // Joins and copies under way waited for (0613 M7), then what was asked of the list before it closed: none opens a
+    // host from now on (openNow), so none is left open once the others are closed.
+    await Promise.allSettled([...this.underWay]);
+    await this.serial(async () => undefined);
     // A workspace still opening is let finish, and closed with the others; your identity being named, too.
     await this.opened();
     await this.naming;
@@ -3664,6 +3707,8 @@ export class Hub {
     void Promise.all(saves).then(() => o.saved?.());
     await Promise.all([...stops, this.you?.close().catch((e: Error) => this.log(`your settings: stopping failed: ${e.message}`)), this.servers?.close()]);
     this.hosts.clear();
+    // Its folders no longer held by it (0613 L22): the module's list keeps no closed hub reachable.
+    for (const [k, h] of heldFolders) if (h === this) heldFolders.delete(k);
   }
 }
 

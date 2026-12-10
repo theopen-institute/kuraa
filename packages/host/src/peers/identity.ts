@@ -26,7 +26,7 @@ import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
 import type { KeyPair } from '../keys.js';
-import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type WorkspaceIdentity } from './config.js';
+import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, person0, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
@@ -34,6 +34,7 @@ import { BASE_KINDS, movingOrder } from './policyOrder.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
+import { Remotes } from './remotes.js';
 
 
 /** At most this many records prove a device to be in (Identity.proof). */
@@ -88,6 +89,8 @@ export class Identity {
   private readonly inviting: Inviting;
   /** The workspace's secret, the whole of its life (workspaceSecret.ts). */
   private readonly secret: WorkspaceSecret;
+  /** The devices in git config, as remotes (remotes.ts). */
+  private readonly remoteSet: Remotes;
 
   constructor(private readonly git: Repository, private readonly stateDir: string) {
     this.settings = new WorkspaceConfig(git, stateDir);
@@ -123,6 +126,16 @@ export class Identity {
       inOrder: (records, workspace, pin) => this.inOrder(records, workspace, pin),
       clock: () => this.clock(),
       decideNow: (kind, subject, extra) => this.decideNow(kind, subject, extra),
+    });
+    this.remoteSet = new Remotes({
+      git,
+      settings: this.settings,
+      serial: this.serial,
+      workspace: () => this.workspace(),
+      deviceKey: () => this.deviceKey(),
+      devices: () => this.devices(),
+      removed: () => this.removed(),
+      devicesOf: (workspace) => this.devicesOf(workspace),
     });
   }
 
@@ -165,24 +178,14 @@ export class Identity {
     return this.settings.deviceKey();
   }
 
-  /** The devices in the workspace, this one aside (0072): as the records say, each by its remote's name. */
-  async members(): Promise<Member[]> {
-    const { in: inside } = await this.devices();
-    return (await this.remotes()).filter((m) => inside.has(m.key));
+  /** The devices in the workspace, this one aside (0072): as the records say, each by its remote's name (remotes.ts). */
+  members(): Promise<Member[]> {
+    return this.remoteSet.members();
   }
 
-  /**
-   * The devices this one syncs or fetches with: those in the workspace, and, for
-   * a fork, those of the workspace it came from (0072: as the records of that
-   * one here say), each by its remote's name.
-   */
-  async devicesToMeet(): Promise<Member[]> {
-    const members = await this.members();
-    const ws = await this.workspace();
-    const origin = ws?.forkedFrom?.split('@')[0];
-    if (!origin) return members;
-    const theirs = await this.devicesOf(origin);
-    return [...members, ...(await this.remotes()).filter((r) => theirs.has(r.key) && !members.some((m) => m.key === r.key))];
+  /** The devices this one syncs or fetches with: those in the workspace, and a fork's origin's (0072; remotes.ts). */
+  devicesToMeet(): Promise<Member[]> {
+    return this.remoteSet.devicesToMeet();
   }
 
   /**
@@ -207,36 +210,9 @@ export class Identity {
     return this.settings.remotes();
   }
 
-  /**
-   * A remote for a device to fetch from (under a free name), unless it is out;
-   * its name. Says nothing of whether it is in: a device joining fetches from the
-   * device that lets it in before it holds the records that say so.
-   */
+  /** A remote for a device to fetch from (under a free name), unless it is out; its name (remotes.ts). */
   addRemote(key: string, name: string): Promise<string | null> {
-    return this.serial(() => this.addRemoteNow(key, name));
-  }
-
-  private async addRemoteNow(key: string, name: string): Promise<string | null> {
-    if (!hex.test(key) || key.length !== 64) throw new Error('Not a device key');
-    if ((await this.removed()).includes(key)) return null;
-    const remotes = await this.remotes();
-    const known = remotes.find((m) => m.key === key);
-    if (known) return known.name;
-    const names = await this.git.remotes();
-    const base = remoteName(name);
-    let pick = base;
-    for (let i = 2; names.includes(pick); i++) pick = `${base}-${i}`;
-    await this.settings.write((g) => g.addRemote(pick, `${KURAA_SCHEME}${key}`));
-    return pick;
-  }
-
-  /** A removal from before (0072: none made now), applied: never accepted again. */
-  private async removeMemberNow(key: string): Promise<void> {
-    // Recorded as removed before it is forgotten: stopped in between, the device is still never
-    // accepted again, and whoever sees its remote gone can rely on the record being there.
-    if (!(await this.settings.getAll('kuraa.removed')).includes(key)) await this.settings.write((g) => g.addSetting('kuraa.removed', key));
-    const m = (await this.remotes()).find((x) => x.key === key);
-    if (m) await this.settings.write((g) => g.removeRemote(m.name));
+    return this.remoteSet.addRemote(key, name);
   }
 
   /**
@@ -356,52 +332,15 @@ export class Identity {
     return new Set(this.devicesBy(records, policy, workspace, new Set(await this.settings.getAll('kuraa.removed'))).in.keys());
   }
 
-  /**
-   * Let go of the remotes of devices that are not in (0112): one let in by a link
-   * whose join never came. `keep`: devices let in a moment ago, whose join may
-   * still come. Only for a server, which forks nothing (a fork keeps the remotes
-   * of the workspace it came from).
-   */
+  /** Let go of the remotes of devices that are not in (0112): a server's (remotes.ts). */
   pruneRemotes(keep: Set<string>): Promise<number> {
-    return this.serial(async () => {
-      if (!(await this.workspace())) return 0;
-      const self = (await this.deviceKey()).publicKey.toString('hex');
-      const { in: inside } = await this.devices();
-      let n = 0;
-      for (const r of await this.remotes()) {
-        if (r.key === self || inside.has(r.key) || keep.has(r.key)) continue;
-        await this.settings.write((g) => g.removeRemote(r.name));
-        n++;
-      }
-      return n;
-    });
-  }
-
-  /** Make the remotes what the records say (0072): one for each device in, none for a device out. */
-  private async syncRemotesNow(): Promise<void> {
-    if (!(await this.workspace())) return;
-    const self = (await this.deviceKey()).publicKey.toString('hex');
-    const { in: inside, out } = await this.devices();
-    const remotes = await this.remotes();
-    for (const r of remotes) if (out.has(r.key)) await this.settings.write((g) => g.removeRemote(r.name));
-    const have = new Set(remotes.map((r) => r.key));
-    for (const [key, d] of inside) {
-      if (key === self || have.has(key)) continue;
-      // One device's name never stands in the way of the rest (0136): a name git will not have as a
-      // remote's gives way to a plain one. Git's settings held by another writer: later, as ever.
-      try {
-        await this.addRemoteNow(key, d.name || 'device');
-      } catch (e) {
-        if (/could not lock config file/.test((e as Error).message)) throw e;
-        await this.addRemoteNow(key, 'device');
-      }
-    }
+    return this.remoteSet.pruneRemotes(keep);
   }
 
   /** The remotes made what the records say; if they cannot be now (git config held by another writer), before the next change (reconcile). */
   private async syncRemotesOrLater(): Promise<void> {
     try {
-      await this.syncRemotesNow();
+      await this.remoteSet.syncRemotesNow();
     } catch {
       this.unapplied = true;
     }
@@ -1260,10 +1199,10 @@ export class Identity {
     const removed = new Set(await this.settings.getAll('kuraa.removed'));
     const remotes = new Set((await this.remotes()).map((m) => m.key));
     for (const r of mine) if (r.kind === 'remove' && (!removed.has(r.subject) || remotes.has(r.subject))) {
-      await this.removeMemberNow(r.subject);
+      await this.remoteSet.removeMemberNow(r.subject);
       removed.add(r.subject);
     }
-    await this.syncRemotesNow();
+    await this.remoteSet.syncRemotesNow();
     const revoked = new Set(await this.revokedLinks());
     for (const r of mine) if (r.kind === 'revoke-link' && !revoked.has(r.subject)) {
       await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
@@ -1304,7 +1243,7 @@ export class Identity {
   /** Apply a record taken. */
   private async apply(r: MemberRecord, o: { secretLater?: boolean } = {}): Promise<void> {
     // Pairings from before say nothing now (0072); removals from before still count.
-    if (r.kind === 'remove') await this.removeMemberNow(r.subject);
+    if (r.kind === 'remove') await this.remoteSet.removeMemberNow(r.subject);
     else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
     // The secret, its mark (0517), or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
     if (!o.secretLater && (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();

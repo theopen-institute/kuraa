@@ -27,6 +27,12 @@ import { basesOf, inFolders, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf }
 export * from './method.js';
 export { ARRANGING, freeName } from './arrange.js';
 
+/**
+ * How long a project's reply waits for its documents' last changes before going without (0603), and how long after the
+ * workspace opens its projects are read beforehand (negative: never). Tests may change them.
+ */
+export const LATE = { waitMs: 150, warmMs: 3000 };
+
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const stemOf = (p: string) => nameOf(p).replace(/\.[^.]+$/, '');
 
@@ -57,6 +63,37 @@ interface Read {
   /** Its text, and its type: read again by its kind's shape (0586). */
   text: string;
   type: DocumentType;
+  /** Its text parsed, for its kind's shape: once, when first asked. */
+  doc(): ReturnType<DocumentType['parse']>['doc'];
+}
+
+/**
+ * Each document as last read, by workspace and path: read again (its header, its words, its text parsed) only once its
+ * text has changed, as most of a project's documents have not since the dashboard last asked (0603). Held as long as the
+ * workspace is.
+ */
+const readsOf = new WeakMap<WorkspaceContext, Map<string, Read>>();
+
+/** A document's text read, from what was read before where its text is the same. */
+function readOf(ctx: WorkspaceContext, p: string, type: DocumentType, t: string): Read {
+  let reads = readsOf.get(ctx);
+  if (!reads) readsOf.set(ctx, (reads = new Map()));
+  const was = reads.get(p);
+  if (was && was.text === t && was.type === type) return was;
+  const fields = type.header?.read(t) ?? {};
+  let parsed: ReturnType<Read['doc']> | null = null;
+  const read: Read = {
+    path: p,
+    title: text(fields.title) ?? stemOf(p),
+    fields,
+    body: type.header?.body(t) ?? t,
+    words: proseWords(type, t) ?? 0,
+    text: t,
+    type,
+    doc: () => (parsed ??= type.parse(t).doc),
+  };
+  reads.set(p, read);
+  return read;
 }
 
 /** The documents in a project's folder (in folders inside it too) whose type has header fields, read as they are now. */
@@ -69,9 +106,12 @@ async function readAll(ctx: WorkspaceContext, folder: string): Promise<Read[]> {
     if (!type?.header) continue;
     const t = (await ctx.live(p)) ?? (await ctx.read(p, { maxBytes: 4_000_000 }));
     if (t === null) continue;
-    const fields = type.header.read(t) ?? {};
-    out.push({ path: p, title: text(fields.title) ?? stemOf(p), fields, body: type.header.body(t), words: proseWords(type, t) ?? 0, text: t, type });
+    out.push(readOf(ctx, p, type, t));
   }
+  // Those no longer there forgotten.
+  const reads = readsOf.get(ctx);
+  const there = new Set(paths);
+  if (reads) for (const p of reads.keys()) if (p.startsWith(prefix) && !there.has(p)) reads.delete(p);
   return out;
 }
 
@@ -79,7 +119,7 @@ async function readAll(ctx: WorkspaceContext, folder: string): Promise<Read[]> {
 export function commitChanges(ctx: WorkspaceContext) {
   const changed = new Map<string, FileChange[]>();
   const reading = ctx.serial();
-  return async (ids: readonly string[]): Promise<(id: string) => FileChange[]> => {
+  const of = async (ids: readonly string[]): Promise<(id: string) => FileChange[]> => {
     await reading(async () => {
       const todo = ids.filter((id) => !changed.has(id));
       if (!todo.length) return;
@@ -88,24 +128,37 @@ export function commitChanges(ctx: WorkspaceContext) {
     });
     return (id) => changed.get(id) ?? [];
   };
+  /** Whether what each of some commits changed is read already. */
+  of.known = (ids: readonly string[]) => ids.every((id) => changed.has(id));
+  return of;
 }
 
 /**
  * When each of some documents last changed (the dashboard's latest three of each kind): their last commits, as a set's
  * *Modified* column reads them (Document sets' contract), or now for one changed and not committed yet. What each commit
  * changed is kept (a commit never changes), so only new commits are read again.
+ *
+ * The dashboard is not kept waiting for a long history read the first time (0603: a second or more for a few hundred
+ * commits): what is not known within `waitMs` (at once, for 0) is answered without (each document's own date orders it
+ * meanwhile), the reading goes on, and `late` is called once it is done, for the dashboard to ask again.
  */
-export function lastChanges(ctx: WorkspaceContext, changesOf = commitChanges(ctx)) {
+export function lastChanges(ctx: WorkspaceContext, changesOf = commitChanges(ctx), o: { waitMs?: number; late?: () => void } = {}) {
+  let reading: Promise<unknown> | null = null;
   return async (paths: readonly string[]): Promise<Map<string, string | null>> => {
-    try {
-      const log = await ctx.history.log({ merges: false });
-      const changed = await changesOf(log.map((c) => c.id));
-      const h = withEdited(historiesFrom(paths, log, changed), await ctx.edited());
-      return new Map(paths.map((p) => [p, h.get(p)?.modified?.date ?? null]));
-    } catch {
-      // No history (a folder that is no repository): the dashboard's order falls back on the documents' own dates.
+    // No history (a folder that is no repository): the dashboard's order falls back on the documents' own dates.
+    const log = await ctx.history.log({ merges: false }).catch(() => null);
+    if (!log) return new Map();
+    const ids = log.map((c) => c.id);
+    const wait = o.waitMs === undefined || changesOf.known(ids) ? Infinity : o.waitMs;
+    const none = changesOf(ids).catch(() => null);
+    const got = wait === Infinity ? await none : wait <= 0 ? 'late' : await Promise.race([none, new Promise<'late'>((r) => setTimeout(() => r('late'), wait))]);
+    if (got === 'late') {
+      if (!reading) reading = none.then((w) => w && o.late?.()).finally(() => (reading = null));
       return new Map();
     }
+    if (!got) return new Map();
+    const h = withEdited(historiesFrom(paths, log, got), await ctx.edited().catch(() => []));
+    return new Map(paths.map((p) => [p, h.get(p)?.modified?.date ?? null]));
   };
 }
 
@@ -158,7 +211,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
     // Its kind's shape (0586): a concept map's sections read from what it matched, and what does not fit, said.
     const shape = shapeOf.get(r.path)!.shape;
     const checked = checkShape(shape, {
-      doc: readsBody(shape) ? r.type.parse(r.text).doc : r.type.schema.topNodeType.createAndFill()!,
+      doc: readsBody(shape) ? r.doc() : r.type.schema.topNodeType.createAndFill()!,
       semantics: r.type.semantics ?? {},
       isHeader: (n) => r.type.header?.block?.is(n) ?? false,
       fields: r.fields,
@@ -222,7 +275,13 @@ export const khaaniFeature = defineHost({
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     const one = ctx.serial();
     const changesOf = commitChanges(ctx);
-    const changes = lastChanges(ctx, changesOf);
+    // When each document last changed, not waited for long (0603): the dashboard told again once it is known.
+    const changes = lastChanges(ctx, changesOf, {
+      get waitMs() {
+        return LATE.waitMs;
+      },
+      late: changed,
+    });
     const words = new ProjectWords(ctx, changesOf);
     // Each document of a kind kept in its kind's folder (0599).
     const arranging = arrange(ctx, one);
@@ -231,6 +290,16 @@ export const khaaniFeature = defineHost({
       if (t === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
       return readProject(folder, t);
     };
+    // Each project read beforehand, once the workspace has settled (0603): its documents read and parsed, its history's
+    // changes read, so that its dashboard, first shown, need read only what changed since.
+    let closed = false;
+    const warming = LATE.warmMs >= 0 ? setTimeout(() => void (async () => {
+      for (const folder of await projectFolders(ctx).catch(() => [])) {
+        if (closed) return;
+        const t = await ctx.read(projectFileOf(folder)).catch(() => null);
+        if (t !== null) await projectOf(ctx, readProject(folder, t), lastChanges(ctx, changesOf)).catch(() => undefined);
+      }
+    })(), LATE.warmMs) : null;
     return {
       routes: [
         route(PROJECTS, async () => {
@@ -256,7 +325,7 @@ export const khaaniFeature = defineHost({
             const type = folder === undefined || ctx.belongsTo(p) !== null ? null : ctx.typeOf(p);
             if (folder === undefined || !type?.header) continue;
             const t = (await ctx.live(p)) ?? (await ctx.read(p, { maxBytes: 4_000_000 }));
-            const fields = t === null ? null : type.header.read(t);
+            const fields = t === null ? null : readOf(ctx, p, type, t).fields;
             const id = fields ? documentIdIn(fields) : null;
             if (!fields || !id || fields[KIND_FIELD] !== 'concept-map') continue;
             maps.push({ folder, path: p, id, title: text(fields.title) ?? stemOf(p), code: text(fields.code) });
@@ -431,6 +500,8 @@ export const khaaniFeature = defineHost({
         }),
       ],
       close: () => {
+        closed = true;
+        if (warming) clearTimeout(warming);
         stops.forEach((s) => s());
         arranging.close();
       },

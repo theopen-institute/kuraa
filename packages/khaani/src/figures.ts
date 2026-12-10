@@ -7,6 +7,7 @@ import type { PageContext } from '@kuraa-writer/page-kit';
 import { KINDS } from './method.js';
 import type { ProjectView } from './project.js';
 import { PROJECT_WORDS } from './routes.js';
+import { lastWords } from './store.js';
 import { addDays, daysInARow, dayString, firstDay, firstDayOfWeek, weekStart, wordsOverTime, writtenBetween, type ProjectWordsDay } from './words.js';
 
 /** How often, at most, the words are counted again while the project changes. */
@@ -17,7 +18,8 @@ export const SPANS = ['month', 'year', 'all'] as const;
 export type Span = (typeof SPANS)[number];
 
 export function useFigures(ctx: PageContext, p: ProjectView) {
-  const words = shallowRef<{ total: number; days: ProjectWordsDay[] } | null>(null);
+  // Drawn at once from what they were when last shown here (0603), while they are counted again.
+  const words = shallowRef<{ total: number; days: ProjectWordsDay[] } | null>(lastWords.get(p.folder) ?? null);
   /** Today, here: moved on at midnight by the next count. */
   const today = ref(dayString(new Date()));
 
@@ -31,6 +33,7 @@ export function useFigures(ctx: PageContext, p: ProjectView) {
       const r = await ctx.route(PROJECT_WORDS, { query: { folder: p.folder } });
       if (n === asked) {
         words.value = r;
+        lastWords.set(p.folder, r);
         today.value = dayString(new Date());
       }
     } catch {

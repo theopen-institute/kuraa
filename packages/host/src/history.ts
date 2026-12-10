@@ -20,6 +20,14 @@ export function coAuthors(message: string): CommitPerson[] {
 /** A path as git takes it in a revision (`<commit>:<path>`): one line, nothing that would be read as more. */
 const askable = (f: FileAt) => (COMMIT.test(f.commit) || f.commit === 'HEAD') && !!f.path && !/[\n\r]/.test(f.path) && !f.path.startsWith('/');
 
+/** What each commit changed, by repository: read once, kept while it is open (a commit never changes). */
+const memos = new WeakMap<Repository, { known: Map<string, FileChange[]>; reading: Promise<unknown> }>();
+function memoOf(git: Repository) {
+  let m = memos.get(git);
+  if (!m) memos.set(git, (m = { known: new Map(), reading: Promise.resolve() }));
+  return m;
+}
+
 export function gitHistory(git: Repository): FeatureHistory {
   return {
     async log(o = {}) {
@@ -35,11 +43,21 @@ export function gitHistory(git: Repository): FeatureHistory {
     },
     async changes(commits) {
       const ids = [...new Set(commits.filter((c) => COMMIT.test(c)))];
-      const out: { [commit: string]: FileChange[] } = {};
-      if (!ids.length) return out;
-      const changed = await git.changesOf(ids, { renames: true });
-      for (const id of ids) out[id] = (changed.get(id) ?? []).map((c) => ({ from: c.from ?? (c.old ? c.path : null), to: c.new ? c.path : null }));
-      return out;
+      if (!ids.length) return {};
+      // A commit never changes: what each changed is read once for the repository, and the features asking (Sets'
+      // columns, Search's `by:`, Kuraa Khaani's dashboard) share it, one reading at a time, so one asking while another
+      // reads waits for it rather than reading the same commits again (each the first time a second or more for a few
+      // hundred commits).
+      const m = memoOf(git);
+      const reading = m.reading.then(async () => {
+        const todo = ids.filter((id) => !m.known.has(id));
+        if (!todo.length) return;
+        const changed = await git.changesOf(todo, { renames: true });
+        for (const id of todo) m.known.set(id, (changed.get(id) ?? []).map((c) => ({ from: c.from ?? (c.old ? c.path : null), to: c.new ? c.path : null })));
+      });
+      m.reading = reading.catch(() => undefined);
+      await reading;
+      return Object.fromEntries(ids.map((id) => [id, m.known.get(id)!.map((c) => ({ ...c }))]));
     },
     async read(files) {
       const asks = files.map((f) => (askable(f) ? `${f.commit}${f.before ? '^' : ''}:${f.path}` : null));

@@ -48,6 +48,7 @@ const Step = z.object({
     z.object({ open: z.string() }),
     z.object({ code: z.string() }),
     z.object({ copy: z.string() }),
+    z.object({ move: z.literal('khaani') }),
   ]),
 });
 
@@ -105,7 +106,7 @@ export const UNMAKE_PROJECT = defineRoute({
   reply: z.object({ folder: z.string() }),
 });
 
-/** A new document of a kind in a project, by its title; written from another (`from`, a path), an argument of it taken up (`argument`). */
+/** A new document of a kind in a project, by its title; written from another (`from`, a path), an argument of it taken up (`argument`), dated (`date`). */
 export const NEW_DOCUMENT = defineRoute({
   method: 'POST',
   path: 'new',
@@ -117,6 +118,8 @@ export const NEW_DOCUMENT = defineRoute({
     argument: z.string().optional(),
     /** A concept map's code (its id in the codebook). */
     code: z.string().optional(),
+    /** The day it is dated (`khaani-date`), as the writer's computer says it is: an observation's. */
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date: a day, as 2026-12-10').optional(),
   }),
   reply: z.object({ path: z.string() }),
 });
@@ -154,4 +157,15 @@ export const COPY_KINDS = defineRoute({
   path: 'copy-kinds',
   body: z.object({ folder: z.string(FOLDER_SAID), from: KindsFrom }),
   reply: z.object({ copied: z.number() }),
+});
+
+/**
+ * Kinds moved from the field that said them before 0597 (`khaani:`) to `khaani-type:`, in each of a project's documents
+ * of no kind yet whose old field names one, all in one commit. How many were.
+ */
+export const MOVE_KINDS = defineRoute({
+  method: 'POST',
+  path: 'move-kinds',
+  body: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({ moved: z.number() }),
 });

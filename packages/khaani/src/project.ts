@@ -6,10 +6,11 @@ import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page-kit';
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
 import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type Step } from './method.js';
-import { MAP_CODE, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
+import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
 import { makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
+import { dayString } from './words.js';
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
@@ -112,32 +113,51 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   }
 
   const busy = ref<string | null>(null);
-  async function make(kind: Kind, title: string, from?: string, argument?: string, code?: string) {
+  /** A new document of a kind, opened; an observation dated by the day it is here (`khaani-date`). Whether it was made. */
+  async function make(kind: Kind, title: string, o: { from?: string; argument?: string; code?: string } = {}): Promise<boolean> {
+    const { from, argument, code } = o;
+    const date = kind === 'observation' ? dayString(new Date()) : undefined;
     try {
-      const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}) } });
+      const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}), ...(date ? { date } : {}) } });
       ctx.files.changed();
       open(r.path);
+      return true;
     } catch (e) {
       ctx.notify(ctx.explain(e).text, 'warn');
+      return false;
     }
   }
   /** The concept map whose code is being chosen (a step's, or its card's). */
   const choosingCode = ref<string | null>(null);
   const chooseCode = (path: string) => (choosingCode.value = path);
-  /** A step done: a document made from another, one opened, a map's code to choose, kinds copied (`copy`, the view's). */
+  /** A step done: a document made from another, one opened, a map's code to choose, kinds copied (`copy`, the view's) or moved to the field 0597 named. */
   async function run(step: Step, e: MouseEvent, copy?: () => void) {
     if ('open' in step.action) return open(step.action.open, e);
     if ('copy' in step.action) return copy?.();
+    if ('move' in step.action) return moveKinds(step);
     if (!('make' in step.action)) return void (choosingCode.value = step.action.code);
     if (busy.value) return;
     busy.value = step.id;
     try {
-      await make(step.action.make, step.action.title, step.action.from, step.action.argument, step.action.code);
+      await make(step.action.make, step.action.title, { from: step.action.from, argument: step.action.argument, code: step.action.code });
     } finally {
       busy.value = null;
     }
   }
 
+  async function moveKinds(step: Step) {
+    if (busy.value) return;
+    busy.value = step.id;
+    try {
+      const r = await ctx.route(MOVE_KINDS, { body: { folder } });
+      ctx.notify(S.moved(r.moved));
+      void load();
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    } finally {
+      busy.value = null;
+    }
+  }
   async function setKind(path: string, kind: string) {
     if (!(KINDS as readonly string[]).includes(kind)) return;
     try {

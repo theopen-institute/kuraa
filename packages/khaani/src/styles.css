@@ -20,6 +20,11 @@
 .khaani-view [data-kind='reading-response'], .khaani-view [data-kind='literature-memo'], .khaani-view [data-line='reading'] { --khaani-hue: #7c3aed; }
 .khaani-view [data-kind='concept-map'], .khaani-view [data-kind='theory-memo'], .khaani-view [data-line='concepts'] { --khaani-hue: #c2410c; }
 
+/* Quick start, at the very top: each a thing begun in a line, side by side where there is room. */
+.khaani-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--sp-12); }
+.khaani-quick-one { display: flex; flex-direction: column; gap: var(--sp-6); padding-left: var(--sp-10); border-left: 3px solid var(--khaani-hue, var(--border)); }
+.khaani-quick-label { font-size: var(--fs-13, 13px); font-weight: 600; }
+
 /* Next steps: what can be done, each with what does it. */
 .khaani-next { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); border-radius: var(--r-6); padding: var(--sp-12) var(--sp-14); }
 .khaani-next ul { list-style: none; margin: 0 0 var(--sp-6); padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }

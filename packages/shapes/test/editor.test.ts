@@ -14,7 +14,7 @@ const shapeOf = (value: unknown): Shape => readShape(value).shape!;
 const MAP_SHAPE = shapeOf({
   id: 'khaani.concept-map',
   name: 'Concept map',
-  applies: { field: 'khaani', is: 'concept-map' },
+  applies: { field: 'khaani-type', is: 'concept-map' },
   guard: 'headings',
   body: 'any* section(observations) any* section(arguments) any* section(next-steps) any*',
   parts: {
@@ -37,7 +37,7 @@ const FORM_SHAPE = shapeOf({
 
 const MAP = `---
 title: Trust
-khaani: concept-map
+khaani-type: concept-map
 ---
 
 ## Observations {#observations}
@@ -127,7 +127,7 @@ describe('the guard, in an open document', () => {
   });
 
   it('keeps nothing for a document no shape applies to', () => {
-    const d = opened(MAP.replace('khaani: concept-map', 'khaani: observation'), [MAP_SHAPE]);
+    const d = opened(MAP.replace('khaani-type: concept-map', 'khaani-type: observation'), [MAP_SHAPE]);
     const view = d.view;
     const heading = blockOf(view.state.doc, 'Arguments');
     view.dispatch(view.state.tr.delete(heading.from, heading.to));

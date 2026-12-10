@@ -25,7 +25,7 @@ async function add() {
   if (!t) return;
   const from = await props.p.chooseFrom(props.kind, plus.value);
   if (from === false) return;
-  await props.p.make(props.kind, t, from ?? undefined);
+  await props.p.make(props.kind, t, { from: from ?? undefined });
 }
 </script>
 

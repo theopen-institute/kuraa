@@ -19,7 +19,7 @@ export function fieldWords(value: unknown): string[] {
  * The workspace as the graph draws it, from the index's documents: a `doc:` link to the document carrying its id (the
  * first by path, where two do). A header's links are links too, as Obsidian's links in properties are: a field's value,
  * or one of a list's, that is a `doc:` address (Khaani's `from: [doc:k7f3q2]`, 0570) or the path of a file of the
- * workspace. Each document's fields go with it as words, for a search or a group to find it by (`[khaani:observation]`).
+ * workspace. Each document's fields go with it as words, for a search or a group to find it by (`[khaani-type:observation]`).
  */
 export function graphOf(documents: readonly IndexedDocument[], files: readonly string[]) {
   const byId = new Map<string, string>();

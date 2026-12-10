@@ -14,14 +14,14 @@ const SOURCES: Record<Kind, string> = {
   observation: `
 id: khaani.observation
 name: Observation
-applies: { field: khaani, is: observation }
+applies: { field: khaani-type, is: observation }
 guard: headings
 body: any*
 `,
   'field-memo': `
 id: khaani.field-memo
 name: Field memo
-applies: { field: khaani, is: field-memo }
+applies: { field: khaani-type, is: field-memo }
 guard: headings
 fields:
   from: { type: doclinks(khaani.observation), min: 1, under: true, label: Observation }
@@ -30,7 +30,7 @@ body: any*
   'reading-response': `
 id: khaani.reading-response
 name: Reading response
-applies: { field: khaani, is: reading-response }
+applies: { field: khaani-type, is: reading-response }
 guard: headings
 fields:
   source: { type: text, required: true, under: true, label: What it reads }
@@ -39,7 +39,7 @@ body: any*
   'literature-memo': `
 id: khaani.literature-memo
 name: Literature memo
-applies: { field: khaani, is: literature-memo }
+applies: { field: khaani-type, is: literature-memo }
 guard: headings
 fields:
   from: { type: doclinks(khaani.reading-response), under: true, label: Reading responses }
@@ -48,7 +48,7 @@ body: any*
   'concept-map': `
 id: khaani.concept-map
 name: Concept map
-applies: { field: khaani, is: concept-map }
+applies: { field: khaani-type, is: concept-map }
 guard: headings
 fields:
   code: { type: code, required: true, under: true, label: Code }
@@ -74,7 +74,7 @@ parts:
   'theory-memo': `
 id: khaani.theory-memo
 name: Theory memo
-applies: { field: khaani, is: theory-memo }
+applies: { field: khaani-type, is: theory-memo }
 guard: headings
 fields:
   from: { type: doclinks(khaani.concept-map), under: true, label: Concept map }

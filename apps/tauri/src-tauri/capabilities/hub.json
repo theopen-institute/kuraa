@@ -28,6 +28,7 @@
     "allow-notify-allow",
     "allow-links-take",
     "allow-drag-out",
-    "allow-drag-out-end"
+    "allow-drag-out-end",
+    "allow-page-console"
   ]
 }

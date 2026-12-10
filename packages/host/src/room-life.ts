@@ -23,7 +23,7 @@ export interface RoomLifePort {
 
 /** Rooms in the relay, from their first client to their session left. */
 export class RoomLife {
-  constructor(private readonly host: Pick<Host, 'log' | 'serial' | 'flushNow' | 'features' | 'peers' | 'timings' | 'commitNow' | 'commitRoom' | 'seedOpenRooms' | 'workspace' | 'room'>, private readonly port: RoomLifePort) {}
+  constructor(private readonly host: Pick<Host, 'log' | 'serial' | 'flushNow' | 'features' | 'peers' | 'peerRooms' | 'timings' | 'commitNow' | 'commitRoom' | 'seedOpenRooms' | 'workspace' | 'room'>, private readonly port: RoomLifePort) {}
 
   /**
    * A room's first client here: the room's session. One another device has
@@ -54,7 +54,7 @@ export class RoomLife {
       rec.state = null;
       return { state };
     }
-    const joined = !rec.dirty && this.host.peers ? await this.host.peers.rooms.join(roomKey(rec)).catch(() => null) : null;
+    const joined = !rec.dirty && this.host.peerRooms ? await this.host.peerRooms.join(roomKey(rec)).catch(() => null) : null;
     if (this.port.rooms().named(room) !== rec || rec.session) return rec.session && rec.state ? { state: rec.state } : null;
     if (joined) {
       joinSession(rec, joined.session, joined.base);
@@ -85,7 +85,7 @@ export class RoomLife {
   onRoomLoaded(room: string): void {
     const rec = this.port.rooms().named(room);
     if (!rec) return;
-    this.host.peers?.rooms.opened(room);
+    this.host.peerRooms?.opened(room);
     // A session joined from another device: this person's own maps, from their files (0082).
     if (this.host.features.keepsRoomState()) void this.host.seedOpenRooms(rec).catch((e) => this.host.log(`could not seed your own beside ${rec.path}: ${e}`));
   }
@@ -160,7 +160,7 @@ export class RoomLife {
         await this.port.writeOwn(rec, true).catch((e) => this.host.log(`could not save your own beside ${rec.path} on leaving it: ${(e as Error).message}`));
       }
       if (!rec.dirty) rec.state = null;
-      this.host.peers?.rooms.left(key, rec.baseCommit, vectorOf(state));
+      this.host.peerRooms?.left(key, rec.baseCommit, vectorOf(state));
       if (rec.releasing && !this.port.relay().clients(rec.room) && !rec.dirty && !rec.uncommitted) await this.forget(rec);
       else {
         if (rec.dirty) await this.port.saveUnsaved(rec);

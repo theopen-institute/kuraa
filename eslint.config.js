@@ -350,9 +350,23 @@ export default tseslint.config(
   {
     // The peer layer, the sync core to be (0601 §5): it takes of the host its type alone, and nothing it would bring
     // with it (the formats, the session server, the HTTP server, the hub).
+    // Live editing across devices (rooms.ts) is the host's, given to the peer layer (PeerRooms), which takes of it, and
+    // of the session server, types alone.
     files: ['packages/host/src/peers/**'],
+    ignores: ['packages/host/src/peers/rooms.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601): take a value where it is made (merging.ts, integrate.ts), not through host.ts, which brings the rest of the host with it.' }] }],
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [
+        { name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601): take a value where it is made (merging.ts, integrate.ts), not through host.ts, which brings the rest of the host with it.' },
+        { name: '../integrate.js', allowTypeImports: true, message: 'Bringing work into the working tree is the host’s (Host.bringBranch, with its rooms): the peer layer takes its types alone (0601 §5 step 2); describeOutcome is merging.ts’s.' },
+        { name: './rooms.js', allowTypeImports: true, message: 'Live editing across devices is the host’s (Host.peerRooms), given to the peer layer as PeerRooms (0601 §5 step 2): the peer layer takes its types alone.' },
+        { name: '@kuraa-writer/session/server', allowTypeImports: true, message: 'The session server is live editing’s, the host’s (0601 §5 step 2): the peer layer takes its types alone.' },
+      ] }],
+    },
+  },
+  {
+    files: ['packages/host/src/peers/rooms.ts'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601).' }] }],
     },
   },
   {

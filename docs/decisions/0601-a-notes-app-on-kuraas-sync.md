@@ -174,7 +174,13 @@ In this order, each its own step:
       `../host.js` other than its type is refused (`@typescript-eslint/no-restricted-imports`, `allowTypeImports`).
    2. **Live editing given to the peer layer, not imported by it.** `rooms.ts` (0077) brings the session server, Yjs,
       y-prosemirror, ProseMirror, Hocuspocus and crossws (about 1.2 MB): the host gives the peer layer its rooms, a
-      host without rooms none.
+      host without rooms none. **Built**: the peer layer declares what it asks of them (`PeerRooms`: links coming and
+      going, room messages, the devices in a session of a path, closing) and takes a maker of them; the host makes its
+      `Rooms` so and keeps them as `Host.peerRooms`, where its own callers find them (they asked `peers.rooms`). Step 1
+      had `describeOutcome` from `integrate.ts`, which brings the rooms' records and the session server with it: it is
+      `merging.ts`'s now, beside the `MergeOutcome` it describes. 7.1 → 5.8 MB (811 modules), none of Yjs, the session
+      server, ProseMirror or Hocuspocus; lint refuses a value import of `rooms.ts`, `integrate.ts` or
+      `@kuraa-writer/session/server` in `peers/` but in `rooms.ts`.
    3. **`ownerOf` in the kernel**, the core's rule for a person's own files, now the feature kit's; and the kernel taken
       by what the peer layer uses of it, not its one entry, which brings `filenames.ts` and with it `any-ascii` and
       `date-fns` (about 1.1 MB).

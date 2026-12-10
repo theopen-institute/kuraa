@@ -24,7 +24,7 @@ export interface RoomSessionsPort {
 
 /** Rooms as other devices see them. */
 export class RoomSessions {
-  constructor(private readonly host: Pick<Host, 'log' | 'serial' | 'peers' | 'flushNow' | 'commitNow' | 'commitRoom' | 'commitSoon' | 'workspace' | 'timings' | 'textAt' | 'resolvePath' | 'readGitState' | 'git' | 'roomView'>, private readonly port: RoomSessionsPort) {}
+  constructor(private readonly host: Pick<Host, 'log' | 'serial' | 'peers' | 'peerRooms' | 'flushNow' | 'commitNow' | 'commitRoom' | 'commitSoon' | 'workspace' | 'timings' | 'textAt' | 'resolvePath' | 'readGitState' | 'git' | 'roomView'>, private readonly port: RoomSessionsPort) {}
 
   roomView(name: string): RoomView | undefined {
     const rec = this.port.rooms().named(name);
@@ -114,7 +114,7 @@ export class RoomSessions {
     rec.waitingSince = null;
     if (!rec.leading) return;
     void this.host.serial(async () => {
-      if (!rec.leading || this.host.peers?.rooms.mayLead(rec.room)) return;
+      if (!rec.leading || this.host.peerRooms?.mayLead(rec.room)) return;
       try {
         await this.host.flushNow(rec);
         await this.host.commitNow(rec);
@@ -122,7 +122,7 @@ export class RoomSessions {
         this.host.log(`could not save ${rec.path} before handing it over: ${(e as Error).message}`);
       }
       handOver(rec);
-      this.host.peers?.rooms.handedOver(rec.room);
+      this.host.peerRooms?.handedOver(rec.room);
     }).catch((e) => this.host.log(`could not hand ${rec.path} over: ${e}`));
   }
 
@@ -178,7 +178,7 @@ export class RoomSessions {
   private takeOver(rec: RoomRecord): Promise<void> {
     return this.host.serial(async () => {
       stopTimers(rec, ['lead']);
-      if (rec.leading || !rec.session || this.port.rooms().named(rec.room) !== rec || !this.port.relay().isOpen(rec.room) || !this.host.peers?.rooms.mayLead(rec.room)) return;
+      if (rec.leading || !rec.session || this.port.rooms().named(rec.room) !== rec || !this.port.relay().isOpen(rec.room) || !this.host.peerRooms?.mayLead(rec.room)) return;
       const again = () => {
         rec.timers.lead = setTimeout(() => void this.takeOver(rec).catch((e) => this.host.log(`could not take ${rec.path}'s room over: ${e}`)), 200);
       };
@@ -198,7 +198,7 @@ export class RoomSessions {
       }
       if (base !== (rec.bases.at(-1) ?? null) && Date.now() - (rec.waitingSince ?? 0) < LEAD_WAIT_MS) return again();
       takeLead(rec);
-      this.host.peers?.rooms.tookLead(rec.room);
+      this.host.peerRooms?.tookLead(rec.room);
       const baseText = base ? await this.host.textAt(base, rec.path) : null;
       const abs = this.host.resolvePath(rec.path);
       const bytes = existsSync(abs) ? await readNoFollow(abs) : null;

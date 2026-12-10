@@ -601,7 +601,7 @@ describe('run outputs between devices (0058)', () => {
     onTestFinished(() => void delete outputTimings.publishMs);
     const { a, b, dirA } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS] }, features: SHARING }, { features: SHARING });
     const bo = await connect(b, BO);
-    await until(() => a.host.peers!.rooms.devicesWith('notes.md').length === 1, 15_000, 'Ada’s device to know Bo’s has the document open');
+    await until(() => a.host.peerRooms!.devicesWith('notes.md').length === 1, 15_000, 'Ada’s device to know Bo’s has the document open');
     const res = await api(a, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'gulls', chunk: { label: 'birds', index: 0, codeHash: hashText('gulls') }, by: ADA }) });
     const { id } = (await res.json()) as RunRecord;
     const told = (state: string) => bo.messages.find((m) => m.type === 'run' && m.run.id === id && m.run.state === state) as { run: RunRecord } | undefined;

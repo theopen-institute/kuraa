@@ -1,0 +1,20 @@
+Kuraa-Release: v0.26.4
+
+## New
+
+- **Search by regular expressions** (0593): type a pattern between slashes in the search field, beside words and conditions: `/sea(s|side)\b/`, or `tide /^#+ / type:md`. What it matches is marked on each line, and a saved search keeps it. What search finds is now kept up to date as your documents change, without searching again.
+- **Templates and shapes work together** (0591): *New document* in a folder that a shape applies to begins with what that shape needs. *New from template…* and *Template for new documents…* offer your workspace's shapes beside its templates. A template is no longer counted as a document of its kind, for example on Kuraa Khaani's dashboard, but it is still checked against its shape while you edit it.
+- **A document's kind under its title** (0594): in Kuraa Khaani, and wherever a shape applies, the line under the title begins with the document's kind (*Field memo*, *Concept map*). Click it to change the kind, or to see what the document is missing and add it. The "1 to put right" count is gone.
+- **Links to concept maps become codes** (0589): in a Kuraa Khaani project, a link to one of the project's concept maps shows a small **#** after it. Click it to code the document, or the passage the link belongs to, with the code that map explains. Nothing changes until you click.
+- **The graph shows a Kuraa Khaani project's lines** (0572): links in a document's header (a field memo's `from:`, a reading response's `source:`) are drawn as links. A group such as `[khaani:observation]` finds documents by their header fields, so each kind can have a colour of its own.
+- **A gear beside the workspace's name** at the top of the sidebar opens Settings (0590).
+
+## Changed
+
+- **Components are switched where they matter** (0592). Most of Kuraa's features, such as Composition mode, Outline, Corkboard, Word counts, Search and the Graph, are now yours to switch on or off, in every workspace, without changing anything for anyone else. Only features that change how a workspace is organised (document details, shapes, sets, links, comments and coding, Kuraa Khaani, templates, Publish) stay the workspace's, set by its admins. *Settings › Components* is laid out the same way: **For you**, **How your workspace is organised**, **This device** and **Document formats**. A feature you had hidden for yourself is now switched off for you.
+- **A link's bubble has one Peek** (0596) in place of *Side peek* and *Centre peek*. It opens the peek the way you last had one, at the side or in the middle; turn it in the peek's bar.
+- **A search result opens at its match** (0595), in the middle of the page and marked, instead of at the page's edge or out of sight. Links to a heading open the same way.
+
+## Updating
+
+- Devices on 0.26 sync with this version as before.

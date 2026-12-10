@@ -1,5 +1,5 @@
 {
-  "about": "What Kuraa's things are known by in Apple's services (0391, 0479), as the host says whose they are (packages/host/src/systemSearch.ts, personTag), and as the desktop app (apps/tauri/src-tauri/src: people.rs, notifications.rs, spotlight.rs) and the iPhone app (apps/ios/plugin/ios/Sources/Ids.swift) tell the system. One scheme in three languages: each tested against these strings (0613 2G).",
+  "about": "What Kuraa's things are known by in Apple's services (0391, 0479), as the host says whose they are (packages/host/src/systemSearch.ts, personTag), and as the desktop app (apps/tauri/src-tauri/src: notifications.rs, spotlight.rs; its windows by the tags the host gives them, apps/tauri/src/person-windows.ts) and the iPhone app (apps/ios/plugin/ios/Sources/Ids.swift) tell the system. One scheme in three languages: each tested against these strings (0613 2G).",
   "personTag": [
     { "folder": "", "tag": "first" },
     { "folder": "0123456789abcdef", "tag": "0123456789abcdef" }

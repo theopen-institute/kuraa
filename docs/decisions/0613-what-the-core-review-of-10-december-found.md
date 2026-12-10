@@ -82,9 +82,9 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 5. The server's own code out of the hub into `packages/server`.
 6. A narrow `WorkspaceFiles` port; drawings, shown text, outside links, linked documents, order and held deletes on it. *Done (files-port, [0632](0632-the-workspaces-files-a-port-of-their-own.md)): of the seven files only linked documents took `Host` whole (and the shared index, not named); they and the orders' reading are on the port; the others took a folder or nothing, and stay in the core but for `words.ts`, beside pairing.*
 7. The kernel's root export only what two devices must agree on; the rest under subpaths; HookBus and images out (0249). *Done (kernel-root, [0630](0630-the-kernels-entry-what-two-devices-agree-on.md)).*
-8. The shell's leftovers: the editor's id, `nameInFiles`, the client's unused dependencies explained.
-9. The desktop's update hold and people's shape decided by the host.
-10. The desktop's bridge reached only through `ctx.platform`; `drag_out` kept to the workspaces' folders.
+8. The shell's leftovers: the editor's id, `nameInFiles`, the client's unused dependencies explained. *Done (small-moves, [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)).*
+9. The desktop's update hold and people's shape decided by the host. *Done (small-moves, [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)).*
+10. The desktop's bridge reached only through `ctx.platform`; `drag_out` kept to the workspaces' folders. *Done (small-moves, [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md): `drag_out` confined; `ctx.platform` alone a question for the owner, 0631 §3).*
 11. Runner, renders and tools: not moved yet (they wait on 1 and 2).
 
 ## 5. The large files split

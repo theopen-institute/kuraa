@@ -73,7 +73,7 @@ What the core holds as fundamentals today:
 | The file types a workspace holds (§7) | formats' registry; a file cleaned before it is kept by its type's `clean` (an image's details, the image format's: 0630) |
 | The registry of hooks: points, services, events, and their versions (§2) | host: `components`, `host-halves`; the kits' tables |
 | Credentials and settings: a person's and a device's, never a workspace's | host: `credentials` |
-| What the device offers: the platform's services (0369) | apps; feature-kit's `platform` |
+| What the device offers: the platform's services (0369) | apps; feature-kit's `platform`; the desktop's policy (its update hold, people's windows) its host's, the shell showing it ([0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)) |
 | The shell (§4) | client |
 
 The core may also hold **built-in elements** that are not fundamentals, because building them in was quicker. They

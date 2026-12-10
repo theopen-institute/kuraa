@@ -21,7 +21,7 @@ export async function load(ctx: PageContext): Promise<void> {
     const r = await ctx.route(TEMPLATES);
     if (n !== asked) return;
     const same = r.folders.length === folders.value.length && r.folders.every((f, i) => f === folders.value[i]);
-    // Templates, and the shapes offered beside them (0589 §2): the dialog is offered where there is either.
+    // Templates, and the shapes offered beside them (0591 §2): the dialog is offered where there is either.
     count.value = r.templates.length + r.shapes.length;
     defaults.value = r.defaults;
     if (!same) {

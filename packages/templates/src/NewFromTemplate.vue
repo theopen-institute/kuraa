@@ -5,7 +5,7 @@
 // opened. Template for new documents… (step 2): the same list, with nothing (a
 // blank document) first, the one the folder names chosen; saved in the folder's
 // file. Both list the workspace's shapes that begin documents by name after the
-// templates (0589 §2), chosen as a template is.
+// templates (0591 §2), chosen as a template is.
 //
 // What is chosen is one string: `t:<path>` a template, `s:<id>` a shape, '' none.
 import { computed, nextTick, onMounted, ref, shallowRef } from 'vue';

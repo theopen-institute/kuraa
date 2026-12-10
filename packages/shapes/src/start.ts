@@ -1,4 +1,4 @@
-// What a new document of a shape begins with (0586 §8, 0589 §1–2), as its type writes it: its header's fields (the
+// What a new document of a shape begins with (0586 §8, 0591 §1–2), as its type writes it: its header's fields (the
 // field the shape applies by, where it is begun from a shape by name; `shape-version` where it records one) and its
 // required parts, no title. Shared by Shapes' service (`starter`), which Templates asks for a draft's text.
 import type { DocumentType } from '@kuraa-writer/format-kit';
@@ -31,7 +31,7 @@ export function starterText(type: Pick<DocumentType, 'header' | 'schema' | 'seri
 }
 
 /**
- * What a new document at `path` of `type` begins with (0589): of the shape named (`id`), the field it applies by set;
+ * What a new document at `path` of `type` begins with (0591): of the shape named (`id`), the field it applies by set;
  * else of the first shape applying to it by where it is (its folder or type: a draft has no header to read a field
  * from) that asks anything of it. Null for nothing.
  */

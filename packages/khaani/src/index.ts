@@ -107,7 +107,7 @@ export function lastChanges(ctx: WorkspaceContext, changesOf = commitChanges(ctx
 /** A project's documents of a kind, their links resolved, the next steps they leave; and those of no kind. */
 export async function projectOf(ctx: WorkspaceContext, project: Project, changes?: (paths: readonly string[]) => Promise<Map<string, string | null>>) {
   const shapesService = ctx.service(SHAPES_SERVICE);
-  // Templates are set aside (0589 §3): a concept map saved as a template is no concept map of the project.
+  // Templates are set aside (0591 §3): a concept map saved as a template is no concept map of the project.
   const aside = (await shapesService?.setAside?.().catch(() => null)) ?? [];
   const all = (await readAll(ctx, project.folder)).filter((r) => !inFolders(r.path, aside));
   const byId = new Map<string, string>();

@@ -340,7 +340,7 @@ shape applies to it, a new document there begins with what the shape requires: i
 written in your workspace that you choose for a document by name are listed in **New from template…** and **Template for
 new documents…** after the templates. A template is checked against its shape as any document is, so you see where it no
 longer fits, but it is not counted as one of that kind elsewhere: a concept map saved as a template is not on the project's
-dashboard, nor offered when you link to a concept map ([0589](../decisions/0589-templates-and-shapes-joined.md)).
+dashboard, nor offered when you link to a concept map ([0591](../decisions/0591-templates-and-shapes-joined.md)).
 
 ## A folder as one text
 

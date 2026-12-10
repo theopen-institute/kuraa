@@ -12,7 +12,7 @@
 // (`new: Templates/scene.md`, step 2): a draft made there (New document, ＋)
 // begins with that template's text, its title left to type. The top level's is
 // `.kuraa-templates.yml` at the top, which says only that. Or it names a shape
-// in its place (`shape: survey.visit`, 0589 §2): a draft there begins with what
+// in its place (`shape: survey.visit`, 0591 §2): a draft there begins with what
 // that shape begins documents with. One or the other, never both.
 import { parse, stringify } from 'yaml';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
@@ -27,7 +27,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 export interface TemplatesFile {
   templates: boolean;
   new: string | null;
-  /** The shape its new documents begin with, in place of a template (0589 §2). */
+  /** The shape its new documents begin with, in place of a template (0591 §2). */
   shape?: string | null;
 }
 
@@ -64,7 +64,7 @@ export function writeTemplatesFile(f: TemplatesFile): string | null {
   if (f.templates) data.templates = true;
   if (f.new) data.new = f.new;
   if (shape) data.shape = shape;
-  return `# Templates (Kuraa, decisions 0211, 0589): templates, this folder's documents are templates; new, the one its new documents begin with; shape, or the shape they begin with.\n${stringify(data)}`;
+  return `# Templates (Kuraa, decisions 0211, 0591): templates, this folder's documents are templates; new, the one its new documents begin with; shape, or the shape they begin with.\n${stringify(data)}`;
 }
 
 /** The templates folder a templates file is in, if the path is one (never the top level's). */

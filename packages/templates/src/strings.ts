@@ -26,7 +26,7 @@ export const S = {
   /** The dialog. */
   heading: (where: string | null) => (where ? `New from template in ${q(where)}` : 'New from template'),
   chooseTemplate: 'Template',
-  /** The shapes offered after the templates (0589 §2): a document begun with what its shape requires. */
+  /** The shapes offered after the templates (0591 §2): a document begun with what its shape requires. */
   shapesGroup: 'Shapes',
   titleLabel: 'Title',
   titlePlaceholder: 'Title of the new document',

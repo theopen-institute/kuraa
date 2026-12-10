@@ -27,7 +27,7 @@ describe('a folder’s file', () => {
     expect(writeTemplatesFile({ templates: false, new: null })).toBeNull();
   });
 
-  it('says shape: for the shape its new documents begin with, in place of a template (0589 §2)', () => {
+  it('says shape: for the shape its new documents begin with, in place of a template (0591 §2)', () => {
     expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: null, shape: 'survey.visit' })!)).toEqual({ templates: false, new: null, shape: 'survey.visit' });
     // One or the other: a template named wins, written or read.
     expect(readTemplatesFile(writeTemplatesFile({ templates: true, new: 'Templates/scene.md', shape: 'survey.visit' })!)).toEqual({ templates: true, new: 'Templates/scene.md', shape: null });

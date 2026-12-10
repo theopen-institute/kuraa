@@ -5,7 +5,7 @@
 //
 //   its routes   GET shapes; POST id; POST make: ./routes.ts
 //   it offers    shapes.workspace 1.1: the shapes in effect, the folders set aside (`shapes.set-aside`: templates folders,
-//                0589), the shapes a document may be begun from by name, and what a new document begins with
+//                0591), the shapes a document may be begun from by name, and what a new document begins with
 //   it writes    a document's id (`kuraa-document-id`, 0182), where a link to it is chosen and it has none; a new shape
 //                file of the workspace's, where one is asked for
 import { offer, routeError } from '@kuraa-writer/feature-kit';
@@ -83,7 +83,7 @@ export function freeId(wanted: string, taken: (id: string) => boolean): string {
  * carries an id or has a shape, its path, id, title and shapes' ids, those its shapes extend among them (a document of
  * a project's concept map is a concept map, for a link wanting one). One with an id and no shape is still listed, so
  * that a link to it is a link to a document found (of no shape), not to one missing. One in a folder set aside (a
- * template, 0589 §3) is not listed: it is no document of its shapes elsewhere.
+ * template, 0591 §3) is not listed: it is no document of its shapes elsewhere.
  */
 export function documentsOf(shapes: ReadonlyMap<string, Shape>, documents: readonly IndexedDocument[], typeOf: (path: string) => string | undefined, aside: readonly string[] = []) {
   const out: { path: string; id: string | null; title: string | null; shapes: string[] }[] = [];
@@ -119,7 +119,7 @@ export const shapesFeature = defineHost({
     };
     // A commit too: a folder set aside may have been made (a templates folder's file written).
     const stops = [...(['save', 'rename', 'delete', 'merge', 'disk', 'commit'] as const).map((e) => ctx.on(e, changed)), ctx.onContributions(changed)];
-    // The folders the components in use set aside (0589 §3); one that fails sets nothing aside.
+    // The folders the components in use set aside (0591 §3); one that fails sets nothing aside.
     const aside = async (): Promise<string[]> => {
       const out: string[] = [];
       for (const c of ctx.contributions(SET_ASIDE)) {
@@ -139,7 +139,7 @@ export const shapesFeature = defineHost({
           // The shapes in effect, for a component reading its own kinds as the workspace changed them (Khaani).
           shapes: inEffect,
           setAside: aside,
-          // The workspace's own shapes that apply by a field's value: begun by name, from New from template… (0589 §2).
+          // The workspace's own shapes that apply by a field's value: begun by name, from New from template… (0591 §2).
           startable: async () => {
             const { given: list } = await given();
             const shapes = readShapes(list).shapes;

@@ -1,4 +1,4 @@
-# 0589 · Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside
+# 0591 · Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside
 
 Joins [0211](0211-templates.md) (templates: the text a document starts from) and [0586](0586-shapes.md) (shapes: what a
 kind of document must hold), which 0586 §8 meant to join (*"a template may name the shape it is of, so New from

@@ -4,7 +4,7 @@
 // opened; a document saved as a template; the folder's template for new
 // documents chosen, and ＋ with the folder shown beginning a document with it,
 // its title to type; the templates folder an ordinary one again, its documents
-// staying. With shapes (0589): a draft begun from its folder's shape, and a
+// staying. With shapes (0591): a draft begun from its folder's shape, and a
 // document made from a shape by name in New from template….
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -85,7 +85,7 @@ test('a templates folder: new documents from its templates, a document saved as 
   expect(existsSync(join(E2E.dir, `${kit}/scene.md`))).toBe(true);
 });
 
-// Templates and shapes joined (0589): a shape applying to a folder begins New document there; a shape of the
+// Templates and shapes joined (0591): a shape applying to a folder begins New document there; a shape of the
 // workspace's chosen by a field's value is offered in New from template…, and begins the document made from it.
 test('shapes beside templates: a draft begun from its folder’s shape, a document made from a shape by name', async ({ page }) => {
   const id = Date.now().toString(36);

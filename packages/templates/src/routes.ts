@@ -15,13 +15,13 @@ export const TEMPLATES = defineRoute({
     folders: z.array(z.string()),
     templates: z.array(z.object({ path: z.string(), title: z.string(), folder: z.string() })),
     defaults: z.record(z.string(), z.string()),
-    /** The shapes a document may be begun from by name (0589 §2), and the shape each folder's new documents begin with. */
+    /** The shapes a document may be begun from by name (0591 §2), and the shape each folder's new documents begin with. */
     shapes: z.array(z.object({ id: z.string(), name: z.string() })),
     shapeDefaults: z.record(z.string(), z.string()),
   }),
 });
 
-/** A new document from a template, or a shape (0589 §2), in a folder (none: the top level), with its title. */
+/** A new document from a template, or a shape (0591 §2), in a folder (none: the top level), with its title. */
 export const NEW = defineRoute({
   method: 'POST',
   path: 'new',
@@ -58,7 +58,7 @@ export const UNMAKE_FOLDER = defineRoute({
   reply: Folder,
 });
 
-/** The template a folder's new documents begin with ('' the top level), or a shape in its place (0589 §2), or none (null). */
+/** The template a folder's new documents begin with ('' the top level), or a shape in its place (0591 §2), or none (null). */
 export const DEFAULT = defineRoute({
   method: 'POST',
   path: 'default',

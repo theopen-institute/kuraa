@@ -1,4 +1,4 @@
-// Templates and shapes joined (0589): what a new document begins with from a shape, named or applying to it where it
+// Templates and shapes joined (0591): what a new document begins with from a shape, named or applying to it where it
 // is, as Pandoc's Markdown writes it; and the documents in a folder set aside (a templates folder) left out of those a
 // link may name.
 import { describe, expect, it } from 'vitest';

@@ -93,3 +93,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 `strings.ts`, one module a merge, by the seams the report names.
 
 *`HostFeatures` (features.ts): `feature-shape.ts` (the contract check, `knownFeatures`), `feature-paths.ts`, `feature-disk.ts`, `workspace-context.ts` (a workspace part's context) and `workspace-choices.ts` (reading features.json and companions.json) split out (split-features).*
+
+*`hub.ts`: `hub-device-services.ts` (notices, sync trouble, the system's search, wake), `hub-device-settings.ts` (the device's name, what it saves, its features and slots), `hub-components.ts`, `hub-person.ts` (PersonScope, your identity named, your keys), `hub-pass.ts` (requests and WebSockets handed to the workspaces' hosts) and `hub-yours.ts` (your workspaces and a seat's asks for them) split out (split-hub).*

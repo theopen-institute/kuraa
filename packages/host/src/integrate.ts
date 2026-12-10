@@ -10,9 +10,8 @@ import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { needed } from './committer.js';
 import { readNoFollow, readText, renameOver, TREE_READ_MOST, writeAtomic } from './files.js';
 import type { Host } from './host.js';
-import { describeOutcome, mergeCommits, WaitingForPolicy, type MergeOutcome } from './merging.js';
+import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
-import type { GateResult } from './peers/gate.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 
@@ -31,42 +30,19 @@ export interface IntegratorPort {
 export class Integrator {
   constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
 
-  /**
-   * Merge commits as every device does (see merging.ts), reading files with
-   * this host's document types.
-   */
-  async merge(x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
-    // Who may change what (0066): judged by the workspace's policy, where it has one (peers/gate.ts), in the history it is (a space's: 0082).
-    const g = this.host.gate ? await this.judgeBoth(x, y, space) : null;
-    if (g?.waitFor.length) throw new WaitingForPolicy(g.waitFor);
-    return mergeCommits(this.host.git, x, y, { typeFor: (path, head) => this.port.mergeTypes().resolve(path, head), tmpDir: this.host.tmpDir, keeps: g?.keeps, refused: g?.refused, signature: this.host.mergeSignature });
+  /** How this host merges as every device does (merging.ts: mergeJudged), reading files with its document types. */
+  private judged(): JudgedMerge {
+    return { git: this.host.git, gate: this.host.gate, typeFor: (path, head) => this.port.mergeTypes().resolve(path, head), tmpDir: this.host.tmpDir, signature: this.host.mergeSignature };
   }
 
-  /**
-   * Judge the new commits on both sides of a merge (gate.ts judges those one
-   * side brings the other), whichever side this device is on: every device
-   * merging the same two commits keeps out the same changes, and so makes the
-   * same merge (0025). A file kept as it was keeps the side whose change was not
-   * refused; where both sides' were, it keeps its version where they meet.
-   */
-  private async judgeBoth(x: string, y: string, space: string | null = null): Promise<GateResult> {
-    const [theirs, ours] = await Promise.all([this.host.gate!(x, y, space), this.host.gate!(y, x, space, { ours: true })]);
-    const waitFor = [...new Set([...theirs.waitFor, ...ours.waitFor])].sort();
-    if (waitFor.length) return { keeps: new Map(), refused: [], waitFor };
-    const keeps = new Map([...theirs.keeps, ...ours.keeps]);
-    const both = [...theirs.keeps.keys()].filter((p) => ours.keeps.has(p));
-    if (both.length) {
-      const base = await this.host.git.mergeBase(x, y);
-      for (const path of both) keeps.set(path, base ? await this.host.git.objectAt(base, path) : null);
-    }
-    const refused = [...theirs.refused, ...ours.refused].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.commit < b.commit ? -1 : a.commit > b.commit ? 1 : 0));
-    return { keeps, refused, waitFor: [] };
+  /** Merge commits as every device does (see merging.ts), reading files with this host's document types. */
+  merge(x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
+    return mergeJudged(this.judged(), x, y, space);
   }
 
   /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */
-  async remakeMergeTree(a: string, b: string): Promise<string> {
-    const outcome = await mergeCommits(this.host.git, a, b, { typeFor: (path, head) => this.port.mergeTypes().resolve(path, head), tmpDir: this.host.tmpDir });
-    return needed(await this.host.git.treeAt(outcome.commit), outcome.commit);
+  remakeMergeTree(a: string, b: string): Promise<string> {
+    return remakeMergeTree(this.judged(), a, b);
   }
 
   /**

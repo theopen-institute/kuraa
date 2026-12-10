@@ -3,7 +3,9 @@
 // takes the list's place (files.ts's writeAtomic, stood in for here: it renames inside files.ts, out of a mock's
 // reach), as a slow disk would hold it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import createTestnet from 'hyperdht/testnet.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startHub, type RunningHub } from '../src/index.js';
@@ -78,6 +80,30 @@ describe('a hub’s list of workspaces', () => {
     await Promise.all([first, second]);
     const saved = JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8')) as Entry[];
     expect(saved.map((e) => e.id)).toEqual(['thesis', 'diary']);
+  });
+
+  it('says an open workspace’s own id as its devices have it, its repository’s settings not read each time (0613 2H)', async () => {
+    const testnet = await createTestnet(3);
+    try {
+      const root = mkdtempSync(join(tmpdir(), 'kuraa-hub-list-'));
+      dirs.push(root);
+      const h = await startHub({ root, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      const call = (path: string, init: RequestInit = {}) => fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      expect((await call('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field notes' }) })).status).toBe(201);
+      const dir = join(root, 'field-notes');
+      const listed = async () => ((await (await call('/hub/api/workspaces')).json()) as { workspaces: { id: string; workspace?: string }[] }).workspaces.find((w) => w.id === 'field-notes')?.workspace;
+      // Syncing, as an invitation made turns it on.
+      expect((await call('/w/field-notes/api/peers/links', { method: 'POST', body: JSON.stringify({ hours: 1 }) })).status).toBe(201);
+      const own = execFileSync('git', ['config', 'kuraa.workspace'], { cwd: dir, encoding: 'utf8' }).trim();
+      expect(await listed()).toBe(own);
+      // Its settings changed under it: the list goes on saying what its devices have, not reading them again.
+      execFileSync('git', ['config', 'kuraa.workspace', 'ff'.repeat(16)], { cwd: dir });
+      expect(await listed()).toBe(own);
+    } finally {
+      for (const h of running.splice(0)) await h.close();
+      await testnet.destroy();
+    }
   });
 });
 

@@ -11,7 +11,10 @@
 //   page → host  { token }                     first, the workspace's token (no page can set a WebSocket's
 //                                              headers); not needed where the upgrade had it as a bearer
 //                                              token (0170: a server's web side puts the seat's there)
-//   host → page  { type: 'ready' }             let in: what changes from now on is said
+//   host → page  { type: 'ready', says }       let in: what changes from now on is said; `says`, what the feed
+//                                              says the changes of besides files and your settings (0621:
+//                                              peers, backups, downloads), for a page to read those only as it is
+//                                              told, not every few seconds; a host of an earlier release says none
 //                { type: 'files', at, paths }   files changed: their paths from the top (folders too), or
 //                                              null when any may have (a branch switched, too many to say)
 //                { type: 'alive' }              every half minute, so a page can tell a host gone quiet
@@ -21,7 +24,13 @@
 //                                              what a component tells its client halves about no document in
 //                                              particular (WorkspaceContext.tell, 0305; PersonContext.tell, 0298: a
 //                                              device synced): every page, a document open or not
-// A burst of changes is said once (a tenth of a second's). A page that comes again after the host or the
+//                { type: 'peers' }             the workspace's devices and people changed as /api/peers says them
+//                                              (one connected or gone, its branches moved, members, offers, whether
+//                                              it holds this device's work; 0621), to be read again
+//                { type: 'backups' }           your backups changed as /api/backups says them (one synced, failing,
+//                                              added, removed, a commit not yet in them; 0621)
+//                { type: 'downloads' }         a download changed (fetched, under way, failed, removed; 0475, 0621)
+// A burst of changes is said once (a tenth of a second's), each kind once. A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -30,6 +39,10 @@ import type { Json } from '@kuraa-writer/host-kit';
 
 /** Where the feed is, on the host's address (under /w/<id> on a hub). */
 export const CHANGES_PATH = '/changes';
+
+/** What else the feed says the changes of (0621), each as a message of that type: named in its `ready`. */
+export const FEED_SAYS = ['peers', 'backups', 'downloads'] as const;
+export type FeedTopic = (typeof FEED_SAYS)[number];
 
 /** What the host says of files that changed (0204). */
 export interface FilesChanged {
@@ -59,6 +72,10 @@ export class ChangeFeed {
   private readonly pages = new Map<WebSocket, { answered: boolean }>();
   /** Paths gathered for the next message; null once any may have changed. */
   private gathered: Set<string> | null = new Set();
+  /** Whether files changed since the last message (gathered alone cannot say "any" from "none"). */
+  private filesGathered = false;
+  /** The other kinds of change gathered for the next messages (0621). */
+  private readonly topics = new Set<FeedTopic>();
   private gathering: NodeJS.Timeout | null = null;
   private readonly alive: NodeJS.Timeout;
   private closed = false;
@@ -107,27 +124,49 @@ export class ChangeFeed {
     // Anything else a page says is passed over: it only listens.
     ws.on('message', () => undefined);
     ws.on('close', () => this.pages.delete(ws));
-    ws.send(JSON.stringify({ type: 'ready' }));
+    ws.send(JSON.stringify({ type: 'ready', says: FEED_SAYS }));
   }
 
   /** Files changed (null: any may have): said to every page, gathered with others that come within a moment. */
   changed(paths: readonly string[] | null): void {
     if (this.closed || (paths && !paths.length)) return;
+    this.filesGathered = true;
     if (!paths) this.gathered = null;
     else if (this.gathered) {
       for (const p of paths) this.gathered.add(p);
       if (this.gathered.size > MOST_PATHS) this.gathered = null;
     }
+    this.gather();
+  }
+
+  /**
+   * The workspace's devices and people, your backups or the downloads changed (0621): said to every page, once for a
+   * burst, for those showing them to read them again. Nothing gathered while no page listens: one that comes reads them.
+   */
+  told(what: FeedTopic): void {
+    if (this.closed || !this.pages.size) return;
+    this.topics.add(what);
+    this.gather();
+  }
+
+  private gather(): void {
     this.gathering ??= setTimeout(() => this.say(), this.o.gatherMs ?? 100);
   }
 
   private say(): void {
     this.gathering = null;
     const paths = this.gathered ? [...this.gathered].sort() : null;
+    const files = this.filesGathered;
+    const topics = [...this.topics];
     this.gathered = new Set();
+    this.filesGathered = false;
+    this.topics.clear();
     if (!this.pages.size) return;
-    const text = JSON.stringify({ type: 'files', at: new Date().toISOString(), paths } satisfies FilesChanged);
-    for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) ws.send(text);
+    const texts = [
+      ...(files ? [JSON.stringify({ type: 'files', at: new Date().toISOString(), paths } satisfies FilesChanged)] : []),
+      ...topics.map((type) => JSON.stringify({ type })),
+    ];
+    for (const ws of this.pages.keys()) if (ws.readyState === ws.OPEN) for (const text of texts) ws.send(text);
   }
 
   /** Your settings changed (0205): said to every page at once, for it to ask the hub for them again. */

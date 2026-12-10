@@ -9,7 +9,8 @@ vi.hoisted(() => {
 import type { Backups } from '@kuraa-writer/page-kit';
 import type { HostApi } from '../src/api.js';
 import { pageBackups } from '../src/backupService.js';
-import { makeQueryClient } from '../src/forApi.js';
+import { hostQueryKey, makeQueryClient } from '../src/forApi.js';
+import { feedSays } from '../src/feedSays.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -39,6 +40,25 @@ describe('your backups, as the page gives them', () => {
     stopB();
     await vi.advanceTimersByTimeAsync(9000);
     expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('are read as the host’s change feed says they changed, not every few seconds, where it says so (0621)', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+    const read = vi.fn(async () => backupsOf('one'));
+    const api = { backups: read } as unknown as HostApi;
+    feedSays(api, ['peers', 'backups']);
+    const queries = makeQueryClient();
+    const { service } = pageBackups(() => api, queries);
+    const stop = service.onChange(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(read).toHaveBeenCalledTimes(1);
+    // The feed says they changed (workspaceTree.ts).
+    await queries.invalidateQueries({ queryKey: hostQueryKey(api, 'backups') });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read).toHaveBeenCalledTimes(2);
+    stop();
   });
 
   it('keep an answer from a workspace no longer open to it: the open one’s told', async () => {

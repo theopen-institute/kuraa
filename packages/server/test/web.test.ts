@@ -150,6 +150,11 @@ class Browser {
   }
 }
 
+/** A seat's sessions, changed on the disk by the test: read from it again (they are read once and kept, 0613 2H). */
+function forgetKept(seats: object): void {
+  (seats as { lists: Map<string, unknown> }).lists.clear();
+}
+
 /**
  * A page's WebSocket to its workspace's change feed (0204), through the server, as a browser opens it with its cookie:
  * once let in (the feed says it is ready), whether it is open still.
@@ -453,6 +458,7 @@ describe('a server’s web side (0170)', () => {
     const sessionsFile = join(s.data, 'seats', seat, 'sessions.json');
     const sessions = JSON.parse(readFileSync(sessionsFile, 'utf8')) as { verified?: number }[];
     writeFileSync(sessionsFile, JSON.stringify(sessions.map((x) => ({ ...x, verified: Date.now() - 6 * 60_000 }))));
+    forgetKept(s.web!.seats);
     expect((await other.call('/auth/api/me')).body).toMatchObject({ confirmed: false });
     for (const r of [
       await other.call<{ error: string; confirm: boolean }>('/auth/api/passkeys', {}),
@@ -564,6 +570,7 @@ describe('a server’s web side (0170)', () => {
     const sessionsFile = join(s.data, 'seats', seat.id, 'sessions.json');
     const aged = (JSON.parse(readFileSync(sessionsFile, 'utf8')) as { verified?: number }[]).map((x) => ({ ...x, verified: Date.now() - 6 * 60_000 }));
     writeFileSync(sessionsFile, JSON.stringify(aged));
+    forgetKept(s.web!.seats);
     expect((await browser.call('/auth/api/me')).body).toMatchObject({ confirmed: false });
     expect((await browser.call('/auth/api/vault', { credential: 'not-his', sealed })).status).toBe(403);
     expect((await browser.call('/auth/api/vault', { credential: joined.body.credential, sealed })).status).toBe(200);

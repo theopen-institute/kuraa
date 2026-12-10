@@ -1,17 +1,26 @@
 // Following the workspace's change feed (docs/decisions/0204-a-change-feed-for-every-page.md): the host
 // says when the workspace's files change, to every page of it, a document open or not (the host's
 // changes.ts). Held as long as the workspace is shown: come again after the host restarts or the network
-// drops, sooner and sooner after it is back, and told that what changed meanwhile was said to no one.
+// drops, sooner and sooner after it is back, and told that what changed meanwhile was said to no one. It says the
+// changes of the workspace's devices and people, your backups and the downloads too, where the host says it does (0621).
+
+/** What else a host's feed may say the changes of (0621): its `ready` names those it does (none, a host before it). */
+export const FEED_TOPICS = ['peers', 'backups', 'downloads'] as const;
+export type FeedTopic = (typeof FEED_TOPICS)[number];
 
 /** What the page is told. */
 export interface ChangeListener {
   /** Files changed: their paths from the top (folders too), or null: any may have. */
   files(paths: string[] | null): void;
-  /** Let in: `first`, the first time; else again, after the host or the network was away (anything may have changed). */
-  ready(first: boolean): void;
+  /**
+   * Let in: `first`, the first time; else again, after the host or the network was away (anything may have changed).
+   * `says`: what else this host's feed says the changes of (0621); none, a host of an earlier release.
+   */
+  ready(first: boolean, says: FeedTopic[]): void;
   /** Your settings changed (0205), here or on another computer of yours: ask for them again. */
   you?(): void;
-  /** A paired device says it changed (0181: a tablet synced): what shows something of it asks again. */
+  /** The workspace's devices and people, your backups or the downloads changed (0621): what shows them asks again. */
+  told?(what: FeedTopic): void;
   /** A component told its client halves something about no document in particular (0305; 0298: its part for the person). */
   feature?(feature: string, message: unknown): void;
 }
@@ -61,7 +70,7 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
     mine.addEventListener('message', (e) => {
       if (ws !== mine) return;
       heard();
-      let m: { type?: unknown; paths?: unknown; feature?: unknown; message?: unknown };
+      let m: { type?: unknown; paths?: unknown; feature?: unknown; message?: unknown; says?: unknown };
       try {
         m = JSON.parse(String(e.data)) as typeof m;
       } catch {
@@ -71,13 +80,15 @@ export function followChanges(open: () => WebSocket, told: ChangeListener, o: Fo
         wait = firstMs;
         const first = !readyOnce;
         readyOnce = true;
-        told.ready(first);
+        told.ready(first, Array.isArray(m.says) ? FEED_TOPICS.filter((t) => (m.says as unknown[]).includes(t)) : []);
       } else if (m.type === 'files') {
         told.files(Array.isArray(m.paths) ? m.paths.filter((p): p is string => typeof p === 'string') : null);
       } else if (m.type === 'you') {
         told.you?.();
       } else if (m.type === 'feature' && typeof m.feature === 'string' && 'message' in m) {
         told.feature?.(m.feature, m.message);
+      } else if (FEED_TOPICS.includes(m.type as FeedTopic)) {
+        told.told?.(m.type as FeedTopic);
       }
     });
     mine.addEventListener('close', () => {

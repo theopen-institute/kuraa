@@ -244,6 +244,8 @@ export interface NodeEvents {
   out?(why: string): void;
   /** A device does not hold these policy operations, asked for as its commits name them (gate.ts). */
   unheld?(link: PeerLink, ids: string[]): void;
+  /** What is only shown of a device changed (0621): a server's health, or which devices one reaches (0121). */
+  shown?(link: PeerLink): void;
 }
 
 export class PeerNode {
@@ -1257,6 +1259,7 @@ export class PeerNode {
       if (this.can(link.key, 'exposed')) {
         const web = webOriginOf(m.web);
         link.health = { freeBytes: num(m.freeBytes), lastFetch: num(m.lastFetch), lowOnSpace: m.lowOnSpace === true, web };
+        this.events.shown?.(link);
         // Where its pages published are (0268), kept for when it is not connected.
         if (web !== this.serverWeb.get(link.key)) {
           this.serverWeb.set(link.key, web);
@@ -1268,6 +1271,7 @@ export class PeerNode {
     else if (m.type === 'present') {
       link.present = new Set((Array.isArray(m.keys) ? m.keys : []).filter((k): k is string => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k)));
       await this.reaching.reach();
+      this.events.shown?.(link);
     }
   }
 

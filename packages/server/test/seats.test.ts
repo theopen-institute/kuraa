@@ -1,44 +1,51 @@
 // A seat's files changed at once from several requests (0170): each change made to the files as the last left them,
-// none lost, and a session ended never brought back by a change that read it before it ended.
-import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// none lost, and a session ended never brought back by a change that read it before it ended. Its passkeys and
+// sessions read from the disk once and kept, each change written there first (0613 2H).
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Seats, type Passkey, type Session } from '../src/seats.js';
+import { Seats, type Passkey } from '../src/seats.js';
 
 const ID = '0123456789abcdef';
 const dirs: string[] = [];
 const open: Seats[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const s of open.splice(0)) await s.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
 /** A server's seats, with one seat (no hub started: only its files are used). */
-async function seats(): Promise<{ seats: Seats; dir: string }> {
-  const data = mkdtempSync(join(tmpdir(), 'kuraa-seats-'));
-  dirs.push(data);
-  const dir = join(data, 'seats', ID);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: ID, person: 'p', name: 'Cy', kind: 'vouched', created: Date.now() }]));
+async function seats(data?: string): Promise<{ seats: Seats; dir: string; data: string }> {
+  if (!data) {
+    data = mkdtempSync(join(tmpdir(), 'kuraa-seats-'));
+    dirs.push(data);
+    mkdirSync(join(data, 'seats', ID), { recursive: true });
+    writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: ID, person: 'p', name: 'Cy', kind: 'vouched', created: Date.now() }]));
+  }
   const s = new Seats({ data, server: {} as never, name: 'Test server', peers: {} });
   await s.start();
   open.push(s);
-  return { seats: s, dir };
+  return { seats: s, dir: join(data, 'seats', ID), data };
+}
+
+/** The clock moved on by `ms` (Date alone: the files are written as ever). */
+function later(ms: number): void {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + ms });
 }
 
 const passkey = (id: string): Passkey => ({ id, publicKey: 'k', counter: 0, created: Date.now(), lastUsed: null, label: 'A browser' });
 
 describe('a seat’s files, changed at once', () => {
   it('keeps every change to its sessions, and an ended session ended', async () => {
-    const { seats: s, dir } = await seats();
+    const { seats: s } = await seats();
     const a = await s.newSession(ID, 'A browser');
     const b = await s.newSession(ID, 'A browser');
-    // B last seen two hours ago (so that looking it up notes it seen, on the disk), A's person shown long ago.
-    const file = join(dir, 'sessions.json');
-    const list = JSON.parse(readFileSync(file, 'utf8')) as Session[];
-    writeFileSync(file, JSON.stringify(list.map((x, i) => (i === 0 ? { ...x, verified: 1 } : { ...x, seen: Date.now() - 2 * 3600_000 }))));
+    const shown = (await s.sessionOf(a))!.session.verified!;
+    // Two hours on: looking B up notes it seen (on the disk), and A's person shown long ago.
+    later(2 * 3600_000);
 
     // B signed out as a request of its own looks it up, and A's person shows it is them again, all at once.
     const [, , c] = await Promise.all([s.sessionOf(b), s.endSessions(ID, { only: b }), s.newSession(ID, 'A browser'), s.verified(a)]);
@@ -46,7 +53,7 @@ describe('a seat’s files, changed at once', () => {
     expect(await s.sessionOf(b)).toBeNull();
     expect(left).toHaveLength(2);
     expect(await s.sessionOf(c)).not.toBeNull();
-    expect((await s.sessionOf(a))!.session.verified).toBeGreaterThan(1);
+    expect((await s.sessionOf(a))!.session.verified).toBeGreaterThan(shown);
   });
 
   it('keeps every change to its passkeys', async () => {
@@ -59,9 +66,56 @@ describe('a seat’s files, changed at once', () => {
   });
 });
 
+describe('a seat’s passkeys and sessions, kept (0613 2H)', () => {
+  it('are read from the disk once, each change written there first, and what is read is not what is kept', async () => {
+    const { seats: s, dir, data } = await seats();
+    const token = await s.newSession(ID, 'A browser');
+    await s.addPasskey(ID, passkey('one'));
+    expect((await s.findPasskey('one'))?.seat.id).toBe(ID);
+    // Read from what is kept, not from the disk at each request and sign-in: the files taken away, the answers the same.
+    const sessions = readFileSync(join(dir, 'sessions.json'), 'utf8');
+    const passkeys = readFileSync(join(dir, 'passkeys.json'), 'utf8');
+    writeFileSync(join(dir, 'sessions.json'), '[]');
+    writeFileSync(join(dir, 'passkeys.json'), '[]');
+    expect(await s.sessionOf(token)).not.toBeNull();
+    expect((await s.findPasskey('one'))?.passkey.id).toBe('one');
+    writeFileSync(join(dir, 'sessions.json'), sessions);
+    writeFileSync(join(dir, 'passkeys.json'), passkeys);
+
+    // What a caller is given is its own: changing it changes nothing kept.
+    (await s.sessionOf(token))!.session.seen = 0;
+    (await s.findPasskey('one'))!.passkey.counter = 99;
+    (await s.passkeys(ID))[0]!.label = 'changed';
+    expect((await s.sessionOf(token))!.session.seen).toBeGreaterThan(0);
+    expect((await s.passkeys(ID))[0]).toMatchObject({ counter: 0, label: 'A browser' });
+
+    // A change that cannot be written is not kept either: the disk first.
+    if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+      chmodSync(dir, 0o500);
+      try {
+        await expect(s.addPasskey(ID, passkey('two'))).rejects.toThrow();
+        await expect(s.endSessions(ID)).rejects.toThrow();
+      } finally {
+        chmodSync(dir, 0o700);
+      }
+      expect((await s.passkeys(ID)).map((p) => p.id)).toEqual(['one']);
+      expect(await s.sessionOf(token)).not.toBeNull();
+    }
+
+    // Each change on the disk: a server started again over the same folder finds them as they were left.
+    await s.usedPasskey(ID, 'one', 7);
+    const other = await s.newSession(ID, 'Another browser');
+    await s.endSessions(ID, { only: token });
+    const again = (await seats(data)).seats;
+    expect(await again.sessionOf(token)).toBeNull();
+    expect(await again.sessionOf(other)).not.toBeNull();
+    expect((await again.findPasskey('one'))?.passkey.counter).toBe(7);
+  });
+});
+
 describe('a session run out by time', () => {
   it('has the rooms it opened closed at the next look over the seats, as one signed out does (0613 M8)', async () => {
-    const { seats: s, dir } = await seats();
+    const { seats: s } = await seats();
     // Its hub running, with a room open (no hub started: only what the sweep asks of it).
     (s as unknown as { running: Map<string, unknown> }).running.set(ID, { hub: { close: async () => undefined }, seen: Date.now(), sockets: 0, looked: Date.now() });
     s.touch(ID, 1);
@@ -69,9 +123,7 @@ describe('a session run out by time', () => {
     s.onSessionsEnded(async (id) => void ended.push(id));
     await s.newSession(ID, 'A browser');
     // Unused for longer than a session lasts: nothing ended it, it ran out.
-    const file = join(dir, 'sessions.json');
-    const list = JSON.parse(readFileSync(file, 'utf8')) as Session[];
-    writeFileSync(file, JSON.stringify(list.map((x) => ({ ...x, seen: Date.now() - 15 * 24 * 3600_000 }))));
+    later(15 * 24 * 3600_000);
     expect(await s.sessions(ID)).toEqual([]);
     await s.sweepNow();
     // The web side told, which closes the WebSockets of sessions no longer live (Web.endSockets).

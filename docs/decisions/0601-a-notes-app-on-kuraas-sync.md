@@ -484,8 +484,15 @@ In this order, each its own step:
    trying it there. Tried so: the host suspended, a note written in Kuraa after that, the round woke the host, which
    reached Kuraa and wrote the note into the phone's folder while the app was still away, in 3.7 s (the Mac's load
    about 15). **Its icon**: the Mac's, drawn whole and opaque as iOS wants it (`icon.swift --ios`, into the project's
-   asset catalog). Not yet: a real iPhone (`--device`), where the system decides when rounds come, and the dialogs and
-   the editor tried by hand.
+   asset catalog).
+
+   **On an iPhone** (2026-12-10, an iPhone 16 Plus, the owner's): `--device --run` builds it signed with the owner's
+   team (`org.kuraa.notes`, its profile made by Xcode), installs it on the iPhone paired with the Mac and starts it
+   there. Its first start: the first frame at once, the host ready 598 ms after its worklet was started (271 ms of it
+   inside; the Simulator's first start about 2 s), its memory at ready as on the Simulator (rss 66 MB, V8's heap 24);
+   notes typed there committed by its own identity, and the host suspended as the app went to the background. Not yet:
+   joined to the owner's other devices from the phone, rounds as the system grants them there, and the dialogs tried
+   by hand.
 
 ## 6. The core's changes reviewed (2026-12-10)
 

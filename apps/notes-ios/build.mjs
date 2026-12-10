@@ -11,7 +11,9 @@
 //      (nothing)  for the iOS Simulator: build/derived/Build/Products/Debug-iphonesimulator/Kuraa Notes.app; with
 //                 --run, installed on a Simulator started without its window (no app comes forward, no keys taken)
 //                 and started, its output here (KURAA_* variables given it as SIMCTL_CHILD_KURAA_*)
-//      --device   for an iPhone, signed with your Apple team (KURAA_APPLE_TEAM)
+//      --device   for an iPhone, signed with your Apple team (KURAA_APPLE_TEAM); with --run, installed on the iPhone
+//                 paired with this Mac (KURAA_IPHONE, its name, where there are several) and started there, left
+//                 running (its output is not brought here: devicectl's console ends the app when it stops)
 //      --check    for an iPhone with signing off: whether it builds
 //
 // Needs Xcode with an iOS Simulator runtime, and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
@@ -169,6 +171,25 @@ const app = join(DERIVED, 'Build/Products', `Debug-${sdk}`, `${NAME}.app`);
 say(`built: ${app}`);
 
 if (mode === 'simulator' && has('--run')) await runOnSimulator(app);
+if (mode === 'device' && has('--run')) runOnIPhone(app);
+
+/** The app installed on the iPhone paired with this Mac (by KURAA_IPHONE's name where there are several), and started. */
+function runOnIPhone(built) {
+  const out = join(OUT, 'devices.json');
+  execFileSync('xcrun', ['devicectl', 'list', 'devices', '--json-output', out], { stdio: 'ignore' });
+  const phones = JSON.parse(readFileSync(out, 'utf8')).result.devices.filter((d) =>
+    d.hardwareProperties?.reality === 'physical' && d.hardwareProperties?.platform === 'iOS' && d.connectionProperties?.pairingState === 'paired');
+  const named = env.KURAA_IPHONE ? phones.filter((d) => d.deviceProperties?.name === env.KURAA_IPHONE) : phones;
+  if (named.length !== 1) {
+    const names = phones.map((d) => d.deviceProperties?.name).join(', ') || 'none';
+    throw new Error(`${named.length ? 'several iPhones paired' : 'no such iPhone paired'} (${names}): name one by KURAA_IPHONE`);
+  }
+  const [phone] = named;
+  say(`installing on ${phone.deviceProperties.name}`);
+  run('xcrun', ['devicectl', 'device', 'install', 'app', '--quiet', '--device', phone.identifier, built]);
+  run('xcrun', ['devicectl', 'device', 'process', 'launch', '--quiet', '--terminate-existing', '--device', phone.identifier, ID]);
+  say(`started on ${phone.deviceProperties.name}`);
+}
 
 /**
  * The app on a Simulator, started without Simulator.app (whose window would come forward): booted where it is not, the

@@ -32,7 +32,7 @@ export interface WorkspaceSyncContext {
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   notice: Ref<Notice | null>;
   refreshTree: () => Promise<void>;
-  switchWorkspace: (id: string) => Promise<void>;
+  switchWorkspace: (id: string, o?: { carry?: boolean }) => Promise<void>;
   addWorkspace: () => void;
   /** A workspace on another computer of yours copied here (0376), asked first. */
   openYours: (w: YourWorkspace) => Promise<void>;
@@ -131,7 +131,8 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
       {
         switch: (id) => {
           told?.(id);
-          void ctx.switchWorkspace(id);
+          // From *Into ▾* (0605), the source read beside one of yours goes along.
+          void ctx.switchWorkspace(id, { carry: workspacesOnly });
         },
         add: () => ctx.addWorkspace(),
         trouble: (id) => (id === current ? showTrouble() : void ctx.switchWorkspace(id)),

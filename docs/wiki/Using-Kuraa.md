@@ -604,7 +604,10 @@ The name opens the menu of places: the workspaces; apart below them yours, the *
 components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. The quiet gear at the
 top line's right opens Settings too ([decision 0590](../decisions/0590-settings-beside-the-workspace-name.md)). At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,
-and you stay where you are. Choosing a workspace in the header's menu shows its files. Which of yours you were at is kept
+and you stay where you are: what you were reading from there (a notebook, a library's item or its PDF) comes along into
+its tabs, beside its draft, and stays in the workspace you left too
+([decision 0605](../decisions/0605-into-keeps-what-you-read.md)). Choosing a workspace in the header's menu shows its
+files, with its own tabs as you left them. Which of yours you were at is kept
 for you, not for each workspace, and so is where you were in it: what you typed, the collection or the folders open, how
 far down. What you copy, link or cite from there names the workspace it goes into (*Copy into Thesis*)
 ([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are

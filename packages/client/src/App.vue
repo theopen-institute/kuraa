@@ -1501,7 +1501,11 @@ function shownTabs(group: string): ShownTab[] {
       return { id: t.id, title: own || label, where: own ? `${own} · ${label}` : label };
     }
     const label = fh.folderViews.value.find((v) => v.key === t.view)?.view.label;
-    const name = t.paths ? S.panes.chosen(t.paths.length) : t.folder ? t.folder.slice(t.folder.lastIndexOf('/') + 1) : workspace.value?.name ?? S.app.files;
+    // A folder chosen alone (as a Khaani project's Graph shows it) is named as the folder is.
+    const lone = t.paths?.length === 1 ? t.paths[0] : undefined;
+    const one = lone?.endsWith('/') ? lone.slice(0, -1) : null;
+    const folder = one ?? (t.paths ? null : t.folder);
+    const name = t.paths && !one ? S.panes.chosen(t.paths.length) : folder ? folder.slice(folder.lastIndexOf('/') + 1) : workspace.value?.name ?? S.app.files;
     return { id: t.id, title: label ? `${name} · ${label}` : name, where: t.paths ? t.paths.join(', ') : t.folder || '/' };
   });
 }

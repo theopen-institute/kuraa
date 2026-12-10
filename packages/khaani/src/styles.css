@@ -4,6 +4,8 @@
 .khaani-head h2 { margin: 0; font-size: var(--fs-18); }
 .khaani-summary, .khaani-count { color: var(--muted); font-size: var(--fs-12); font-weight: 400; font-variant-numeric: tabular-nums; }
 .khaani-views { margin-left: auto; display: inline-flex; gap: 0; }
+.khaani-graph { margin-left: auto; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); border-radius: var(--r-6); }
+.khaani-graph + .khaani-views { margin-left: 0; }
 .khaani-views button { border-radius: 0; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
 .khaani-views button:first-child { border-radius: var(--r-6) 0 0 var(--r-6); }
 .khaani-views button:last-child { border-radius: 0 var(--r-6) var(--r-6) 0; }

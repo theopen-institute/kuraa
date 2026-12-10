@@ -403,7 +403,7 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 ## The graph
 
 **Show graph** (⌥⌘G, Ctrl+Alt+G), or **Graph** among a folder's views, draws the workspace (or the folder, or the files
-chosen) as a graph, as Obsidian does: each document a dot, sized by how much it links with, and a line for each link
+chosen; a Kuraa Khaani project from the **Graph** button on its dashboard) as a graph, as Obsidian does: each document a dot, sized by how much it links with, and a line for each link
 from one to another, in its text or its header (a field naming a document, as Kuraa Khaani's `from:` does, or a file's
 path). The pointer on a dot lights it and what it links with; drag a dot, drag the background to move,
 scroll or pinch (or + and −) to zoom, ⛶ or 0 to see everything; names show as you zoom in. Click a dot to open it (⌘ in
@@ -469,7 +469,8 @@ Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571
 A document is of a kind when its header says so (`khaani-type: field-memo`; Khaani's own fields are named `khaani-…`,
 [0597](../decisions/0597-khaani-type.md)), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
-**Khaani** dashboard, and only as that (no corkboard, outline or text): first **New observation**, a field whose title and
+**Khaani** dashboard, and only as that (no corkboard, outline or text; **Graph**, by its name, shows the project as a
+graph, [0572](../decisions/0572-the-graph.md)): first **New observation**, a field whose title and
 Enter make an observation and open it, dated in its header (`khaani-date`) by your computer's day; under it **New
 reading response**, whose words find items in your reference libraries as you type: Enter alone makes a reading
 response of that title, while an item chosen from the list (↓ and Enter, or a click) makes one reading it (`source:`, the

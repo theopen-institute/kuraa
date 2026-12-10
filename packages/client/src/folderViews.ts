@@ -109,12 +109,13 @@ export function useFolderViews(ctx: FolderViewsContext) {
   }
   /**
    * Several files and folders chosen in navigation shown together in the main area (0150), in a folder view that offers
-   * selections: the one asked for, else the one last shown for a selection, else the first.
+   * selections: the one asked for, else the one last shown for a selection, else the first. One asked for that is not
+   * there (its component off) is not stood in for by another: false, for the asker to say so.
    */
   function showFiles(paths: string[], key?: string, how?: OpenIn): boolean {
     const views = selectionViews();
     const last = browserStorage().local.get(LAST_SELECTION_VIEW);
-    const found = views.find((v) => v.key === key) ?? views.find((v) => v.key === last) ?? views[0];
+    const found = key ? views.find((v) => v.key === key) : (views.find((v) => v.key === last) ?? views[0]);
     if (!found || !paths.length) return false;
     browserStorage().local.set(LAST_SELECTION_VIEW, found.key);
     openFolderTab({ kind: 'folder', view: found.key, folder: '', paths: [...paths] }, how);

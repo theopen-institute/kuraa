@@ -4,6 +4,10 @@ const plural = (x: number, one: string, many: string) => `${n(x)} ${x === 1 ? on
 
 export const S = {
   dashboard: 'Khaani',
+  // The dashboard's Graph button (0572 §1c): the project's documents and their links.
+  graph: 'Graph',
+  graphHelp: 'Show the project as a graph: its documents and what each was written from',
+  graphOff: 'Turn on Graph in Settings › Components to see the project as a graph.',
   linePage: 'A line of work of a Khaani project',
   kindPage: 'A kind of writing in a Khaani project',
   mark: 'Khaani project',

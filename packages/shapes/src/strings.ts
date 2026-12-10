@@ -12,7 +12,10 @@ export const S = {
   chooseLink: 'Choose…',
   unlink: (words: string) => `Take ${words} away`,
   noneToLink: (names: readonly string[]) => `There is no ${names.length ? list(names) : 'document'} to link to yet`,
-  findings: (n: number) => `${n} to put right`,
+  // Its kind (0594): named, a press offering the others and what it lacks.
+  kindChange: (name: string) => `${name}: click to make it another kind`,
+  kindLacking: (name: string, n: number) => `${name}: ${n === 1 ? 'something is' : `${n} things are`} missing or out of place; click to see`,
+  lacksWithRepair: (says: string, repair: string) => `${says} — ${repair}`,
   addSection: (heading: string) => `Add ${heading}`,
   putBack: 'Put it back',
   markVersion: (v: number) => `Mark it as written to version ${v}`,

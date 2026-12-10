@@ -274,7 +274,10 @@ core (`kuraa.prosemirror`, a minor version), with the guard, cues and pickers as
 A new document of a shape begins with what it requires, in order: its headings with their ids
 (`## Observations {#observations}`, so renaming or translating its words does not lose it), its required fields in its
 header, an empty task list where one is required, its fixed parts' words and its fields empty. Khaani's hand-written skeletons (`bodyFor`) go. A template (0211)
-may name the shape it is of, so New from template… still checks what it makes.
+may name the shape it is of, so New from template… still checks what it makes. (As built by
+[0591](0591-templates-and-shapes-joined.md): a template names no shape of its own, carrying what makes its shape apply,
+and is checked by it; it is set aside from the documents of its shape; and a draft begins with its shape where its
+folder names no template.)
 
 ## 9. Where shapes come from
 

@@ -34,7 +34,7 @@
       "coding.scopes": "1.0",
       "coding.links": "1.0",
       "shapes.definitions": "1.0",
-      "shapes.workspace": "1.0"
+      "shapes.workspace": "1.1"
     },
     "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.delete", "notify"]
   },

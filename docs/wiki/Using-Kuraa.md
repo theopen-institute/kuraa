@@ -335,6 +335,13 @@ into the templates folder, making a `Templates` folder where there is none. **Te
 chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
 to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)).
 
+Templates work with **shapes**, which say what a kind of document must hold. Where a folder has no template chosen and a
+shape applies to it, a new document there begins with what the shape requires: its headings, its fields. The shapes
+written in your workspace that you choose for a document by name are listed in **New from template…** and **Template for
+new documents…** after the templates. A template is checked against its shape as any document is, so you see where it no
+longer fits, but it is not counted as one of that kind elsewhere: a concept map saved as a template is not on the project's
+dashboard, nor offered when you link to a concept map ([0591](../decisions/0591-templates-and-shapes-joined.md)).
+
 ## A folder as one text
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after

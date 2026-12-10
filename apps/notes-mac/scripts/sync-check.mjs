@@ -30,6 +30,9 @@ const kuraaEnv = { ...process.env, KURAA_PERSON: join(kuraaData, 'person.json'),
 
 execFileSync('git', ['init', '-q', '-b', 'main', A]);
 writeFileSync(join(A, 'from kuraa.md'), 'Written in Kuraa before the notes app joined.\n');
+// A notes workspace (0601 §2): Markdown alone in Kuraa too, so that both hosts read and merge its notes alike.
+mkdirSync(join(A, '.kuraa'), { recursive: true });
+writeFileSync(join(A, '.kuraa', 'format.json'), '{\n  "requires": [\n    "kuraa-fields",\n    "kuraa-notes"\n  ]\n}\n');
 const link = execFileSync('pnpm', ['-s', 'host', 'invite', '--dir', A, '--hours', '1'], { cwd: worktree, env: kuraaEnv, encoding: 'utf8' }).split('\n').find((l) => l.startsWith('kuraa'));
 if (!link) throw new Error('no invite link');
 log(`invite link made`);
@@ -38,8 +41,8 @@ const kuraa = spawn('pnpm', ['-s', 'host', '--dir', A, '--port', '0', ...(proces
 const kuraaLog = [];
 kuraa.stdout.on('data', (d) => kuraaLog.push(String(d)));
 kuraa.stderr.on('data', (d) => kuraaLog.push(String(d)));
-await new Promise((r) => setTimeout(r, 4000));
-log('Kuraa host started on A');
+// Started once it has committed what was written into A before it: a copy asked for sooner finds no commit to take.
+if (!(await until('Kuraa host started on A, its files committed', () => execFileSync('git', ['-C', A, 'rev-parse', '-q', '--verify', 'HEAD'], { stdio: 'pipe' }).length > 0))) process.exit(1);
 
 const bare = createRequire(join(worktree, 'packages/host-bare/package.json'))('bare-runtime')();
 const notes = spawn(bare, [join(worktree, 'packages/host-bare/dist/notes.bundle'), `KURAA_NOTES_DIR=${B}`, `KURAA_NOTES_DATA=${notesData}`, `KURAA_INVITE=${link}`, ...(process.env.NO_DHT ? ['KURAA_BOOTSTRAP=127.0.0.1:9'] : [])], { stdio: ['pipe', 'pipe', 'pipe'] });

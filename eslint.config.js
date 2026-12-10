@@ -383,6 +383,23 @@ export default tseslint.config(
     ] }] },
   },
   {
+    // The notes app's host (0601): the sync core and its own few parts, none of Kuraa's host but what it shares.
+    files: ['packages/host/src/notes-host.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: [
+      { name: './host.js', message: 'The notes host is a host of its own on the sync core (0601): nothing of Kuraa’s host.ts, which brings the formats, the sessions and the server.' },
+      { name: './index.js', message: 'The notes host is a host of its own on the sync core (0601): not the host package’s entry, which brings all of Kuraa’s host.' },
+      { name: './integrate.js', allowTypeImports: true, message: 'The notes host brings work in by itself, merged by mergeJudged (merging.ts), with no rooms (0601).' },
+      { name: './deviceData.js', allowTypeImports: true, message: 'The notes host keeps no device data for components: it has none (0601).' },
+      { name: './settings.js', allowTypeImports: true, message: 'The notes host has no settings of Kuraa’s, which bring the runner (0601).' },
+      { name: './budget.js', allowTypeImports: true, message: 'The notes host spends what it likes: no budget, which brings the platform kit (0601).' },
+      { name: '@kuraa-writer/session/server', allowTypeImports: true, message: 'The notes host has no live editing (0601).' },
+      { name: '@kuraa-writer/host-kit', allowTypeImports: true, message: 'The notes host loads no components (0601).' },
+      { name: '@kuraa-writer/run-kit', allowTypeImports: true, message: 'The notes host runs nothing (0601).' },
+      { name: '@kuraa-writer/feature-kit', allowTypeImports: true, message: 'The notes host loads no components (0601): their kit’s types alone.' },
+      KERNEL_BY_PART,
+    ] }] },
+  },
+  {
     files: ['packages/host/src/peers/rooms.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601).' }] }],

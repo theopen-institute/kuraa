@@ -1,7 +1,8 @@
-// The notes app's host (0601): one workspace, synced with its devices, serving nothing. The app owns the folder: it reads
-// and writes the notes itself, and the host commits what it writes (outsideCommitMs, 0373), syncs, and writes what other
-// devices made, which the app sees by watching the folder. No rooms are opened (no live editing), no components loaded,
-// no port listened on. Spike: a host of one workspace joined by an invite link, not yet a device of its person (0601).
+// The notes app's entry (0601): the notes host (@kuraa-writer/host/notes: the sync core and its own few parts, not
+// Kuraa's host) on one notes workspace, synced with its devices, serving nothing. The app owns the folder: it reads and
+// writes the notes itself, and the host commits what it writes (watching the folder), syncs, and writes what other
+// devices made, which the app sees by watching the folder too. The Markdown format is given it here: the core holds no
+// format (0601 §2). A host of one workspace joined by an invite link, not yet a device of its person (0601).
 //
 // Its settings, from the app as NAME=value arguments (the build's entry puts them in the environment):
 //   KURAA_NOTES_DIR    the notes' folder (made, or joined into, where it is not there yet)
@@ -9,16 +10,17 @@
 //                      Kuraa's (~/.kuraa), so that the two apps on one computer are two devices
 //   KURAA_INVITE       an invite link: the workspace joined by it, where the folder is not there yet
 //   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
-//   KURAA_HOST_TIMINGS JSON: how soon it commits (HostTimings), for tests
+//   KURAA_COMMIT_MS    how long a change rests before it is committed, in ms (2000), for tests
 //
 // It says, a JSON object a line, on Bare's channel to the app (bare-kit's worklet) or on its output (a process of
 // Bare's own): {ready, ms} once syncing, ms from its first line; {status} as its devices come and go; {invite} when
-// asked for one; {log}; {failed}. It hears, the same way: {"invite":{"hours":N}}; {"close":true}, saving first.
+// asked for one; {changed: paths} when it wrote what other devices made; {log}; {failed}. It hears, the same way:
+// {"invite":{"hours":N}}; {"close":true}, saving first.
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { HostTimings, KeptHost } from '@kuraa-writer/host';
+import type { NotesHost } from '@kuraa-writer/host/notes';
 
 const began = Date.now();
 const env = process.env;
@@ -46,17 +48,17 @@ function memory(): Record<string, number> | null {
 }
 
 /** What the app is told of its devices: how many it knows, how many are connected now. */
-async function status(h: KeptHost): Promise<{ devices: number; online: number } | null> {
-  const peers = h.host.peers;
+async function status(h: NotesHost): Promise<{ devices: number; online: number } | null> {
+  const peers = h.peers;
   if (!peers) return null;
   const s = await peers.status();
   return { devices: s.devices.length, online: s.devices.filter((d) => d.online).length };
 }
 
-async function heard(h: KeptHost, o: { invite?: { hours?: number }; close?: boolean }): Promise<void> {
+async function heard(h: NotesHost, o: { invite?: { hours?: number }; close?: boolean }): Promise<void> {
   if (o.invite) {
-    if (!h.host.peers) throw new Error('not syncing: no invite link');
-    tell({ invite: await h.host.peers.inviteLink({ hours: o.invite.hours ?? 24, once: true }) });
+    if (!h.peers) throw new Error('not syncing: no invite link');
+    tell({ invite: await h.peers.inviteLink({ hours: o.invite.hours ?? 24, once: true }) });
   }
   if (o.close) {
     await h.close();
@@ -66,7 +68,7 @@ async function heard(h: KeptHost, o: { invite?: { hours?: number }; close?: bool
 }
 
 /** Each JSON line from the app, in turn. */
-function listen(h: KeptHost): void {
+function listen(h: NotesHost): void {
   let buffered = '';
   const take = (chunk: Uint8Array | string) => {
     buffered += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
@@ -97,13 +99,12 @@ async function main(): Promise<void> {
   env.KURAA_PERSON ??= join(data, 'person.json');
   env.KURAA_DHT_NODES ??= join(data, 'dht-nodes.json');
   env.KURAA_RELAY_KEY ??= join(data, 'relay.json');
-  const { initWorkspace, joinWorkspace, personKeys, startHost } = await import('@kuraa-writer/host');
+  const [notesHost, { pandocMarkdown }] = await Promise.all([import('@kuraa-writer/host/notes'), import('@kuraa-writer/format-pandoc')]);
+  const { initWorkspace, joinWorkspace, startNotesHost } = notesHost;
   const bootstrap = env.KURAA_BOOTSTRAP ? env.KURAA_BOOTSTRAP.split(',') : undefined;
-  const timings = env.KURAA_HOST_TIMINGS ? (JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings>) : undefined;
-  const keys = await personKeys();
-  const file = keys.personFile();
-  const person = (await keys.readPerson(file)) ?? (await keys.createPerson(env.KURAA_PERSON_NAME ?? 'Notes', file));
-  const signing = await keys.signingKey(keys.signingFile(file));
+  const file = notesHost.personFile();
+  const person = (await notesHost.readPerson(file)) ?? (await notesHost.createPerson(env.KURAA_PERSON_NAME ?? 'Notes', file));
+  const signing = await notesHost.signingKey(notesHost.signingFile(file));
   // Joined where the folder is not there yet; else made a workspace where it is not one yet (the app may have made the
   // folder, and its first notes, before its host first started).
   if (!existsSync(dir) && env.KURAA_INVITE) {
@@ -112,15 +113,17 @@ async function main(): Promise<void> {
     mkdirSync(dir, { recursive: true });
     await initWorkspace(dir, env.KURAA_WORKSPACE_NAME ?? 'Notes', { notes: true });
   }
-  const h = await startHost({
+  const h = await startNotesHost({
     dir,
-    listens: false,
-    ...(timings ? { timings } : {}),
-    peers: { person, signing, bootstrap },
+    types: [pandocMarkdown],
+    peers: { person, signing, bootstrap: bootstrap as never },
+    identity: { name: person.name, email: '' },
+    ...(env.KURAA_COMMIT_MS ? { commitMs: Number(env.KURAA_COMMIT_MS) } : {}),
+    changed: (paths) => tell({ changed: paths }),
     log: say,
   });
-  // startHost has started the peer layer (Host.start awaits it).
-  tell({ ready: true, ms: Date.now() - began, peers: !!h.host.peers, memory: memory() });
+  // startNotesHost has started the peer layer.
+  tell({ ready: true, ms: Date.now() - began, peers: !!h.peers, memory: memory() });
   listen(h);
   let last = '';
   const look = async () => {

@@ -826,8 +826,10 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
    * Change any file of the workspace this host's person may change (0196, step 10: the bibliography a citation is
    * put in), where `write` changes only its own: `change` gets its text (null where there is none) and returns the
    * new text, or the same (or null) to leave it. Through its room where it is open, as an edit from outside it;
-   * committed with `message`, credited to `by`. Whether it changed. Only with `uses: ['workspace.edit']`. Not
-   * `.git`.
+   * committed with `message`, credited to `by`. Whether it changed. Only with `uses: ['workspace.edit']`. The path as
+   * the host takes it (`.` and `..` worked out; refused where it leaves the workspace). Not `.git`, nor the core's own
+   * files (0613 L2): `.kuraa/features.json`, `companions.json`, `format.json`, `workspace.json`, `run.json`, nor a
+   * folder's order (`.kuraa-order`); the workspace's bibliography (`.kuraa/references.json`) it may.
    *
    * `files`: a document's own files (0109: its `.files/` folder, a linked notebook's drawings) made these,
    * and those in its folder not among them taken away, in the same commit as its text.

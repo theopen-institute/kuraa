@@ -58,3 +58,27 @@ describe('a seat’s files, changed at once', () => {
     expect(kept.find((p) => p.id === 'one')!.counter).toBe(5);
   });
 });
+
+describe('a session run out by time', () => {
+  it('has the rooms it opened closed at the next look over the seats, as one signed out does (0613 M8)', async () => {
+    const { seats: s, dir } = await seats();
+    // Its hub running, with a room open (no hub started: only what the sweep asks of it).
+    (s as unknown as { running: Map<string, unknown> }).running.set(ID, { hub: { close: async () => undefined }, seen: Date.now(), sockets: 0, looked: Date.now() });
+    s.touch(ID, 1);
+    const ended: string[] = [];
+    s.onSessionsEnded(async (id) => void ended.push(id));
+    await s.newSession(ID, 'A browser');
+    // Unused for longer than a session lasts: nothing ended it, it ran out.
+    const file = join(dir, 'sessions.json');
+    const list = JSON.parse(readFileSync(file, 'utf8')) as Session[];
+    writeFileSync(file, JSON.stringify(list.map((x) => ({ ...x, seen: Date.now() - 15 * 24 * 3600_000 }))));
+    expect(await s.sessions(ID)).toEqual([]);
+    await s.sweepNow();
+    // The web side told, which closes the WebSockets of sessions no longer live (Web.endSockets).
+    expect(ended).toEqual([ID]);
+    // A seat with no room open is not asked.
+    s.touch(ID, -1);
+    await s.sweepNow();
+    expect(ended).toEqual([ID]);
+  });
+});

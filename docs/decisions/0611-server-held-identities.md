@@ -71,6 +71,13 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
   device of yours handed it there, signed by that device's own key. Never the key your computers seal shared
   credentials with ([0206](0206-credentials-and-the-version-timing.md)): that stays on your devices.
 - **A password reset**: a passcode, then a new password, at once; the address is mailed that it changed.
+- **A new address** (Settings › You, *Change its address…*): proved by a passcode as to make an account, then the
+  password; both addresses mailed. The person's other devices, which knew the old one, find the account by their
+  identity's id (the password asked all the same, wrong tries counted against the account) and keep the new address
+  the server answers with.
+- **Leaving a server** is taking your identity back (*Keep your identity on this device instead…*), which deletes the
+  account. There is no deleting an account otherwise: where the server made the identity it holds its recovery key
+  too, so an account deleted would be an identity lost.
 - **Kept** in `accounts.json` beside the server's own keys, readable only by whoever runs it; passwords by scrypt
   (2^15, 8, 1), as 0432 chose for published pages.
 - **Answers alike**: making an account where one is, or resetting where none is, mails the address instead of a
@@ -78,6 +85,11 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 - **A device removed** (a revocation, signed by the lent key) is told to the server too, signed by the identity
   (`/auth/api/account/devices/forget`): it is no longer among the devices the account vouched for. Signing in again with
   the password there, it does so with a new key, as signing in again does in your own control.
+- **A browser** signs in to the server keeping the account with the address and password (its sign-in page: *I have
+  an account here*, where the server keeps accounts): the identity held there approves the browser's code itself, as
+  the app does (0170), vouching for its seat's key and for the browser's own key for changes (0174); then a passkey,
+  or on a shared computer signed in for that visit (0173), as after any approval. The address is mailed that a browser
+  signed in. Tries count against the address, as signing in does, and against the network address.
 - **Limits**: five wrong passwords at an address, then waits that double, up to a day; mail to an address at most once
   a minute and ten an hour; the server's limits per network address as for its other calls; the app's calls refused
   from another page's origin.
@@ -94,11 +106,6 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 - **The welcome** (0386), for someone who already uses Kuraa: *Sign in with an email address* beside the words and the
   pasted line.
 - The device remembers which server keeps its identity, by which address (`account.json` beside its person's file).
-
-## Not done yet
-
-- **Changing the address** of an account, and deleting one without moving the identity out.
-- A browser signing in to a server by its account (0170's seats) rather than through the app.
 
 ## Not decided
 

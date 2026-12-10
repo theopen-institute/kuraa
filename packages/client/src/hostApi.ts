@@ -63,7 +63,7 @@ export class HostApi {
       // Where a server keeps your identity (0611), your account's password instead, for the server to lend its key.
       if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER] && !headers[ACCOUNT_PASSWORD_HEADER]) {
         const account = await this.serverAccount().catch(() => null);
-        const given = await identityLineFor(msg, account);
+        const given = await identityLineFor(msg, this.baseUrl, account);
         if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given, account) } });
       }
       if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
@@ -291,6 +291,7 @@ export class HostApi {
   accountSignIn(o: { server: string; email: string; password: string }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountReset(o: { server: string; proof: string; password: string }) { return this.json('/api/person/account/reset', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveIn(o: { server: string; email: string; proof: string; password: string }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountChangeEmail(o: { proof: string; password: string }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveOut(password: string) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ password }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }

@@ -21,7 +21,8 @@ const features: Record<string, Page> = { ...standardFeatureClients };
 // their host loads (tests/e2e/serve.ts); in any other build this is not there at all.
 if (import.meta.env.MODE === 'e2e') Object.assign(features, (await import('@kuraa-writer/feature-example/client')).clients);
 
-const { shell, overrides, defaults: given } = resolveShell();
+// Awaited: a link naming a server this browser does not know asks first (M4, 0613).
+const { shell, overrides, defaults: given } = await resolveShell();
 // Someone added to a device several people use (0402), or the device signed out: no name taken from the computer (its
 // git identity, a link's): the welcome asks who it is, and offers those kept here.
 const defaults = personHere() ? {} : given;

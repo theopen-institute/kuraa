@@ -59,25 +59,18 @@ export class Committer {
    * the paths left for the workspace's own commit, and the last commit made.
    */
   private async commitSpaces(paths: string[], message: string): Promise<{ rest: string[]; commit: string | null }> {
-    if (!this.host.spaces?.entries().length) return { rest: paths, commit: null };
+    if (!this.host.spaces?.ids().length) return { rest: paths, commit: null };
     // Never a space file left for the workspace's own commit for want of a branch.
     const branch = await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
+    // Each path where it is on the branch checked out (0613 2A), whether or not its files are laid out for it yet.
+    const { inSpaces, rest } = await this.host.spaces.spacesOf(paths, branch);
     const bySpace = new Map<string, string[]>();
-    const rest: string[] = [];
-    for (const p of paths) {
-      const own = this.host.spaces.spaceOf(p);
-      if (own) {
-        bySpace.set(own, [...(bySpace.get(own) ?? []), p]);
-        continue;
-      }
-      for (const [f, id] of this.host.spaces.entries()) if (f.startsWith(`${p}/`)) bySpace.set(id, [...(bySpace.get(id) ?? []), f]);
-      rest.push(p);
-    }
+    for (const [f, id] of inSpaces) bySpace.set(id, [...(bySpace.get(id) ?? []), f]);
     let commit: string | null = null;
     for (const [id, files] of bySpace) commit = (await this.host.spaces.commit(id, branch, files.map((path) => ({ path })), message, (raw) => this.signRaw(raw))) ?? commit;
     if (bySpace.size) {
-      await this.host.spaces.refresh(branch);
+      await this.host.spaces.reread();
       if (commit) this.host.log(`committed ${commit.slice(0, 7)} ${message.split('\n')[0]} (in a space)`);
     }
     return { rest, commit };
@@ -159,15 +152,17 @@ export class Committer {
    * Commit a file's text onto a branch that is not checked out, by its ref alone:
    * the branch's tree with this file changed, a commit on top (signed, when
    * syncing with devices), and the ref moved only if it is still where it was.
-   * The working tree and the checked-out branch are not touched.
+   * The working tree and the checked-out branch are not touched. `space`: the space the room was opened for (0066),
+   * never committed for more readers than that.
    */
-  async commitToBranch(branch: string, path: string, text: string, message: string): Promise<string | null> {
-    // A space's file, in its space's history on that branch (0066).
-    const space = this.host.spaces?.spaceOf(path);
+  async commitToBranch(branch: string, path: string, text: string, message: string, o: { space?: string | null } = {}): Promise<string | null> {
+    // A space's file, in its space's history on that branch (0066), as that branch has it (0613 M1), not the branch
+    // checked out: the spaces are read for the new branch before the old one's rooms are committed onto it.
+    const space = o.space ?? (this.host.spaces?.ids().length ? (await this.host.spaces.historyOf(path, branch)).space : null);
     if (space) {
       const commit = await this.host.spaces.commit(space, branch, [{ path, content: Buffer.from(text, 'utf8') }], message, (raw) => this.signRaw(raw));
       if (commit) {
-        await this.host.spaces.refresh(await this.branchName());
+        await this.host.spaces.reread();
         this.refsChanged();
       }
       return commit;
@@ -216,10 +211,23 @@ export class Committer {
     const branch = await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
     const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]), (raw) => this.signRaw(raw));
-    await this.host.spaces.refresh(branch);
+    await this.host.spaces.reread();
     this.refsChanged();
     if (commit) this.host.filesChanged(paths);
     if (commit) this.host.log(`committed ${commit.slice(0, 7)} ${message} (in a space)`);
+    return commit;
+  }
+
+  /**
+   * Commit files of a space, as the working tree has them, onto a branch's history of it, which need not be the one
+   * checked out (FollowGit: what was changed in them on the branch switched from). The spaces are not read again.
+   */
+  async commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null> {
+    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, [], await this.policyTrailer()), (raw) => this.signRaw(raw));
+    if (commit) {
+      this.host.log(`committed ${commit.slice(0, 7)} onto ${branch} (in a space): ${message.split('\n')[0]}`);
+      this.refsChanged();
+    }
     return commit;
   }
 

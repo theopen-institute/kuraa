@@ -161,7 +161,7 @@ async function colour(c: string | null) {
       />
     </div>
     <div v-if="choosing" class="details-colours" :style="{ top: `${choosing.top}px`, left: `${choosing.left}px` }" role="dialog" :aria-label="S.colourOf(choosing.keyword)" data-testid="details-colours" @keydown.esc="choosing = null">
-      <button v-for="c in COLOURS" :key="c" type="button" class="details-colour" :style="{ background: c }" :aria-label="c" :data-testid="`details-colour-${c}`" @click="colour(c)" />
+      <button v-for="c in COLOURS" :key="c" type="button" class="details-colour" :style="{ backgroundColor: c }" :aria-label="c" :data-testid="`details-colour-${c}`" @click="colour(c)" />
       <button type="button" class="details-colour-auto" :title="S.colourAuto" data-testid="details-colour-auto" @click="colour(null)">{{ S.colourAuto }}</button>
     </div>
   </template>

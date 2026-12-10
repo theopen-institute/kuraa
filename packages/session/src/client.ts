@@ -7,7 +7,7 @@ import { IndexeddbPersistence } from 'y-indexeddb';
 import { redo, undo, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Command, Plugin, Transaction } from 'prosemirror-state';
-import { FRAGMENT, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
+import { FRAGMENT, peerColour, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
 import { applyDocument, trackAcknowledged, unsentSince } from './acked.js';
 import { anchorIn, entriesIn, observeFeature, onSeeded, peopleIn, positionIn, seededIn, updateIn } from './features.js';
 import { caretBuilder, presencePlugin, trackTyping } from './presence.js';
@@ -276,7 +276,8 @@ export function connectRoom(options: RoomOptions): RoomConnection {
     const peers: Peer[] = [];
     awareness.getStates().forEach((state, clientId) => {
       const u = (state as { user?: PresenceUser }).user;
-      if (u) peers.push({ ...u, clientId, self: clientId === ydoc.clientID || pageClients.has(clientId) });
+      // Its colour checked as it comes in (L5, 0613): each peer says its own.
+      if (u) peers.push({ ...u, color: peerColour(u.color), clientId, self: clientId === ydoc.clientID || pageClients.has(clientId) });
     });
     options.onPeers?.(peers);
   };

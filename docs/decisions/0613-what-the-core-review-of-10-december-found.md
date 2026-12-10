@@ -93,3 +93,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 `strings.ts`, one module a merge, by the seams the report names.
 
 *`HostFeatures` (features.ts): `feature-shape.ts` (the contract check, `knownFeatures`), `feature-paths.ts`, `feature-disk.ts`, `workspace-context.ts` (a workspace part's context) and `workspace-choices.ts` (reading features.json and companions.json) split out (split-features).*
+
+*`App.vue`: `externalOpen.ts` (a workspace opened by a notification or a link, links followed, drags out, a link copied), `windowRow.ts` (the window's row and its lower right) and `paneViews.ts` (each pane as drawn, its tabs, a peek) split out (split-app), after `elsewhere.ts` (0629) and `nameInFiles.ts` (0631); one `ShellState` provided at the root not yet (not a move).*

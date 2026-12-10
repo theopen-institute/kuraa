@@ -1,11 +1,14 @@
 // A server's part of the hub it runs in (0311; the hub's until then): its own routes (the workspaces it holds and
-// how each stands, its status and metrics, its key given up) and, once a minute, letting go of the copies of
-// workspaces it is out of. The hub keeps what any hub does (opening its workspaces, joining one by a link, letting
-// one go, putting right what a stop left) and gives this what it needs of it (ServerHub).
+// how each stands, its status and metrics, its key given up), its start (putting right what a stop left, then opening
+// its workspaces a few at a time: 0099, the hub's until 0633), its git's settings in each workspace, and, once a
+// minute, letting go of the copies of workspaces it is out of. The hub keeps what any hub does (opening a workspace,
+// joining one by a link, letting one go) and gives this what it needs of it (ServerHub).
 import { execFile } from 'node:child_process';
-import { rm, statfs } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { lstat, readdir, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { gitInUse, type ServerHub, type ServerRole } from '@kuraa-writer/host';
+import { basename, join, resolve } from 'node:path';
+import { gitInUse, readWorkspaceName, repositoryAt, sharedWorkspace, type HubEntry, type ServerHub, type ServerRole } from '@kuraa-writer/host';
 import pLimit from 'p-limit';
 
 export interface ServerPartOptions {
@@ -36,6 +39,106 @@ export class ServerPart implements ServerRole {
 
   attach(hub: ServerHub): void {
     this.hub = hub;
+  }
+
+  private sweepTimer: NodeJS.Timeout | undefined;
+
+  async start(): Promise<void> {
+    // A join cut short (stopped, or the computer off) left a folder the list does not name; and git, stopped
+    // mid-write, its locks. Taken up or taken away; let go of (no other process holds this folder: index.ts holds a
+    // lock on it).
+    await this.recover();
+    // It answers at once (`server list` says which are opening), so `server join` does not wait on every workspace to
+    // open first; and opens them a few at a time: every one at once (each its git, its policy, its connections) is a
+    // storm each time it restarts to update.
+    void this.openInTurn(this.hub.entries(), 3);
+    // Taken out of a workspace, or blocked, it lets its copy go (0112), as it holds every space; invited back, it
+    // copies the workspace afresh in any case (join). Looked at once a minute.
+    this.sweepTimer = setInterval(() => void this.sweep().catch((e: Error) => this.hub.log(`could not let go of a workspace taken out: ${e.message}`)), 60_000);
+    this.sweepTimer.unref();
+  }
+
+  stop(): void {
+    clearInterval(this.sweepTimer);
+  }
+
+  /**
+   * Its git's housekeeping (0099): in the fetch that calls for it, not in the background beside every other
+   * workspace's at once; one thread, and a bounded window, so a few at once do not run a small computer out of memory.
+   */
+  async prepare(dir: string): Promise<void> {
+    for (const [k, v] of [['gc.autoDetach', 'false'], ['pack.threads', '1'], ['pack.windowMemory', '100m']]) await repositoryAt(dir).setSetting(k!, v!).catch(() => undefined);
+  }
+
+  /** Open workspaces, `at` at a time (0099); each listed as opening until it has. */
+  private async openInTurn(list: HubEntry[], at: number): Promise<void> {
+    // Said as it starts and once all are open (or could not be): one workspace slow to open is then not a server that
+    // seems stuck, and one that could not is plain without a `server list`.
+    if (list.length) this.hub.log(`opening ${list.length} workspace${list.length === 1 ? '' : 's'}, ${Math.min(at, list.length)} at a time…`);
+    const began = Date.now();
+    // Each listed as opening from now: waiting its turn, until its own opening is done (which takes its place).
+    const done = new Map<string, () => void>();
+    for (const e of list) this.hub.waiting(e.id, new Promise<void>((r) => done.set(e.id, r)));
+    let next = 0;
+    const worker = async () => {
+      while (next < list.length) {
+        const e = list[next++]!;
+        await this.hub.open(e).catch(() => undefined);
+        done.get(e.id)?.();
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(at, list.length) }, worker));
+    if (!list.length || this.hub.closing()) return;
+    const failed = list.filter((e) => this.hub.error(e.id) !== undefined).length;
+    const took = `${Math.round((Date.now() - began) / 100) / 10} s`;
+    this.hub.log(failed ? `${list.length - failed} of ${list.length} workspaces open (${took}); ${failed} could not open, as said above` : list.length === 1 ? `1 workspace open (${took})` : `all ${list.length} workspaces open (${took})`);
+  }
+
+  /**
+   * Its folder after a stop at any moment (0099): folders the list does not name (a join cut short) taken up where the
+   * join got as far as a copy checked out and its link noted, else taken away; and in every workspace, git's locks a
+   * stop mid-write left (no other process holds them: the server holds its folder alone), which would otherwise stop it
+   * opening, or merging.
+   */
+  private async recover(): Promise<void> {
+    const root = this.hub.root();
+    const listed = new Set(this.hub.entries().map((e) => resolve(e.dir)));
+    let changed = false;
+    for (const name of await readdir(root).catch(() => [] as string[])) {
+      const dir = join(root, name);
+      if (name.startsWith('.') || listed.has(resolve(dir)) || !(await lstat(dir).catch(() => null))?.isDirectory()) continue;
+      await this.clearLocks(dir);
+      const head = ((await repositoryAt(dir).commitAt('HEAD')) ?? '');
+      if (head && existsSync(join(dir, '.git', 'kuraa', 'joined-link')) && /^[a-z0-9-]+$/.test(name) && (await sharedWorkspace(dir))) {
+        this.hub.add({ id: name, name: (await readWorkspaceName(dir)) ?? 'Shared workspace', dir, added: new Date().toISOString() });
+        this.hub.log(`[${name}] a join cut short after its copy: taken up`);
+        changed = true;
+      } else {
+        await rm(dir, { recursive: true, force: true }).catch((e: Error) => this.hub.log(`[${name}] could not remove what a join cut short left: ${e.message}`));
+        this.hub.log(`[${name}] a join cut short before its copy: taken away`);
+      }
+    }
+    for (const e of this.hub.entries()) await this.clearLocks(e.dir);
+    if (changed) await this.hub.save();
+  }
+
+  /** Git's locks in a repository, a stop mid-write left (index, config, HEAD, packed-refs, any ref's): taken away. */
+  private async clearLocks(dir: string): Promise<void> {
+    const gitDir = join(dir, '.git');
+    const gone: string[] = [];
+    for (const f of ['index.lock', 'config.lock', 'HEAD.lock', 'ORIG_HEAD.lock', 'packed-refs.lock', 'shallow.lock']) {
+      if (existsSync(join(gitDir, f))) gone.push(join(gitDir, f));
+    }
+    const walk = async (d: string): Promise<void> => {
+      for (const x of await readdir(d, { withFileTypes: true }).catch(() => [])) {
+        const p = join(d, x.name);
+        if (x.isDirectory()) await walk(p);
+        else if (x.name.endsWith('.lock')) gone.push(p);
+      }
+    };
+    await walk(join(gitDir, 'refs'));
+    for (const f of gone) await rm(f, { force: true }).catch(() => undefined);
+    if (gone.length) this.hub.log(`[${basename(dir)}] took away ${gone.length} lock${gone.length === 1 ? '' : 's'} git left when stopped`);
   }
 
   async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {

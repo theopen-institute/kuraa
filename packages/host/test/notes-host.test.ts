@@ -81,10 +81,17 @@ describe('the notes host (0601)', () => {
 
   it('brings what Kuraa writes into the app’s folder, and takes what the app writes to Kuraa', async () => {
     const { kuraaDir, notesDir, told } = await bothDevices();
-    // Written in the app: committed by the notes host, and in Kuraa's folder.
+    // Written in the app: committed by the notes host, signed as Kuraa's are, and in Kuraa's folder; the system's own
+    // files beside it left out (outside-files.ts).
+    writeFileSync(join(notesDir, '.DS_Store'), 'Finder’s');
     writeFileSync(join(notesDir, 'gulls.md'), '# Gulls\n\nThree on the jetty.\n');
     await until(() => text(kuraaDir, 'gulls.md') === '# Gulls\n\nThree on the jetty.\n', 20_000, 'the app’s note in Kuraa');
     expect(git(notesDir, 'log', '-1', '--format=%s')).toBe('Create gulls.md');
+    expect(git(notesDir, 'cat-file', '-p', 'HEAD')).toContain('gpgsig -----BEGIN SSH SIGNATURE-----');
+    expect(git(notesDir, 'ls-files')).not.toContain('.DS_Store');
+    // It edits nothing live: it says so, and Kuraa sends it no room's changes.
+    const link = [...kuraa!.host.peers!.node.links.values()].find((l) => l.hello);
+    expect(link?.hello?.rooms).toBe(0);
     // Written in Kuraa: in the app's folder, and the app told.
     const res = await fetch(`${kuraa!.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${kuraa!.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'shells.md', content: '# Shells\n\nA whelk.\n' }) });
     expect(res.status).toBe(201);
@@ -99,5 +106,18 @@ describe('the notes host (0601)', () => {
     const both = '# Tides\n\nThe tide was far out.\n\nWe counted forty crabs.\n';
     await until(() => text(kuraaDir, 'tides.md') === both && text(notesDir, 'tides.md') === both, 30_000, 'both edits on both devices');
     await until(() => git(kuraaDir, 'rev-parse', 'HEAD') === git(notesDir, 'rev-parse', 'HEAD'), 20_000, 'one history');
+  });
+
+  it('saves what the app wrote merged with what came to the file since the app read it', async () => {
+    const { notesDir } = await bothDevices();
+    const read = text(notesDir, 'tides.md')!;
+    // Another device's edit on the disk first, then the app's save of the note as it read it, edited.
+    writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was far out.\n\nWe counted crabs.\n');
+    const both = '# Tides\n\nThe tide was far out.\n\nWe counted forty crabs.\n';
+    expect(await notes!.save('tides.md', read, '# Tides\n\nThe tide was out.\n\nWe counted forty crabs.\n')).toBe(both);
+    expect(text(notesDir, 'tides.md')).toBe(both);
+    // A note new to the disk: as written.
+    expect(await notes!.save('new.md', null, '# New\n')).toBe('# New\n');
+    expect(text(notesDir, 'new.md')).toBe('# New\n');
   });
 });

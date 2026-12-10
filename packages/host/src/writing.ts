@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
-import { present, unportablePath } from './files.js';
+import { MAX_FILE_BYTES, present, unportablePath } from './files.js';
 import { cleanImage, filesFolderOf, IMAGE_MIME, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel';
 
 export { MAX_IMAGE_BYTES };
@@ -214,11 +214,6 @@ export async function addImageToFolder(host: Host, folder: string, name: string,
   throw new HttpError(409, `Too many images named ${base} in ${dir || 'the top of the workspace'}.`);
 }
 
-/**
- * The most a file added to a folder may be (0297): 50 MB, where GitHub starts to warn of a file, since git keeps every
- * version of it for good, on every device the workspace goes to.
- */
-export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 const TOO_LARGE_FILE = 'The file is larger than 50 MB, the most a file added to a folder may be.';
 
 /** The kinds kept as images, cleaned (0108), when added to a folder: by name, as `createFiles` knows them. */

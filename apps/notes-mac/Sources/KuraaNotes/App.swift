@@ -61,6 +61,7 @@ struct KuraaNotesApp: App {
       NotesView(store: store, host: host)
         .onAppear {
           delegate.host = host
+          host.store = store
           let ms = Int(Date().timeIntervalSince(processStart()) * 1000)
           print("notes: first frame \(ms) ms after the process started; \(store.notes.count) notes read in \(String(format: "%.1f", store.loadMs)) ms")
           // After the first frame: nothing shown waits for sync.

@@ -1,7 +1,8 @@
 // Kuraa's host for the notes (0601): packages/host-bare's notes.bundle in a Bare worklet, started once the window is up,
-// so that nothing the app shows waits for it. It commits what the app writes, syncs, and writes what other devices made,
-// which the app sees by watching the folder; on Bare's channel it says, a JSON object a line, that it is ready and how
-// its devices stand.
+// so that nothing the app shows waits for it. Once it is ready the app saves through it, so that a save is never written
+// over what came meanwhile (merged with it); it commits what the app writes, syncs, and writes what other devices made,
+// which the app sees by watching the folder. On Bare's channel it says, a JSON object a line, that it is ready, how its
+// devices stand, whether saving is paused, and what it wrote of each save.
 import BareKit
 import Foundation
 
@@ -9,6 +10,8 @@ import Foundation
 final class NotesHost: ObservableObject {
   /** What the window's foot says of syncing. */
   @Published private(set) var said = "Not syncing yet"
+  /** The notes, which save through this host once it is ready. */
+  weak var store: NoteStore?
   private var worklet: Worklet?
   private var ipc: IPC?
   private var started: Date?
@@ -44,6 +47,7 @@ final class NotesHost: ObservableObject {
         let code = await worklet.wait()
         print("host: worklet exited with \(code)")
         self.said = "Sync stopped (\(code))"
+        self.store?.hostGone()
       }
     } catch {
       said = "Sync could not start: \(error)"
@@ -54,6 +58,23 @@ final class NotesHost: ObservableObject {
   func close() async {
     guard let ipc else { return }
     try? await ipc.write(Data("{\"close\":true}\n".utf8))
+  }
+
+  /** A note saved: the host writes it, merged with what came since `base` where the file has moved on (`saved`). */
+  func save(_ file: String, base: String?, text: String) {
+    guard let ipc else {
+      store?.saveFailed(file, "sync is not running")
+      return
+    }
+    let message: [String: Any] = ["save": ["path": file, "base": base.map { $0 as Any } ?? NSNull(), "text": text] as [String: Any]]
+    guard var line = try? JSONSerialization.data(withJSONObject: message) else {
+      store?.saveFailed(file, "could not be said to the host")
+      return
+    }
+    line.append(10)
+    Task {
+      do { try await ipc.write(line) } catch { self.store?.saveFailed(file, "\(error)") }
+    }
   }
 
   private func listen(_ ipc: IPC) async {
@@ -76,6 +97,23 @@ final class NotesHost: ObservableObject {
       let ms = Int(Date().timeIntervalSince(started ?? Date()) * 1000)
       print("host: ready \(ms) ms after the worklet was started (inside: \(o["ms"] ?? "?") ms), memory \(o["memory"] ?? "?")")
       said = "Syncing"
+      // From now on the notes are saved through the host.
+      store?.saver = { [weak self] file, base, text in self?.save(file, base: base, text: text) }
+    }
+    if let saved = o["saved"] as? [String: Any], let file = saved["path"] as? String, let text = saved["text"] as? String {
+      store?.saved(file, text)
+    }
+    if let failed = o["saveFailed"] as? [String: Any], let file = failed["path"] as? String {
+      store?.saveFailed(file, failed["error"] as? String ?? "")
+    }
+    if o.keys.contains("paused") {
+      // Saving paused (nothing committed or synced, the notes kept here as typed), or going again.
+      if let why = o["paused"] as? String {
+        print("host: \(why)")
+        said = why
+      } else {
+        said = "Syncing"
+      }
     }
     if o.keys.contains("status") {
       if let s = o["status"] as? [String: Any], let devices = s["devices"] as? Int, let online = s["online"] as? Int {

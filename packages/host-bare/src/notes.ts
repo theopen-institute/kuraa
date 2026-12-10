@@ -14,7 +14,11 @@
 //
 // It says, a JSON object a line, on Bare's channel to the app (bare-kit's worklet) or on its output (a process of
 // Bare's own): {ready, ms} once syncing, ms from its first line; {status} as its devices come and go; {invite} when
-// asked for one; {changed: paths} when it wrote what other devices made; {log}; {failed}. It hears, the same way:
+// asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why} when saving pauses
+// (why: words for the app) or goes again (null); {saved: {path, text}} once a note the app saved is written (text:
+// what was written, merged with what came meanwhile where the file had changed), or {saveFailed: {path, error}};
+// {log}; {failed}. It hears, the same way: {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the
+// text the app last read of it, null for a new one: never written over what came since, NotesHost.save);
 // {"invite":{"hours":N}}; {"memory":true}, its memory said ({memory}); {"close":true}, saving first.
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
@@ -55,8 +59,23 @@ async function status(h: NotesHost): Promise<{ devices: number; online: number }
   return { devices: s.devices.length, online: s.devices.filter((d) => d.online).length };
 }
 
-async function heard(h: NotesHost, o: { invite?: { hours?: number }; memory?: boolean; close?: boolean }): Promise<void> {
+interface Heard {
+  save?: { path: string; base: string | null; text: string };
+  invite?: { hours?: number };
+  memory?: boolean;
+  close?: boolean;
+}
+
+async function heard(h: NotesHost, o: Heard): Promise<void> {
   if (o.memory) tell({ memory: memory() });
+  if (o.save) {
+    const { path, base, text } = o.save;
+    try {
+      tell({ saved: { path, text: await h.save(path, typeof base === 'string' ? base : null, text) } });
+    } catch (e) {
+      tell({ saveFailed: { path, error: (e as Error).message } });
+    }
+  }
   if (o.invite) {
     if (!h.peers) throw new Error('not syncing: no invite link');
     tell({ invite: await h.peers.inviteLink({ hours: o.invite.hours ?? 24, once: true }) });
@@ -84,7 +103,7 @@ function listen(h: NotesHost): void {
         say(`not a line of JSON: ${text.slice(0, 80)}`);
         continue;
       }
-      heard(h, o as Parameters<typeof heard>[1]).catch((e: Error) => tell({ error: e.message }));
+      heard(h, o as Heard).catch((e: Error) => tell({ error: e.message }));
     }
   };
   if (ipc?.on) ipc.on('data', take);
@@ -121,6 +140,7 @@ async function main(): Promise<void> {
     identity: { name: person.name, email: '' },
     ...(env.KURAA_COMMIT_MS ? { commitMs: Number(env.KURAA_COMMIT_MS) } : {}),
     changed: (paths) => tell({ changed: paths }),
+    paused: (why) => tell({ paused: why }),
     log: say,
   });
   // startNotesHost has started the peer layer.

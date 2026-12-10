@@ -33,7 +33,7 @@ import { PeerNode, saidByPeer, type NodeEvents } from './node.js';
 import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
-import { dataRefs, type DataChannel, type PeerData } from './data.js';
+import type { DataChannel, PeerData } from './data.js';
 import type { KeysKnown, Person, Vouched } from './person.js';
 import type { PresentOptions } from './present.js';
 import { PUBLISHING_RULES, WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
@@ -458,6 +458,8 @@ export class Peers {
   readonly rooms: PeerRooms | null;
   /** The host's maker of its device data, given (constructor): null where it gives none. */
   private readonly makeData: ((channel: DataChannel) => PeerData) | null;
+  /** Whether it was given live editing (rooms): told to the node, which says so in its hello (0601). */
+  private readonly roomsGiven: boolean;
   /** What each device keeps of its own for components, shared with the others (0319): the host's, made by what it gave (`makeData`) once started, carried on the channel this gives (data.ts); null in a host that gives none. */
   data: PeerData | null = null;
   private readonly fetching = new Map<string, Promise<void>>();
@@ -567,6 +569,7 @@ export class Peers {
     given: { rooms?: (node: PeerNode) => PeerRooms; data?: (channel: DataChannel) => PeerData } = {},
   ) {
     this.makeData = given.data ?? null;
+    this.roomsGiven = given.rooms !== undefined;
     this.yours = new YoursAsking(opts.yoursAnswer ?? null, (m) => this.host.log(m));
     this.node = opts.node ?? new PeerNode({
       dir: host.dir,
@@ -907,6 +910,9 @@ export class Peers {
       branch: async () => (await this.host.branchName()) ?? 'HEAD',
       log: (m: string) => this.host.log(m),
       merges: this.host.mergeSignature,
+      // What it was given of live editing and of components' data: none, none said or read (0601).
+      rooms: this.roomsGiven,
+      data: this.makeData !== null,
       person: this.opts.person,
       personMade: this.opts.personMade,
       vouched: this.opts.vouched,
@@ -972,7 +978,7 @@ export class Peers {
     this.announceAt = Date.now() + ms;
     this.announceTimer = setTimeout(() => {
       this.announceTimer = undefined;
-      void Promise.all([this.node.heads(), dataRefs(this.host.git)]).then(([heads, data]) => this.node.broadcastRefs(heads, data)).catch((e: Error) => this.host.log(`peers: ${e.message}`));
+      void Promise.all([this.node.heads(), this.node.dataRefs()]).then(([heads, data]) => this.node.broadcastRefs(heads, data)).catch((e: Error) => this.host.log(`peers: ${e.message}`));
     }, ms);
   }
 

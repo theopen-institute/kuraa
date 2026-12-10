@@ -2,7 +2,7 @@
 // offers a service, read and asked from person parts and workspace parts; a provider whose broker is missing, off; a
 // feature's download, listed with the tools and fetched by its part; a file a workspace part keeps beside the person's
 // keys; the core's `kuraa.rendered`; and a feature's credential kept in a seat where it says `seat: true`.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -156,8 +156,16 @@ describe('the core’s hooks for brokers (0427 §5)', () => {
   it('lists a feature’s download with the tools, and fetches it for its part, once', async () => {
     const tools = await json<{ tools: { id: string; state: string; always: boolean }[] }>('/api/tools');
     expect(tools.tools.find((t) => t.id === 'broker-model')).toMatchObject({ state: 'absent', always: true });
+    const said: string[] = [];
+    const told = running.host.changes!.told.bind(running.host.changes);
+    running.host.changes!.told = (what) => {
+      said.push(what);
+      told(what);
+    };
     expect(await json('/api/features/broker/download', { method: 'POST' })).toEqual({ before: 'absent', after: 'ready', fetched: 1 });
     expect((await json<{ tools: { id: string; state: string }[] }>('/api/tools')).tools.find((t) => t.id === 'broker-model')?.state).toBe('ready');
+    // Every page told on the change feed (0622), as the downloads service tells the host (0625).
+    await vi.waitFor(() => expect(said).toContain('downloads'));
     // One it does not declare: refused.
     expect((await api('/api/features/broker/undeclared')).status).toBe(500);
   });

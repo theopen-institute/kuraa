@@ -687,8 +687,10 @@ export class ProgramRepository implements Repository {
     return r.code === 0 ? zList(r.stdout) : [];
   }
 
-  async status(o: { quiet?: boolean } = {}): Promise<Status[]> {
-    const r = await this.git.run([...(o.quiet ? ['--no-optional-locks'] : []), 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'], { allowFail: true });
+  async status(o: { quiet?: boolean; paths?: string[] } = {}): Promise<Status[]> {
+    if (o.paths && !o.paths.length) return [];
+    const paths = o.paths && !o.paths.includes('') ? ['--', ...o.paths] : [];
+    const r = await this.git.run([...(o.quiet ? ['--no-optional-locks'] : []), 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames', ...paths], { allowFail: true, env: paths.length ? LITERAL_PATHS : {} });
     if (r.code !== 0) throw new Error(`git status failed: ${r.stderr}`);
     return zList(r.stdout).map((e) => ({ code: e.slice(0, 2), path: e.slice(3) }));
   }

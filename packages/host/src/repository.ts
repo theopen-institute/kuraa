@@ -342,8 +342,11 @@ export interface Repository {
    * files under it), or matching `pattern`.
    */
   files(o?: { tracked?: boolean; others?: boolean; paths?: string[]; pattern?: string }): Promise<string[]>;
-  /** Files that differ from HEAD, in the index or the working tree, untracked ones each. */
-  status(o?: { quiet?: boolean }): Promise<Status[]>;
+  /**
+   * Files that differ from HEAD, in the index or the working tree, untracked ones each; only those at `paths` (each by
+   * its name alone, a folder's files under it), where given, which git then looks at alone.
+   */
+  status(o?: { quiet?: boolean; paths?: string[] }): Promise<Status[]>;
   /** These paths put in the index as they are in the working tree. */
   stage(paths: string[]): Promise<void>;
   /** These paths taken out of the index, left in the working tree. */

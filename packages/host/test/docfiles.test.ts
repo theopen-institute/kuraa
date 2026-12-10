@@ -116,6 +116,33 @@ describe('a document’s own files', () => {
     expect(c.read().firstChild?.textContent).toBe('Index and travels');
   });
 
+  it('take their references written again only in the documents the workspace’s index says name what moved (0613 2H)', async () => {
+    writeFileSync(join(dir, 'other.md'), '# Other\n\nOf the report, in words alone; and [the data](data.csv).\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Other');
+    const opened: HeadlessClient[] = [];
+    for (const path of ['index.md', 'other.md']) {
+      const { room } = (await (await call(`/api/rooms?path=${path}`)).json()) as { room: string };
+      const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: { name: 'Ada', email: 'ada@example.org', color: '#3366cc' }, schema: pandocMarkdown.schema });
+      clients.push(c);
+      opened.push(c);
+      await c.ready;
+    }
+    const flushed: string[] = [];
+    const flushNow = running.host.flushNow.bind(running.host);
+    running.host.flushNow = (rec, at) => {
+      flushed.push(rec.path);
+      return flushNow(rec, at);
+    };
+    await move('ch/report.md', 'ch/trip.md');
+    expect(read('index.md')).toBe('# Index\n\nRead [the report](ch/trip.md) and look: ![](ch/trip.md.files/bay.png)\n\n[elsewhere]: ch/trip.md "The report"\n');
+    // The one naming it written from its room first; the other, naming only something else, not read at all.
+    expect(flushed).toContain('index.md');
+    expect(flushed).not.toContain('other.md');
+    expect(read('other.md')).toBe('# Other\n\nOf the report, in words alone; and [the data](data.csv).\n');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
   it('are deleted with their document', async () => {
     const res = await call('/api/files?path=ch/report.md', { method: 'DELETE' });
     expect(res.status).toBe(200);

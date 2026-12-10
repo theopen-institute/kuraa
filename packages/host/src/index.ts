@@ -12,7 +12,7 @@ export { gitInUse, gitProgramFlag, gitWarning, repositoryAt, useGitProgram } fro
 export { lastResort, type LastResortOptions } from './lastresort.js';
 export { closest, findTopic, helpFor, helpWanted, parseOrExplain, startTip, type HelpTopic } from './cli-help.js';
 export { hostTopics } from './cli-topics.js';
-export { refuseDownloads } from './render-downloads.js';
+export { refuseDownloads } from './downloads.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { runProviders, type RunProviders } from './run-providers.js';

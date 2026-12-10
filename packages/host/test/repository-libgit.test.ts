@@ -350,6 +350,11 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const sorted = (s: { path: string; code: string }[]) => [...s].sort((a, b) => (a.path < b.path ? -1 : 1));
     expect(sorted(await n.status())).toEqual(sorted(await p.status()));
     expect(sorted(await n.status({ quiet: true }))).toEqual(sorted(await p.status({ quiet: true })));
+    // Asked of some paths alone (0613 2H: the outside sweep's), each by its name, a folder's files under it.
+    for (const paths of [['drafts'], ['drafts/deeper', 'notes.md', 'run.sh'], ['new [1].md'], ['new [1].md', 'drafts'], ['inner', 'build'], ['draft'], []]) {
+      expect(sorted(await n.status({ paths })), JSON.stringify(paths)).toEqual(sorted(await p.status({ paths })));
+    }
+    expect((await n.status({ paths: ['drafts'] })).map((s) => s.path).sort()).toEqual(['drafts/a.md', 'drafts/deeper/b.md']);
     for (const o of [undefined, { others: true }, { tracked: false, others: true }, { tracked: false, others: true, pattern: '*.kuraa-tmp-*' }, { paths: ['drafts', 'chapter one', 'new [1].md'], others: true }, { paths: [] }]) {
       expect((await n.files(o)).sort(), JSON.stringify(o)).toEqual((await p.files(o)).sort());
     }

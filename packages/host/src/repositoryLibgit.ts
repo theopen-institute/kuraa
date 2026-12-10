@@ -1181,9 +1181,9 @@ export class LibgitRepository implements Repository {
       // the index is locked (another git writing it), listed all the same.
       let statuses;
       try {
-        statuses = statusList(repo, { ...UNTRACKED, updateIndex: true });
+        statuses = statusList(repo, { ...UNTRACKED, ...limitedTo(o.paths), updateIndex: true });
       } catch {
-        statuses = statusList(repo, UNTRACKED);
+        statuses = statusList(repo, { ...UNTRACKED, ...limitedTo(o.paths) });
       }
       for (const { path, status } of statuses) if (status.wtNew && wanted(path)) out.push(path);
     }
@@ -1198,11 +1198,14 @@ export class LibgitRepository implements Repository {
     return out;
   }
 
-  async status(o: { quiet?: boolean } = {}): Promise<Status[]> {
+  async status(o: { quiet?: boolean; paths?: string[] } = {}): Promise<Status[]> {
+    if (o.paths && !o.paths.length) return [];
     const repo = await this.worktreeRepo();
     // As `git status` does, the index's record of each file's time and size brought up to date where it could
     // be (not when quiet: no lock taken, as --no-optional-locks).
-    return statusList(repo, { ...UNTRACKED, updateIndex: !o.quiet }).map(({ path, status }) => ({ code: porcelain(status), path }));
+    const listed = statusList(repo, { ...UNTRACKED, ...limitedTo(o.paths), updateIndex: !o.quiet });
+    const wanted = o.paths ? within(o.paths) : () => true;
+    return listed.filter(({ path }) => wanted(path)).map(({ path, status }) => ({ code: porcelain(status), path }));
   }
 
   async stage(paths: string[]): Promise<void> {
@@ -1624,6 +1627,17 @@ export class LibgitRepository implements Repository {
 
 /** Status as the working tree is asked about: untracked files each (not their folder), no renames, a repository inside never looked into. */
 const UNTRACKED: StatusOptions = { includeUntracked: true, recurseUntrackedDirs: true, excludeSubmodules: true };
+
+/**
+ * Status asked of `paths` alone (each a file, or a folder's files; 0613 2H): libgit2 then walks only them, not the whole
+ * working tree, nor matches every untracked file elsewhere against the exclude file. Each as written, never a pattern;
+ * and none where one has a pattern's characters, which libgit2 would then take for the path alone, never its folder's
+ * files (removeUnder), nor where one is the whole workspace (''). What is asked is kept to them after (within) either way.
+ */
+function limitedTo(paths: string[] | undefined): Pick<StatusOptions, 'pathspecs' | 'disablePathspecMatch'> {
+  if (!paths?.length || paths.some((p) => p === '' || /[*?[\\]/.test(p))) return {};
+  return { pathspecs: paths, disablePathspecMatch: true };
+}
 
 /**
  * Each file's path and status, libgit2's list of them freed before this returns (0404): `statusList`, Kuraa's addition

@@ -1,17 +1,16 @@
 // Work brought in (0025, 0066, 0136): merges made as every device makes them, judged by the workspace's write rules;
 // a commit brought into the branch checked out through the working tree, or into another by its ref; a backup's
 // branches brought in, and Sync; what is in the way committed first, and what follows renamed documents moved.
-import { isUtf8 } from 'node:buffer';
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { mkdir, rm, rmdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { TypeRegistry } from '@kuraa-writer/kernel';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
+import { bringByRef, commitInTheWay } from './bring-in.js';
 import { needed } from './committer.js';
-import { readNoFollow, readText, renameOver, TREE_READ_MOST, writeAtomic } from './files.js';
+import { readText, renameOver, writeAtomic } from './files.js';
 import type { Host } from './host.js';
 import { describeOutcome, mergeJudged, remakeMergeTree, type JudgedMerge, type MergeOutcome } from './merging.js';
-import { describeEdit } from './messages.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 
@@ -61,50 +60,6 @@ export class Integrator {
   }
 
   /**
-   * Commit the files of the working tree that are in no commit (changed in another program and never opened
-   * here, or written by a host that stopped before committing them; made, and in git not at all) and that
-   * the commits `theirs` brings change too (0136). The rest are left as they are: nothing that comes touches
-   * them. An edit made outside the app is so never written over (0037): it is committed as it is, and what
-   * comes is merged with it. A file with a room open is taken into its room first, as any outside change.
-   */
-  private async commitInTheWay(head: string, theirs: string): Promise<void> {
-    // What comes changes, since the two last met; where they never did, wherever they differ.
-    const met = await this.host.git.mergeBase(head, theirs);
-    const touched = new Set((await this.host.git.changes(met ?? head, theirs).catch(() => [])).map((c) => c.path));
-    if (!touched.size) return;
-    const status = await this.host.git.status().catch(() => null);
-    if (!status) return;
-    const inTheWay: string[] = [];
-    for (const { path } of status) {
-      if (!path || !touched.has(path)) continue;
-      try {
-        // A file as it is here: one deleted here is not in git's way, and a link is never read (0037).
-        if (lstatSync(this.host.resolvePath(path)).isFile()) inTheWay.push(path);
-      } catch { /* gone, or not to be read: left to git */ }
-    }
-    // Rooms are kept by branch, HEAD for none (where no room is: 0243).
-    const branch = (await this.host.branchName()) ?? 'HEAD';
-    for (const path of inTheWay) {
-      const rec = this.port.rooms().at(branch, path);
-      if (rec) {
-        // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
-        await this.port.checkOutside(rec);
-        if (leads(rec)) {
-          await this.host.flushNow(rec);
-          await this.host.commitNow(rec);
-        }
-      }
-      const abs = this.host.resolvePath(path);
-      // Read for what to call the commit, where it is text of a size to read.
-      const bytes = existsSync(abs) && lstatSync(abs).size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
-      const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
-      const was = await this.host.textAt(this.host.refFor(path), path);
-      const message = text !== null ? describeEdit(this.host.typeFor(path), path, was, text, []) : `${was === null ? 'Create' : 'Edit'} ${path.slice(path.lastIndexOf('/') + 1)}`;
-      if (await this.host.commitPaths([path], message)) this.host.log(`${path} was changed here and in no commit: committed before the work that changes it too comes in`);
-    }
-  }
-
-  /**
    * Bring a commit into the current branch: a fast-forward, or a merge made as
    * every device makes it. Open rooms are committed first. Rooms this device
    * leads take the result as an outside change; rooms another device leads
@@ -120,7 +75,20 @@ export class Integrator {
     // Files changed or made here that are in no commit, and that what comes changes too: committed first, so they are
     // merged with it as anyone's work is (0136). Git moves no branch over them, and every merge stopped there.
     if (head && head !== theirs) {
-      await this.commitInTheWay(head, theirs);
+      // Rooms are kept by branch, HEAD for none (where no room is: 0243).
+      const branch = (await this.host.branchName()) ?? 'HEAD';
+      await commitInTheWay(this.host, head, theirs, {
+        first: async (path) => {
+          const rec = this.port.rooms().at(branch, path);
+          if (!rec) return;
+          // Changed on the disk since its room last looked (the watcher has not said yet): into the room, and committed from it.
+          await this.port.checkOutside(rec);
+          if (leads(rec)) {
+            await this.host.flushNow(rec);
+            await this.host.commitNow(rec);
+          }
+        },
+      });
       head = await this.host.git.head();
     }
     const outcome = head ? await this.host.merge(head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
@@ -192,18 +160,7 @@ export class Integrator {
   async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
     if (branch === (await this.host.branchName())) return this.host.integrate(ref);
     const oid = needed(await this.host.git.commitAt(ref), ref);
-    const mine = await this.host.git.resolve(`refs/heads/${branch}`);
-    if (!mine) {
-      await this.host.git.setRef(`refs/heads/${branch}`, oid, { expect: null });
-      this.host.refsChanged();
-      return { commit: oid, kind: 'fast-forward', conflicts: [], copies: [] };
-    }
-    const outcome = await this.host.merge(mine, oid);
-    if (outcome.commit !== mine) {
-      await this.host.git.setRef(`refs/heads/${branch}`, outcome.commit, { expect: mine });
-      this.host.refsChanged();
-    }
-    return outcome;
+    return bringByRef(this.host.git, branch, oid, (mine, theirs) => this.host.merge(mine, theirs), () => this.host.refsChanged());
   }
 
   /**

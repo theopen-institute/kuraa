@@ -9,7 +9,7 @@ import type { BaseContext, Contribution, Extending, GivenCredential, HostFeature
 import { NotAllowed } from './errors.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch } from './network.js';
-import { givenDownload } from './render-downloads.js';
+import { givenDownload } from './downloads.js';
 import type { PartScheduler } from './scheduler.js';
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */

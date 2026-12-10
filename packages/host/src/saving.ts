@@ -14,6 +14,7 @@ import { HttpError } from './errors.js';
 import { isFolder, readNoFollow, writeAtomic } from './files.js';
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
+import { assertInTurn } from './serial.js';
 import type { Host } from './host.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
 import type { RoomCache, Unsaved } from './room-cache.js';
@@ -50,12 +51,14 @@ export class Saving {
    * edits wait in the room. Before writing, the file is read: if someone changed
    * it since it was last seen (and the watcher missed it), that change is merged
    * in first, or kept beside it. Only by the device that leads the room's
-   * session (0077): the others never write the file from the room.
+   * session (0077): the others never write the file from the room. Call inside serial() (asserted where the host runs
+   * from its source: serial.ts).
    */
-  async flushNow(rec: RoomRecord): Promise<void> {
+  async flushNow(rec: RoomRecord, at?: GitState): Promise<void> {
+    assertInTurn(this.host.serial, 'flushNow');
     stopTimers(rec, ['flush']);
     if (!rec.dirty || !leads(rec) || rec.gone) return;
-    const st = await this.host.readGitState();
+    const st = at ?? (await this.host.readGitState());
     if (pausedBecause(st) || st.branch !== rec.branch) {
       // Kept for later: committed onto its own branch (commitNow), or written when git is done.
       if (!rec.session) await this.saveUnsaved(rec);
@@ -161,8 +164,10 @@ export class Saving {
     // A named version of a room another device leads: made there, where its text is written (0077).
     if (message !== undefined && !leads(rec) && this.host.peerRooms) return this.host.peerRooms.askVersion(rec.room, message);
     return this.host.serial(async () => {
-      await this.host.flushNow(rec);
-      return this.host.commitNow(rec, message);
+      // Where git is, read once for the write and the commit (0613 2H): nothing here moves it between the two.
+      const at = await this.host.readGitState();
+      await this.host.flushNow(rec, at);
+      return this.host.commitNow(rec, message, at);
     });
   }
 
@@ -170,12 +175,12 @@ export class Saving {
    * Commit the room's file, with each contributor since the last commit as
    * co-author. A room for a branch that is no longer checked out is committed
    * onto that branch by its ref alone (commitToBranch), never onto another's.
-   * Nothing is committed while git is in the middle of an operation.
+   * Nothing is committed while git is in the middle of an operation. `at`: where git is, as its caller has just read it.
    */
-  async commitNow(rec: RoomRecord, message?: string): Promise<string | null> {
+  async commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
     // Committed by the device that leads the room's session (0077); a named version is asked of it (commitRoom).
     if (!leads(rec) || rec.gone) return null;
-    const st = await this.host.readGitState();
+    const st = at ?? (await this.host.readGitState());
     if (pausedBecause(st)) return null;
     // Opened for a space's readers, its file read by others now: never committed for them (keepAside).
     const space = st.branch === rec.branch ? this.port.widened(rec) : null;
@@ -216,7 +221,7 @@ export class Saving {
         // what features keep beside it, new with it (0082). Known so until that commit is made: one tried again after a
         // failure (git's index locked, the disk full) goes there too, not where a file in no space goes.
         const space = rec.madeInSpace;
-        committed = space ? await this.host.commitIntoSpace(space, [rec.path, ...companions], withTrailers(text, people, extra)) : await this.host.commitPaths([rec.path, ...companions], text, people, extra);
+        committed = space ? await this.host.commitIntoSpace(space, [rec.path, ...companions], withTrailers(text, people, extra), [], [], { at: st }) : await this.host.commitPaths([rec.path, ...companions], text, people, extra, { at: st });
         rec.madeInSpace = null;
         for (const c of companions) rec.companions.delete(c);
       } else {
@@ -236,7 +241,7 @@ export class Saving {
           text = describeEdit(rec.type, rec.path, before, now, people.map((u) => u.name));
         }
         // Never for more readers than it was opened for, or made for (0066): its space's, whatever its branch has now.
-        const opened = { space: rec.madeInSpace ?? rec.openedIn };
+        const opened = { space: rec.madeInSpace ?? rec.openedIn, at: st };
         committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened);
         fileSeen(rec, now);
         rec.dirty = false;
@@ -285,8 +290,10 @@ export class Saving {
     let failed: unknown = null;
     for (const rec of [...this.port.rooms().values()]) {
       try {
-        await this.host.flushNow(rec);
-        await this.host.commitNow(rec, message);
+        // Read once for each room's write and commit (0613 2H): afresh for the next, as git may be busy by then.
+        const at = await this.host.readGitState();
+        await this.host.flushNow(rec, at);
+        await this.host.commitNow(rec, message, at);
       } catch (e) {
         if (rec.branch !== branch) continue;
         failed ??= e;

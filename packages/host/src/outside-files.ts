@@ -127,7 +127,7 @@ export class OutsideFiles {
       return [];
     }
     const inScope = (p: string) => !scope || scope.some((s) => p === s || p.startsWith(`${s}/`));
-    const found = await this.changed(inScope);
+    const found = await this.changed(scope, inScope);
     // A new file at a path a space keeps on another branch: one of its files left here, never everyone's (0613 H2).
     const elsewhere = spaces ? await spaces.keptElsewhere(found.filter((f) => f.kind === 'new').map((f) => f.path)) : new Set<string>();
     const was = new Map([...this.notSynced].filter(([p]) => inScope(p)));
@@ -189,9 +189,10 @@ export class OutsideFiles {
    * The files in scope that differ from what is committed: the workspace's own as git sees them (what .gitignore
    * leaves), and those of the spaces this device holds, which plain git is kept off (spaces.ts).
    */
-  private async changed(inScope: (p: string) => boolean): Promise<Found[]> {
+  private async changed(scope: string[] | null, inScope: (p: string) => boolean): Promise<Found[]> {
     const out: Found[] = [];
-    for (const { code, path } of await this.host.git.status()) {
+    // Git asked of the scope's paths alone (0613 2H): a file saved is not a walk of the whole workspace.
+    for (const { code, path } of await this.host.git.status(scope ? { paths: scope } : {})) {
       // A repository inside the workspace is said as its folder: never committed (0136).
       if (!path || path.endsWith('/') || !inScope(path)) continue;
       out.push({ path, kind: code === '??' || code.startsWith('A') ? 'new' : code.includes('D') ? 'gone' : 'changed' });

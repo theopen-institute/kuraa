@@ -29,6 +29,7 @@ import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
 import { extensionOf, newRunId, Runner, type RunOptions } from './runner.js';
+import { Downloads } from './downloads.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceData, DeviceShelves } from './deviceData.js';
 import { Comments, Renders, type CompiledBook, type RenderFormat } from './renders.js';
@@ -41,7 +42,7 @@ import { keptFile, personFolderOf } from './kept-files.js';
 import { personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
-import { linkedDocumentsService } from './linked-documents.js';
+import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import { runProviders } from './run-providers.js';
 import { createRequestHandler, sameToken, send } from './http.js';
@@ -421,6 +422,9 @@ export class Host {
   private readonly records = new RoomTable();
   private relay!: Relay;
   runner!: Runner;
+  /** What components fetch when first needed (downloads.ts, 0625), whoever's they are. */
+  readonly downloads = new Downloads((m) => this.log(m));
+  private stopDownloads: (() => void) | null = null;
   /** Documents rendered to HTML, Word, PDF and EPUB (renders.ts). */
   renders!: Renders;
   /** Shown types' services (0219), each its format's own (0428 §6). */
@@ -752,22 +756,21 @@ export class Host {
       providers,
       options: run,
       broadcast: (path, message) => this.broadcastPath(path, message),
-      broadcastAll: (message) => {
-        for (const rec of this.records.values()) this.broadcast(rec, message);
-        // A download changed (0475): every page told on the change feed too (0622), a document open or not.
-        if (message.type === 'tools') this.changes?.told('downloads');
-      },
+      broadcastAll: (message) => this.broadcastAll(message),
       commit: async (paths, message, by) => {
         await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
       },
       log: (m) => this.log(m),
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
-      // What the features loaded here fetch when first needed (0427 §5), on or off, listed with the tools.
-      featureDownloads: () => [...this.features.loaded.values()].flatMap((f) => (f.downloads ?? []).map((download) => ({ component: f.id, download }))),
-      // And what shown types' services fetch (0428 §6: LibreOffice).
-      formatDownloads: () => this.formatServices.downloads(),
     });
+    // What components fetch when first needed (0625), registered into the host's downloads service: renderers' that
+    // need no environment (0135: pandoc, Typst), shown types' services' (0428 §6: LibreOffice), and the features loaded
+    // here, on or off (0427 §5: Kokoro's model). Listed with the tools; every page told as one changes.
+    this.downloads.register(() => [...providers.renderers.values()].flatMap((r) => (r.downloads ?? []).map((download) => ({ component: providers.featureOf.get(`renderer:${r.id}`) ?? null, download }))));
+    this.downloads.register(() => this.formatServices.downloads());
+    this.downloads.register(() => [...this.features.loaded.values()].flatMap((f) => (f.downloads ?? []).map((download) => ({ component: f.id, download }))));
+    this.stopDownloads = this.downloads.onChanged(() => this.broadcastAll({ type: 'tools', at: new Date().toISOString() }));
     this.runs.attach(this.runner);
     // A run that took long enough to leave, done or failed, told while Kuraa is not in front (0391); one run on
     // another device is told there.
@@ -781,6 +784,7 @@ export class Host {
       drawings: this.drawings,
       typeFor: (p) => this.typeFor(p),
       runner: this.runner,
+      downloads: this.downloads,
       // A render that took long enough to leave, done or failed, told while Kuraa is not in front (0391).
       finished: (s) => {
         if (s.finishedAt) this.noticeDone('render', s.path, s.state === 'done', Date.parse(s.finishedAt) - Date.parse(s.startedAt), String(s.format).toUpperCase());
@@ -971,6 +975,7 @@ export class Host {
       }),
       this.peers?.close(pushed),
     ]);
+    this.stopDownloads?.();
     await this.runner.close();
     // What was said to the host after its room was saved (pages are connected until the relay closes): kept for the
     // next start, as edits that could not be written are, and nothing left waiting to write or commit it later.
@@ -982,6 +987,7 @@ export class Host {
     }).catch(() => undefined);
     await this.relay.close();
     for (const rec of this.records.values()) clearTimers(rec);
+    forgetLinkedDocuments(this);
     this.git.close();
     await this.letGoOfFolder?.();
     o.step?.({ phase: 'done' });
@@ -1079,9 +1085,12 @@ export class Host {
     return readGitState(this.gitDirPath, (p) => this.resolvePath(p), (n) => this.features.knowsFormat(n));
   }
 
-  /** Throw (409, said plainly) if git is in the middle of an operation here, or no branch is checked out. */
-  async requireWritable(): Promise<void> {
-    const paused = pausedBecause(await this.readGitState());
+  /**
+   * Throw (409, said plainly) if git is in the middle of an operation here, or no branch is checked out: as `at` says,
+   * where the caller has just read it (a room's save, 0613 2H), else as read now.
+   */
+  async requireWritable(at?: GitState): Promise<void> {
+    const paused = pausedBecause(at ?? (await this.readGitState()));
     if (paused) throw new HttpError(409, paused);
   }
 
@@ -1128,6 +1137,13 @@ export class Host {
   /** Send a message to everyone with any document open. */
   tellOpen(message: RoomMessage): void {
     for (const rec of this.records.values()) this.broadcast(rec, message);
+  }
+
+  /** To everyone with any document open (the runner's packages; tools and downloads, below). */
+  private broadcastAll(message: RoomMessage): void {
+    this.tellOpen(message);
+    // A tool or download changed (0475): every page told on the change feed too (0622), a document open or not.
+    if (message.type === 'tools') this.changes?.told('downloads');
   }
 
   private broadcast(rec: RoomRecord, message: RoomMessage): void {
@@ -1454,13 +1470,13 @@ export class Host {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
+  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
     return this.commits.commitPaths(paths, message, coAuthors, extra, o);
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
-    return this.commits.commitIntoSpace(id, paths, message, coAuthors, extra);
+  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+    return this.commits.commitIntoSpace(id, paths, message, coAuthors, extra, o);
   }
 
   /** The branch checked out, or null where none is (its commit checked out alone): committer.ts. */
@@ -1670,8 +1686,8 @@ export class Host {
    * Serialize the room to its file if the text changed, by the device that leads its session (0077): only onto the
    * branch the room is for, and not while git is in the middle of an operation (saving.ts).
    */
-  flushNow(rec: RoomRecord): Promise<void> {
-    return this.saving.flushNow(rec);
+  flushNow(rec: RoomRecord, at?: GitState): Promise<void> {
+    return this.saving.flushNow(rec, at);
   }
 
   /**
@@ -1693,8 +1709,8 @@ export class Host {
   }
 
   /** Commit the room's file, with each contributor since the last commit as co-author. */
-  commitNow(rec: RoomRecord, message?: string): Promise<string | null> {
-    return this.saving.commitNow(rec, message);
+  commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
+    return this.saving.commitNow(rec, message, at);
   }
 
   /** A document's room, where it is open here, written and committed now: what another workspace imports is its last commit (0415). Not inside serial(). */
@@ -1716,6 +1732,11 @@ export class Host {
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */
   listFiles(): Promise<string[]> {
     return this.files.listFiles();
+  }
+
+  /** Whether `listFiles` lists a path, asked of it alone (file-list.ts). */
+  isListed(path: string): Promise<boolean> {
+    return this.files.isListed(path);
   }
 
   /** A file as the file list shows it: its type, a document's title and the conflicts it keeps; null if the file is gone. */

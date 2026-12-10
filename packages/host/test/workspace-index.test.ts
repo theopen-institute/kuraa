@@ -1,6 +1,6 @@
 // The shared index of the workspace (0196, step 14): each document's title, id, header fields, headings and links, out
 // and in, read again only as it changes, for every component (the core's `workspace-index` service).
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,5 +82,17 @@ describe('the workspace’s index (0196, step 14)', () => {
     git('commit', '-q', '-m', 'Gone');
     expect(await index.document('quay.md')).toBeNull();
     expect((await index.linksTo('harbour.md')).map((d) => d.path)).toEqual([]);
+  });
+
+  it('answers for one document without listing or reading the others (0613 2H), as the whole list has it', async () => {
+    writeFileSync(join(dir, '.gitignore'), 'private.md\n');
+    writeFileSync(join(dir, 'private.md'), STORM);
+    const listed = vi.spyOn(running.host, 'listFiles');
+    expect((await index.document('storm.md'))?.title).toBe('The Storm');
+    expect(await index.document('private.md')).toBeNull();
+    expect(await index.document('nowhere.md')).toBeNull();
+    expect(await index.document('data.csv')).toBeNull();
+    expect(listed).not.toHaveBeenCalled();
+    expect((await index.documents()).map((d) => d.path)).toEqual(['harbour.md', 'quay.md', 'storm.md']);
   });
 });

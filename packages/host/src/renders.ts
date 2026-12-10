@@ -35,6 +35,7 @@ import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { Json } from '@kuraa-writer/feature-kit';
 import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
 import { extensionOf, type Runner } from './runner.js';
+import type { Downloads } from './downloads.js';
 import type { MadeFrom, SentComment, WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { writeAtomic } from './files.js';
 import { checkMadeFrom } from './madefrom.js';
@@ -229,6 +230,8 @@ export class Renders {
     root: string;
     stateDir: string;
     runner: Runner;
+    /** What components fetch when first needed (downloads.ts, 0625): offered when a render needs one (0135). */
+    downloads: Downloads;
     /** Told once a render has finished, done or failed (0391: a long one is a notice). */
     finished?: (s: RenderState) => void;
     /** Write the document's open room, if it has one, to its file, and commit it. */
@@ -655,7 +658,7 @@ export class Renders {
         const n = drawings.undrawn;
         result = { ...result, message: `${result.message} ${n === 1 ? 'A block is' : `${n} blocks are`} shown as ${n === 1 ? 'its' : 'their'} text: ${n === 1 ? 'it has' : 'they have'} not been drawn since ${n === 1 ? 'it' : 'they'} last changed. Open the document to draw ${n === 1 ? 'it' : 'them'}, then render it again.` };
       }
-      state.needs = result.needs ? this.o.runner.toolOffer(result.needs.tool) : null;
+      state.needs = result.needs ? (this.o.downloads.offer(result.needs.tool) ?? this.o.runner.toolOffer(result.needs.tool)) : null;
       state.log = result.log.length > MAX_LOG ? `…\n${result.log.slice(-MAX_LOG)}` : result.log;
       const put = takes ? result.comments : undefined;
       // Asked for, but what rendered it puts comments into no format: said, not left to be found missing.

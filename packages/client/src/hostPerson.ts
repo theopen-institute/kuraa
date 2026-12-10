@@ -34,6 +34,14 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       return said(e);
     }
   };
+  /** What an act answered, or what failed, as the page says it. */
+  const answered = async <T>(fn: () => Promise<T>): Promise<T | string> => {
+    try {
+      return await fn();
+    } catch (e) {
+      return said(e);
+    }
+  };
   return {
     afterChange: S.person.afterChangeHost,
     get: async () => {
@@ -69,6 +77,17 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     again: (line) => attempt(() => api.personAgain(line)),
     copy: () => copied(() => api.exportPerson()),
+    account: {
+      get: () => api.serverAccount().catch(() => null),
+      server: (address) => answered(() => api.accountServer(address)),
+      passcode: (server, email, reset) => answered(() => api.accountPasscode(server, email, reset)),
+      confirm: (server, id, code) => answered(() => api.accountConfirm(server, id, code)),
+      create: (o) => attempt(() => api.accountCreate(o)),
+      signIn: (o) => attempt(() => api.accountSignIn(o)),
+      reset: (o) => attempt(() => api.accountReset(o)),
+      moveIn: (o) => attempt(() => api.accountMoveIn(o)),
+      moveOut: (password) => answered(() => api.accountMoveOut(password)),
+    },
     pairing: { start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     moving: { start: () => api.offerPairing('move'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     copyRecovery: () => copied(() => api.recoveryLine()),

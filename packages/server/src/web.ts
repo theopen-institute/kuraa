@@ -30,6 +30,7 @@ import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
 import type { Seats, SeatEntry, Session } from './seats.js';
 import type { PushRelay } from './push.js';
+import { AccountRefused, type Accounts } from './accounts.js';
 import { SESSION_MOST_MS } from './seats.js';
 
 export interface WebOptions {
@@ -63,6 +64,8 @@ export interface WebOptions {
   release?: string | null;
   /** The wake relay (0400), where the server holds the app's push key: `/push/…`. */
   push?: PushRelay | null;
+  /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
+  accounts?: Accounts | null;
   log?: (m: string) => void;
 }
 
@@ -242,6 +245,46 @@ export class Web {
     return send(res, 404, { error: 'No such call' });
   }
 
+  /** An account's calls (0611), each a POST of JSON. */
+  private async account(req: IncomingMessage, res: ServerResponse, accounts: Accounts, call: string, method: string): Promise<void> {
+    if (method !== 'POST') return send(res, 405, { error: 'POST' });
+    try {
+      const body = await readJson(req);
+      switch (call) {
+        case '/passcode':
+          return send(res, 202, await accounts.passcode(body.email, body.reset === true ? 'reset' : 'make'));
+        case '/confirm':
+          return send(res, 200, await accounts.confirm(body.id, body.code));
+        case '/create':
+          return send(res, 201, await accounts.create(body));
+        case '/signin':
+          return send(res, 200, await accounts.signIn(body));
+        case '/reset':
+          await accounts.reset(body);
+          return send(res, 200, { ok: true });
+        case '/you':
+          return send(res, 200, await accounts.keepYou(body));
+        case '/move-in/start':
+          return send(res, 200, await accounts.moveInStart(body));
+        case '/move-in/finish':
+          return send(res, 201, await accounts.moveInFinish(body));
+        case '/move-out/start':
+          return send(res, 200, await accounts.moveOutStart(body));
+        case '/move-out/finish':
+          await accounts.moveOutFinish(body);
+          return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'No such call' });
+    } catch (e) {
+      if (e instanceof AccountRefused) {
+        if (typeof e.more.retryAfter === 'number') res.setHeader('retry-after', String(e.more.retryAfter));
+        return send(res, e.status, { error: e.message, ...e.more });
+      }
+      if (e instanceof Refused) return send(res, e.status, { error: e.message });
+      throw e;
+    }
+  }
+
   private secret: Buffer | null = null;
 
   /** A key of no seat, for an identity this server keeps no place for: a key as a seat's is, the same each time. */
@@ -256,6 +299,7 @@ export class Web {
     for (const [k, p] of this.pairings) if (now - p.created > PENDING_MS) this.pairings.delete(k);
     for (const [k, a] of this.asked) if (now - a.created > PENDING_MS) this.asked.delete(k);
     for (const [k, t] of this.tries) if (now - t.since > 60_000) this.tries.delete(k);
+    this.o.accounts?.forget();
   }
 
 
@@ -318,6 +362,15 @@ export class Web {
     if (approve) {
       if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
       return this.approveFromApp(req, res, approve[1]!, method);
+    }
+
+    // Accounts (0611): asked by a person's app, and by this server's own pages; no cookie read. A page elsewhere is
+    // refused by its Origin, which a browser always sends with what it posts.
+    if (path === '/auth/api/account' || path.startsWith('/auth/api/account/')) {
+      if (req.headers.origin !== undefined && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
+      if (!this.o.accounts) return send(res, 404, { error: 'This server keeps no accounts' });
+      if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
+      return this.account(req, res, this.o.accounts, path.slice('/auth/api/account'.length), method);
     }
 
     // The wake relay (0400): asked by phones and the devices they sync with, never a page; no cookie read.
@@ -478,7 +531,7 @@ export class Web {
     try {
       const pair = /^\/pair\/([A-Za-z0-9_-]{22})(\/passkey)?$/.exec(path);
       if (path === '/info' && method === 'GET') {
-        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, signedIn: !!(await this.o.seats.session(cookieOf(req))) });
+        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, signedIn: !!(await this.o.seats.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
       }
       // Someone with the Kuraa app: a code for it to approve.
       if (path === '/pair' && method === 'POST') {

@@ -113,3 +113,9 @@ export const vouchText = (key: string, person: string, name: string, held = fals
  * (a browser's present key, 0174): what to call it, and the seat it signs in through (its key; '': none).
  */
 export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);
+
+/**
+ * What one of a person's devices signs to hand the server keeping their identity (0611) their settings' workspace, for
+ * the devices that sign in after it: the server (its key), the account's address, and a digest of what it hands over.
+ */
+export const accountYouText = (server: string, email: string, digest: string) => signedText('kuraa-account-you', server, email, digest);

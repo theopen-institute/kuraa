@@ -17,7 +17,8 @@ import KhaaniSettings from './KhaaniSettings.vue';
 import KindPage from './KindPage.vue';
 import LinePage from './LinePage.vue';
 import { KIND, KIND_COLOUR, KIND_FIELD, KINDS } from './method.js';
-import { KIND_PAGE, LINE_PAGE } from './project.js';
+import CodesPage from './CodesPage.vue';
+import { CODES_PAGE, forgetNames, KIND_PAGE, LINE_PAGE } from './project.js';
 import { UNMAKE_PROJECT } from './routes.js';
 import { forget, linkedCode, load, makeProject, mapsChanged, onMapsChange, projectCodes, projectKnown, projectOf, projects } from './store.js';
 import { S } from './strings.js';
@@ -37,6 +38,7 @@ function drawn(view: Component, props: Record<string, unknown>, element: HTMLEle
 
 export const khaaniPage = definePage('khaani', (ctx) => {
   forget();
+  forgetNames();
   void load(ctx);
   ctx.onMessage(() => {
     void load(ctx);
@@ -70,6 +72,8 @@ export const khaaniPage = definePage('khaani', (ctx) => {
       // A line of work's own page, and a kind's (the dashboard's headings and its "N more…"): `showPage(id, { folder, line | kind, title })`.
       contribute(SHELL_TABS_2, { shows: 'page', id: LINE_PAGE, label: S.linePage, mount: (element, tab) => drawn(LinePage, { ctx, tab }, element) }),
       contribute(SHELL_TABS_2, { shows: 'page', id: KIND_PAGE, label: S.kindPage, mount: (element, tab) => drawn(KindPage, { ctx, tab }, element) }),
+      // A project's codes managed (0609): renamed, arranged, merged as synonyms, split; each beside its concept map.
+      contribute(SHELL_TABS_2, { shows: 'page', id: CODES_PAGE, label: S.codesPage, mount: (element, tab) => drawn(CodesPage, { ctx, tab }, element) }),
       // A project's documents coded with its codes: the code box offers those under the project's code, and makes new ones there.
       contribute(CODE_SCOPES, {
         within(path) {
@@ -132,6 +136,7 @@ export const khaaniPage = definePage('khaani', (ctx) => {
     styles: STYLES,
     close() {
       forget();
+      forgetNames();
     },
   };
 });

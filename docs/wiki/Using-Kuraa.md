@@ -514,6 +514,25 @@ be rewritten. Its words are in the project's total, but not counted as written (
 words today): only what you then change or add is, as its commit says it is a copy. A new document begins
 with what its kind requires: a concept map with its three headings.
 
+**Manage codes** (beside *Codes* on the Concepts page, or the number of codes on the dashboard) opens the project's
+**Codes** page, as qualitative software keeps its code system: every code under the project's, arranged as in the
+codebook (▾ folds the codes under one; folded, it says its uses with theirs), or **Most used**, or **By name**, with a
+search; **Show** narrows it to codes with no concept map, used once, not used, or whose map is to be put right. Each
+code says how often it is used (pressed: Retrieve), its synonyms (*= …*), and its concept map: the one that explains it
+(opened at a click), **Write one** where there is none, or a warning where it has several or one named otherwise (**Name
+it as the code**, **Name the code as it**). A code and its map go together: double-click a code's name (or **Rename…**
+in its ⋯ menu) and its map is renamed with it, its filename following where it followed the title; rename the map, or
+the code in Coding's Codes, and a Khaani page that sees it renames the other. **Put under…** (or drag one code onto
+another; onto the column heads for the project's top) arranges them. **Merge into…** makes a code a **synonym** of
+another: its passages, everyone's, count as the other's, the codes under it go under it, its name finds the other when
+typed after # or written as a #tag, and its concept map is folded into the other's (each section's content added to the
+same section, its loose locations under a category of its name, links to it pointed at the other; then deleted, which
+Undo brings back), or, where the other has none, becomes its map. **Split…** makes new codes, under it (it becomes
+their category) or beside it, and lists its passages: each one of yours is sent to one of them with a click, or left
+where it is (others' are shown, theirs to recode; one in a document open here is left, to be closed or recoded there).
+Concept maps naming none of the project's codes are at the foot, with **Make its code**
+([0609](../decisions/0609-a-khaani-projects-codes-managed.md)).
+
 Khaani keeps each kind in a folder of its own inside the project (*Observations*, *Field memos*, *Reading responses*,
 *Literature memos*, *Concept maps*, *Theory memos*): a document given a kind, or another, anywhere else in the project
 moves into its kind's folder a moment later, with its links, its tab and its own files following it, as moving it in the

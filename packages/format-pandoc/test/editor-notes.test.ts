@@ -9,7 +9,8 @@ import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { pandocMarkdown as md } from '../src/index.js';
 import { arrangeNotes, createPandocEditor, pandocKeys } from '../src/editor/index.js';
 import { noteLabel, noteText } from '../src/editor/notes.js';
-import { combineStates, decodeDoc, encodeDoc, patchState } from '../../session/src/server.js';
+import { combineStates } from '../../session/src/server.js';
+import { decodeDoc, encodeDoc, patchState } from '../../session-prosemirror/src/server.js';
 
 const ctx: EditorContext = {
   schema: md.schema,

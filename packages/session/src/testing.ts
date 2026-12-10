@@ -1,17 +1,17 @@
-// Headless room clients for integration tests (Node 22+ has a global WebSocket).
+// Headless room clients for integration tests (Node 22+ has a global WebSocket), a room's document read and written by
+// its engine's binding (0627; ProseMirror's: @kuraa-writer/session-prosemirror/testing).
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import * as Y from 'yjs';
-import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
-import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { FRAGMENT, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
-import { anchorIn, entriesIn, peopleIn, positionIn, updateIn } from './features.js';
+import type { RoomContent } from './content.js';
+import { type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
+import { entriesIn, peopleIn, updateIn } from './features.js';
 
-export interface HeadlessClient {
+export interface HeadlessClient<D> {
   ready: Promise<void>;
   messages: RoomMessage[];
-  read(): PMNode;
+  read(): D;
   /** Replace the document with `next`, as a minimal difference (like an editor would). */
-  write(next: PMNode): void;
+  write(next: D): void;
   peers(): PresenceUser[];
   /** A feature's state in the room (0082), as a client's editor has it. */
   feature(id: string, person: string): {
@@ -33,9 +33,9 @@ export function featureUpdate(state: Uint8Array, id: string, person: string, set
   return Y.encodeStateAsUpdate(copy, sv);
 }
 
-export function connectHeadless(opts: { url: string; room: string; token: string; user: PresenceUser; schema: Schema }): HeadlessClient {
+export function connectHeadless<D>(opts: { url: string; room: string; token: string; user: PresenceUser; content: RoomContent<D> }): HeadlessClient<D> {
   const ydoc = new Y.Doc();
-  const fragment = ydoc.getXmlFragment(FRAGMENT);
+  const { content } = opts;
   const messages: RoomMessage[] = [];
   let resolveReady!: () => void;
   let rejectReady!: (e: Error) => void;
@@ -54,15 +54,15 @@ export function connectHeadless(opts: { url: string; room: string; token: string
   return {
     ready,
     messages,
-    read: () => yXmlFragmentToProseMirrorRootNode(fragment, opts.schema),
-    write: (next) => ydoc.transact(() => updateYFragment(ydoc, fragment, next, { mapping: new Map(), isOMark: new Map() })),
+    read: () => content.read(ydoc),
+    write: (next) => ydoc.transact(() => content.update(ydoc, next)),
     peers: () => [...(provider.awareness?.getStates().values() ?? [])].map((s) => (s as { user?: PresenceUser }).user).filter((u): u is PresenceUser => !!u),
     feature: (id, person) => ({
       entries: () => entriesIn(ydoc, id, person),
       people: () => peopleIn(ydoc, id),
       update: (changes) => updateIn(ydoc, id, person, changes),
-      anchorAt: (pos, assoc) => anchorIn(ydoc, opts.schema, pos, assoc),
-      positionOf: (anchor) => positionIn(ydoc, opts.schema, anchor),
+      anchorAt: (pos, assoc) => content.anchorAt(ydoc, pos, assoc),
+      positionOf: (anchor) => content.positionOf(ydoc, anchor),
     }),
     destroy: () => { provider.destroy(); ydoc.destroy(); },
   };

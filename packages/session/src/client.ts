@@ -1,19 +1,23 @@
-// Client side of the session layer: connect to a room on a host's relay and
-// bind it to a ProseMirror editor. The client never seeds a room; it waits for
-// the host's content before the editor is created.
+// Client side of the session layer: connect to a room on a host's relay. The
+// client never seeds a room; it waits for the host's content before an editor
+// is bound to it. What binds an editor is its engine's (0627: ProseMirror's,
+// @kuraa-writer/session-prosemirror/client), over the room's Yjs document and
+// presence given here.
 import { HocuspocusProvider, WebSocketStatus } from '@hocuspocus/provider';
 import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
-import { redo, undo, yCursorPlugin, ySyncPlugin, ySyncPluginKey, yUndoPlugin, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
-import type { Node as PMNode, Schema } from 'prosemirror-model';
-import type { Command, Plugin, Transaction } from 'prosemirror-state';
-import { FRAGMENT, peerColour, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
-import { applyDocument, trackAcknowledged, unsentSince } from './acked.js';
-import { anchorIn, entriesIn, observeFeature, onSeeded, peopleIn, positionIn, seededIn, updateIn } from './features.js';
-import { caretBuilder, presencePlugin, trackTyping } from './presence.js';
-import { undoSteps } from './undoSteps.js';
+import type { Awareness } from 'y-protocols/awareness';
+import { peerColour, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
+import { trackAcknowledged, unsentSince } from './acked.js';
+import { hasDocument } from './content.js';
+import { entriesIn, observeFeature, onSeeded, peopleIn, seededIn, updateIn, type Positions } from './features.js';
+import { trackTyping } from './presence.js';
 
-export type { PresenceUser, RoomMessage, ChunkOutput, ChunkRef, RunRecord, RunState, RunStep, RunBasis, MadeFrom, RunSessionInfo, RunSessionState, FeatureJson } from './model.js';
+export type { PresenceUser, RoomMessage, FeatureJson } from './model.js';
+export type { RoomContent } from './content.js';
+export type { Positions } from './features.js';
+export { FRAGMENT, peerColour } from './model.js';
+export { trackTyping, typingIn, TYPING_FIELD, TYPING_LINGER_MS } from './presence.js';
 
 /**
  * A feature's state in a room (0082), as one person has it: their own entries,
@@ -31,6 +35,7 @@ export interface RoomFeature {
   others(): { [person: string]: { [key: string]: FeatureJson } };
   update(changes: { set?: { [key: string]: FeatureJson }; remove?: string[] }): void;
   observe(fn: () => void): () => void;
+  /** An anchor at a place of the document, in its engine's positions. */
   anchorAt(pos: number, assoc?: -1 | 1): FeatureJson;
   positionOf(anchor: FeatureJson): number | null;
 }
@@ -56,6 +61,11 @@ export interface RoomOptions {
   onUnsynced?(count: number): void;
   /** Where the room is cached in this browser, for the person using it (0173); else localStorage and the room's own name. */
   storage?: RoomStorage;
+  /**
+   * Which of this client's changes to the document are this person's typing (an editor's edit, an undo), said in their
+   * presence while they type (0436): the engine's binding's to tell (0627). None: nobody is told this person types.
+   */
+  typed?(tr: Y.Transaction): boolean;
 }
 
 /** Where rooms are cached: the index of each file's latest room, and the database a room is kept in (null: none, nothing cached). */
@@ -84,40 +94,38 @@ const defaultStorage: RoomStorage = {
 export interface RoomConnection {
   /** Resolves once the host's content has arrived. */
   ready: Promise<void>;
-  plugins(): Plugin[];
-  undo: Command;
-  redo: Command;
-  setUser(user: PresenceUser): void;
-  /** The room content as ProseMirror, e.g. for a source view. */
-  snapshot(schema: Schema): PMNode;
+  /** The room's Yjs document, for an engine's binding (0627): its document is the root type FRAGMENT. */
+  readonly doc: Y.Doc;
+  /** Who is in the room, and where (their cursors, as an engine's binding says them). */
+  readonly awareness: Awareness;
   /**
-   * Whether a transaction came from the room (another client, the host) or from
-   * undo/redo, rather than from this user's own editing. Plugins that tidy the
-   * document after an edit should act only on this user's edits, so that two
-   * clients never make the same structural change at once.
+   * Whether a client in the room is someone else: neither this connection nor another of this page's in the same room
+   * (0178: a document open in two panes), whose presence is this person's own.
    */
-  isRemote(tr: Transaction): boolean;
+  someoneElse(clientId: number): boolean;
+  setUser(user: PresenceUser): void;
   /** Try to connect again now, rather than after the wait between attempts (Try again, while offline). */
   reconnect(): void;
   /**
    * Edits made here that the host has not acknowledged: the room as the host last
-   * had all of this client's edits, and as it is here. Null when the host has them all.
+   * had all of this client's edits, and as it is here, each read by `read` (the
+   * engine's binding's). Null when the host has them all.
    */
-  unsent(schema: Schema): { base: PMNode; ours: PMNode } | null;
+  unsent<D>(read: (ydoc: Y.Doc) => D): { base: D; ours: D } | null;
   /**
    * Edits an earlier room of this file held here that the host never had (0136: made offline, the
    * page then closed or loaded again after the host had let go of that room), as `unsent`. Null if none.
    * Once they are in this room, `settle`.
    */
-  left(schema: Schema): Promise<{ base: PMNode; ours: PMNode } | null>;
+  left<D>(read: (ydoc: Y.Doc) => D): Promise<{ base: D; ours: D } | null>;
   /** This room is the file's here from now on: the earlier room's cache goes. */
   settle(): void;
   /** Wait until the host has every edit made here (true), or `ms` pass (false). */
   settled(ms: number): Promise<boolean>;
-  /** Make a document the room's, as a minimal difference: an edit of this client's (before the editor is made). */
-  apply(doc: PMNode): void;
-  /** A feature's state in the room (0082) for a person (this host's), for a document of this schema. */
-  feature(id: string, schema: Schema, person: string): RoomFeature;
+  /** Change the room's Yjs document as one edit of this client's (the engine's binding's: a document carried in). */
+  transact(change: (ydoc: Y.Doc) => void): void;
+  /** A feature's state in the room (0082) for a person (this host's), its anchors made and read by the engine's binding. */
+  feature(id: string, person: string, positions: Positions): RoomFeature;
   /** Be told when the room is seeded for a feature after it opened (one turned on meanwhile). Returns how to stop. */
   onSeeded(fn: () => void): () => void;
   /** Close, and forget this room's cache here (the room was replaced: nothing will open it again). */
@@ -164,7 +172,7 @@ function settleCache(storage: RoomStorage, cacheKey: string, room: string): void
  * offline, the page then closed or loaded again after the host had let go of that room. Null
  * if it holds none, or cannot be read.
  */
-async function leftIn(database: string, schema: Schema): Promise<{ base: PMNode; ours: PMNode } | null> {
+async function leftIn<D>(database: string, read: (ydoc: Y.Doc) => D): Promise<{ base: D; ours: D } | null> {
   const old = new Y.Doc();
   let cache: IndexeddbPersistence | null = null;
   try {
@@ -173,7 +181,7 @@ async function leftIn(database: string, schema: Schema): Promise<{ base: PMNode;
     const acked = (await cache.get(ACKED)) as unknown;
     // Kept as its bytes (an ArrayBuffer, as the cache takes one).
     const bytes = acked instanceof ArrayBuffer ? new Uint8Array(acked) : acked instanceof Uint8Array ? acked : null;
-    return bytes ? unsentSince(bytes, old, schema) : null;
+    return bytes ? unsentSince(bytes, old, read) : null;
   } catch {
     return null;
   } finally {
@@ -190,7 +198,6 @@ const pageClients = new Set<number>();
 
 export function connectRoom(options: RoomOptions): RoomConnection {
   const ydoc = new Y.Doc();
-  const fragment = ydoc.getXmlFragment(FRAGMENT);
   // An older generation's cache is kept until what it holds that the host never had is taken (left).
   const storage = options.storage ?? defaultStorage;
   const database = storage.database(options.room);
@@ -210,7 +217,7 @@ export function connectRoom(options: RoomOptions): RoomConnection {
 
   // Uncommitted edits cached from an earlier visit let the editor open before the host answers.
   cache?.once('synced', () => {
-    if (fragment.length > 0) resolveReady();
+    if (hasDocument(ydoc)) resolveReady();
   });
 
   let unsynced = 0;
@@ -268,7 +275,8 @@ export function connectRoom(options: RoomOptions): RoomConnection {
   pageClients.add(ydoc.clientID);
   const setUser = (user: PresenceUser) => awareness.setLocalStateField('user', user);
   setUser(options.user);
-  const stopTyping = trackTyping(ydoc, fragment, awareness);
+  const typed = options.typed;
+  const stopTyping = typed ? trackTyping(ydoc, awareness, (tr) => typed(tr)) : () => {};
   // Not this page's own other editors of the room (0178): their cursors are this person's, not someone's.
   const someoneElse = (clientId: number) => clientId !== ydoc.clientID && !pageClients.has(clientId);
 
@@ -301,23 +309,13 @@ export function connectRoom(options: RoomOptions): RoomConnection {
 
   return {
     ready,
-    plugins: () => [
-      ySyncPlugin(fragment),
-      yCursorPlugin(awareness, { cursorBuilder: caretBuilder(awareness), awarenessStateFilter: (_own, other) => someoneElse(other) }),
-      // Others quietly (0436): a monogram in the margin at their line, their caret only while they type.
-      presencePlugin(awareness, someoneElse),
-      yUndoPlugin(),
-      // An edit marked an undo step of its own (0537) never taken back with the edits beside it.
-      undoSteps(),
-    ],
-    undo: (state, dispatch) => (dispatch ? undo(state) : true),
-    isRemote: (tr) => (tr.getMeta(ySyncPluginKey) as { isChangeOrigin?: boolean } | undefined)?.isChangeOrigin === true,
-    redo: (state, dispatch) => (dispatch ? redo(state) : true),
+    doc: ydoc,
+    awareness,
+    someoneElse,
     setUser,
     reconnect: () => void provider.configuration.websocketProvider.connect(),
-    snapshot: (schema) => yXmlFragmentToProseMirrorRootNode(fragment, schema),
-    unsent: (schema) => acked.unsent(schema),
-    left: async (schema) => (previousDatabase ? leftIn(previousDatabase, schema) : null),
+    unsent: (read) => acked.unsent(read),
+    left: async (read) => (previousDatabase ? leftIn(previousDatabase, read) : null),
     settle: () => settleCache(storage, options.cacheKey, options.room),
     settled: (ms) => new Promise<boolean>((resolve) => {
       if (!unsynced) return resolve(true);
@@ -329,16 +327,16 @@ export function connectRoom(options: RoomOptions): RoomConnection {
       const timer = setTimeout(() => done(false), ms);
       waiting.add(done);
     }),
-    apply: (doc) => applyDocument(ydoc, doc),
-    feature: (id, schema, person) => ({
+    transact: (change) => ydoc.transact(() => change(ydoc)),
+    feature: (id, person, positions) => ({
       me: person,
       seeded: () => seededIn(ydoc, id, person),
       entries: () => entriesIn(ydoc, id, person),
       others: () => Object.fromEntries(peopleIn(ydoc, id).filter((p) => p !== person).map((p) => [p, entriesIn(ydoc, id, p)])),
       update: (changes) => updateIn(ydoc, id, person, changes),
       observe: (fn) => observeFeature(ydoc, id, fn),
-      anchorAt: (pos, assoc) => anchorIn(ydoc, schema, pos, assoc),
-      positionOf: (anchor) => positionIn(ydoc, schema, anchor),
+      anchorAt: (pos, assoc) => positions.anchorAt(ydoc, pos, assoc),
+      positionOf: (anchor) => positions.positionOf(ydoc, anchor),
     }),
     onSeeded: (fn) => onSeeded(ydoc, fn),
     forget: () => {

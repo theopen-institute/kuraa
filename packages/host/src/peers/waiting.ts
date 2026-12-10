@@ -4,7 +4,7 @@
 // under that id), so the chunk shows it as one run throughout. Stopped as the document's other runs are; nothing waits
 // for ever: a day, then it is dropped, saying so.
 import { readFile } from 'node:fs/promises';
-import type { RunRecord } from '@kuraa-writer/session/server';
+import type { RunRecord } from '@kuraa-writer/run-kit';
 import { writeAtomic } from '../files.js';
 import type { WorkRun } from './work.js';
 

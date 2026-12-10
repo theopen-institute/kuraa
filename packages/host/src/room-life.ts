@@ -2,7 +2,8 @@
 // device's joined), what is typed in it (written and committed after waits, by the device that leads it), its last
 // client gone (saved, and kept warm a while), and its session left; and what a room holds, as its document now.
 import type { ParsedDocument } from '@kuraa-writer/kernel';
-import { decodeDoc, encodeDoc, featuresOfState, vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSeed } from '@kuraa-writer/session/server';
+import { vectorOf, type FeatureView, type PresenceUser, type Relay, type RoomSeed } from '@kuraa-writer/session/server';
+import { decodeDoc, encodeDoc, featuresOfState, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import type { Host } from './host.js';
 import type { RoomCache } from './room-cache.js';
 import { clearTimers, joinSession, leads, leaveSession, roomKey, startSession, type RoomRecord, type RoomTable } from './room-records.js';
@@ -258,20 +259,20 @@ export class RoomLife {
   async seedOpenRooms(only?: RoomRecord): Promise<void> {
     for (const rec of only ? [only] : [...this.port.rooms().values()]) {
       if (!this.port.relay().isOpen(rec.room)) continue;
-      const view = this.port.relay().features(rec.room, rec.type.schema);
+      const view = this.port.relay().features(rec.room, roomContent(rec.type.schema));
       const missing = view ? this.host.features.unseeded(view) : [];
       if (!missing.length) continue;
       const seeding = await this.host.features.seedFor(rec.path, undefined, missing).catch(() => undefined);
       if (!seeding || !this.port.relay().isOpen(rec.room)) continue;
       const doc = this.current(rec);
       const { person, seed } = seeding(rec.type, doc, this.parsedOf(rec, doc));
-      this.port.relay().seedFeatures(rec.room, rec.type.schema, person, seed);
+      this.port.relay().seedFeatures(rec.room, roomContent(rec.type.schema), person, seed);
     }
   }
 
   /** The room's current document: from the relay, or the state it is to open or holds unwritten, or the file as last seen. */
   current(rec: RoomRecord) {
-    const live = this.port.relay().read(rec.room, rec.type.schema);
+    const live = this.port.relay().read(rec.room, roomContent(rec.type.schema));
     if (live) return live;
     if (rec.state) return decodeDoc(rec.state, rec.type.schema);
     return rec.previous.doc;

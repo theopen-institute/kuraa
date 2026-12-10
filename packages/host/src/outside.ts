@@ -4,7 +4,8 @@ import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { mergeLines, type DocumentType, type MergeSide } from '@kuraa-writer/kernel';
-import { encodeDoc, type Relay, type RoomMessage } from '@kuraa-writer/session/server';
+import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
+import { encodeDoc, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './files.js';
 import { blobId } from './git.js';
@@ -242,7 +243,7 @@ export class OutsideChanges {
    * session: the text is kept to write, and to start the next session from.
    */
   applyDoc(rec: RoomRecord, doc: ReturnType<DocumentType['parse']>['doc'], text: string): void {
-    if (this.port.relay().isOpen(rec.room) && this.port.relay().apply(rec.room, doc)) return;
+    if (this.port.relay().isOpen(rec.room) && this.port.relay().apply(rec.room, roomContent(rec.type.schema), doc)) return;
     rec.state = text === rec.previous.text ? null : encodeDoc(doc);
   }
 }

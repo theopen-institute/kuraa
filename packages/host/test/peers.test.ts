@@ -17,15 +17,16 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { mergeLines, type DocumentType, type FormatType } from '@kuraa-writer/kernel';
 import { searchFeature } from '@kuraa-writer/search';
 import { codeFeature, outputTimings } from '@kuraa-writer/code';
-import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
 import { ANOTHER_COPY_HERE, type PeerOptions } from '../src/peers/peers.js';
 import type { RunOptions } from '../src/runner.js';
+import { runsSaid } from '../src/run-messages.js';
 import type { HostTimings } from '../src/host.js';
-import type { RunRecord } from '@kuraa-writer/session/model';
+import type { RunRecord } from '@kuraa-writer/run-kit';
 import { hashText } from '@kuraa-writer/kernel';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, linkProofFor, withoutSecret } from '../src/peers/invite.js';
@@ -581,7 +582,7 @@ describe('run outputs between devices (0058)', () => {
     const shown = (await runsOn(b)).find((r) => r.id === id)!;
     expect(shown).toMatchObject({ by: { name: 'Ada' }, device: git(dirB, 'remote'), chunk: { label: 'count' }, state: 'done' });
     expect(shown.outputs[0]).toMatchObject({ type: 'text', text: expect.stringContaining('echo crabs') });
-    await until(() => told.some((m) => m.type === 'run' && m.run.id === id), 5000, 'Bo told of the run');
+    await until(() => runsSaid(told).some((m) => m.type === 'run' && m.run.id === id), 5000, 'Bo told of the run');
     // Its own ref on each device: not a branch, never checked out, and the working trees untouched.
     const adaKey = (await a.host.peers!.status()).device.key;
     expect(git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/data/code/')).toBe(`refs/kuraa/data/code/${adaKey}`);
@@ -592,7 +593,7 @@ describe('run outputs between devices (0058)', () => {
     // Cleared on Bo's device: gone there at once, and from Ada's once it hears.
     expect((await api(b, '/api/runs/clear', { method: 'POST', body: JSON.stringify({ path: 'notes.md', chunk: shown.chunk }) })).status).toBe(200);
     expect((await runsOn(b)).some((r) => r.id === id)).toBe(false);
-    await until(() => told.some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
+    await until(() => runsSaid(told).some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
     await until(async () => !(await runsOn(a)).some((r) => r.id === id), 20_000, 'gone from Ada’s device too');
   });
 
@@ -605,7 +606,7 @@ describe('run outputs between devices (0058)', () => {
     await until(() => a.host.peerRooms!.devicesWith('notes.md').length === 1, 15_000, 'Ada’s device to know Bo’s has the document open');
     const res = await api(a, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'notes.md', engine: 'echo', code: 'gulls', chunk: { label: 'birds', index: 0, codeHash: hashText('gulls') }, by: ADA }) });
     const { id } = (await res.json()) as RunRecord;
-    const told = (state: string) => bo.messages.find((m) => m.type === 'run' && m.run.id === id && m.run.state === state) as { run: RunRecord } | undefined;
+    const told = (state: string) => runsSaid(bo.messages).find((m) => m.type === 'run' && m.run.id === id && m.run.state === state) as { run: RunRecord } | undefined;
     await until(() => !!told('done'), 5000, 'Bo told the run is done');
     // Told it was under way, saying where, then done, with its output.
     expect(told('queued')?.run ?? told('running')?.run).toMatchObject({ device: expect.any(String), by: { name: 'Ada' } });
@@ -615,7 +616,7 @@ describe('run outputs between devices (0058)', () => {
     expect(git(dirA, 'for-each-ref', 'refs/kuraa/data/code/')).toBe('');
     // Cleared on Ada's device: gone from Bo's at once, with nothing published.
     expect((await api(a, '/api/runs/clear', { method: 'POST', body: JSON.stringify({ path: 'notes.md', chunk: told('done')!.run.chunk }) })).status).toBe(200);
-    await until(() => bo.messages.some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
+    await until(() => runsSaid(bo.messages).some((m) => m.type === 'runs-removed' && m.ids.includes(id)), 5000, 'Bo told it is gone');
     expect((await runsOn(b)).some((r) => r.id === id)).toBe(false);
   });
 

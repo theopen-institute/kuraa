@@ -1,5 +1,5 @@
 // The host's HTTP API's answers and requests, as the client reads and sends them (api.ts's).
-import type { ChunkRef, MadeFrom } from '@kuraa-writer/session/model';
+import type { ChunkRef, MadeFrom, RunStep } from '@kuraa-writer/run-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
 import type { Theme } from '@kuraa-writer/theme-kit';
 
@@ -119,6 +119,20 @@ export interface ToolsInfo {
 }
 export type { PackageResult } from '@kuraa-writer/kernel';
 export interface RunRequest { path: string; engine: string; code: string; header: string; chunk: ChunkRef; by: { name: string; email: string; color: string } }
+export type RunSessionState = 'none' | 'starting' | 'ready' | 'busy' | 'stopped' | 'failed';
+/** A document's session with an engine (R, say), in an environment (a container, say): the host's run-messages.ts's. */
+export interface RunSessionInfo {
+  path: string;
+  engine: string | null;
+  environment: string | null;
+  state: RunSessionState;
+  /** Progress while starting, why it failed or stopped, or a description once ready (the R version). */
+  message: string | null;
+  /** The live session, if there is one. */
+  id: string | null;
+  /** What the live session has run, in order: none without one. */
+  steps: RunStep[];
+}
 /** A file in the workspace. A document has a title (null if it has none yet); other files have no `title`. */
 /** How a document imported from another workspace stands against it (0415, step 2), as the hub says. */
 export interface ImportStanding {

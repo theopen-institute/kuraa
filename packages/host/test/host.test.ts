@@ -10,7 +10,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { textSchema } from '@kuraa-writer/format-text';
-import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { hashText } from '@kuraa-writer/kernel';
 import { gitIdentity, inspectFolder, startHost, type RunningHost } from '../src/index.js';
 import { libgit } from '@kuraa-writer/git-native';

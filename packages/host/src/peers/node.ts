@@ -22,14 +22,10 @@ import type { Ref, Repository } from '../repository.js';
 import { GitBridge } from './bridge.js';
 import { bootstrapNode, useDht } from './dht.js';
 import { isRelayKey, useRelay } from './relay.js';
-import { Identity, MAX_PROOF } from './identity.js';
+import { Identity } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
-import { belongs } from './topics.js';
-import { decodeLink, linkProven } from './invite.js';
 import { addressGroup } from './tcp.js';
 import { LocalTransport, type Transport } from './transport.js';
-import { isVersion } from './versions.js';
-import { heardNewerProtocol, heardRelease } from './versions.js';
 import { branchTips } from './tips.js';
 import type { MemberRecord } from './records.js';
 import { GitTransfer } from './transfer.js';
@@ -48,13 +44,14 @@ import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
-import { BEFORE_LET_IN, MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
+import { BEFORE_LET_IN, PeerLink, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
 import { Saying } from './saying.js';
 import { saidByPeer } from './said.js';
 import { Welcomes } from './welcomes.js';
+import { Hearing } from './hearing.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -173,16 +170,6 @@ function addressOf(conn: unknown): string {
 const SERVER_HELLO_MS = 15_000;
 const MAX_UNACCEPTED = 64;
 
-/** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
-const MAX_VERSIONS = 256;
-
-/**
- * The most hellos taken from a device not let in yet (0225: a stranger's tens of thousands, each heard, in the moment
- * before its link closed): its first, the one with what shows it is in (prove), and what it says again as it learns
- * more meanwhile, twice over. Past them, the link is closed.
- */
-const MAX_HELLOS_WAITING = 8;
-
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
 
@@ -274,13 +261,16 @@ export class PeerNode {
   private get dialling(): Map<string, NodeJS.Timeout> {
     return this.reaching.dialling;
   }
-  /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated. */
-  readonly versions = new Map<string, number>();
-  /**
-   * The release of kuraa each member's device last said it runs (0155), as its hello said it: shown, never
-   * acted on but as versionNews says. A member's alone (anyone can say hello), so it is as long as the members.
-   */
-  readonly releases = new Map<string, string>();
+  /** A device's hello heard: what it says of itself kept, and whether it is let in (hearing.ts). */
+  private readonly hearing: Hearing;
+  /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
+  get versions(): Map<string, number> {
+    return this.hearing.versions;
+  }
+  /** The release of kuraa each member's device last said it runs (0155), as its hello said it (hearing.ts). */
+  get releases(): Map<string, string> {
+    return this.hearing.releases;
+  }
   /** Taking connections over TCP and saying where on the local network (transport.ts), once started. */
   private local: LocalTransport | null = null;
   /** The local network (lan.ts): how this device says where it is. */
@@ -396,7 +386,7 @@ export class PeerNode {
       dhtAddress: () => this.dhtAddress,
       heads: () => this.heads(),
       signingKeyNow: () => this.signingKeyNow(),
-      turnedAway: (link) => this.turnedAway.has(link),
+      turnedAway: (link) => this.hearing.turnedAway.has(link),
       offers: () => this.saying.offered,
       wake: () => this.saying.wakeAt,
     });
@@ -597,6 +587,39 @@ export class PeerNode {
       out: (why) => this.events.out?.(why),
       welcomed: (link, m, fromServer) => this.events.welcome?.(link, m, fromServer),
       log: (m) => this.o.log(m),
+    });
+    // Hearing a device's hello, and what it reaches of this node (becomeMember replaces options and events).
+    this.hearing = new Hearing({
+      identity: this.identity,
+      access: this.access,
+      admission: this.admission,
+      gossiping: this.gossiping,
+      hintsStore: this.hintsStore,
+      hints: () => this.hints,
+      saying: this.saying,
+      ws: () => this.ws,
+      myKey: () => this.myKey,
+      events: () => this.events,
+      joining: () => !!this.o.joining,
+      ticket: () => this.o.ticket,
+      isOut: (device) => this.removedKeys.has(device),
+      mayComeBack: (device) => this.comingBack.has(device),
+      can: (device, cap) => this.can(device, cap),
+      isServerDevice: (device) => this.isServerDevice(device),
+      letGo: (link) => this.letGo(link),
+      prove: (link, h) => this.hellos.prove(link, h),
+      takeRecords: (link, records) => this.takeRecords(link, records),
+      welcome: (link) => this.welcomes.welcome(link),
+      refresh: () => this.refresh(),
+      membersChanged: (except) => this.membersChanged(except),
+      signingKeyNow: () => this.signingKeyNow(),
+      settle: (conn) => this.connections.settle(conn),
+      carry: (link) => this.keeping.carry(link),
+      sayHealth: (link) => this.transfer.sayHealth(link),
+      tellPresence: () => this.reaching.tellPresence(),
+      sayAlso: (link) => this.sayAlso(link),
+      log: (m) => this.o.log(m),
+      logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
@@ -930,7 +953,7 @@ export class PeerNode {
     await this.membersChanged();
     for (const link of [...this.links.values()]) {
       if (link.accepted) events.accepted?.(link);
-      else if (link.hello) await this.hello(link, link.hello);
+      else if (link.hello) await this.hearing.hello(link, link.hello);
     }
     this.reaching.tellPresence();
     await this.retopic();
@@ -1154,16 +1177,9 @@ export class PeerNode {
   private async message(link: PeerLink, m: ControlMessage): Promise<void> {
     await link.said;
     // Told to go (bye): nothing more it says is taken, in the moment before its link closes, but its own bye.
-    if (this.turnedAway.has(link) && m.type !== 'bye') return;
-    if (m.type === 'hello') {
-      // Not let in yet: a few hellos at the most, each heard costing what it does (MAX_HELLOS_WAITING).
-      if (!link.accepted) {
-        const n = (this.hellosWaiting.get(link) ?? 0) + 1;
-        this.hellosWaiting.set(link, n);
-        if (n > MAX_HELLOS_WAITING) return link.close();
-      }
-      return this.hello(link, m);
-    }
+    if (this.hearing.turnedAway.has(link) && m.type !== 'bye') return;
+    // A hello: what the device says of itself, and whether it is let in (hearing.ts).
+    if (m.type === 'hello') return this.hearing.take(link, m);
     // A welcome, joining, and the records of its parts after it (welcomes.ts).
     if (await this.welcomes.take(link, m)) return;
     // Turned away, whether this device took the other in or not: a device joining has not yet (0072).
@@ -1226,18 +1242,6 @@ export class PeerNode {
     }
   }
 
-  private async hello(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
-    // Shown to know the workspace's secret, as only a device in it does (0136): it may be told who this one is.
-    if (h.workspace === this.ws.id && belongs(this.ws.secret, link.key, this.myKey, h.belongs)) link.belongs = true;
-    await this.heard(link, h);
-    await this.hellos.prove(link, h);
-  }
-
-  /** Links this device said bye on: told nothing more (prove), and nothing more taken from (message). */
-  private readonly turnedAway = new WeakSet<PeerLink>();
-  /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
-  private readonly hellosWaiting = new WeakMap<PeerLink, number>();
-
   /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on (gossip.ts, takeRecords). */
   private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
     await this.gossiping.takeRecords(link, records);
@@ -1248,194 +1252,6 @@ export class PeerNode {
   private keepBase(): void {
     // Not while joining, nor copying: the host that starts after opens it (one program at a time holds a base).
     if (!this.closing && !this.o.joining && !this.o.copying) void this.keeping.ensure().catch((e: Error) => this.logUnlessClosing(e));
-  }
-
-  private async heard(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
-    // Another version of what devices say: no syncing, and each says why (an older device, which
-    // does not know of this, sees only that it was turned away). The newer one's kuraa is the one to have.
-    // What a device says of its version is news only from one known to be in the workspace (0099: anyone can reach
-    // a server's address and say anything), and once an hour at most, whatever it says.
-    const inWorkspace = (await this.identity.members()).some((m) => m.key === link.key);
-    // A device on a newer release: told, so this one may update sooner (speaking the same protocol, it need not).
-    // Which release it runs, to show (0155): a member's, kept while this runs; one that says none (not a release) has none.
-    if (inWorkspace) {
-      if (h.version !== undefined && isVersion(h.version)) this.releases.set(link.key, h.version);
-      else this.releases.delete(link.key);
-    }
-    if (inWorkspace) heardRelease(h.version);
-    // What it offers to do (0368), kept to say who could do what this device cannot, while it is away. Only where it
-    // says (a hello to a device it is paired with).
-    // Where it can be woken (0400), kept with the branches it says, from a hello to a device it is paired with (one
-    // that says its branches); one that says none is not woken.
-    if (inWorkspace && h.workspace === this.ws.id && h.heads !== undefined) this.saying.wakes.heard(link.key, h.wake, readHeads(h.heads) ?? {});
-    if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) {
-      this.hintsStore.noteOffers(link.key, h.offers);
-      // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
-      setTimeout(() => this.events.offers?.(link), 0);
-    }
-    const theirs = h.protocol ?? 1;
-    const theirMin = h.minProtocol !== undefined && h.minProtocol <= theirs ? h.minProtocol : theirs;
-    // A server of this workspace: what it runs, kept, whether or not the two sync (0293): an update of this device
-    // that would leave it behind is warned of (serversLeftBehind).
-    if (inWorkspace && h.workspace === this.ws.id && this.isServerDevice(link.key)) {
-      const release = h.version !== undefined && isVersion(h.version) ? h.version : null;
-      this.hintsStore.noteServer(link.key, { protocol: theirs, min: theirMin, release, updatesItself: h.updatesItself === true });
-    }
-    // Another protocol, but one both speak, for rules this workspace is judged by (0121): synced, as the older speaks.
-    const rules = this.access.policy?.rulesVersion ?? 12;
-    if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: MIN_PROTOCOL }, { protocol: theirs, min: theirMin }, rules)) {
-      const known = this.versions.get(link.key);
-      this.versions.delete(link.key);
-      this.versions.set(link.key, theirs);
-      // The oldest forgotten: any device can say hello.
-      if (this.versions.size > MAX_VERSIONS) this.versions.delete(this.versions.keys().next().value!);
-      if (known !== theirs) this.o.log(`peers: ${saidByPeer(h.name ?? 'a device')} (${link.key.slice(0, 8)}…) runs ${theirs > PROTOCOL ? 'a newer' : 'an older'} kuraa; the two do not sync until ${theirs > PROTOCOL ? 'this one is' : 'it is'} updated`);
-      if (theirs > PROTOCOL && inWorkspace) heardNewerProtocol(theirs, this.ws.id);
-      link.send({ type: 'bye', reason: theirs > PROTOCOL ? 'this device runs an older kuraa: update it to sync' : 'the other device runs an older kuraa: update that one to sync' });
-      this.turnedAway.add(link);
-      setTimeout(() => link.close(), 100);
-      return;
-    }
-    this.versions.delete(link.key);
-    // Again, from a device already accepted: what it now knows of the members.
-    if (link.accepted) {
-      // Out since it was let in: nothing it now says is taken, and it is let go of (letGo), whoever took it out.
-      if (this.removedKeys.has(link.key)) return this.letGo(link);
-      // A device is let in as one workspace's, or a related one's: it does not become another's (0071).
-      if (h.workspace !== link.hello?.workspace) return link.close();
-      const before = JSON.stringify([link.heads, link.spaces, link.hello?.servesGit]);
-      link.hello = h;
-      link.heads = readHeads(h.heads);
-      link.spaces = readHeads(h.spaces);
-      link.data = readData(h.data);
-      if (h.workspace === this.ws.id && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
-      if (h.workspace === this.ws.id) await this.gossiping.asked(link, { gossip: true });
-      // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071). And
-      // where it now says it serves no git (0263): a fetch refused by git's protocol is made again by packs, at once.
-      if (JSON.stringify([link.heads, link.spaces, h.servesGit]) !== before) this.events.refs?.(link);
-      return;
-    }
-    const bye = (reason: string) => {
-      link.send({ type: 'bye', reason });
-      this.turnedAway.add(link);
-      setTimeout(() => link.close(), 100);
-    };
-    // One that may come back (0433) is heard out: shown to know the secret, its proof may show a new key (below).
-    if (this.removedKeys.has(link.key) && !(this.comingBack.has(link.key) && h.workspace === this.ws.id)) return bye('this device was removed from the workspace');
-    const same = h.workspace === this.ws.id;
-    // A fork and the workspace it came from may fetch from each other; neither brings the other's work in on its own.
-    const related = (h.forkedFrom ?? '').startsWith(`${this.ws.id}@`) || (this.ws.forkedFrom ?? '').startsWith(`${h.workspace}@`);
-    if (!same && !related) return bye('another workspace');
-    let member: Member | undefined = (await this.identity.members()).find((x) => x.key === link.key);
-    // A fork meeting a device of the workspace it was forked from: in that one, as the records of it here say (0072).
-    if (!member && !same && (this.ws.forkedFrom ?? '').startsWith(`${h.workspace}@`) && (await this.identity.devicesOf(h.workspace)).has(link.key)) {
-      const name = h.name ?? 'device';
-      member = (await this.identity.remotes()).find((x) => x.key === link.key) ?? { key: link.key, name: (await this.identity.addRemote(link.key, name)) ?? name };
-    }
-    if (!member && this.o.joining) {
-      // Joining: a device of the workspace may let this one in; it is paired with
-      // once its welcome shows the link's maker vouches for it (welcomed).
-      if (same && this.o.ticket) {
-        link.hello = h;
-        return;
-      }
-      return bye('not paired with this device');
-    }
-    // A device this one does not know to be in, showing it is (0072): of its records, those about it, taken only if
-    // they show it is in, and it is judged again. Nothing else a stranger sends is kept, or passed on.
-    // Only from one that has shown it knows the workspace's secret (0136): weighing costs, and no other sends any.
-    if (!member && same && link.belongs && h.proof?.length && this.admission.mayWeigh(link.key)) {
-      const proven = await this.identity.proven(link.key, h.proof.slice(0, MAX_PROOF));
-      if (proven.length) await this.takeRecords(link, proven);
-      member = (await this.identity.members()).find((x) => x.key === link.key);
-    }
-    // One that may come back (0433), whose proof showed no new key: still out, and told so with the records that say
-    // it (a device offline when its key was revoked never heard), so it says it was removed, and may sign in again.
-    if (!member && same && this.comingBack.has(link.key) && h.proof) {
-      const told = await this.identity.revocationsOf(link.key);
-      if (told.length) link.send({ type: 'records', records: told });
-      return bye('this device was removed from the workspace');
-    }
-    // A device in already, joining again by a link (0099: a server whose join got as far as its join, then stopped,
-    // tried again as the same device): welcomed as one let in is, so its join goes on, rather than waiting for ever.
-    if (member && same && h.link !== undefined && h.signer !== undefined && !link.accepted) await this.welcomes.welcome(link);
-    // Let in by a link here a moment ago, connecting again before its join came (0072). Not one out since (0433: its
-    // key revoked a moment after it joined, it is heard out above, and not let in by the link it no longer counts by).
-    const recently = this.admission.letIn.get(link.key);
-    if (!member && same && recently && recently.until > Date.now() && !this.removedKeys.has(link.key)) {
-      member = { key: link.key, name: recently.name };
-      // Still joining (it shows the link and its signing key, and knows no secret yet): its welcome went to the
-      // connection it had, replaced meanwhile, so it is welcomed on this one, or it would wait for it in vain (0225).
-      if (h.link !== undefined && h.signer !== undefined && !link.belongs) await this.welcomes.welcome(link);
-    }
-    if (!member) {
-      // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
-      // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
-      // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
-      if (same && link.belongs && !h.proof && (h.link === undefined || this.comingBack.has(link.key))) {
-        link.hello = h;
-        return;
-      }
-      if (!same || h.link === undefined) return bye('not in this workspace');
-      const code = h.link;
-      // One device let in by a link at a time here (0071): two at once by a link for one person would both
-      // pass the check before either used it up.
-      const admitted = await this.admission.oneAtATime(async (): Promise<{ why: string } | { l: ReturnType<typeof decodeLink>; name: string }> => {
-        const why = await this.admission.refuseLink(code);
-        if (why) return { why: `not paired with this device, and ${why}` };
-        const l = decodeLink(code);
-        // A server lets people in by a link for one person only (0112): its admit counts for no other (policy.ts), and
-        // by a link for anyone, a stranger with fresh keys could be let in, and fetch everything, over and over.
-        if (this.can(this.myKey, 'exposed') && !l.once) return { why: 'a server lets people in only by a link for one person' };
-        // Its holder, not a device it was shown to (0121): the link's key signed the device's signing key. A server lets
-        // no one in by a link from before, which has no key: whoever saw one could be let in by it.
-        if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
-        if (this.can(this.myKey, 'exposed') && l.grant && !l.grant.linkKey) return { why: 'the link was made by an older kuraa, and a server lets no one in by one: ask for a new link' };
-        // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
-        // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
-        if (link.closed) return { why: 'its connection closed' };
-        const name = await this.admission.admit(link.key, h.name ?? 'device');
-        if (!name) return { why: 'this device was removed from the workspace' };
-        // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
-        if (l.once) await this.identity.useLink(l.id);
-        // Let in by it, in the policy (admit): its holder's join counts, the link checked here, by this device's clock.
-        if (h.signer !== undefined) await this.identity.admit(l.id, h.signer, await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not say in the policy who was let in: ${e.message}`));
-        return { l, name };
-      });
-      if ('why' in admitted) return bye(admitted.why);
-      const { l, name } = admitted;
-      const how = `by invite link ${l.id}${l.once ? ', now used' : ''}`;
-      member = { key: link.key, name };
-      await this.refresh();
-      this.o.log(`peers: paired with ${name} (${link.key.slice(0, 8)}…), ${how}`);
-      await this.welcomes.welcome(link);
-      // Not waited for, and so caught: it may still be going when this device closes (its folder gone, say).
-      void this.membersChanged(link).catch((e: Error) => this.logUnlessClosing(e));
-    }
-    // Its connection closed while it was being let in: not let in on it (it would be counted connected, and never
-    // gone, as its closing came first); a device let in by a link is welcomed on the one it has now (letIn).
-    if (link.closed) return;
-    link.accepted = true;
-    // Let in: the listener counts it no longer (0121).
-    this.connections.settle(link.conn);
-    link.remote = member.name;
-    link.hello = h;
-    link.heads = readHeads(h.heads);
-    link.spaces = readHeads(h.spaces);
-    link.data = readData(h.data);
-    if (same) await this.gossiping.asked(link, { gossip: true });
-    if (same) this.keeping.carry(link);
-    // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
-    // server's (0099), not from one let in by a link a moment ago.
-    if (same && this.access.hintsFrom(link.key)) this.hintsStore.noteHints(link.key, h);
-    this.hints.seen[link.key] = Date.now();
-    // A server says how it stands to each member let in, and every few minutes after (0121).
-    if (this.can(this.myKey, 'exposed')) void this.transfer.sayHealth(link).catch(() => undefined);
-    this.events.accepted?.(link);
-    this.reaching.tellPresence();
-    this.sayAlso(link);
-    // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.
-    this.saying.letIn(link);
   }
 
   /**

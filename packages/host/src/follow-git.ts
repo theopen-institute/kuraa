@@ -1,13 +1,14 @@
 // Git as others use it in this folder (0037, 0154, 0208): a branch switched or an operation under way outside the app,
 // followed: saving paused while git is busy and taken up after, rooms moved to the branch checked out, and what the
 // workspace requires of a Kuraa written where this host may write more.
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { writeAtomic } from './files.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import type { Host } from './host.js';
 import type { RoomRecord, RoomTable } from './room-records.js';
+import type { SpaceFile } from './spaces.js';
 import { FORMAT_FILE, formatText, requiredBy } from './workspaceFormat.js';
 
 /** What following git is given of the host's own: whether it is stopping, its rooms and relay, and a file's room on a branch. */
@@ -18,6 +19,8 @@ export interface FollowGitPort {
   broadcast(rec: RoomRecord, message: RoomMessage): void;
   checkOutside(rec: RoomRecord): Promise<void>;
   ensureRecord(path: string): Promise<RoomRecord>;
+  /** Commit files of a space as the folder has them onto a branch's history of it (Committer.commitSpaceOn). */
+  commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null>;
 }
 
 /** Git followed as others move it. */
@@ -101,8 +104,8 @@ export class FollowGit {
     }
     const from = this.onBranch;
     this.onBranch = st.branch;
-    // Spaces follow the branch by name.
-    if (from !== st.branch) await this.host.spaces.refresh(st.branch);
+    // Spaces follow the branch by name, and their files in the folder with them (0066).
+    const leftForRooms = from !== st.branch ? await this.switchSpaces(from, st.branch) : null;
     // Another branch, or a git operation over: any file may differ (0154).
     if ((from && from !== st.branch) || resumed) {
       void this.host.features.emit('disk', { paths: [], all: true });
@@ -110,8 +113,11 @@ export class FollowGit {
       void this.host.features.refresh();
     }
     if ((from && from !== st.branch) || resumed) await this.ensureFormat();
-    if (from && from !== st.branch) await this.branchMoved(from, st.branch!);
-    else if (resumed) {
+    if (from && from !== st.branch) {
+      await this.branchMoved(from, st.branch!);
+      // The files of spaces the old branch's rooms kept beside them (0082), committed onto it from the folder now.
+      if (leftForRooms?.size) await this.layOutSpaces((await this.host.spaces.filesAt(st.branch)).files, new Set(), leftForRooms);
+    } else if (resumed) {
       // The operation may have changed files: bring that into the rooms, then write and commit what waited.
       const head = await this.host.git.head();
       for (const rec of [...this.port.rooms().values()]) {
@@ -126,6 +132,103 @@ export class FollowGit {
         }
       }
       this.host.filesChanged(null, { rooms: true });
+    }
+  }
+
+  /**
+   * A host starting, its spaces read for the branch their files in the folder were laid out for (Spaces.laidOutFor):
+   * where another branch was checked out while no host ran, followed as a switch is (switchSpaces). Where that fails,
+   * read for the branch checked out all the same, as before 0613. Call inside serial().
+   */
+  async followSpacesLaidOutFor(laidOut: string | null): Promise<void> {
+    if (laidOut === this.onBranch) return;
+    this.host.log(`the branch checked out changed from ${laidOut} to ${this.onBranch} while the app was not running: the files of spaces follow it`);
+    try {
+      await this.switchSpaces(laidOut, this.onBranch);
+    } catch (e) {
+      this.host.log(`could not lay out the files of spaces for ${this.onBranch}: ${(e as Error).message}`);
+      await this.host.spaces.refresh(this.onBranch);
+    }
+  }
+
+  /**
+   * The branch checked out switched outside the app (0066: "switching to `draft` switches each space that has one"). Git
+   * switches the workspace's own files, never a space's (they are in no branch: spaces.ts); so each space is read for
+   * the new branch here, and its files in the folder made what it has there, as bringSpace writes them, those it lacks
+   * there taken away. Else the old branch's stay: one the new branch's spaces lack is no longer kept from plain git and
+   * the outside sweep takes it for a new file of everyone's; one they have is committed with the old branch's bytes onto
+   * the new one (0613 H2). A file of a space changed here and in no commit of it is first committed onto the branch it
+   * was changed on, as that branch's rooms are (branchMoved), which commit their own files themselves. Returns what those
+   * rooms keep beside them (0082), which they commit from the folder: laid out after (layOutSpaces). Call inside serial().
+   */
+  private async switchSpaces(from: string | null, to: string | null): Promise<Set<string>> {
+    const spaces = this.host.spaces;
+    if (!spaces.ids().length) {
+      await spaces.refresh(to);
+      return new Set();
+    }
+    const before = (await spaces.filesAt(from)).files;
+    // What git put in the folder for the workspace's own now: its, never a space's to commit, write over or take away.
+    const own = new Set((await this.host.git.list('HEAD', { recursive: true, mayFail: true })).map((e) => e.path));
+    // The old branch's rooms commit their files from their text, and what they keep beside them from the folder.
+    const inRooms = new Set<string>();
+    const keptByRooms = new Set<string>();
+    for (const rec of this.port.rooms().values()) {
+      if (rec.branch !== from) continue;
+      inRooms.add(rec.path);
+      for (const c of rec.companions) keptByRooms.add(c);
+    }
+    const was = [...before.keys()].filter((p) => !own.has(p) && !inRooms.has(p) && !keptByRooms.has(p));
+    const hashes = await this.host.git.hashFiles(was);
+    const changed = new Map<string, string[]>();
+    was.forEach((p, i) => {
+      const f = before.get(p)!;
+      if (hashes[i] !== f.oid) changed.set(f.space, [...(changed.get(f.space) ?? []), p]);
+    });
+    const carried = new Set<string>();
+    for (const [id, paths] of changed) {
+      try {
+        if (!from) throw new Error('no branch was checked out');
+        const what = paths.length === 1 ? paths[0] : `${paths.length} files`;
+        await this.port.commitSpaceOn(id, from, paths, `Keep ${what} as changed here, on ${from}`);
+      } catch (e) {
+        // Left as they are, changed here: taken to the branch checked out, as git takes a change it can.
+        for (const p of paths) carried.add(p);
+        this.host.log(`could not commit ${paths.join(', ')} onto ${from} before following the switch to ${to}: ${(e as Error).message}`);
+      }
+    }
+    const after = await spaces.refresh(to);
+    await this.layOutSpaces(after, new Set([...carried, ...keptByRooms]), null);
+    // Taken away: what the spaces have for the old branch and not for the new one, nor the workspace's own there.
+    for (const p of before.keys()) {
+      if (after.has(p) || own.has(p) || carried.has(p) || keptByRooms.has(p)) continue;
+      try {
+        await rm(this.host.resolvePath(p, { link: 'self' }), { force: true });
+      } catch (e) {
+        this.host.log(`could not take ${p} away, which its space has not on ${to}: ${(e as Error).message}`);
+      }
+    }
+    return keptByRooms;
+  }
+
+  /**
+   * The folder's files of spaces made those of `want` (the spaces' files for the branch checked out: Spaces.filesAt)
+   * where its bytes differ, as bringSpace writes them: but those of `skip`; and those of `only` alone, where given.
+   * Call inside serial().
+   */
+  private async layOutSpaces(want: Map<string, SpaceFile>, skip: Set<string>, only: Set<string> | null): Promise<void> {
+    const paths = [...want.keys()].filter((p) => !skip.has(p) && (!only || only.has(p)));
+    const hashes = await this.host.git.hashFiles(paths);
+    for (const [i, p] of paths.entries()) {
+      const f = want.get(p)!;
+      if (hashes[i] === f.oid) continue;
+      try {
+        const abs = this.host.resolvePath(p);
+        await mkdir(dirname(abs), { recursive: true });
+        await writeAtomic(abs, await this.host.git.read(f.oid), { executable: f.executable });
+      } catch (e) {
+        this.host.log(`could not write ${p} as its space has it on the branch checked out: ${(e as Error).message}`);
+      }
     }
   }
 

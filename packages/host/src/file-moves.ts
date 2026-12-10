@@ -161,7 +161,7 @@ export async function deleteFile(host: Host, path: string, o: { message?: string
   // Where it stood in its folder's order (0093), to be put back there by an undo (0397).
   const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
   const name = path.slice(folder ? folder.length + 1 : 0);
-  const order = (await readOrders(host, [orderFileOf(folder)])).get(folder);
+  const order = (await readOrders(host.workspaceFiles, [orderFileOf(folder)])).get(folder);
   const place = order?.includes(name) ? { folder, name, after: order[order.indexOf(name) - 1] ?? null } : null;
   // Taken away into the hold rather than removed, so it can be undone (0397); moved, so retried while Windows says
   // busy (another program has a file open, for a moment) as a removal was.

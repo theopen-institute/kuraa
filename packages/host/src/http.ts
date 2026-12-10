@@ -398,7 +398,7 @@ const fileRoutes: Route[] = [
       if (m) Object.assign(f, m);
     }
     // Folders in the order people arranged them (0093), by folder ('' for the top).
-    const orders = Object.fromEntries(await readOrders(host, paths));
+    const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
     send(res, 200, { files, folders: marks.folders, orders });
   }),
 

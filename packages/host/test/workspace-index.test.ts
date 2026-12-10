@@ -87,7 +87,7 @@ describe('the workspace’s index (0196, step 14)', () => {
   it('answers for one document without listing or reading the others (0613 2H), as the whole list has it', async () => {
     writeFileSync(join(dir, '.gitignore'), 'private.md\n');
     writeFileSync(join(dir, 'private.md'), STORM);
-    const listed = vi.spyOn(running.host, 'listFiles');
+    const listed = vi.spyOn(running.host.workspaceFiles, 'list');
     expect((await index.document('storm.md'))?.title).toBe('The Storm');
     expect(await index.document('private.md')).toBeNull();
     expect(await index.document('nowhere.md')).toBeNull();

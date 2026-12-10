@@ -151,10 +151,14 @@ the workspace's, turned on for everyone by whoever may change its settings; keys
 turns on the features they use, and each workspace those that organise it; *Making components* says the scope a
 manifest leaves unsaid (step 1) and that only a person's features are grouped by `category`.
 
+### Templates and Publish stay the workspace's
+
+Left open at first (each could have been a person's, using folders and servers the workspace already has); the owner
+decided (2026-12-10) that both belong to the workspace: which of its folders are templates, and where its pages are
+served, are how it is organised, the same for everyone in it. Nothing changes: they were put there in step 1.
+
 ## Not decided
 
-- **Templates and Publish** are put at the workspace's level (which folders are templates; where its pages are
-  served). Each could be a person's, using folders and servers the workspace already has.
 - **A person's feature's workspace part runs for everyone**, whether or not they have it on. Started the first time a
   page that has it on asks for it, it would cost nothing for those who do not; not done, as Kuraa's own are cheap to
   run and nearly all were on by default for every workspace before.

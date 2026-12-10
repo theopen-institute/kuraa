@@ -159,9 +159,27 @@ describe('a concept map', () => {
   it('says a location that links nowhere, or to a document of another kind', () => {
     const r = check(CONCEPT_MAP, MAP.replace('[doc:obs1](doc:obs1): prices', 'prices').replace('[doc:fm1](doc:fm1)', '[doc:rr1](doc:rr1)'));
     expect(says(r)).toEqual([
-      'item-start: This item does not start with a link to an Observation or a Field memo or a Literature memo',
+      'item-start: This item does not start with a link to an Observation or a Field memo or a Literature memo, nor is its list under one',
       'link-shape: This item links to a document that is not an Observation or a Field memo or a Literature memo',
     ]);
+  });
+
+  it('takes a link said once for a list: the nearest paragraph before it starting with one, or its category’s heading (0612)', () => {
+    const before = MAP.replace('- [doc:obs1](doc:obs1): prices named only after tea is offered', '[Tea first](doc:obs1)\n\n- prices named only after tea is offered\n- and again at noon');
+    const r = check(CONCEPT_MAP, before);
+    expect(says(r)).toEqual([]);
+    expect(matchesOf(r.matches, 'location').map((m) => m.links)).toEqual([['doc:obs1'], ['doc:obs1'], ['doc:fm1']]);
+    const between = MAP.replace('- [doc:obs1](doc:obs1): prices named only after tea is offered', '[Tea first](doc:obs1) :\n\nThe sellers wait.\n\n- prices named only after tea is offered\n\nAnd later:\n\n- again at noon');
+    expect(says(check(CONCEPT_MAP, between))).toEqual([]);
+    const heading = MAP.replace('### At dawn\n\n- [doc:fm1](doc:fm1): the same, retold', '### [At dawn](doc:fm1)\n\n- the same, retold');
+    expect(says(check(CONCEPT_MAP, heading))).toEqual([]);
+  });
+
+  it('still says a list under words that are no link, or under a link to another kind', () => {
+    const words = MAP.replace('- [doc:obs1](doc:obs1): prices', 'Tea first\n\n- prices');
+    expect(says(check(CONCEPT_MAP, words))).toEqual(['item-start: This item does not start with a link to an Observation or a Field memo or a Literature memo, nor is its list under one']);
+    const other = MAP.replace('- [doc:obs1](doc:obs1): prices', '[Tea first](doc:rr1)\n\n- prices');
+    expect(says(check(CONCEPT_MAP, other))).toEqual(['link-shape: The link this list is under links to a document that is not an Observation or a Field memo or a Literature memo']);
   });
 
   it('says a second Observations, not expected', () => {

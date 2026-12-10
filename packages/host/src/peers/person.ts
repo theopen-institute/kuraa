@@ -275,6 +275,16 @@ export function withIdentityLine<T>(line: string, act: () => Promise<T>): Promis
   return pastedNow.run([...(pastedNow.getStore() ?? []), key], act);
 }
 
+/**
+ * Do `act` with the identity's key given by the server keeping it (0611: lent for the password), held for that act
+ * alone and never written, as a line pasted is.
+ */
+export function withIdentityKey<T>(secret: string, act: () => Promise<T>): Promise<T> {
+  const key = keyFromSecret(secret);
+  if (!key) throw new Error('That is not your identity’s key');
+  return pastedNow.run([...(pastedNow.getStore() ?? []), key], act);
+}
+
 // The person's presence for an act (0578) ----------------------------------------
 //
 // Where the identity's key is in the system's key store, it is read only for an act the person has just started

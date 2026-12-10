@@ -35,6 +35,10 @@ export {
   type Child, type Folder, type FolderTexts, type OrderedFile, type Orders,
 } from '@kuraa-writer/kernel';
 
+// The app's own files (0613 2G): the workspace's folder, files about their folder, git's placeholder, which no view shows
+// as the workspace's.
+export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from '@kuraa-writer/kernel';
+
 // Words (0094): counted alike in the open document, in a file on the host, in a folder's book.
 export { liveWords, proseWords, targetOf, wordChange } from '@kuraa-writer/kernel';
 

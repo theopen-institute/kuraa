@@ -37,6 +37,8 @@ const KhaaniDocument = z.object({
   findings: z.array(z.object({ code: z.string(), says: z.string(), part: z.string().nullable(), field: z.string().optional() })).optional(),
   changed: z.string().nullable().optional(),
   dated: z.string().nullable().optional(),
+  /** An observation not dated: the dates its other fields say, by field (0602). */
+  datesSaid: z.record(z.string(), z.string()).nullable().optional(),
   /** Its words, as its type counts them. */
   words: z.number().optional(),
 });
@@ -52,6 +54,7 @@ const Step = z.object({
     z.object({ code: z.string() }),
     z.object({ copy: z.string() }),
     z.object({ move: z.literal('khaani') }),
+    z.object({ dates: z.string() }),
   ]),
 });
 
@@ -184,4 +187,15 @@ export const MOVE_KINDS = defineRoute({
   path: 'move-kinds',
   body: z.object({ folder: z.string(FOLDER_SAID) }),
   reply: z.object({ moved: z.number() }),
+});
+
+/**
+ * The project's observations not dated (no `khaani-date`) given the date another of their fields says (0602: an
+ * import's `created-time`), as `khaani-date` takes one. How many were dated.
+ */
+export const TAKE_DATES = defineRoute({
+  method: 'POST',
+  path: 'take-dates',
+  body: z.object({ folder: z.string(FOLDER_SAID), field: z.string().min(1) }),
+  reply: z.object({ dated: z.number() }),
 });

@@ -4,13 +4,14 @@
 // it right where one is plain (a section added, fixed words put back, a link chosen); then its shapes' fields that say
 // `under: true`, on a line of their own below it, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
 // number, a date, a choice as the inspector edits them). Checked here, on the document as it is being edited, by
-// format-kit's checker; nothing is changed but by a press. Nothing drawn where no shape applies.
+// format-kit's checker; nothing is changed but by a press. Nothing drawn where no shape applies. A date not set offers
+// the dates the document's other fields say (0602: an import's `created-time: 2025-12-13`), taken at a press.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { documentIdOf } from '@kuraa-writer/format-kit';
-import { appliesTo, SHAPE_VERSION_FIELD, versionWritten, type Shape, type ShapeField, type ShapeFinding } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, dateIn, SHAPE_VERSION_FIELD, versionWritten, type Shape, type ShapeField, type ShapeFinding } from '@kuraa-writer/format-kit/shapes';
 import { basesOf } from './contract.js';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument, shapeNames } from './choose.js';
@@ -138,6 +139,24 @@ function inputValue(f: ShapeField): InputValue {
   if (f.type.kind === 'number') return typeof v === 'number' ? v : Number.isFinite(Number(v)) ? Number(v) : String(v);
   return Array.isArray(v) ? v.join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
 }
+/** Fields that say what a document is, not when: never offered as a date. */
+const NOT_DATES = new Set(['title', 'kuraa-document-id', 'document-id', SHAPE_VERSION_FIELD]);
+/** A date field not set: the dates the document's other fields say, each as the field would take it (0602). */
+function datesOffered(f: ShapeField): { field: string; date: string }[] {
+  if (f.type.kind !== 'date' || readOnly.value || valuesOf(fields.value[f.id]).length) return [];
+  const time = f.type.time === true;
+  return Object.entries(fields.value).flatMap(([field, v]) => {
+    const date = field === f.id || NOT_DATES.has(field) ? null : dateIn(v, time);
+    return date ? [{ field, date }] : [];
+  });
+}
+/** A date taken from another field: the one there is, or one chosen among several. */
+async function takeDate(f: ShapeField, at: HTMLElement) {
+  const offered = datesOffered(f);
+  const chosen = offered.length === 1 ? offered[0]!.date : await ctx.window.choose(offered.map((o) => ({ label: S.dateIn(o.field, o.date), value: o.date, testid: `shape-date-from-${o.field}` })), { at });
+  if (chosen) setField(f, chosen);
+}
+
 /** A field empty that must not be. */
 const wanting = (f: ShapeField) => f.required && !valuesOf(fields.value[f.id]).length && fields.value[f.id] !== false;
 
@@ -277,6 +296,14 @@ async function chooseKind(shape: Shape, at: HTMLElement) {
         :disabled="readOnly"
         @set="(v) => setField(f, v)"
       />
+      <button
+        v-if="datesOffered(f).length"
+        type="button"
+        class="shapes-choose"
+        :title="S.takeDateAbout"
+        :data-testid="`shape-take-date-${f.id}`"
+        @click="takeDate(f, $event.currentTarget as HTMLElement)"
+      >{{ datesOffered(f).length === 1 ? S.takeDate(datesOffered(f)[0]!.field, datesOffered(f)[0]!.date) : S.takeDateFrom }}</button>
     </span>
   </div>
 </template>

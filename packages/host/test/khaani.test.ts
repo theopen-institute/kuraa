@@ -55,7 +55,7 @@ describe('Kuraa Khaani', () => {
   it('makes a project, and writes a field memo from an observation, linked by its id', async () => {
     expect(await json('/api/features/khaani/project?folder=study')).toMatchObject({ project: null });
     await post('project', { folder: 'study' });
-    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: {} });
+    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: {}, libraries: {} });
 
     let p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.map((d: { path: string; kind: string }) => [d.path, d.kind])).toEqual([['study/notes/dawn.md', 'observation']]);
@@ -150,7 +150,7 @@ describe('Kuraa Khaani', () => {
     await post('project-code', { folder: 'study', code: 'urn:uuid:root' });
     expect(file('study/.kuraa-khaani.yml')).toContain('code: urn:uuid:root');
     expect(file('study/.kuraa-khaani.yml')).toContain('observation: Observations');
-    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: { study: 'urn:uuid:root' } });
+    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: { study: 'urn:uuid:root' }, libraries: {} });
     const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust', code: 'urn:uuid:trust' });
     expect(file(path)).toContain('code: urn:uuid:trust');
     await post('map-code', { path, code: 'urn:uuid:credit' });
@@ -181,6 +181,26 @@ describe('Kuraa Khaani', () => {
     await expect.poll(async () => (await json('/api/features/khaani/project?folder=study')).steps.find((s: { id: string }) => s.id === 'copy:type')?.text, { timeout: 10_000 }).toBe('1 document says its kind in “type”');
     p = await json('/api/features/khaani/project?folder=study');
     expect(p.project.kindsFrom.field).toBe('type');
+  });
+
+  it('dates observations from another field, an import’s, at a step, leaving those dated as they are (0602)', async () => {
+    writeFileSync(join(dir, 'study/a.md'), '---\ntitle: At the gate\nkhaani-type: observation\ncreated-time: 2025-12-13\nlast-edited-time: 2026-01-02\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/b.md'), '---\ntitle: Dated\nkhaani-type: observation\nkhaani-date: 2025-11-01\ncreated-time: 2025-12-14\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/c.md'), '---\ntitle: A memo\nkhaani-type: field-memo\ncreated-time: 2025-12-15\n---\n\nWords.\n');
+    await post('project', { folder: 'study' });
+    const p = await json('/api/features/khaani/project?folder=study');
+    const doc = (path: string) => p.documents.find((d: { path: string }) => d.path === path);
+    expect(doc('study/a.md')).toMatchObject({ dated: null, datesSaid: { 'created-time': '2025-12-13', 'last-edited-time': '2026-01-02' } });
+    expect(doc('study/b.md')).toMatchObject({ dated: '2025-11-01', datesSaid: null });
+    expect(doc('study/c.md')).toMatchObject({ dated: '2025-12-15', datesSaid: null });
+    expect(p.steps.find((s: { id: string }) => s.id.startsWith('dates:'))).toMatchObject({ id: 'dates:created-time', text: '1 observation has no date, and “created-time” says one', action: { dates: 'created-time' } });
+
+    expect(await post('take-dates', { folder: 'study', field: 'created-time' })).toEqual({ dated: 1 });
+    expect(file('study/a.md')).toContain('khaani-date: 2025-12-13');
+    expect(file('study/b.md')).toContain('khaani-date: 2025-11-01');
+    expect(file('study/c.md')).not.toContain('khaani-date');
+    const after = await json('/api/features/khaani/project?folder=study');
+    expect(after.steps.some((s: { id: string }) => s.id.startsWith('dates:'))).toBe(false);
   });
 
   it('moves kinds from the field that said them before, khaani:, to khaani-type:, at a step', async () => {

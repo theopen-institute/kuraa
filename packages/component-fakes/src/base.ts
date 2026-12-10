@@ -10,7 +10,7 @@ export const FAKE_PERSON: Person = Object.freeze({ name: 'Test', email: 'test@ex
 export const FAKE_ME = '0'.repeat(63) + '1';
 
 /** Every entry a manifest's `may` can say (0417 §9): a fake allows them all unless told which. */
-export const EVERY_MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'you.styles', 'notify', 'network'] as const;
+export const EVERY_MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network'] as const;
 
 /** The refusal a member makes without its manifest's entry, in the words the host and the page use. */
 export function refusal(feature: string, entry: string, doing: string): Error {

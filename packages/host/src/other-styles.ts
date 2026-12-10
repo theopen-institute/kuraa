@@ -4,12 +4,13 @@
 // working files. Only a hub that is the person's own gives them (a server's workspaces are other people's). Your own
 // styles (step 5) are read the same way from your settings' store, whose `styles/` holds them.
 
-import type { OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
+import type { OtherWorkspaces, OtherWorkspaceStyle, OtherWorkspaceStyleFiles } from '@kuraa-writer/host-kit';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { workspaceKey } from './imports.js';
+import { workspaceKey, workspaceKeys } from './imports.js';
+import type { WorkspacesHere } from './workspaces-here.js';
 
 const STYLES = '.kuraa/styles';
 /** Where your own styles are in your settings' store (0471, step 5). */
@@ -83,4 +84,39 @@ export async function removeYourStyle(host: Host, id: string): Promise<boolean> 
   if (!STYLE_ID.test(id) || !existsSync(join(host.dir, YOUR_STYLES, id))) return false;
   await host.replaceFolder(`${YOUR_STYLES}/${id}`, [], { message: `Remove the style ${id} from yours`, by: null });
   return true;
+}
+
+/**
+ * What a workspace's host parts may read of the hub's others (0471, step 4: `WorkspaceContext.otherWorkspaces`), on the
+ * person's workspaces here (0629): their export styles, as each last committed them, and your own (step 5) in your
+ * settings' store, where `yours` gives the host keeping it (told, `kept`, once one is kept or taken away).
+ */
+export function otherStylesOver(here: WorkspacesHere, id: string, yours: { host(): Host | null; kept(): void }): OtherWorkspaces {
+  const keeping = () => {
+    const h = yours.host();
+    if (!h) throw new HttpError(404, 'Your settings are not kept by this host: your own styles are kept with them');
+    return h;
+  };
+  return {
+    styles: async () => {
+      const h = yours.host();
+      const theirs = (await Promise.all(here.others(id).map((o) => stylesOf(o.host, o.name).catch(() => [])))).flat();
+      return [...(h ? await stylesOf(h, 'your styles', { yours: true }).catch(() => []) : []), ...theirs];
+    },
+    styleFiles: async (workspace, styleId) => {
+      const h = yours.host();
+      if (h && (await workspaceKeys(h)).includes(workspace)) return styleFilesOf(h, styleId, { yours: true });
+      for (const o of here.others(id)) if ((await workspaceKeys(o.host)).includes(workspace)) return styleFilesOf(o.host, styleId);
+      return null;
+    },
+    keepsYours: async () => !!yours.host(),
+    keepYours: async (style) => {
+      const kept = await keepYourStyle(keeping(), style);
+      yours.kept();
+      return kept;
+    },
+    removeYours: async (styleId) => {
+      if (await removeYourStyle(keeping(), styleId)) yours.kept();
+    },
+  };
 }

@@ -524,20 +524,20 @@ const workspaceRoutes: HubRoute[] = [
   // before any goes.
   route('POST', '/hub/api/move', 'token', async ({ hub, req, res }) => {
     const b = await readChecked(req, body({ from: opaque, path: opaque, paths: opaque, to: opaque, folder: opaque }));
-    if (Array.isArray(b.paths)) return send(res, 200, await hub.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
-    return send(res, 200, await hub.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
+    if (Array.isArray(b.paths)) return send(res, 200, await hub.across.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
+    return send(res, 200, await hub.across.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
   }),
   // A document of another of the hub's workspaces imported into one, for a link to it (0415).
   route('POST', '/hub/api/import', 'token', async ({ hub, req, res }) => {
     const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, by: opaque }));
-    return send(res, 200, await hub.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
+    return send(res, 200, await hub.across.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
   }),
   // How an import stands against its source, where this device holds it (0415, step 2): null where it does not.
-  route('GET', '/hub/api/import', 'token', async ({ hub, q, res }) => send(res, 200, { standing: await hub.importStandingOf(q.get('workspace') ?? '', q.get('path') ?? '') })),
+  route('GET', '/hub/api/import', 'token', async ({ hub, q, res }) => send(res, 200, { standing: await hub.across.importStandingOf(q.get('workspace') ?? '', q.get('path') ?? '') })),
   // An import taken again from its source, by hand (0415, step 2).
   route('POST', '/hub/api/import/update', 'token', async ({ hub, req, res }) => {
     const b = await readChecked(req, body({ workspace: opaque, path: opaque, by: opaque }));
-    return send(res, 200, await hub.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
+    return send(res, 200, await hub.across.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
   }),
   // Its folder moved out of one a cloud service keeps (0103).
   route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/, ['owner', 'add'], async ({ hub, res, params }) => send(res, 200, { workspace: await hub.move(params[0]!) })),

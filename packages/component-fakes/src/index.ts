@@ -10,6 +10,8 @@
 //   fakePersonContext     a host part's context for its person: the base, faked the same way, its settings for them,
 //                         and what is contributed to its points (0427 §5)
 //   fakeRendered          the core's `kuraa.rendered` (0427 §5): each document's PDF as the test gives it
+//   fakeWorkspaces        the core's `kuraa.workspaces` (0629): the person's workspaces on a device, their documents and
+//                         words as the test gives them, changes told as the hub tells them, edits recorded
 //   fakePageContext       a page part's context: files and their marks in memory, notify, the window and the routes
 //                         asked recorded, settings in memory (checked by a schema given), routes answered by the
 //                         handlers given, `may` refused, how the workspace syncs (`kuraa.sync-state`, fakeSyncState),
@@ -34,5 +36,6 @@ export { contributionsOf, fakePageContext, fakeSyncState, type FakePageContext, 
 export type { FakeDragFrom, FakeDragOptions, FakeDrags } from './drags.js';
 export { fakeDocumentTabFrame, fakeEditorDocument, fakeFooterDocument, fakeHeader, fakeNavigation, fakeOpenDocument, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS, type FakeDocumentTabFrame, type FakeDocumentTabFrameOptions, type FakeEditorDocument, type FakeEditorDocumentOptions, type FakeNavigation, type FakeNavigationOptions, type FakeOpenDocument, type FakeOpenDocumentOptions, type FakeSurfaceDocumentOptions, type FakeSurfaceFrame, type FakeSurfaceOptions } from './points.js';
 export { fakePlatform, type FakePlatform } from './platform.js';
+export { fakeWorkspaces, type FakeWorkspace, type FakeWorkspaceDocument, type FakeWorkspaces, type FakeWorkspacesOptions } from './workspaces.js';
 export { FAKE_REMOTE, fakeRooms, type FakeRoom, type FakeRooms, type FakeRoomsOptions } from './rooms.js';
 export { fakeBlocks, fakeCode, fakeFormats, type FakeBlocks, type FakeBlocksOptions, type FakeCode, type FakeCodeOptions, type FakeFormats, type FakeFormatsOptions, type FakeRunner } from './services.js';

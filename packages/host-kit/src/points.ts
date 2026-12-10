@@ -41,6 +41,9 @@ export const POINTS = Object.freeze({
   'kuraa.runs': '1.0', // service point
   'kuraa.rendered': '1.0', // service point
   'kuraa.document-types': '1.0', // service point
+  // The person's workspaces on this device (0629), the hub's: a person part's, for what works across them (the system's
+  // search).
+  'kuraa.workspaces': '1.0', // service point
   // The core's own points on the host (0417 §5): what the core asks of the features in use, contributed to as any point is.
   'kuraa.compile-folder': '1.0', // contribution point
   'kuraa.new-document': '1.0', // contribution point

@@ -3,7 +3,7 @@
 // holder's proof by the link's own key). Every device reads and signs a link alike: nothing here changes what a link
 // says, or how. Which links a device made, revoked or used, and letting someone in by one, are Identity's
 // (identity.ts).
-import { signedList, signedText } from '@kuraa-writer/kernel';
+import { signedList, signedText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { linkProofMessage, type JoinRole } from './policy.js';

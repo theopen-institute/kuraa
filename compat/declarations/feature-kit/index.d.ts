@@ -1,4 +1,4 @@
-export { D as DocumentHeaderFields, a as DocumentTitle, b as DocumentType, F as FileIcon, M as MergeResult, c as MergeSide, P as ParsedDocument, R as Reference, S as ShownGlyph, d as ShownGlyphPage, e as ShownText, f as SourceMap } from './shared-index.d.js';
+export { D as DocumentHeaderFields, a as DocumentTitle, b as DocumentType, F as FileIcon, M as MergeResult, c as MergeSide, O as OWN_NAME, P as ParsedDocument, R as Reference, S as ShownGlyph, d as ShownGlyphPage, e as ShownText, f as SourceMap, o as ownerOf } from './shared-index.d.js';
 import 'prosemirror-model';
 
 /**
@@ -744,10 +744,7 @@ declare const FEATURE_ID: RegExp;
 declare const publisherOf: (id: string) => string | null;
 /** A companion folder's suffix: a dot, then letters, digits, dots and dashes (`.annotations`). */
 declare const COMPANION_SUFFIX: RegExp;
-/** A person's own file's name: `@`, their identity ID, and an extension (`@7f3a…e1.jsonld`). The policy keeps it theirs. */
-declare const OWN_NAME: RegExp;
-/** Whose own file a path is (its name is `@<identity ID>…`), or null. */
-declare function ownerOf(path: string): string | null;
+
 /** A feature's settings for a workspace: its entry in .kuraa/features.json, without `on`. */
 type FeatureSettings = {
     [key: string]: Json;
@@ -864,5 +861,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, OWN_NAME, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, ownerOf, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, translation, versionParts, versionText };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, NOTIFICATIONS_FEATURE, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, translation, versionParts, versionText };
 export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, WorkspaceSlot };

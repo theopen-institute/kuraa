@@ -94,13 +94,9 @@ export const publisherOf = (id: string): string | null => (id.includes('.') ? id
 /** A companion folder's suffix: a dot, then letters, digits, dots and dashes (`.annotations`). */
 export const COMPANION_SUFFIX = /^\.[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/;
 
-/** A person's own file's name: `@`, their identity ID, and an extension (`@7f3a…e1.jsonld`). The policy keeps it theirs. */
-export const OWN_NAME = /^@([0-9a-f]{64})(\.[A-Za-z0-9][A-Za-z0-9._-]{0,60})?$/;
-
-/** Whose own file a path is (its name is `@<identity ID>…`), or null. */
-export function ownerOf(path: string): string | null {
-  return OWN_NAME.exec(path.slice(path.lastIndexOf('/') + 1))?.[1] ?? null;
-}
+/** A person's own file's name (`@<identity ID>.<ext>`) and whose a path is: the core's rule, the kernel's (0601), given here. */
+export { OWN_NAME, ownerOf } from '@kuraa-writer/kernel/references';
+import { ownerOf } from '@kuraa-writer/kernel/references';
 
 /** A feature's settings for a workspace: its entry in .kuraa/features.json, without `on`. */
 export type FeatureSettings = { [key: string]: Json };

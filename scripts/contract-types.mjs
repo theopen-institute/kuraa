@@ -10,7 +10,7 @@
 // what those packages declare and leaving only what is published (ProseMirror, the other kits) as imports.
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -32,8 +32,11 @@ const KITS = {
  * a component's contract defines (annotations' `SHOWN`, 0417 §8), among that component's dependencies.
  */
 const PUBLISHED = [/^prosemirror-/, new RegExp(`^(${[...TABLE.keys()].join('|')})(/|$)`), /^node:/, /^which$/, /^vue$/, /^pdfjs-dist(\/|$)/, /^intl-messageformat$/, /^typescript$/, /^zod$/];
-/** What is not published: its declarations taken in, from its package's source. */
-const UNPUBLISHED = { '@kuraa-writer/kernel': 'kernel/src/index.d.ts' };
+/** What is not published: its declarations taken in, from its package's source; the kernel's entry and its parts (0601). */
+const KERNEL_EXPORTS = JSON.parse(readFileSync(join(ROOT, 'packages/kernel/package.json'), 'utf8')).exports;
+const UNPUBLISHED = Object.fromEntries(
+  Object.entries(KERNEL_EXPORTS).map(([at, file]) => [`@kuraa-writer/kernel${at.slice(1)}`, `kernel/${file.slice(2).replace(/\.ts$/, '.d.ts')}`]),
+);
 
 /**
  * Each kit's declarations bundled, one file for each of its entries, into the folder `outDirOf(kit)` gives: TypeScript

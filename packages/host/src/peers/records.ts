@@ -43,7 +43,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { z } from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { keyNameText, signedList, signedText, vouchText } from '@kuraa-writer/kernel';
+import { keyNameText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';

@@ -47,7 +47,7 @@ import { renamesFollowed } from '../merging.js';
 import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
 import { documentsBeside, type Policy } from './policy.js';
-import { ownerOf } from '@kuraa-writer/feature-kit';
+import { ownerOf } from '@kuraa-writer/kernel/references';
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';

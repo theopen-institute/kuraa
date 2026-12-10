@@ -1,6 +1,6 @@
 import { g as DocumentSemantics, h as DocumentHeaderBlock, i as DocumentLines } from './shared-index.d.js';
 import { DocumentType } from './index.js';
-export { j as MergeChunk, k as MergeHunk, l as MergeKey, m as countMarkers, n as diff3, o as filesFolderOf, p as hunksBy, q as isFormerLibraryChoice, r as isOwnFileName, s as mergeLines, t as relativeTarget, w as workspacePath } from './shared-index.d.js';
+export { j as MergeChunk, k as MergeHunk, l as MergeKey, m as countMarkers, n as diff3, p as filesFolderOf, q as hunksBy, r as isFormerLibraryChoice, s as isOwnFileName, t as mergeLines, u as relativeTarget, w as workspacePath } from './shared-index.d.js';
 import { Node } from 'prosemirror-model';
 
 /** What `liveWords` reads of a document's type: what its code is, and its header's block (0428). */

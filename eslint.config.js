@@ -82,6 +82,9 @@ const SEALED = COMPONENTS.map(({ dir, p }) => {
 // What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
 const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography goes through its one interface, ./crypto.ts (0321): Node's on a computer, Bare's on a phone.");
 const noPrograms = restrict(['node:child_process', 'child_process'], 'The host starts programs only through ./programs.ts (0321), which says where none starts (a phone).');
+// The kernel's one entry brings all of it, file names with any-ascii and date-fns among it: the sync core takes it by
+// part (0601 §5 step 3).
+const KERNEL_BY_PART = { name: '@kuraa-writer/kernel', allowTypeImports: true, message: 'The sync core takes the kernel by part (@kuraa-writer/kernel/signed, /references, /semantics, /merge: 0601 §5 step 3), not its entry, which brings all of it; its types are free.' };
 const hostCore = [
   restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
   restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/render-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no feature that runs code (a renderer gives its render page\'s programs as its `page`, 0426 H7); the program that starts it passes them.'),
@@ -360,8 +363,15 @@ export default tseslint.config(
         { name: '../integrate.js', allowTypeImports: true, message: 'Bringing work into the working tree is the host’s (Host.bringBranch, with its rooms): the peer layer takes its types alone (0601 §5 step 2); describeOutcome is merging.ts’s.' },
         { name: './rooms.js', allowTypeImports: true, message: 'Live editing across devices is the host’s (Host.peerRooms), given to the peer layer as PeerRooms (0601 §5 step 2): the peer layer takes its types alone.' },
         { name: '@kuraa-writer/session/server', allowTypeImports: true, message: 'The session server is live editing’s, the host’s (0601 §5 step 2): the peer layer takes its types alone.' },
+        KERNEL_BY_PART,
+        { name: '@kuraa-writer/feature-kit', allowTypeImports: true, message: 'The feature kit is the components’; the peer layer takes its types alone (0601 §5 step 3): ownerOf is the kernel’s (@kuraa-writer/kernel/references).' },
       ] }],
     },
+  },
+  {
+    // What the sync core merges by (0601 §2), taken from the kernel by part, as the peer layer takes it.
+    files: ['packages/host/src/merging.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: [KERNEL_BY_PART] }] },
   },
   {
     files: ['packages/host/src/peers/rooms.ts'],

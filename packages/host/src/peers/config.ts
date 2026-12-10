@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { Repository } from '../repository.js';
 import { makeFolderIn, reservedName } from '../files.js';
 import { keptKey, type KeyPair } from '../keys.js';
+import { isHexKey } from './shapes.js';
 
 export interface Member {
   /** The remote's name: `laptop`. */
@@ -213,7 +214,7 @@ export class WorkspaceConfig {
   }
 
   async setPin(genesis: string): Promise<void> {
-    if (!/^[0-9a-f]{64}$/.test(genesis)) throw new Error('Not a genesis');
+    if (!isHexKey(genesis)) throw new Error('Not a genesis');
     await this.write((g) => g.setSetting('kuraa.genesis', genesis));
   }
 

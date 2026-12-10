@@ -43,7 +43,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { accountGoneText, accountYouText, keyNameText, signedList, signedText, vaultOpeningsText, vouchText } from '@kuraa-writer/kernel/signed';
+import { accountGoneText, accountYouText, keyNameText, revokeKeyText, signedList, signedText, vaultOpeningsText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
@@ -175,7 +175,7 @@ export const vaultOpeningsMessage = (server: string, person: string, key: string
 export const approveWhoDeviceMessage = (server: string, code: string, person: string, device: string) => Buffer.from(signedText('kuraa-approve-who-device', server, code, person, device));
 export const approveDeviceMessage = (server: string, code: string, seat: string, person: string, device: string) => Buffer.from(signedText('kuraa-approve-device', server, code, seat, person, device));
 /** What a person's identity signs to say a signing key is no longer theirs. */
-export const revokeKeyMessage = (key: string) => Buffer.from(signedText('kuraa-revoke-key', key));
+export const revokeKeyMessage = (key: string) => Buffer.from(revokeKeyText(key));
 
 export const sign = (message: Buffer, key: { secretKey: Buffer }) => crypto.sign(message, key.secretKey).toString('hex');
 

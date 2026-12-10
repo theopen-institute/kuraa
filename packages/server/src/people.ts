@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { sameSecret, writePrivate, type CheckedIdentity, type ServerPerson, type ServerPeopleRole } from '@kuraa-writer/host';
+import { isHexKey, sameSecret, writePrivate, type CheckedIdentity, type ServerPerson, type ServerPeopleRole } from '@kuraa-writer/host';
 
 /** Someone with a role, as kept. */
 export interface Kept extends ServerPerson {
@@ -37,7 +37,6 @@ export interface PeopleShown {
   admins: ServerPerson[];
 }
 
-const ID = /^[0-9a-f]{64}$/;
 /** How long a claim is good once offered: its words' ten minutes, and an hour for the app that took them to ask. */
 export const CLAIM_MS = 70 * 60_000;
 
@@ -46,7 +45,7 @@ const shownOf = (k: Kept): ServerPerson => ({ id: k.id, name: k.name });
 
 function keptOf(v: unknown): Kept | null {
   const k = v as Partial<Kept> | null;
-  if (!k || typeof k.id !== 'string' || !ID.test(k.id) || typeof k.name !== 'string' || !Array.isArray(k.events)) return null;
+  if (!k || !isHexKey(k.id) || typeof k.name !== 'string' || !Array.isArray(k.events)) return null;
   return { id: k.id, name: k.name, events: k.events, since: typeof k.since === 'number' ? k.since : 0 };
 }
 

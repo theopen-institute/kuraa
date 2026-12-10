@@ -50,6 +50,7 @@ import { HELD_ID } from './deleted-files.js';
 import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
+import { isHexKey } from './peers/shapes.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 export const MAX_BODY = 64 * 1024 * 1024;
@@ -731,7 +732,7 @@ async function askServerAs(host: Host, held: import('./peers/person.js').Person,
   const device = keys.holdsIdentity(held) ? null : await deviceSigner(host, held);
   const p = device ? held : await keys.unlocked(held);
   const answer = await askServer(address, code, '');
-  const hex = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
+  const hex = (v: unknown): v is string => isHexKey(v);
   if (!hex(answer.server) || !hex(answer.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
   const who = device ? keys.deviceWhoFor(p, device, answer.server, answer.code) : keys.whoFor(p, answer.server, answer.code);
   const { key } = await askServer(address, code, '', { who }).catch((e: unknown) => {
@@ -1057,7 +1058,7 @@ const personRoutes: Route[] = [
       }
       // The browser's own key for changes to the workspace (0174, step 3), made there as it asked: vouched for too, so
       // that browser changes the workspace, once its person confirms with their passkey, as any of theirs does.
-      const present = typeof asked.present === 'string' && /^[0-9a-f]{64}$/.test(asked.present) ? asked.present : null;
+      const present = isHexKey(asked.present) ? asked.present : null;
       const presentProof = present ? keys.vouchFor(me, present).proof : null;
       // What it is among your devices (0550): its name, and the seat it signs in through, as your identity says.
       const keyName = present && name?.trim() ? { keyName: name.trim(), seat: key, keyNameProof: keys.keyNameFor(me, present, name.trim(), key) } : {};

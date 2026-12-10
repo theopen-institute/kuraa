@@ -23,7 +23,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, verifyHex, keyNameMessage, vouchMessage, type Hub, type KeyPair } from '@kuraa-writer/host';
+import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, personKeys, randomWords, readInviteLink, serveStaticFrom, verifyHex, isHexKey, isSignature, keyNameMessage, vouchMessage, type Hub, type KeyPair } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
@@ -71,6 +71,15 @@ export interface WebOptions {
 
 /** A code too old to approve (APPROVE_MS). */
 const tooOld = (p: { created: number }) => Date.now() - p.created > APPROVE_MS;
+
+/**
+ * The identity's word for the key a waiting browser made of its own (0174, step 3; 0473 M6), as the app or a browser
+ * approving it gives it: its vouch for that key, signed by the identity as the seat is vouched for (`v`). The word, or
+ * undefined where it is not that.
+ */
+function presentWord(p: Pairing, v: { id: string; name: string; personKey: string } | null, proof: unknown): string | undefined {
+  return p.present && v && isSignature(proof) && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof) ? proof : undefined;
+}
 
 /** The session cookie: only ever sent over HTTPS (or to localhost), to this host alone, never to script. */
 const COOKIE = '__Host-kuraa';
@@ -568,7 +577,7 @@ export class Web {
         keepAtMost(this.pairings, id, {
           id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair(), ...(shared === true ? { shared: true } : {}),
           // Its own key for changes to the workspace (0174, step 3), and where keys may be sealed for it.
-          ...(typeof present === 'string' && /^[0-9a-f]{64}$/.test(present) ? { present } : {}),
+          ...(isHexKey(present) ? { present } : {}),
           ...(typeof box === 'string' && /^[A-Za-z0-9_-]{40,200}$/.test(box) ? { box } : {}),
         });
         return send(res, 201, { id, code, expires: Date.now() + PENDING_MS });
@@ -700,7 +709,7 @@ export class Web {
       // recovery key, which never comes here (0174, step 2). First the key of their place here, to vouch for.
       if (path === '/recover/seat' && method === 'POST') {
         const { id } = await readJson(req);
-        if (typeof id !== 'string' || !/^[0-9a-f]{64}$/.test(id)) return send(res, 400, { error: 'Which identity? Its id' });
+        if (!isHexKey(id)) return send(res, 400, { error: 'Which identity? Its id' });
         // An identity it keeps no place for is answered as one it does, with a key of no seat (the same each time it
         // is asked): whose identity has a place here is told no one who cannot recover it (the recovery says it, below).
         const found = await this.o.seats.seatOfIdentity(id);
@@ -859,7 +868,8 @@ export class Web {
         if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
         // Keys sealed for it by this browser (ECDH to its one-time key): passed on, never read here.
         if (keys && p.box && JSON.stringify(keys).length < 8000) p.keys = keys;
-        if (p.present && v && typeof proof === 'string' && /^[0-9a-f]{128}$/.test(proof) && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof)) p.presentProof = proof;
+        const word = presentWord(p, v, proof);
+        if (word) p.presentProof = word;
         p.seat = seat.id;
         this.log(`${seat.name} approved another browser`);
         return send(res, 200, { ok: true });
@@ -950,7 +960,7 @@ export class Web {
       // Who is approving, signed by their identity's key now for this code: only then whether they are in, and their
       // seat's key (an existing seat's, the same for every code; a new one's, this code's own).
       const person = typeof (who as { person?: unknown } | null)?.person === 'string' ? (who as { person: string }).person : '';
-      const known = /^[0-9a-f]{64}$/.test(person) ? await this.o.server.identityLog(person) : null;
+      const known = isHexKey(person) ? await this.o.server.identityLog(person) : null;
       if (!known || !keys.whoCounts(who, known, this.o.serverKey, codeKey)) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now` });
       if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
       return send(res, 200, { key: await this.o.seats.keyFor(person, p.pending) });
@@ -970,8 +980,7 @@ export class Web {
     if (known && !keys.logGoesOn(v.events, known)) return send(res, 400, { error: 'Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now' });
     // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
     const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
-    const presentProof = p.present && typeof proof === 'string' && (present as { key?: unknown }).key === p.present && /^[0-9a-f]{128}$/.test(proof)
-      && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof) ? proof : undefined;
+    const presentProof = (present as { key?: unknown } | null)?.key === p.present ? presentWord(p, v, proof) : undefined;
     // What it is among their devices (0550), where the app said: kept only as their identity signed it, for this seat.
     const named = present as { keyName?: unknown; seat?: unknown; keyNameProof?: unknown } | null;
     const presentName = presentProof && p.present && typeof named?.keyName === 'string' && named.keyName.trim() && !named.keyName.includes('\0') && named.keyName.length <= 200
@@ -1031,7 +1040,7 @@ export class Web {
   private async placeByDevice(word: unknown, codeKey: string): Promise<{ seat: SeatEntry; seatKey: string; device: string } | { status: number; body: Record<string, unknown> }> {
     const keys = await personKeys();
     const person = typeof (word as { person?: unknown } | null)?.person === 'string' ? (word as { person: string }).person : '';
-    const known = /^[0-9a-f]{64}$/.test(person) ? await this.o.server.identityLog(person) : null;
+    const known = isHexKey(person) ? await this.o.server.identityLog(person) : null;
     const d = known ? keys.deviceWhoCounts(word, known, this.o.serverKey, codeKey) : null;
     if (!d || (await this.o.server.keyRevoked(d.key))) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now, from this device` } };
     if (!(await this.o.server.workspacesOf(d.person)).length) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in` } };

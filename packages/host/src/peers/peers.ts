@@ -52,6 +52,7 @@ import type { RunRecord } from '@kuraa-writer/session/server';
 import type { Publications } from '@kuraa-writer/page-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import type { MemberRecord } from './records.js';
+import { isHexKey } from './shapes.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
@@ -344,9 +345,9 @@ export interface RulesInfo {
   /** Every file's and folder's permission (0069): its path (null: private, not one this device knows), who may change it, who reads what is made there. */
   permissions: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
   /**
-   * Clashes settled (0078), the latest first: changes made at the same time of
-   * which the one giving less counted; each in words, and whether this person
-   * may make the one that lost again (an admin, as the change needs).
+   * Clashes (0078), the latest first: changes that did not count where they
+   * fell in the order (0504); each in words, and whether this person may make
+   * the one that lost again (an admin, as the change needs).
    */
   clashes: ClashInfo[];
 }
@@ -833,7 +834,7 @@ export class Peers {
   private askFor(link: PeerLink, ops: string[]): void {
     const unheld = this.unheld.get(link.key);
     // People waited for (0121) are not operations to ask for: their joins come with the records.
-    const ask = ops.filter((id) => /^[0-9a-f]{64}$/.test(id) && !unheld?.has(id)).slice(0, 100);
+    const ask = ops.filter((id) => isHexKey(id) && !unheld?.has(id)).slice(0, 100);
     if (ask.length) link.send({ type: 'ops', ids: ask });
   }
 

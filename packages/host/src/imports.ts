@@ -5,7 +5,7 @@
 
 import { lstatSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { documentIdIn, filesFolderOf, importFields, importOf, IMPORTS_FOLDER, isImportPath, type Imported } from '@kuraa-writer/kernel';
+import { documentIdIn, filesFolderOf, importFields, importOf, IMPORTS_FOLDER, isAppPath, isImportPath, type Imported } from '@kuraa-writer/kernel';
 import { ownerOf } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { HttpError } from './errors.js';
@@ -87,7 +87,7 @@ export async function importDocument(
   o: { names: { from: string; to: string }; by: PresenceUser | null; me: string | null },
 ): Promise<ImportedHere> {
   const rel = from.relPath(path.replace(/\/+$/, ''), { link: 'self' });
-  if (!rel || rel === '.kuraa' || rel.startsWith('.kuraa/')) throw new HttpError(400, 'That is not a document of the workspace’s to import');
+  if (!rel || isAppPath(rel)) throw new HttpError(400, 'That is not a document of the workspace’s to import');
   let stat;
   try {
     stat = lstatSync(from.resolvePath(rel, { link: 'self' }));
@@ -197,7 +197,7 @@ async function sourcePathOf(from: Host, imported: Imported, id: string): Promise
     const text = await readFile(from.resolvePath(rel, { link: 'self' }), 'utf8').catch(() => null);
     return text !== null && documentIdIn(header.read(text)) === id;
   };
-  if (imported.path && !imported.path.startsWith('.kuraa/') && (await carries(imported.path))) return imported.path;
+  if (imported.path && !isAppPath(imported.path) && (await carries(imported.path))) return imported.path;
   // Moved: where it was last found, else every document read for it, at most once a minute where none carries it
   // (a page asks how its import stands every ten seconds).
   const key = `${imported.from}\0${id}`;
@@ -206,7 +206,7 @@ async function sourcePathOf(from: Host, imported: Imported, id: string): Promise
   if (seen && seen.path === null && Date.now() - seen.at < LOOK_AGAIN_MS) return null;
   let found: string | null = null;
   for (const rel of await from.listFiles()) {
-    if (rel.startsWith('.kuraa/') || rel === imported.path) continue;
+    if (isAppPath(rel) || rel === imported.path) continue;
     if (await carries(rel)) {
       found = rel;
       break;

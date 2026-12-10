@@ -42,8 +42,9 @@ export class OutsideChanges {
   startWatcher(): void {
     try {
       this.watcher = watchTree(this.host.dir, (rel) => {
-        // A branch switched, or an operation begun or ended, outside the app: follow it (and the poll does, if this is missed).
-        const gitFile = /^\.git\/(HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|BISECT_LOG|rebase-merge|rebase-apply)$/.test(rel);
+        // A branch switched, a commit made (a branch's ref, packed or not: 0613 M2), or an operation begun or ended,
+        // outside the app: follow it (and the poll does, if this is missed). Not git's locks, gone a moment after.
+        const gitFile = /^\.git\/(HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|BISECT_LOG|rebase-merge|rebase-apply|packed-refs|refs\/heads\/.+)$/.test(rel) && !rel.endsWith('.lock');
         if (!gitFile && (rel.startsWith('.git/') || rel === '.git' || rel.includes('.kuraa-tmp-'))) return;
         const prev = this.watchTimers.get(rel);
         if (prev) clearTimeout(prev);
@@ -64,9 +65,9 @@ export class OutsideChanges {
         this.host.log(`file watching stopped: ${err.message} (edits made outside the app are taken up when the app next saves the file, and committed when it next starts)`);
         this.watcher = null;
       }, {
-        // Where folders are watched one by one (Linux): git's own folder, not the thousands inside it (objects, refs);
-        // what matters there (HEAD, an operation's files and folders) is in .git itself.
-        skip: (rel) => rel.startsWith('.git/'),
+        // Where folders are watched one by one (Linux): git's own folder, not the thousands inside it (objects, other
+        // refs); what matters there (HEAD, an operation's files and folders) is in .git itself, and the branches' refs.
+        skip: (rel) => rel.startsWith('.git/') && rel !== '.git/refs' && rel !== '.git/refs/heads' && !rel.startsWith('.git/refs/heads/'),
         // The host's own temporary files, gone (renamed over their file) before the watcher can look: each would have it
         // read the whole folder again, to learn what became of a name it never knew (chokidar 6).
         ignore: (rel) => TEMPORARY_NAME.test(rel),

@@ -2,7 +2,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync } from 'node:fs';
-import { chmod, lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
+import { chmod, link, lstat, mkdir, open, rename, rm, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -121,9 +121,10 @@ export const TEMPORARY_NAME = /(^|\/)\.[^/]+\.kuraa-tmp-[0-9a-f]{8}$/;
  * as a commit has it (`executable`: a space's file brought in), or as `mode` says (0600: a key, readable by its owner
  * alone, from the moment it is made). The one way the host writes a file whole (0338): its temporary name is one the
  * watcher and the leftover sweep know (`.kuraa-tmp-`), it never follows a link (0037: renamed over it, not into
- * where it points), and a busy file on Windows is waited for (renameOver).
+ * where it points), and a busy file on Windows is waited for (renameOver). `exclusive`: made only where nothing is there
+ * (as `writeFile`'s `wx`), else EEXIST and nothing written: linked to its name, which fails where one is (0613 L7).
  */
-export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean; mode?: number } = {}): Promise<void> {
+export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean; mode?: number; exclusive?: boolean } = {}): Promise<void> {
   const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
   try {
     const fh = await open(tmp, 'wx', o.mode ?? 0o666);
@@ -135,11 +136,41 @@ export async function writeAtomic(abs: string, text: string | Buffer, o: { execu
     } finally {
       await fh.close();
     }
-    await renameOver(tmp, abs);
+    if (o.exclusive) await placeExclusive(tmp, abs);
+    else await renameOver(tmp, abs);
   } catch (e) {
     await rm(tmp, { force: true });
     throw e;
   }
+  await syncFolder(dirname(abs));
+}
+
+/** A file written aside given its name only where nothing has it: linked (EEXIST where one is), the one aside let go. */
+async function placeExclusive(tmp: string, abs: string): Promise<void> {
+  try {
+    await link(tmp, abs);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    // A disk that keeps no links (some shared or removable ones): looked at, then renamed, a moment apart.
+    if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV') throw e;
+    if (await lstat(abs).then(() => true, () => false)) throw Object.assign(new Error(`EEXIST: file already exists, ${abs}`), { code: 'EEXIST' });
+    return renameOver(tmp, abs);
+  }
+  await rm(tmp, { force: true });
+}
+
+/**
+ * A folder's names made to last (fsync), a file renamed into it: on Linux, where a rename is on the disk only once its
+ * folder is. Not on macOS, where it doubled a small write (2.5 ms to 5, measured 2026-12-10) and gives nothing: fsync
+ * there never reaches the disk itself (F_FULLFSYNC would, and is asked of no write here). Nor on Windows, where a
+ * folder cannot be opened so. Not worth failing a write for.
+ */
+async function syncFolder(dir: string): Promise<void> {
+  if (process.platform !== 'linux' && process.platform !== 'android') return;
+  const fh = await open(dir, 'r').catch(() => null);
+  if (!fh) return;
+  await fh.sync().catch(() => undefined);
+  await fh.close().catch(() => undefined);
 }
 
 /**

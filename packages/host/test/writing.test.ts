@@ -3,12 +3,13 @@
 // document, and who made a commit and when.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { startHost, type RunningHost } from '../src/index.js';
 import { folderImageName, safeImageName, sniffImage } from '../src/writing.js';
+import { writeAtomic } from '../src/files.js';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
 /** The PNG with a chunk added after its header. */
@@ -289,5 +290,23 @@ describe('image names and types', () => {
     expect(sniffImage(SVG)).toBe('svg');
     expect(sniffImage(Buffer.from('GIF89a....'))).toBe('gif');
     expect(sniffImage(Buffer.from('hello'))).toBe(null);
+  });
+});
+
+describe('a file written whole (0613 L7)', () => {
+  it('is made only where nothing is there, asked so (a pasted image), and nothing is left beside it either way', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-atomic-'));
+    try {
+      await writeAtomic(join(dir, 'image.png'), PNG, { exclusive: true });
+      expect(readFileSync(join(dir, 'image.png')).equals(PNG)).toBe(true);
+      await expect(writeAtomic(join(dir, 'image.png'), SVG, { exclusive: true })).rejects.toMatchObject({ code: 'EEXIST' });
+      expect(readFileSync(join(dir, 'image.png')).equals(PNG)).toBe(true);
+      // Not asked so: written over, whole.
+      await writeAtomic(join(dir, 'image.png'), SVG);
+      expect(readFileSync(join(dir, 'image.png')).equals(SVG)).toBe(true);
+      expect(readdirSync(dir)).toEqual(['image.png']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

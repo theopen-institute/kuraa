@@ -77,6 +77,8 @@ final class NotesHost: ObservableObject {
   private var readyWaiters: [CheckedContinuation<Void, Error>] = []
   private var inviteWaiters: [CheckedContinuation<String, Error>] = []
   private var exitWaiters: [CheckedContinuation<Void, Never>] = []
+  /** The line last given the host to write (`send`): the next written after it. */
+  private var writing: Task<Void, Error>?
   /** V8 set to keep less once, before the first worklet: a setting of the process's. */
   private static var memorySet = false
 
@@ -127,6 +129,7 @@ final class NotesHost: ObservableObject {
     guard worklet === w else { return }
     worklet = nil
     ipc = nil
+    writing = nil
     ready = false
     if joining == nil { said = code == 0 ? "Sync stopped" : failure.map { "Sync failed: \($0)" } ?? "Sync stopped (\(code))" }
     store?.hostGone()
@@ -157,8 +160,9 @@ final class NotesHost: ObservableObject {
       return
     }
     if case .words = asking {} else { asking = .starting }
+    let written = send(Data("{\"yours\":true}\n".utf8), to: ipc)
     Task {
-      do { try await ipc.write(Data("{\"yours\":true}\n".utf8)) } catch { self.asking = .failed("\(error)") }
+      do { try await written.value } catch { self.asking = .failed("\(error)") }
     }
   }
 
@@ -171,7 +175,7 @@ final class NotesHost: ObservableObject {
   /** Saved and stopped (the app quitting). */
   func close() async {
     guard let ipc else { return }
-    try? await ipc.write(Data("{\"close\":true}\n".utf8))
+    try? await send(Data("{\"close\":true}\n".utf8), to: ipc).value
   }
 
   /** Saved and stopped, and waited for: ended if it has not within 15 s. */
@@ -289,8 +293,9 @@ final class NotesHost: ObservableObject {
     let line = Data("{\"invite\":{\"hours\":\(hours)}}\n".utf8)
     return try await withCheckedThrowingContinuation { c in
       inviteWaiters.append(c)
+      let written = send(line, to: ipc)
       Task {
-        do { try await ipc.write(line) } catch {
+        do { try await written.value } catch {
           if !self.inviteWaiters.isEmpty { self.inviteWaiters.removeFirst().resume(throwing: error) }
         }
       }
@@ -367,9 +372,24 @@ final class NotesHost: ObservableObject {
       return
     }
     line.append(10)
+    let written = send(line, to: ipc)
     Task {
-      do { try await ipc.write(line) } catch { self.store?.saveFailed(file, "\(error)") }
+      do { try await written.value } catch { self.store?.saveFailed(file, "\(error)") }
     }
+  }
+
+  /**
+   * A line for the host, written once the one before it has been (0613 M5): each written from a task of its own, two
+   * saves' lines could go in either order, or into each other where a write waits for room partway.
+   */
+  private func send(_ line: Data, to ipc: IPC) -> Task<Void, Error> {
+    let before = writing
+    let this = Task {
+      _ = await before?.result
+      try await ipc.write(line)
+    }
+    writing = this
+    return this
   }
 
   private func listen(_ ipc: IPC) async {

@@ -2,13 +2,23 @@
 // conflicts as they are being edited, ahead of it (0178: every pane's), without the files that are about a folder or
 // kept beside a document; a file's name by it, and the window's title by the open one's.
 import { computed, shallowRef, watch, watchEffect, type Ref } from 'vue';
+import { isAppName } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 
+/** Files by path, the first where two have one: a lookup, not a scan of the list (0613 2H). */
+export function byPath<F extends { path: string }>(list: readonly F[]): Map<string, F> {
+  const out = new Map<string, F>();
+  for (const f of list) if (!out.has(f.path)) out.set(f.path, f);
+  return out;
+}
+
 export interface ListedFilesContext {
   /** The host's list. */
   files: Readonly<Ref<TreeFile[]>>;
+  /** The same, by path (byPath). */
+  fileByPath: Readonly<Ref<ReadonlyMap<string, TreeFile>>>;
   /** The open document, the new ones with no file yet (0097), and the open workspace (whose name the title has). */
   path: Readonly<Ref<string | null>>;
   drafts: Readonly<Ref<Set<string>>>;
@@ -40,7 +50,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const live = liveTitles.value;
     if (!live.size) return;
     const open = new Set(shown.value);
-    const listed = new Map(files.value.map((f) => [f.path, f]));
+    const listed = ctx.fileByPath.value;
     let next: Map<string, string | null> | null = null;
     for (const [p, title] of live) {
       if (open.has(p)) {
@@ -69,7 +79,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const live = liveIcons.value;
     if (!live.size) return;
     const open = new Set(shown.value);
-    const listed = new Map(files.value.map((f) => [f.path, f]));
+    const listed = ctx.fileByPath.value;
     let next: Map<string, string | null> | null = null;
     for (const [p, icon] of live) {
       if (open.has(p)) {
@@ -93,7 +103,7 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const c = liveConflicts.value;
     const icons = liveIcons.value;
     // The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the folder.
-    const listed = files.value.filter((f) => !f.of && !f.path.slice(f.path.lastIndexOf('/') + 1).startsWith('.kuraa-'));
+    const listed = files.value.filter((f) => !f.of && !isAppName(f.path.slice(f.path.lastIndexOf('/') + 1)));
     if (!live.size && !c.size && !icons.size) return listed;
     return listed.map((f) => {
       let out = f;
@@ -116,14 +126,16 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const asked = ctx.askedDrafts.value;
     if (!asked.size) return shownFiles.value;
     const open = new Set(shown.value);
-    const listed = new Set(files.value.map((f) => f.path));
+    const listed = ctx.fileByPath.value;
     const rows = [...asked].filter((p) => open.has(p) && !listed.has(p));
     if (!rows.length) return shownFiles.value;
     return [...shownFiles.value, ...rows.map((p): TreeFile => ({ path: p, type: ctx.draftType(p), title: liveTitles.value.get(p) ?? null }))];
   });
 
+  /** The files as shown, by path. */
+  const shownByPath = computed(() => byPath(shownFiles.value));
   /** A file of the list, as shown (with its live title), by path. */
-  const fileAt = (p: string | null) => (p ? shownFiles.value.find((f) => f.path === p) ?? null : null);
+  const fileAt = (p: string | null) => (p ? shownByPath.value.get(p) ?? null : null);
   /** What a file is called: its title; else when it was made, where its name says so (0270); else its filename. */
   const nameOf = (p: string) => fileAt(p)?.title || untitledName(p) || p.slice(p.lastIndexOf('/') + 1);
   /** What the open file is called: its title, or its filename. */

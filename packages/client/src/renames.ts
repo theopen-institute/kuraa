@@ -8,7 +8,8 @@ import * as L from './layout.js';
 
 export interface RenamesContext {
   api: Readonly<Ref<HostApi>>;
-  files: Readonly<Ref<TreeFile[]>>;
+  /** The host's list of files, by path. */
+  fileByPath: Readonly<Ref<ReadonlyMap<string, TreeFile>>>;
   layout: ShallowRef<L.Layout>;
   refreshTree: () => Promise<void>;
   /** The tabs, and where the person was in each, follow a file or folder renamed or moved (tab places). */
@@ -27,7 +28,7 @@ export interface RenamesContext {
 export interface Renaming { from: string; to: string; cut?: boolean }
 
 export function useRenames(ctx: RenamesContext) {
-  const { api, files, layout, refreshTree, followRename, keepLayout } = ctx;
+  const { api, fileByPath, layout, refreshTree, followRename, keepLayout } = ctx;
 
   const renaming = new Set<Renaming>();
   /** Renames whose answer never came, settled by a file list: the tabs follow where it was made; kept as they are where not. */
@@ -51,10 +52,10 @@ export function useRenames(ctx: RenamesContext) {
     for (let i = 0; i < 20; i++) {
       await refreshTree();
       if (asked !== api.value) return;
-      if (!to || files.value.some((f) => f.path === to)) break;
+      if (!to || fileByPath.value.has(to)) break;
       await new Promise((r) => setTimeout(r, 150));
     }
-    if (to && files.value.some((f) => f.path === to)) followRename(from, to);
+    if (to && fileByPath.value.has(to)) followRename(from, to);
     else layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && t.path === from);
   }
 

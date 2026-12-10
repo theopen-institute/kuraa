@@ -328,11 +328,13 @@ pub fn before_restart(app: &AppHandle) {
     std::env::set_var(WINDOW_ENV, if shown { "shown" } else { "hidden" });
 }
 
-/// The browser's address for your workspaces: the hub's, its access code in the link (the page takes it out of the
-/// address bar, and keeps it for the address: apps/web/src/shell.ts).
+/// The browser's address for your workspaces: the hub's, its access code in the link's fragment (`#token=…`), which the
+/// browser never sends and the page takes out of the address bar at once, keeping it for the address
+/// (apps/web/src/shell.ts): in the query it went to the hub in the request, and into the browser's history (0613 L23).
 fn browser_link(url: &str, token: &str) -> Result<Url, String> {
     let mut link = Url::parse(&format!("{}/", url.trim_end_matches('/'))).map_err(|e| e.to_string())?;
-    link.query_pairs_mut().append_pair("token", token);
+    let fragment = url::form_urlencoded::Serializer::new(String::new()).append_pair("token", token).finish();
+    link.set_fragment(Some(&fragment));
     Ok(link)
 }
 
@@ -433,7 +435,9 @@ mod tests {
     #[test]
     fn the_browser_gets_the_hubs_page_with_its_code() {
         let link = browser_link("http://127.0.0.1:4321", "a+b/c=").unwrap();
-        assert_eq!(link.as_str(), "http://127.0.0.1:4321/?token=a%2Bb%2Fc%3D");
-        assert_eq!(browser_link("http://127.0.0.1:4321/", "t").unwrap().as_str(), "http://127.0.0.1:4321/?token=t");
+        // In the fragment, which the browser never sends (0613 L23).
+        assert_eq!(link.as_str(), "http://127.0.0.1:4321/#token=a%2Bb%2Fc%3D");
+        assert_eq!(link.query(), None);
+        assert_eq!(browser_link("http://127.0.0.1:4321/", "t").unwrap().as_str(), "http://127.0.0.1:4321/#token=t");
     }
 }

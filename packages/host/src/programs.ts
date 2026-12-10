@@ -73,3 +73,31 @@ export function startProgram(file: string, args: readonly string[], opts: { cwd?
   if (!programsHere()) throw notOnThisDevice(file);
   return spawn(file, args, opts);
 }
+
+/**
+ * The process groups of this process's children that lead one of their own (git's and Podman's are started so, that a
+ * terminal's Ctrl+C reaches them only through the host), ended (SIGTERM): what is left of them as the process goes
+ * (0613 L9: a desktop hub that goes once its shell has, its work cut short, left them running). Not on Windows, where
+ * none is started apart; nothing where no program starts. How many were ended.
+ */
+export function endChildGroups(): number {
+  if (process.platform === 'win32' || !programsHere()) return 0;
+  let rows: string;
+  try {
+    rows = runProgramSync('ps', ['-A', '-o', 'pid=,ppid=,pgid='], { timeout: 5000 });
+  } catch {
+    return 0;
+  }
+  let ended = 0;
+  for (const row of rows.split('\n')) {
+    const [pid, ppid, pgid] = row.trim().split(/\s+/).map(Number);
+    if (!pid || ppid !== process.pid || pgid !== pid) continue;
+    try {
+      process.kill(-pid, 'SIGTERM');
+      ended++;
+    } catch {
+      // Gone meanwhile.
+    }
+  }
+  return ended;
+}

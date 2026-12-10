@@ -27,6 +27,7 @@ import type { Peers, PeerOptions } from './peers/peers.js';
 import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
+import { holdFolder } from './processLock.js';
 import { serialQueue } from './serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
@@ -139,6 +140,20 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
    */
   async start(): Promise<void> {
     this.gitDirPath = await this.git.gitDir();
+    // No host in another process in the same folder (0613 L8): Kuraa's, say, given the notes app's folder.
+    this.letGoOfFolder = await holdFolder(this.gitDirPath);
+    try {
+      await this.starting();
+    } catch (e) {
+      await this.letGoOfFolder();
+      throw e;
+    }
+  }
+
+  /** The folder held by this process (holdFolder), let go of as the host closes. */
+  private letGoOfFolder: (() => Promise<void>) | undefined;
+
+  private async starting(): Promise<void> {
     this.paths.realDir = realpathSync(this.dir);
     await mkdir(this.tmpDir, { recursive: true });
     await this.spaces.refresh(await this.branchName());
@@ -167,6 +182,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     this.outside.close();
     await this.peers?.close();
     this.peers = null;
+    await this.letGoOfFolder?.();
   }
 
   /**
@@ -195,6 +211,20 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     await this.suspending.catch(() => undefined);
     if (this.away || this.closed) return;
     await this.peers?.node.resume().catch((e: Error) => this.log(`could not reach its devices again: ${e.message}`));
+  }
+
+  /**
+   * A round in the background (a phone woken by the system to sync, 0327): its devices reached again, as coming back
+   * does, and waited on until it has taken their work and they its (PeerNode.settle), or `within` ms have gone. Going
+   * away again is the caller's (suspend), unless the app has come back meanwhile.
+   */
+  async round(within: number): Promise<{ met: number; settled: boolean; ms: number }> {
+    const started = Date.now();
+    await this.resume();
+    const node = this.peers?.node;
+    if (!node) return { met: 0, settled: false, ms: 0 };
+    const r = await node.settle(started + within).catch(() => ({ met: 0, settled: false }));
+    return { met: r.met, settled: r.settled, ms: Date.now() - started };
   }
 
   /** A path changed on the disk: committed once it settles. */

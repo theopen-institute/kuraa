@@ -53,6 +53,9 @@ import { covers, type PresenceUser } from '@kuraa-writer/session/server';
 import type { Host, RoomView } from '../host.js';
 import { first, holderAmong, readView, together, VIEW_MOST, type View } from './leadership.js';
 import { commitSigner } from '../signing.js';
+import { roomLeadText, roomPassText } from '@kuraa-writer/kernel/signed';
+import { sign } from './records.js';
+import { verifyHex } from './keyKinds.js';
 import { ROOM_PROTOCOL, type PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 
@@ -86,9 +89,10 @@ type RoomMessage =
   /** The views held, to a device just come into the session. */
   | { type: 'room'; op: 'views'; key: string; session: string; views: { device: string; seq: number; sees: string[]; holds: boolean }[] }
   /** The lead handed on, by its holder (`from`) to one it names (`to`), on the commit the room holds (`base`, `at`). */
-  | { type: 'room'; op: 'lead'; key: string; session: string; id: string; from: string; to: string; base?: string | null; at?: Bytes }
-  /** The holder (`over`) found to write nothing, by the one next (`to`), which asks for the lead (0246). */
-  | { type: 'room'; op: 'pass'; key: string; session: string; id: string; over: string; to: string };
+  /** Signed by `from` (`sig`, roomLeadText), so it is taken as `from`'s however far it is passed on (0613 L15). */
+  | { type: 'room'; op: 'lead'; key: string; session: string; id: string; from: string; to: string; base?: string | null; at?: Bytes; sig?: string }
+  /** The holder (`over`) found to write nothing, by the one next (`to`), which asks for the lead (0246); signed by `to` (roomPassText). */
+  | { type: 'room'; op: 'pass'; key: string; session: string; id: string; over: string; to: string; sig?: string };
 
 /** What a device has said of a room it has open. */
 interface Said {
@@ -197,6 +201,24 @@ const EMPTY = new Uint8Array();
 
 /** What a device said its room's state vector was as it held a commit (0246): null if it said none (one of an earlier version), as before. */
 const atOf = (v: unknown): Uint8Array | null => (v instanceof Uint8Array && v.length ? v : null);
+
+/** What a lead handed on is signed as (roomLeadText): its base and how far the room held it, as the message says them. */
+const leadText = (session: string, id: string, from: string, to: string, base: string | null, at: Uint8Array | null): Buffer =>
+  Buffer.from(roomLeadText(session, id, from, to, base ?? '', base && at ? Buffer.from(at).toString('hex') : ''));
+
+/**
+ * Whether a lead or a pass is the word of the device it names as its sender (0613 L15): heard from that device itself,
+ * or signed by it. Neither is otherwise taken: any writer in the session could say another device handed it the lead.
+ */
+function saidBy(link: PeerLink, device: string, sig: unknown, text: () => Buffer): boolean {
+  if (device === link.key) return true;
+  if (typeof sig !== 'string') return false;
+  try {
+    return verifyHex(device, text(), sig);
+  } catch {
+    return false;
+  }
+}
 
 /** What the relay is told an edit came through (applyPeerUpdate's `peer`): the device passing it on, and the one it was made on. */
 const through = (link: string, origin: string) => (origin === link ? link : `${link}>${origin}`);
@@ -555,7 +577,8 @@ export class Rooms {
     if (next === this.node.myKey) {
       const id = randomBytes(8).toString('hex');
       this.firstSeen(`pass:${id}`);
-      for (const link of this.peersIn(room)) this.send(link, { type: 'room', op: 'pass', key, session: room.session, id, over: holder, to: this.node.myKey });
+      const sig = sign(Buffer.from(roomPassText(room.session, id, holder, this.node.myKey)), this.node.key);
+      for (const link of this.peersIn(room)) this.send(link, { type: 'room', op: 'pass', key, session: room.session, id, over: holder, to: this.node.myKey, sig });
       if (l.passing) clearTimeout(l.passing);
       l.passing = setTimeout(() => {
         l.passing = null;
@@ -822,7 +845,8 @@ export class Rooms {
     const id = randomBytes(8).toString('hex');
     this.firstSeen(`lead:${id}`);
     this.log(`${path}: handing the lead of its session on to ${to.slice(0, 8)}`);
-    for (const link of this.peersInSession(key, l.session)) this.send(link, { type: 'room', op: 'lead', key, session: l.session, id, from: this.node.myKey, to, base, ...(base && at ? { at } : {}) });
+    const sig = sign(leadText(l.session, id, this.node.myKey, to, base, at), this.node.key);
+    for (const link of this.peersInSession(key, l.session)) this.send(link, { type: 'room', op: 'lead', key, session: l.session, id, from: this.node.myKey, to, base, ...(base && at ? { at } : {}), sig });
   }
 
   /** The room's text was committed here, or a commit brought into it: the others are told (and pass it on through the session). */
@@ -1071,7 +1095,13 @@ export class Rooms {
         if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path)) return;
         const over = deviceKey(m.over);
         const to = deviceKey(m.to);
-        if (typeof m.id !== 'string' || m.id.length > 64 || !over || !to || !this.firstSeen(`pass:${m.id}`)) return;
+        if (typeof m.id !== 'string' || m.id.length > 64 || !over || !to) return;
+        // Only the asker's own word: from it, or signed by it (0613 L15).
+        if (!saidBy(link, to, m.sig, () => Buffer.from(roomPassText(m.session, m.id, over, to)))) {
+          this.log(`${room.path}: a pass for ${to.slice(0, 8)} not signed by it, from ${link.remote}: not taken`);
+          return;
+        }
+        if (!this.firstSeen(`pass:${m.id}`)) return;
         for (const other of this.peersIn(room)) if (other !== link) this.send(other, m);
         const l = this.localOf(m.key);
         if (l.session !== room.session || over !== this.node.myKey || !room.leading || l.yielding) return;
@@ -1087,7 +1117,13 @@ export class Rooms {
         if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path)) return;
         const from = deviceKey(m.from);
         const to = deviceKey(m.to);
-        if (typeof m.id !== 'string' || m.id.length > 64 || !from || !to || !this.firstSeen(`lead:${m.id}`)) return;
+        if (typeof m.id !== 'string' || m.id.length > 64 || !from || !to) return;
+        // Only the holder's own word: from it, or signed by it, however far passed on (0613 L15).
+        if (!saidBy(link, from, m.sig, () => leadText(m.session, m.id, from, to, commitId(m.base), atOf(m.at)))) {
+          this.log(`${room.path}: a lead said to be handed on by ${from.slice(0, 8)}, not signed by it, from ${link.remote}: not taken`);
+          return;
+        }
+        if (!this.firstSeen(`lead:${m.id}`)) return;
         for (const other of this.peersIn(room)) if (other !== link && other.key !== from) this.send(other, m);
         const l = this.localOf(m.key);
         if (l.session !== room.session) return;

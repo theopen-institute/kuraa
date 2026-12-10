@@ -315,7 +315,14 @@ export class ThreadedRepository {
   private call(method: string, args: unknown[]): Promise<unknown> {
     const long = LONG.has(method) && this.own !== null;
     if (long) threads.long.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own!.env, program: this.program !== null });
-    return (long ? threads.long : threads.every).call(this.handle, method, args, (v) => this.wrap(v));
+    const done = (long ? threads.long : threads.every).call(this.handle, method, args, (v) => this.wrap(v));
+    // Packs housekeeping took away on the long calls' thread are let go of on the other too, which holds them open
+    // till its next reopening, some 5,000 calls on (0613 L21).
+    if (!long || method !== 'tidy') return done;
+    return done.then(async (gone) => {
+      if (gone) await threads.every.call(this.handle, 'letGo', [], (v) => v).catch(() => undefined);
+      return gone;
+    });
   }
 
   /** A worker's repositories and quarantines, as the host's. */
@@ -379,7 +386,10 @@ export function longOnThread(repo: LibgitRepository, env: Record<string, string>
         if (longFailed) return here(...args);
         try {
           threads.long.open(opened);
-          return await threads.long.call(h, key, args, (v) => v);
+          const done = await threads.long.call(h, key, args, (v) => v);
+          // Packs housekeeping took away there, let go of here too (0613 L21).
+          if (key === 'tidy' && done) await target.letGo();
+          return done;
         } catch (e) {
           // libgit2's failure, said by the worker, is the call's; the worker's own (it did not start, or stopped) is
           // the thread's: made here, then and from then on.

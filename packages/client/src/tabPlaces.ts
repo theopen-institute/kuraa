@@ -202,6 +202,10 @@ export function useTabPlaces(ctx: TabPlacesContext) {
    * active pane's, else the first in reading order; shown in the next one's panes as they are read, with where you were.
    */
   function leaveLayout(carry?: (t: L.Tab) => boolean) {
+    // Where you were in each open document, kept now and written under this workspace's key, as followRename does:
+    // once the panes are gone, a place told late would land in the next workspace's places, and be pruned there.
+    ctx.keepPlaces();
+    savePlaces();
     const l = layout.value;
     const shown = carry ? [l.active, ...L.groupOrder(l)].map((g) => L.shownTab(l.groups[g])).find((t) => t && carry(t)) : null;
     const place = shown ? tabPlaces.get(placeKey(shown.id, shown)) : undefined;

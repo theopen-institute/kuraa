@@ -9,10 +9,11 @@
 // first showed.
 
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ORDER_FILE, orderedFolder, orderFileOf, parseOrder } from '@kuraa-writer/feature-kit';
 import { NotAllowed } from './errors.js';
+import { writeAtomic } from './files.js';
 
 // The file's name and how it is read are the contract's (0126), for components to read it as the core does.
 export { ORDER_FILE, orderedFolder, orderFileOf, parseOrder };
@@ -163,7 +164,7 @@ export async function writeOrders(host: OrderHost, orders: ReadonlyMap<string, r
         await rm(abs, { force: true });
       } else {
         await mkdir(dirname(abs), { recursive: true });
-        await writeFile(abs, f.text);
+        await writeAtomic(abs, f.text);
       }
       const space = spaces.get(f.path);
       if (space && f.text !== null) commit = (await host.commitIntoSpace(space, [f.path], message)) ?? commit;

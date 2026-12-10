@@ -166,19 +166,27 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
 });
 const toolBusy = (t: ToolInfo) => t.state === 'downloading' || t.state === 'adding' || t.state === 'removing';
+/** The tools asked for last: an answer to an earlier asking (another workspace's host's, or overtaken) is not taken. */
+let toolsAsked = 0;
 /** How the tools stand; followed while one is being downloaded or removed. */
 async function loadTools() {
   clearTimeout(timer);
+  const n = ++toolsAsked;
   toolError.value = null;
   // The tools are the open workspace's host's too: none to ask with no workspace open.
   if (!props.workspaceName) {
     tools.value = null;
     return;
   }
+  const api = props.api;
   try {
-    tools.value = await props.api.tools();
-    if (!gone && tools.value.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
+    const now = await api.tools();
+    if (gone || n !== toolsAsked || api !== props.api) return;
+    tools.value = now;
+    clearTimeout(timer);
+    if (now.tools.some(toolBusy)) timer = setTimeout(() => void loadTools(), 700);
   } catch (e) {
+    if (gone || n !== toolsAsked || api !== props.api) return;
     toolError.value = e;
   }
 }

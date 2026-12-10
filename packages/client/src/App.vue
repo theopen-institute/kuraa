@@ -46,7 +46,7 @@ import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
 import { useSettingsWindow } from './settingsWindow.js';
-import { useListedFiles } from './listedFiles.js';
+import { byPath, useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useYou, type YouKey } from './you.js';
@@ -197,6 +197,8 @@ const importElsewhere = computed(() => {
 const awayName = ref<string | null>(null);
 watch(hubApi, (h) => {
   void h.people().then((p) => {
+    // An answer from the hub asked before another was: not this one's.
+    if (h !== hubApi.value) return;
     // The window's person, not another signed in beside them (0479).
     const me = p?.people.find((x) => x.folder === p.signedIn);
     awayName.value = me?.name && !me.keys ? me.name : null;
@@ -216,6 +218,8 @@ watch(() => [settings.value.name, ready.value] as const, ([name, isReady]) => {
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
 const files = shallowRef<TreeFile[]>([]);
+/** The same, by path: every lookup of a file by its path (0613 2H: components ask per row). */
+const fileByPath = computed(() => byPath(files.value));
 /** Folders with permissions of their own, for the file list to mark (0069). */
 const folderMarks = shallowRef<{ path: string; readers?: string; writers?: string }[]>([]);
 /** Folders' orders, as people arranged them (0093), by folder ('' the top). */
@@ -264,7 +268,7 @@ watch(() => docs.tick(layout.value.active), () => {
 /** A file's permissions, open (0066, 0067): its path, and what it is called. */
 const permissionsFor = shallowRef<{ path: string; name: string } | null>(null);
 function openPermissions(p: string) {
-  const f = files.value.find((x) => x.path === p);
+  const f = fileByPath.value.get(p);
   const name = p === '' ? S.permissions.everything : p.endsWith('/') ? p.slice(0, -1).split('/').pop()! : (f && 'title' in f && f.title) || p.slice(p.lastIndexOf('/') + 1);
   permissionsFor.value = { path: p, name };
 }
@@ -457,7 +461,7 @@ const fh = useFeatureHost({
   marksChanged: () => void marksAsked.value++,
   // A file's type (0123): as the file list says it, else as its name says it, among the types the host has on.
   typeOf: (p) => {
-    const id = files.value.find((f) => f.path === p)?.type;
+    const id = fileByPath.value.get(p)?.type;
     return id !== undefined ? (id ? registry.value.get(id) : undefined) : hostRegistry.value.resolve(p);
   },
 });
@@ -582,7 +586,7 @@ const navApp: NavigationApp = {
   open: (p, how) => {
     // At a phone's width (0294) the drawer goes, the file already shown or not.
     if (navDrawer.value) setNavHidden(true);
-    if (files.value.some((f) => f.path === p)) select(p, { in: how?.in });
+    if (fileByPath.value.has(p)) select(p, { in: how?.in });
     else void refreshTree().then(() => select(p, { in: how?.in }));
   },
   openConflicts: (p) => showConflicts(p),
@@ -635,7 +639,7 @@ onBeforeUnmount(stopDrawerSwipe);
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {
   // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first.
-  if (!files.value.some((f) => f.path === p)) await refreshTree();
+  if (!fileByPath.value.has(p)) await refreshTree();
   if (p !== path.value || (how && how !== 'here')) select(p, { in: how });
   else view(null);
   // Shown once it is open (held by the shell until then); in a file shown as it is (0511: a PDF), once its view offers
@@ -797,7 +801,7 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
       current: () => chosen.value,
       whose: (o) => hubApi.value.whose(o),
       openIn,
-      exists: (p) => files.value.some((f) => f.path === p),
+      exists: (p) => fileByPath.value.has(p),
       // By its id (0182), as a `doc:` link in a document is followed: the Links component's, where it is on.
       openDocument: (id) => fh.openLink(`doc:${id}`, null),
       openSettings: (place) => openSettingsAt(place),
@@ -805,7 +809,13 @@ const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
         await api.value.createFile(p, content);
         await refreshTree();
       },
+      paths: () => files.value.map((f) => f.path),
       newExtension: () => fileTypeChoices(registry.value).find((c) => c.isDefault)?.extension ?? '.md',
+      titled: (text, title) => {
+        const kind = fileTypeChoices(registry.value).find((c) => c.isDefault);
+        const header = kind ? registry.value.get(kind.id)?.header?.title : undefined;
+        return header ? header.write(text, title) : text;
+      },
       appendToFile: (p, text) => api.value.appendToFile(p, text, { name: settings.value.name, email: settings.value.email }),
       commands: () => fh.commands.value,
       run: (c) => fh.runCommand(c),
@@ -1132,7 +1142,7 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
 // 0178) (renames.ts).
 const { renaming, settleCutOff, followGone, filesApi } = useRenames({
   api,
-  files,
+  fileByPath,
   layout,
   refreshTree: () => refreshTree(),
   followRename: (from, to, skip) => followRename(from, to, skip),
@@ -1147,7 +1157,7 @@ const rooms = useRooms({
   settings: () => settings.value,
   // A file's type as the whole list says it, not only the files it shows: a document's own files (0109) and the app's
   // (`.kuraa-notes.md`) open in an editor inside a component's view (the inspector's notes, 0210), held by no pane.
-  typeOf: (p) => typeAt(p) ?? registry.value.get(files.value.find((f) => f.path === p)?.type ?? ''),
+  typeOf: (p) => typeAt(p) ?? registry.value.get(fileByPath.value.get(p)?.type ?? ''),
   run: () => workspace.value?.run ?? null,
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
@@ -1184,7 +1194,7 @@ function openLink(href: string, from: string | null = path.value) {
   // A place in this document (#a-heading): it is open already.
   if (href.startsWith('#')) return;
   const target = from ? workspacePath(from, href) : null;
-  if (target && files.value.some((f) => f.path === target)) select(target);
+  if (target && fileByPath.value.has(target)) select(target);
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }
 
@@ -1293,6 +1303,7 @@ watch(() => api.value.baseUrl, () => {
 // and the window's title (listedFiles.ts).
 const { liveTitles, setLiveTitle, setLiveIcon, setLiveConflicts, shownFiles, treeFiles, fileAt, nameOf, fileName } = useListedFiles({
   files,
+  fileByPath,
   path,
   drafts,
   workspace,
@@ -1308,7 +1319,7 @@ const { shownAt, shownMountOf, revealMatch, shownView } = useShownFiles({
   shownTypes,
   views: () => allViews.value,
   fileAt,
-  files: () => files.value,
+  fileByPath: () => fileByPath.value,
   nameOf,
   person,
   placeOf: (tab) => tabPlace(tab)?.shown,
@@ -1424,6 +1435,7 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   layout,
   tabOf,
   files,
+  fileByPath,
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
   letGoOfCarried: (p) => rooms.letGoOfCarried(p),

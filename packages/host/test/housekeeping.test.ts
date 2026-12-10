@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
 import { gather, indexIds, looseIds, packsIn } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
+import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
 
@@ -102,6 +103,42 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     git(dir, 'fsck', '--full', '--strict', '--no-dangling');
     // Read through libgit2 after its packs went: opened again.
     expect(await repo.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', 'HEAD~2'));
+  });
+
+  it('says whether packs were taken away, by itself or by the git program, and is opened again then (0613 L21)', async () => {
+    const { dir, objects, repo } = repository();
+    git(dir, 'repack', '-q', '-a', '-d');
+    for (let i = 0; i < 3; i++) {
+      writeFileSync(join(dir, `more-${i}.md`), `More ${i}\n`);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `More ${i}`);
+      git(dir, 'repack', '-q', '-d');
+    }
+    expect(await repo.commitAt('HEAD')).toBe(git(dir, 'rev-parse', 'HEAD'));
+    // Not due: none taken away.
+    expect(await repo.tidy()).toBe(false);
+    git(dir, 'config', 'gc.autoPackLimit', '2');
+    expect(await repo.tidy()).toBe(true);
+    expect(packsIn(objects).length).toBeLessThan(4);
+    expect(await repo.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', 'HEAD~2'));
+    // By git's own housekeeping, where there is the program (gc --auto, in the foreground here).
+    for (let i = 0; i < 3; i++) {
+      writeFileSync(join(dir, `again-${i}.md`), `Again ${i}\n`);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-q', '-m', `Again ${i}`);
+      git(dir, 'repack', '-q', '-d');
+    }
+    git(dir, 'config', 'gc.autoDetach', 'false');
+    // (gc.auto 0 turns gc --auto off whole, its pack limit too.)
+    git(dir, 'config', 'gc.auto', '100000');
+    const withProgram = new LibgitRepository(lg!, dir, {}, GitProgram.at(dir));
+    opened.push(withProgram);
+    expect(await withProgram.commitAt('HEAD')).toBe(git(dir, 'rev-parse', 'HEAD'));
+    git(dir, 'config', 'gc.autoPackLimit', '0');
+    expect(await withProgram.tidy()).toBe(false);
+    git(dir, 'config', 'gc.autoPackLimit', '2');
+    expect(await withProgram.tidy()).toBe(true);
+    expect(await withProgram.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', 'HEAD~2'));
   });
 
   it('leaves an object it cannot read where it is, and packs the rest', async () => {

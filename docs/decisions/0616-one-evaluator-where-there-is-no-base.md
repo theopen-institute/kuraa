@@ -5,7 +5,9 @@
 > [0504](0504-the-policy-settled.md) step 3: "until a device has the base's order, its policy is worked out as before").
 > No `PROTOCOL` bump and no rules version: every device is updated together (0504).
 
-**Status: accepted; built.**
+**Status: accepted; built.** Its cost where there is no base (below, *What it does not settle*) was put to the
+owner with two alternatives (a guard for that case alone, or keeping 0078's evaluator); the owner (2026-12-10): *"do A"*,
+this record as built.
 
 ## What was there
 

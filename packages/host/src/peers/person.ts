@@ -537,9 +537,12 @@ async function personBody(file: string, p: Person, before: Kept | null): Promise
 }
 
 /** The identity written beside its file and renamed over it (0453, M5): the only copy of its key is never half written. */
-async function write(file: string, p: Person): Promise<void> {
+async function write(file: string, given: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const before = await keptAt(file);
+  // A key in hand only for this request (a line pasted, or lent by the server keeping the identity, 0611), which this
+  // device did not keep before: never written, here or in the key store, whatever act writes the person meanwhile.
+  const p = given.secretKey && lentOnly(given, before) ? { ...given, secretKey: null } : given;
   const { body, stored } = await personBody(file, p, before);
   // Beside it, flushed, then renamed over it (0473, L1: writeAtomic), so neither a crash nor a power cut leaves it
   // half written or empty.
@@ -553,6 +556,15 @@ async function write(file: string, p: Person): Promise<void> {
     remember({ publicKey: p.publicKey, secretKey: p.secretKey });
     await vouchOwn(p, file);
   }
+}
+
+/** Whether `p`'s key is in hand only as pasted or lent for this request: not in the file, memory or key store before. */
+function lentOnly(p: Person, before: Kept | null): boolean {
+  const pub = p.publicKey.toString('hex');
+  if (!pastedNow.getStore()?.some((k) => k.publicKey.toString('hex') === pub)) return false;
+  if (keyFromSecret(before?.secretKey)?.publicKey.toString('hex') === pub || heldHere.has(pub)) return false;
+  const named = before?.keyStore;
+  return !(typeof named === 'string' && (named === `identity/${pub}` || named.endsWith(`/identity/${pub}`)));
 }
 
 /** Made only where no identity is kept (createOnly), its secret half kept first where it is kept (personBody): false, and that undone, where one was. */

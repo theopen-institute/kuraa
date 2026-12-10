@@ -11,7 +11,7 @@
 // folder may give its documents no titles: they run on, a separator between.
 // A folder with text of its own (0147) is headed by its text's title, its text
 // first under it, its own headings one level down.
-import { arranged, byShownName, draftNames, type FolderTexts } from '@kuraa-writer/feature-kit/workspace';
+import { arranged, byShownName, draftNames, inAppFolder, isAppPath, KEEP_FILE, type FolderTexts } from '@kuraa-writer/feature-kit/workspace';
 
 /** A file in the workspace as the tree knows it. */
 export interface CompileEntry {
@@ -33,7 +33,7 @@ export type BookItem =
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 /** The app's own files (a folder's order, a component's), and git's placeholder: not in a book. */
-const hidden = (name: string) => name.startsWith('.kuraa-') || name === '.gitkeep';
+const hidden = (path: string) => isAppPath(path) || nameOf(path) === KEEP_FILE;
 
 /**
  * A folder's book ('' the top level): its folders and documents in the order
@@ -57,7 +57,7 @@ export function bookItems(folder: string, entries: readonly CompileEntry[], orde
       const rest = e.path.slice(prefix.length);
       const slash = rest.indexOf('/');
       if (slash >= 0) folders.add(rest.slice(0, slash));
-      else if (!hidden(rest)) files.push(e);
+      else if (!hidden(e.path)) files.push(e);
     }
     // A folder's own text (0147): first in it, not among what is arranged in it.
     const textName = dir ? texts(dir, [...folders, ...files.map((f) => nameOf(f.path))]) : null;
@@ -77,7 +77,7 @@ export function bookItems(folder: string, entries: readonly CompileEntry[], orde
     );
     return [...own, ...shown.flatMap((c): BookItem[] => {
       const path = prefix + c.name;
-      if (left(path) || (c.folder && (c.name === '.kuraa' || c.name === '.git'))) return [];
+      if (left(path) || (c.folder && (inAppFolder(path) || c.name === '.git'))) return [];
       if (!c.folder) return c.book ? [{ kind: 'document', path, level }] : [];
       const headed = !noHeading.includes(path);
       const inside = walk(path, headed ? level + 1 : level);

@@ -12,6 +12,7 @@ import NoiseSecretStream from '@hyperswarm/secret-stream';
 import type { SwarmConnection } from 'hyperswarm';
 import { PolicyBase, oddIndexers, type BaseEntry, type MembersRule } from '../src/peers/policyBase.js';
 import { PeerLink, type ControlMessage } from '../src/peers/link.js';
+import { BaseKeeper } from '../src/peers/baseKeeper.js';
 
 const SECRET = 'the workspace secret, as step 3 will give it';
 const dirs: string[] = [];
@@ -290,5 +291,29 @@ describe('a base over a link (0504)', () => {
     got = next(la);
     lb.send({ type: 'refs' });
     expect(await got).toEqual({ type: 'refs' });
+  });
+});
+
+// 0613 L14: a record whose append to the base failed was marked appended all the same, and never tried again while
+// the base stayed open.
+describe('a record appended to the base by the host (BaseKeeper)', () => {
+  it('is tried again after an append that failed', async () => {
+    const keeper = new BaseKeeper({} as never);
+    let calls = 0;
+    const base = {
+      append: async () => {
+        calls++;
+        if (calls === 1) throw new Error('the disk is full');
+      },
+    };
+    const k = keeper as unknown as { base: unknown; append(r: unknown): Promise<void> };
+    k.base = base;
+    const r = { kind: 'signs', sig: 'ab'.repeat(32) };
+    await expect(k.append(r)).rejects.toThrow('the disk is full');
+    await k.append(r);
+    expect(calls).toBe(2);
+    // Appended now: not again until the order shows it (or the base is opened anew).
+    await k.append(r);
+    expect(calls).toBe(2);
   });
 });

@@ -18,9 +18,9 @@ export interface ShownFilesContext {
   shownTypes: ComputedRef<ShownType[]>;
   /** Each type's view, by its id. */
   views: () => Record<string, FormatView>;
-  /** A file of the list, as shown, by path; and every file the host has, a document's own among them. */
+  /** A file of the list, as shown, by path; and every file the host has, a document's own among them, by path. */
   fileAt: (p: string | null) => TreeFile | null;
-  files: () => TreeFile[];
+  fileByPath: () => ReadonlyMap<string, TreeFile>;
   /** What a file is called: its title, or its filename. */
   nameOf: (p: string) => string;
   /** Who is looking, as a type's service in the host is asked. */
@@ -75,7 +75,8 @@ export function useShownFiles(ctx: ShownFilesContext) {
   /** A file shown as it is (0198: a PDF), as the file list says it (a draft is a document's). */
   const shownAt = (p: string | null): ShownType | undefined => {
     // A document's own image too (0109, 0209), opened from the document: not in the list, but the host's.
-    const id = (ctx.fileAt(p) ?? (p ? ctx.files().find((f) => f.path === p && f.of) : undefined))?.type;
+    const listed = p ? ctx.fileByPath().get(p) : undefined;
+    const id = (ctx.fileAt(p) ?? (listed?.of ? listed : undefined))?.type;
     return id ? ctx.shownTypes.value.find((t) => t.id === id) : undefined;
   };
   /** How a shown file is drawn: its type's view, given the file's bytes from the host. Made once per file and type. */

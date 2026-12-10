@@ -8,6 +8,7 @@
     "./cli": "./src/cli.ts",
     "./early": "./src/libgitEarly.ts",
     "./notes": "./src/notes-host.ts",
+    "./json-lines": "./src/jsonLines.ts",
     "./shared-modules.json": "./shared-modules.json"
   },
   "dependencies": {

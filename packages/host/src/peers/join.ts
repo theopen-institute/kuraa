@@ -74,6 +74,34 @@ export interface JoinOptions {
   revokedFile?: string;
   /** Whose device this is, by their identity's file (PeerOptions.personFile, 0479). */
   personFile?: string;
+  /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
+  signal?: AbortSignal;
+}
+
+/** Why a join or copy given up on by its `signal` (a hub closing) ended. */
+export const STOPPED = 'Stopped: Kuraa is closing';
+
+/**
+ * A join or copy given up on as `signal` says (0613 M7): its node closed, which ends its links and the fetches on them,
+ * and `stop` told why. Gives what lets go of the signal once the join is over, however it ended.
+ */
+function stopOn(signal: AbortSignal | undefined, node: PeerNode, stop: (e: Error) => void): () => void {
+  if (!signal) return () => undefined;
+  const now = () => {
+    void node.close().catch(() => undefined);
+    stop(new Error(STOPPED));
+  };
+  if (signal.aborted) {
+    now();
+    return () => undefined;
+  }
+  signal.addEventListener('abort', now, { once: true });
+  return () => signal.removeEventListener('abort', now);
+}
+
+/** Stopped by its signal: said so, rather than as a copy that failed. */
+function stopIf(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw new Error(STOPPED);
 }
 
 /**
@@ -138,12 +166,19 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Every device that lets this one in, as it does (0518): the first copied from, the others kept in case its copy stops.
   const welcomes = new Arrivals<Source>();
   const welcomedBy = new Set<string>();
+  let letGo = () => undefined as void;
   const welcomed = new Promise<void>((resolveWelcome, reject) => {
     const timer = setTimeout(() => reject(new Error('Could not reach a device of the workspace: is one running, with syncing on?')), o.timeoutMs ?? 120_000);
     let done = false;
     // Turned away (a revoked, used or expired link): another device may still
     // let this one in, so wait a little for one before saying why.
     let refusal: NodeJS.Timeout | undefined;
+    letGo = stopOn(o.signal, node, (e) => {
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(refusal);
+      reject(e);
+    });
     node.events.refused = (_link, reason) => {
       if (done || refusal) return;
       const why = reason.replace(/^not paired with this device, and /, '').replace(/^not paired with this device$/, 'the link was not accepted');
@@ -181,6 +216,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       });
     };
   });
+  // Stopped while the node starts: said when it is waited for.
+  welcomed.catch(() => undefined);
   // While looking: whether a device has connected yet, and what is known of the network.
   const watch = setInterval(() => tell({ step: node.links.size ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork }), 500);
   let kept = false;
@@ -203,6 +240,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     // The first to let it in first (at the queue's head), then any other that did, then one connected, then one yet to.
     const next = async (ms: number) => (await welcomes.next(0)) ?? (await connected()) ?? (await welcomes.next(ms));
     const { branch, remote, from } = await copyFromAny(next, async ({ branch, remote, from, fromServer, device }) => {
+      stopIf(o.signal);
       tell({ step: 'copying', slowNetwork: node.slowNetwork, from });
       // How far, as git says it; in the log at each tenth of each of its stages, so a long copy is not silent.
       let logged = '';
@@ -215,7 +253,10 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
           log(`copying from ${from}: ${said}`);
         }
       };
-      if (!(await node.fetch(remote, { progress: copying }))) return `Could not copy the workspace from ${from}: the copy stopped (see the log for why)`;
+      if (!(await node.fetch(remote, { progress: copying }))) {
+        stopIf(o.signal);
+        return `Could not copy the workspace from ${from}: the copy stopped (see the log for why)`;
+      }
       // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
       // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
       if (fromServer) {
@@ -224,6 +265,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       }
       return null;
     }, { waitMs: ANOTHER_MS, log });
+    stopIf(o.signal);
     await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
     await node.identity.setJoinedLink(link);
     log(`joined: ${dir} on ${branch}, let in by ${from}`);
@@ -233,6 +275,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };
   } finally {
     clearInterval(watch);
+    letGo();
     if (!kept) await node.close();
   }
 }
@@ -375,6 +418,8 @@ export interface CopyOptions {
   revokedFile?: string;
   /** Whose device this is, by their identity's file (PeerOptions.personFile, 0479). */
   personFile?: string;
+  /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
+  signal?: AbortSignal;
 }
 
 /**
@@ -424,11 +469,16 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   // While waiting to be let in: whether one of them has connected yet, and what is known of the network.
   const watch = setInterval(() => tell({ step: node.links.size ? 'letting-in' : 'looking', slowNetwork: node.slowNetwork }), 500);
   let kept = false;
+  let letGo = () => undefined as void;
   try {
     tell({ step: 'looking', slowNetwork: false });
     const waiting = new Set(candidates.map((d) => d.key));
     const accepted = new Promise<{ remote: string; name: string }>((resolveAccepted, reject) => {
       const timer = setTimeout(() => reject(new Unreached(`Could not reach ${names} to copy the workspace from`)), o.timeoutMs ?? COPY_MS);
+      letGo = stopOn(o.signal, node, (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
       node.events.accepted = (link) => {
         if (!waiting.has(link.key) || !link.remote) return;
         clearTimeout(timer);
@@ -445,6 +495,8 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     // The fetch's deadline is not the wait's: a device that let this one in just within a short wait (0445) may
     // still be weighing its vouch, and is given the copy's whole time to serve git.
     const until = Date.now() + Math.max(o.timeoutMs ?? COPY_MS, COPY_MS);
+    // Stopped while the node starts: said when it is waited for.
+    accepted.catch(() => undefined);
     await node.start(false);
     const { remote, name: fromName } = await accepted;
     clearInterval(watch);
@@ -466,9 +518,11 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     // Its hello taken here is not this one's taken there: the other may still be weighing what shows this device is
     // its person's (its key, their vouch), and serves no git until then. Asked again, a while.
     for (let tries = 1; !(await node.fetch(remote, { progress: copying })); tries++) {
+      stopIf(o.signal);
       if (Date.now() > until || tries >= 30) throw new Error(`Could not copy the workspace from ${fromName}: the copy stopped (see the log for why)`);
       await new Promise((r) => setTimeout(r, 1000));
     }
+    stopIf(o.signal);
     await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);
     log(`copied: ${dir} on ${branch}, from ${fromName}`);
     kept = !!o.keep;
@@ -476,6 +530,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
     return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };
   } finally {
     clearInterval(watch);
+    letGo();
     if (!kept) await node.close();
   }
 }
@@ -508,6 +563,8 @@ export interface BackupCopyOptions {
   /** How long one fetch may take. Default 30 minutes: a first copy may be large. */
   timeoutMs?: number;
   log?: (m: string) => void;
+  /** Given up on once this says so (its hub closing, 0613 M7): before each backup is fetched from, and after. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -537,11 +594,13 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   const sync = syncGitOf(git, o.login);
   const why: string[] = [];
   for (const b of o.backups) {
+    stopIf(o.signal);
     const remote = b.name;
     await git.addRemote(remote, b.url);
     // The backup's (backups.ts): its host syncs with it, and takes the remote away with it.
     await git.setSetting(`remote.${remote}.kuraaonline`, 'true');
     const f = await sync.fetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`], { timeoutMs: o.timeoutMs ?? 30 * 60_000, ...(o.env ? { env: o.env } : {}) });
+    stopIf(o.signal);
     const tip = f.ok ? (await git.refs(`refs/remotes/${remote}/`)).find((r) => r.name === `refs/remotes/${remote}/${branch}`) : undefined;
     if (tip) {
       await git.checkoutBranch(branch, `refs/remotes/${remote}/${branch}`);

@@ -6,7 +6,7 @@
 // menu at the upper left, with none) call these. Where something is made or
 // moved, those showing files are told where (`reveal`), to open its folder.
 import { computed, ref, shallowRef, watch } from 'vue';
-import type { TypeRegistry } from '@kuraa-writer/kernel';
+import { inAppFolder, type TypeRegistry } from '@kuraa-writer/kernel';
 import type { FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
@@ -584,7 +584,7 @@ function foldersOf(files: readonly { path: string }[]): string[] {
   for (const f of files) {
     for (let p = folderOf(f.path); p && !all.has(p); p = folderOf(p)) all.add(p);
   }
-  return [...all].filter((p) => p !== '.kuraa' && !p.startsWith('.kuraa/'));
+  return [...all].filter((p) => !inAppFolder(p));
 }
 const folders = computed(() => foldersOf(props.files));
 const foldersIn = async (id: string) => foldersOf(await props.elsewhere!.files(id));

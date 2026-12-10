@@ -7,7 +7,7 @@ import type { HostFeatures } from './features.js';
 import type { Peers } from './peers/peers.js';
 import { POLICY_TRAILER } from './peers/gate.js';
 import type { Entry, Repository } from './repository.js';
-import { commitSigned, signCommitObject } from './signing.js';
+import { commitSigned, signCommitObject, stageAfter } from './signing.js';
 import type { GitState } from './git-state.js';
 import type { Spaces } from './spaces.js';
 import { ownWords, oneLine } from './messages.js';
@@ -108,7 +108,7 @@ export class Committer {
     const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
     // Syncing with other devices: signed, so they can tell whose it is (signing.ts).
     // Signed with this host's person's key if it keeps one, else its device's (0034).
-    if (this.host.peers) await commitSigned(this.host.git, paths, full, await this.host.peers.node.signingKey(), this.host.tmpDir);
+    if (this.host.peers) await commitSigned(this.host.git, paths, full, await this.host.peers.node.signingKey(), this.host.tmpDir, (m) => this.host.log(m));
     // Else from the index, as a tree (0136): `git commit` would run this computer's hooks and sign with
     // its key (one that fails or waits would stop every save), and look into a repository inside the workspace.
     else await this.commitFromIndex(paths, full);
@@ -145,7 +145,7 @@ export class Committer {
     const text = `${message.trimEnd()}\n`;
     const commit = await this.host.git.writeCommit({ tree, parents: head ? [head] : [], message: text });
     await this.host.git.setRef('HEAD', commit, { expect: head, reason: `commit: ${text.split('\n')[0]}` });
-    await this.host.git.stage(paths);
+    await stageAfter(this.host.git, paths, (m) => this.host.log(m));
   }
 
   /**

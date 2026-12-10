@@ -26,6 +26,7 @@ import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/r
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { lanTag, saidBy } from '../src/peers/lan.js';
 import { repositoryAt } from '../src/repositoryAt.js';
+import { roomLeadText } from '@kuraa-writer/kernel/signed';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -365,6 +366,67 @@ describe('the rooms a device says it has open', () => {
     expect(r.devicesWith(`${'x'.repeat(20_000)}.md`)).toEqual([]);
     expect(r.devicesWith('made-up/2.md')).toEqual([]);
   }, 20_000);
+});
+
+// 0613 L15: a room's `lead` and `pass` were taken from any writer as they said whom they came from, so a writer could
+// say the holder handed the lead to another, and the session had two holders. Now taken from that device itself, or
+// signed by it, however far passed on through the session (0246).
+describe('the lead of a room handed on', () => {
+  const KEY = 'main\0notes.md\0pandoc@1';
+  const SESSION = 'the-session';
+
+  function rooms() {
+    const me = crypto.keyPair();
+    const holder = crypto.keyPair();
+    const writer = crypto.keyPair();
+    const logs: string[] = [];
+    const room = { name: 'r', key: KEY, seed: 's', path: 'notes.md', branch: 'main', session: SESSION, leading: false };
+    const relay = { onUpdate: () => () => undefined, onAwareness: () => () => undefined, stateVector: () => null };
+    const host = {
+      sessionRelay: relay, roomView: () => room, liveRoom: () => room, liveRooms: () => [room], spaceOf: () => null, roomHolds: () => undefined,
+      leadingChanged: () => undefined, timings: { rejoinMs: 60_000, idleCommitMs: 60_000, dropMs: 60_000 }, log: (m: string) => logs.push(m),
+      features: { keepsRoomState: () => false, person: () => null }, roomContributors: () => [], addContributors: () => undefined, commitSoon: () => undefined,
+    };
+    const links = new Map<string, PeerLink>();
+    const link = (key: string) => {
+      const l = { key, accepted: true, closed: false, remote: key.slice(0, 4), hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
+      links.set(key, l);
+      return l;
+    };
+    const node = { links, ws: { id: WS }, myKey: hex(me), key: me, mayWrite: () => true, mayReadSpace: () => true, isOut: () => false, identity: { personOf: async () => null } };
+    const r = new Rooms(host as never, node as never);
+    // A writer of the session, linked to this device; the holder, not: what it says comes through the writer.
+    const through = link(hex(writer));
+    r.message(through, { type: 'room', op: 'open', key: KEY, seed: 's', session: SESSION, sv: new Uint8Array() });
+    const granted = () => !!(r as unknown as { local: Map<string, { granted: boolean }> }).local.get(KEY)?.granted;
+    return { r, me, holder, writer, through, logs, granted };
+  }
+
+  const leadText = (id: string, from: string, to: string) => Buffer.from(roomLeadText(SESSION, id, from, to, '', ''));
+
+  it('is not taken from a writer saying the holder handed it to this device', () => {
+    const { r, me, holder, writer, through, logs, granted } = rooms();
+    // Unsigned, and signed by the writer passing it on, not by the holder it names.
+    r.message(through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-1', from: hex(holder), to: hex(me) });
+    r.message(through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-2', from: hex(holder), to: hex(me), sig: sign(leadText('forged-2', hex(holder), hex(me)), writer) });
+    expect(granted()).toBe(false);
+    expect(logs.filter((m) => /not signed by it/.test(m))).toHaveLength(2);
+  });
+
+  it('is taken as the holder signed it, passed on by another device of the session', () => {
+    const { r, me, holder, through, logs, granted } = rooms();
+    r.message(through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'real', from: hex(holder), to: hex(me), sig: sign(leadText('real', hex(holder), hex(me)), holder) });
+    expect(granted()).toBe(true);
+    expect(logs.some((m) => /handed to this device/.test(m))).toBe(true);
+  });
+
+  it('is taken from the holder itself, signed or not (a device of the release before)', () => {
+    const { r, me, holder, granted } = rooms();
+    const direct = { key: hex(holder), accepted: true, closed: false, remote: 'hold', hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
+    r.message(direct, { type: 'room', op: 'open', key: KEY, seed: 's', session: SESSION, sv: new Uint8Array() });
+    r.message(direct, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'old', from: hex(holder), to: hex(me) });
+    expect(granted()).toBe(true);
+  });
 });
 
 describe('a stream between devices', () => {

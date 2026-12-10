@@ -249,7 +249,7 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
 /** The records who is who is worked out from, for the policy (with a server's join: its key no person's, 0112). */
 const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key', 'held', 'witness']);
 
-/** Who is who for the policy, as `list` says (Identity's evaluatePolicy asks the same of all the records). */
+/** Who is who for the policy, as `list` (the records before an operation in the order) says. */
 function contextOf(list: MemberRecord[], workspace: string, pin: string): PolicyContext {
   const w = whoOf(list, identitiesOf(list));
   return {

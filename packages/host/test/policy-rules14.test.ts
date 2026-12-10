@@ -2,7 +2,8 @@
 // own marks had in their past; marked only by a vouch, nothing at all. Its edits, and an admit, are not of it.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, evaluate, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { admittedGrantMessage, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { evaluate } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;

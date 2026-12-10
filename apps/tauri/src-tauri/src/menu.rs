@@ -335,15 +335,16 @@ fn popup_answer(id: Option<String>) {
     }
 }
 
-/// An item of a pop-up menu as the page says it (`{ id, label, disabled?, checked?, keys?, muted? }`).
+/// An item of a pop-up menu as the page's bridge gives it (`{ id, label, disabled?, checked?, accelerator?, muted? }`:
+/// the page's keys converted there, src/platform.ts, as the menu bar's are).
 struct PopupEntry {
     id: String,
     label: String,
     enabled: bool,
     /// None: not a check item.
     checked: Option<bool>,
-    /// The keys shown at its right (0394).
-    keys: Option<String>,
+    /// The keys shown at its right (0394), as the menus write them; one they cannot read is left out (Tauri's MenuItem).
+    accelerator: Option<String>,
     /// Its words in grey italics (popupMenus 1.2, 0496: a workspace of yours not on this device), where the system's
     /// menus can say so (a Mac's); plain elsewhere.
     muted: bool,
@@ -353,28 +354,6 @@ struct PopupEntry {
 /// limits.
 type PopupItem = Option<PopupEntry>;
 
-/// Keys as the page spells them (`Mod-1`, `Ctrl-Mod-1`) as the system's accelerator (`CmdOrCtrl+1`), shown at an
-/// item's right (0394); None where they are not keys of a letter or a number with modifiers it knows.
-fn accelerator(spec: &str) -> Option<String> {
-    let mut parts: Vec<&str> = spec.split('-').collect();
-    let key = parts.pop()?;
-    if key.chars().count() != 1 || !key.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return None;
-    }
-    let mut out = Vec::new();
-    for m in parts {
-        out.push(match m {
-            "Mod" => "CmdOrCtrl",
-            "Ctrl" => "Ctrl",
-            "Alt" => "Alt",
-            "Shift" => "Shift",
-            _ => return None,
-        });
-    }
-    let key = key.to_ascii_uppercase();
-    out.push(&key);
-    Some(out.join("+"))
-}
 fn popup_items(said: &Value) -> Vec<PopupItem> {
     let text = |v: &Value| v.as_str().filter(|s| !s.is_empty() && s.chars().count() <= LONGEST).map(String::from);
     said.as_array()
@@ -385,13 +364,12 @@ fn popup_items(said: &Value) -> Vec<PopupItem> {
             if i.is_null() {
                 return Some(None);
             }
-            let keys = i["keys"].as_str().and_then(accelerator);
             Some(Some(PopupEntry {
                 id: text(&i["id"])?,
                 label: text(&i["label"])?,
                 enabled: !i["disabled"].as_bool().unwrap_or(false),
                 checked: i["checked"].as_bool(),
-                keys,
+                accelerator: text(&i["accelerator"]),
                 muted: i["muted"].as_bool().unwrap_or(false),
             }))
         })
@@ -425,8 +403,8 @@ pub async fn popup(app: &AppHandle, window: tauri::Window, said: &Value) -> Resu
                 }
                 let id = format!("{POPUP_PREFIX}{}", i.id);
                 match i.checked {
-                    None => list.item(MenuItem::with_id(&app, id, &i.label, i.enabled, i.keys.as_deref())?),
-                    Some(checked) => list.item(CheckMenuItem::with_id(&app, id, &i.label, i.enabled, checked, i.keys.as_deref())?),
+                    None => list.item(MenuItem::with_id(&app, id, &i.label, i.enabled, i.accelerator.as_deref())?),
+                    Some(checked) => list.item(CheckMenuItem::with_id(&app, id, &i.label, i.enabled, checked, i.accelerator.as_deref())?),
                 };
             }
             #[cfg(target_os = "macos")]

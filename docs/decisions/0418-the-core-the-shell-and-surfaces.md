@@ -79,7 +79,8 @@ What the core holds as fundamentals today:
 The core may also hold **built-in elements** that are not fundamentals, because building them in was quicker. They
 follow §3. Today these are:
 
-- the services in the core: the workspace's search index, renders, linked documents, publications, references;
+- the services in the core: the workspace's search index, renders, downloads (a service of their own, out of the
+  runner: [0625](0625-downloads-a-service-of-their-own.md)), linked documents, publications, references;
 - most of the shell.
 
 What is a fundamental changes by record: one that moves something into the core or out of it says so.

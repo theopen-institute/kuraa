@@ -1,0 +1,64 @@
+// The host's downloads service (0625): what renderers, formats and features register into it, listed once each,
+// fetched and removed one at a time, and told as one changes.
+import { describe, expect, it, vi } from 'vitest';
+import type { Download } from '@kuraa-writer/host-kit';
+import { Downloads } from '../src/downloads.js';
+
+function download(id: string, label = id): Download & { finish: () => void } {
+  let here = false;
+  let finish = () => {};
+  return {
+    id, label, description: '', version: '1', downloadBytes: 5,
+    present: async () => (here ? { size: 5, at: '2026-12-10T00:00:00Z' } : null),
+    fetch: ({ progress }) => new Promise<void>((resolve) => {
+      progress('Halfway');
+      finish = () => {
+        here = true;
+        resolve();
+      };
+    }),
+    remove: async () => void (here = false),
+    finish: () => finish(),
+  };
+}
+
+describe('the downloads service', () => {
+  it('lists what its sources register, once each by id, with the component each is of', async () => {
+    const downloads = new Downloads(() => undefined);
+    const pandoc = download('svc-pandoc', 'pandoc');
+    downloads.register(() => [{ component: 'render-pandoc', download: pandoc }]);
+    const stop = downloads.register(() => [{ component: 'format-office', download: download('svc-office') }, { component: 'other', download: download('svc-pandoc', 'again') }]);
+    expect(downloads.list().map((d) => [d.component, d.download.id])).toEqual([['render-pandoc', 'svc-pandoc'], ['format-office', 'svc-office']]);
+    expect(await downloads.states()).toEqual([
+      expect.objectContaining({ id: 'svc-pandoc', label: 'pandoc', state: 'absent', component: 'render-pandoc', always: true }),
+      expect.objectContaining({ id: 'svc-office', component: 'format-office' }),
+    ]);
+    expect(downloads.offer('svc-pandoc')).toEqual({ tool: 'svc-pandoc', label: 'pandoc', downloadBytes: 5 });
+    stop();
+    expect(downloads.get('svc-office')).toBeUndefined();
+    expect(downloads.offer('svc-office')).toBeNull();
+    expect(downloads.fetch('svc-office')).toBeUndefined();
+  });
+
+  it('fetches one at a time, joining one under way, and tells its listeners as it goes', async () => {
+    const downloads = new Downloads(() => undefined);
+    const model = download('svc-model');
+    downloads.register(() => [{ component: 'voices', download: model }]);
+    const told = vi.fn();
+    const stop = downloads.onChanged(told);
+    const first = downloads.fetch('svc-model')!;
+    expect(downloads.fetch('svc-model')!.done).toBe(first.done);
+    expect(downloads.remove('svc-model')).toMatchObject({ ok: false, message: 'svc-model is being downloaded.' });
+    expect(await downloads.states()).toEqual([expect.objectContaining({ state: 'downloading', progress: 'Halfway' })]);
+    await vi.waitFor(() => expect(told).toHaveBeenCalled());
+    told.mockClear();
+    model.finish();
+    expect(await first.done).toMatchObject({ ok: true, message: 'svc-model is on this computer.' });
+    expect(await downloads.states()).toEqual([expect.objectContaining({ state: 'ready', size: 5 })]);
+    await vi.waitFor(() => expect(told).toHaveBeenCalled());
+    told.mockClear();
+    expect(await downloads.remove('svc-model')!.done).toMatchObject({ ok: true });
+    await vi.waitFor(() => expect(told).toHaveBeenCalled());
+    stop();
+  });
+});

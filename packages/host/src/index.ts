@@ -12,7 +12,7 @@ export { gitInUse, gitProgramFlag, gitWarning, repositoryAt, useGitProgram } fro
 export { lastResort, type LastResortOptions } from './lastresort.js';
 export { closest, findTopic, helpFor, helpWanted, parseOrExplain, startTip, type HelpTopic } from './cli-help.js';
 export { hostTopics } from './cli-topics.js';
-export { refuseDownloads } from './render-downloads.js';
+export { refuseDownloads } from './downloads.js';
 export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { runProviders, type RunProviders } from './run-providers.js';
@@ -85,6 +85,7 @@ export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } 
 export { isHexKey, isSignature } from './peers/shapes.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
+export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
 export { forSeat, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';

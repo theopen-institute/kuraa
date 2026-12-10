@@ -18,15 +18,13 @@
 //                      app, always (0300: V8 there runs no WebAssembly, and Bare has no WASI)
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomBytes } from 'node:crypto';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import pandocFeature from '@kuraa-writer/render-pandoc';
 import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
-import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa-writer/host';
+import { deviceEntry, DevicePeople, FIRST, gitProgramFlag, keepConsole, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
@@ -53,97 +51,38 @@ const ROUND_MS = 25_000;
 /** Of a round's time, what is kept for saving and letting go at its end (0323's suspends took well under this). */
 const SAVE_MS = 5_000;
 
-/** Whether a port is free on loopback now. */
-function free(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const probe = createServer();
-    probe.once('error', () => resolve(false));
-    probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
-  });
-}
-
-/**
- * Someone signed in beside the window's person (0479, step 6): their hub's port and access code kept in their data, as
- * the app's are its own, so their page keeps what it keeps by its address from one start to the next. Their port taken
- * meanwhile, any.
- */
-async function besideAddress(data: string): Promise<{ port: number; token: string }> {
-  let kept: { port?: unknown; token?: unknown } = {};
-  try {
-    kept = JSON.parse(readFileSync(join(data, 'hub-address.json'), 'utf8')) as typeof kept;
-  } catch {
-    // None yet: their first start beside the others.
-  }
-  const token = typeof kept.token === 'string' && kept.token.length >= 16 ? kept.token : randomBytes(18).toString('base64url');
-  const port = typeof kept.port === 'number' && Number.isInteger(kept.port) && kept.port > 1024 && kept.port < 65_536 && (await free(kept.port)) ? kept.port : 0;
-  return { port, token };
-}
-
-/** Their hub's address kept for the next start (besideAddress). */
-function keepAddress(data: string, url: string, token: string): void {
-  try {
-    mkdirSync(data, { recursive: true });
-    writeFileSync(join(data, 'hub-address.json'), `${JSON.stringify({ port: Number(new URL(url).port), token })}\n`);
-  } catch {
-    // Kept or not, the hub runs; their page is a new one next time.
-  }
-}
-
 /** A line to the app: a JSON object (where the page is, why it failed, a line of its log, that it is suspended). */
-function tell(o: Record<string, unknown>): void {
+function tell(o: object): void {
   ipc?.write(Buffer.from(`${JSON.stringify(o)}\n`));
 }
 
-/** Whatever it is given, as a line of text (console's arguments). */
-function line(args: unknown[]): string {
-  return args.map((a) => {
-    if (typeof a === 'string') return a;
-    if (a instanceof Error) return a.stack ?? a.message;
-    try {
-      return JSON.stringify(a) ?? String(a);
-    } catch {
-      return String(a);
-    }
-  }).join(' ');
-}
-
-// What the host and everything in it say on the console, to the app too, which logs it where Console.app and Xcode see
-// it (an app's worklet has no console anyone sees): its own log lines (say, below) and every library's.
-if (ipc) {
-  for (const level of ['log', 'info', 'warn', 'error', 'debug'] as const) {
-    const was = console[level].bind(console);
-    console[level] = (...args: unknown[]) => {
-      was(...args);
-      try {
-        tell({ log: line(args), level });
-      } catch {
-        // The channel closed: the app is ending.
-      }
-    };
-  }
-}
-
-/** What the device saves (0389): the app tells the device's facts, from before the hub starts. */
-const budget = new DeviceBudget();
-
-/** What the device says of its memory (0401): the app tells it when the system warns that memory is short. */
-const memory = new DeviceMemory();
+// What the host and everything in it say on the console (its own log lines, `say` below, and every library's): in its
+// log in the app's folder (deviceEntry.ts's keepConsole, put aside once large), and to the app, which logs it where
+// Console.app and Xcode see it (an app's worklet has no console anyone sees).
+keepConsole({
+  ...(env.KURAA_APP_DIR ? { file: join(env.KURAA_APP_DIR, 'host.log') } : {}),
+  ...(ipc ? { also: (log: string, level: string) => tell({ log, level }) } : {}),
+});
 
 /**
- * What the app offers its host of the platform (0391), as it said starting the worklet (KURAA_PLATFORM): each call a
- * line to the app (`{ call, service, method, args }`), answered on a line of its own (`{ answer, ok }`). None outside an
- * app.
+ * The device's hubs, with what they share (deviceEntry.ts): what the device saves (0389), its memory (0401), and what
+ * the app offers its host of the platform (0391), as it said starting the worklet (KURAA_PLATFORM), each call a line to
+ * the app (`{ call, service, method, args }`), answered on a line of its own (`{ answer, ok }`); none outside an app.
+ * Made in `main`, once the app's folder is known.
  */
-const fromApp = appPlatform(ipc ? env.KURAA_PLATFORM : undefined, (call) => tell({ ...call }));
+let entry: DeviceEntry | null = null;
+/** What the app says before then: the device's facts, from before the hub starts. */
+const early: unknown[] = [];
 
 /**
  * What the app says, a JSON object a line: `{ device }`, the device's facts; `{ memory }`, memory short (0401);
  * `{ answer }`, its answer to a call.
  */
 function heard(o: unknown): void {
-  if (o && typeof o === 'object' && 'device' in o) budget.setFacts((o as { device: unknown }).device);
-  else if (o && typeof o === 'object' && 'memory' in o) memory.short((o as { memory: unknown }).memory);
-  else fromApp.answered(o);
+  if (!entry) return void early.push(o);
+  if (o && typeof o === 'object' && 'device' in o) entry.budget.setFacts((o as { device: unknown }).device);
+  else if (o && typeof o === 'object' && 'memory' in o) entry.memory.short((o as { memory: unknown }).memory);
+  else entry.platform.answered(o);
 }
 
 if (ipc?.on) ipc.on('data', jsonLines(heard));
@@ -160,16 +99,8 @@ async function main(): Promise<void> {
   const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'));
   env.KURAA_DHT_NODES ??= join(app, 'dht-nodes.json');
   env.KURAA_RELAY_KEY ??= join(app, 'relay.json');
-  // What it says, to its log in the app's folder too: an app's worklet has no console anyone sees.
-  const logFile = join(app, 'host.log');
-  const say = (m: string) => {
-    console.log(`[kuraa] ${m}`);
-    try {
-      appendFileSync(logFile, `${new Date().toISOString()} ${m}\n`);
-    } catch {
-      // Its log is no reason to stop.
-    }
-  };
+  // What it says, to its log in the app's folder too (keepConsole, above): an app's worklet has no console anyone sees.
+  const say = (m: string) => console.log(`[kuraa] ${m}`);
   // No renderer or voice fetched (pandoc, Typst, LibreOffice, ONNX Runtime): code, which an app may not fetch to run.
   if (ipc) refuseDownloads('Not on this device: an iPhone app may not download the code this needs.');
   // Measured, in place of the hub (bench.ts, 0327): what it says, to the app, which shows it.
@@ -187,7 +118,7 @@ async function main(): Promise<void> {
   const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
   say(`starting: workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
   let port = Number(env.KURAA_HOST_PORT ?? (ipc ? APP_PORT : 0));
-  if (port && !env.KURAA_HOST_PORT && !(await free(port))) {
+  if (port && !env.KURAA_HOST_PORT && !(await portFree(port))) {
     say(`port ${port} is taken: serving on another, where the page has kept nothing`);
     port = 0;
   }
@@ -202,7 +133,7 @@ async function main(): Promise<void> {
   };
   // Its own each time it starts, unless one is given (KURAA_HOST_TOKEN: tests, and trying it from a computer); the
   // same for everyone on the phone, whose page then only loads again as they switch (0402).
-  const token = env.KURAA_HOST_TOKEN || randomBytes(18).toString('base64url');
+  const token = env.KURAA_HOST_TOKEN || newHubToken();
   // The workspaces of everyone signed out out of the Files app's sight, and this person's back where they were (0402);
   // everyone's signed in, the window's and those beside it, left in sight (0479).
   const awayOf = (folder: string) => join(app, 'away', folder || 'first');
@@ -221,71 +152,66 @@ async function main(): Promise<void> {
     const n = moveWorkspaces(registryOf(DevicePeople.dataOf(app, folder)), root, awayOf(folder), say);
     if (n) say(`${n} workspace${n === 1 ? '' : 's'} of someone signed out put out of the Files app's sight`);
   };
-  const startFor = async (person: PersonStart) => {
+  /** A person's hub, as a phone has it (the rest as every device's: deviceEntry.ts), their workspaces in sight first. */
+  const hubFor = async (person: PersonStart): Promise<DeviceHubFor> => {
     inSight(person);
-    const beside = person.alongside ? await besideAddress(person.data) : null;
-    return startHub({
-      registry: registryOf(person.data),
-      // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
-      defaultRoot: person.folder === FIRST ? root : () => join(root, person.label()),
-      settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
-      ...(person.people ? { people: person.people, systemSearch: { file: join(person.data, '.kuraa-system-search.json'), owner: person.folder } } : {}),
-      budget,
-      memory,
-      // The app's platform, for the host (0391): the system's notifications, from a round in the background too.
-      platform: fromApp.platform,
-      host: '127.0.0.1',
-      // The window's on the app's port and code, whoever is in it; someone signed in beside them (0479) on any port,
-      // with a code of their own.
-      port: beside ? beside.port : port,
-      token: beside ? beside.token : token,
-      staticDir: env.KURAA_WEB_DIR,
-      // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
-      withoutComponents: true,
-      // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
-      renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
-      you: { dir: youDir(person.file) },
-      // Whose hub it is (0479): their identity's file, never a default for the whole process.
-      personFile: person.file,
-      // Of the features that run code (0427 §6), the one a phone can use: Markdown rendered, and documents imported
-      // (0300), by render-pandoc. Your personal backup (0383) is a feature now (0422), among Kuraa's own: over https,
-      // with a token you give it or one your other computers share with it (0206); libgit2 signs in with it, and a phone
-      // has no SSH key.
-      hosts: {
-        features: [...standardFeatures, pandocFeature],
-        manifests: [...standardManifests, pandocPackage.kuraa],
-        languages: standardLanguages,
-        ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
+    return {
+      // The window's on the app's port and code, whoever is in it; someone signed in beside them (0479, step 6) on a
+      // port and code of their own, kept in their data as the app's are its own, so that their page keeps what it keeps
+      // by its address from one start to the next (their port taken meanwhile, any).
+      address: person.alongside ? { keptIn: join(person.data, 'hub-address.json') } : { port, token },
+      hub: {
+        registry: registryOf(person.data),
+        // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
+        defaultRoot: person.folder === FIRST ? root : () => join(root, person.label()),
+        settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
+        staticDir: env.KURAA_WEB_DIR,
+        // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).
+        withoutComponents: true,
+        // Rendering and importing (0300): pandoc and Typst, which the app carries, run in its render page.
+        renderPage: !!ipc || env.KURAA_RENDER_PAGE === '1',
+        // Of the features that run code (0427 §6), the one a phone can use: Markdown rendered, and documents imported
+        // (0300), by render-pandoc. Your personal backup (0383) is a feature now (0422), among Kuraa's own: over https,
+        // with a token you give it or one your other computers share with it (0206); libgit2 signs in with it, and a phone
+        // has no SSH key.
+        hosts: {
+          features: [...standardFeatures, pandocFeature],
+          manifests: [...standardManifests, pandocPackage.kuraa],
+          languages: standardLanguages,
+          ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
+        },
+        log: say,
       },
-      log: say,
-    });
+    };
   };
-  // The signed-in person's hub (0402), one at a time, each on the port the first took, so the page only loads again.
-  const device = new DeviceHub({
+  // The signed-in person's hub (0402), one at a time, each on the port the first took, so the page only loads again;
+  // memory short, the hubs of those beside the window's person closed first (0479).
+  const made = deviceEntry({
     people,
     data: app,
+    tell,
+    platform: ipc ? env.KURAA_PLATFORM : undefined,
+    hubFor,
+    started: (person, h) => {
+      if (!person.alongside) port = Number(new URL(h.url).port) || port;
+    },
     // Signed out, their workspaces leave Documents, which the Files app shows (inSight).
     outOfSight: true,
     registryOf,
-    start: async (person) => {
-      const h = await startFor(person);
-      if (!person.alongside) port = Number(new URL(h.url).port) || port;
-      else keepAddress(person.data, h.url, h.token);
-      return h;
-    },
     // Everyone's page in the app's one window, switching between them (0479, step 6).
     oneWindow: true,
     // The pages of everyone signed in, told the app as they change: it answers each (the platform's services).
     changed: () => tell({ pages: device.all().map((h) => h.url) }),
-    // Memory short: the hubs of those beside the window's person closed first (0479).
-    memory,
     signedOut: outOfSight,
     log: say,
   });
+  entry = made;
+  for (const o of early.splice(0)) heard(o);
+  const { device } = made;
   const started = await device.ensure();
   // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
   // (lastresort.ts); Bare would otherwise end the app at the first.
-  lastResort({ log: (m) => say(m), save: async () => void (await Promise.all(device.all().map((h) => h.hub.saveAll()))), stop: () => void device.stop() });
+  made.bearErrors({ log: say, stop: () => void device.stop() });
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.
@@ -342,11 +268,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: Error) => {
+  // In its log too (keepConsole).
   console.error(`KURAA_FAILED ${e.stack ?? e.message}`);
-  try {
-    if (env.KURAA_APP_DIR) appendFileSync(join(env.KURAA_APP_DIR, 'host.log'), `${new Date().toISOString()} failed: ${e.stack ?? e.message}\n`);
-  } catch {
-    // As above.
-  }
   tell({ failed: e.message });
 });

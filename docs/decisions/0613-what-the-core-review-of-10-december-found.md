@@ -56,7 +56,7 @@ that removes kinds of bug, then moves out of the core, then the large files spli
   taken unsigned from any writer.
 - **L16–L19, L22.** The shell and the hub: caret places lost on switching workspace; a component's page part that
   failed to load never tried again; links from other apps naming files by rules of their own; stale answers after a
-  switch; closed hubs kept reachable.
+  switch; closed hubs kept reachable. *L16–L19 done (shell-fixes).*
 
 ## 3. Structure that removes kinds of bug
 

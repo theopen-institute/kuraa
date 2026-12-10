@@ -17,34 +17,9 @@
 import { message, messages } from '@kuraa-writer/language-kit';
 import { keyLabel } from './keys.js';
 import type { FeatureCategory } from '@kuraa-writer/feature-kit';
+import { count, dateTime, either, list, listOf, lowered, quote } from './strings/wording.js';
 
-const rules = new Intl.PluralRules('en');
-
-/** A count with its noun: count(3, 'file', 'files') → '3 files'. */
-export function count(n: number, one: string, other: string): string {
-  return `${n.toLocaleString()} ${rules.select(n) === 'one' ? one : other}`;
-}
-
-/** The noun alone, for a count shown elsewhere: plural(1, 'change', 'changes') → 'change'. */
-export function plural(n: number, one: string, other: string): string {
-  return rules.select(n) === 'one' ? one : other;
-}
-
-/** A list in words: 'a, b and c'. */
-export function listOf(items: string[]): string {
-  return new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(items);
-}
-
-const quote = (s: string) => `“${s}”`;
-const dateTime = (d: Date | string) => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-
-/** Names as words: "Ada", "Ada and Bo", "Ada, Bo and Cy". */
-const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-/** Names as alternatives: "A", "A or B", "A, B or C". */
-const either = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`);
-
-/** A component's word for a credential, inside a sentence: 'One-time code' → 'one-time code', but 'API key' kept. */
-const lowered = (w: string) => (/^[A-Z]{2}/.test(w) ? w : w.charAt(0).toLowerCase() + w.slice(1));
+export { count, listOf, plural } from './strings/wording.js';
 
 export const S = {
   common: messages('core', {

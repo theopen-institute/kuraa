@@ -153,7 +153,9 @@ describe('the devices offered from (0464)', () => {
   });
 });
 
-describe('your workspaces between two computers (0376)', () => {
+// Each test waits on several steps, each allowed up to a minute (`until`): the test as a whole gets room for them, so a
+// busy runner's slow step is waited for, and one that never comes is named by its own wait, not by vitest's 60s.
+describe('your workspaces between two computers (0376)', { timeout: 240_000 * SLOW }, () => {
   let testnet: Testnet;
   const hubs: RunningHub[] = [];
   beforeAll(async () => {

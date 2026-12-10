@@ -364,6 +364,8 @@ export default tseslint.config(
         { name: './rooms.js', allowTypeImports: true, message: 'Live editing across devices is the host’s (Host.peerRooms), given to the peer layer as PeerRooms (0601 §5 step 2): the peer layer takes its types alone.' },
         { name: '@kuraa-writer/session/server', allowTypeImports: true, message: 'The session server is live editing’s, the host’s (0601 §5 step 2): the peer layer takes its types alone.' },
         KERNEL_BY_PART,
+        { name: '../deviceData.js', allowTypeImports: true, message: 'The data each device keeps for components is the host’s (deviceData.ts), given to the peer layer as PeerData and carried on the channel it gives (data.ts, 0601 §5 step 5): the peer layer takes its types alone.' },
+        { name: '@kuraa-writer/host-kit', allowTypeImports: true, message: 'The host kit is the components’ (their host parts), and brings its credentials and the kernel’s entry: the peer layer takes its types alone (0601 §5 step 5).' },
         { name: '../settings.js', allowTypeImports: true, message: 'The settings are the host’s, and bring its runner and the run kit with them (0601 §5 step 4): the peer layer takes their types alone; what it keeps of a device (DEVICE_NAME_MAX) is its own (config.ts).' },
         { name: '@kuraa-writer/feature-kit', allowTypeImports: true, message: 'The feature kit is the components’; the peer layer takes its types alone (0601 §5 step 3): ownerOf is the kernel’s (@kuraa-writer/kernel/references).' },
       ] }],

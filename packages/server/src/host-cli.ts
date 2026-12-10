@@ -25,7 +25,7 @@
 //                                              networks that block UDP; told to members, and put in invite links
 //                 [--dht-port N]               its DHT node on a fixed port, for members to start from
 //                 [--no-serve-dht]             never serve the public DHT (a public address does, by default)
-//                 (see peers/cli.ts for invite, join, devices, backup, fork)
+//                 (see @kuraa-writer/host's peers/cli.ts for invite, join, devices, backup, fork)
 //   saving:       [--flush-ms N] [--commit-ms N]
 //   updating:     [--auto-update]   a release (@kuraa-writer/server, release.ts) updates itself and restarts (0052);
 //                                   whatever protocol it speaks (0284); --auto-update-all, once
@@ -54,13 +54,9 @@ import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, lastResort, OWNER_OFF, SettingsStore, startHub, defaultWorkspacesFolder, type Settings } from './index.js';
-import { PEER_COMMANDS, peerCommand } from './peers/cli.js';
-import { releasedHost } from './cli-released.js';
-import { personFile } from './peers/person.js';
-import { youDir } from './youStore.js';
-import { closest, helpFor, helpWanted, parseOrExplain, startTip } from './cli-help.js';
-import { hostTopics } from './cli-topics.js';
+import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, OWNER_OFF, parseOrExplain, personFile, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
+import { PEER_COMMANDS, peerCommand } from '@kuraa-writer/host/peer-commands';
+import { releasedHost } from './host-released.js';
 
 const PROGRAM = 'kuraa-host';
 const argv = process.argv.slice(2);
@@ -356,7 +352,6 @@ const stop = (signal: string) => {
 if (values['auto-update'] || values['auto-update-all']) {
   if (!released) console.log('[kuraa] --auto-update: this host runs from the repository; update it with git pull');
   else {
-    const { setUpdatesItself } = await import('./index.js');
     // Said in hellos: a device about to update does not warn of this server, which follows (0293).
     await setUpdatesItself(true);
     released.updateItself({ log: (m) => console.log(`[kuraa] ${m}`), restart: () => stop('update') });

@@ -31,6 +31,7 @@ import { hashText } from '@kuraa-writer/kernel';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, linkProofFor, withoutSecret } from '../src/peers/invite.js';
 import { topicsFor } from '../src/peers/topics.js';
+import { peerCommand } from '../src/peers/cli.js';
 import type { PeerNode } from '../src/peers/node.js';
 import { setKuraaVersion } from '../src/peers/versions.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
@@ -1475,7 +1476,7 @@ describe('equal members, and forks', () => {
     await b.close();
     hosts.splice(hosts.indexOf(b), 1);
     const origin = git(dirA, 'config', 'kuraa.workspace');
-    execFileSync('npx', ['tsx', join(import.meta.dirname, '../src/cli.ts'), 'fork', '--dir', dirB], { encoding: 'utf8' });
+    await peerCommand(['fork', '--dir', dirB]);
     expect(git(dirB, 'config', 'kuraa.forkedfrom')).toBe(`${origin}@${head(dirB)}`);
     const b2 = await start(dirB);
     await until(async () => (await b2.host.peers!.status()).devices.some((d) => d.online && d.related), 15_000, 'the fork meets its origin');

@@ -113,7 +113,7 @@ function servingNow(workspaces: string): string[] {
   try {
     const out = execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' });
     return out.split('\n')
-      .filter((l) => l.includes('host/src/cli.ts') && (l.includes(`--workspaces ${workspaces} `) || l.endsWith(`--workspaces ${workspaces}`)))
+      .filter((l) => l.includes('server/src/host-cli.ts') && (l.includes(`--workspaces ${workspaces} `) || l.endsWith(`--workspaces ${workspaces}`)))
       .map((l) => l.trim().split(' ')[0]!);
   } catch {
     return []; // No ps (Windows): nothing said.

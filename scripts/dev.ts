@@ -129,7 +129,7 @@ const bin = (name: string) => join(ROOT, 'node_modules', '.bin', name);
 const settings = values.settings ? resolve(values.settings) : values.workspaces ? join(dir, '.kuraa-settings.json') : join(ROOT, '.dev-workspaces', 'settings.json');
 const host = run('host', bin('tsx'), [
   // The Keychain, as the desktop app has it (0575, scripts/dev-keychain.ts): the credentials the app keeps there read here too.
-  'watch', '--clear-screen=false', '--import', './scripts/dev-keychain.ts', 'packages/host/src/cli.ts',
+  'watch', '--clear-screen=false', '--import', './scripts/dev-keychain.ts', 'packages/server/src/host-cli.ts',
   flag, dir, '--port', String(hostPort), '--host', '127.0.0.1', '--settings', settings,
   // Listening only on this computer: the page has Preferences, Open a folder…, your identity
   // and the online copy, as the desktop app has (decision 0047).

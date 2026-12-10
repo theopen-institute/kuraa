@@ -96,3 +96,6 @@ specs, the server's tests), each relying on the default, and the four programs t
 server, its seats, the command line) would each give the formats, and the command line needs host modules exported
 that are not. A change of its own, with the formats' manifests given beside their types (which takes PDF.js out of the
 core's acknowledgments, §2).
+
+*The command line moved into `packages/server` by [0633](0633-the-servers-own-code-out-of-the-hub.md); the host's
+default formats are still to go.*

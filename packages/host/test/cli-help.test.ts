@@ -75,7 +75,8 @@ describe('help (cli-help.ts)', () => {
     const src = join(import.meta.dirname, '../src');
     // Taken and passed over (0201, 0284): said when given, not offered.
     const gone = new Set(['format', 'feature', 'auto-update-all']);
-    for (const [name, type] of declaredOptions(join(src, 'cli.ts'))) if (!gone.has(name)) expect(documented([findTopic([], topics)!], name, type), `--${name}`).toBe(true);
+    // The host's command line is the server package's (host-cli.ts, 0633); its topic is the host's, beside the peer commands'.
+    for (const [name, type] of declaredOptions(join(src, '../../server/src/host-cli.ts'))) if (!gone.has(name)) expect(documented([findTopic([], topics)!], name, type), `--${name}`).toBe(true);
     for (const [name, type] of declaredOptions(join(src, 'peers/cli.ts'))) expect(documented(topics.filter((t) => t.command), name, type), `--${name}`).toBe(true);
   });
 });

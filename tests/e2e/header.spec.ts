@@ -137,7 +137,6 @@ test('what is changed in the header is kept when the document is opened again un
     await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Kept title');
     // Formatting as you type turned off while Settings is open (0105): the editor opens the document again, without it.
     await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('show:you').click();
     await page.getByTestId('settings-window').getByRole('checkbox', { name: 'Markdown editing', exact: true }).uncheck();
     await expect(editor).toContainText('Introduction');
     // What was typed in the header is still there, and written as Settings closes.

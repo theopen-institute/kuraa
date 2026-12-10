@@ -110,7 +110,7 @@ test('a cloud voice: its key added under Components, then its text sent only onc
 
   // Settings › Components, on its feature's page: what the service says it does with what it is sent; a key
   // refused, then kept (the provider's own credential: read aloud never holds it).
-  await openComponents(page, 'features', 'you');
+  await openComponents(page);
   await expect(page.getByTestId(`feature-key-${KEY_NAME}`)).toContainText('Not added yet.');
   await page.getByTestId('open-component-test-cloud-voices').click();
   const sub = page.getByTestId(`credential:${KEY_NAME}`);

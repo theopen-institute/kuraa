@@ -1643,44 +1643,22 @@ export const S = {
       hostDecides: 'Which components this host has is decided by whoever runs it.',
     },
     /**
-     * The filter (0585, step 3), in place of the tabs (0201, step 1b): which rows the list shows, in the words each row
-     * says how it stands in (*On for “Field notes”*, *On for you*, *On for this device*). Needs attention only while
-     * something does.
+     * The list's parts (0592, step 3): the features by whom each is for, then the document formats. Needs attention, the
+     * count at the head, pressed, shows only what keeps from working here.
      */
-    showLabel: 'Show',
-    show: {
-      all: 'All',
-      attention: 'Needs attention',
-      workspace: 'For this workspace',
+    parts: {
       you: 'For you',
-      device: 'For this device',
-    } as Record<'all' | 'attention' | 'workspace' | 'you' | 'device', string>,
-    showAbout: {
-      all: 'Every component this host has, with how each stands for you.',
-      attention: 'What keeps a component from working here.',
-      workspace: 'What the open workspace uses, for everyone in it.',
-      you: 'How it works for you alone.',
-      device: 'On or off for this device only.',
-    } as Record<'all' | 'attention' | 'workspace' | 'you' | 'device', string>,
-    showAll: 'Every component this host has. Its name opens its page: where it is on, its settings, your keys, its downloads.',
-    showAttention: 'Each of these keeps from working here, and says why.',
-    showWorkspace: (name: string) => `What “${name}” uses, for everyone in it.`,
-    showYou: 'How it works for you alone.',
-    showDevice: 'On or off for this device only. Their settings for this device are in Settings › Host.',
-    showEmpty: 'Nothing to show here.',
-    /** How a row stands for this person (0585, step 3), under its name in All. */
-    state: {
-      onFor: (workspace: string) => `On for “${workspace}”`,
-      offFor: (workspace: string) => `Off for “${workspace}”`,
-      forWorkspace: 'Switched for each workspace',
-      onForYou: 'On for you',
-      offForYou: 'Off for you',
-      onHere: 'On for this device',
-      offHere: 'Off for this device',
-      notUsedHere: 'Not used on this device',
-      always: 'On wherever this host has it',
+      workspace: (name: string) => `How “${name}” is organised`,
+      workspaceNone: 'This workspace',
+      workspaceAbout: 'What its documents carry and how they hang together, the same for everyone in it. Set by whoever may change its settings.',
+      device: 'This device',
+      deviceAbout: 'On or off for this device only: what it uses of the computer. Their settings for it are in Settings › Host.',
+      attention: 'Needs attention',
+      attentionAbout: 'Each of these keeps from working here, and says why.',
+      attentionCount: (n: number) => `${n} need${n === 1 ? 's' : ''} attention`,
+      showAll: 'Show all',
     },
-    /** The one column in All: each row's switch at the level it is switched at. */
+    /** The one column under Needs attention: each row's switch at the level it is switched at. */
     onHead: 'On',
     onHeadWho: 'where it is switched',
     onHeadAbout: 'Each component’s switch where it is switched: for the open workspace, for you, or for this device. Its page shows every level.',
@@ -1709,7 +1687,6 @@ export const S = {
       label: (what: string) => `${what}: Default or This device`,
       about: 'Default: the same on all your devices. This device: a change made here stays here. Set back to Default, this device takes your other devices’ choices.',
     },
-    /** A feature yours to show only once the workspace has it on. */
     /** A person's feature (0417 §10): on for you in every workspace, and with none open; switched here, kept with your settings. */
     onForYou: (label: string) => `${label} · on for you`,
     /** What a feature contributes to running code (0427 §6), said on its page. */
@@ -1759,7 +1736,6 @@ export const S = {
     kindAbout: {
       formats: 'The kinds of document the app opens and edits. Turn formatting as you type off to edit the file’s text as written.',
       blocks: 'Fenced blocks (```mermaid) shown as the diagram or chart they describe.',
-      features: 'What workspaces, people and devices can do beyond writing, grouped by what each does for you. Each is switched for a workspace, for each person or for each device.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',

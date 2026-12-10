@@ -116,7 +116,7 @@ test('blocks drawn by renderers: in the editor, kept by the host, and in Preview
 
     // Settings › Components › Host: Mermaid's blocks said in its feature's row (0585); a component of blocks alone, with
     // no feature to be said with, under Blocks.
-    await openComponents(page, 'blocks', 'all');
+    await openComponents(page);
     await expect(page.getByTestId('component:feature:blocks-mermaid').getByTestId('block:mermaid')).toHaveText('Draws ```mermaid blocks.');
     await expect(page.getByTestId('component:block:mermaid')).toHaveCount(0);
     await expect(page.getByTestId('component:block:acme.shout')).toContainText('Shout');

@@ -792,7 +792,6 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
     await openSettings(app);
     await click(app, 'settings-tab-components');
     // Whether code runs: on Running code's page (0585, step 3).
-    await click(app, 'show:all');
     await click(app, 'open-component-code');
     const on = await app.waitFor<{ on: boolean }>(inPage(`const c = $t('pref-run'); return c ? { on: c.checked } : false;`));
     await pressEscape(app);
@@ -806,7 +805,6 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
     await app.menu('kuraa:core:settings');
     await click(app, 'settings-tab-components');
     // Whether code runs: on Running code's page (0585, step 3).
-    await click(app, 'show:all');
     await click(app, 'open-component-code');
     await app.waitFor(inPage(`const c = $t('pref-run'); if (!c) return false; if (c.checked) c.click(); return true;`));
     // The hub opens the workspaces again with them (writing and committing first), and the page reloads.

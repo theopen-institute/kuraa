@@ -60,19 +60,9 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await expect(switches.getByTestId('components-formats').getByTestId('component:format:rmarkdown')).toBeVisible();
     // Said at the head of the list as beside its name.
     await expect(switches.getByTestId('components-count')).toHaveText(/^\d+ on\b/);
-    // The filter (0585, step 3), opened at All; the arrow keys move between its choices.
-    const filter = page.getByTestId('component-filter');
-    await expect(page.getByTestId('show:all')).toHaveAttribute('aria-selected', 'true');
-    await page.getByTestId('show:all').press('ArrowRight');
-    await expect(filter.getByRole('tab').nth(1)).toBeFocused();
-    await expect(filter.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'true');
-    // Each filter's column: in All, each feature's one switch where it is switched; the workspace's; yours.
-    await page.getByTestId('show:workspace').click();
-    await expect(page.getByTestId('components-features').getByTestId('column:workspace')).toBeVisible();
-    await page.getByTestId('show:you').click();
-    await expect(page.getByTestId('components-features').getByTestId('column:you')).toBeVisible();
-    await page.getByTestId('show:all').click();
-    await expect(page.getByTestId('components-features').getByTestId('column:on')).toBeVisible();
+    // In parts by whom each is for (0592, step 3), each with its one column: yours; the workspace's.
+    await expect(switches.getByTestId('components-you').getByTestId('column:you')).toBeVisible();
+    await expect(switches.getByTestId('components-workspace').getByTestId('column:workspace')).toBeVisible();
     // Whether code runs, and where: on Running code's page (0585, step 3), its owner's.
     await page.getByTestId('open-component-code').click();
     await expect(page.getByTestId('component-page:code').getByTestId('components-run').getByTestId('pref-run')).toBeVisible();

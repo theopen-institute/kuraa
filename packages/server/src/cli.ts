@@ -89,7 +89,7 @@ function fail(m: string, code = 1): never {
 }
 
 /** Its commands, besides running it (each has a topic in help.ts). */
-export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'owner', 'unadmin'];
+export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin'];
 
 /** A whole number flag of at least `min`, if given: refused at once rather than failing later. */
 function whole(flag: string, value: string | undefined, min = 1): number | undefined {
@@ -183,6 +183,14 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       if (!owner && !admins.length) say(`no one paired: run from here alone (${name} pair makes words for its owner)`);
       if (owner) console.log(`${owner.id}  ${owner.name}  owner`);
       for (const a of admins) console.log(`${a.id}  ${a.name}  admin`);
+      process.exit(0);
+    }
+    if (command === 'accounts') {
+      // The accounts kept here (0611), for whoever runs the server: never their keys or passwords.
+      const { Accounts } = await import('./accounts.js');
+      const list = await new Accounts({ file: join(data, 'accounts.json'), mail: async () => undefined, serverKey: '', name: '', origin: '' }).list();
+      if (!list.length) say('no accounts here (--accounts keeps them)');
+      for (const a of list) console.log(`${a.email}  ${a.name}  ${a.person.slice(0, 8)}  ${a.devices} device${a.devices === 1 ? '' : 's'}  since ${new Date(a.made).toISOString().slice(0, 10)}`);
       process.exit(0);
     }
     if (command === 'owner' || command === 'unadmin') {

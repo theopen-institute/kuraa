@@ -1102,6 +1102,9 @@ export const S = {
     label: 'Your identity line',
     placeholder: 'kuraa-id:…',
     use: 'Use it',
+    /** Where a server keeps your identity (0611): its key lent for this act, by your account's password. */
+    accountTitle: 'Your account’s password',
+    accountAbout: (server: string, email: string) => `${server} keeps your identity, and this needs its key. Type the password of your account (${email}): ${server} lends the key to this device for this alone, and it is kept nowhere.`,
   },
 
   present: {

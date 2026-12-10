@@ -56,6 +56,8 @@ export class Spaces {
   private index = new Map<string, string>();
   /** Space → the ref read for the branch checked out. */
   private readFrom = new Map<string, string>();
+  /** Space → the commit its ref read was at when the index last took it in (refresh, or a commit made here: took). */
+  private readAt = new Map<string, string>();
   /** The branch the index is for: the one the folder's files of spaces are laid out for (refresh). */
   private branch: string | null = null;
 
@@ -88,18 +90,20 @@ export class Spaces {
 
   /**
    * Read the spaces for a branch, and keep plain git off their files. Only where the folder's files of spaces are made
-   * that branch's too (a branch switched: FollowGit; a host starting); after a commit or a history brought in, `reread`.
+   * that branch's too (a branch switched: FollowGit; a host starting); after a history brought in, `reread`. A commit
+   * made here (`commit`) brings the index up to date itself, from what it changed.
    */
   async refresh(branch: string | null): Promise<Map<string, SpaceFile>> {
-    const { files, readFrom } = await this.filesAt(branch);
+    const { files, readFrom, at } = await this.filesAt(branch);
     this.index = new Map([...files].map(([path, f]) => [path, f.space]));
     this.readFrom = readFrom;
+    this.readAt = at;
     this.branch = branch;
     await this.writeExclude();
     return files;
   }
 
-  /** Read the spaces again after their refs changed (a commit, a history brought in), for the branch they are read for. */
+  /** Read the spaces again after their refs changed (a history brought in), for the branch they are read for. */
   async reread(): Promise<void> {
     await this.refresh(this.branch);
   }
@@ -119,18 +123,77 @@ export class Spaces {
     return readFrom;
   }
 
-  /** The files the spaces hold for a branch, each with its space and blob; and the ref each space is read from there. */
-  async filesAt(branch: string | null): Promise<{ files: Map<string, SpaceFile>; readFrom: Map<string, string> }> {
+  /**
+   * The files the spaces hold for a branch, each with its space and blob; the ref each space is read from there, and the
+   * commit it was read at.
+   */
+  async filesAt(branch: string | null): Promise<{ files: Map<string, SpaceFile>; readFrom: Map<string, string>; at: Map<string, string> }> {
     const readFrom = await this.readRefs(branch);
     // A path the workspace's own branch has stays the workspace's (two with one path: the wider one shows).
     const own = new Set((await this.git.list(ownRef(branch), { recursive: true, mayFail: true })).map((e) => e.path));
     const files = new Map<string, SpaceFile>();
+    const at = new Map<string, string>();
     for (const [id, ref] of readFrom) {
-      for (const e of await this.git.list(ref, { recursive: true, mayFail: true })) {
+      const commit = await this.git.commitAt(ref);
+      if (!commit) continue;
+      at.set(id, commit);
+      for (const e of await this.git.list(commit, { recursive: true, mayFail: true })) {
         if (!own.has(e.path) && !files.has(e.path)) files.set(e.path, { space: id, oid: e.oid, executable: e.mode === '100755' });
       }
     }
-    return { files, readFrom };
+    return { files, readFrom, at };
+  }
+
+  /**
+   * The index brought up to date after a commit made here into a space on a branch (0613 2H): from what changed in the
+   * space since the index last took it in, as `refresh` would read it, not every space's tree and the branch's listed
+   * again. Read again whole where the commit may change which ref a space is read from (a space's first ref, or one read
+   * by its name's order alone).
+   */
+  private async took(id: string, branch: string, commit: string): Promise<void> {
+    const read = this.readFrom.get(id);
+    const was = this.readAt.get(id);
+    if (read !== spaceRef(id, branch)) {
+      if (branch !== this.branch) {
+        // Read from its own ref for the branch checked out, or its main, which a ref of another branch never displaces.
+        if (read === spaceRef(id, 'main') || (this.branch !== null && read === spaceRef(id, this.branch))) return;
+        return this.reread();
+      }
+      if (!read || !was) return this.reread();
+      // Its first commit on the branch checked out, made from the ref it was read from: read from its own now.
+      this.readFrom.set(id, spaceRef(id, branch));
+    }
+    const [from, to] = [was ? await this.git.treeAt(was) : null, await this.git.treeAt(commit)];
+    if (!was || !from || !to) return this.reread();
+    const changes = await this.git.changes(from, to);
+    this.readAt.set(id, commit);
+    if (!changes.length) return;
+    const paths = changes.map((c) => c.path);
+    // As refresh reads them: a path the workspace's own branch has is its own; else the first space's by ID.
+    const own = new Set((await this.git.list(ownRef(this.branch), { recursive: true, paths, mayFail: true })).map((e) => e.path));
+    const gone: string[] = [];
+    for (const c of changes) {
+      const holder = this.index.get(c.path);
+      if (c.new && own.has(c.path)) {
+        if (holder === id) this.index.delete(c.path);
+      } else if (c.new) {
+        if (!holder || id < holder) this.index.set(c.path, id);
+      } else if (holder === id) {
+        this.index.delete(c.path);
+        gone.push(c.path);
+      }
+    }
+    // A path this space gave up that another holds: that one's now.
+    for (const [other, ref] of gone.length ? this.readFrom : []) {
+      if (other === id) continue;
+      const left = gone.filter((p) => !this.index.has(p) && !own.has(p));
+      if (!left.length) break;
+      const asked = new Set(left);
+      for (const e of await this.git.list(ref, { recursive: true, paths: left, mayFail: true })) {
+        if (asked.has(e.path) && !this.index.has(e.path)) this.index.set(e.path, other);
+      }
+    }
+    await this.writeExclude();
   }
 
   /**
@@ -229,9 +292,11 @@ export class Spaces {
    * was. A space without the branch starts it from the one it is read from.
    * Null if nothing changed. By the repository's one builder (commitFiles, 0613 2B): a file from the folder as git
    * takes it (its mode as `core.fileMode` says, a script staying one), and a link never followed (0037), never
-   * committed: what it points to, anywhere on this computer, would go to the space's readers.
+   * committed: what it points to, anywhere on this computer, would go to the space's readers. The index brought up to
+   * date with it (took), but where its caller reads the spaces again after (`keepIndex`: a branch switched, a file moved
+   * between audiences).
    */
-  async commit(id: string, branch: string, changes: SpaceChange[], message: string, sign: (raw: Buffer) => Promise<Buffer>): Promise<string | null> {
+  async commit(id: string, branch: string, changes: SpaceChange[], message: string, sign: (raw: Buffer) => Promise<Buffer>, o: { keepIndex?: boolean } = {}): Promise<string | null> {
     const ref = spaceRef(id, branch);
     const own = (await this.git.commitAt(ref)) ?? '';
     const from = branch === this.branch ? this.readFrom.get(id) : (await this.readRefs(branch)).get(id);
@@ -240,6 +305,7 @@ export class Spaces {
       base: tip || null, changes: changes.map((c) => ({ path: c.path, ...(c.content !== undefined ? { content: c.content } : {}) })),
       message: `${message.trimEnd()}\n`, sign, ref, expect: own || null, tmpDir: this.tmpDir,
     });
+    if (made && !o.keepIndex) await this.took(id, branch, made.commit);
     return made?.commit ?? null;
   }
 

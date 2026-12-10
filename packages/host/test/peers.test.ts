@@ -872,8 +872,8 @@ describe('joining, and staying connected', () => {
     await b.host.peers!.node.suspend();
     await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
     await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-here.md', content: '# Here\n' }) });
-    await b.host.commitAll();
-    await a.host.commitAll();
+    await b.host.serial(() => b.host.commitAll());
+    await a.host.serial(() => a.host.commitAll());
     // The round: Bee back, and waited on until it says it is done, with no waiting of the test's own after.
     await b.host.peers!.node.resume();
     const round = await b.host.peers!.node.settle(Date.now() + 30_000);

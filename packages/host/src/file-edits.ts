@@ -21,7 +21,7 @@ export interface FileEditsPort {
 
 /** Files changed by the app. */
 export class FileEdits {
-  constructor(private readonly host: Pick<Host, 'typeFor' | 'resolvePath' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew'>, private readonly port: FileEditsPort) {}
+  constructor(private readonly host: Pick<Host, 'typeFor' | 'resolvePath' | 'flushNow' | 'relPath' | 'peers' | 'serial' | 'requireWritable' | 'replaceOwnFiles' | 'changeText' | 'commitPaths' | 'makeFiles' | 'commitIntoSpace' | 'branchName' | 'listFiles' | 'belongsTo' | 'placeNew' | 'workspaceIndex'>, private readonly port: FileEditsPort) {}
 
   /**
    * Check that a document can take this title: it has titles, the title is not
@@ -211,12 +211,16 @@ export class FileEdits {
     const branch = (await this.host.branchName()) ?? 'HEAD';
     const changed: string[] = [];
     const left: string[] = [];
+    // What each document refers to, as the workspace's index knows it (0613 2H): one naming nothing that moved is not read.
+    const known = await this.host.workspaceIndex.references().catch(() => new Map<string, string[] | null>());
     for (const path of await this.host.listFiles()) {
       const type = this.host.typeFor(path);
       if (!type?.references || this.host.belongsTo(path)) continue;
+      const was = before(path);
+      const refs = known.get(path);
+      if (was === path && refs && !refs.some((r) => moved(r) !== null)) continue;
       const abs = this.host.resolvePath(path, { link: 'self' });
       if (!present(abs) || lstatSync(abs).isSymbolicLink()) continue;
-      const was = before(path);
       const rec = this.port.roomAt(branch, path);
       let text: string;
       try {

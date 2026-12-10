@@ -70,6 +70,13 @@ export class FileList {
     return [...new Set([...listed, ...spaced])].sort();
   }
 
+  /** Whether `listFiles` lists a path (0613 2H): git asked of it alone, not of the whole workspace. */
+  async isListed(path: string): Promise<boolean> {
+    if (!path || TEMPORARY_NAME.test(path)) return false;
+    if (this.host.spaces.spaceOf(path) !== null && existsSync(join(this.host.dir, path))) return true;
+    return (await this.host.git.files({ others: true, paths: [path] })).includes(path);
+  }
+
   /**
    * A file as the file list shows it: its type; for a document, its title (null
    * if it has none); and how many conflicts it keeps, if any. From its open room

@@ -10,6 +10,7 @@ import { POLICY_TRAILER } from './peers/gate.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
 import type { GitState } from './git-state.js';
+import { assertInTurn, type SerialQueue } from './serial.js';
 import type { Spaces } from './spaces.js';
 import { ownWords, oneLine } from './messages.js';
 
@@ -21,7 +22,10 @@ export interface CommitterHost {
   /** Where merges and commits keep their temporary index. */
   readonly tmpDir: string;
   readonly features: Pick<HostFeatures, 'emit'>;
-  requireWritable(): Promise<void>;
+  /** The host's queue, which every commit runs inside (asserted where that is known: serial.ts). */
+  readonly serial: Pick<SerialQueue, 'inTurn'>;
+  /** Throw where nothing may be written: as `at` says, where given (git's state as just read), else as read now. */
+  requireWritable(at?: GitState): Promise<void>;
   /** Where git is: the branch checked out, read from git's own files (git-state.ts). */
   readGitState(): Promise<GitState>;
   resolvePath(path: string, o?: { link?: 'self' }): string;
@@ -72,10 +76,10 @@ export class Committer {
    * `paths` in a space, and those in a space under a folder of them. Returns
    * the paths left for the workspace's own commit, and the last commit made.
    */
-  private async commitSpaces(paths: string[], message: string, o: { told?: boolean }): Promise<{ rest: string[]; commit: string | null }> {
+  private async commitSpaces(paths: string[], message: string, o: { told?: boolean; at?: GitState }): Promise<{ rest: string[]; commit: string | null }> {
     if (!this.host.spaces?.ids().length) return { rest: paths, commit: null };
     // Never a space file left for the workspace's own commit for want of a branch.
-    const branch = await this.branchName();
+    const branch = o.at ? o.at.branch : await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
     // Each path where it is on the branch checked out (0613 2A), whether or not its files are laid out for it yet.
     const { inSpaces, rest } = await this.host.spaces.spacesOf(paths, branch);
@@ -86,7 +90,6 @@ export class Committer {
       const commit = await this.host.spaces.commit(id, branch, files.map((path) => ({ path })), message, (raw) => this.signRaw(raw));
       if (commit) made.push([commit, files]);
     }
-    if (bySpace.size) await this.host.spaces.reread();
     for (const [commit, files] of made) this.committed(commit, files, `${message.split('\n')[0]} (in a space)`, { checkedOut: true, told: o.told });
     return { rest, commit: made.at(-1)?.[0] ?? null };
   }
@@ -94,10 +97,13 @@ export class Committer {
   /**
    * Stage and commit the given paths. Returns the commit, or null if nothing changed. `told`: the pages were told of
    * them as they changed on the disk (0373), and are not told again: a PDF shown would be drawn afresh, its bytes the same.
+   * `at`: where git is, as the caller has just read it (a room's save: read once for its write and commit, 0613 2H).
+   * Call inside serial() (asserted where the host runs from its source: serial.ts).
    */
-  async commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
+  async commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
+    assertInTurn(this.host.serial, 'commitPaths');
     // Never in the middle of a git operation, or with no branch checked out.
-    await this.host.requireWritable();
+    await this.host.requireWritable(o.at);
     // A space's files, in its own history (0066); the rest, the workspace's own.
     const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
     const spaced = await this.commitSpaces(paths, full, o);
@@ -148,17 +154,14 @@ export class Committer {
    * The working tree and the checked-out branch are not touched. `space`: the space the room was opened for (0066),
    * never committed for more readers than that.
    */
-  async commitToBranch(branch: string, path: string, text: string, message: string, o: { space?: string | null } = {}): Promise<string | null> {
+  async commitToBranch(branch: string, path: string, text: string, message: string, o: { space?: string | null; at?: GitState } = {}): Promise<string | null> {
     // A space's file, in its space's history on that branch (0066), as that branch has it (0613 M1), not the branch
     // checked out: the spaces are read for the new branch before the old one's rooms are committed onto it.
     const space = o.space ?? (this.host.spaces?.ids().length ? (await this.host.spaces.historyOf(path, branch)).space : null);
-    const checkedOut = branch === (await this.branchName());
+    const checkedOut = branch === (o.at ? o.at.branch : await this.branchName());
     if (space) {
       const commit = await this.host.spaces.commit(space, branch, [{ path, content: Buffer.from(text, 'utf8') }], message, (raw) => this.signRaw(raw));
-      if (commit) {
-        await this.host.spaces.reread();
-        this.committed(commit, [path], `onto ${branch} (in a space): ${message.split('\n')[0]}`, { checkedOut });
-      }
+      if (commit) this.committed(commit, [path], `onto ${branch} (in a space): ${message.split('\n')[0]}`, { checkedOut });
       return commit;
     }
     const ref = `refs/heads/${branch}`;
@@ -198,12 +201,11 @@ export class Committer {
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  async commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
-    await this.host.requireWritable();
-    const branch = await this.branchName();
+  async commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+    await this.host.requireWritable(o.at);
+    const branch = o.at ? o.at.branch : await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
     const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]), (raw) => this.signRaw(raw));
-    await this.host.spaces.reread();
     if (commit) this.committed(commit, paths, `${message} (in a space)`, { checkedOut: true });
     return commit;
   }
@@ -213,7 +215,7 @@ export class Committer {
    * checked out (FollowGit: what was changed in them on the branch switched from). The spaces are not read again.
    */
   async commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null> {
-    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, [], await this.policyTrailer()), (raw) => this.signRaw(raw));
+    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, [], await this.policyTrailer()), (raw) => this.signRaw(raw), { keepIndex: true });
     if (commit) this.committed(commit, paths, `onto ${branch} (in a space): ${message.split('\n')[0]}`, { checkedOut: false });
     return commit;
   }

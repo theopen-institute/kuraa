@@ -151,8 +151,8 @@ export class SpaceMoves {
       const message = (what: string) => withTrailers(what, [], policy);
       // Into the space first, then out of where it was: a move that fails half-way leaves the file where it was, or in
       // both (the wider shows, as before the move), never in neither, where its next commit would be everyone's.
-      if (target) await this.host.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.port.signRaw(raw));
-      if (from) await this.host.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.port.signRaw(raw));
+      if (target) await this.host.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.port.signRaw(raw), { keepIndex: true });
+      if (from) await this.host.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.port.signRaw(raw), { keepIndex: true });
       else await this.port.commitRemoval(path, message(`Move ${path} to a narrower audience`));
       await this.host.spaces.reread();
       // Its room, open here, is for its new readers now: this person chose them.
@@ -181,7 +181,6 @@ export class SpaceMoves {
     }
     const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.port.policyTrailer()), movedTrailer(from, to)]);
     for (const [id, changes] of bySpace) await this.host.spaces.commit(id, branch, changes, message, (raw) => this.port.signRaw(raw));
-    await this.host.spaces.reread();
     this.host.refsChanged();
   }
 
@@ -282,7 +281,6 @@ export class SpaceMoves {
       await rm(abs, { force: true });
       throw e;
     }
-    await this.host.spaces.reread();
     this.host.refsChanged();
     this.host.filesChanged([aside], { rooms: true });
     return aside;

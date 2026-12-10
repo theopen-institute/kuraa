@@ -8,19 +8,18 @@
 //
 // Kuraa's host (host.ts) is the other host of the same core; the two meet in a notes workspace as two devices, and Kuraa
 // opens one with the same types (workspaceFormat.ts: NOTES_TYPES), so that both make merges alike.
-import { isUtf8 } from 'node:buffer';
-import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { mergeLines, type MergeSide } from '@kuraa-writer/kernel/merge';
 import { TypeRegistry } from '@kuraa-writer/kernel/registry';
 import type { Budget } from '@kuraa-writer/feature-kit';
+import { bringByRef, commitInTheWay } from './bring-in.js';
 import { Committer, needed, type CommitterHost } from './committer.js';
-import { readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
+import { writeAtomic } from './files.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { mergeJudged, mergeSignature, NotBrought, remakeMergeTree, type JudgedMerge, type MergeGate, type MergeOutcome } from './merging.js';
-import { describeEdit } from './messages.js';
 import { notKeptAt } from './not-kept.js';
 import { OutsideFiles, type OutsideFilesHost } from './outside-files.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
@@ -125,8 +124,8 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return state;
   }
 
-  async requireWritable(): Promise<void> {
-    const paused = pausedBecause(await this.readGitState());
+  async requireWritable(at?: GitState): Promise<void> {
+    const paused = pausedBecause(at ?? (await this.readGitState()));
     if (paused) throw new Error(paused);
   }
 
@@ -284,37 +283,6 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return Promise.resolve();
   }
 
-  /** What to call a commit of one note the app changed: as Kuraa says it (Create, Edit, Delete, and where). */
-  private async messageFor(path: string): Promise<string> {
-    const abs = this.resolvePath(path, { link: 'self' });
-    const st = existsSync(abs) ? lstatSync(abs) : null;
-    const bytes = st?.isFile() && st.size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
-    const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
-    const was = await this.commits.textAt('HEAD', path);
-    if (text === null) return `${st ? 'Edit' : 'Delete'} ${path.slice(path.lastIndexOf('/') + 1)}`;
-    return describeEdit(this.typeFor(path), path, was, text, []);
-  }
-
-  /**
-   * What the app changed that what comes changes too, committed before it comes, so that neither is written over (as
-   * Kuraa's host does: integrate.ts). The rest waits to settle, as ever; what comes takes no file it is in the way of.
-   */
-  private async commitInTheWay(head: string, theirs: string): Promise<void> {
-    const met = await this.git.mergeBase(head, theirs);
-    const touched = new Set((await this.git.changes(met ?? head, theirs).catch(() => [])).map((c) => c.path));
-    if (!touched.size) return;
-    for (const { path } of await this.git.status()) {
-      if (!path || !touched.has(path)) continue;
-      try {
-        // A file as it is here: one deleted here is not in git's way, and a link is never read (0037).
-        if (!lstatSync(this.resolvePath(path)).isFile()) continue;
-      } catch {
-        continue;
-      }
-      if (await this.commits.commitPaths([path], await this.messageFor(path), [], [], { told: true })) this.log(`${path} was changed here and in no commit: committed before the work that changes it too comes in`);
-    }
-  }
-
   // ---------------------------------------------------------------------------
   // What the sync core asks of it (SyncHost)
 
@@ -350,26 +318,14 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
    */
   async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
     const theirs = needed(await this.git.commitAt(ref), ref);
-    if (branch !== (await this.branchName())) {
-      const mine = await this.git.resolve(`refs/heads/${branch}`);
-      if (!mine) {
-        await this.git.setRef(`refs/heads/${branch}`, theirs, { expect: null });
-        this.commits.refsChanged();
-        return { commit: theirs, kind: 'fast-forward', conflicts: [], copies: [] };
-      }
-      const outcome = await mergeJudged(this.judged(), mine, theirs);
-      if (outcome.commit !== mine) {
-        await this.git.setRef(`refs/heads/${branch}`, outcome.commit, { expect: mine });
-        this.commits.refsChanged();
-      }
-      return outcome;
-    }
+    if (branch !== (await this.branchName())) return bringByRef(this.git, branch, theirs, (mine, t) => mergeJudged(this.judged(), mine, t), () => this.commits.refsChanged());
     // Not into the middle of someone's git operation, nor into a workspace it may not change (0208).
     await this.requireWritable();
     let head = await this.git.head();
-    // What the app wrote is anyone's work: committed, and merged with what comes (0037: never written over).
+    // What the app wrote is anyone's work: committed, and merged with what comes (0037: never written over), as Kuraa's
+    // host commits it (bring-in.ts); the rest waits to settle, as ever.
     if (head) {
-      await this.commitInTheWay(head, theirs);
+      await commitInTheWay(this, head, theirs, { told: true });
       head = await this.git.head();
     }
     const outcome = head ? await mergeJudged(this.judged(), head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };

@@ -37,9 +37,23 @@ function read(type: DocumentType, doc: PMNode, from: string): Pick<IndexedDocume
   return { headings, links };
 }
 
+/**
+ * The workspace paths a document refers to (0109: its images', links' and definitions' targets, as `rewriteReferences`
+ * reads each from where the document is), each once; null where its type finds none it can read.
+ */
+function referredTo(type: DocumentType, text: string, from: string): string[] | null {
+  if (!type.references) return null;
+  try {
+    return [...new Set(type.references(text).map((r) => workspacePath(from, r.target)).filter((p): p is string => p !== null))];
+  } catch {
+    return null;
+  }
+}
+
 /** The index of one host's workspace. */
 export class WorkspaceIndex {
-  private readonly entries = new Map<string, { stamp: string; doc: IndexedDocument }>();
+  /** Each document's entry: as read (`stamp`), what it says, and what it refers to (null: not known; referredTo). */
+  private readonly entries = new Map<string, { stamp: string; doc: IndexedDocument; refs: string[] | null }>();
   private reading: Promise<IndexedDocument[]> | null = null;
 
   constructor(private readonly host: Host) {}
@@ -65,6 +79,7 @@ export class WorkspaceIndex {
       text = bytes && bytes.length <= MOST ? bytes.toString('utf8') : undefined;
     }
     const doc: IndexedDocument = { path, title: null, id: null, fields: {}, headings: [], links: [] };
+    const refs = text !== undefined ? referredTo(type, text, path) : null;
     if (text !== undefined) {
       try {
         doc.title = title.read(text) ?? null;
@@ -76,7 +91,7 @@ export class WorkspaceIndex {
         this.host.log(`the workspace's index could not read ${path}: ${(e as Error).message}`);
       }
     }
-    this.entries.set(path, { stamp, doc });
+    this.entries.set(path, { stamp, doc, refs });
     return doc;
   }
 
@@ -101,6 +116,20 @@ export class WorkspaceIndex {
   }
 
   /**
+   * What each document listed refers to (0109: the workspace paths its images, links and definitions name), as it is now
+   * (a reading begun before the caller's change waited out, not taken for one after it); null for one whose references
+   * are not known (too large to read, or its type's reading failed). What the index does not list is not in it: a type
+   * without a title, a file belonging to a document. For references written again after a move (file-edits.ts), so that
+   * only the documents naming what moved are read (0613 2H).
+   */
+  async references(): Promise<Map<string, string[] | null>> {
+    if (this.reading) await this.reading.catch(() => undefined);
+    const out = new Map<string, string[] | null>();
+    for (const { path } of await this.documents()) out.set(path, this.entries.get(path)?.refs ?? null);
+    return out;
+  }
+
+  /**
    * What a document was last read as, as the index last read it (`documents()`): another after it changed. What is kept
    * in step with the index (the system's search, 0391) asks it; undefined for what it does not list.
    */
@@ -112,7 +141,8 @@ export class WorkspaceIndex {
   service(): WorkspaceIndexService {
     return {
       documents: () => this.documents(),
-      document: async (path) => (await this.documents()).find((d) => d.path === path) ?? null,
+      // One document, read alone where its file changed (0613 2H): as `documents()` would list it, not every one stat'd.
+      document: async (path) => ((await this.host.isListed(path)) ? this.entry(path) : null),
       linksTo: async (path) => {
         const all = await this.documents();
         const id = all.find((d) => d.path === path)?.id ?? null;

@@ -233,7 +233,8 @@ const takeBack = () => step(async () => {
           <input v-model="password" type="password" :autocomplete="choosing ? 'new-password' : 'current-password'" data-testid="account-password">
         </label>
         <p v-if="choosing" class="menu-facts">{{ T.passwordAbout(least) }}</p>
-        <!-- Who can open it, where the server offers vaults (0620). -->
+        <!-- Where the server keeps it, said as it is chosen (0611); or who can open it, where the server offers vaults (0620). -->
+        <p v-if="!asksWho && (mode === 'move-in' || (mode === 'sign-in' && kind === 'make'))" class="menu-facts" data-testid="account-trust">{{ T.byServerAbout }}</p>
         <fieldset v-if="asksWho" class="server-account-who" data-testid="account-who">
           <legend class="menu-facts">{{ T.keptBy }}</legend>
           <label>

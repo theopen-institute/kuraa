@@ -14,7 +14,7 @@
 import { readFile } from 'node:fs/promises';
 import { createHmac, randomBytes } from 'node:crypto';
 import * as opaque from '@serenity-kit/opaque';
-import { resolveIdentity, verifyHex, accountYouMessage, vaultOpeningsMessage, vouchMessage, writePrivate, type KeyEvent } from '@kuraa-writer/host';
+import { resolveIdentity, verifyHex, vouchCounts, accountYouMessage, vaultOpeningsMessage, vouchMessage, writePrivate, type KeyEvent } from '@kuraa-writer/host';
 import { AccountRefused, HEX64, MOVE_MS, keepAtMost, logOf, sha256, token, youOf, type Accounts } from './accounts.js';
 
 /** OPAQUE's key stretching for vaults: Argon2id, 64 MiB and three passes (about a second a guess on a laptop). */
@@ -89,6 +89,18 @@ export interface VaultsOptions {
 }
 
 const str = (v: unknown, most = SEALED_MOST): string | null => (typeof v === 'string' && v.length > 0 && v.length <= most ? v : null);
+
+/**
+ * Whether a device's key was vouched for by the identity (its `vouch`, as it was named then): by the key sealed in the
+ * vault, or by an earlier key of the identity's, where every change since kept the device (kel.ts: vouchCounts, as a
+ * workspace counts it). So a device vouched for before the identity last moved into the vault is still its person's.
+ */
+export function vouchedBy(v: Pick<Vault, 'key' | 'person' | 'events'>, key: string, name: string, vouch: string): boolean {
+  const message = vouchMessage(key, v.person, name);
+  if (verifyHex(v.key, message, vouch)) return true;
+  const state = resolveIdentity(v.events, v.person);
+  return !!state && state.events.some((e) => e.key !== v.key && verifyHex(e.key, message, vouch) && vouchCounts(state, e.key, key));
+}
 
 export class Vaults {
   private kept: Promise<{ setup: string; vaults: Record<string, Vault> }> | null = null;
@@ -346,7 +358,7 @@ export class Vaults {
     const v = await this.find(body.email, body.person);
     const you = youOf(body.you);
     if (!v || v.pending || !you || typeof body.key !== 'string' || !HEX64.test(body.key) || typeof body.vouch !== 'string' || typeof body.name !== 'string') throw new AccountRefused(403, 'Not a device of this vault’s person');
-    if (!verifyHex(v.key, vouchMessage(body.key, v.person, body.name), body.vouch)) throw new AccountRefused(403, 'Not a device of this vault’s person');
+    if (!vouchedBy(v, body.key, body.name, body.vouch)) throw new AccountRefused(403, 'Not a device of this vault’s person');
     if (typeof body.sig !== 'string' || !verifyHex(body.key, accountYouMessage(this.o.serverKey, v.email, JSON.stringify(body.you)), body.sig)) throw new AccountRefused(403, 'Not signed by that device');
     if (v.you) return { kept: false };
     v.you = you;
@@ -363,7 +375,7 @@ export class Vaults {
     const refused = new AccountRefused(403, 'Not a device of this vault’s person');
     if (!v || v.pending || typeof body.key !== 'string' || !HEX64.test(body.key) || typeof body.vouch !== 'string' || typeof body.name !== 'string' || typeof body.sig !== 'string') throw refused;
     if (typeof body.at !== 'number' || Math.abs(this.now() - body.at) > ASKED_MS) throw new AccountRefused(400, 'This device’s clock is too far from the server’s');
-    if (!verifyHex(v.key, vouchMessage(body.key, v.person, body.name), body.vouch)) throw refused;
+    if (!vouchedBy(v, body.key, body.name, body.vouch)) throw refused;
     if (!verifyHex(body.key, vaultOpeningsMessage(this.o.serverKey, v.person, body.key, body.at), body.sig)) throw refused;
     return { email: v.email, openings: v.openings };
   }

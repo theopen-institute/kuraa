@@ -1096,17 +1096,17 @@ button.device-tag:disabled { cursor: progress; }
 .components-part { gap: var(--sp-10); }
 /* Host's This device card: its heading as the other cards' (a legend's), without an h4's margins over the gap. */
 .settings-device .components-part > h4 { margin: 0; font-size: var(--fs-15); }
-/* The list's parts (0592, step 3): each level's features, then the formats, each with what it is, a line between them. Its column
-   heads kept in view against the top of the scrolling content (its padding, 20px, above, covered: --kinds-h none). */
-.components-part { --kinds-h: 0px; }
+/* The list's parts (0592, step 3): each level's features, then the formats, each a card of its own (0610) with what it is.
+   Their column heads kept in view against the top of the scrolling content (its padding, 20px, above, covered: --kinds-h
+   none). */
+.components-parts { --kinds-h: 0px; display: grid; min-width: 0; }
 .component-tier-about { margin: 0; }
-.components-part > .component-panel + .component-panel { margin-top: 18px; padding-top: var(--sp-6); border-top: 1px solid var(--border); }
 /* Needs attention, at the head (0585 §5): pressed, only those are listed. */
 .components-attention { border: 0; background: none; padding: 0; font: inherit; color: var(--warn); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .components-attention[aria-pressed='true'] { color: var(--accent, var(--text)); }
 /* A part: its name and how many are on, what it is, then each component. */
 .component-panel { display: grid; gap: var(--sp-4); min-width: 0; }
-.component-kind-intro { display: grid; gap: var(--sp-6); padding: var(--sp-10) 0 var(--sp-8); }
+.component-kind-intro { display: grid; gap: var(--sp-6); padding: 0 0 var(--sp-8); }
 .component-kind-intro .flag { color: var(--warn); }
 .component-kind-head { display: flex; align-items: baseline; gap: var(--sp-10); min-width: 0; }
 .component-kind-head h4 { flex: 1; margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--text); }
@@ -1136,13 +1136,16 @@ button.device-tag:disabled { cursor: progress; }
 .component-page .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .component-page .settings-part > h4 { margin: 0 0 var(--sp-6); }
 .component-table th:not(.component-col-name), .component-table .component-cell { width: 112px; }
-/* A group of features by what each does for the writer (0585, step 4); in All, folded or not. */
-.component-table .component-group > th { width: auto; padding: var(--sp-16) 0 var(--sp-4); text-align: left; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--border); }
+/* A group of features by what each does for the writer (0585, step 4), in every part (0610): a heading of its own within
+   its card, folded or not, the first row under it without a line of its own. */
+.component-table .component-group > th { width: auto; padding: var(--sp-24) 0 var(--sp-6); text-align: left; font-size: var(--fs-14); font-weight: 600; color: var(--text); border-bottom: 1px solid var(--border); }
+.component-table tbody > .component-group:first-child > th { padding-top: var(--sp-12); }
+.component-table .component-group + .component-row > td { border-top: none; }
 .component-group-toggle { display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .component-group-toggle:hover { color: var(--text); }
-.component-group-caret { display: inline-block; transition: transform 0.12s; }
+.component-group-caret { display: inline-block; color: var(--muted); transition: transform 0.12s; }
 .component-group-toggle[aria-expanded='true'] .component-group-caret { transform: rotate(90deg); }
-.component-group-n { font-weight: 400; }
+.component-group-n { font-size: var(--fs-12_5); font-weight: 400; color: var(--muted); }
 .component-row > td { padding: var(--sp-7) var(--sp-4); border-top: 1px solid var(--border); vertical-align: top; }
 .component-row > td.component-text { padding-left: 0; min-width: 0; }
 .component-row > td.component-text > span { display: block; }

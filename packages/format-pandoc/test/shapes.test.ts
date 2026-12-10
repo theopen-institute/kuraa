@@ -14,7 +14,7 @@ const shapeOf = (value: unknown): Shape => {
 const CONCEPT_MAP = shapeOf({
   id: 'khaani.concept-map',
   name: 'Concept map',
-  applies: { field: 'khaani', is: 'concept-map' },
+  applies: { field: 'khaani-type', is: 'concept-map' },
   guard: 'headings',
   body: 'any* section(observations) any* section(arguments) any* section(next-steps) any*',
   parts: {
@@ -31,7 +31,7 @@ const CONCEPT_MAP = shapeOf({
 const FIELD_MEMO = shapeOf({
   id: 'khaani.field-memo',
   name: 'Field memo',
-  applies: { field: 'khaani', is: 'field-memo' },
+  applies: { field: 'khaani-type', is: 'field-memo' },
   fields: { from: { type: 'doclinks(khaani.observation)', min: 1, under: true, label: 'Observation' } },
 });
 
@@ -54,7 +54,7 @@ const says = (r: ShapeResult) => r.findings.map((f) => `${f.code}: ${f.says}`);
 
 const MAP = `---
 title: Bargaining
-khaani: concept-map
+khaani-type: concept-map
 ---
 
 ## Observations {#observations}
@@ -112,8 +112,8 @@ describe('a shape, read', () => {
   });
 
   it('applies by a header field, a folder or a type', () => {
-    expect(appliesTo(CONCEPT_MAP, { path: 'p/a.md', fields: { khaani: 'concept-map' } })).toBe(true);
-    expect(appliesTo(CONCEPT_MAP, { path: 'p/a.md', fields: { khaani: 'field-memo' } })).toBe(false);
+    expect(appliesTo(CONCEPT_MAP, { path: 'p/a.md', fields: { 'khaani-type': 'concept-map' } })).toBe(true);
+    expect(appliesTo(CONCEPT_MAP, { path: 'p/a.md', fields: { 'khaani-type': 'field-memo' } })).toBe(false);
     const visits = shapeOf({ id: 'v', applies: [{ folder: 'Visits' }, { type: 'r-markdown' }] });
     expect(appliesTo(visits, { path: 'Visits/one.md', fields: {} })).toBe(true);
     expect(appliesTo(visits, { path: 'Other/one.md', fields: {} })).toBe(false);
@@ -171,7 +171,7 @@ describe('a concept map', () => {
 });
 
 describe('a field memo', () => {
-  const memo = (from: string) => `---\ntitle: Dawn, retold\nkhaani: field-memo\n${from}---\n\nIt was early.\n`;
+  const memo = (from: string) => `---\ntitle: Dawn, retold\nkhaani-type: field-memo\n${from}---\n\nIt was early.\n`;
 
   it('fits with an Observation linked', () => {
     expect(says(check(FIELD_MEMO, memo('from: [doc:obs1]\n')))).toEqual([]);
@@ -348,7 +348,7 @@ I agree to be quoted []{#consent .field}
 
 describe('the version a document was written to (optional)', () => {
   const V3 = { ...CONCEPT_MAP, version: 3 };
-  const withVersion = (v: string) => MAP.replace('khaani: concept-map\n', `khaani: concept-map\nshape-version: ${v}\n`);
+  const withVersion = (v: string) => MAP.replace('khaani-type: concept-map\n', `khaani-type: concept-map\nshape-version: ${v}\n`);
 
   it('is recorded only where the shape says so', () => {
     expect(readShape({ id: 'a', body: 'any*' }).shape!.recordVersion).toBeUndefined();

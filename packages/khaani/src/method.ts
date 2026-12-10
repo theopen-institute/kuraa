@@ -11,7 +11,7 @@
 //                     folders:                  where new documents of each kind are put, in the project's folder
 //                       observation: Observations
 //   its documents   those anywhere in the folder whose header names a kind:
-//                     khaani: field-memo
+//                     khaani-type: field-memo
 //                     from: [doc:k7f3q2]        what it was written from, by id (0182)
 //                     argument: …               a theory memo's: the concept map's claim it takes up
 //                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
@@ -20,8 +20,12 @@ import { isMap, parseDocument, stringify } from 'yaml';
 import { matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 
 export const PROJECT_FILE = '.kuraa-khaani.yml';
-/** The header field naming a document's kind. */
-export const KIND_FIELD = 'khaani';
+/**
+ * The header field naming a document's kind (0597): `khaani-type`, so Khaani's other fields can be `khaani-…` beside it.
+ */
+export const KIND_FIELD = 'khaani-type';
+/** The field that named it before (0570–0596): read only to move it to {@link KIND_FIELD}, a step on the dashboard. */
+export const OLD_KIND_FIELD = 'khaani';
 
 export const KINDS = ['observation', 'field-memo', 'reading-response', 'literature-memo', 'concept-map', 'theory-memo'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -273,7 +277,7 @@ export interface Step {
   /** The document it is about. */
   about: string;
   /** What does it: a document of a kind made from this one (an argument taken up), or the document opened. */
-  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string };
+  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string } | { move: typeof OLD_KIND_FIELD };
   /** What the button says. */
   label: string;
 }
@@ -355,12 +359,12 @@ export function codeSteps(documents: readonly KhaaniDocument[], codes: readonly 
 
 // ── A line's and a kind's own pages ─────────────────────────────────────────
 
-/** The kind a next step is of: its document's, else the kind it makes, a code's a concept map's; null for one of the whole project (kinds copied). */
+/** The kind a next step is of: its document's, else the kind it makes, a code's a concept map's; null for one of the whole project (kinds copied or moved). */
 export function stepKind(step: Step, kindOf: (path: string) => Kind | undefined): Kind | null {
   const k = kindOf(step.about);
   if (k) return k;
   if ('make' in step.action) return step.action.make;
-  return 'copy' in step.action ? null : 'concept-map';
+  return 'copy' in step.action || 'move' in step.action ? null : 'concept-map';
 }
 
 /** The next steps that are some kinds' work: about a document of one of them, or making one. */
@@ -434,7 +438,7 @@ export interface KindsFrom {
 }
 
 /** Fields no kind is copied from: the document's own, and Kuraa's. */
-const NOT_KINDS = new Set(['title', KIND_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
+const NOT_KINDS = new Set(['title', KIND_FIELD, OLD_KIND_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
 
 /** A header field's values as text: one value, or a list's (an import's multi-select); none for anything else. */
 export function fieldValues(v: unknown): string[] {

@@ -17,7 +17,7 @@ export interface GraphNode {
   color: string | null;
   /** How much it is linked (its size): the other nodes it links with, or a code's codings. */
   weight: number;
-  /** A document's header fields, as words (a search's or a group's `[khaani:observation]`); none for the rest. */
+  /** A document's header fields, as words (a search's or a group's `[khaani-type:observation]`); none for the rest. */
   fields?: Record<string, string[]>;
 }
 
@@ -87,7 +87,7 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 export const shownName = (p: string) => nameOf(p).replace(/\.[^.]+$/, '') || nameOf(p);
 export const codeKey = (id: string) => `code:${id}`;
 
-/** A document's field in brackets, as Obsidian searches properties: `[khaani]` (it has one), `[khaani:memo]` (one of its values has the words). */
+/** A document's field in brackets, as Obsidian searches properties: `[khaani-type]` (it has one), `[khaani-type:memo]` (one of its values has the words). */
 const FIELD_TERM = /\[([^\]:]+)(?::([^\]]*))?\]/g;
 
 /** Whether a node's fields answer `[name]` or `[name:words]`: the field by its name, case aside, and one of its values having the words. */
@@ -99,7 +99,7 @@ function hasField(fields: Record<string, string[]> | undefined, name: string, wo
 
 /**
  * Whether a node answers a search: its name, or its path, has the words (`path:` its path alone), and its header has
- * each field in brackets (`[khaani:observation]`: a document's alone, as Obsidian's `[property:value]`); case aside.
+ * each field in brackets (`[khaani-type:observation]`: a document's alone, as Obsidian's `[property:value]`); case aside.
  */
 export function matches(node: Pick<GraphNode, 'label' | 'path' | 'fields'>, search: string): boolean {
   for (const [, name, words] of search.matchAll(FIELD_TERM)) if (!hasField(node.fields, name!, words)) return false;

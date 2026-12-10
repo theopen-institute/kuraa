@@ -192,9 +192,9 @@ describe('the host’s graph', () => {
     const doc = (path: string, id: string | null, fields: Record<string, unknown>, links: { href: string; id: string | null; path: string | null }[] = []) => ({ path, id, title: path, fields: fields as never, headings: [], links });
     const g = graphOf(
       [
-        doc('memo.md', 'mmm', { khaani: 'field-memo', from: ['doc:obs1', '<doc:obs2>', 'doc:gone', 'doc:mmm'], 'kuraa-document-id': 'mmm' }, [{ href: 'doc:obs1', id: 'obs1', path: null }]),
-        doc('obs/one.md', 'obs1', { khaani: 'observation', source: 'papers/x.pdf', note: 'just words', rating: 3, nested: { a: 'doc:obs2' } }),
-        doc('obs/two.md', 'obs2', { khaani: 'observation', see: 'obs/one.md' }),
+        doc('memo.md', 'mmm', { 'khaani-type': 'field-memo', from: ['doc:obs1', '<doc:obs2>', 'doc:gone', 'doc:mmm'], 'kuraa-document-id': 'mmm' }, [{ href: 'doc:obs1', id: 'obs1', path: null }]),
+        doc('obs/one.md', 'obs1', { 'khaani-type': 'observation', source: 'papers/x.pdf', note: 'just words', rating: 3, nested: { a: 'doc:obs2' } }),
+        doc('obs/two.md', 'obs2', { 'khaani-type': 'observation', see: 'obs/one.md' }),
       ],
       ['memo.md', 'obs/one.md', 'obs/two.md', 'papers/x.pdf'],
     );
@@ -204,31 +204,31 @@ describe('the host’s graph', () => {
       { from: 'obs/one.md', to: 'papers/x.pdf' },
       { from: 'obs/two.md', to: 'obs/one.md' },
     ]);
-    expect(g.documents[1]!.fields).toEqual({ khaani: ['observation'], source: ['papers/x.pdf'], note: ['just words'], rating: ['3'] });
+    expect(g.documents[1]!.fields).toEqual({ 'khaani-type': ['observation'], source: ['papers/x.pdf'], note: ['just words'], rating: ['3'] });
   });
 });
 
 describe('a header’s fields in a search', () => {
-  const memo = { label: 'The market', path: 'k/memo.md', fields: { khaani: ['field-memo'], Status: ['Draft', 'Late'] } };
+  const memo = { label: 'The market', path: 'k/memo.md', fields: { 'khaani-type': ['field-memo'], Status: ['Draft', 'Late'] } };
   it('finds [field] and [field:words], case aside, a document’s alone', () => {
-    expect(matches(memo, '[khaani]')).toBe(true);
-    expect(matches(memo, '[khaani:field-memo]')).toBe(true);
-    expect(matches(memo, '[KHAANI:memo]')).toBe(true);
-    expect(matches(memo, '[khaani:observation]')).toBe(false);
+    expect(matches(memo, '[khaani-type]')).toBe(true);
+    expect(matches(memo, '[khaani-type:field-memo]')).toBe(true);
+    expect(matches(memo, '[KHAANI-TYPE:memo]')).toBe(true);
+    expect(matches(memo, '[khaani-type:observation]')).toBe(false);
     expect(matches(memo, '[status:late]')).toBe(true);
     expect(matches(memo, '[status:"draft"]')).toBe(true);
     expect(matches(memo, '[code]')).toBe(false);
-    expect(matches({ label: 'Trust', path: null }, '[khaani]')).toBe(false);
+    expect(matches({ label: 'Trust', path: null }, '[khaani-type]')).toBe(false);
   });
   it('joins a field in brackets with words or a path', () => {
-    expect(matches(memo, '[khaani:memo] market')).toBe(true);
-    expect(matches(memo, '[khaani:memo] harbour')).toBe(false);
-    expect(matches(memo, '[khaani:memo] path:k/')).toBe(true);
-    expect(groupColour([{ query: '[khaani:observation]', color: '#111111' }, { query: '[khaani:memo]', color: '#222222' }], memo)).toBe('#222222');
+    expect(matches(memo, '[khaani-type:memo] market')).toBe(true);
+    expect(matches(memo, '[khaani-type:memo] harbour')).toBe(false);
+    expect(matches(memo, '[khaani-type:memo] path:k/')).toBe(true);
+    expect(groupColour([{ query: '[khaani-type:observation]', color: '#111111' }, { query: '[khaani-type:memo]', color: '#222222' }], memo)).toBe('#222222');
   });
   it('lets the graph of links be searched by kind', () => {
-    const kinds: Workspace = { documents: [{ path: 'o.md', title: 'O', fields: { khaani: ['observation'] } }, { path: 'm.md', title: 'M', fields: { khaani: ['field-memo'] } }], links: [{ from: 'm.md', to: 'o.md' }], files: ['o.md', 'm.md'] };
-    expect(ids(linksGraph(kinds, null, { ...LINKS, search: '[khaani:observation]' }))).toEqual(['o.md']);
+    const kinds: Workspace = { documents: [{ path: 'o.md', title: 'O', fields: { 'khaani-type': ['observation'] } }, { path: 'm.md', title: 'M', fields: { 'khaani-type': ['field-memo'] } }], links: [{ from: 'm.md', to: 'o.md' }], files: ['o.md', 'm.md'] };
+    expect(ids(linksGraph(kinds, null, { ...LINKS, search: '[khaani-type:observation]' }))).toEqual(['o.md']);
   });
 });
 

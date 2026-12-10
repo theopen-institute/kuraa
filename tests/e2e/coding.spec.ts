@@ -294,7 +294,7 @@ test('a link to a Khaani concept map made a code when its # is clicked: of the p
   const mapPath = `${folder}/dignity.md`;
   const path = `${folder}/visit.md`;
   const id = `map${run}`;
-  const MAP = `---\ntitle: dignity ${run}\nkuraa-document-id: ${id}\nkhaani: concept-map\n---\n\n## Observations\n`;
+  const MAP = `---\ntitle: dignity ${run}\nkuraa-document-id: ${id}\nkhaani-type: concept-map\n---\n\n## Observations\n`;
   const TEXT = `She smiled when I came. [dignity ${run}](doc:${id}) Then she spoke.\n\nShe spoke of her grandson.\n\n[dignity ${run}](doc:${id})\n\nA [link elsewhere](https://example.org).\n`;
   for (const [p, content] of [[`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'], [mapPath, MAP], [path, TEXT]]) {
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content }) })).status).toBe(201);

@@ -34,7 +34,7 @@ The point of the component is the **workflow**: at every moment it shows what ca
 ## Step 1 (built): the kinds, their links, a project, and its dashboard
 
 **A kind is a header field, not a file format.** A document of any type with header fields (Markdown, R Markdown,
-0123) is of a kind when its header says so: `khaani: field-memo`. Observation data in R Markdown is then an observation
+0123) is of a kind when its header says so: `khaani: field-memo` (`khaani-type: field-memo` since [0597](0597-khaani-type.md)). Observation data in R Markdown is then an observation
 as a Markdown one is, nothing else to convert, and a document becomes one of the kinds, or stops being one, by one field.
 New formats were weighed (an `.observation.md` type each) and not taken: six types would each need the editor's,
 Preview's, Compile's and search's support, for what one field says.

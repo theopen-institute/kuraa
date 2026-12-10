@@ -95,3 +95,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *`HostFeatures` (features.ts): `feature-shape.ts` (the contract check, `knownFeatures`), `feature-paths.ts`, `feature-disk.ts`, `workspace-context.ts` (a workspace part's context) and `workspace-choices.ts` (reading features.json and companions.json) split out (split-features).*
 
 *peers.ts: `pathRules.ts`, `members.ts`, `workElsewhere.ts` and `bringing.ts` split out (split-peers).*
+
+*person.ts: `approvals.ts` (the pure checks the server imports), `revoked.ts` (the revoked keys' file) and `holder.ts` (device and move requests, who holds your identity) split out (split-person).*

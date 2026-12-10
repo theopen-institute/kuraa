@@ -10,7 +10,8 @@ import sodium from 'sodium-universal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, exportPerson, identityAct, identityUnderApp, keepVouched, personHere, recoverPerson, recoveryLine, requestKey, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { createPerson, deleteKeys, exportPerson, identityAct, identityUnderApp, personHere, recoverPerson, recoveryLine, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { keepVouched, requestKey } from '../src/peers/holder.js';
 import { boxFile, boxKeys, ensureSealKey, newSealKey, readSealKey, sealKeyFile, sealKeys } from '../src/sealing.js';
 import { KeyStoreUnavailable } from '../src/storedKeys.js';
 

@@ -69,7 +69,7 @@ export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: s
       ...workspaces.map((w) => ({ does: h.openWorkspace(w.name), keys: [w.keys], note: h.workspaceNote })),
     ]),
     group(c.documentGroup, [
-      keylessLine('core:source', h.source, coreKeys),
+      appLine('source', h.source),
       keylessLine('core:format-bar', h.formatBar, coreKeys),
       keylessLine('core:document-settings', S.menu.documentSettings, coreKeys),
       keylessLine('core:copy-link', c.copyLink, coreKeys),

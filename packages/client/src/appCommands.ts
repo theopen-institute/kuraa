@@ -108,7 +108,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
     if (doc) {
       const layoutType = !!type?.lines;
       const d = S.commands.documentGroup;
-      if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, ...given('core:source'), group: d, run: () => (showSource.value = !showSource.value) });
+      if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, ...app('source'), group: d, run: () => (showSource.value = !showSource.value) });
       // The formatting bar over the text (0396): in the View menu, beside Source.
       if (!layoutType) out.push({ id: 'core:format-bar', label: ctx.formatBar.value ? c.hideFormatBar : c.showFormatBar, ...given('core:format-bar'), group: d, run: () => ctx.setFormatBar(!ctx.formatBar.value) });
       if (!layoutType && !showSource.value) {

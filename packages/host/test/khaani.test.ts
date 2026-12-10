@@ -85,6 +85,18 @@ describe('Kuraa Khaani', () => {
     expect((await api('/api/features/khaani/new', { method: 'POST', body: JSON.stringify({ folder: 'study', kind: 'observation', title: 'Later', date: 'today', by: ANA }) })).status).toBe(400);
   });
 
+  it('writes what a new reading response reads (an item of a library, by its address), and no other kind’s', async () => {
+    await post('project', { folder: 'study' });
+    const item = 'http://zotero.org/users/123/items/ABCD2345';
+    const { path } = await post('new', { folder: 'study', kind: 'reading-response', title: 'What Kinship Is', source: item });
+    expect(file(path)).toContain(`source: ${item}`);
+    const p = await json('/api/features/khaani/project?folder=study');
+    expect(p.documents.find((d: { path: string }) => d.path === path)).toMatchObject({ kind: 'reading-response', source: item });
+    expect(p.steps.some((s: { about: string; label: string }) => s.about === path && s.label === 'Say what it reads')).toBe(false);
+    const other = await post('new', { folder: 'study', kind: 'observation', title: 'Not a reading', source: item });
+    expect(file(other.path)).not.toContain('source:');
+  });
+
   it('makes a concept map with its three sections, and gives a document a kind', async () => {
     await post('project', { folder: 'study' });
     const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust' });

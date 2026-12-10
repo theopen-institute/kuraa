@@ -42,6 +42,14 @@ export const S = {
   add: (kind: string) => `New ${kind.toLowerCase()}`,
   titlePlaceholder: (kind: string) => `Title of the new ${kind.toLowerCase()}…`,
   quickObservation: 'New observation',
+  quickReading: 'New reading response',
+  quickReadingPlaceholder: 'What are you reading? Type to find it in your library',
+  quickReadingHint: (title: string) => `↓ to choose one from your library; Enter alone makes “${title}”, reading nothing yet`,
+  noNote: (why: string) => `The reading response reads its library entry; no note was added to it there: ${why}`,
+  itemLabel: (authors: string[], year: string, title: string) => {
+    const who = authors.length > 2 ? `${authors[0]} et al.` : authors.join(' & ');
+    return [[who, year].filter(Boolean).join(' '), title].filter(Boolean).join(', ');
+  },
   quickObservationPlaceholder: 'What did you observe? A title, then Enter',
   none: (many: string) => `No ${many.toLowerCase()} yet.`,
   from: 'From',

@@ -213,6 +213,14 @@
                 "minItems": 1,
                 "description": "A select’s values."
               },
+              "time": {
+                "enum": [
+                  "optional",
+                  true,
+                  false
+                ],
+                "description": "A date: a time of day may follow it (2026-12-09 14:30)."
+              },
               "id": {
                 "type": "string",
                 "description": "A field in the body: its id, as its span or div has it (`[42]{#age .field}`)."
@@ -386,6 +394,14 @@
                     },
                     "minItems": 1,
                     "description": "A select’s values."
+                  },
+                  "time": {
+                    "enum": [
+                      "optional",
+                      true,
+                      false
+                    ],
+                    "description": "A date: a time of day may follow it (2026-12-09 14:30)."
                   },
                   "id": {
                     "type": "string",

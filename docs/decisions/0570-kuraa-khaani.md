@@ -217,17 +217,37 @@ may be a server in another time zone. Written by the host as the header's other 
 header is, for the latest-first order and a kind page's Date. Only a new one: an observation already written is not
 dated after the fact, nor other kinds (a memo is dated by its history).
 
+> The owner (2026-12-10): *"The second widget is for starting a new reading response. It should sit immediately below
+> the observation widget. This creates a new reading response. While the user types, it should filter a list pulled
+> from the users library. If there's no match, that's fine, just create a new document. If there is a new match, link
+> it to that library entry and, if relevant, create a new linked note."*
+
+The second, **New reading response**, under the first (the quick starts now one under another). What is typed (two
+letters or more) finds items of the person's reference libraries, every one switched on, through the Library's
+`library.references` service (Khaani uses it where the Library is in use; a plain field where it is not): eight at
+most, listed under the field, each its title, authors, year and library. **Enter alone makes a reading response of the
+typed title**, reading nothing yet (its next step says so). An item is linked only where it is chosen (↓ ↑ and Enter, or
+clicked), not the best match taken by itself: a search by a few words finds items the writer did not mean, and a link
+made by mistake is worse than none. Chosen, the reading response is made from it: its title the item's, its `source:`
+the item's address (`http://zotero.org/users/…/items/…`, which never changes), shown on its card and its kind's page as
+the item's authors, year and title. Then, *if relevant*: where the library lets Kuraa add notes (the person's key may
+write), a new note on the item, made from the reading response and linked to it (the Library's **New note from this
+document**, `newNote`: the two kept in step both ways, 0177 step 3); where it may not, the reading response stands, and
+a notice says why no note was added.
+
 ## Steps to come
 
 2. *(Built above.)* Still to come of it: a map's Observations offered from the passages coded with its code, in its
    categories.
-3. **Reading responses from Zotero and PDFs.** A reading response made from a Zotero item or its notes (References'
+3. **Reading responses from Zotero and PDFs.** *(Begun: a reading response from an item of the person's library, its
+   note linked; Quick start, above.)* A reading response made from a Zotero item or its notes (References'
    Zotero library, 0251), the item kept linked; one from a PDF in the workspace, the PDF kept linked as it moves; a
    literature memo's bibliographic entries (citation keys) shown with it.
 4. **A sidebar of the method's own** (the owner: *"may also require a specialized sidebar format"*): the six kinds and
    their next steps beside the page, for a document open as for the project.
 5. **Observation data's own shape**: what an observational engagement records (when, where, who), as the owner's
-   teaching settles it.
+   teaching settles it. Begun in [0598](0598-an-observations-date-and-location.md): `khaani-date:` (a day, a time of day
+   if wanted) and `khaani-location:`, neither needed, shown under the kind.
 
 **The six kinds' mandatory structure** (a field memo's Observation, a concept map's three sections and its
 Observations of links with comments) is to be said as shapes, [0586](0586-shapes.md): Khaani's six kinds are

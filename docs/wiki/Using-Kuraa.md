@@ -470,7 +470,11 @@ A document is of a kind when its header says so (`khaani-type: field-memo`; Khaa
 [0597](../decisions/0597-khaani-type.md)), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
 **Khaani** dashboard, and only as that (no corkboard, outline or text): first **New observation**, a field whose title and
-Enter make an observation and open it, dated in its header (`khaani-date`) by your computer's day; then the project in figures (its words,
+Enter make an observation and open it, dated in its header (`khaani-date`) by your computer's day; under it **New
+reading response**, whose words find items in your reference libraries as you type: Enter alone makes a reading
+response of that title, while an item chosen from the list (↓ and Enter, or a click) makes one reading it (`source:`, the
+item's address) and, where your library lets Kuraa add notes, a new note on the item linked to it, kept in step both
+ways; then the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
 concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked; and
@@ -494,7 +498,9 @@ Khaani keeps that kind's documents under the new name. Documents of no kind stay
 Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
 **Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
 a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
-workspace's observations to link another. Click the kind to make it another (a concept map, say: its header's `khaani-type:`
+workspace's observations to link another; an observation's **Date** (a day, and a time of day if you want one) and
+**Location** (a place, or the context it was made in), neither needed, kept in its header as `khaani-date:` and
+`khaani-location:` ([0598](../decisions/0598-an-observations-date-and-location.md)). Click the kind to make it another (a concept map, say: its header's `khaani-type:`
 changes). Where something is missing or out of place, a small dot follows the kind, and the same menu lists it under the
 kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
@@ -638,7 +644,8 @@ or as YAML; the Source view shows it as text ([decision 0021](../decisions/0021-
 
 The open document's **⋯** (its top-right corner) is a menu of what to do with it
 ([0074](../decisions/0074-the-document-menu-is-a-menu.md)): **Source** (the markdown, which you
-can edit there too, alongside others editing the rich view: [decision 0015](../decisions/0015-editable-source.md))
+can edit there too, alongside others editing the rich view: [decision 0015](../decisions/0015-editable-source.md);
+⌥⌘S, Ctrl+Alt+S, shows it or the text again)
 and **History**, ticked when shown; **Export…** (below); **Find and replace…**, **Outline**, **Insert
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below

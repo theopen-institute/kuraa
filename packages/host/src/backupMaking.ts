@@ -5,7 +5,7 @@
 // The maker reaches only the hosts it declares, over https (network.ts). The id the site gave it is kept with the backup,
 // so that it, and no other repository, may be deleted from Kuraa as its backup is removed (0544, `deleteMade`).
 import { BACKUPS, type BackupKind, type BackupMaker, type HostFeature } from '@kuraa-writer/host-kit';
-import { knownFeatures } from './features.js';
+import { knownFeatures } from './feature-shape.js';
 import { checkedFetch } from './network.js';
 
 /** A repository that can be made for a new workspace here: a kind's maker, on a site whose token is kept. */

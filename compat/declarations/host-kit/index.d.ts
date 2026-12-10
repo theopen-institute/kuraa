@@ -74,20 +74,17 @@ declare const commentMarks: (id: string) => {
     end: string;
 };
 
-/** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */
-declare const ACKNOWLEDGMENT_GROUPS: readonly ["editing", "together", "documents", "fonts", "platform", "programs"];
-type AcknowledgmentGroup = (typeof ACKNOWLEDGMENT_GROUPS)[number];
-interface Acknowledgment {
-    /** The project's name: `Pandoc`. */
-    name: string;
-    /** Its licence, as its project states it (SPDX where it has one). */
-    licence: string;
-    /** Its page: a web address (http, https). */
-    url: string;
-    /** What it does in Kuraa, in a sentence. */
-    about: string;
-    /** Where Settings shows it: `programs` for one used where it is installed, not part of the app. */
-    group: AcknowledgmentGroup;
+/** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
+type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
+/** A kind of detail an image file can carry beyond its picture. @since kuraa.format 4.6 */
+type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'description' | 'software' | 'thumbnail' | 'appended' | 'other';
+/** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */
+interface CleanedImage {
+    type: ImageType;
+    /** The file with only its picture: what is kept. */
+    bytes: Uint8Array<ArrayBuffer>;
+    /** What was in the file and is not kept, in IMAGE_DETAILS's order. */
+    removed: ImageDetail[];
 }
 
 interface ParsedDocument {
@@ -399,6 +396,15 @@ interface ShownType {
     glyphs?(bytes: Uint8Array, o?: {
         signal?: AbortSignal;
     }): Promise<ShownGlyphPage[]>;
+    /**
+     * One of its files' bytes as they are kept (0108): the details it carries beyond its picture removed (where a photo
+     * was taken, the camera, when, who), and what was removed said by kind. Null where the bytes are not a file it cleans,
+     * or their structure cannot be read (a damaged file), so what they carry could not be found. Clean is clean: its
+     * answer cleaned again is the same bytes, nothing removed. Pure and synchronous, of neither the DOM nor Node: the host
+     * runs it on every image it keeps, refusing an image no type of it can clean (0630), and the page to show what will be
+     * kept. @since kuraa.format 4.6
+     */
+    clean?(bytes: Uint8Array): CleanedImage | null;
 }
 /**
  * A page of a shown file as its glyphs are drawn (ShownType.glyphs), in points from the page's top left, as
@@ -557,6 +563,22 @@ interface HeaderField {
     choices?: string[];
     /** Its value when added. Without one: empty, or true for a boolean. */
     initial?: unknown;
+}
+
+/** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */
+declare const ACKNOWLEDGMENT_GROUPS: readonly ["editing", "together", "documents", "fonts", "platform", "programs"];
+type AcknowledgmentGroup = (typeof ACKNOWLEDGMENT_GROUPS)[number];
+interface Acknowledgment {
+    /** The project's name: `Pandoc`. */
+    name: string;
+    /** Its licence, as its project states it (SPDX where it has one). */
+    licence: string;
+    /** Its page: a web address (http, https). */
+    url: string;
+    /** What it does in Kuraa, in a sentence. */
+    about: string;
+    /** Where Settings shows it: `programs` for one used where it is installed, not part of the app. */
+    group: AcknowledgmentGroup;
 }
 
 /**

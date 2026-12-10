@@ -180,7 +180,7 @@ apps say as they say it.
 
 | Package | Role |
 | --- | --- |
-| `packages/kernel` | Document type registry, hook bus and merging (lines, words, blocks). No DOM, no Node, no formats |
+| `packages/kernel` | What two devices must agree on: the document types' contract and registry, merging (lines, words, blocks), a workspace's own files, order, fields, links between documents and what is signed; what built-in elements share under parts of its own (`/imported`, `/linked`, `/icons`, `/readable`, `/acknowledgments`, `/images`: [0630](../decisions/0630-the-kernels-entry-what-two-devices-agree-on.md)). No DOM, no Node, no formats |
 | `packages/run-kit` | The contract for running code: the core's points, a broker's, that features contribute to (`kuraa.run.engines`: languages, `kuraa.run.environments`: where processes run, `kuraa.run.tools`: toolchains downloaded on request, `kuraa.run.renderers`), the policy ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)) |
 | `packages/engine-r` | A device's feature giving an engine: R, running `r` chunks through `evaluate`, and rendering R Markdown and Markdown (rmarkdown, pandoc, Typst) |
 | `packages/env-podman` | A device's feature giving an environment: a locked-down Podman container |
@@ -204,7 +204,7 @@ apps say as they say it.
 | `packages/format-rmarkdown` | R Markdown, built only on format-pandoc's contract; `/editor`: chunk fences |
 | `packages/format-text` | The Text file type for scripts, data and settings files, one node per line, highlighted by file name |
 | `packages/format-pdf` | PDF, a shown type: PDFs listed and opened, never edited; `/view`: drawn by pdf.js ([0198](../decisions/0198-pdfs-a-format-shown-as-it-is.md)) |
-| `packages/format-image` | Images, a shown type: images listed and opened, never edited; `/view`: whole, at their own size and zoomed ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
+| `packages/format-image` | Images, a shown type: images listed and opened, never edited, their details removed before they are kept (`clean`, [0108](../decisions/0108-images-in-git.md), 0630); `/view`: whole, at their own size and zoomed ([0209](../decisions/0209-images-a-format-shown-as-they-are.md)) |
 | `packages/format-epub` | EPUB, a shown type: books listed and opened, never edited; `/view`: read a page at a time or scrolled, by their contents, by foliate-js (taken from its author's repository, pinned to a commit), nothing in them run or fetched from the web ([0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)) |
 | `packages/format-office` | Office documents, a shown type (the component format-office, its type `office`): Word, Excel and PowerPoint files and their OpenDocument kin listed and opened, edited by LibreOffice run in the host and saved back in their own format; `/view`: drawn from LibreOffice's tiles; `build/`: LibreOffice's own WebAssembly build ([0219](../decisions/0219-office-documents.md)) |
 | `packages/formats` | `standardTypes` (document types, then shown types), which the host and the web client both load; `/editor`: their page halves (`standardPages`); `/host`: their services in the host (`standardFormatServices`: format-office's LibreOffice) |

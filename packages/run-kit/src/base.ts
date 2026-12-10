@@ -4,7 +4,8 @@
 import { contributionPoint, type ContributionPoint } from '@kuraa-writer/feature-kit';
 import type { Engine, Environment, Renderer, Tool } from './code.js';
 
-export type { Acknowledgment, AcknowledgmentGroup, SentComment } from '@kuraa-writer/kernel';
+export type { SentComment } from '@kuraa-writer/kernel';
+export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel/acknowledgments';
 
 /** A point's version, as people and manifests write it: '1.1'. */
 export type PointVersion = `${number}.${number}`;

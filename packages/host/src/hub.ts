@@ -42,7 +42,7 @@ import { Readable } from 'node:stream';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { HostFeatures, knownFeatures } from './features.js';
-import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
+import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import type { PersonHere, PersonScope } from './person-scope.js';

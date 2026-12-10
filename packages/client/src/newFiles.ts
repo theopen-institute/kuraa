@@ -2,6 +2,7 @@
 // a blank one where nothing is open, the cursor in its text (0303); and files dropped on the file list or chosen by a
 // folder's Add files…, added as files of their own (0209, 0297).
 import { computed, ref, watch, type Ref } from 'vue';
+import type { ShownType } from '@kuraa-writer/kernel';
 import type { HostApi, TreeFile } from './api.js';
 import { chooseImages, confirmFiles } from './chooseImages.js';
 import type FileActions from './FileActions.vue';
@@ -42,6 +43,8 @@ export interface NewFilesContext {
   refreshTree: () => Promise<void>;
   notice: Ref<Notice | null>;
   person: () => { name: string; email: string; color?: string };
+  /** The shown types on: the one that cleans an image's kind removes its details before it is added (0630). */
+  shownTypes: () => readonly ShownType[];
   /** Whether you may make a file in a folder (0508, mayMake.ts): no blank page, and no files added, where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
 }
@@ -225,7 +228,7 @@ export function useNewFiles(ctx: NewFilesContext) {
       }
       if (asked !== api.value) return added.map((a) => a.path);
     }
-    const chosen = images.length ? await chooseImages(images.map((x) => ({ file: x.file, name: x.file.name, alt: '' })), storage, { described: false }) : null;
+    const chosen = images.length ? await chooseImages(images.map((x) => ({ file: x.file, name: x.file.name, alt: '' })), ctx.shownTypes(), storage, { described: false }) : null;
     if (asked !== api.value) return added.map((a) => a.path);
     for (const im of chosen ?? []) {
       try {

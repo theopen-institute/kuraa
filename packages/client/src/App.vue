@@ -349,7 +349,7 @@ const windowPrimitives = featureWindow({
   closeMenu: () => closeCoreMenu(),
   ask: askText,
   confirm: askConfirm,
-  chooseImages: (images) => chooseImages(images, () => api.value.storage().then((r) => r.history, () => null)),
+  chooseImages: (images) => chooseImages(images, shownTypes.value, () => api.value.storage().then((r) => r.history, () => null)),
 });
 // This device's features (0417 §10): kept by its hub where the page is its owner's, else in this browser.
 const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });
@@ -1055,6 +1055,7 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   refreshTree: () => refreshTree(),
   notice,
   person,
+  shownTypes: () => shownTypes.value,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */

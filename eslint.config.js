@@ -318,7 +318,7 @@ export default tseslint.config(
     // format's: the type of lines is @kuraa-writer/text-type's.
     files: ['packages/format-kit/src/**'],
     rules: merge(
-      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'format-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel(/|$))', message: 'format-kit is the format contract: it takes from the kernel alone, its entry and its parts (0245, 0630).' }] }] },
       restrict(['vue', 'node:*', '@codemirror/*'], 'format-kit is the format contract: it takes from the kernel alone (0245).'),
       noYjs,
     ),
@@ -328,7 +328,7 @@ export default tseslint.config(
     // load nothing of an editor. ProseMirror's editor module is @kuraa-writer/prosemirror-kit's (0434 §6).
     files: ['packages/format-kit/src/**'],
     rules: merge(
-      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'format-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel(/|$))', message: 'format-kit is the format contract: it takes from the kernel alone, its entry and its parts (0245, 0630).' }] }] },
       restrict(['vue', 'node:*', '@codemirror/*'], 'format-kit is the format contract: it takes from the kernel alone (0245).'),
       restrict(['prosemirror-state', 'prosemirror-view'], "format-kit imports no ProseMirror editor package (0428 §7): the editor module is @kuraa-writer/prosemirror-kit's (0434 §6)."),
       noYjs,

@@ -1,5 +1,5 @@
 import { F as FormatType } from './shared-index.d.js';
-export { D as DocumentHeader, a as DocumentHeaderBlock, b as DocumentHeaderFields, c as DocumentLines, d as DocumentSemantics, e as DocumentTitle, f as DocumentType, g as FileIcon, H as HeaderField, M as MergeResult, h as MergeSide, N as NodeAttributes, O as ORIGINAL, P as ParsedDocument, R as Reference, S as ShownGlyph, i as ShownGlyphPage, j as ShownPage, k as ShownText, l as ShownType, m as SourceMap, W as WORKSPACE_BIBLIOGRAPHY, n as diff3, o as hunksBy, p as matches, q as matchesBy, r as mergeWords, s as relativeTarget, t as sourceMapOf, w as wordTokens, u as workspacePath } from './shared-index.d.js';
+export { C as CleanedImage, D as DocumentHeader, a as DocumentHeaderBlock, b as DocumentHeaderFields, c as DocumentLines, d as DocumentSemantics, e as DocumentTitle, f as DocumentType, g as FileIcon, H as HeaderField, I as IMAGE_DETAILS, h as IMAGE_MIME, i as ImageDetail, j as ImageType, M as MAX_IMAGE_BYTES, k as MergeResult, l as MergeSide, N as NodeAttributes, O as ORIGINAL, P as ParsedDocument, R as Reference, S as ShownGlyph, m as ShownGlyphPage, n as ShownPage, o as ShownText, p as ShownType, q as SourceMap, W as WORKSPACE_BIBLIOGRAPHY, r as diff3, s as hunksBy, t as matches, u as matchesBy, v as mergeWords, w as relativeTarget, x as sniffImage, y as sourceMapOf, z as wordTokens, A as workspacePath } from './shared-index.d.js';
 import 'prosemirror-model';
 
 /** The words in plain text. */
@@ -38,26 +38,6 @@ declare function documentIdOf(href: unknown): string | null;
  */
 declare function drawingText(text: string): string;
 
-/** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
-type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
-/** Each image type's MIME type. @since feature-kit 5.0 */
-declare const IMAGE_MIME: Record<ImageType, string>;
-/** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
-declare const MAX_IMAGE_BYTES: number;
-
-/** The header field a document's icon is kept in. */
-declare const ICON_FIELD = "icon";
-/** A document's icon: an emoji (or any character) shown as text, or an icon by name. */
-type DocumentIcon = {
-    text: string;
-} | {
-    name: string;
-};
-/** A header's `icon` as an icon: a name, else its first character; null where it has none (or it is not text). */
-declare function documentIcon(value: unknown): DocumentIcon | null;
-/** The value written to the header for an icon. */
-declare const iconValue: (icon: DocumentIcon) => string;
-
 /** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */
 declare const ACKNOWLEDGMENT_GROUPS: readonly ["editing", "together", "documents", "fonts", "platform", "programs"];
 type AcknowledgmentGroup = (typeof ACKNOWLEDGMENT_GROUPS)[number];
@@ -74,11 +54,24 @@ interface Acknowledgment {
     group: AcknowledgmentGroup;
 }
 
+/** The header field a document's icon is kept in. */
+declare const ICON_FIELD = "icon";
+/** A document's icon: an emoji (or any character) shown as text, or an icon by name. */
+type DocumentIcon = {
+    text: string;
+} | {
+    name: string;
+};
+/** A header's `icon` as an icon: a name, else its first character; null where it has none (or it is not text). */
+declare function documentIcon(value: unknown): DocumentIcon | null;
+/** The value written to the header for an icon. */
+declare const iconValue: (icon: DocumentIcon) => string;
+
 /** A point's version, as people and manifests write it: '3.2'. */
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.5";
+    readonly 'kuraa.format': "4.6";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -655,5 +648,5 @@ declare function defineFormat<F extends Format>(format: F): F;
 /** Whether something a component gives is a format (defineFormat): a type with an id, and no id of its own (a feature's). */
 declare function isFormat(v: unknown): v is Format;
 
-export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, FormatType, ICON_FIELD, IMAGE_MIME, MAX_IMAGE_BYTES, POINTS, SERVED, TRANSLATIONS, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, iconValue, isBlockRenderer, isFormat, serviceToken, untitledName, versionParts };
+export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, FormatType, ICON_FIELD, POINTS, SERVED, TRANSLATIONS, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, iconValue, isBlockRenderer, isFormat, serviceToken, untitledName, versionParts };
 export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, DocumentIcon, EditorUi, FilePlaces, FileSelection, Format, FormatPage, FormatPageContext, FormatView, FormatViewContext, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, OpenDocumentHeader, PageLayer, PassageMark, PointVersion, ServiceOffer, ServiceToken, Spelling, WorkspaceFiles };

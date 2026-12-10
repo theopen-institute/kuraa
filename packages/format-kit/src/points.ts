@@ -23,7 +23,10 @@ export const POINTS = Object.freeze({
   // (`@kuraa-writer/format-kit/shapes`).
   // kuraa.format 4.5 (0607): an item and a list made (`make.item`, `make.list`), for a shape's items added in place;
   // a shape's part says what it is called (`label`), and what a part takes is read from its expression (`partTakes`).
-  'kuraa.format': '4.5', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.6 (0630): a shown type's files cleaned before they are kept (`ShownType.clean`: an image's details
+  // removed, by the image format, no longer by the kernel), with what it is given and answers (`sniffImage`,
+  // `IMAGE_DETAILS`, `CleanedImage`, `ImageDetail`, `ImageType`).
+  'kuraa.format': '4.6', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

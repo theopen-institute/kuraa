@@ -2,7 +2,7 @@
 // source map), as Markdown's syntax read it before: its header, marks and addresses left out, each character where it
 // is in the source.
 import { describe, expect, it } from 'vitest';
-import { readable, readableOf } from '@kuraa-writer/kernel';
+import { readable, readableOf } from '@kuraa-writer/kernel/readable';
 import { pandocMarkdown } from '../src/index.js';
 
 const MD = '---\ntitle: Notes\n---\n\n# A heading\n\n- a **bold** item[^1] and [a link](https://example.org)\n\n[^1]: The note.\n';

@@ -83,11 +83,14 @@ export const ENTRIES = defineRoute({
 
 // ── Searching and citing
 
-/** Items of the libraries switched on, less those `file` cites; with none, why. */
+/**
+ * Items of the libraries switched on, less those `file` cites; with none, why. With `source` and `library` (0600), of
+ * that one library alone: none, and why, where it is not one of the person's switched on.
+ */
 export const SEARCH = defineRoute({
   method: 'GET',
   path: 'search',
-  query: z.object({ q: z.string().optional(), file: z.string().optional(), limit: z.coerce.number().optional() }),
+  query: z.object({ q: z.string().optional(), file: z.string().optional(), limit: z.coerce.number().optional(), source: z.string().optional(), library: z.string().optional() }),
   reply: z.object({ label: z.string().optional(), reason: z.string().optional(), items: z.array(Summary.extend({ library: z.string().optional() })) }),
 });
 

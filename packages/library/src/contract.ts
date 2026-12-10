@@ -249,8 +249,13 @@ export interface ReferenceService {
   editNote(id: string): Promise<ReferenceNoteEditing>;
   /** What was typed in a note sent from the version it was read at (merged where it changed meanwhile, kept on this computer until taken). */
   saveNote(id: string, text: string, base: string, version: number): Promise<ReferenceNoteSaved>;
-  /** Items matching what was typed, from every library switched on: for citing in a note edited in place. */
-  search(text: string): Promise<{ label: string; items: { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }[] }>;
+  /**
+   * Items matching what was typed, from every library switched on: for citing in a note edited in place. With
+   * `library` (0600: a Khaani project's group), from that one alone, a source's library by its id (`groups/456`), as
+   * `sources` lists them: none where it is not one of those switched on, and why (`reason`, in words). `reason` too
+   * where there is no library to search. `library` @since 0600
+   */
+  search(text: string, o?: { library?: { source: string; id: string } }): Promise<{ label: string; items: { id: string; key: string | null; authors: string[]; year: string; title: string; library?: string }[]; reason?: string }>;
   /** A key for an item cited in a note edited in place, nothing written into the workspace. */
   noteKey(item: string): Promise<string>;
   /** A Markdown document of the workspace linked to a note there is already: the note's text the document's (the note never overwritten; the document's own in its history). */

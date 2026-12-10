@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freeName } from '../src/arrange.js';
-import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
+import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
 import { checkShape } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
@@ -143,6 +143,17 @@ describe('the project’s codes (step 2)', () => {
     expect(set).toContain('# mine');
     expect(readProject('S', set)).toMatchObject({ code: 'urn:uuid:1', folders: { observation: 'Notes' } });
     expect(readProject('S', withProjectCode(set, null)).code).toBeNull();
+  });
+
+  it('keeps its library in its file (0600), all else as written; one without a source or id is none', () => {
+    const text = '# mine\ncode: urn:uuid:1\n';
+    const set = withProjectLibrary(text, { source: 'zotero', id: 'groups/456', name: 'Seminar readings' });
+    expect(set).toContain('# mine');
+    expect(readProject('S', set)).toMatchObject({ code: 'urn:uuid:1', library: { source: 'zotero', id: 'groups/456', name: 'Seminar readings' } });
+    expect(readProject('S', withProjectLibrary(set, null)).library).toBeNull();
+    expect(readProject('S', 'library:\n  source: zotero\n  id: groups/7\n').library).toEqual({ source: 'zotero', id: 'groups/7', name: 'groups/7' });
+    expect(readProject('S', 'library:\n  id: groups/7\n').library).toBeNull();
+    expect(readProject('S', 'library: groups/7\n').library).toBeNull();
   });
 
   it('finds a concept map’s code by its id, or by its name as step 1 wrote it', () => {

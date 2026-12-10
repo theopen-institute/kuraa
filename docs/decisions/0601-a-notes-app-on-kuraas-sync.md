@@ -502,6 +502,15 @@ In this order, each its own step:
    notes typed there committed by its own identity, and the host suspended as the app went to the background. Not yet:
    joined to the owner's other devices from the phone, rounds as the system grants them there, and the dialogs tried
    by hand.
+
+   **For TestFlight** (2026-12-10): `--archive` builds it for the App Store and exports it (`build/export/Kuraa
+   Notes.ipa`), `--archive --upload` sends it to App Store Connect, as Kuraa's iPhone app goes (the same settings:
+   `KURAA_APPLE_TEAM`, an App Store Connect API key to upload, `KURAA_NOTES_PROFILE` to sign by hand where the key may
+   not make distribution profiles; the build number the commits to HEAD, `KURAA_NOTES_BUILD` otherwise); it carries
+   Kuraa's privacy manifest (the same core, so the same reasons: file dates, the system's boot time, disk space, its
+   settings). Tried: archived and exported on the owner's Mac, signed with their Apple Distribution certificate and the
+   App Store profile Xcode made for `org.kuraa.notes` (18.9 MB). Not uploaded: App Store Connect takes a build only for
+   an app it has a record of, which the owner makes (its name, below, first).
 10. **A process of its own, measured** (2026-12-10, the owner's choice of next step; the Mac's load about 7). The same
     `notes.bundle`, on a fresh folder, three rounds (alike within a few MB and 150 ms), its physical footprint
     (`footprint`, what Activity Monitor shows):

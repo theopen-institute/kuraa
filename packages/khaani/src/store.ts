@@ -3,10 +3,11 @@
 // host half says something changed.
 import { shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
+import type { RouteReply } from '@kuraa-writer/feature-kit';
 import { documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
 import { CODEBOOK_SERVICE, codesUnder, type CodeLink } from '@kuraa-writer/coding/contract';
 import { mapCode, type ProjectLibrary } from './method.js';
-import { MAKE_PROJECT, MAP_CODE, MAPS, PROJECT_CODE, PROJECT_LIBRARY, PROJECTS } from './routes.js';
+import { MAKE_PROJECT, MAP_CODE, MAPS, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS } from './routes.js';
 import { S } from './strings.js';
 
 export const projects = shallowRef<ReadonlySet<string>>(new Set());
@@ -14,6 +15,14 @@ export const projects = shallowRef<ReadonlySet<string>>(new Set());
 export let projectCodes: Readonly<Record<string, string>> = {};
 /** Each project's library (0600), by its folder, where it names one: Settings › Components › Kuraa Khaani shows them. */
 export const projectLibraries = shallowRef<Readonly<Record<string, ProjectLibrary>>>({});
+
+/**
+ * What each project was when last shown here, by its folder (0603): its dashboard, a line's page and a kind's page drawn
+ * from it at once, while the host is asked again.
+ */
+export const lastSeen = new Map<string, RouteReply<typeof PROJECT>>();
+/** Its words, likewise, for its figures. */
+export const lastWords = new Map<string, RouteReply<typeof PROJECT_WORDS>>();
 
 /** The project a document is in (the deepest, where one is in another), or null. */
 export function projectOf(path: string): string | null {
@@ -184,6 +193,8 @@ export function linkedCode(ctx: PageContext, path: string, href: string): CodeLi
 
 export function forget(): void {
   asked++;
+  lastSeen.clear();
+  lastWords.clear();
   projects.value = new Set();
   projectCodes = {};
   projectLibraries.value = {};

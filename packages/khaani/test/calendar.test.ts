@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, byDay, monthGrid, placeOf, span, step, weekOf } from '../src/calendar.js';
 
-describe('a Khaani project’s observations on a calendar (0603)', () => {
+describe('a Khaani project’s observations on a calendar (0604)', () => {
   it('places each on its day observed, a time of day where it says one; the rest undated', () => {
     expect(placeOf({ dated: '2026-12-10 14:30' })).toMatchObject({ day: '2026-12-10', time: '14:30' });
     expect(placeOf({ dated: '2024-01-05' })).toMatchObject({ day: '2024-01-05', time: null });

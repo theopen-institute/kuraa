@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A Khaani project's observations on a calendar, on its dashboard under the quick starts (0603): each on the day it was
+// A Khaani project's observations on a calendar, on its dashboard under the quick starts (0604): each on the day it was
 // observed (`khaani-date`, 0598; else the day its header names), a month, a week or a list of the month at a time, a
 // click opening one. The days are worked out in ./calendar.ts; weeks begin on the language's first day (./words.ts).
 import { computed, ref } from 'vue';

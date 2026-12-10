@@ -484,7 +484,7 @@ Under them, **Observations by day**, a calendar of the project's observations, e
 day's in full, with where it was observed) or the month's **List**; ‹ and › go a month or a week back or on, **Today**
 back to now, a day's number shows its week, and a title opens the observation. Observations that say no date are counted
 under it, with a way to the Observations page that dates them from another field
-([0603](../decisions/0603-observations-by-day-and-a-field-memo-copied.md)).
+([0604](../decisions/0604-observations-by-day-and-a-field-memo-copied.md)).
 Then the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a

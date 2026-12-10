@@ -2,7 +2,7 @@
 // (a folder view offered for projects, and the only one for them: no corkboard, outline or text); a folder made a project, or an
 // ordinary folder again, from its menu, or a new one made from the top level's (＋'s: Create Kuraa Khaani…, 0571); a project's documents coded with its codes alone (step 2: `coding.scopes`, the
 // codes under its code); links to its concept maps made codes when asked (0589: `coding.links`); under an observation's title, its
-// field memos and a new one copied from it (0603: `editor.underTitle`). Each a contribution to its point (0417 §3).
+// field memos and a new one copied from it (0604: `editor.underTitle`). Each a contribution to its point (0417 §3).
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
@@ -53,7 +53,7 @@ export const khaaniPage = definePage('khaani', (ctx) => {
         only: (folder) => projects.value.has(folder),
         mount: (element, tab) => drawn(Dashboard, { ctx, tab }, element),
       }),
-      // Under an observation's title (0603): its field memos, and a new one begun as its copy. Whether it is one is
+      // Under an observation's title (0604): its field memos, and a new one begun as its copy. Whether it is one is
       // known once drawn (its header); any other document's line takes no room.
       contribute(EDITOR_UNDER_TITLE, {
         id: 'field-memos',

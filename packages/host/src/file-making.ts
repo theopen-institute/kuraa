@@ -40,7 +40,7 @@ export class FileMaking {
       const abs = this.host.resolvePath(path);
       if (existsSync(abs)) throw new HttpError(409, `${path} is there already: nothing was added`);
       if (this.host.peers && !(await this.host.peers.access(path)).canWrite) throw new HttpError(403, `You may not add files to ${dirname(path) === '.' ? 'the top of the workspace' : dirname(path)}`);
-      // A copy of a file of the workspace (0603): said in the commit, for what counts the words written.
+      // A copy of a file of the workspace (0604): said in the commit, for what counts the words written.
       let copiedFrom: string | undefined;
       if (f.copiedFrom !== undefined) {
         copiedFrom = this.host.relPath(f.copiedFrom);

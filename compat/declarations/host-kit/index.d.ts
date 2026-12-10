@@ -1001,7 +1001,7 @@ interface FileChange {
     from: string | null;
     to: string | null;
     /**
-     * The file a file added was copied from, where the commit says so (0603: `NewFile.copiedFrom`): what reads the
+     * The file a file added was copied from, where the commit says so (0604: `NewFile.copiedFrom`): what reads the
      * history counts it against that file as it was in this commit, not as all new. @since kuraa.host 6.3
      */
     copiedFrom?: string;
@@ -1230,7 +1230,7 @@ interface NewFile {
     text?: string;
     bytes?: Uint8Array;
     /**
-     * The workspace file it is a copy of, where it is one (0603: a field memo begun as its observation): said in its
+     * The workspace file it is a copy of, where it is one (0604: a field memo begun as its observation): said in its
      * commit, so that what reads the history (the words written) counts it against that file, not as all new. A file
      * that is not in the workspace is refused. @since kuraa.host 6.3
      */

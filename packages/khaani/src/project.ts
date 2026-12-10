@@ -8,7 +8,7 @@ import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/c
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
 import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
-import { makeProjectCode, setProjectCode } from './store.js';
+import { lastSeen, makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
 import { dayString } from './words.js';
@@ -26,24 +26,41 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
 
   type Reply = Awaited<ReturnType<typeof ask>>;
   const ask = () => ctx.route(PROJECT, { query: { folder } });
-  const data = shallowRef<Reply | null>(null);
+  // Drawn at once from what the project last was here (0603), while the host is asked again.
+  const data = shallowRef<Reply | null>(lastSeen.get(folder) ?? null);
 
   // The workspace's codebook, where Coding is in use (step 2), kept up to date; how many passages each code has.
   const codebook = ctx.service(CODEBOOK_SERVICE);
   const allCodes = shallowRef<CodebookCode[]>(codebook?.codes() ?? []);
   const counts = shallowRef<Record<string, number>>({});
 
+  // Asked once at a time (0603): each save says something changed, and a reply asked for meanwhile is asked once the
+  // one on its way is in.
   let asked = 0;
+  let loading = false;
+  let again = false;
   async function load() {
+    if (loading) {
+      again = true;
+      return;
+    }
+    loading = true;
     const n = ++asked;
     try {
       const [r, c] = await Promise.all([ask(), codebook ? codebook.counts().catch(() => ({})) : Promise.resolve({})]);
       if (n === asked) {
         data.value = r;
         counts.value = c;
+        lastSeen.set(folder, r);
       }
     } catch (e) {
       if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
+    } finally {
+      loading = false;
+      if (again && n === asked) {
+        again = false;
+        void load();
+      }
     }
   }
   // The person's reference libraries, where the Library is in use: a reading response's source, where it is one of their

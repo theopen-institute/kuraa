@@ -1,7 +1,7 @@
 // A Khaani project's words, from the workspace's history (0570, the dashboard's figures), as Word counts counts a
 // workspace's (0094, 0125): each commit that is not a merge counted on its own, for each document of prose it changed in
 // the project's folder, its words before and after (the kernel's `wordChange`): net (how many more) and added (written, so
-// a rewrite counts; a copy, its commit saying so, 0603, counted against what it was copied from, so only what it does
+// a rewrite counts; a copy, its commit saying so, 0604, counted against what it was copied from, so only what it does
 // not share with that is written, its net all of it). A document moved into the folder counts as words it gained, one moved out as words it lost, so the
 // days add up to what the folder holds. Its day is the commit's own (where it was made). What is not committed yet (a
 // document typed in since its last save) is added for today. Everyone's words: the project's, not a person's.
@@ -75,7 +75,7 @@ export class ProjectWords {
             .map((f) => ({ before: within(f.from) ? this.proseOf(f.from) : null, after: within(f.to) ? this.proseOf(f.to) : null, f }))
             .filter((x) => x.before || x.after)
             .map(({ before, after, f }) => {
-              // A copy (0603): what it was copied from, as it was in the commit, to count it against.
+              // A copy (0604): what it was copied from, as it was in the commit, to count it against.
               const source = f.copiedFrom && after ? this.proseOf(f.copiedFrom) : null;
               return {
                 before,

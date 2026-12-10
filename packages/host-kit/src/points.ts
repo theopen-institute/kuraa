@@ -17,7 +17,7 @@ export const POINTS = Object.freeze({
   // files, routes, edits, rounds). Its members are marked `@since host 6.1` from its first minor on. 6.0: without its
   // person part, its credentials and its downloads, now points of their own (0434 §5); 5.0 served (SERVED), a component
   // naming it given them as before (src/translate/kuraa-host-5.ts). 6.1: `rename`, `remove`, `setHeaders` (0465). 6.2:
-  // `readBytes` (0471). 6.3: `NewFile.copiedFrom`, `FileChange.copiedFrom` (0603).
+  // `readBytes` (0471). 6.3: `NewFile.copiedFrom`, `FileChange.copiedFrom` (0604).
   'kuraa.host': '6.3', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only

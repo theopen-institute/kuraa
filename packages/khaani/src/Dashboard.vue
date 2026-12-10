@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A Khaani project's dashboard (0570): quick start at the top (a new observation by its title; under it a new reading response, from an item of the person's library where one is chosen), under them its observations on a calendar (0603), then the project in figures (its words, written today and this week, days written in a
+// A Khaani project's dashboard (0570): quick start at the top (a new observation by its title; under it a new reading response, from an item of the person's library where one is chosen), under them its observations on a calendar (0604), then the project in figures (its words, written today and this week, days written in a
 // row, its codes; its words over time and by kind: ./figures.ts), a few next steps, at the top, each with what does it (a nudge, not all there is
 // to do); then the method's three lines of work side by side (Field, Reading, Concepts), each a kind and what is written
 // from it, its heading the line's own page; each kind's latest three documents as cards, and how many more, on the

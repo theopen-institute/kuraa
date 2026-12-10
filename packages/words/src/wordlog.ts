@@ -6,7 +6,7 @@
 // changed (a file whose type has prose, 0123: Markdown, R Markdown; renames
 // followed), its words before and after it (kernel's wordChange): net (how
 // many more) and added (words written, so a rewrite counts; a copy, its commit
-// saying so, 0603, counted against what it was copied from, so only what it
+// saying so, 0604, counted against what it was copied from, so only what it
 // does not share with that is written, its net all of it). Merges are passed
 // over: they bring together work already counted in the commits on each side,
 // whichever device made them, so what was written on another device counts on
@@ -114,7 +114,7 @@ export class WordLog {
         after: f.to && f.proseAfter ? asks.push({ commit: c.id, path: f.to }) - 1 : -1,
         proseBefore: f.proseBefore,
         proseAfter: f.proseAfter,
-        // A copy (0603): what it was copied from, as it was in the commit, to count it against.
+        // A copy (0604): what it was copied from, as it was in the commit, to count it against.
         ...(() => {
           const prose = f.copiedFrom && f.proseAfter ? this.proseOf(f.copiedFrom) : null;
           return prose ? { source: asks.push({ commit: c.id, path: f.copiedFrom! }) - 1, proseSource: prose } : { source: -1, proseSource: null };

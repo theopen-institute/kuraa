@@ -1,4 +1,4 @@
-// A Khaani project's observations on a calendar (0603): each on the day it says it was observed (`khaani-date`, 0598;
+// A Khaani project's observations on a calendar (0604): each on the day it says it was observed (`khaani-date`, 0598;
 // its `dated`, 0602, a time of day after the day where it says one), shown a month, a week or a list at a time. What the dashboard's calendar works out, apart from how it is drawn
 // (./ObservationCalendar.vue), so it can be tested on its own. Days are YYYY-MM-DD, where the writer is (./words.ts).
 import { addDays, weekStart } from './words.js';

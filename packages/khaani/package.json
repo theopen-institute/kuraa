@@ -7,6 +7,7 @@
     "id": "khaani",
     "label": "Kuraa Khaani",
     "description": "A research method’s six kinds of writing (observations, field memos, reading responses, literature memos, concept maps and theory memos), linked by what each was written from, and a project’s dashboard of the next steps they leave.",
+    "scope": "workspace",
     "category": "research",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

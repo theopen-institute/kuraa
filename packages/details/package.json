@@ -8,6 +8,7 @@
     "label": "Document details",
     "description": "A synopsis, a label, a status and keywords for each document, kept in its header; labels coloured in the file tree.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

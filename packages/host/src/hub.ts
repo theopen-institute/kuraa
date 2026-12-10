@@ -55,15 +55,15 @@ import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './peers/words.js';
-import type { SearchIndexService } from '@kuraa-writer/platform-kit';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
 import { OpenHosts, WorkspacesHere } from './workspaces-here.js';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa-writer/feature-kit';
-import { Notices } from './notices.js';
+import { isDeviceSlot, type FeatureStatus } from '@kuraa-writer/feature-kit';
+import type { Notices } from './notices.js';
+import { DeviceServices } from './hub-device-services.js';
 import { corsHeaders, gateFor, isLoopback, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -81,10 +81,8 @@ import { RENDER_PAGE_PATH } from '@kuraa-writer/kernel/render-wire';
 import { loadComponents, loadedIds, manifestProblem, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
-import { DeviceBudget, paced, type Paced } from './budget.js';
+import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
-import { personTag } from './person-word.js';
-import { troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
@@ -98,7 +96,6 @@ import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOff
 import { SettingsKeys } from './settingsKeys.js';
 import { readEveryKept } from './credentialed.js';
 import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
-import { FIRST } from './devicePeople.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
 import { errorBody } from './error-kinds.js';
 import { hubRequest, type HubOwn } from './hub-routes.js';
@@ -550,33 +547,11 @@ export class Hub {
     if (keyStore) useKeyStore(keyStore, (m) => this.log(m));
     // Under a device's app, the identity's key is kept in its key store, or nowhere (0454); a host with no app, in its file.
     if (!o.server) identityUnderApp(!!o.platform);
-    this.notices = new Notices({
-      features: o.hosts?.features ?? [],
-      manifests: o.hosts?.manifests ?? [],
-      // A device's feature (0417 §10) where this device has it on, any other where it is here. Not a server's: whose
-      // they are is its people's, each told on their own devices.
-      on: (id) => !this.o.server && this.runsHere(id),
-      platform: this.platform,
-      // Whose they are (0479): a click opens them as their person's, and signing out clears theirs alone.
-      person: () => this.personWord,
-      you: async () => (this.you ? this.you.read() : null),
-      tellPages: (ws, feature, message) => {
-        const changes = this.hosts.get(ws)?.host.changes;
-        if (!changes?.size) return false;
-        changes.feature(feature, message);
-        return true;
-      },
-      log: (m) => this.log(m),
+    this.services = new DeviceServices({
+      o, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
+      list: () => this.list(), runsHere: (id) => this.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
-    // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
-    // while saving battery, not while offline. Not a server's (its notices are its people's).
-    if (!o.server) {
-      this.syncClock = paced(() => this.lookForSyncTrouble(), () => {
-        const b = this.budget.budget();
-        return !b.online ? null : b.battery === 'save' ? 30 * 60_000 : 10 * 60_000;
-      }, 10 * 60_000);
-      this.budget.onBudget(() => this.syncClock?.again());
-    }
+    this.notices = this.services.notices;
     this.budget.setChoices(this.saveChoices());
     // Said in the log as it changes: what the host does on its own is paced by it.
     this.budget.onBudget((b) => {
@@ -594,127 +569,18 @@ export class Hub {
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
 
+  /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
+  private readonly services: DeviceServices;
+
   /**
    * What the person may want to hear of while Kuraa is not in front (0391), told to the features listening (0628: the
    * System notifications component), which decide what becomes a notification.
    */
   readonly notices: Notices;
 
-  private syncClock: Paced | null = null;
-
-  /** Every open workspace's sync as it stands, told to the notices' listeners (0391, 0628), where any listens. */
-  private async lookForSyncTrouble(): Promise<void> {
-    if (!this.notices.listening) return;
-    const names = new Map(this.list().map((w) => [w.id, w.name]));
-    const workspaces: { id: string; name: string; trouble: ReturnType<typeof troubleOf> }[] = [];
-    for (const [id, running] of this.hosts) {
-      const h = running.host;
-      const status = h.peers ? await h.peers.status().catch(() => null) : null;
-      const errors: string[] = [];
-      for (const t of (await h.backups?.list().catch(() => [])) ?? []) if (t.error) errors.push(t.error);
-      workspaces.push({ id, name: names.get(id) ?? '', trouble: troubleOf(status, errors) });
-    }
-    await this.notices.tell({ kind: 'sync', workspaces });
-  }
-
-  /**
-   * Where the hub kept what it gave the system's search, before that was a component's (0629: the System search
-   * component keeps its own): taken away as the hub starts, and as its person leaves.
-   */
-  private get searchFile(): string {
-    return this.o.systemSearch?.file ?? join(dirname(this.registry), '.kuraa-system-search.json');
-  }
-
-  /**
-   * What the hub gave the system's search before a component did (0629): its record taken away, the System search
-   * component giving this person's anew. What the record says was given otherwise than as theirs is taken out first:
-   * from before each person's were their own (its version 1: each workspace's by its id alone), or someone else's (a
-   * folder that was theirs).
-   */
-  private async forgetOldSearch(): Promise<void> {
-    const text = await readFile(this.searchFile, 'utf8').catch(() => null);
-    if (text === null) return;
-    const index = this.platform.get('searchIndex');
-    const old = ((): { version?: unknown; owner?: unknown; workspaces?: unknown } | null => {
-      try {
-        return JSON.parse(text) as { version?: unknown };
-      } catch {
-        // Not read: nothing to take out by it.
-        return null;
-      }
-    })();
-    if (index && old && typeof old === 'object') {
-      const owner = typeof old.owner === 'string' ? old.owner : FIRST;
-      if (old.version === 1 && old.workspaces && typeof old.workspaces === 'object') for (const id of Object.keys(old.workspaces)) await index.forget(id);
-      else if (old.version === 2 && owner !== this.searchOwner) await index.clear(personTag(owner));
-    }
-    await rm(this.searchFile, { force: true });
-  }
-
-  /** Whose the documents given to the system's search are: this hub's person's folder (0402, 0479). */
-  private get searchOwner(): string {
-    return this.o.people?.folder ?? this.o.systemSearch?.owner ?? FIRST;
-  }
-
-  /** Whose what this hub gives the device's own services is, as they are told (0479): its person's word. */
-  private get personWord(): string {
-    return personTag(this.searchOwner);
-  }
-
-  /**
-   * One of the device's own services for the host's side, as a feature's person part is given it (0629): the system's
-   * search, its person's alone (each document given as theirs, 0479), to a feature loaded here (a person's part runs
-   * only while it is on for its person); null where the device's app offers none, on a server, or for any other.
-   */
-  private devicePlatform(name: string, feature: string): SearchIndexService | null {
-    const index = name === 'searchIndex' && !this.o.server ? this.platform.get('searchIndex') : null;
-    if (!index || !this.runsHere(feature)) return null;
-    const person = this.personWord;
-    return {
-      put: (items) => index.put(items.map((item) => ({ ...item, person }))),
-      remove: (workspace, paths) => index.remove(workspace, paths, person),
-      forget: (workspace) => index.forget(workspace, person),
-      clear: () => index.clear(person),
-    };
-  }
-
-  /** Where this device can be woken (0400), once registered with the app's wake relay: told in every workspace's hellos. */
-  private wakeAt: { relay: string; token: string } | null = null;
-  private wakeTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /**
-   * Registered with the app's wake relay (0400), where the app offers waking by push (a phone): the wake token told to
-   * the devices of every workspace, in their hellos. Tried again in half an hour where it could not be (offline, the
-   * relay down). Never a server's.
-   */
-  private startWake(): void {
-    const wake = this.platform.get('wake');
-    if (!wake || this.o.server) return;
-    const attempt = async () => {
-      const reg = await wake.registration();
-      if (!reg) return;
-      const relay = reg.relay.replace(/\/+$/, '');
-      const res = await fetch(`${relay}/push/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: reg.device, sandbox: reg.sandbox }), signal: AbortSignal.timeout(20_000) });
-      const said = (await res.json().catch(() => ({}))) as { token?: unknown };
-      if (!res.ok || typeof said.token !== 'string') throw new Error(`the wake relay said ${res.status}`);
-      this.wakeAt = { relay, token: said.token };
-      for (const h of this.hosts.values()) h.host.peers?.node.sayWake(this.wakeAt);
-      this.log('woken by push from now on (0400)');
-    };
-    const tryIt = (): void => {
-      void attempt().catch((e: Error) => {
-        this.log(`not woken by push for now: ${e.message}`);
-        if (this.closing) return;
-        this.wakeTimer = setTimeout(tryIt, 30 * 60_000);
-        this.wakeTimer.unref?.();
-      });
-    };
-    tryIt();
-  }
-
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
   notice(n: unknown): void {
-    void this.notices.tell({ kind: 'said', workspace: null, notice: n as Notice }).catch((e: Error) => this.log(`a notice could not be said: ${e.message}`));
+    this.services.notice(n);
   }
 
   /** The hub's folder: the one folder, or where new workspaces go (--workspaces, else the setting, else the default). */
@@ -813,8 +679,8 @@ export class Hub {
       if (this.o.server) await this.o.server.start();
       else this.entries.map((e) => this.open(e));
     }
-    if (!this.o.server) void this.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
-    this.startWake();
+    if (!this.o.server) void this.services.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
+    this.services.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const seatYou = this.o.you?.seat;
     if (this.o.you && seatYou && !this.o.server) {
@@ -1072,7 +938,7 @@ export class Hub {
     const server = this.o.server ? { person: null } : {};
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { personFile: this.personFile, wake: () => this.wakeAt, personMade: () => void this.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    const fromHub = { personFile: this.personFile, wake: () => this.services.wakeAt, personMade: () => void this.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -1490,7 +1356,7 @@ export class Hub {
         ...(this.owner && !this.o.server ? {
           otherStyles: otherStylesOver(this.here, e.id, { host: () => this.you?.host?.host ?? null, kept: () => this.you?.told() }),
           workspacesHere: this.here,
-          devicePlatform: (name: string, feature: string) => this.devicePlatform(name, feature),
+          devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
         } : {}),
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
@@ -1513,7 +1379,7 @@ export class Hub {
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told.
       this.hosts.set(e.id, h);
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
-      if (this.wakeAt) h.host.peers?.node.sayWake(this.wakeAt);
+      if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       this.errors.delete(e.id);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
@@ -2958,13 +2824,10 @@ export class Hub {
    * are the device's to delete once the hub has closed. What was left: the folders taken off, and who they were.
    */
   async leave(o: SwitchOptions = {}): Promise<Left> {
-    clearTimeout(this.wakeTimer);
-    this.wakeAt = null;
-    const said = Promise.all([...this.hosts.values()].map((h) => h.host.peers?.node.sayWake(null)));
-    await Promise.race([said, new Promise((r) => setTimeout(r, 3000))]);
+    await this.services.stopWake();
     const away = o.deleteKeys ? await this.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
     // Theirs alone (0479): the others signed in on this device keep their own.
-    await this.platform.get('notify')?.clear?.(this.personWord).catch(() => undefined);
+    await this.services.clearNotifications();
     // The parts for them told (0629: the system's search stops giving, and forgets what it gave), a while at most.
     await this.here.tell({ kind: 'left' }, { waitMs: 5000 });
     const dirs: string[] = [];
@@ -2972,11 +2835,7 @@ export class Hub {
       await this.remove(e.id).then(() => dirs.push(e.dir), (err: Error) => this.log(`[${e.id}] could not be taken off the list: ${err.message}`));
     }
     // Last, so that nothing given since is left: the next person's hub gives its own anew.
-    const index = this.o.server ? null : this.platform.get('searchIndex');
-    if (index) {
-      await index.clear(this.personWord).catch((e: Error) => this.log(`the system's search could not be cleared: ${e.message}`));
-      await rm(this.searchFile, { force: true }).catch(() => undefined);
-    }
+    await this.services.clearSearch();
     return { dirs, ...(away ? { away } : {}) };
   }
 
@@ -3058,9 +2917,8 @@ export class Hub {
     this.closing = true;
     // Joins and copies under way told to stop (0613 M7): each ends soon, its folder taken away, and opens nothing.
     this.stopping.abort();
-    this.syncClock?.stop();
+    this.services.close();
     this.across.close();
-    clearTimeout(this.wakeTimer);
     this.stopMemoryWatch?.();
     this.renderPage?.close();
     for (const w of this.devWatchers.splice(0)) w.close();

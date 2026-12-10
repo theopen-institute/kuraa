@@ -20,7 +20,7 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { judge, policyEntry, readRecord, recordKey, rekeyOf, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { judge, policyEntry, readRecord, recordKey, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
@@ -30,9 +30,10 @@ import { KURAA_SCHEME, WorkspaceConfig, hex, remoteName, type Member, type Works
 import { latestBy, latestEach } from './recordIndex.js';
 import { devicesFrom, identitiesOf, person0, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
-import { BASE_KINDS, currentSecret, movingOrder, secretAnewSince } from './policyOrder.js';
+import { BASE_KINDS, movingOrder } from './policyOrder.js';
 import { Inviting } from './inviting.js';
-import { secretHashOf, type InviteLink, type IssuedLink, type LinkHints } from './invite.js';
+import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
+import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
 
 
 /** At most this many records prove a device to be in (Identity.proof). */
@@ -72,9 +73,6 @@ const NO_POLICY = 'This workspace has no policy yet';
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
 type Decided = { held?: true; keyName?: string; seat?: string; keyNameProof?: string; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
 
-/** The kinds of record that say which secret counts (0517): secrets, and the marks the base orders them by. */
-const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
-
 /** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
 const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove', 'held', 'witness']);
 
@@ -88,6 +86,8 @@ export class Identity {
   private readonly store: RecordStore;
   /** The invite links this device makes, and the links' life in the workspace (inviting.ts). */
   private readonly inviting: Inviting;
+  /** The workspace's secret, the whole of its life (workspaceSecret.ts). */
+  private readonly secret: WorkspaceSecret;
 
   constructor(private readonly git: Repository, private readonly stateDir: string) {
     this.settings = new WorkspaceConfig(git, stateDir);
@@ -110,6 +110,19 @@ export class Identity {
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       noPolicy: NO_POLICY,
       heldHere: HELD_HERE,
+    });
+    this.secret = new WorkspaceSecret({
+      serial: this.serial,
+      settings: this.settings,
+      store: this.store,
+      workspace: () => this.workspace(),
+      pin: () => this.pin(),
+      records: () => this.records(),
+      devices: (list) => this.devices(list),
+      devicesIn: (list, workspace, o) => this.devicesIn(list, workspace, o),
+      inOrder: (records, workspace, pin) => this.inOrder(records, workspace, pin),
+      clock: () => this.clock(),
+      decideNow: (kind, subject, extra) => this.decideNow(kind, subject, extra),
     });
   }
 
@@ -304,25 +317,9 @@ export class Identity {
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
   }
 
-  /**
-   * Whether a secret a server handed a device joining is the workspace's (0099):
-   * the latest a person's device made, as the records it sent say; where they say
-   * none (never made anew since the workspace began), the one the link's maker had.
-   * A link that says none (from before 0121) is refused (0453, L6): it would take any.
-   * Or one a person's device made and marked (0517): which of those counts is the
-   * base's order's to say, which a device joining does not have yet; a server
-   * could as well leave the later ones out of the records it sends.
-   */
-  async secretMatches(list: unknown[], workspace: string, secret: string, link?: InviteLink): Promise<boolean> {
-    const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
-    const people = await this.devicesIn(list, workspace, { people: true });
-    const made = records.filter((r) => r.kind === 'secret' && people.has(r.by));
-    // None sent (0121): as the link's maker had it (a server that leaves the records out gains nothing).
-    if (!made.length) return !!link?.secretHash && secretHashOf(secret) === link.secretHash;
-    const latest = made.reduce((a, b) => (b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a));
-    if (latest.subject === secret) return true;
-    const marked = new Set(records.filter((r) => r.kind === 'rekey' && people.has(r.by)).map((r) => `${r.by}\0${r.subject}`));
-    return made.some((r) => r.subject === secret && marked.has(`${r.by}\0${rekeyOf(r)}`));
+  /** Whether a secret a server handed a device joining is the workspace's (0099, 0517: workspaceSecret.ts). */
+  secretMatches(list: unknown[], workspace: string, secret: string, link?: InviteLink): Promise<boolean> {
+    return this.secret.secretMatches(list, workspace, secret, link);
   }
 
   /** Whether records a device not known to be in sends could show it is (proven): cheap, before the policy is worked out. */
@@ -626,7 +623,7 @@ export class Identity {
       });
       for (const r of kept) await this.applyOrLater(r, { rethrow: false, secretLater: true });
       // Which secret counts follows the order (0517), which may have changed with nothing new kept: always worked out again.
-      await this.applySecret().catch(() => {
+      await this.secret.applySecret().catch(() => {
         this.unapplied = true;
       });
       return { order, kept };
@@ -803,7 +800,7 @@ export class Identity {
       await rm(this.inviting.linksFile, { force: true });
     });
     await this.newSecret();
-    await this.applySecret();
+    await this.secret.applySecret();
     const genesis = await this.makePolicy({ t: 'genesis', admins: [person], legacy: false }, key);
     await this.setPin(genesis);
     const make = (op: PolicyOp) => this.makePolicy(op, key);
@@ -1272,64 +1269,18 @@ export class Identity {
       await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
       revoked.add(r.subject);
     }
-    await this.applySecret();
+    await this.secret.applySecret();
     this.unapplied = false;
   }
 
-  /**
-   * The workspace's secret as the records say (made anew when a device is removed), into the config; none if none says.
-   * Which one, the base's order says (0517, policyOrder.ts, currentSecret): the one the last mark of a device not out
-   * names, once its record is here; where there is no order, the latest by its maker's clock. By the clock alone, a
-   * device whose clock ran ahead made a secret that stayed the latest after a later removal's, which the device removed
-   * knew. Not a record made by a device now out (0136): a device does not take one from a device out (judge), but one
-   * taken while its maker was in stayed current, so a device that held it went on being found by a secret the removed
-   * one made. Whoever removes a device makes the secret anew; worked out again whenever who is out, or the order, may
-   * have changed (takeNow, apply, takeFromBase).
-   */
-  private async applySecret(): Promise<void> {
-    const ws = await this.workspace();
-    if (!ws) return;
-    const records = await this.records();
-    if (!records.some((r) => r.kind === 'secret' && r.workspace === ws.id)) return;
-    const { out } = await this.devices();
-    const current = currentSecret(records, ws.id, out, await this.inOrder(records, ws.id, await this.pin()));
-    if (current && current.subject !== ws.secret) {
-      await this.settings.closeConfig();
-      await this.settings.write((g) => g.setSetting('kuraa.secret', current.subject));
-    }
+  /** Whether the workspace's secret was made anew after a key's revocation by a device still in (0473 M7, 0517: workspaceSecret.ts). */
+  secretSince(revocation: Pick<MemberRecord, 'at'> & { sig?: string }): Promise<boolean> {
+    return this.secret.secretSince(revocation);
   }
 
-  /**
-   * Whether the workspace's secret was made anew after a key's revocation (`revocation`, as lost: Peers.lostHere) by a
-   * device still in (0473 M7, 0517): in the base's order, a mark after it; with no order, one dated at or after it.
-   * One a device now out made, dated ahead before its key's revocation reached the others (a stolen device's), says
-   * nothing, as applySecret passes it over too.
-   */
-  async secretSince(revocation: Pick<MemberRecord, 'at'> & { sig?: string }): Promise<boolean> {
-    const ws = await this.workspace();
-    const records = await this.records();
-    const { out } = await this.devices(records);
-    return secretAnewSince(records, ws?.id ?? '', out, await this.inOrder(records, ws?.id ?? '', await this.pin()), revocation);
-  }
-
-  /**
-   * Make the workspace's secret anew, on record (passed on to the members, never
-   * to a removed device): devices find each other by it, so a device removed,
-   * which knew the old one, can no longer find them. The new one is the secret
-   * from now on, here and on each member as the record reaches it. With it, in the
-   * same step, the mark that it was made (0517: `rekey`, naming its record, not
-   * the secret), which the base orders, and whose place there makes it count.
-   */
-  async newSecret(): Promise<string> {
-    const secret = randomBytes(32).toString('hex');
-    await this.serial(() => this.store.batch(async () => {
-      // The latest counts where there is no order yet: later than any on record, even if this computer's clock is behind (0071).
-      const latest = Math.max(0, ...(await this.records()).filter((r) => r.kind === 'secret').map((r) => r.at));
-      const at = Math.max(this.clock(), latest + 1);
-      const made = await this.decideNow('secret', secret, { at });
-      await this.decideNow('rekey', rekeyOf(made), { at });
-    }));
-    return secret;
+  /** Make the workspace's secret anew, on record, with its mark (0517: workspaceSecret.ts). */
+  newSecret(): Promise<string> {
+    return this.secret.newSecret();
   }
 
   /** This device's clock (ms), for when the secret is made and for judging records dated ahead: a test's to set. */
@@ -1356,7 +1307,7 @@ export class Identity {
     if (r.kind === 'remove') await this.removeMemberNow(r.subject);
     else if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
     // The secret, its mark (0517), or who is out, and so whose secret counts (0136); `secretLater`: once for all the records being taken.
-    if (!o.secretLater && (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.applySecret();
+    if (!o.secretLater && (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
 
@@ -1479,7 +1430,7 @@ export class Identity {
       if (people > PEOPLE_RECORDS_MOST) throw new PeopleTooMany(people);
     }
     if (secret) {
-      await this.applySecret().catch((e: Error) => {
+      await this.secret.applySecret().catch((e: Error) => {
         // A policy too large to work out is the caller's to undo (takeRecords); anything else, tried again later.
         if (e instanceof PolicyTooLarge) throw e;
         this.unapplied = true;

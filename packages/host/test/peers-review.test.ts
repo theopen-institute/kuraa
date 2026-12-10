@@ -16,7 +16,8 @@ import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { BLOCKED_HERE, Identity } from '../src/peers/identity.js';
 import { decodeLink, linkProofFor } from '../src/peers/invite.js';
-import { KNOWN_RULES, WORKSPACE, admittedGrantMessage, evaluate, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { KNOWN_RULES, WORKSPACE, admittedGrantMessage, evaluateInOrder, makeOp, type PolicyContext, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { evaluate } from './policyOf.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { PeerLink, ROOM_PROTOCOL } from '../src/peers/link.js';
@@ -80,7 +81,9 @@ describe('invite links in the policy', () => {
     const issuer = 'cd'.repeat(32);
     const grant = crypto.sign(admittedGrantMessage(WS, g.id, link, 'workspace', 'member', false, expires, issuer), ada.key.secretKey).toString('hex');
     const join: PolicyOp = { t: 'join', group: 'workspace', role: 'member', link, once: false, granter: hex(ada.key), grant, expires, issuer };
-    return { ada, bo, mal, mal2, entries, now, add, g, link, join };
+    /** In the order they were made, as a base appends them (0504). */
+    const inMadeOrder = () => evaluateInOrder(entries, ctx());
+    return { ada, bo, mal, mal2, entries, now, add, g, link, join, inMadeOrder };
   }
 
   it('lets no one in by a link unlinked: not someone taken out coming back as another, nor anyone at the same time', () => {
@@ -91,13 +94,15 @@ describe('invite links in the policy', () => {
     w.add({ t: 'revoke', group: 'workspace', who: w.mal.id }, w.ada);
     w.add({ t: 'unlink', link: w.link, group: 'workspace' }, w.ada);
     expect(w.now().unlinked.has(w.link)).toBe(true);
-    // Mal, as someone new, the same grant, let in after the genesis (all the link says): at the same time as the unlink, so not in.
+    // Mal, as someone new, the same grant, let in after the genesis (all the link says), as if at the same time as the
+    // unlink: made after it, a base puts it after it, so not in. (With no base, it falls where its ID puts it among
+    // those made since its parents: 0616.)
     const admitted = w.add({ t: 'admit', link: w.link, key: hex(w.mal2.key) }, w.ada, [w.g.id]);
     w.add(w.join, w.mal2, [admitted.id]);
-    expect(w.now().role(w.mal2.id)).toBeNull();
+    expect(w.inMadeOrder().role(w.mal2.id)).toBeNull();
     // Nor after it.
     w.add(w.join, w.mal2);
-    expect(w.now().role(w.mal2.id)).toBeNull();
+    expect(w.inMadeOrder().role(w.mal2.id)).toBeNull();
   });
 
   it('keeps those who came in by a link before it was unlinked; an unlink is an admin’s of its group', () => {

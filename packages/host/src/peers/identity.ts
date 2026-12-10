@@ -21,7 +21,7 @@ import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { judge, policyEntry, readRecord, recordKey, rekeyOf, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, evaluate, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
@@ -261,7 +261,7 @@ export class Identity {
   async devicesIn(list: unknown[], workspace: string, o: { people?: boolean } = {}): Promise<Set<string>> {
     const records = list.map(readRecord).filter((r): r is MemberRecord => !!r && r.workspace === workspace);
     // Under the genesis the link names (a workspace from before has none: it is founded again first, 0078).
-    const policy = await this.evaluatePolicy(records, workspace, await this.pin());
+    const policy = this.evaluatePolicy(records, workspace, await this.pin());
     if (!policy.founded) return new Set();
     // `people`: people's devices only, not servers' (0099: a device joining takes its first copy from a person's).
     return new Set([...this.devicesBy(records, policy, workspace, new Set()).in].filter(([, d]) => !o.people || !policy.isServer(d.person)).map(([k]) => k));
@@ -295,7 +295,10 @@ export class Identity {
     // place here, or its key is a server's, or it carries a join whose grant an admin here signed. Else, no.
     if (!(await this.mayProve(mine))) return [];
     const all = [...have, ...mine];
-    const policy = await this.evaluatePolicy(all, ws.id, await this.pin());
+    // As policy() works it out: in the base's order where there is one, and what it lacks after it (0616).
+    const pin = await this.pin();
+    const ordered = await this.inOrder(all, ws.id, pin);
+    const policy = ordered ? policyInOrder(ordered, ws.id, pin) : this.evaluatePolicy(all, ws.id, pin);
     if (!this.devicesBy(all, policy, ws.id, new Set(await this.settings.getAll('kuraa.removed'))).in.has(device)) return [];
     const counted = new Set(policy.applied);
     return mine.filter((r) => r.kind !== 'policy' || counted.has(r.subject));
@@ -352,7 +355,7 @@ export class Identity {
    */
   async devicesOf(workspace: string): Promise<Set<string>> {
     const records = (await this.records()).filter((r) => r.workspace === workspace);
-    const policy = await this.evaluatePolicy(records, workspace, await this.pin());
+    const policy = this.evaluatePolicy(records, workspace, await this.pin());
     return new Set(this.devicesBy(records, policy, workspace, new Set(await this.settings.getAll('kuraa.removed'))).in.keys());
   }
 
@@ -823,12 +826,13 @@ export class Identity {
     // By the records it is worked out from alone (0099): operations, and who people are (their logs, vouches and
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
     // From the base's order where there is one (0504): what is in it alone counts, each judged where it fell.
+    // Where there is none, all of them in the order every device places what its base's order lacks (0616).
     const ordered = await this.inOrder(records, ws?.id ?? '', pin);
     const inOrder = !!ordered;
     const from = ordered ?? records;
     const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${inOrder ? 'order' : ''}\0`).update(from.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) return this.policyMemo.policy;
-    const policy = inOrder ? Promise.resolve(policyInOrder(from, ws?.id ?? '', pin)) : this.evaluatePolicy(records, ws?.id ?? '', pin);
+    const policy = Promise.resolve().then(() => (ordered ? policyInOrder(ordered, ws?.id ?? '', pin) : this.evaluatePolicy(records, ws?.id ?? '', pin)));
     this.policyMemo = { key, policy };
     policy.catch(() => {
       if (this.policyMemo?.policy === policy) this.policyMemo = null;
@@ -851,19 +855,14 @@ export class Identity {
     return [...order.records, ...movingOrder(records.filter((r) => !inIt.has(recordKey(r))), workspace)];
   }
 
-  /** The policy records make under a genesis; none pinned, no policy yet. */
-  private async evaluatePolicy(records: MemberRecord[], workspace: string, pin: string | null): Promise<Policy> {
-    if (!pin) return evaluate([], { workspace, pin: null, personOf: () => null });
-    const w = this.who(records);
-    const entries = records.filter((r) => r.kind === 'policy' && r.workspace === workspace).map(policyEntry);
-    // A key its person revoked (or left behind recovering) is still theirs for what it signed before (0072).
-    return evaluate(entries, {
-      workspace,
-      pin,
-      personOf: (key: string) => (w.personOf.get(key) ?? w.formerly.get(key))?.key ?? null,
-      cutKey: (key: string) => (w.personOf.has(key) ? undefined : w.cut.get(key)),
-      heldKey: (key: string) => w.held.get(key),
-    });
+  /**
+   * The policy records make under a genesis where there is no base's order (0616): in one order, the one every device
+   * places what its base's order lacks in (movingOrder: who is who first, the operations parents first then by ID, each
+   * revocation and mark of a held key after the last operation its maker had seen), each judged by all before it, as
+   * the base's order is (policyInOrder). None pinned, no policy yet.
+   */
+  private evaluatePolicy(records: MemberRecord[], workspace: string, pin: string | null): Policy {
+    return policyInOrder(movingOrder(records, workspace), workspace, pin);
   }
 
   /** The policy operations on record in this workspace, by ID. */

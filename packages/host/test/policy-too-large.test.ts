@@ -1,6 +1,7 @@
 // A history of permissions far larger than people make (0136): worked out without the memory it
 // took, and past a limit not worked out at all, nor kept, where it would have held or stopped the
-// program on every device it reached.
+// program on every device it reached. Judged in one order (0616), each by all before it: in one pass,
+// however the operations were made, side by side or one after another.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -10,7 +11,8 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { signRecord } from '../src/peers/records.js';
 import { identityId, incept } from '../src/peers/kel.js';
-import { OPERATIONS_MOST, PolicyTooLarge, evaluate, makeOp, worked, type PolicyEntry } from '../src/peers/policy.js';
+import { OPERATIONS_MOST, PolicyTooLarge, makeOp, type PolicyEntry } from '../src/peers/policy.js';
+import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 
 const WS = 'ab'.repeat(16);
@@ -38,25 +40,20 @@ describe('a policy of very many operations', () => {
   const grant = makeOp(WS, { t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, [genesis.id], ada.key);
   const ctx = { workspace: WS, pin: genesis.id, personOf };
 
-  it('each made after the last is worked out by going along them once, whatever their number', () => {
+  it('is worked out by going along them once, whatever their number, made one after another or side by side', () => {
     const entries = [genesis, grant, ...many(WS, 4000, grant.id, bo.key, 'line')];
     const before = process.memoryUsage().heapUsed;
     const policy = evaluate(entries, ctx);
     expect(policy.judged).toHaveLength(4001);
-    // Nothing put together afresh from some of them (which is what costs), and not a gigabyte kept (it was 1.1).
-    expect(worked.last).toBe(0);
+    // Not a gigabyte kept (it was 1.1).
     expect(process.memoryUsage().heapUsed - before).toBeLessThan(400e6);
-    // The same as worked out whole, for one short enough to work out so.
-    const short = [genesis, grant, ...many(WS, 60, grant.id, bo.key, 'line')];
-    expect(evaluate(short, ctx).counted).toEqual(evaluate(short, { ...ctx, whole: true }).counted);
+    // Side by side, each is judged by all before it in the order too (0616: before, by its own past, put together
+    // afresh, the cube of their number, so that hundreds were too many to work out).
+    expect(evaluate([genesis, grant, ...many(WS, 800, grant.id, bo.key, 'sides')], ctx).judged).toHaveLength(801);
   });
 
-  it('made side by side in their hundreds, or more than any workspace has, is not worked out: it says so', () => {
-    // Two lines side by side: each is judged by its own past, put together afresh; the cube of their number.
-    expect(() => evaluate([genesis, grant, ...many(WS, 800, grant.id, bo.key, 'sides')], ctx)).toThrow(PolicyTooLarge);
+  it('more than any workspace has is not worked out: it says so', () => {
     expect(() => evaluate([genesis, grant, ...many(WS, OPERATIONS_MOST, grant.id, bo.key, 'line')], ctx)).toThrow(PolicyTooLarge);
-    // As many side by side as people do make are worked out as ever.
-    expect(evaluate([genesis, grant, ...many(WS, 60, grant.id, bo.key, 'sides')], ctx).judged).toHaveLength(61);
   });
 });
 
@@ -86,8 +83,8 @@ describe('records that would make a policy too large to work out', () => {
     const device = crypto.keyPair();
     const record = (e: PolicyEntry) => signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, device);
 
-    // Someone in the workspace makes hundreds of operations side by side, and a device passes them on.
-    const flood = many(ws.id, 800, head, myKey, 'sides').map(record);
+    // Someone in the workspace makes more operations than any workspace has, and a device passes them on.
+    const flood = many(ws.id, OPERATIONS_MOST + 1, head, myKey, 'sides').map(record);
     expect(await id.takeRecords(flood)).toEqual([]);
     expect(id.tooLarge).toMatch(/too large to work out/);
     expect((await id.records()).length).toBe(kept);

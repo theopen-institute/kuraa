@@ -11,7 +11,6 @@
     "@kuraa-writer/host": "workspace:*",
     "@kuraa-writer/language-en": "workspace:*",
     "@kuraa-writer/run-components": "workspace:*",
-    "@serenity-kit/opaque": "^1.1.0",
     "@simplewebauthn/server": "^14.1.0",
     "acme-client": "^5.4.0",
     "apns2": "^14.0.0",

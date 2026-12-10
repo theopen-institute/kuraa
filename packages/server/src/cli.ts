@@ -32,10 +32,9 @@
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
 //                                      woken by the devices they sync with (/push/)
 //     [--accounts --smtp <smtp://…> --mail-from <address> [--account-domains example.org,…]]
-//                                      accounts (0611): an identity kept sealed under an email address and a
-//                                      password (OPAQUE); passcodes mailed by SMTP (KURAA_SMTP in place of --smtp)
-//       [--account-recovery]           recoverable accounts offered: reset by mail, the server keeping their key
-//       [--account-reset-wait 48]      hours a reset waits, mailed of, before it opens (or deletes) an account
+//                                      accounts (0611): identities kept here, in the server's control, signed in
+//                                      to by an email address and a password; passcodes mailed by SMTP (KURAA_SMTP
+//                                      in place of --smtp)
 //   [--engine r [--env podman]]        run code for the members' devices (0368), sandboxed only; for every
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
@@ -269,7 +268,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'account-recovery', 'account-reset-wait', 'smtp', 'mail-from'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'smtp', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
@@ -277,10 +276,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   // where it is not given (a flag's is seen by anyone listing this computer's processes).
   const smtp = values.smtp ?? process.env.KURAA_SMTP;
   if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp (or KURAA_SMTP) and --mail-from', 2);
-  const forAccounts = (['account-domains', 'account-recovery', 'account-reset-wait', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
+  const forAccounts = (['account-domains', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
   if (!values.accounts && forAccounts) fail(`--${forAccounts} is for accounts: give --accounts too`, 2);
-  const resetWait = values['account-reset-wait'] !== undefined ? Number(values['account-reset-wait']) : undefined;
-  if (resetWait !== undefined && !(resetWait >= 1 && resetWait <= 24 * 30)) fail('--account-reset-wait takes hours, from 1 to 720', 2);
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
   const token = values.token ?? process.env.KURAA_TOKEN;
@@ -302,10 +299,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values.name ? { name: values.name } : {}),
         ...(values['no-seat-backups'] ? { seatBackups: false } : {}),
         ...(values['no-seat-credentials'] || values['no-seat-devices'] ? { seatCredentials: false } : {}),
-        ...(values.accounts ? { accounts: {
-          smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean),
-          ...(values['account-recovery'] ? { recovery: true } : {}), ...(resetWait !== undefined ? { resetWaitHours: resetWait } : {}),
-        } } : {}),
+        ...(values.accounts ? { accounts: { smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean) } } : {}),
         ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
     : undefined;
@@ -439,8 +433,6 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'push-topic': { type: 'string' },
       accounts: { type: 'boolean' },
       'account-domains': { type: 'string', multiple: true },
-      'account-recovery': { type: 'boolean' },
-      'account-reset-wait': { type: 'string' },
       smtp: { type: 'string' },
       'mail-from': { type: 'string' },
       engine: { type: 'string', multiple: true },

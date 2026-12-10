@@ -1,0 +1,106 @@
+// An identity in a server's control (docs/decisions/0611-server-held-identities.md), as a device of its person's knows
+// it: which server keeps it, by which address (`account.json` beside the person's file), and the server's account calls
+// (`/auth/api/account/…`), asked over HTTPS (or of this computer, to try it out). What is done with what they answer is
+// the routes' (http.ts), with the person's own key functions (peers/person.ts).
+import { readFile, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import { HttpError } from './errors.js';
+import { writePrivate } from './keys.js';
+import { accountYouMessage } from './peers/records.js';
+
+/** The server keeping this device's person's identity, and the address its account is by. */
+export interface ServerAccount {
+  server: string;
+  email: string;
+}
+
+/** Where a device keeps which server keeps its person's identity: beside the person's file. */
+export const accountFile = (personFile: string) => join(dirname(personFile), 'account.json');
+
+/** The server keeping this device's person's identity; null where it is in their own control (or not here). */
+export async function readAccount(personFile: string): Promise<ServerAccount | null> {
+  try {
+    const v = JSON.parse(await readFile(accountFile(personFile), 'utf8')) as Partial<ServerAccount>;
+    return typeof v.server === 'string' && typeof v.email === 'string' ? { server: v.server, email: v.email } : null;
+  } catch {
+    return null;
+  }
+}
+
+export const keepAccount = (personFile: string, a: ServerAccount) => writePrivate(accountFile(personFile), JSON.stringify(a));
+export const forgetAccount = (personFile: string) => rm(accountFile(personFile), { force: true });
+
+/** A server's address as typed (its domain, or https://…), as the origin its account calls are at; refused if it is not one. */
+export function serverOrigin(address: unknown): string {
+  try {
+    if (typeof address !== 'string' || !address.trim()) throw new Error();
+    const a = address.trim();
+    const u = new URL(/^[a-z]+:\/\//i.test(a) ? a : `https://${a}`);
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))) throw new Error();
+    return u.origin;
+  } catch {
+    throw new HttpError(400, 'The server’s address (kuraa.example.org, or https://…)');
+  }
+}
+
+/** One of the server's account calls: its answer, or why not in its words (a status the page can say). */
+export async function callAccount<T = Record<string, unknown>>(origin: string, call: string, body: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`${origin}/auth/api/account${call}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+  } catch (e) {
+    throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
+  }
+  const answer = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!r.ok) {
+    const status = [400, 401, 403, 404, 409, 429].includes(r.status) ? r.status : 502;
+    throw new HttpError(status, typeof answer.error === 'string' ? answer.error : `${origin} answered ${r.status}`);
+  }
+  return answer as T;
+}
+
+/** What a server says of itself (`/auth/api/info`): its key, and whether it keeps accounts. */
+export async function serverInfo(origin: string): Promise<{ key: string; name: string; accounts: unknown }> {
+  let r: Response;
+  try {
+    r = await fetch(`${origin}/auth/api/info`, { signal: AbortSignal.timeout(20_000) });
+  } catch (e) {
+    throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
+  }
+  const v = (await r.json().catch(() => null)) as { key?: unknown; name?: unknown; accounts?: unknown } | null;
+  if (!r.ok || !v || typeof v.key !== 'string') throw new HttpError(502, `${origin} is not a Kuraa server with a web side`);
+  return { key: v.key, name: typeof v.name === 'string' ? v.name : origin, accounts: v.accounts ?? null };
+}
+
+/**
+ * Your settings' workspace handed to the server keeping your identity (0611), signed with this device's key, which the
+ * identity there vouched for: for your devices that sign in after this one, to take it from. Tried until the store is
+ * open here (a first device founds it as its identity arrives), a few minutes at most; the server keeps the first.
+ */
+export function offerYou(o: { origin: string; email: string; source: () => Promise<unknown>; signing: () => Promise<{ publicKey: Buffer; secretKey: Buffer }>; log: (m: string) => void; everyMs?: number; tries?: number }): Promise<boolean> {
+  const every = o.everyMs ?? 5000;
+  let left = o.tries ?? 36;
+  return (async () => {
+    while (left-- > 0) {
+      const source = await o.source().catch(() => null);
+      if (source && typeof source === 'object') {
+        // Never the key what you share among your computers is sealed with (0206): that stays on them.
+        const { seal: _seal, ...you } = source as Record<string, unknown>;
+        void _seal;
+        try {
+          const { key: server } = await serverInfo(o.origin);
+          const signing = await o.signing();
+          const sig = crypto.sign(accountYouMessage(server, o.email, JSON.stringify(you)), signing.secretKey).toString('hex');
+          await callAccount(o.origin, '/you', { email: o.email, you, key: signing.publicKey.toString('hex'), sig });
+          return true;
+        } catch (e) {
+          o.log(`your account: your settings' workspace was not handed to ${o.origin}: ${(e as Error).message}`);
+          return false;
+        }
+      }
+      await new Promise((done) => setTimeout(done, every).unref?.());
+    }
+    return false;
+  })();
+}

@@ -115,11 +115,7 @@ export const vouchText = (key: string, person: string, name: string, held = fals
 export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);
 
 /**
- * What an identity signs to keep an account on a server (0611): the server (its key), the account's address, the
- * identity, the vault's version, and a digest of what is kept under it (`accountDigest`). So a server keeps an account
- * only for whoever holds the identity, and the sealed boxes only as they sealed them.
+ * What one of a person's devices signs to hand the server keeping their identity (0611) their settings' workspace, for
+ * the devices that sign in after it: the server (its key), the account's address, and a digest of what it hands over.
  */
-export const accountText = (server: string, email: string, person: string, version: number, digest: string) => signedText('kuraa-account', server, email, person, version, digest);
-
-/** What is hashed for an account's digest: its OPAQUE record and its two sealed boxes, each base64url (no NUL). */
-export const accountDigestText = (record: string, wrap: string, vault: string) => signedText('kuraa-account-kept', record, wrap, vault);
+export const accountYouText = (server: string, email: string, digest: string) => signedText('kuraa-account-you', server, email, digest);

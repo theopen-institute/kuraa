@@ -38,7 +38,7 @@ import { Web } from './web.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
 import { smtpMailer, type Mailer } from './mail.js';
-export { Accounts, accountSession, emailOf, type AccountShown } from './accounts.js';
+export { Accounts, emailOf, type AccountShown } from './accounts.js';
 export type { Mail, Mailer } from './mail.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
@@ -130,17 +130,11 @@ export interface WebSideOptions {
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;
   /**
-   * Accounts (0611: `--accounts`): people keep their identity here under an email address and a password, sealed so the
-   * server cannot open it. Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
+   * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with an
+   * email address and a password. Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: {
-    smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer;
-    /** Recoverable accounts offered (`--account-recovery`): the server keeps their vault key, opened at a reset's end. */
-    recovery?: boolean;
-    /** How long a reset waits, in hours (`--account-reset-wait`; 48 unless said). */
-    resetWaitHours?: number;
-  };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -338,11 +332,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           mail = smtp;
           send = smtp.send;
         }
-        accounts = new Accounts({
-          file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, log: o.log,
-          recovery: a.recovery === true, ...(a.resetWaitHours !== undefined ? { resetWaitMs: a.resetWaitHours * 3_600_000 } : {}),
-        });
-        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.recovery ? '; recoverable ones offered' : ''}`);
+        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, log: o.log });
+        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}: identities kept here, in its control`);
       }
       site = new Web({ accounts, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();

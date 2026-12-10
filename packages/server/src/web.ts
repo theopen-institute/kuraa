@@ -245,38 +245,34 @@ export class Web {
     return send(res, 404, { error: 'No such call' });
   }
 
-  /** An account's calls (0611), each a POST of JSON; the account deleted by a DELETE. */
+  /** An account's calls (0611), each a POST of JSON. */
   private async account(req: IncomingMessage, res: ServerResponse, accounts: Accounts, call: string, method: string): Promise<void> {
-    if (method !== 'POST' && !(method === 'DELETE' && call === '')) return send(res, 405, { error: 'POST' });
+    if (method !== 'POST') return send(res, 405, { error: 'POST' });
     try {
       const body = await readJson(req);
-      if (method === 'DELETE') {
-        await accounts.remove(body.session);
-        return send(res, 200, { ok: true });
-      }
       switch (call) {
         case '/passcode':
-          return send(res, 202, await accounts.passcode(body.email));
+          return send(res, 202, await accounts.passcode(body.email, body.reset === true ? 'reset' : 'make'));
         case '/confirm':
           return send(res, 200, await accounts.confirm(body.id, body.code));
-        case '/register/start':
-          return send(res, 200, await accounts.registerStart(body));
-        case '/register/finish':
-          return send(res, 201, await accounts.registerFinish(body));
-        case '/login/start':
-          return send(res, 200, await accounts.loginStart(body.email, body.request));
-        case '/login/finish':
-          return send(res, 200, await accounts.loginFinish(body.id, body.request));
-        case '/seal':
-          return send(res, 200, await accounts.seal(body));
+        case '/create':
+          return send(res, 201, await accounts.create(body));
+        case '/signin':
+          return send(res, 200, await accounts.signIn(body));
         case '/reset':
-          return send(res, 202, await accounts.passcode(body.email, 'reset'));
-        case '/reset/start':
-          return send(res, 201, await accounts.resetStart(body.proof));
-        case '/reset/finish':
-          return send(res, 200, await accounts.resetFinish(body.token));
-        case '/reset/stop':
-          return (await accounts.resetStop(body.token)) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No reset is under way by that token' });
+          await accounts.reset(body);
+          return send(res, 200, { ok: true });
+        case '/you':
+          return send(res, 200, await accounts.keepYou(body));
+        case '/move-in/start':
+          return send(res, 200, await accounts.moveInStart(body));
+        case '/move-in/finish':
+          return send(res, 201, await accounts.moveInFinish(body));
+        case '/move-out/start':
+          return send(res, 200, await accounts.moveOutStart(body));
+        case '/move-out/finish':
+          await accounts.moveOutFinish(body);
+          return send(res, 200, { ok: true });
       }
       return send(res, 404, { error: 'No such call' });
     } catch (e) {
@@ -287,31 +283,6 @@ export class Web {
       if (e instanceof Refused) return send(res, e.status, { error: e.message });
       throw e;
     }
-  }
-
-  /** The page a reset's mail links to: a button to stop it, then what came of it. */
-  private async stopReset(req: IncomingMessage, res: ServerResponse, accounts: Accounts, url: URL, method: string): Promise<void> {
-    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-    if (method === 'GET' || method === 'HEAD') {
-      const t = url.searchParams.get('t') ?? '';
-      if (!/^[A-Za-z0-9_-]{20,64}$/.test(t)) return notice(res, 400, 'Not a link to stop a reset', 'This link is not whole: open the one in the mail, as it was sent.', method);
-      const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Stop the reset</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:36em;margin:15vh auto;padding:0 16px;color:#222;background:#fff}@media (prefers-color-scheme:dark){body{color:#ddd;background:#1b1b1b}}h1{font-size:1.3em;font-weight:600}button{font:inherit;padding:.5em 1.2em}</style></head><body><h1>Stop the reset of your account on ${esc(this.o.name)}?</h1><p>If you did not ask to reset your password, stop it: nothing changes, and your address is told. Then change your email password, as someone else has read your mail.</p><form method="post" action="/auth/account/stop"><input type="hidden" name="t" value="${esc(t)}"><button type="submit">Stop the reset</button></form></body></html>`;
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" });
-      return void res.end(method === 'HEAD' ? undefined : html);
-    }
-    if (method !== 'POST') return notice(res, 405, 'Not here', 'Open the link in the mail.', 'GET');
-    if (this.tooOften(req)) return notice(res, 429, 'Too many tries', 'Wait a minute, then try again.', method);
-    const parts: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of req as AsyncIterable<Buffer>) {
-      size += chunk.length;
-      if (size > 4096) return notice(res, 413, 'Too much', 'Open the link in the mail, as it was sent.', method);
-      parts.push(chunk);
-    }
-    const t = new URLSearchParams(Buffer.concat(parts).toString('utf8')).get('t');
-    return (await accounts.resetStop(t))
-      ? notice(res, 200, 'The reset is stopped', `Nothing has changed in your account on ${this.o.name}. Change your email password now: someone who could read your mail asked for the reset.`, method)
-      : notice(res, 404, 'No reset to stop', 'It was stopped already, or finished, or the link is not whole.', method);
   }
 
   private secret: Buffer | null = null;
@@ -391,13 +362,6 @@ export class Web {
     if (approve) {
       if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
       return this.approveFromApp(req, res, approve[1]!, method);
-    }
-
-    // A reset stopped from the link mailed to an account's address (0611): a page asking, then its form posted. Never on
-    // the link's GET alone, which mail scanners follow; the token in it is what allows it, so no Origin is asked for.
-    if (path === '/auth/account/stop') {
-      if (!this.o.accounts) return notice(res, 404, 'No accounts here', 'This server keeps no accounts.', method);
-      return this.stopReset(req, res, this.o.accounts, url, method);
     }
 
     // Accounts (0611): asked by a person's app, and by this server's own pages; no cookie read. A page elsewhere is

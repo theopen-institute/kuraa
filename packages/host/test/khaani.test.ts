@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ARRANGING, khaaniFeature } from '@kuraa-writer/khaani';
 import { shapesFeature } from '@kuraa-writer/shapes';
+import { wordsFeature } from '@kuraa-writer/words';
 import { startHost, type RunningHost } from '../src/index.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
@@ -43,7 +44,7 @@ describe('Kuraa Khaani', () => {
     writeFileSync(join(dir, 'study/loose.md'), '---\ntitle: A loose note\n---\n\nWords.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [khaaniFeature, shapesFeature] });
+    running = await startHost({ dir, timings: FAST, manifests: standardManifests, features: [khaaniFeature, shapesFeature, wordsFeature] });
     expect((await api('/api/features/khaani', { method: 'PATCH', body: JSON.stringify({ on: true, by: ANA }) })).status).toBe(200);
   });
 
@@ -98,6 +99,40 @@ describe('Kuraa Khaani', () => {
     const p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md')).toMatchObject({ dated: '2026-12-09 05:40', location: 'Old market', written: [path] });
     expect((await api('/api/features/khaani/new', { method: 'POST', body: JSON.stringify({ folder: 'study', kind: 'field-memo', title: 'Nothing', copy: true, by: ANA }) })).status).toBe(400);
+  });
+
+  it('marks a copy in its commit, and counts its words against its observation, not as written (0603 §3)', async () => {
+    await post('project', { folder: 'study' });
+    // Twelve words: the observation, as committed on another day.
+    writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn at the market\nkhaani-type: observation\n---\n\nThe stalls go up before light, then crates, then the first kettle.\n');
+    execFileSync('git', ['commit', '-q', '-am', 'Dawn, written'], { cwd: dir, env: { ...process.env, GIT_AUTHOR_DATE: '2026-01-05T10:00:00+00:00', GIT_COMMITTER_DATE: '2026-01-05T10:00:00+00:00' } });
+    const before = await json('/api/features/khaani/words?folder=study');
+    const sum = (r: { days: { date: string; people: { net: number; added: number }[] }[] }, date: string) => {
+      const people = r.days.find((d) => d.date === date)?.people ?? [];
+      return { net: people.reduce((n, x) => n + x.net, 0), added: people.reduce((n, x) => n + x.added, 0) };
+    };
+    const at = (r: { days: { date: string; net: number; added: number }[] }, date: string) => r.days.find((d) => d.date === date) ?? { net: 0, added: 0 };
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const wordsBefore = sum(await json(`/api/features/words/days?since=${today}`), today);
+
+    const { path } = await post('new', { folder: 'study', kind: 'field-memo', title: 'Dawn, retold', from: 'study/notes/dawn.md', copy: true });
+    expect(git(dir, 'log', '-1', '--format=%B', '--', path)).toContain(`Kuraa-Copied: "study/notes/dawn.md" ${JSON.stringify(path)}`);
+    const after = await json('/api/features/khaani/words?folder=study');
+    const day = git(dir, 'log', '-1', '--format=%ad', '--date=format:%Y-%m-%d', '--', path);
+    expect(day).toBe(today);
+    // The project holds the copy's twelve words more; none of them written (the day had the first commit's already).
+    expect(after.total).toBe(before.total + 12);
+    expect(at(after, day)).toMatchObject({ net: at(before, day).net + 12, added: at(before, day).added });
+    // Word counts, the same.
+    expect(sum(await json(`/api/features/words/days?since=${day}`), day)).toEqual({ net: wordsBefore.net + 12, added: wordsBefore.added });
+    // What is written in it then is written, as in any document.
+    writeFileSync(join(dir, path), file(path).replace('the first kettle.', 'the first kettle. Nobody speaks yet.'));
+    git(dir, 'commit', '-q', '-am', 'Retold a little');
+    const later = await json('/api/features/khaani/words?folder=study');
+    expect(at(later, day)).toMatchObject({ net: at(before, day).net + 15, added: at(before, day).added + 3 });
+    // A copy of a file that is not there is refused.
+    expect((await api('/api/features/khaani/new', { method: 'POST', body: JSON.stringify({ folder: 'study', kind: 'field-memo', title: 'Of nothing', from: 'study/none.md', copy: true, by: ANA }) })).status).toBe(404);
   });
 
   it('dates a new observation by the day the client says (khaani-date), and reads that day back', async () => {

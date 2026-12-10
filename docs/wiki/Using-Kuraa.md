@@ -498,7 +498,8 @@ that writes something makes the new document, linked, in the kind's folder (*Fie
 kind makes one by a title (for a field memo, after asking which observation it is written from). Under an observation's
 title, its **Field memos** are named, each opened at a click, and **＋ Field memo** makes a new one as a copy of it, its
 second draft: the observation's text under a field memo's own header (*…, retold*, `from:` linking back to it), opened to
-be rewritten. A new document begins
+be rewritten. Its words are in the project's total, but not counted as written (today, this week, days in a row, the
+chart's bars, and Word counts' words today): only what you then change or add is, as its commit says it is a copy. A new document begins
 with what its kind requires: a concept map with its three headings.
 
 Khaani keeps each kind in a folder of its own inside the project (*Observations*, *Field memos*, *Reading responses*,

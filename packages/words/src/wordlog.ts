@@ -5,7 +5,9 @@
 // Each commit that is not a merge is counted on its own: for each document it
 // changed (a file whose type has prose, 0123: Markdown, R Markdown; renames
 // followed), its words before and after it (kernel's wordChange): net (how
-// many more) and added (words written, so a rewrite counts). Merges are passed
+// many more) and added (words written, so a rewrite counts; a copy, its commit
+// saying so, 0603, counted against what it was copied from, so only what it
+// does not share with that is written, its net all of it). Merges are passed
 // over: they bring together work already counted in the commits on each side,
 // whichever device made them, so what was written on another device counts on
 // the day it was written, whenever it arrived. Its day is the commit's own (its
@@ -112,6 +114,11 @@ export class WordLog {
         after: f.to && f.proseAfter ? asks.push({ commit: c.id, path: f.to }) - 1 : -1,
         proseBefore: f.proseBefore,
         proseAfter: f.proseAfter,
+        // A copy (0603): what it was copied from, as it was in the commit, to count it against.
+        ...(() => {
+          const prose = f.copiedFrom && f.proseAfter ? this.proseOf(f.copiedFrom) : null;
+          return prose ? { source: asks.push({ commit: c.id, path: f.copiedFrom! }) - 1, proseSource: prose } : { source: -1, proseSource: null };
+        })(),
       }));
     });
     const texts = asks.length ? await this.ctx.history.read(asks) : [];
@@ -122,8 +129,9 @@ export class WordLog {
         const was = f.before >= 0 ? texts[f.before] ?? null : null;
         const now = f.after >= 0 ? texts[f.after] ?? null : null;
         const w = wordChange(was === null ? null : f.proseBefore!(was), now === null ? null : f.proseAfter!(now));
+        const source = f.source >= 0 ? texts[f.source] ?? null : null;
         net += w.net;
-        added += w.added;
+        added += source !== null && now !== null ? wordChange(f.proseSource!(source), f.proseAfter!(now)).added : w.added;
       }
       days.get(c.date)![c.id] = plan[i]!.length ? { date: c.date, people: c.people, net, added } : null;
     });

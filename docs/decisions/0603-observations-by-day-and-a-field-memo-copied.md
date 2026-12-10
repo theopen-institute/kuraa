@@ -3,7 +3,7 @@
 Extends [0570](0570-kuraa-khaani.md)'s dashboard and its *Field* line, on [0598](0598-an-observations-date-and-location.md)'s
 `khaani-date:` and [0602](0602-an-observations-date-from-another-field.md)'s observations dated from another field.
 
-**Status: decided; built (§1, §2). §3 proposed, awaiting the owner.**
+**Status: decided; built.**
 
 > The owner (2026-12-10): *"A new widget for the kuraa khaani dashboard. I want a calendar view of new observation data.
 > it should have month, week, and list views available. […] Put this widget underneath the quick entries."*
@@ -57,25 +57,29 @@ memo**, which makes a new field memo as a copy of it:
 `NEW_DOCUMENT` takes `copy: true` beside `from`; a route `written?path=` says what has been written from a document
 and the project it is in, for the line under its title. Any other document's line draws nothing.
 
-## 3. Copied words are not words written (proposed)
+## 3. Copied words are not words written
 
 A copy is a new file of, say, 3,000 words, and both counts of words written (Word counts', 0094, and Khaani's
 dashboard figures, 0570) compare each commit's documents with what they were before: a new file with nothing, so all
 3,000 count as written that day (*today*, *this week*, *days in a row*, the chart's bars).
 
-Proposed, and recommended to the owner: **a copy is marked in the commit that makes it, and counted against what it was
-copied from**.
+Asked, the owner chose (*"Yes, build the copied-words mark"*): **a copy is marked in the commit that makes it, and
+counted against what it was copied from**.
 
-1. The commit carries a trailer, as `Co-authored-by:` is one now (0094):
+1. A feature making a file says what it copies (`NewFile.copiedFrom`, `kuraa.host` 6.3); the host refuses one that is
+   not a file of the workspace, and writes a trailer in the commit, as it writes a move's (`Kuraa-Moved`, 0228) and
+   co-authors. Only the host's own trailers are trailers (0136): a feature cannot write one into its message.
 
    ```
-   Write field memo Market day, retold, copied from Observations/Market day.md
+   Write field memo Market day, retold, copied from Study/Observations/market-day.md
 
-   Copied-from: Observations/Market day.md -> Field memos/market-day-retold.md
+   Kuraa-Copied: "Study/Observations/market-day.md" "Study/Field memos/market-day-retold.md"
+   Co-authored-by: Ana Lima <ana@example.org>
    ```
 
-2. The host reads it as it reads co-authors, and the workspace's history says so to every feature that reads it
-   (host-kit's `FileChange` gaining `copiedFrom`, optional: a minor version, nothing that reads it now changed).
+2. The workspace's history reads it back for every feature that reads it: a file added in that commit carries
+   `copiedFrom` (`FileChange`, `kuraa.host` 6.3, optional), read from the messages of the commits that added a file
+   alone.
 3. Both counts then count that file, in that commit, against its source as it was there: **added** (written) is the
    words it has that the source did not, nearly none; **net** is still its whole size, so the project's total rises,
    as it holds both documents.
@@ -86,6 +90,5 @@ duplicated outside Kuraa, a whole text pasted) carries none and counts as writte
 
 ## Not decided
 
-- §3, until the owner says.
 - Whether ＋ on a day of the calendar makes an observation dated that day.
 - Whether the calendar shows field memos too, on the day of the observation they were written from.

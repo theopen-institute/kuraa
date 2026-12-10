@@ -341,7 +341,8 @@ export const khaaniFeature = defineHost({
           const head = type.header.write('', { ...fields, ...starterFields(shape) });
           const initial = copied ? copied.body : bodyFor(kind, { argument: body.argument }) + starterBody(type, kind, shape);
           const message = copied ? `Write ${KIND[kind].one.toLowerCase()} ${title}, copied from ${body.from}` : `Write ${KIND[kind].one.toLowerCase()} ${title}`;
-          const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message, by: person });
+          // A copy says so (kuraa.host 6.3), so its words are counted against its observation, not as written (0603 §3).
+          const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head, ...(copied ? { copiedFrom: body.from! } : {}) }], { message, by: person });
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
           ctx.tell({ changed: true });
           return { path };

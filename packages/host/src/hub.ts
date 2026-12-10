@@ -53,7 +53,7 @@ import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './put
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf, WORDS_SHOWN_HERE } from './http.js';
-import { isPairCode } from './words.js';
+import { isPairCode } from './peers/words.js';
 import type { SearchIndexService } from '@kuraa-writer/platform-kit';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';

@@ -38,7 +38,7 @@ import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
-import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
+import { SIGN_IN_WORDS, isPairCode, parseWords } from './peers/words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
 import { forSeat } from './youStore.js';
@@ -398,7 +398,7 @@ const fileRoutes: Route[] = [
       if (m) Object.assign(f, m);
     }
     // Folders in the order people arranged them (0093), by folder ('' for the top).
-    const orders = Object.fromEntries(await readOrders(host, paths));
+    const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
     send(res, 200, { files, folders: marks.folders, orders });
   }),
 

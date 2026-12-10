@@ -194,17 +194,18 @@ export interface DeviceAsking {
   key: string;
 }
 
-/** A server keeping your identity (0611): where, and the address your account there is by. */
+/** A server keeping your identity (0611): where, and the address your account there is by; `vault`, in a vault it cannot open (0620). */
 export interface ServerAccountInfo {
   server: string;
   email: string;
+  vault?: boolean;
 }
 
 /** What a server says of its accounts (0611): its origin and name, the domains it keeps them for (null: any), the shortest password. */
 export interface AccountServer {
   server: string;
   name: string;
-  accounts: { domains: string[] | null; passwordLeast: number };
+  accounts: { domains: string[] | null; passwordLeast: number; vaults?: boolean };
 }
 
 /**
@@ -221,11 +222,14 @@ export interface AccountShell {
   passcode(server: string, email: string, reset?: boolean): Promise<{ id: string } | string>;
   /** The passcode typed: a proof the address is yours. */
   confirm(server: string, id: string, code: string): Promise<{ proof: string } | string>;
-  create(o: { server: string; email: string; proof: string; password: string; name: string }): Promise<string | null>;
+  /** An account made, and your identity with it; `vault`: your identity made here, in a vault the server cannot open (0620). */
+  create(o: { server: string; email: string; proof: string; password: string; name: string; vault?: boolean }): Promise<string | null>;
   signIn(o: { server: string; email: string; password: string }): Promise<string | null>;
   reset(o: { server: string; proof: string; password: string }): Promise<string | null>;
   /** Your identity moved from this device, which keeps it, to an account on the server. */
-  moveIn(o: { server: string; email: string; proof: string; password: string }): Promise<string | null>;
+  moveIn(o: { server: string; email: string; proof: string; password: string; vault?: boolean }): Promise<string | null>;
+  /** Your vault's password changed (0620), by the one it has. */
+  changePassword(o: { password: string; next: string }): Promise<string | null>;
   /** The account's address changed, the new one proved (`proof`), by its password; the account as it is now. */
   changeEmail(o: { proof: string; password: string }): Promise<string | null>;
   /** Your identity taken back from the server to this device; whether a new recovery key was made, and whether the server kept the account all the same. */

@@ -191,7 +191,12 @@ of memory, where a resident size is not), the workspace there already, three run
 So the notes entry runs libgit2 on the host's thread unless the app asks for its thread (`KURAA_GIT_THREAD=1`;
 `packages/host-bare/build.mjs`), and the app sets V8 to keep less before it starts the worklet (`Host.swift`). A notes
 workspace's git calls (a status, a commit, a merge of a note) take milliseconds, and the host's thread has nothing else
-that waits on them but the peers' messages. Syncing with Kuraa as before (sync-check.mjs: 2.4 s a change, one note
+that waits on them but the peers' messages and the app's. *Amended (2026-12-10, reviewed):* but its long calls
+(housekeeping every so many commits, a pack made for a device fetching, a zip) take seconds on a large workspace, and held
+that thread meanwhile: they go to a thread started for them and let go after 30 s idle (`KURAA_GIT_THREAD=long`, the
+notes entry's default; `longOnThread` in `repositoryThreaded.ts`), so the second V8 is there only while one runs; a
+pack taken in and an unpack stay in place (a quarantine's repository, a piece at a time). Where no worker starts
+(JavaScriptCore, below), they are made in place, as the rest. Syncing with Kuraa as before (sync-check.mjs: 2.4 s a change, one note
 changed in both merged alike). Left in the 52 MB beyond the worklet's 15: the JavaScript heap (about 25 MB used),
 RocksDB, Hyperswarm, libgit2 and the bundle's code.
 
@@ -362,8 +367,11 @@ In this order, each its own step:
      JavaScriptCore layer ([libjsc](https://github.com/holepunchto/libjsc)) has none (`Unsupported operation`): no
      worker starts, and since the host imported `node:worker_threads` as it loaded, nothing of it ran. Mended here: under
      Bare the build gives `node:worker_threads` as a module that loads `bare-worker` when first used
-     (`packages/host-bare/build.mjs`, `lazyWorkers`), so that a host there with libgit2 on its own thread
-     (`KURAA_GIT_THREAD=0`) never loads it. The notes host needs no thread of its own.
+     (`packages/host-bare/build.mjs`, `lazyWorkers`), so that a host there with libgit2 on the host's thread
+     (`KURAA_GIT_THREAD=0`) never loads it. The notes host needs no thread of its own. *Corrected (2026-12-10,
+     reviewed):* it still loaded it, at start: fflate (zips) asks for `worker_threads` as it loads, by a require of its
+     own (`createRequire`), past `lazyWorkers`. The build now takes fflate's browser build (`fflateBrowser`), which asks
+     for a worker only in the asynchronous calls the host never makes.
    - **es-git does not load** (Node-API, by napi-rs), for two faults of libjsc's, as it is on its main branch
      (2026-12-10), not only in bare-kit 2.5.1's. A class it defines (`js_define_class`) keeps `Object.prototype` as its
      `prototype`, its methods on an object of its own between the constructor and `Function.prototype`; napi-rs makes
@@ -380,18 +388,72 @@ In this order, each its own step:
    it, and the notes host's memory measured under each engine.
 4. **A cache of the notes.** Reading 5,000 files is most of the first frame's time beyond the framework's own 200 ms:
    all the notes kept in one file in the app's data, read at start, each checked against its file's date afterwards.
-5. **An edit and an incoming change at once.** The app writes a note whole. Where another device's change came into the
-   file since the app last read it, and the person has typed meanwhile, the spike writes over it (saying so in its log;
-   the history keeps theirs). To come: a three-way merge, by the host (it has git, and the app can tell it which version
-   the edit began from) or by the app.
-6. **A device of its person.** The spike joins by an invite link, as a person of its own. A notes app on the owner's
-   devices should be one of their devices (Settings › You › Add a device…, 0454), which needs the identity part of the
-   hub (DevicePeople, your settings, 0479) in the notes host: what that costs it is to be measured.
-7. **Titles and files.** A title changed renames the file (a delete and an add to git); the same title made on two
-   devices at once is two adds of one file. How each is resolved, and how the app shows a conflict git could not merge.
-8. **The app as an app.** A `.app` bundle carrying the host's bundles and their addons, signed and notarized; a hotkey
-   to bring it forward from anywhere; whether it stays in the menu bar.
+5. **An edit and an incoming change at once.** *Built (2026-12-10).* The app writes a note whole, through the host
+   (`{save: {path, base, text}}`, `base` the text it last read): where the file has moved on since (another device's
+   change brought in, an editor's), the host merges the two by the note's type, as a commit's merge would
+   (`NotesHost.save`), writes the result and says it (`{saved}`), and the app takes it where nothing was typed since.
+   One save of a file at a time; a failed one tried again; with no host, the app writes as before. The app is told of a
+   file changed (`{changed}`) only for what other devices made, never its own saves. Before a change is brought in, the
+   notes the app wrote and the incoming work touches are committed first, each by itself.
+6. **A device of its person.** *Built (2026-12-10).* The notes app starts as an identity of its own (named as the
+   Mac's user), so that it makes and syncs notes at once, with nothing to sign in to. Sync › *Make This One of Your
+   Devices…* makes it one of its person's devices as any device of theirs is (0454): it shows three words, typed in
+   Kuraa on the device holding their identity (Settings › You › Add a device…), which vouches for a signing key made
+   for the request (`askToBeYours`, the notes host's; the words shown once the offer can be found). None of the hub's
+   identity part was needed: the device's half of 0454 is person.ts's (`requestKey`, `keepVouched`) and pairing's,
+   and the notes host has the peer layer, which is all the rest asks of it. What the notes app's own identity owned
+   is handed to theirs first, while its key is still here: the workspace's owner's role (`makeOwner`), so that no
+   workspace is left owned by an identity no device keeps. So their identity must be in the notes already (Kuraa joined
+   them by Invite a Device…); where it is not, the app says so, and nothing changes. Then the app's identity is put
+   aside (`person.json.replaced-…`, as 0454 does), the worklet ends and starts again with its new key, and the window's
+   menu no longer offers it (its ready line says `you: {name, vouched}`). Tested: the words redeemed by Kuraa's
+   answer, Ada owner, the app's identity hers, and a note written after the restart in Kuraa's folder, under her new
+   key. Cost: the notes bundle 5.8 → 6.2 MB, nearly all OPAQUE's WebAssembly (434 KB), evaluated only once words are
+   asked for. Not done: a person's settings (0479's *your settings* workspace) are not read by the notes app; it has
+   none to show.
+7. **Titles and files.** *Built (2026-12-10).* A note's menu has *Rename…*: its file renamed (refused where another note
+   has the title, or a save of it is being written; a change of case alone by way of another name), what is typed in it
+   saved under the new name, and the host commits the two paths together, which git and Kuraa's merge take as a move.
+   The same title made on two devices at once is two adds of one file, merged from nothing (`merging.ts`, as every
+   device merges): what both wrote alike once, what differs as a conflict. A conflict the merge keeps (format-pandoc's
+   `:::: {.conflict}` block, each device's version, and what both started from) is shown above the note as choices, not
+   as its markup (`Conflicts.swift`): *Keep this* for either version, or *Keep both*, each an edit saved and synced as any;
+   a note holding one is marked ⚠︎ in the list.
+8. **The app as an app.** *Built (2026-12-10), but the menu bar:* `node apps/notes-mac/scripts/make-app.mjs`
+   makes `apps/notes-mac/dist/Kuraa Notes.app` (69 MB): the Swift build, BareKit (Apple silicon alone, as the addons
+   are), the notes bundle and the 40 addons its header names, in `Contents/Resources/host`, where the app looks when
+   `KURAA_NOTES_BUNDLES` is not set. Signed by this Mac's Developer ID with the hardened runtime (V8's JIT allowed:
+   `entitlements.plist`), each addon first; `--notarize` sends it to Apple's notary and staples it, `--install` copies it
+   to /Applications. Its icon is drawn as it is made (`scripts/icon.swift`: Kuraa's tile and pen, as lines of writing).
+   **⌃⌥N** brings the notes forward from any app, the search box ready (a hot key of Carbon's, which asks no permission),
+   and puts them away when they are in front; the app keeps running, syncing, with its window closed, opened again by the
+   key or the Dock (`HotKey.swift`). The key is fixed for now. Whether it lives in the menu bar instead of the Dock, to
+   come. `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and without the key), for scripted runs: a run that
+   came forward once took what the person was typing in another app.
+
+   **Sync from the window** (Sync menu, and the window's foot): *Invite a Device…* shows an invite link to these notes
+   (one device, 24 hours), for Kuraa's File › Add a workspace… › Join from an invite link, or another notes app; *Join a
+   Workspace…* joins one by its link, the notes here carried into it: the host stopped (what was typed saved and committed
+   first), the folder set aside beside it ("Notes before joining …", kept), the workspace joined where it was, each note set
+   aside added (one of the same name and other text beside it, "… (this Mac)"), committed and synced. A join that fails
+   puts the folder back. Only a notes workspace can be joined (the notes host refuses others), and Kuraa makes one only
+   by joining a notes app's, so the way between the two is the notes app's invite. The app's person is named as the Mac's
+   user (`NSFullUserName`), not yet one of their devices (6, above).
 9. **iPhone.** The same shape: BareKit is already there (0275), and background sync (0327) carries over.
+
+## 6. The core's changes reviewed (2026-12-10)
+
+A review of this record's changes to the core found, and these were mended: the notes host committed what the app wrote
+without the checks Kuraa's host makes of a file changed outside it (the system's own files, `.DS_Store` and the like;
+files still being written; links; 50 MB; names other systems refuse; who may write where), now the same code, its host
+given as `OutsideFilesHost` (`outside-files.ts`); its commit of what changed while the app was closed was unsigned, made
+before the peers started (now after); it opened any folder, not only a notes workspace (`kuraa-notes`, now refused
+otherwise), and said nothing when a merge stopped it (`{paused}`); its watcher heard `.git` (now skipped); its hello
+offered live editing and components' data it has neither of (now room protocol 0, so no device sends it a room's
+changes, and no data read or announced: `NodeOptions.rooms`, `.data`); and a host whose peers failed to start left
+them open (both hosts). Lint keeps the peer layer and the notes host from loading what they take only types of
+(`no-import-type-side-effects`; the host kit's subpaths, the host's entry); `MAX_FILE_BYTES` moved to `files.ts`, as
+`writing.ts` brings zod's whole `z` (the notes host's JavaScript stays 3.8 MB).
 
 ## Not decided
 

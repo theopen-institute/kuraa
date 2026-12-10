@@ -187,5 +187,12 @@ export function present(abs: string): boolean {
   }
 }
 
+/**
+ * The most a file added to a folder may be (0297): 50 MB, where GitHub starts to warn of a file, since git keeps every
+ * version of it for good, on every device the workspace goes to. Here, not in writing.ts, which brings the API's
+ * schemas (zod's whole `z`), so that the notes host, which commits what is written outside (outside-files.ts), need not.
+ */
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+
 /** The largest file the file list reads for its title and conflicts (Host.treeEntry): larger ones are listed without them. */
 export const TREE_READ_MOST = 8 * 1024 * 1024;

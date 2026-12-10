@@ -1,4 +1,4 @@
-// Accounts (0610, step 1): an address proved by a passcode, an identity kept sealed under a password by OPAQUE, signed
+// Accounts (0611, step 1): an address proved by a passcode, an identity kept sealed under a password by OPAQUE, signed
 // for by the identity, given back only to a login that proves the password; answers alike for addresses with an
 // account and without; logins begun limited.
 import { afterEach, describe, expect, it } from 'vitest';

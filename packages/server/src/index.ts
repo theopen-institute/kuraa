@@ -130,7 +130,7 @@ export interface WebSideOptions {
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;
   /**
-   * Accounts (0610: `--accounts`): people keep their identity here under an email address and a password, sealed so the
+   * Accounts (0611: `--accounts`): people keep their identity here under an email address and a password, sealed so the
    * server cannot open it. Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
@@ -327,7 +327,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         relay = new PushRelay({ file: join(data, 'push-relay.json'), send: sender.send, log: o.log });
         o.log?.('web: the wake relay is on (/push/)');
       }
-      // Accounts (0610), where whoever runs it offers them: mail is how an address is proved, so none without it.
+      // Accounts (0611), where whoever runs it offers them: mail is how an address is proved, so none without it.
       let accounts: Accounts | null = null;
       if (w.accounts) {
         const a = w.accounts;

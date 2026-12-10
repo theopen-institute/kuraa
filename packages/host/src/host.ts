@@ -541,7 +541,14 @@ export class Host {
     takenByCommit: (path) => this.integrator.takenByCommit(path),
   });
   /** Files changed outside the app that no room holds, committed (outside-files.ts, 0373). */
-  private readonly outsideFiles: OutsideFiles = new OutsideFiles(this, { rooms: () => this.records });
+  private readonly outsideFiles: OutsideFiles = new OutsideFiles(this, {
+    // A room holds the file: its own, or one a feature keeps beside its document (0082). The room commits it.
+    held: (path) => {
+      if (this.records.hasPath(path)) return true;
+      const doc = this.features.documentOf(path);
+      return !!doc && this.records.hasPath(doc);
+    },
+  });
   /** Changes made outside the app, taken in (outside.ts): given the host, and these of its own. */
   private readonly outside: OutsideChanges = new OutsideChanges(this, {
     rooms: () => this.records,
@@ -1382,7 +1389,13 @@ export class Host {
           return data;
         },
       });
-      await peers.start();
+      try {
+        await peers.start();
+      } catch (e) {
+        // What its constructor made (its live editing, its node) closed, not left running for a peer layer never kept.
+        await peers.close().catch(() => undefined);
+        throw e;
+      }
       this.peers = peers;
       this.peerRooms = rooms;
       this.peerOptions = options;

@@ -1,4 +1,4 @@
-// Mail a server sends (0610): to the addresses of its accounts, and only for them (a passcode, an account made). By
+// Mail a server sends (0611): to the addresses of its accounts, and only for them (a passcode, an account made). By
 // Nodemailer, to the SMTP server whoever runs it names (`--smtp smtp://user:password@host:587`, `--mail-from`); a
 // test's mailer in its place.
 

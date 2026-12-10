@@ -97,11 +97,13 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(yours.getByTestId('component:feature:sidebar')).toHaveCount(0);
     await yours.getByTestId('group-toggle:system').click();
     await expect(yours.getByTestId('component:feature:sidebar')).toBeVisible();
-    // How the workspace is organised: every feature it switches, none folded, the Editor among them (its room); the
-    // sidebar a person's (0592), not the workspace's to switch.
+    // How the workspace is organised: every feature it switches, grouped too but none folded (0610), the Editor among
+    // them (its room); the sidebar a person's (0592), not the workspace's to switch.
     await expect(organised.getByTestId('component:feature:editor')).toBeVisible();
     await expect(organised.getByTestId('component:feature:sidebar')).toHaveCount(0);
-    await expect(organised.getByTestId('group-toggle:system')).toHaveCount(0);
+    await expect(organised.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'true');
+    // Each part a card of its own (0610).
+    for (const part of ['you', 'workspace', 'device', 'formats']) await expect(page.getByTestId(`components-${part}`)).toHaveClass(/settings-part/);
     // Each row's one switch, in its part's column (0592): a device's, for this device; a workspace's, for it; a
     // person's, for you.
     await expect(page.getByTestId('components-device').getByTestId('component:feature:env-podman').getByTestId('feature-this-device-env-podman')).toBeVisible();

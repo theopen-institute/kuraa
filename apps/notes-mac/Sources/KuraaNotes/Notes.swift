@@ -13,6 +13,8 @@ struct Note: Identifiable, Equatable {
   var title: String { (file as NSString).deletingPathExtension }
   /** Title and text folded (case and accents), for searching. */
   var folded: String
+  /** Whether it keeps edits of two devices that clash (Conflicts.swift): marked in the list. */
+  var clashes: Bool { body.contains(".conflict") && !Conflicts.of(body).isEmpty }
 
   init(file: String, body: String, modified: Date) {
     self.file = file
@@ -34,9 +36,20 @@ final class NoteStore: ObservableObject {
   /** How long reading the folder took, and how many notes it held (said once the window is up). */
   private(set) var loadMs = 0.0
 
-  /** What this app last read from or wrote to each file: a change on disk that differs is another device's. */
+  /**
+   * What the text typed here is based on, for each file: what this app last read of it or had written. A change on
+   * disk that differs is another device's; a save sends it as its base, so the host merges where the file has moved on.
+   */
   private var known: [String: String] = [:]
   private var pending: [String: DispatchWorkItem] = [:]
+  /** Saves the host is writing, by file: the text sent. One at a time for a file; a later one waits for it. */
+  private var saving: [String: String] = [:]
+  private var waiting: Set<String> = []
+  /**
+   * Saving through the host (once it is up): the file, its base, its text. The host writes it, never over what came
+   * meanwhile (NotesHost.save: merged with it), and answers with what it wrote (`saved`). Unset, the app writes itself.
+   */
+  var saver: ((_ file: String, _ base: String?, _ text: String) -> Void)?
   private var stream: FSEventStreamRef?
   nonisolated static let kinds: Set<String> = ["md", "txt", "markdown"]
 
@@ -87,7 +100,7 @@ final class NoteStore: ObservableObject {
       selected = hit.file
       return hit.file
     }
-    let file = "\(title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")).md"
+    let file = Self.fileName(title)
     let note = Note(file: file, body: "", modified: Date())
     notes.insert(note, at: 0)
     write(file, "")
@@ -118,21 +131,141 @@ final class NoteStore: ObservableObject {
     refilter()
   }
 
-  /** Written whole, by a file renamed over it. */
+  /** A note's file name for a title: as typed, less what a file name cannot hold. */
+  nonisolated static func fileName(_ title: String, ext: String = "md") -> String {
+    "\(title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")).\(ext)"
+  }
+
+  /**
+   * A note given another title: its file renamed (committed by the host as a rename, and so on every device), what is
+   * typed in it saved under its new name. Why not, in words, where it cannot be: no title, one another note has, or a
+   * save of it still being written.
+   */
+  func rename(_ file: String, to title: String) -> String? {
+    let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !title.isEmpty, !title.hasPrefix(".") else { return "A title is needed." }
+    let to = Self.fileName(title, ext: (file as NSString).pathExtension.isEmpty ? "md" : (file as NSString).pathExtension)
+    guard to != file else { return nil }
+    let caseOnly = to.compare(file, options: [.caseInsensitive]) == .orderedSame
+    if !caseOnly, notes.contains(where: { $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+      return "A note “\(title)” is there already."
+    }
+    guard saving[file] == nil, !waiting.contains(file) else { return "It is being saved: try again in a moment." }
+    let typed = pending[file] != nil
+    pending[file]?.cancel()
+    pending[file] = nil
+    let fm = FileManager.default
+    let from = folder.appendingPathComponent(file), dest = folder.appendingPathComponent(to)
+    do {
+      if fm.fileExists(atPath: from.path) {
+        // A change of case alone, on a disk that ignores case: by way of another name.
+        if caseOnly {
+          let between = folder.appendingPathComponent(".\(UUID().uuidString).renaming")
+          try fm.moveItem(at: from, to: between)
+          try fm.moveItem(at: between, to: dest)
+        } else {
+          try fm.moveItem(at: from, to: dest)
+        }
+      }
+    } catch {
+      return "It could not be renamed: \(error.localizedDescription)"
+    }
+    let body = body(file)
+    known[to] = known.removeValue(forKey: file)
+    notes.removeAll { $0.file == file }
+    notes.insert(Note(file: to, body: body, modified: Date()), at: 0)
+    if typed || known[to] != body { write(to, body) }
+    refilter()
+    selected = to
+    return nil
+  }
+
+  /**
+   * Written: through the host where it is up, which merges with what came since `known` (never written over, 0037);
+   * else whole, by a file renamed over it (no host, so no other device writes here).
+   */
   private func write(_ file: String, _ body: String) {
     pending[file] = nil
-    let url = folder.appendingPathComponent(file)
-    // Another device's change come in since this app last read or wrote it: the spike says so and writes over it (0601:
-    // a merge of the two is a step to come; the host's history keeps theirs).
-    if let disk = try? String(contentsOf: url, encoding: .utf8), let was = known[file], disk != was {
-      print("notes: \(file) changed on disk while typed in here: written over (theirs is in the history)")
+    if let saver {
+      // One save of a file at a time: the next, of what is typed then, once this one is answered.
+      guard saving[file] == nil else { waiting.insert(file); return }
+      saving[file] = body
+      saver(file, known[file], body)
+      return
     }
     do {
-      try body.write(to: url, atomically: true, encoding: .utf8)
+      try body.write(to: folder.appendingPathComponent(file), atomically: true, encoding: .utf8)
       known[file] = body
     } catch {
       print("notes: could not write \(file): \(error)")
     }
+  }
+
+  /**
+   * The host wrote a save: `written`, merged with what came meanwhile where the file had changed. Shown where nothing was
+   * typed since; else what is typed now stays, based on what was sent, so that the next save merges it with `written`.
+   */
+  func saved(_ file: String, _ written: String) {
+    guard let sent = saving.removeValue(forKey: file) else { return }
+    if pending[file] == nil, !waiting.contains(file), let i = notes.firstIndex(where: { $0.file == file }), notes[i].body == sent {
+      known[file] = written
+      if written != sent {
+        notes[i] = Note(file: file, body: written, modified: Date())
+        refilter()
+      }
+    } else {
+      known[file] = sent
+    }
+    if waiting.remove(file) != nil { write(file, body(file)) }
+    // What another device made, come while this was being saved (its change on disk passed over meanwhile): read now.
+    changedOnDisk([folder.appendingPathComponent(file).path])
+  }
+
+  /**
+   * The host could not write a save: kept here as typed, and tried again in a moment (or with the next edit); pending
+   * meanwhile, so that nothing read from the disk takes its place.
+   */
+  func saveFailed(_ file: String, _ error: String) {
+    saving[file] = nil
+    waiting.remove(file)
+    print("notes: could not save \(file): \(error)")
+    guard pending[file] == nil else { return }
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.write(file, self.body(file))
+    }
+    pending[file] = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+  }
+
+  /** Everything typed written now, by the app itself, not through the host (it is about to stop: joining). */
+  func writeEverything() {
+    saver = nil
+    let typed = Array(pending.keys)
+    for file in typed {
+      pending[file]?.cancel()
+      write(file, body(file))
+    }
+  }
+
+  /** The folder read again from the start (its notes swapped under the app: joining another workspace). */
+  func reload() {
+    for work in pending.values { work.cancel() }
+    pending = [:]
+    saving = [:]
+    waiting = []
+    notes = Self.read(folder)
+    known = Dictionary(notes.map { ($0.file, $0.body) }, uniquingKeysWith: { a, _ in a })
+    refilter()
+  }
+
+  /** The host gone: the app writes itself again, and what it was writing is written now. */
+  func hostGone() {
+    saver = nil
+    let unanswered = saving.keys
+    saving = [:]
+    waiting = []
+    for file in unanswered { write(file, body(file)) }
   }
 
   // MARK: the folder watched (FSEvents)
@@ -168,7 +301,8 @@ final class NoteStore: ObservableObject {
       files.insert(url.lastPathComponent)
     }
     var changed = false
-    for file in files where pending[file] == nil {
+    // Not a note typed in (written soon, merged with this by the host), nor one being saved (its answer says what it is).
+    for file in files where pending[file] == nil && saving[file] == nil && !waiting.contains(file) {
       let url = folder.appendingPathComponent(file)
       if let body = try? String(contentsOf: url, encoding: .utf8) {
         guard known[file] != body else { continue }

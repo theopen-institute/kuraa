@@ -89,7 +89,7 @@ export { lockForProcess, processAlive } from './processLock.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
 export { accountMessage, approveMessage, keyNameMessage, vouchMessage } from './peers/records.js';
-// An identity's log, read and followed (0610: a server checks whose an account is).
+// An identity's log, read and followed (0611: a server checks whose an account is).
 export { readEvent, resolve as resolveIdentity, type KeyEvent } from './peers/kel.js';
 
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */

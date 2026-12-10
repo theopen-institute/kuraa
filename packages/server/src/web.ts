@@ -64,7 +64,7 @@ export interface WebOptions {
   release?: string | null;
   /** The wake relay (0400), where the server holds the app's push key: `/push/…`. */
   push?: PushRelay | null;
-  /** Accounts (0610), where whoever runs the server offers them: `/auth/api/account/…`. */
+  /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
   log?: (m: string) => void;
 }
@@ -245,7 +245,7 @@ export class Web {
     return send(res, 404, { error: 'No such call' });
   }
 
-  /** An account's calls (0610), each a POST of JSON; the account deleted by a DELETE. */
+  /** An account's calls (0611), each a POST of JSON; the account deleted by a DELETE. */
   private async account(req: IncomingMessage, res: ServerResponse, accounts: Accounts, call: string, method: string): Promise<void> {
     if (method !== 'POST' && !(method === 'DELETE' && call === '')) return send(res, 405, { error: 'POST' });
     try {
@@ -393,14 +393,14 @@ export class Web {
       return this.approveFromApp(req, res, approve[1]!, method);
     }
 
-    // A reset stopped from the link mailed to an account's address (0610): a page asking, then its form posted. Never on
+    // A reset stopped from the link mailed to an account's address (0611): a page asking, then its form posted. Never on
     // the link's GET alone, which mail scanners follow; the token in it is what allows it, so no Origin is asked for.
     if (path === '/auth/account/stop') {
       if (!this.o.accounts) return notice(res, 404, 'No accounts here', 'This server keeps no accounts.', method);
       return this.stopReset(req, res, this.o.accounts, url, method);
     }
 
-    // Accounts (0610): asked by a person's app, and by this server's own pages; no cookie read. A page elsewhere is
+    // Accounts (0611): asked by a person's app, and by this server's own pages; no cookie read. A page elsewhere is
     // refused by its Origin, which a browser always sends with what it posts.
     if (path === '/auth/api/account' || path.startsWith('/auth/api/account/')) {
       if (req.headers.origin !== undefined && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });

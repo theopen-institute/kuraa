@@ -222,7 +222,7 @@ people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it o
 
 ### Accounts: an email address and a password
 
-*Being built ([decision 0610](../decisions/0610-a-server-keeps-accounts-by-email-and-password.md)): the server's side
+*Being built ([decision 0611](../decisions/0611-server-held-identities.md)): the server's side
 is there; the app does not use it yet.* With `--accounts`, a server with a web side keeps accounts: a person's
 identity, sealed so the server cannot open it, found by their email address and opened with their password. The
 address is proved first by a passcode the server mails to it; the password never reaches the server (OPAQUE: it keeps

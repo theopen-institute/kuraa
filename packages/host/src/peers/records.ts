@@ -161,7 +161,7 @@ export const approveMessage = (server: string, code: string, seat: string, perso
  * say whether it has them in, and which key their seat has, so no one else learns either.
  */
 export const approveWhoMessage = (server: string, code: string, person: string) => Buffer.from(signedText('kuraa-approve-who', server, code, person));
-/** What an identity signs to keep an account on a server, and each new sealing of it (0610). */
+/** What an identity signs to keep an account on a server, and each new sealing of it (0611). */
 export const accountMessage = (server: string, email: string, person: string, version: number, record: string, wrap: string, vault: string) =>
   Buffer.from(accountText(server, email, person, version, hashing('sha256').update(accountDigestText(record, wrap, vault)).digest('hex')));
 /**

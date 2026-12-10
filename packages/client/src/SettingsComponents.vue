@@ -9,7 +9,8 @@ const RUN_FEATURE = 'code';
 
 <script setup lang="ts">
 // Settings › Components (decisions 0083, 0084, 0095, 0104, 0201; listed by what they are since 0585, by level since
-// 0592): one list of every component, in parts by whom each is for (0592, step 3), each feature being at one level:
+// 0592): one list of every component, in parts by whom each is for (0592, step 3), each feature being at one level;
+// each part a card of its own, and in each part the features grouped by what each does (0610):
 //
 // - For you: a person's features, on or off for you in every workspace (kept with your settings, 0417 §10), grouped
 //   by what each does for the writer (0585 §6), the app's own folded at the foot; on this browser, or your devices
@@ -323,10 +324,12 @@ function groupsOf(entries: Entries): { id: Group; entries: Entries; n: number }[
   }
   return GROUP_ORDER.filter((g) => by.has(g)).map((g) => ({ id: g, entries: by.get(g)!, n: by.get(g)!.filter((e) => !e.serves).length }));
 }
-const folded = ref(new Set<Group>(['system']));
-function toggleGroup(g: Group) {
+/** The groups folded, by part (`you:system`): For you's app's own at first; the workspace's and the device's none (0610). */
+const folded = ref(new Set<string>(['you:system']));
+function toggleGroup(l: FeatureList, g: Group) {
   const next = new Set(folded.value);
-  if (!next.delete(g)) next.add(g);
+  const key = `${l.id}:${g}`;
+  if (!next.delete(key)) next.add(key);
   folded.value = next;
 }
 type FeatureList = {
@@ -352,12 +355,12 @@ const featureLists = computed<FeatureList[]>(() => {
   if (attention.value) return list('attention', 'on', T.attention, T.attentionAbout, featureRows.value.filter(needsAttention), false, missingFeatures.value);
   return [
     ...list('you', 'you', T.you, props.here && !props.here.on.includes('personFeatures') ? L.youAboutKept : L.youAbout, featureRows.value.filter((x) => x.scope === 'person'), true),
-    ...list('workspace', 'workspace', ws ? T.workspace(ws) : T.workspaceNone, ws ? T.workspaceAbout : S.components.noWorkspace, workspaceRows.value, false, missingFeatures.value),
-    ...list('device', 'device', T.device, T.deviceAbout, featureRows.value.filter((x) => x.scope === 'device'), false),
+    ...list('workspace', 'workspace', ws ? T.workspace(ws) : T.workspaceNone, ws ? T.workspaceAbout : S.components.noWorkspace, workspaceRows.value, true, missingFeatures.value),
+    ...list('device', 'device', T.device, T.deviceAbout, featureRows.value.filter((x) => x.scope === 'device'), true),
   ];
 });
-/** Whether a group's rows are folded away: For you's, where it has more than one group. */
-const isFolded = (l: FeatureList, g: Group | null) => !!g && l.groups.length > 1 && folded.value.has(g);
+/** Whether a group's rows are folded away, where its part has more than one group. */
+const isFolded = (l: FeatureList, g: Group | null) => !!g && l.groups.length > 1 && folded.value.has(`${l.id}:${g}`);
 
 // ── Opened at a place (0183: a component's link to where something is set): the component's page once the host has
 // said it has it, the whole list behind it; anything chosen here meanwhile is not taken from the person.
@@ -540,7 +543,8 @@ watch(shownPage, (p) => {
       </template>
     </ComponentPage>
     <form v-else :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
-      <section class="settings-part components-part" data-testid="components">
+      <!-- Each part a card of its own, its features in groups by what each does (0610), the counts above them. -->
+      <section class="components-parts" data-testid="components">
         <ErrorBanner v-if="componentsError" :error="componentsError" inline />
         <ErrorBanner v-if="toolError" :error="toolError" inline />
         <!-- How many are on for you; and how many need attention, pressed to show only those (0592, step 3). -->
@@ -552,7 +556,7 @@ watch(shownPage, (p) => {
         <div v-if="featureError" class="components-error" role="alert">{{ featureError }}</div>
 
         <!-- The features by level (0592, step 3): For you; how the open workspace is organised; this device's. -->
-        <div v-for="l in featureLists" :key="l.id" class="component-panel" :data-level="l.id" :data-testid="`components-${l.id}`">
+        <div v-for="l in featureLists" :key="l.id" class="settings-part component-panel" :data-level="l.id" :data-testid="`components-${l.id}`">
           <header class="component-kind-intro">
             <div class="component-kind-head">
               <h4>{{ l.title }}</h4>
@@ -575,8 +579,8 @@ watch(shownPage, (p) => {
               <template v-for="g in l.groups" :key="g.id ?? 'all'">
                 <tr v-if="g.id && l.groups.length > 1" class="component-group" :data-testid="`component-group:${g.id}`">
                   <th colspan="2" scope="rowgroup">
-                    <button type="button" class="component-group-toggle" :aria-expanded="!isFolded(l, g.id)" :data-testid="`group-toggle:${g.id}`" @click="toggleGroup(g.id)">
-                      <span class="component-group-caret" aria-hidden="true">›</span>{{ S.components.groups[g.id] }}<span class="component-group-n">{{ g.n }}</span>
+                    <button type="button" class="component-group-toggle" :aria-expanded="!isFolded(l, g.id)" :data-testid="`group-toggle:${g.id}`" @click="toggleGroup(l, g.id)">
+                      <span class="component-group-caret" aria-hidden="true">›</span>{{ l.id === 'device' && g.id === 'system' ? S.components.systemOnDevice : S.components.groups[g.id] }}<span class="component-group-n">{{ g.n }}</span>
                     </button>
                   </th>
                 </tr>
@@ -669,7 +673,7 @@ watch(shownPage, (p) => {
 
         <template v-if="!attention">
           <!-- Document formats: every one the host has, on (0201); formatting as you type, yours. -->
-          <div v-if="formatRows.length" class="component-panel" data-level="formats" data-testid="components-formats">
+          <div v-if="formatRows.length" class="settings-part component-panel" data-level="formats" data-testid="components-formats">
             <header class="component-kind-intro">
               <div class="component-kind-head">
                 <h4>{{ S.components.kinds.formats }}</h4>
@@ -709,7 +713,7 @@ watch(shownPage, (p) => {
           </div>
 
           <!-- Blocks (0196, step 12): the block renderers this page has that no feature listed brings (0585: a feature's are in its row). -->
-          <div v-if="ownBlocks.length" class="component-panel" data-level="blocks" data-testid="components-blocks">
+          <div v-if="ownBlocks.length" class="settings-part component-panel" data-level="blocks" data-testid="components-blocks">
             <header class="component-kind-intro">
               <div class="component-kind-head"><h4>{{ S.components.kinds.blocks }}</h4></div>
               <p class="pref-note component-tier-about">{{ S.components.kindAbout.blocks }}</p>
@@ -727,7 +731,7 @@ watch(shownPage, (p) => {
           </div>
 
           <!-- Downloads neither a feature nor a format here gives, at the foot: the host's all the same. -->
-          <div v-if="tools && strayTools.length" class="component-panel" data-testid="components-stray-tools">
+          <div v-if="tools && strayTools.length" class="settings-part component-panel" data-testid="components-stray-tools">
             <header class="component-kind-intro">
               <div class="component-kind-head"><h4>{{ S.components.strayTools }}</h4></div>
             </header>

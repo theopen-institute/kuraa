@@ -115,7 +115,7 @@ export const vouchText = (key: string, person: string, name: string, held = fals
 export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);
 
 /**
- * What an identity signs to keep an account on a server (0610): the server (its key), the account's address, the
+ * What an identity signs to keep an account on a server (0611): the server (its key), the account's address, the
  * identity, the vault's version, and a digest of what is kept under it (`accountDigest`). So a server keeps an account
  * only for whoever holds the identity, and the sealed boxes only as they sealed them.
  */

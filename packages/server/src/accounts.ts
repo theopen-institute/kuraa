@@ -1,4 +1,4 @@
-// Accounts a server keeps (docs/decisions/0610-a-server-keeps-accounts-by-email-and-password.md): each a person's
+// Accounts a server keeps (docs/decisions/0611-a-server-keeps-accounts-by-email-and-password.md): each a person's
 // identity, sealed so the server cannot open it, found by their email address and opened with their password.
 //
 // - The address is proved first: a passcode mailed to it (eight digits, ten minutes, five tries) gives a proof, which
@@ -183,7 +183,7 @@ const vaultAad = (person: string) => `kuraa-account-vault\0${person}`;
 const escrowAad = (email: string, person: string) => `kuraa-account-escrow\0${email}\0${person}`;
 
 /**
- * An account's vault as a device seals it (0610): AES-256-GCM with the vault key (32 bytes), bound to the identity. The
+ * An account's vault as a device seals it (0611): AES-256-GCM with the vault key (32 bytes), bound to the identity. The
  * server opens one only to check that a recoverable account's vault key opens its vault.
  */
 export const sealVault = (key: Buffer, plain: Buffer, person: string): string => sealWith(key, plain, vaultAad(person));

@@ -32,7 +32,7 @@
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
 //                                      woken by the devices they sync with (/push/)
 //     [--accounts --smtp <smtp://…> --mail-from <address> [--account-domains example.org,…]]
-//                                      accounts (0610): an identity kept sealed under an email address and a
+//                                      accounts (0611): an identity kept sealed under an email address and a
 //                                      password (OPAQUE); passcodes mailed by SMTP (KURAA_SMTP in place of --smtp)
 //       [--account-recovery]           recoverable accounts offered: reset by mail, the server keeping their key
 //       [--account-reset-wait 48]      hours a reset waits, mailed of, before it opens (or deletes) an account
@@ -273,7 +273,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
-  // Accounts (0610): mail proves an address, so they take an SMTP server; its address, password and all, from KURAA_SMTP
+  // Accounts (0611): mail proves an address, so they take an SMTP server; its address, password and all, from KURAA_SMTP
   // where it is not given (a flag's is seen by anyone listing this computer's processes).
   const smtp = values.smtp ?? process.env.KURAA_SMTP;
   if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp (or KURAA_SMTP) and --mail-from', 2);

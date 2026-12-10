@@ -49,6 +49,7 @@ import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
+import { dataRefs } from './data.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -86,6 +87,13 @@ export interface NodeOptions {
   joinAs?: { id: string; forkedFrom: string | null; topic: string; dial: string[]; /** `key@host:port`: servers taking TCP connections (the link's hints). */ tcp?: string[] };
   /** How this device merges, told to the others (merging.ts, mergeSignature). */
   merges?: string;
+  /**
+   * Whether it edits live with others (Peers given rooms): false, its hello says room protocol 0, so that no device
+   * sends it a room's changes (the notes host's, 0601). Not said: it does.
+   */
+  rooms?: boolean;
+  /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
+  data?: boolean;
   /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
   person?: Person | null;
   /**
@@ -144,7 +152,7 @@ export interface NodeOptions {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile' | 'personFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile' | 'personFile'>;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -418,6 +426,8 @@ export class PeerNode {
       joining: () => !!this.o.joining,
       ticket: () => this.o.ticket,
       merges: () => this.o.merges,
+      rooms: () => this.o.rooms !== false,
+      dataRefs: () => this.dataRefs(),
       relays: () => this.o.relays,
       spaceHeads: (device, listed) => this.access.spaceHeads(device, listed),
       hintsFrom: (device) => this.access.hintsFrom(device),
@@ -439,6 +449,7 @@ export class PeerNode {
       links: () => this.links,
       identity: this.identity,
       git: () => this.o.git,
+      dataRefs: () => this.dataRefs(),
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
       isOut: (key) => this.removedKeys.has(key),
@@ -1579,6 +1590,11 @@ export class PeerNode {
   /** Something that went wrong in the background, logged; not once this device is closing (what it worked on may be gone). */
   private logUnlessClosing(e: Error): void {
     if (!this.closing) this.o.log(`peers: ${e.message}`);
+  }
+
+  /** Where this device's components' data is (data.ts): none read where it keeps none (NodeOptions.data). */
+  dataRefs(): Promise<Record<string, string>> {
+    return this.o.data === false ? Promise.resolve({}) : dataRefs(this.o.git);
   }
 
   /** Tell every connected device where this one's branches and device data are, and the spaces each may read (0066). */

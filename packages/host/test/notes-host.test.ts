@@ -10,8 +10,9 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { initWorkspace, joinWorkspace, startHost, type RunningHost } from '../src/index.js';
-import { startNotesHost, type NotesHost } from '../src/notes-host.js';
-import { createPerson } from '../src/peers/person.js';
+import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.js';
+import { redeemPairing } from '../src/peers/pairing.js';
+import { createPerson, readDeviceRequest, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -81,10 +82,17 @@ describe('the notes host (0601)', () => {
 
   it('brings what Kuraa writes into the app’s folder, and takes what the app writes to Kuraa', async () => {
     const { kuraaDir, notesDir, told } = await bothDevices();
-    // Written in the app: committed by the notes host, and in Kuraa's folder.
+    // Written in the app: committed by the notes host, signed as Kuraa's are, and in Kuraa's folder; the system's own
+    // files beside it left out (outside-files.ts).
+    writeFileSync(join(notesDir, '.DS_Store'), 'Finder’s');
     writeFileSync(join(notesDir, 'gulls.md'), '# Gulls\n\nThree on the jetty.\n');
     await until(() => text(kuraaDir, 'gulls.md') === '# Gulls\n\nThree on the jetty.\n', 20_000, 'the app’s note in Kuraa');
     expect(git(notesDir, 'log', '-1', '--format=%s')).toBe('Create gulls.md');
+    expect(git(notesDir, 'cat-file', '-p', 'HEAD')).toContain('gpgsig -----BEGIN SSH SIGNATURE-----');
+    expect(git(notesDir, 'ls-files')).not.toContain('.DS_Store');
+    // It edits nothing live: it says so, and Kuraa sends it no room's changes.
+    const link = [...kuraa!.host.peers!.node.links.values()].find((l) => l.hello);
+    expect(link?.hello?.rooms).toBe(0);
     // Written in Kuraa: in the app's folder, and the app told.
     const res = await fetch(`${kuraa!.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${kuraa!.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'shells.md', content: '# Shells\n\nA whelk.\n' }) });
     expect(res.status).toBe(201);
@@ -99,5 +107,84 @@ describe('the notes host (0601)', () => {
     const both = '# Tides\n\nThe tide was far out.\n\nWe counted forty crabs.\n';
     await until(() => text(kuraaDir, 'tides.md') === both && text(notesDir, 'tides.md') === both, 30_000, 'both edits on both devices');
     await until(() => git(kuraaDir, 'rev-parse', 'HEAD') === git(notesDir, 'rev-parse', 'HEAD'), 20_000, 'one history');
+  });
+
+  it('lets Kuraa join the notes the notes app made, by its invite link', async () => {
+    // The notes app first, alone: its folder made a notes workspace, as its host does on its first start (notes.ts).
+    const notesDir = join(temp('app'), 'Notes');
+    mkdirSync(notesDir);
+    writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was out.\n');
+    await initWorkspace(notesDir, 'Notes', { notes: true });
+    const bo = await createPerson('Bo', join(temp('bo'), 'person.json'));
+    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: bo }, commitMs: 200, log: log('notes') });
+    // Its window's Invite a Device…, then Kuraa's Add a workspace… › Join from an invite link.
+    const invitation = await notes.peers!.inviteLink({ hours: 24, once: true });
+    const kuraaDir = join(temp('kuraa'), 'Notes');
+    const ada = await createPerson('Ada', join(temp('ada'), 'person.json'));
+    const signing = crypto.keyPair();
+    await joinWorkspace({ dir: kuraaDir, invitation, name: 'kuraa', person: ada, signing, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    expect(text(kuraaDir, 'tides.md')).toBe('# Tides\n\nThe tide was out.\n');
+    kuraa = await startHost({ dir: kuraaDir, peers: { bootstrap: testnet.bootstrap as never, signing, person: ada }, log: log('kuraa') });
+    // Kuraa reads it as a notes workspace (Markdown alone), merging as the notes host does.
+    expect(kuraa.host.mergeSignature).toBe(notes.mergeSignature);
+    writeFileSync(join(kuraaDir, 'gulls.md'), '# Gulls\n\nThree on the jetty.\n');
+    await until(() => text(notesDir, 'gulls.md') === '# Gulls\n\nThree on the jetty.\n', 30_000, 'Kuraa’s note in the app');
+  });
+
+  it('becomes one of its person’s devices by the words it shows, handing them the notes it owned', async () => {
+    // The notes app's workspace, Kuraa joined into it, as above.
+    const notesDir = join(temp('app'), 'Notes');
+    mkdirSync(notesDir);
+    writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was out.\n');
+    await initWorkspace(notesDir, 'Notes', { notes: true });
+    const boFile = join(temp('bo'), 'person.json');
+    const bo = await createPerson('Bo', boFile);
+    const signing = await signingKey(signingFile(boFile));
+    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing, person: bo, personFile: boFile }, commitMs: 200, log: log('notes') });
+    // Asked before Kuraa is in the notes: refused, nothing changed.
+    await expect(askToBeYours(notes, { file: boFile, name: 'notes', bootstrap: testnet.bootstrap as never, words: () => undefined })).rejects.toThrow(/Invite Kuraa/);
+    const invitation = await notes.peers!.inviteLink({ hours: 24, once: true });
+    const kuraaDir = join(temp('kuraa'), 'Notes');
+    const ada = await createPerson('Ada', join(temp('ada'), 'person.json'));
+    const kuraaSigning = crypto.keyPair();
+    await joinWorkspace({ dir: kuraaDir, invitation, name: 'kuraa', person: ada, signing: kuraaSigning, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    kuraa = await startHost({ dir: kuraaDir, peers: { bootstrap: testnet.bootstrap as never, signing: kuraaSigning, person: ada }, log: log('kuraa') });
+    await until(async () => (await notes!.peers!.node.identity.people()).some((p) => p.key === ada.id), 30_000, 'Ada in the app’s notes');
+    // The app's words, typed in Kuraa (Settings › You › Add a device…), which vouches for the key they carry.
+    const made = Promise.withResolvers<{ name: string }>();
+    const shown = new Promise<string>((resolve) => {
+      void askToBeYours(notes!, { file: boFile, name: 'notes', bootstrap: testnet.bootstrap as never, words: resolve }).then(made.resolve, made.reject);
+    });
+    await redeemPairing(await shown, {
+      bootstrap: testnet.bootstrap as never,
+      ms: 20_000,
+      respond: async (_kind, line) => JSON.stringify({ vouched: vouchFor(ada, readDeviceRequest(line).signing) }),
+    });
+    expect(await made.promise).toEqual({ name: 'Ada' });
+    // Ada owns the notes now; the app keeps her identity's public half, Bo's put aside.
+    expect((await kuraa.host.peers!.node.policy()).policy.isOwner(ada.id)).toBe(true);
+    const now = (await readPerson(boFile))!;
+    expect([now.id, now.name, now.secretKey]).toEqual([ada.id, 'Ada', null]);
+    // Started again with its new key, as the app does: one of Ada's devices, syncing.
+    await notes.close();
+    const again = await signingKey(signingFile(boFile));
+    expect(again.publicKey.equals(signing.publicKey)).toBe(false);
+    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing: again, person: now, personFile: boFile }, commitMs: 200, log: log('notes') });
+    writeFileSync(join(notesDir, 'gulls.md'), '# Gulls\n\nThree on the jetty.\n');
+    await until(() => text(kuraaDir, 'gulls.md') === '# Gulls\n\nThree on the jetty.\n', 30_000, 'the app’s note in Kuraa');
+    expect((await kuraa.host.peers!.node.identity.people()).find((p) => p.key === ada.id)?.keys).toContain(again.publicKey.toString('hex'));
+  });
+
+  it('saves what the app wrote merged with what came to the file since the app read it', async () => {
+    const { notesDir } = await bothDevices();
+    const read = text(notesDir, 'tides.md')!;
+    // Another device's edit on the disk first, then the app's save of the note as it read it, edited.
+    writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was far out.\n\nWe counted crabs.\n');
+    const both = '# Tides\n\nThe tide was far out.\n\nWe counted forty crabs.\n';
+    expect(await notes!.save('tides.md', read, '# Tides\n\nThe tide was out.\n\nWe counted forty crabs.\n')).toBe(both);
+    expect(text(notesDir, 'tides.md')).toBe(both);
+    // A note new to the disk: as written.
+    expect(await notes!.save('new.md', null, '# New\n')).toBe('# New\n');
+    expect(text(notesDir, 'new.md')).toBe('# New\n');
   });
 });

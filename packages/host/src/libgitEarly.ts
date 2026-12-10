@@ -24,7 +24,8 @@ export function takeEarlyWorker(where: string | URL | null): Worker | null {
 }
 
 const where = process.env.KURAA_GIT_WORKER;
-if (where && process.env.KURAA_GIT_THREAD !== '0') {
+// Not where libgit2 is in place (0), nor where its long calls alone are on a thread, started for them (long).
+if (where && process.env.KURAA_GIT_THREAD !== '0' && process.env.KURAA_GIT_THREAD !== 'long') {
   try {
     const worker = new Worker(where, { workerData: libgitWorkerData() });
     const e = { where, worker, failed: false };

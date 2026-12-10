@@ -1451,8 +1451,8 @@ export class Host {
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = []): Promise<string | null> {
-    return this.commits.commitIntoSpace(id, paths, message, coAuthors);
+  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
+    return this.commits.commitIntoSpace(id, paths, message, coAuthors, extra);
   }
 
   /** The branch checked out, or null where none is (its commit checked out alone): committer.ts. */
@@ -1807,7 +1807,7 @@ export class Host {
     return this.making.replaceFolder(folder, files, o);
   }
 
-  createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     return this.making.createFiles(files, o);
   }
 

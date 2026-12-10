@@ -156,3 +156,53 @@
 .khaani-bar { display: block; height: 8px; background: var(--khaani-hue, var(--accent)); border-radius: 0 var(--r-4) var(--r-4) 0; }
 .khaani-bar-value { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 3.5em; }
 .khaani-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The observations' calendar (0602), under the quick starts: a month, a week, or the month's list. */
+.khaani-calendar { display: flex; flex-direction: column; gap: var(--sp-8); }
+.khaani-calendar-head { display: flex; align-items: center; gap: var(--sp-10); flex-wrap: wrap; }
+.khaani-calendar-head h3 { margin: 0; color: var(--khaani-hue); }
+.khaani-calendar-nav { display: inline-flex; gap: var(--sp-3); }
+.khaani-calendar-nav button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-8); }
+.khaani-calendar-label { font-size: var(--fs-13, 13px); }
+.khaani-calendar .khaani-views { margin-left: auto; }
+.khaani-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
+.khaani-weekday { font-size: var(--fs-12); color: var(--muted); padding: var(--sp-3) var(--sp-6); }
+.khaani-month > .khaani-weekday { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.khaani-day { min-height: 5.5em; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.khaani-day-out { background: color-mix(in srgb, var(--muted) 6%, transparent); }
+.khaani-day-out .khaani-day-number { color: var(--muted); }
+.khaani-day-number { align-self: flex-start; border: 0; background: none; padding: 0 var(--sp-3); font: inherit; font-size: var(--fs-12); color: var(--text); cursor: pointer; border-radius: var(--r-6); font-variant-numeric: tabular-nums; }
+.khaani-day-number:hover { background: var(--hover, var(--selected)); }
+.khaani-day-today .khaani-day-number, h4.khaani-day-today, .khaani-week-day.khaani-day-today > .khaani-weekday { color: var(--khaani-hue); font-weight: 700; }
+.khaani-day.khaani-day-today, .khaani-week-day.khaani-day-today { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--khaani-hue) 45%, transparent); }
+.khaani-entry {
+  display: block; width: 100%; min-width: 0; box-sizing: border-box; border: 0; border-left: 3px solid var(--khaani-hue); border-radius: 3px;
+  background: color-mix(in srgb, var(--khaani-hue) 10%, var(--panel)); color: var(--text); font: inherit; font-size: var(--fs-12);
+  padding: 1px var(--sp-4); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.khaani-entry:hover { background: color-mix(in srgb, var(--khaani-hue) 20%, var(--panel)); }
+.khaani-entry-time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: var(--sp-4); }
+.khaani-entry-place { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.khaani-calendar-list .khaani-entry-place { display: inline; margin-left: var(--sp-6); }
+.khaani-entry-more { font-size: var(--fs-12); }
+.khaani-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-4); }
+.khaani-week-day { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 8em; min-width: 0; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-6); }
+.khaani-week-day .khaani-entry { white-space: normal; }
+.khaani-calendar-list { display: flex; flex-direction: column; gap: var(--sp-10); }
+.khaani-calendar-list h4 { margin: 0 0 var(--sp-3); }
+.khaani-calendar-list ul { list-style: none; margin: 0; padding: 0 0 0 var(--sp-10); border-left: 3px solid var(--khaani-hue); display: flex; flex-direction: column; gap: var(--sp-3); }
+.khaani-calendar-list .khaani-entry-time { display: inline-block; min-width: 3.2em; }
+/* Narrow: a week's days one under another; a month's entries become dots' worth of room. */
+@container (max-width: 560px) {
+  .khaani-week { grid-template-columns: minmax(0, 1fr); }
+  .khaani-week-day { min-height: 0; }
+  .khaani-day { min-height: 3.6em; }
+  .khaani-entry-time { display: none; }
+}
+
+/* Under an observation's title (0602): its field memos, and a new one begun as its copy. Drawn outside .khaani-view. */
+.khaani-memos { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-6); font-size: var(--fs-12); color: var(--muted); }
+.khaani-memos .khaani-link { font-size: inherit; }
+.khaani-memos-copy { border: 1px solid var(--border); background: none; border-radius: var(--r-6); font: inherit; font-size: var(--fs-12); color: var(--text); padding: 0 var(--sp-6); cursor: pointer; }
+.khaani-memos-copy:hover { background: var(--hover, var(--selected)); }
+.khaani-memos-copy:disabled { opacity: 0.6; cursor: default; }

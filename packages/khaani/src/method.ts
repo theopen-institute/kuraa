@@ -32,6 +32,8 @@ export const KIND_FIELD = 'khaani-type';
 export const OLD_KIND_FIELD = 'khaani';
 /** The header field a new observation is dated by: the day it was made, on the writer's computer. */
 export const DATE_FIELD = 'khaani-date';
+/** The header field an observation says where it was made in (0598). */
+export const LOCATION_FIELD = 'khaani-location';
 
 export const KINDS = ['observation', 'field-memo', 'reading-response', 'literature-memo', 'concept-map', 'theory-memo'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -323,6 +325,8 @@ export interface KhaaniDocument {
   datesSaid?: Record<string, string> | null;
   /** Its words, as its type counts them. */
   words?: number;
+  /** An observation's place (`khaani-location`), or null. */
+  location?: string | null;
 }
 
 /** The latest day a header's fields name (`2024-01-05`, a range's end, a moment's day), or null. */

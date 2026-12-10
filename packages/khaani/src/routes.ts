@@ -41,6 +41,8 @@ const KhaaniDocument = z.object({
   datesSaid: z.record(z.string(), z.string()).nullable().optional(),
   /** Its words, as its type counts them. */
   words: z.number().optional(),
+  /** An observation's place (`khaani-location`, 0598), for the dashboard's calendar (0604). */
+  location: z.string().nullable().optional(),
 });
 
 const Step = z.object({
@@ -131,8 +133,24 @@ export const NEW_DOCUMENT = defineRoute({
     source: z.string().optional(),
     /** The day it is dated (`khaani-date`), as the writer's computer says it is: an observation's. */
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date: a day, as 2026-12-10').optional(),
+    /**
+     * Its text copied from what it is written from (`from`): a field memo begun as a second draft of its observation
+     * (0604), the observation's body, in its type, under the new document's own header.
+     */
+    copy: z.boolean().optional(),
   }),
   reply: z.object({ path: z.string() }),
+});
+
+/**
+ * What has been written from a document (0604: an observation's field memos, under its title), by the links naming it
+ * in `from`; and the project it is in, null for none.
+ */
+export const WRITTEN_FROM = defineRoute({
+  method: 'GET',
+  path: 'written',
+  query: z.object({ path: z.string('path: a document of the workspace') }),
+  reply: z.object({ folder: z.string().nullable(), written: z.array(z.object({ path: z.string(), title: z.string(), kind: Kind })) }),
 });
 
 /** A project's code set (step 2: its codes are those under it in the workspace's codebook), or taken away (null). */

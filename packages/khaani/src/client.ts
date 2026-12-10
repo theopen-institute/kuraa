@@ -1,14 +1,17 @@
 // Kuraa Khaani's page part (0570): a project's folder marked in the file tree and shown, when clicked, as its dashboard
 // (a folder view offered for projects, and the only one for them: no corkboard, outline or text); a folder made a project, or an
 // ordinary folder again, from its menu, or a new one made from the top level's (＋'s: Create Kuraa Khaani…, 0571); a project's documents coded with its codes alone (step 2: `coding.scopes`, the
-// codes under its code); links to its concept maps made codes when asked (0589: `coding.links`). Each a contribution to its point (0417 §3).
+// codes under its code); links to its concept maps made codes when asked (0589: `coding.links`); under an observation's title, its
+// field memos and a new one copied from it (0604: `editor.underTitle`). Each a contribution to its point (0417 §3).
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
 import { createApp, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import { CODE_LINKS, CODE_SCOPES } from '@kuraa-writer/coding/contract';
+import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
 import Dashboard from './Dashboard.vue';
+import FieldMemoLine from './FieldMemoLine.vue';
 import KhaaniSettings from './KhaaniSettings.vue';
 import KindPage from './KindPage.vue';
 import LinePage from './LinePage.vue';
@@ -49,6 +52,13 @@ export const khaaniPage = definePage('khaani', (ctx) => {
         // A project is its dashboard (as a set is its list, 0164): not a corkboard, an outline or one text too.
         only: (folder) => projects.value.has(folder),
         mount: (element, tab) => drawn(Dashboard, { ctx, tab }, element),
+      }),
+      // Under an observation's title (0604): its field memos, and a new one begun as its copy. Whether it is one is
+      // known once drawn (its header); any other document's line takes no room.
+      contribute(EDITOR_UNDER_TITLE, {
+        id: 'field-memos',
+        shows: (path) => !!ctx.files.typeOf(path)?.header,
+        mount: (element, document) => drawn(FieldMemoLine, { ctx, document }, element),
       }),
       // A line of work's own page, and a kind's (the dashboard's headings and its "N more…"): `showPage(id, { folder, line | kind, title })`.
       contribute(SHELL_TABS_2, { shows: 'page', id: LINE_PAGE, label: S.linePage, mount: (element, tab) => drawn(LinePage, { ctx, tab }, element) }),

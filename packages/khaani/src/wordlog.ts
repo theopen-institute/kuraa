@@ -1,7 +1,8 @@
 // A Khaani project's words, from the workspace's history (0570, the dashboard's figures), as Word counts counts a
 // workspace's (0094, 0125): each commit that is not a merge counted on its own, for each document of prose it changed in
 // the project's folder, its words before and after (the kernel's `wordChange`): net (how many more) and added (written, so
-// a rewrite counts). A document moved into the folder counts as words it gained, one moved out as words it lost, so the
+// a rewrite counts; a copy, its commit saying so, 0604, counted against what it was copied from, so only what it does
+// not share with that is written, its net all of it). A document moved into the folder counts as words it gained, one moved out as words it lost, so the
 // days add up to what the folder holds. Its day is the commit's own (where it was made). What is not committed yet (a
 // document typed in since its last save) is added for today. Everyone's words: the project's, not a person's.
 //
@@ -73,12 +74,18 @@ export class ProjectWords {
           changes(c.id)
             .map((f) => ({ before: within(f.from) ? this.proseOf(f.from) : null, after: within(f.to) ? this.proseOf(f.to) : null, f }))
             .filter((x) => x.before || x.after)
-            .map(({ before, after, f }) => ({
-              before,
-              after,
-              was: before ? asks.push({ commit: c.id, path: f.from!, before: true }) - 1 : -1,
-              now: after ? asks.push({ commit: c.id, path: f.to! }) - 1 : -1,
-            })),
+            .map(({ before, after, f }) => {
+              // A copy (0604): what it was copied from, as it was in the commit, to count it against.
+              const source = f.copiedFrom && after ? this.proseOf(f.copiedFrom) : null;
+              return {
+                before,
+                after,
+                was: before ? asks.push({ commit: c.id, path: f.from!, before: true }) - 1 : -1,
+                now: after ? asks.push({ commit: c.id, path: f.to! }) - 1 : -1,
+                source,
+                copied: source ? asks.push({ commit: c.id, path: f.copiedFrom! }) - 1 : -1,
+              };
+            }),
         );
         const texts: (string | null)[] = [];
         for (let i = 0; i < asks.length; i += BATCH) texts.push(...(await this.ctx.history.read(asks.slice(i, i + BATCH))));
@@ -89,8 +96,9 @@ export class ProjectWords {
             const was = f.was >= 0 ? (texts[f.was] ?? null) : null;
             const now = f.now >= 0 ? (texts[f.now] ?? null) : null;
             const w = wordChange(was === null ? null : f.before!(was), now === null ? null : f.after!(now));
+            const copied = f.copied >= 0 ? (texts[f.copied] ?? null) : null;
             net += w.net;
-            added += w.added;
+            added += copied !== null && now !== null ? wordChange(f.source!(copied), f.after!(now)).added : w.added;
           }
           counted[c.id] = plan[i]!.length ? [c.date.slice(0, 10), net, added] : 0;
         });

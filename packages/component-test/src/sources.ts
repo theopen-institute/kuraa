@@ -444,7 +444,7 @@ export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointT
  * is told. Not the page's (`ctx.host`, CoreHost), which a page half reaches by a property, not a name. A document
  * type by its id is `kuraa.document-types` (0426 H6, apart from the page's `kuraa.formats` since 0434 §5).
  */
-const HOST_SERVICES = new Set(['kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered', 'kuraa.document-types']);
+const HOST_SERVICES = new Set(['kuraa.linked-documents', 'kuraa.workspace-index', 'kuraa.runs', 'kuraa.rendered', 'kuraa.document-types', 'kuraa.workspaces']);
 
 /**
  * The core's services a page half asks for by name (`ctx.service`), so a manifest naming one its code never asks for is

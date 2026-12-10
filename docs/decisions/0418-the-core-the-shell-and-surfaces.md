@@ -81,6 +81,9 @@ follow §3. Today these are:
 
 - the services in the core: the workspace's search index, renders, downloads (a service of their own, out of the
   runner: [0625](0625-downloads-a-service-of-their-own.md)), linked documents, publications, references;
+- what works across the person's workspaces on a device: moves between them and imports from one another (`across.ts`,
+  on the hub's `kuraa.workspaces`, which person parts are given: [0629](0629-the-persons-workspaces-a-service.md));
+  the system's search, once the hub's, is a component of its own over it (system-search, 0629);
 - most of the shell.
 
 What is a fundamental changes by record: one that moves something into the core or out of it says so.

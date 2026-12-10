@@ -39,6 +39,7 @@ import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
+import type { WorkspacesHere } from './workspaces-here.js';
 import { personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
@@ -258,6 +259,18 @@ export interface HostOptions {
   exportStyles?: BroughtExportStyle[];
   /** The export styles of the person's other workspaces on this computer (0471, step 4): a hub's own gives them, a server's none. */
   otherStyles?: OtherWorkspaces;
+  /**
+   * The person's workspaces on this device (0629), given to the person parts as `kuraa.workspaces`: a hub that is its
+   * person's own gives them, a server's and a seat's none.
+   */
+  workspacesHere?: WorkspacesHere;
+  /**
+   * The device's own services for the host's side (0629; platform-kit's `sides`), given to a feature's person part as
+   * `ctx.service('platform.<name>')` where its manifest names it: the hub's, its person's alone (their documents given to
+   * the system's search as theirs, 0479), each only while the feature is on for this device (a device's feature, 0417
+   * §10); null where the device offers none or it is off. Only `searchIndex` so far.
+   */
+  devicePlatform?: (name: string, feature: string) => object | null;
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */

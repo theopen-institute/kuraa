@@ -18,7 +18,7 @@ import { deleteKeys, personFile, severalPeople } from './peers/person.js';
 import { onlyHereAt } from './peers/onlyHere.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
-import { personTag } from './systemSearch.js';
+import { personTag } from './person-word.js';
 import type { RunningHub } from './hub.js';
 
 /** What a hub is told of the people on its device (HubOptions.people). */

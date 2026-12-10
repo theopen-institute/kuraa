@@ -1239,6 +1239,9 @@ importers:
       '@kuraa-writer/sync-git':
         specifier: workspace:*
         version: link:../sync-git
+      '@kuraa-writer/system-search':
+        specifier: workspace:*
+        version: link:../system-search
       '@kuraa-writer/templates':
         specifier: workspace:*
         version: link:../templates
@@ -2910,6 +2913,19 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+
+  packages/system-search:
+    dependencies:
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../platform-kit
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../component-fakes
 
   packages/templates:
     dependencies:

@@ -845,6 +845,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.runs': "1.0";
     readonly 'kuraa.rendered': "1.0";
     readonly 'kuraa.document-types': "1.0";
+    readonly 'kuraa.workspaces': "1.0";
     readonly 'kuraa.compile-folder': "1.0";
     readonly 'kuraa.new-document': "1.0";
     readonly 'kuraa.send-back': "1.0";
@@ -2321,6 +2322,89 @@ interface DocumentTypesService {
     /** The document type by its id (`pandoc-markdown`): its `schema`, `parse` and `serialize`; null where this host has none such. */
     type(id: string): DocumentType | null;
 }
+/**
+ * `kuraa.workspaces` 1.x, a service point: the person's workspaces on this device (0629), the hub's, for a part that
+ * works across them (the system's search). A person part's alone: a workspace part has none (null), and neither has a
+ * host that is not its person's own (a server's, a seat's). Reading and writing go through the same checks as the
+ * workspace's own host: its paths resolved within it, never through a link, what this device's person may change.
+ */
+declare const WORKSPACES_SERVICE: ServicePoint<WorkspacesService>;
+/** A workspace on this device, as `kuraa.workspaces` lists it. */
+interface WorkspaceHere {
+    /** Its id on this device's list: what the device's services open it by (`kuraa://open?workspace=…`). */
+    id: string;
+    /** What it is called here. */
+    name: string;
+    /**
+     * Its keys, the same on all its devices (0415): its own ID where it has one, then `root-` and the start of its first
+     * commit. None while it is not open here, or has nothing committed yet.
+     */
+    keys: string[];
+    /** Whether it is open here now: only an open one's files are read or written. */
+    open: boolean;
+}
+/** A document as `kuraa.workspaces` lists it: as the workspace's index has it, and what it was read as. */
+interface WorkspaceDocument extends IndexedDocument {
+    /** What it was last read as (its file's size and time, or its room's text): another once it has changed. */
+    stamp: string;
+}
+/**
+ * What happened to the person's workspaces on this device (`WorkspacesService.on`): one opened, closed (the app
+ * closing, or it is opened again), renamed, or taken off the list; or the person left the device (`left`: signed out,
+ * or another signed in), so that what a part gave the device's own services of theirs is taken out.
+ */
+type WorkspacesChange = {
+    kind: 'opened' | 'closed' | 'removed';
+    workspace: string;
+} | {
+    kind: 'renamed';
+    workspace: string;
+    name: string;
+} | {
+    kind: 'left';
+};
+/** The core's `workspaces` service (WORKSPACES_SERVICE). */
+interface WorkspacesService {
+    /** Every workspace on this device's list, open or not, in the list's order. */
+    list(): Promise<WorkspaceHere[]>;
+    /**
+     * Told of each change, until the part closes; a `left` is waited for (a while at most) before the person's things on
+     * the device are let go of. Returns how to stop.
+     */
+    on(fn: (change: WorkspacesChange) => void | Promise<void>): () => void;
+    /**
+     * The documents of an open workspace, as its index has them now (`kuraa.workspace-index`), each with its stamp.
+     * Rejects, in words, for one not open here.
+     * @may workspaces.read
+     */
+    documents(workspace: string): Promise<WorkspaceDocument[]>;
+    /**
+     * A file's text in an open workspace, as its own host's parts read it (`WorkspaceContext.read`): null for what is not
+     * a file of text there. `live`: a document's as its room has it now, where it is open. Rejects for a workspace not
+     * open here.
+     * @may workspaces.read
+     */
+    read(workspace: string, path: string, o?: ReadOptions & {
+        live?: boolean;
+    }): Promise<string | null>;
+    /**
+     * A document's words in an open workspace, as its type reads them (its text without its markup, a paragraph a line),
+     * as its room has it now where it is open; '' for one too large to read; null for what is not a document there.
+     * Rejects for a workspace not open here.
+     * @may workspaces.read
+     */
+    words(workspace: string, path: string): Promise<string | null>;
+    /**
+     * A file of an open workspace changed as its own host's parts change one (`WorkspaceContext.edit`): what this
+     * device's person may change there, never the repository's nor the core's own files; committed there with `message`,
+     * credited to `by`. Whether it changed.
+     * @may workspaces.edit
+     */
+    edit(workspace: string, path: string, change: (text: string | null) => string | null, o: {
+        message: string;
+        by?: Person | null;
+    }): Promise<boolean>;
+}
 
 /**
  * A feature's host part (0417 §4), its type checked: it stamps nothing (0403), the manifest says its version. Where it
@@ -2328,5 +2412,5 @@ interface DocumentTypesService {
  */
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };
+export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

@@ -66,6 +66,7 @@ export class WorkspaceIndex {
     let stamp: string;
     if (live !== undefined) stamp = `room:${hashing('sha1').update(live).digest('hex')}`;
     else {
+      // A link, or a path refused, is not a document here (the port's stat is null): never the whole index failing for one.
       const st = await this.files.stat(path);
       if (!st?.isFile()) return null;
       stamp = `file:${st.size}:${st.mtimeMs}`;

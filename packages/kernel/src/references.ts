@@ -52,6 +52,14 @@ export function isOwnFileName(name: string): boolean {
   return !!name && !/[\\\0]/.test(name) && name.split('/').every((p) => p !== '' && p !== '.' && p !== '..');
 }
 
+/** A person's own file's name: `@`, their identity ID, and an extension (`@7f3a…e1.jsonld`). The policy keeps it theirs. */
+export const OWN_NAME = /^@([0-9a-f]{64})(\.[A-Za-z0-9][A-Za-z0-9._-]{0,60})?$/;
+
+/** Whose own file a path is (its name is `@<identity ID>…`), or null: the core's rule, which the policy keeps (0601). */
+export function ownerOf(path: string): string | null {
+  return OWN_NAME.exec(path.slice(path.lastIndexOf('/') + 1))?.[1] ?? null;
+}
+
 /**
  * The document whose own files a path is among (`a/report.md.files/x.png` →
  * `a/report.md`), or null. Known by name alone: a folder named as a file with

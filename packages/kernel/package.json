@@ -7,7 +7,11 @@
     ".": "./src/index.ts",
     "./crc32": "./src/crc32.ts",
     "./icons": "./src/icons.ts",
-    "./render-wire": "./src/render-wire.ts"
+    "./merge": "./src/merge.ts",
+    "./references": "./src/references.ts",
+    "./render-wire": "./src/render-wire.ts",
+    "./semantics": "./src/semantics.ts",
+    "./signed": "./src/signed.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

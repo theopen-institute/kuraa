@@ -183,7 +183,14 @@ In this order, each its own step:
       `@kuraa-writer/session/server` in `peers/` but in `rooms.ts`.
    3. **`ownerOf` in the kernel**, the core's rule for a person's own files, now the feature kit's; and the kernel taken
       by what the peer layer uses of it, not its one entry, which brings `filenames.ts` and with it `any-ascii` and
-      `date-fns` (about 1.1 MB).
+      `date-fns` (about 1.1 MB). **Built**: `ownerOf` and `OWN_NAME` are `references.ts`'s, beside the kernel's other
+      rules for paths, and the feature kit gives them on as before (its declarations unchanged but for where they come
+      from); the kernel has parts of its own to be taken by (`@kuraa-writer/kernel/signed`, `/references`,
+      `/semantics`, `/merge`), which the kits' declarations take in as they take its entry. The peer layer and
+      `merging.ts` take it so, and the peer layer takes nothing of the feature kit; lint refuses a value import of the
+      kernel's entry in either, and of the feature kit in `peers/`. Nothing lighter yet (5.8 MB, 811 modules): the
+      entry still comes through `settings.ts` → `runner.ts` and the run kit, and through the host kit (device data,
+      `featureFiles.ts`, `render-downloads.ts`), which steps 4 and 5 take out.
    4. **Settings without the runner, merging without all of the host kit.** `peers/config.ts` → `settings.ts` →
       `runner.ts` and the run kit; `integrate.ts` takes two file names of `@kuraa-writer/host-kit`, whose entry brings
       its credentials.

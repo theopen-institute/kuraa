@@ -101,6 +101,10 @@ declare function filesFolderOf(doc: string): string;
  * @since feature-kit 5.0
  */
 declare function isOwnFileName(name: string): boolean;
+/** A person's own file's name: `@`, their identity ID, and an extension (`@7f3a…e1.jsonld`). The policy keeps it theirs. */
+declare const OWN_NAME: RegExp;
+/** Whose own file a path is (its name is `@<identity ID>…`), or null: the core's rule, which the policy keeps (0601). */
+declare function ownerOf(path: string): string | null;
 /**
  * Whether a file's text is what `.kuraa/references.json` held before it was the workspace's bibliography: the
  * library the workspace cited from, `{ source, library, name, file }` (0177's first step, given up when libraries
@@ -508,5 +512,5 @@ interface HeaderField {
     initial?: unknown;
 }
 
-export { countMarkers as m, diff3 as n, filesFolderOf as o, hunksBy as p, isFormerLibraryChoice as q, isOwnFileName as r, mergeLines as s, relativeTarget as t, workspacePath as w };
+export { OWN_NAME as O, countMarkers as m, diff3 as n, ownerOf as o, filesFolderOf as p, hunksBy as q, isFormerLibraryChoice as r, isOwnFileName as s, mergeLines as t, relativeTarget as u, workspacePath as w };
 export type { DocumentHeaderFields as D, FileIcon as F, MergeResult as M, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentTitle as a, DocumentType as b, MergeSide as c, ShownGlyphPage as d, ShownText as e, SourceMap as f, DocumentSemantics as g, DocumentHeaderBlock as h, DocumentLines as i, MergeChunk as j, MergeHunk as k, MergeKey as l };

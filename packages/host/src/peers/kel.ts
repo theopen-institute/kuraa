@@ -33,7 +33,7 @@ import type { KeyPair } from '../keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 
 // The events, and the texts they sign and are hashed by: the kernel's, the same in the browser (0339).
-import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel';
+import { eventBody, eventHashText, identityIdText, nextDigestText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel/signed';
 import { identityKey, verifyHex, type Signer } from './keyKinds.js';
 export type { Inception, KeyEvent, Move, Rotation };
 

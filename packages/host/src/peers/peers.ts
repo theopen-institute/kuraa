@@ -43,7 +43,7 @@ import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import { offersHere } from '../offers.js';
-import { runsCode } from '@kuraa-writer/kernel';
+import { runsCode } from '@kuraa-writer/kernel/semantics';
 import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
 import { WaitingRuns } from './waiting.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';

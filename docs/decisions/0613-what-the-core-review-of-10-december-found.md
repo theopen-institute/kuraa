@@ -17,12 +17,12 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 ## 1. Privacy and security
 
 - **H1.** Undoing a delete commits a space's file onto the workspace's own branch: the delete took it out of its space,
-  so on its way back `spaceOf` no longer knows it (`http.ts` restore, `deleted-files.ts` `putBack`).
+  so on its way back `spaceOf` no longer knows it (`http.ts` restore, `deleted-files.ts` `putBack`). *Done (spaces-history).*
 - **H2.** A branch switched outside the app never rewrites the spaces' files (0066 promises it does): the old branch's
   stay, are no longer excluded, and the outside sweep commits them to everyone, or the old bytes onto the space's new
-  branch.
-- **M1.** `commitToBranch` asks the spaces of the branch checked out, not the room's.
-- **2A**, for all three: one `historyOf(path, branch)` in `spaces.ts` that every writer asks.
+  branch. *Done (spaces-history).*
+- **M1.** `commitToBranch` asks the spaces of the branch checked out, not the room's. *Done (spaces-history).*
+- **2A**, for all three: one `historyOf(path, branch)` in `spaces.ts` that every writer asks. *Done (spaces-history).*
 - **M4.** A link (`?host=…&token=…`) points the web page at any server, which can then ask for the identity line.
 - **L5.** A peer's presence colour is bound to CSS `background` unchecked (`url(…)` fetched by every viewer); the same
   for annotation and workspace colours in components.

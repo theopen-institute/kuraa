@@ -29,6 +29,8 @@ interface HeldNote {
   /** What was moved away, each a file or a folder with everything in it, from the workspace's top. */
   paths: string[];
   place: HeldPlace | null;
+  /** The files of spaces among what was moved away, each with its space (0066): put back there, never into the workspace's own. */
+  spaces?: Record<string, string>;
 }
 
 /** An undo's id: as delete gave it. */
@@ -100,10 +102,10 @@ export class DeletedFiles {
   }
 
   /** What a held delete would put back, or null where it is no longer held. */
-  async held(id: string): Promise<{ path: string; paths: string[]; place: HeldPlace | null } | null> {
+  async held(id: string): Promise<{ path: string; paths: string[]; place: HeldPlace | null; spaces: Map<string, string> } | null> {
     const note = await this.note(id);
     if (!note || Date.now() - note.at > HOLD_MS || !note.paths.length) return null;
-    return { path: note.path, paths: note.paths, place: note.place };
+    return { path: note.path, paths: note.paths, place: note.place, spaces: new Map(Object.entries(note.spaces ?? {})) };
   }
 
   /**
@@ -168,6 +170,11 @@ export class Holding {
       }
     }
     await rm(from, { recursive: true, force: true, maxRetries: 5 });
+  }
+
+  /** Which space each file of a space being taken is in (Spaces.spacesOf), for an undo to put it back there. */
+  inSpaces(files: ReadonlyMap<string, string>): void {
+    if (files.size) this.note.spaces = { ...this.note.spaces, ...Object.fromEntries(files) };
   }
 
   /** The folder above a path taken, removed if that left it empty (as a companion's removal does). */

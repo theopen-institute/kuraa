@@ -20,11 +20,30 @@ import { readNoFollow } from './files.js';
 
 export const SPACES = 'refs/spaces/';
 export const spaceRef = (id: string, branch: string) => `${SPACES}${id}/heads/${branch}`;
+/** The workspace's own history on a branch (HEAD where none is named). */
+const ownRef = (branch: string | null) => (branch ? `refs/heads/${branch}` : 'HEAD');
 const BEGIN = '# kuraa: the files of spaces this device holds (written by kuraa; do not edit)';
 const END = '# kuraa: end of spaces';
+/** The block's line naming the branch the files are laid out for (a comment to git). */
+const LAID_OUT = '# kuraa: laid out for the branch ';
 
 /** A path as an exclude line that matches it alone: anchored, with gitignore's special characters escaped. */
 const excludeLine = (path: string) => `/${path.replace(/[\\*?[\]!#]/g, (c) => `\\${c}`).replace(/ $/, '\\ ')}`;
+
+/** Which history a path is in on a branch (0613 2A): its space's, or the workspace's own (`refs/heads/<branch>`). */
+export interface History {
+  /** The ref it is committed on and read from. */
+  ref: string;
+  /** Its space; null: the workspace's own, as is every path no space holds there. */
+  space: string | null;
+}
+
+/** A file of a space as a branch has it: its space, its blob, and whether it is a script. */
+export interface SpaceFile {
+  space: string;
+  oid: string;
+  executable: boolean;
+}
 
 export interface SpaceChange {
   path: string;
@@ -37,6 +56,8 @@ export class Spaces {
   private index = new Map<string, string>();
   /** Space → the ref read for the branch checked out. */
   private readFrom = new Map<string, string>();
+  /** The branch the index is for: the one the folder's files of spaces are laid out for (refresh). */
+  private branch: string | null = null;
 
   constructor(private readonly git: Repository, private readonly dir: string, private readonly tmpDir: string) {}
 
@@ -60,27 +81,126 @@ export class Spaces {
     return this.readFrom.get(id) ?? null;
   }
 
-  /** Read the spaces again (after their refs or the branch changed), and keep plain git off their files. */
-  async refresh(branch: string | null): Promise<void> {
+  /** The branch the index (spaceOf, entries, refOf) is for: the one the folder's files of spaces are laid out for. */
+  readFor(): string | null {
+    return this.branch;
+  }
+
+  /**
+   * Read the spaces for a branch, and keep plain git off their files. Only where the folder's files of spaces are made
+   * that branch's too (a branch switched: FollowGit; a host starting); after a commit or a history brought in, `reread`.
+   */
+  async refresh(branch: string | null): Promise<Map<string, SpaceFile>> {
+    const { files, readFrom } = await this.filesAt(branch);
+    this.index = new Map([...files].map(([path, f]) => [path, f.space]));
+    this.readFrom = readFrom;
+    this.branch = branch;
+    await this.writeExclude();
+    return files;
+  }
+
+  /** Read the spaces again after their refs changed (a commit, a history brought in), for the branch they are read for. */
+  async reread(): Promise<void> {
+    await this.refresh(this.branch);
+  }
+
+  /** The ref each space is read from for a branch: its own of that name, else its `main`, else its first; by ID. */
+  private async readRefs(branch: string | null): Promise<Map<string, string>> {
     const byId = new Map<string, Set<string>>();
     for (const { name: ref } of await this.git.refs(SPACES)) {
       const m = /^refs\/spaces\/([0-9a-f]{32})\/heads\/(.+)$/.exec(ref);
       if (m) byId.set(m[1]!, (byId.get(m[1]!) ?? new Set()).add(m[2]!));
     }
-    // A path the workspace's own branch has stays the workspace's (two with one path: the wider one shows).
-    const own = new Set((await this.git.list('HEAD', { recursive: true, mayFail: true })).map((e) => e.path));
-    const index = new Map<string, string>();
     const readFrom = new Map<string, string>();
     for (const [id, branches] of [...byId].sort(([a], [b]) => (a < b ? -1 : 1))) {
       const b = branch && branches.has(branch) ? branch : branches.has('main') ? 'main' : [...branches].sort()[0]!;
-      const ref = spaceRef(id, b);
-      readFrom.set(id, ref);
-      const files = (await this.git.list(ref, { recursive: true, mayFail: true })).map((e) => e.path);
-      for (const f of files) if (!own.has(f) && !index.has(f)) index.set(f, id);
+      readFrom.set(id, spaceRef(id, b));
     }
-    this.index = index;
-    this.readFrom = readFrom;
-    await this.writeExclude();
+    return readFrom;
+  }
+
+  /** The files the spaces hold for a branch, each with its space and blob; and the ref each space is read from there. */
+  async filesAt(branch: string | null): Promise<{ files: Map<string, SpaceFile>; readFrom: Map<string, string> }> {
+    const readFrom = await this.readRefs(branch);
+    // A path the workspace's own branch has stays the workspace's (two with one path: the wider one shows).
+    const own = new Set((await this.git.list(ownRef(branch), { recursive: true, mayFail: true })).map((e) => e.path));
+    const files = new Map<string, SpaceFile>();
+    for (const [id, ref] of readFrom) {
+      for (const e of await this.git.list(ref, { recursive: true, mayFail: true })) {
+        if (!own.has(e.path) && !files.has(e.path)) files.set(e.path, { space: id, oid: e.oid, executable: e.mode === '100755' });
+      }
+    }
+    return { files, readFrom };
+  }
+
+  /**
+   * Which history a path is in on a branch (0613 2A): the one question each writer asks (a commit, a delete undone,
+   * the outside sweep, a room's file committed onto a branch not checked out, a branch switched). As `refresh` reads
+   * it: a path the workspace's own branch has is its own; else the first space (by ID) whose ref read for the branch
+   * has it; else, in no history there, the workspace's own (a new file goes where its folder says: Peers.spaceForNew).
+   */
+  async historyOf(path: string, branch: string | null): Promise<History> {
+    const own = ownRef(branch);
+    if (branch === this.branch) {
+      const space = this.index.get(path);
+      return space ? { ref: this.readFrom.get(space)!, space } : { ref: own, space: null };
+    }
+    if (await this.git.objectAt(own, path)) return { ref: own, space: null };
+    for (const [id, ref] of await this.readRefs(branch)) if (await this.git.objectAt(ref, path)) return { ref, space: id };
+    return { ref: own, space: null };
+  }
+
+  /**
+   * The files of spaces among `paths` on a branch, and in the folders among them, each with its space (historyOf);
+   * and the paths of `paths` that are no space's file (the workspace's own, and folders).
+   */
+  async spacesOf(paths: readonly string[], branch: string | null): Promise<{ inSpaces: Map<string, string>; rest: string[] }> {
+    const inSpaces = new Map<string, string>();
+    const rest: string[] = [];
+    let all: [string, string][] | null = null;
+    for (const p of paths) {
+      const { space } = await this.historyOf(p, branch);
+      if (space) {
+        inSpaces.set(p, space);
+        continue;
+      }
+      all ??= branch === this.branch ? this.entries() : [...(await this.filesAt(branch)).files].map(([f, { space: id }]): [string, string] => [f, id]);
+      for (const [f, id] of all) if (f.startsWith(`${p}/`)) inSpaces.set(f, id);
+      rest.push(p);
+    }
+    return { inSpaces, rest };
+  }
+
+  /**
+   * Those of `paths` that a space keeps on some branch (any of its refs here) though not where it is read now: a file of
+   * a space on another branch left in the folder, never to be taken for a new file of the workspace's own (0613 H2).
+   */
+  async keptElsewhere(paths: readonly string[]): Promise<Set<string>> {
+    const out = new Set<string>();
+    const asked = paths.filter((p) => !this.index.has(p));
+    if (!asked.length) return out;
+    for (const { name } of await this.git.refs(SPACES)) {
+      for (const e of await this.git.list(name, { recursive: true, paths: asked, mayFail: true })) out.add(e.path);
+    }
+    return out;
+  }
+
+  /**
+   * The branch the folder's files of spaces were laid out for when they were last read, as the exclude says it; undefined
+   * where it does not say (no spaces then, or written by a Kuraa before 0613).
+   */
+  async laidOutFor(): Promise<string | undefined> {
+    let text: string;
+    try {
+      text = await readFile(join(await this.git.gitDir(), 'info', 'exclude'), 'utf8');
+    } catch {
+      return undefined;
+    }
+    const start = text.indexOf(BEGIN);
+    const end = text.indexOf(END);
+    if (start < 0 || end < start) return undefined;
+    const line = text.slice(start, end).split('\n').find((l) => l.startsWith(LAID_OUT));
+    return line ? line.slice(LAID_OUT.length) : undefined;
   }
 
   private async writeExclude(): Promise<void> {
@@ -93,6 +213,8 @@ export class Spaces {
     const end = text.indexOf(END);
     const rest = start >= 0 && end > start ? text.slice(0, start) + text.slice(end + END.length).replace(/^\n/, '') : text;
     const lines = [...this.index.keys()].sort().map(excludeLine);
+    // Which branch they are laid out for, where there are spaces: one switched while no host ran is followed (laidOutFor).
+    if (this.readFrom.size && this.branch) lines.unshift(`${LAID_OUT}${this.branch}`);
     const block = lines.length ? `${BEGIN}\n${lines.join('\n')}\n${END}\n` : '';
     const next = `${rest}${rest && !rest.endsWith('\n') ? '\n' : ''}${block}`;
     if (next === text) return;
@@ -109,7 +231,7 @@ export class Spaces {
   async commit(id: string, branch: string, changes: SpaceChange[], message: string, sign: (raw: Buffer) => Promise<Buffer>): Promise<string | null> {
     const ref = spaceRef(id, branch);
     const own = (await this.git.commitAt(ref)) ?? '';
-    const from = this.readFrom.get(id);
+    const from = branch === this.branch ? this.readFrom.get(id) : (await this.readRefs(branch)).get(id);
     const tip = own || (from ? ((await this.git.commitAt(from)) ?? '') : '');
     const edits = new Map<string, Entry | null>();
     for (const c of changes) {

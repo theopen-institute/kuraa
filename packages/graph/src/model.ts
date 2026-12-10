@@ -17,6 +17,8 @@ export interface GraphNode {
   color: string | null;
   /** How much it is linked (its size): the other nodes it links with, or a code's codings. */
   weight: number;
+  /** A document's header fields, as words (a search's or a group's `[khaani:observation]`); none for the rest. */
+  fields?: Record<string, string[]>;
 }
 
 /** A link: from a document to what it links to (`link`), a document to a code (`coded`), a code to the one it is under (`broader`), or two codes used together (`together`). */
@@ -35,7 +37,7 @@ export interface Graph {
 
 /** What the host says (./routes.ts: GRAPH). */
 export interface Workspace {
-  documents: { path: string; title: string | null }[];
+  documents: { path: string; title: string | null; fields?: Record<string, string[]> }[];
   links: { from: string; to: string }[];
   files: string[];
 }
@@ -85,9 +87,23 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 export const shownName = (p: string) => nameOf(p).replace(/\.[^.]+$/, '') || nameOf(p);
 export const codeKey = (id: string) => `code:${id}`;
 
-/** Whether a node answers a search: its name, or its path, has the words (`path:` its path alone); case aside. */
-export function matches(node: Pick<GraphNode, 'label' | 'path'>, search: string): boolean {
-  const s = search.trim().toLowerCase();
+/** A document's field in brackets, as Obsidian searches properties: `[khaani]` (it has one), `[khaani:memo]` (one of its values has the words). */
+const FIELD_TERM = /\[([^\]:]+)(?::([^\]]*))?\]/g;
+
+/** Whether a node's fields answer `[name]` or `[name:words]`: the field by its name, case aside, and one of its values having the words. */
+function hasField(fields: Record<string, string[]> | undefined, name: string, words: string | undefined): boolean {
+  const n = name.trim().toLowerCase();
+  const w = words?.trim().replace(/^"(.*)"$/, '$1').toLowerCase() ?? '';
+  return Object.entries(fields ?? {}).some(([k, vs]) => k.toLowerCase() === n && vs.some((v) => v.toLowerCase().includes(w)));
+}
+
+/**
+ * Whether a node answers a search: its name, or its path, has the words (`path:` its path alone), and its header has
+ * each field in brackets (`[khaani:observation]`: a document's alone, as Obsidian's `[property:value]`); case aside.
+ */
+export function matches(node: Pick<GraphNode, 'label' | 'path' | 'fields'>, search: string): boolean {
+  for (const [, name, words] of search.matchAll(FIELD_TERM)) if (!hasField(node.fields, name!, words)) return false;
+  const s = search.replace(FIELD_TERM, ' ').trim().toLowerCase();
   if (!s) return true;
   if (s.startsWith('path:')) {
     const p = s.slice(5).trim();
@@ -129,7 +145,7 @@ export function linksGraph(ws: Workspace, coding: Coding | null, filters: Filter
   const titles = new Map(ws.documents.map((d) => [d.path, d.title]));
   for (const d of ws.documents) {
     if (!inScope(scope, d.path)) continue;
-    nodes.set(d.path, { id: d.path, kind: 'document', label: d.title?.trim() || shownName(d.path), path: d.path, color: null, weight: 0 });
+    nodes.set(d.path, { id: d.path, kind: 'document', label: d.title?.trim() || shownName(d.path), path: d.path, color: null, weight: 0, fields: d.fields });
   }
   for (const l of ws.links) {
     if (!nodes.has(l.from)) continue;
@@ -179,7 +195,7 @@ export function codesGraph(ws: Pick<Workspace, 'documents'>, coding: Coding, fil
   const nodes = new Map<string, GraphNode>();
   const links: GraphLink[] = [];
   const codes = new Map(coding.codes.map((c) => [c.id, c]));
-  const titles = new Map(ws.documents.map((d) => [d.path, d.title]));
+  const docs = new Map(ws.documents.map((d) => [d.path, d]));
   const used = new Map<string, number>();
   const pairs = new Map<string, number>();
   const addCode = (id: string) => {
@@ -195,7 +211,7 @@ export function codesGraph(ws: Pick<Workspace, 'documents'>, coding: Coding, fil
       used.set(id, (used.get(id) ?? 0) + n);
       addCode(id);
       if (filters.documents) {
-        if (!nodes.has(d.path)) nodes.set(d.path, { id: d.path, kind: 'document', label: titles.get(d.path)?.trim() || shownName(d.path), path: d.path, color: null, weight: 0 });
+        if (!nodes.has(d.path)) nodes.set(d.path, { id: d.path, kind: 'document', label: docs.get(d.path)?.title?.trim() || shownName(d.path), path: d.path, color: null, weight: 0, fields: docs.get(d.path)?.fields });
         links.push({ source: d.path, target: codeKey(id), kind: 'coded', weight: n });
       }
     }

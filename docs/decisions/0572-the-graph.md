@@ -51,6 +51,27 @@ settings are yours, apart from the views' and the same in every workspace, as a 
 it is in. A button at its top right shows the whole graph (or code graph) in the main area; **Show local graph** opens
 the inspector.
 
+## 1b. A header's links, and its fields in a search
+
+Asked for by the owner (2026-12-10), to see the whole of a Kuraa Khaani project as a graph: the method's lines (a field
+memo written from observations, a theory memo from a concept map) are its documents' `from:` fields (0570), in their
+headers, which the graph did not read; and its kinds (`khaani:`) could not be told apart by colour.
+
+- **A header's links are links,** as Obsidian's links in properties are: a field's value, or one of a list's, that is a
+  `doc:` address (`doc:k7f3q2`, `<doc:k7f3q2>`) or the path of a file of the workspace, drawn as a link from the
+  document, once, as a link in its text is. Any field, not Khaani's alone: a reading response's `source:` naming a PDF
+  of the workspace links to it too (an attachment, where Attachments is on). A value that is anything else is words.
+- **A search, and a group, finds a document by its header,** as Obsidian's `[property:value]`: `[khaani]` a document
+  whose header has the field, `[khaani:memo]` one with a value having the words (field memos, literature memos and theory
+  memos), case aside, quotes around the words allowed; with words or `path:` beside, each must hold. A code, a file and
+  a path with nothing there have no header, so none answers. A group of `[khaani:observation]` and one of
+  `[khaani:field-memo]` draw a project's kinds in colours of their own; a workspace whose kinds come from another field
+  (`kindsFrom:`, 0570) finds them by that one.
+
+The host sends each document's fields as words (text, numbers and yes/no, a list's each; a mapping's left out) with its
+path and title. Only the graph reads them so: the workspace's index, and Links' list of what links to a document, still
+read links in a document's text alone.
+
 ## 2. As Obsidian draws it
 
 Its look and handling follow Obsidian's graph view, the owner's guide:

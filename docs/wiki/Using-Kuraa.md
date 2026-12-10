@@ -404,11 +404,13 @@ press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows).
 
 **Show graph** (⌥⌘G, Ctrl+Alt+G), or **Graph** among a folder's views, draws the workspace (or the folder, or the files
 chosen) as a graph, as Obsidian does: each document a dot, sized by how much it links with, and a line for each link
-from one to another. The pointer on a dot lights it and what it links with; drag a dot, drag the background to move,
+from one to another, in its text or its header (a field naming a document, as Kuraa Khaani's `from:` does, or a file's
+path). The pointer on a dot lights it and what it links with; drag a dot, drag the background to move,
 scroll or pinch (or + and −) to zoom, ⛶ or 0 to see everything; names show as you zoom in. Click a dot to open it (⌘ in
 a tab, ⌥ beside), or right-click it. The cog at the top right opens **Graph settings**: **Filters** (a search, `path:`
-for a path; **Codes** to add each document's codes, **Attachments**, **Existing files only**, **Orphans**), **Groups**
-(a query and a colour: what it finds drawn in that colour), **Display** (arrows, when names fade in, the size of dots
+for a path, `[field:value]` for a document's header, as `[khaani:observation]`; **Codes** to add each document's codes, **Attachments**, **Existing files only**, **Orphans**), **Groups**
+(a query and a colour: what it finds drawn in that colour; `[khaani:field-memo]` colours a project's field memos),
+**Display** (arrows, when names fade in, the size of dots
 and lines) and **Forces** (how it is laid out). They are yours, for each workspace.
 
 With Coding on, **Code graph** (or **Show code graph**) draws the codes used there, each in its codebook colour, and
